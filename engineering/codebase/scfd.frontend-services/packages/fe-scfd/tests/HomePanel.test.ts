@@ -39,6 +39,7 @@ function runOf(id: string, status: RunModel['status'], extra: Partial<RunModel> 
 
 const troubled: ContentSourceOverviewModel = {
   contentSourceId: 'afisha',
+  isAvailable: true,
   name: 'Afisha.uz',
   key: 'afisha_uz',
   platformInstanceType: 'other',
@@ -201,6 +202,17 @@ describe('Home rows', () => {
     expect(row.get('[data-attention-reason="paused"]').text()).toBe('reading paused · rate limited');
     expect(row.get('[data-attention-reason="failures"]').text()).toBe('3 failures in a row');
     expect(row.text()).not.toContain('needs attention');
+  });
+
+  it('counts nothing of a source this host has not loaded as running or needing attention', async () => {
+    const { wrapper } = await mountHome({
+      overviews: [{ ...troubled, isAvailable: false }],
+      runs: [runOf('run-left', 'queued')],
+    });
+    expect(valueOf(wrapper, 'Collections running')).toBe('0');
+    expect(valueOf(wrapper, 'Sources needing attention')).toBe('0');
+    expect(wrapper.find('[data-attention-source]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Every available source is fine.');
   });
 
   it('names a source that cannot be read', async () => {

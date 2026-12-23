@@ -21,6 +21,7 @@ const hasContentSourceScope = ref(true);
 const saveStage = vi.fn(async () => ({ ok: true, value: true }));
 const source: ContentSourceOverviewModel = {
   contentSourceId: 'olx',
+  isAvailable: true,
   name: 'OLX Uzbekistan',
   key: 'www_olx_uz',
   platformInstanceType: 'other',

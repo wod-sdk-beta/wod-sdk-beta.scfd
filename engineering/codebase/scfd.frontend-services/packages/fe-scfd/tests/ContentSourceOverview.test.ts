@@ -212,6 +212,16 @@ describe('attention', () => {
     expect(rows.get('[data-attention="workerOff"]').text()).toContain('The SCFD worker is off');
   });
 
+  it('says why a source this host has not loaded is not available, in place of its attention rows', async () => {
+    const wrapper = await mountOverview({ contentSourceId: 'anons', sections: [], attention: [], days: [] }, false);
+    await wrapper.setProps({ source: { ...source, isAvailable: false } });
+    const panel = wrapper.get('[aria-label="Attention"]');
+    expect(panel.get('[data-attention-unavailable]').text()).toContain('Not available');
+    expect(panel.get('[data-attention-unavailable]').text()).toContain('Collected posts stay readable.');
+    expect(panel.find('[data-attention]').exists()).toBe(false);
+    expect(panel.find('[data-attention-healthy]').exists()).toBe(false);
+  });
+
   it('draws each row with its severity glyph, age and the tab that owns it, and opens Pipelines on the section', async () => {
     const wrapper = await mountOverview(summary);
     const panel = wrapper.get('[aria-label="Attention"]');
@@ -422,6 +432,7 @@ const section = {
 
 const source: ContentSourceOverviewModel = {
   contentSourceId: 'anons',
+  isAvailable: true,
   name: 'Anons.uz',
   key: 'anons_uz',
   platformInstanceType: 'other',

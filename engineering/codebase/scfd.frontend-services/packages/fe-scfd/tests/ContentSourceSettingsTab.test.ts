@@ -14,6 +14,7 @@ const wrappers: VueWrapper[] = [];
 const scopes = ref<readonly string[]>([]);
 const source: ContentSourceOverviewModel = {
   contentSourceId: 'olx',
+  isAvailable: true,
   name: 'OLX Uzbekistan',
   key: 'www_olx_uz',
   platformInstanceType: 'other',

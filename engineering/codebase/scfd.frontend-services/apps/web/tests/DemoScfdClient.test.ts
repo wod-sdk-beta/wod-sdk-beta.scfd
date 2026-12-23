@@ -49,7 +49,8 @@ describe('standalone demo client', () => {
     });
     expect(afisha.newPostsDaily).toHaveLength(14);
     expect(afisha.sections.filter((section) => section.isCollecting)).toHaveLength(2);
-    expect(overview.value.filter((source) => !source.lastPostFollowUpCapture)).toHaveLength(11);
+    // Afisha.uz, and the unloaded Craft fair site from before its package went.
+    expect(overview.value.filter((source) => !source.lastPostFollowUpCapture)).toHaveLength(10);
     const publishers = await api.listContentPublishers();
     expect(publishers.ok && publishers.value.map((publisher) => publisher.name)).toContain('Teplo');
     const posts = await api.listContentSourcePosts(afisha.contentSourceId);
@@ -82,8 +83,50 @@ describe('standalone demo client', () => {
     };
     const seeded = await list();
     const afisha = seeded.find((publisher) => publisher.key === 'afisha')!;
-    expect(afisha).toMatchObject({ name: 'Afisha', isRegistered: true });
+    expect(afisha).toMatchObject({ name: 'Afisha' });
+    expect(afisha).not.toHaveProperty('isRegistered');
     expect(afisha.updatedAt).toBe(afisha.createdAt);
+  });
+
+  it('keeps one source it has not loaded: old posts and runs stay readable, nothing runs, and a run answers 409', async () => {
+    const api = createDemoScfdClient();
+    const overview = await api.listContentSourceOverview();
+    if (!overview.ok) throw new Error('Demo overview missing');
+    const unloaded = overview.value.filter((source) => !source.isAvailable);
+    expect(unloaded.map((source) => source.name)).toEqual(['Craft fair site']);
+    const source = unloaded[0]!;
+    expect(source.nextPostFollowUpCaptureAt).toBeUndefined();
+    expect(source.lastSuccessfulPostFollowUpCapture?.newPosts).toBe(2);
+    expect(source.sections).toHaveLength(1);
+    expect(source.sections[0]).toMatchObject({ isCollecting: false, isPaused: false, posts: 2 });
+    expect(source.sections[0]!.nextDueAt).toBeUndefined();
+    expect(source.sections[0]!.postFollowUpCaptureType).toBeUndefined();
+
+    const posts = await api.listContentSourcePosts(source.contentSourceId);
+    expect(posts.ok && posts.value).toHaveLength(2);
+    const history = await api.listContentSourceRuns!(source.contentSourceId, {});
+    expect(history.ok && history.value.items.map((run) => run.status)).toEqual(['completed', 'completed']);
+    const metadata = await api.getContentSourceCapabilities(source.contentSourceId);
+    expect(metadata.ok && metadata.value.workTypes).toEqual([]);
+    expect(metadata.ok && metadata.value.configuration.readinessType).toBe('unavailable');
+
+    const pipelineId = source.sections[0]!.pipelineId;
+    const stages = await api.pipelineStages!.list(pipelineId);
+    expect(stages.ok && stages.value.map((stage) => stage.isAvailable)).toEqual([false, false, false]);
+    expect(stages.ok && stages.value[0]!.schedule).toMatchObject({ every: 'PT6H', isEnabled: true });
+    const refused = await api.startRun(pipelineId, 'postPreviewCapture');
+    expect(!refused.ok && [refused.failure.status, refused.failure.problem?.['title']]).toEqual([
+      409,
+      'This host has not loaded the package of the source.',
+    ]);
+  });
+
+  it('registers a subscriber only under a slug the service accepts', async () => {
+    const api = createDemoScfdClient();
+    const named = await api.registerTenant({ slug: 'Ocharo Events', name: 'Ocharo Events' });
+    expect(!named.ok && named.failure.status).toBe(400);
+    const slugged = await api.registerTenant({ slug: 'ocharo-events', name: 'Ocharo Events' });
+    expect(slugged.ok && slugged.value.slug).toBe('ocharo-events');
   });
 
   it('serves the source catalog: twelve sources on seven turned-on entries, five new entries and one turned off', async () => {

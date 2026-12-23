@@ -20,6 +20,7 @@ const band = '@min-[34rem]/source:';
 /** Afisha.uz, read as a site, in the group the console files it under. */
 const source = {
   contentSourceId: 'source-1',
+  isAvailable: true,
   name: 'Afisha.uz',
   key: 'www_afisha_uz',
   platformInstanceType: 'other',
@@ -383,7 +384,7 @@ describe('source header controls', () => {
     const collect = strip(wrapper).get('button[aria-label="Collect now"]');
     expect(collect.attributes('disabled')).toBeUndefined();
     await collect.trigger('click');
-    expect(session.collectNow).toHaveBeenCalledWith('source-1', { quiet: true });
+    expect(session.collectNow).toHaveBeenCalledWith('source-1', expect.objectContaining({ quiet: true }));
   });
 
   it('draws the run control without an action for a source that cannot be collected by hand', () => {

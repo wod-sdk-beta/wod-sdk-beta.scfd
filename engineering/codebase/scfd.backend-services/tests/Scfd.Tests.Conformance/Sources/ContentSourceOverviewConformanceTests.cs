@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -37,6 +39,8 @@ public sealed class ModuleContentSourceOverviewConformanceTests : ContentSourceO
     protected override IContentSourceOverviewBroker Overview => scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>();
     protected override TimeProvider Clock => fixture.Clock;
     protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed) => ProcessedAnswerSeedWriter.WriteAsync(fixture.ConnectionString, seed);
+    protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable) =>
+        HostPackage.SetAsync(fixture.Services, source.Id, isAvailable);
     protected override Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until) =>
         HostPause.WriteAsync(fixture.ConnectionString, source.Url.IdnHost, until);
     protected override Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) =>
@@ -63,6 +67,8 @@ public sealed class ClientContentSourceOverviewConformanceTests(ContentSourceCli
     protected override IContentSourceOverviewBroker Overview => fixture.Services.GetRequiredService<IContentSourceOverviewBroker>();
     protected override TimeProvider Clock => fixture.Clock;
     protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed) => ProcessedAnswerSeedWriter.WriteAsync(fixture.ConnectionString, seed);
+    protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable) =>
+        HostPackage.SetAsync(fixture.HostServices, source.Id, isAvailable);
     protected override Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until) =>
         HostPause.WriteAsync(fixture.ConnectionString, source.Url.IdnHost, until);
     protected override Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) =>
@@ -110,6 +116,12 @@ public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOve
         return Task.CompletedTask;
     }
 
+    protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable)
+    {
+        overview.SeedAvailability(source.Id, isAvailable);
+        return Task.CompletedTask;
+    }
+
     protected override Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until)
     {
         overview.SeedHostPause(source.Url.IdnHost, until);
@@ -141,6 +153,25 @@ public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOve
     {
         overview.SeedPending(pipeline.Id, pending, failed);
         return Task.FromResult(true);
+    }
+}
+
+/// <summary>Loads or unloads a source's package on a module host, as its package sync would.</summary>
+internal static class HostPackage
+{
+    internal static Task SetAsync(IServiceProvider host, Guid contentSourceId, bool isAvailable)
+    {
+        if (isAvailable)
+        {
+            host.MakeContentSourceEligible(contentSourceId);
+        }
+        else
+        {
+            var eligible = host.GetRequiredService<EligibleContentSources>();
+            eligible.Publish([.. eligible.Ids.Where(id => id != contentSourceId)]);
+        }
+
+        return Task.CompletedTask;
     }
 }
 
@@ -220,7 +251,7 @@ internal static class ScheduleDue
             "UPDATE scfd.schedules SET next_due_at=@due WHERE pipeline_id=@pipeline AND type=@kind", connection);
         command.Parameters.AddWithValue("due", due);
         command.Parameters.AddWithValue("pipeline", pipelineId);
-        command.Parameters.AddWithValue("kind", kind.ToString().ToLowerInvariant());
+        command.Parameters.AddWithValue("kind", SnakeCaseEnum<WorkType>.ToText(kind));
 
         return await command.ExecuteNonQueryAsync() == 1;
     }

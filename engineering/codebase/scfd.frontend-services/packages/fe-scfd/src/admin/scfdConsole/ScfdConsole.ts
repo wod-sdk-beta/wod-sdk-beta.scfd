@@ -68,12 +68,26 @@ const ContentSourcePostsLimit = 200;
 /** The slashes at either end of a path. @internal */
 const EdgeSlashes = /^\/+|\/+$/g;
 
+/** The longest subscriber slug the server takes (characters). @internal */
+const SlugMaxLength = 63;
+
+/** A combining mark or an apostrophe, which a slug drops rather than splits on. @internal */
+const SlugDroppedMarks = /[\u0300-\u036f'`’‘ʻʼ]/g;
+
+/** A run of characters a slug does not take. @internal */
+const NonSlugRuns = /[^a-z0-9]+/g;
+
+/** The hyphens at either end of a slug. @internal */
+const EdgeHyphens = /^-+|-+$/g;
+
 export type { PipelineTab, ContentSourceTab };
 
 /** How an action reports its outcome. */
 export interface ActionOptions {
   /** No success or failure notice: the caller shows the outcome inline. */
   readonly quiet?: boolean;
+  /** Receives why the server refused the action, for a caller that shows it inline. */
+  readonly onFailure?: (reason: string) => void;
 }
 
 /** Names a place in the console, so a panel can link to it without knowing the host app's routes. */
@@ -206,6 +220,18 @@ function offline() {
   return ApiFailureFactory.create('transport');
 }
 
+/** A subscriber's slug from its name: lowercase letters and digits, every other run one hyphen. @internal */
+function slugOf(name: string) {
+  return name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(SlugDroppedMarks, '')
+    .replace(NonSlugRuns, '-')
+    .replace(EdgeHyphens, '')
+    .slice(0, SlugMaxLength)
+    .replace(EdgeHyphens, '');
+}
+
 /** Orders runs newest first. @internal */
 function newestFirst(a: RunModel, b: RunModel) {
   return (b.queuedAtUtc ?? '').localeCompare(a.queuedAtUtc ?? '');
@@ -229,6 +255,8 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   const failure = ref<string | null>(null);
   const notice = ref<string | null>(null);
   const tenants = shallowRef<readonly TenantModel[]>([]);
+  /** The subscribers read: `unavailable` or `stale` after a failed read, which `refresh` answers. */
+  const tenantState = ref<ReadState>(ReadState.Loading);
   /** True while the connection is open and the pool may be read. */
   const ready = ref(false);
   const focusedPipelineId = ref('');
@@ -524,15 +552,18 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         }
         return result;
       });
-      const [contentSourceResult, pipelineResult, overviewResult, publisherResult, subscriptionResult] =
+      const [contentSourceResult, pipelineResult, overviewResult, publisherResult, subscriptionResult, tenantResult] =
         await Promise.all([
           api.listContentSources(reading),
           api.listPipelines(reading),
           overviewRead,
           api.listContentPublishers(reading),
           api.listSubscriptions(reading),
+          api.listTenants(reading),
         ]);
       if (superseded()) return;
+      if (tenantResult.ok) tenants.value = tenantResult.value;
+      tenantState.value = tenantResult.ok ? ReadState.Ready : failedState(tenantState.value);
       contentSourceListState.value = contentSourceResult.ok
         ? ReadState.Ready
         : failedState(contentSourceListState.value);
@@ -571,6 +602,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
         contentSourceListState.value = failedState(contentSourceListState.value);
         overviewState.value = failedState(overviewState.value);
         subscriptionState.value = failedState(subscriptionState.value);
+        tenantState.value = failedState(tenantState.value);
         if (options.feedback) reportRefreshFailure(ApiFailureFactory.create('protocol'));
         else failure.value = 'The console could not refresh. Try again.';
       }
@@ -635,10 +667,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     pending.value = true;
     try {
       ready.value = false;
-      const [result, tenantResult] = await Promise.all([
-        api.listContentSources(controller.signal),
-        api.listTenants(controller.signal),
-      ]);
+      const result = await api.listContentSources(timed(controller.signal));
       if (disposed || controller.signal.aborted || client.value !== api) return;
       if (!result.ok) {
         failure.value = message(result.failure);
@@ -653,7 +682,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       }
       connectFailed.value = false;
       failure.value = null;
-      tenants.value = tenantResult.ok ? tenantResult.value : [];
       resetView();
       ready.value = true;
       // The connection starts its own refresh; the session shows while that data arrives.
@@ -683,6 +711,8 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     overviews.value = [];
     overviewState.value = ReadState.Loading;
     publishers.value = [];
+    tenants.value = [];
+    tenantState.value = ReadState.Loading;
     capabilities.value = {};
     capabilityErrors.value = {};
   }
@@ -767,6 +797,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     subscriptions.value = [];
     subscriptionState.value = ReadState.Loading;
     tenants.value = [];
+    tenantState.value = ReadState.Loading;
     ready.value = false;
     loaded.value = false;
     notice.value = null;
@@ -780,7 +811,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   async function mutate<T>(
     operation: (api: ScfdClient, signal: AbortSignal) => Promise<Result<T, ApiFailure>>,
     success: string | (() => string | undefined),
-    { quiet = false }: ActionOptions = {},
+    { quiet = false, onFailure }: ActionOptions = {},
   ): Promise<boolean> {
     if (!client.value || pending.value) return false;
     const api = client.value;
@@ -794,6 +825,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       const result = await operation(api, controller.signal);
       if (disposed || controller.signal.aborted || client.value !== api) return false;
       if (!result.ok) {
+        onFailure?.(message(result.failure));
         if (quiet) {
           // The caller shows the failure inline.
         } else if (options.feedback) {
@@ -818,8 +850,13 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   function registerTenant(name: string) {
+    const slug = slugOf(name);
     return mutate(async (api, signal) => {
-      const result = await api.registerTenant({ slug: name, name }, signal);
+      if (!slug)
+        return ResultExtensions.fail(
+          ApiFailureFactory.create('validation', undefined, { detail: 'Use a name with Latin letters or digits.' }),
+        );
+      const result = await api.registerTenant({ slug, name }, signal);
       if (result.ok && !signal.aborted) tenants.value = [...tenants.value, result.value];
       return result;
     }, 'Subscriber registered.');
@@ -1249,6 +1286,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     focusedPipelineId,
     loaded: shallowReadonly(loaded),
     tenants: shallowReadonly(tenants),
+    tenantState: shallowReadonly(tenantState),
     contentSources: shallowReadonly(sources),
     contentSourceListState: shallowReadonly(contentSourceListState),
     pipelines: shallowReadonly(pipelines),

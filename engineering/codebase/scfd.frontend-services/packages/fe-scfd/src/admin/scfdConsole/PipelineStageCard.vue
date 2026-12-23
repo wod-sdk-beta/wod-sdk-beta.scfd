@@ -38,14 +38,21 @@ const props = withDefaults(
     stage: PipelineStageModel;
     pipelineId: string;
     showDetailLink?: boolean;
+    /** Why this host cannot run the source; the stored settings stay editable. */
+    unavailableReason?: string;
   }>(),
-  { showDetailLink: true },
+  { showDetailLink: true, unavailableReason: undefined },
 );
 const emit = defineEmits<{ updated: [run?: RunModel] }>();
 const session = useScfdConsole();
+const unavailableReasonId = useId();
 /** Stage settings follow the server's rule: `pipelines:manage`. */
-const canEdit = computed(() => props.stage.isAvailable && session.can('pipelines:manage'));
+const canEdit = computed(
+  () => (props.stage.isAvailable || !!props.unavailableReason) && session.can('pipelines:manage'),
+);
 const canRun = computed(() => props.stage.isAvailable && !props.stage.readinessError && session.can('pipelines:run'));
+/** An unavailable source keeps its Run now button, disabled, beside the reason. */
+const showsRun = computed(() => canRun.value || (!!props.unavailableReason && session.can('pipelines:run')));
 const submitted = shallowRef<RunModel>();
 const executing = computed(() => activeRun(props.stage.runs) ?? submitted.value);
 const latest = computed(() => executing.value ?? props.stage.runs[0]);
@@ -181,7 +188,7 @@ async function toggleStage() {
 
 async function run() {
   const api = session.client.value;
-  if (!api || !enabled.value || busy.value || executing.value) return;
+  if (!api || props.unavailableReason || !enabled.value || busy.value || executing.value) return;
   busy.value = true;
   message.value = '';
   try {
@@ -333,7 +340,7 @@ async function run() {
           {{ queueWords }}
         </InertPill>
         <InertPill
-          v-if="stage.isAvailable && enabled && schedule?.isEnabled && schedule.nextDueAtUtc"
+          v-if="!unavailableReason && stage.isAvailable && enabled && schedule?.isEnabled && schedule.nextDueAtUtc"
           :variant="InertPillVariant.Outline"
           :size="Size.Lg"
         >
@@ -341,7 +348,10 @@ async function run() {
           next {{ clockOf(schedule.nextDueAtUtc) }}
         </InertPill>
       </div>
-      <p v-if="stage.readinessError" class="text-sm text-muted-foreground">{{ stage.readinessError }}</p>
+      <p v-if="unavailableReason" :id="unavailableReasonId" class="text-sm text-muted-foreground">
+        {{ unavailableReason }}
+      </p>
+      <p v-else-if="stage.readinessError" class="text-sm text-muted-foreground">{{ stage.readinessError }}</p>
       <p v-else-if="!stage.isAvailable" class="text-sm text-muted-foreground">
         {{
           stage.type === PipelineStageKind.PostPreviewCapture && !stage.catalog
@@ -350,7 +360,7 @@ async function run() {
         }}
       </p>
       <p v-if="message" class="text-sm text-destructive" role="alert">{{ message }}</p>
-      <footer v-if="canEdit || canRun" class="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-4">
+      <footer v-if="canEdit || showsRun" class="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-4">
         <Button
           v-if="canEdit"
           :size="Size.Sm"
@@ -362,10 +372,11 @@ async function run() {
           {{ enabled ? 'Disable' : 'Enable' }}
         </Button>
         <Button
-          v-if="canRun"
+          v-if="showsRun"
           :size="Size.Sm"
-          :is-disabled="busy || !enabled || !!executing"
+          :is-disabled="!!unavailableReason || busy || !enabled || !!executing"
           :aria-label="`Run ${name.toLowerCase()} now`"
+          :aria-describedby="unavailableReason ? unavailableReasonId : undefined"
           @click="run"
         >
           Run now

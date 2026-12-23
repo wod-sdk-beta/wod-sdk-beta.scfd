@@ -112,9 +112,19 @@ interface DemoContentSource {
   readonly sections: readonly { readonly label: string; readonly path: string }[];
   /** New posts on each of the 13 days before today, oldest first. */
   readonly history?: readonly number[];
+  /** This demo host has not loaded the package that reads it: its old posts and runs stay, and nothing runs. */
+  readonly isUnloaded?: boolean;
 }
 
-/** Twelve sources of seven publishers, all turned on, only Afisha.uz collected; Kultura.uz's entry is off. */
+/** The demo's answer to a run of a source whose package it has not loaded, as the service words it. @internal */
+const DemoUnloadedTitle = 'This host has not loaded the package of the source.';
+
+/** A tenant slug the service accepts, at most `TenantSlugMaxLength` characters. @internal */
+const TenantSlug = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+/** @internal */
+const TenantSlugMaxLength = 63;
+
+/** Twelve sources of seven publishers, all turned on; Kultura.uz's entry is off, Craft fair site's package absent. */
 const DemoContentSources: readonly DemoContentSource[] = [
   {
     name: 'Afisha.uz',
@@ -182,6 +192,7 @@ const DemoContentSources: readonly DemoContentSource[] = [
     readMethod: 'page',
     publisher: 'Craft fair',
     sections: [],
+    isUnloaded: true,
   },
   {
     name: 'Craft fair Instagram',
@@ -365,7 +376,7 @@ export function createDemoScfdClient(): ScfdClient {
   const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const tenants = [{ id: tenantId, slug: 'ocharo', name: 'Ocharo', status: 'active', createdAtUtc: ago(60 * 24 * 30) }];
   /** A publisher registered at `at` and not saved since. */
-  const registeredAt = (at: string) => ({ isRegistered: true, createdAt: at, updatedAt: at });
+  const registeredAt = (at: string) => ({ createdAt: at, updatedAt: at });
   const publishers: ContentPublisherModel[] = DemoPublishers.map((publisher, index) => ({
     id: fixed(100 + index),
     key: demoKeyOf(publisher.name),
@@ -418,6 +429,7 @@ export function createDemoScfdClient(): ScfdClient {
   );
   const demoOf = (contentSourceId: string) =>
     demoContentSources[sources.findIndex((source) => source.id === contentSourceId)];
+  const isAvailable = (contentSourceId: string) => !demoOf(contentSourceId)?.isUnloaded;
   const sectionUrl = (demo: DemoContentSource, path: string) => new URL(path, demo.url).href;
   const health = new Map<string, ContentSourceHealthModel>(
     sources.map((source) => [
@@ -561,7 +573,7 @@ export function createDemoScfdClient(): ScfdClient {
   /** The language a synthetic title is written in: Cyrillic is Russian, Latin English. */
   const languageOf = (title: string) => ({ code: CyrillicScript.test(title) ? 'ru' : 'en', isMixed: false });
 
-  /** A synthetic post of Afisha.uz, first seen `minutesAgo`. */
+  /** A synthetic post of the pipeline's source, first seen `minutesAgo`. */
   const post = (
     pipeline: PipelineModel,
     title: string,
@@ -579,7 +591,7 @@ export function createDemoScfdClient(): ScfdClient {
       links: [
         {
           id: id(),
-          contentSourceId: afisha.id,
+          contentSourceId: pipeline.contentSourceId,
           externalKey: postId,
           url: `${pipeline.scope.url}/${postId.slice(-4)}`,
           roleType: 'primary',
@@ -924,6 +936,22 @@ export function createDemoScfdClient(): ScfdClient {
       });
     });
   }
+  /* The unloaded source keeps what it collected three weeks ago; added last, so earlier demo ids do not move. */
+  const fairs = stagePipeline(contentSourceByKey('craft_fair_site'), 11, 'Fairs', '/fairs', [
+    stageSchedule('postPreviewCapture', 'PT6H'),
+    stageSchedule('postFollowUpCapture', 'PT1H'),
+  ]);
+  pipelines.push(fairs);
+  const fairsAge = 60 * 24 * 20;
+  runs.push(
+    run(fairs, fairsAge, 'completed', { type: 'postFollowUpCapture', captured: 2 }),
+    run(fairs, fairsAge + 60, 'completed', { type: 'postPreviewCapture', discovered: 2 }),
+  );
+  for (const title of ['Spring craft fair opens in the old town', 'Pottery stalls return to the weekend market']) {
+    const row = post(fairs, title, PostType.News, fairsAge);
+    posts.push({ post: row, pipelineId: fairs.id });
+    revisions.set(row.id, [{ revision: 1, at: row.firstSeenAtUtc, updatedFields: ['created'] }]);
+  }
   health.set(anons.id, {
     ...health.get(anons.id)!,
     pausedUntil: ago(-100),
@@ -1062,7 +1090,10 @@ export function createDemoScfdClient(): ScfdClient {
     const sectionRows: ContentSourceSectionOverviewModel[] = own.map((pipeline) => {
       const captureEvery = enabledEvery(pipeline, 'capture');
       const checkEvery = enabledEvery(pipeline, 'check');
-      const readable = source.status === ContentSourceStatus.Active && pipeline.status === PipelineStatus.Active;
+      const readable =
+        isAvailable(source.id) &&
+        source.status === ContentSourceStatus.Active &&
+        pipeline.status === PipelineStatus.Active;
       const collecting = readable && !!captureEvery;
       const postFollowUpCaptureKind = readable
         ? (pipeline.schedules.find((row) => row.type === WorkType.Capture && row.isEnabled)?.type ??
@@ -1134,6 +1165,7 @@ export function createDemoScfdClient(): ScfdClient {
       ...(source.catalogKey ? { catalogKey: source.catalogKey } : {}),
       status: state,
       contentSourceStatus: source.status,
+      isAvailable: isAvailable(source.id),
       ...(lastPostFollowUpCapture ? { lastPostFollowUpCapture: postFollowUpCaptureOf(lastPostFollowUpCapture) } : {}),
       ...(lastSuccessfulPostFollowUpCapture
         ? { lastSuccessfulPostFollowUpCapture: postFollowUpCaptureOf(lastSuccessfulPostFollowUpCapture) }
@@ -1180,7 +1212,12 @@ export function createDemoScfdClient(): ScfdClient {
       .filter((row) => own.some((pipeline) => pipeline.id === row.pipelineId))
       .sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0));
     const sections: ContentSourceSummarySectionModel[] = own
-      .filter((pipeline) => source.status === ContentSourceStatus.Active && pipeline.status === PipelineStatus.Active)
+      .filter(
+        (pipeline) =>
+          isAvailable(source.id) &&
+          source.status === ContentSourceStatus.Active &&
+          pipeline.status === PipelineStatus.Active,
+      )
       .map((pipeline) => ({
         pipelineId: pipeline.id,
         name: pipeline.name ?? source.name,
@@ -1560,6 +1597,22 @@ export function createDemoScfdClient(): ScfdClient {
       }
       if (resource === DemoResource.ContentSources && itemId && path[3] === DemoSegment.Capabilities) {
         const demo = demoOf(itemId);
+        if (demo?.isUnloaded)
+          return reply({
+            contentSourceId: itemId,
+            workTypes: [],
+            configuration: {
+              displayName: 'No installed adapter',
+              readinessType: ContentSourceReadinessType.Unavailable,
+              message: 'This runtime has no adapter for this content source family.',
+              scopeSchema: {
+                schema: ContentSourceScopeSchemaId,
+                type: 'object',
+                properties: { url: { type: 'string', format: 'uri' } },
+                required: [],
+              },
+            },
+          });
         return demo
           ? reply({
               contentSourceId: itemId,
@@ -1587,6 +1640,7 @@ export function createDemoScfdClient(): ScfdClient {
       if (resource === DemoResource.Pipelines && itemId && path[3] === DemoSegment.Stages) {
         const pipeline = pipelines.find((row) => row.id === itemId);
         if (!pipeline) return missing();
+        const loaded = isAvailable(pipeline.contentSourceId);
         return reply(
           (['postPreviewCapture', 'postFollowUpCapture', 'postContentProcessing'] as const).map((kind) => {
             const schedule = pipeline.schedules.find((row) => row.type === kind);
@@ -1597,7 +1651,7 @@ export function createDemoScfdClient(): ScfdClient {
             };
             return {
               type: kind,
-              isAvailable: pipeline.status === PipelineStatus.Active,
+              isAvailable: loaded && pipeline.status === PipelineStatus.Active,
               schedule,
               options:
                 schedule?.stage ??
@@ -1614,7 +1668,7 @@ export function createDemoScfdClient(): ScfdClient {
                     processorLabels: { 'saved-reading@1': 'Saved reading', 'rental-terms@1': 'Rental terms' },
                   }
                 : {}),
-              ...(kind === WorkType.PostPreviewCapture && pipeline.scope.url
+              ...(loaded && kind === WorkType.PostPreviewCapture && pipeline.scope.url
                 ? { catalog: { label: 'Source catalog', url: pipeline.scope.url } }
                 : {}),
               runs: runs.filter((run) => run.pipelineId === itemId && run.type === kind),
@@ -1715,7 +1769,13 @@ export function createDemoScfdClient(): ScfdClient {
       return reply(next);
     }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Tenants) {
-      const row = { id: id(), slug: String(body.slug), name: String(body.name), status: 'active', createdAtUtc: now() };
+      const slug = String(body.slug).trim().toLowerCase();
+      if (slug.length > TenantSlugMaxLength || !TenantSlug.test(slug))
+        return Response.json(
+          { title: 'The slug must be 1–63 lowercase letters, digits and inner hyphens.' },
+          { status: 400 },
+        );
+      const row = { id: id(), slug, name: String(body.name), status: 'active', createdAtUtc: now() };
       tenants.push(row);
       return reply(row);
     }
@@ -1791,6 +1851,7 @@ export function createDemoScfdClient(): ScfdClient {
         return Response.json({ title: 'Enable this source first' }, { status: 409 });
       if (pipeline.status !== PipelineStatus.Active)
         return Response.json({ title: 'Turn this section on first' }, { status: 409 });
+      if (!isAvailable(pipeline.contentSourceId)) return Response.json({ title: DemoUnloadedTitle }, { status: 409 });
       if (pipeline.schedules.some((row) => row.type === body.type && row.stage?.isDisabled))
         return Response.json({ title: 'This stage is disabled.' }, { status: 409 });
       const row: RunModel = {

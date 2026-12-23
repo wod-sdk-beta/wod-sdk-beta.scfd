@@ -19,7 +19,17 @@ describe('SCFD console client', () => {
       return Response.json({
         data:
           path === '/api/content-sources/overview'
-            ? [{ contentSourceId: 's', name: 'Afisha.uz', status: 'idle', newPostsDaily: [], sections: [], health: {} }]
+            ? [
+                {
+                  contentSourceId: 's',
+                  isAvailable: true,
+                  name: 'Afisha.uz',
+                  status: 'idle',
+                  newPostsDaily: [],
+                  sections: [],
+                  health: {},
+                },
+              ]
             : path === '/api/content-sources/s/posts'
               ? [{ postId: 'p', type: 'event' }]
               : path.endsWith('/revisions') || path === '/api/content-publishers'
@@ -184,9 +194,24 @@ describe('SCFD console client', () => {
   it('rejects an overview row without its health', async () => {
     const api = createScfdClient({
       fetch: async () =>
-        Response.json({ data: [{ contentSourceId: 's', name: 'n', status: 'idle', newPostsDaily: [], sections: [] }] }),
+        Response.json({
+          data: [
+            { contentSourceId: 's', isAvailable: true, name: 'n', status: 'idle', newPostsDaily: [], sections: [] },
+          ],
+        }),
     });
     expect((await api.listContentSourceOverview()).ok).toBe(false);
+  });
+
+  it('rejects an overview row without its availability, and reads a publisher without a registration flag', async () => {
+    const read = (data: unknown) => createScfdClient({ fetch: async () => Response.json({ data }) });
+    const health = { hostKey: 'host', minDelayMs: 5000, consecutiveFailures: 0 };
+    const row = { contentSourceId: 's', name: 'n', status: 'idle', newPostsDaily: [], sections: [], health };
+    expect((await read([row]).listContentSourceOverview()).ok).toBe(false);
+    expect((await read([{ ...row, isAvailable: false }]).listContentSourceOverview()).ok).toBe(true);
+    const at = '2026-11-10T08:00:00Z';
+    const publisher = { id: 'p', key: 'k', name: 'N', description: 'd', createdAt: at, updatedAt: at };
+    expect((await read([publisher]).listContentPublishers()).ok).toBe(true);
   });
 
   it('requests processing evidence for one source and preserves a read of every source', async () => {

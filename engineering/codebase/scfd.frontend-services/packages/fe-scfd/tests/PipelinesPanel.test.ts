@@ -2,7 +2,7 @@ import { defineComponent, h, shallowRef, type PropType } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
-import type { PipelineModel, RunModel } from '../src/contracts';
+import type { ContentSourceOverviewModel, PipelineModel, RunModel } from '../src/contracts';
 import PipelinesPanel from '../src/admin/scfdConsole/PipelinesPanel.vue';
 import { FetchOutcomeType, RunReasonType } from '../src/contracts';
 
@@ -49,6 +49,7 @@ function show(
   pipelines: readonly PipelineModel[],
   runs: readonly RunModel[] = [],
   reads: Readonly<Record<string, ReadState>> = {},
+  overview?: ContentSourceOverviewModel,
 ) {
   const retryRuns = vi.fn(() => Promise.resolve());
   session = {
@@ -57,6 +58,7 @@ function show(
     runs: shallowRef(runs),
     can: () => true,
     sourceName: () => 'Afisha.uz',
+    overviewOf: () => overview,
     pipelineLabel: (pipeline: PipelineModel) => pipeline.name ?? pipeline.id,
     runStateOf: (id: string) => reads[id] ?? 'ready',
     retryRuns,
@@ -250,5 +252,31 @@ describe('filter strip', () => {
     await strip.get('[data-filter-summary-clear]').trigger('click');
     expect(wrapper.findAll('[data-pipeline-row]')).toHaveLength(2);
     expect(filterNamed(wrapper, 'all').attributes('data-pressed')).toBe('true');
+  });
+});
+
+describe('a source this host has not loaded', () => {
+  const overview = {
+    contentSourceId: 'afisha',
+    isAvailable: false,
+    status: 'idle',
+    contentSourceStatus: 'active',
+    sections: [],
+  } as unknown as ContentSourceOverviewModel;
+  const stored = { type: 'capture', modeType: 'interval', isEnabled: true, nextDueAtUtc: '2026-11-30T09:00:00Z' };
+
+  it('says so on its rows and counts them as neither in flight nor needing attention', () => {
+    const { wrapper } = show(
+      [pipelineOf('p1', { name: 'Fairs', status: 'paused' }), pipelineOf('p2', { schedules: [stored] as never })],
+      [runOf('p1', { status: 'queued' }), runOf('p1', { status: 'failed' })],
+      {},
+      overview,
+    );
+    for (const id of ['p1', 'p2']) expect(rowOf(wrapper, id).text()).toContain('not available');
+    expect(rowOf(wrapper, 'p1').get('[data-pipeline-state]').attributes('data-pipeline-state')).toBe('paused');
+    expect(rowOf(wrapper, 'p2').text()).not.toContain('next');
+    expect(filterNamed(wrapper, 'all').text()).toContain('2');
+    expect(filterNamed(wrapper, 'active').text()).toContain('0');
+    expect(filterNamed(wrapper, 'attention').text()).toContain('0');
   });
 });

@@ -36,6 +36,7 @@ public sealed class FakeContentSourceOverviewBroker(
     private readonly Dictionary<string, DateTimeOffset> pauses = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> failures = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, (long Pending, long Failed)> backlogs = [];
+    private readonly HashSet<Guid> unavailable = [];
 
     private TimeProvider Clock => time ?? TimeProvider.System;
 
@@ -86,7 +87,7 @@ public sealed class FakeContentSourceOverviewBroker(
                     || own.Any(pipeline => Stages(pipeline, source, contentSourceRuns, null, now).Any(ContentSourceSummaryRules.IsAttentionNeeded))
                     ? ContentSourceCollectionStatus.NeedsAttention
                 : sections.Any(section => section.IsCollecting) ? ContentSourceCollectionStatus.Healthy : ContentSourceCollectionStatus.Idle;
-            overviews.Add(new ContentSourceOverviewModel
+            overviews.Add(ContentSourceAvailabilityRules.Limit(new ContentSourceOverviewModel
             {
                 ContentSourceId = source.Id,
                 Name = source.Name,
@@ -98,6 +99,7 @@ public sealed class FakeContentSourceOverviewBroker(
                 ContentPublisherId = source.ContentPublisherId,
                 Status = state,
                 ContentSourceStatus = source.Status,
+                IsAvailable = IsAvailable(source.Id),
                 LastPostFollowUpCapture = lastPostFollowUpCapture,
                 LastSuccessfulPostFollowUpCapture = lastSuccessfulPostFollowUpCapture,
                 NextPostFollowUpCaptureAt = sections.Where(section => section.IsCollecting && section.NextDueAt is not null).Min(section => section.NextDueAt),
@@ -107,7 +109,7 @@ public sealed class FakeContentSourceOverviewBroker(
                 NewPostsDaily = Daily(links.Where(link => link.ContentSourceId == source.Id), now),
                 Sections = sections,
                 Health = health,
-            });
+            }));
         }
 
         return Result<IReadOnlyList<ContentSourceOverviewModel>>.Ok([.. overviews
@@ -140,7 +142,8 @@ public sealed class FakeContentSourceOverviewBroker(
         var sections = new List<ContentSourceSummarySectionModel>();
         foreach (var pipeline in own)
         {
-            var stages = Stages(pipeline, source, contentSourceRuns, waiting.GetValueOrDefault(pipeline.Id), now);
+            var stages = Stages(pipeline, source, contentSourceRuns, waiting.GetValueOrDefault(pipeline.Id), now)
+                .Select(stage => ContentSourceAvailabilityRules.Limit(stage, IsAvailable(source.Id))).ToList();
 
             if (stages.Count == 0)
                 continue;
@@ -298,6 +301,26 @@ public sealed class FakeContentSourceOverviewBroker(
 
         lock (posts.Gate)
             backlogs[pipelineId] = (pending, failed);
+    }
+
+    /// <summary>Sets whether the host loaded a source's package; every source is available until set otherwise.</summary>
+    /// <param name="contentSourceId">The source.</param>
+    /// <param name="isAvailable">Whether the host loaded the package.</param>
+    public void SeedAvailability(Guid contentSourceId, bool isAvailable)
+    {
+        lock (posts.Gate)
+        {
+            if (isAvailable)
+                unavailable.Remove(contentSourceId);
+            else
+                unavailable.Add(contentSourceId);
+        }
+    }
+
+    private bool IsAvailable(Guid contentSourceId)
+    {
+        lock (posts.Gate)
+            return !unavailable.Contains(contentSourceId);
     }
 
     /// <summary>Builds a source's host health from the run fake, with the seeded pause and failures.</summary>

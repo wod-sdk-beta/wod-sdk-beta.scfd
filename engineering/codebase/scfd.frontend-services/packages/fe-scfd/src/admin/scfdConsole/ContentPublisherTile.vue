@@ -71,7 +71,7 @@ const trend = computed(() => publisherTrendOf(props.publisher.sources));
       </span>
     </div>
     <p v-if="props.matchingCount !== undefined" class="text-xs text-muted-foreground">
-      Activity for all available sources of this publisher
+      Activity for all sources of this publisher
     </p>
   </article>
 </template>

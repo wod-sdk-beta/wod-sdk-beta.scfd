@@ -415,7 +415,7 @@ public sealed class ContentSourceOverviewStoreTests
         ContentSourceHost.Value(await host.Overview.ListPostRevisionsAsync(post));
 
     private static async Task<Guid> RegisterAsync(ContentSourceHost host, string handle = Handle, string? name = null, string? publisher = null) =>
-        ContentSourceHost.Value(await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        ContentSourceHost.Value(await host.Registry.Declarer(host.Services).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap, name) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(publisher ?? handle) },
         })).Id;

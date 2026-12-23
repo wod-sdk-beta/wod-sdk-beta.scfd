@@ -1,5 +1,16 @@
-import { type ContentSourceOverviewModel, ContentSourceOverviewState, ContentSourceStatus } from '../../contracts';
+import {
+  type ContentSourceOverviewModel,
+  ContentSourceOverviewState,
+  ContentSourceStatus,
+  RunStatus,
+} from '../../contracts';
 import { readMethodOf, ReadMethod } from './ContentSourceWords';
+
+/** The state label of a source whose package this host has not loaded. @internal */
+const UnavailableLabel = 'Not available';
+
+/** Why such a source runs nothing. @internal */
+const UnavailableReason = 'This host has not loaded the package that reads this source. Collected posts stay readable.';
 
 /** Visible source-channel labels, shared by source cards and the detail header. */
 export const PlatformInstanceTypeLabels: Record<ReadMethod, string> = {
@@ -47,8 +58,26 @@ export function contentSourcePauseReason(state?: ContentSourceStatus, supported 
   return `This source is ${reason}. Its reading state cannot be changed here.`;
 }
 
-/** Separates source enablement from work currently running and host health. */
+/** Why this host cannot run a source; empty when it can, or while the source is not read. */
+export function contentSourceUnavailableReason(source?: Pick<ContentSourceOverviewModel, 'isAvailable'>) {
+  return source && !source.isAvailable ? UnavailableReason : '';
+}
+
+/** The state a source counts under in filters and counts of what runs; none for an unavailable source. */
+export function contentSourceRunState(source: ContentSourceOverviewModel) {
+  return source.isAvailable ? source.status : undefined;
+}
+
+/** A source's last collection; an unavailable source's unfinished run gives way to its last success. */
+export function contentSourceLastCollection(source: ContentSourceOverviewModel) {
+  const last = source.lastPostFollowUpCapture;
+  const unfinished = last?.status === RunStatus.Running || last?.status === RunStatus.Queued;
+  return source.isAvailable || !unfinished ? last : source.lastSuccessfulPostFollowUpCapture;
+}
+
+/** Names a source's state: unavailability first, then enablement, then what it is doing. */
 export function contentSourceStateLabel(source: ContentSourceOverviewModel) {
+  if (!source.isAvailable) return UnavailableLabel;
   const stateLabel = source.contentSourceStatus && ContentSourceStatusLabels[source.contentSourceStatus];
   if (stateLabel) return stateLabel;
   const overviewLabel = OverviewStateLabels[source.status];

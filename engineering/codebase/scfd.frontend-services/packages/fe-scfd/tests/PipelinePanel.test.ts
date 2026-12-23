@@ -49,9 +49,11 @@ interface Setup {
   /** Whether the session's read of the run history fails. */
   readonly runsFail?: () => boolean;
   readonly autoOff?: boolean;
+  /** This host has not loaded the source's package, so its stages have no run capability. */
+  readonly unloaded?: boolean;
 }
 
-function fetchOf({ runsFail = () => false, autoOff = false }: Setup) {
+function fetchOf({ runsFail = () => false, autoOff = false, unloaded = false }: Setup) {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
     const reply = (data: unknown) => Response.json({ data });
@@ -88,7 +90,21 @@ function fetchOf({ runsFail = () => false, autoOff = false }: Setup) {
             : {}),
         },
       ]);
-    if (url.pathname === '/api/pipelines/pipeline-1/stages') return reply(stages);
+    if (url.pathname === '/api/content-sources/overview' && unloaded)
+      return reply([
+        {
+          contentSourceId: 'source-1',
+          isAvailable: false,
+          name: 'Rentals',
+          status: 'idle',
+          contentSourceStatus: 'active',
+          newPostsDaily: [],
+          sections: [],
+          health: { hostKey: 'rentals.example', minDelayMs: 5000, consecutiveFailures: 0 },
+        },
+      ]);
+    if (url.pathname === '/api/pipelines/pipeline-1/stages')
+      return reply(unloaded ? stages.map((stage) => ({ ...stage, isAvailable: false })) : stages);
     if (url.pathname === '/api/runs')
       return runsFail() ? Response.json({ title: 'Unavailable' }, { status: 503 }) : reply([run]);
     if (url.pathname === '/api/runs/run-1') return reply(run);
@@ -148,6 +164,18 @@ describe('section page', () => {
     expect(detail.text()).toContain('Last run ended rate limited');
     expect(detail.get('a').text()).toBe('the run');
     expect(places).toContainEqual({ kind: 'pipeline', id: 'pipeline-1', run: 'run-1' });
+  });
+});
+
+describe('a source this host has not loaded', () => {
+  it('says so on the section page and disables each stage’s Run now with the reason', async () => {
+    const { wrapper } = await show({}, { unloaded: true });
+    await vi.waitFor(() => expect(wrapper.find('[data-source-unavailable]').exists()).toBe(true));
+    await vi.waitFor(() => expect(wrapper.findAll('article')).toHaveLength(3));
+    for (const card of wrapper.findAll('article')) {
+      expect(card.text()).toContain('This host has not loaded the package that reads this source.');
+      expect(card.get('footer button[aria-describedby]').attributes('disabled')).toBeDefined();
+    }
   });
 });
 

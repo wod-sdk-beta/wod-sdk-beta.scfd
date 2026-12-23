@@ -22,6 +22,10 @@ const subscriptionsFailed = computed(
   () =>
     session.subscriptionState.value === ReadState.Unavailable || session.subscriptionState.value === ReadState.Stale,
 );
+/** Whether the subscribers read failed, so an empty list proves nothing. */
+const tenantsFailed = computed(
+  () => session.tenantState.value === ReadState.Unavailable || session.tenantState.value === ReadState.Stale,
+);
 const { tenants, subscriptions, pipelines, pending, can, registerTenant, subscribe } = session;
 const props = defineProps<{ section?: string }>();
 const name = ref('');
@@ -136,6 +140,14 @@ function create() {
         <p v-else-if="!session.loaded.value" class="mt-4 text-sm text-muted-foreground" role="status">
           Loading subscribers…
         </p>
+        <div
+          v-else-if="tenantsFailed"
+          class="mt-4 flex flex-wrap items-center gap-3"
+          v-bind="{ 'data-subscribers-failed': '' }"
+        >
+          <p role="alert" class="text-sm text-destructive">The subscribers could not be loaded.</p>
+          <Button :variant="ButtonVariant.Outline" :size="Size.Sm" @click="session.refresh()">Retry</Button>
+        </div>
         <p v-else class="mt-4 text-sm text-muted-foreground">
           {{ props.section ? 'No subscribers follow this section.' : 'No subscribers yet.' }}
         </p>

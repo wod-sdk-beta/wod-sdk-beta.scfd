@@ -23,6 +23,7 @@ afterEach(() => {
 
 const source = {
   contentSourceId: 'source-1',
+  isAvailable: true,
   name: 'Afisha.uz',
   key: 'www_afisha_uz',
   platformInstanceType: 'other',

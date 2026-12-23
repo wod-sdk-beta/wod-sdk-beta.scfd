@@ -11,6 +11,7 @@ import PipelineStageCard from './PipelineStageCard.vue';
 import ContentSourceProfilePipelines from './ContentSourceProfilePipelines.vue';
 import { contentSourceProfileSchema } from './ContentSourceProfileSchema';
 import { useContentSourceModelProcessing } from './UseContentSourceModelProcessing';
+import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { ContentSourceTab } from './ContentSourceTab';
@@ -22,6 +23,7 @@ const profileSchema = computed(() =>
   contentSourceProfileSchema(session.capabilities.value[props.source.contentSourceId]?.configuration.scopeSchema),
 );
 const usesPublisherProfile = computed(() => isInstagram.value || !!profileSchema.value?.fixedUrl);
+const unavailableReason = computed(() => contentSourceUnavailableReason(props.source));
 const { mode, label: processLabel } = useContentSourceModelProcessing(() => props.source.contentSourceId);
 const processNotes: Readonly<Record<ModelProcessingModeType, string>> = {
   auto: 'New posts are queued for tagging automatically.',
@@ -90,6 +92,7 @@ const orderedStages = computed(() => inStageOrder(stages.value));
           :key="`${pipelineId}:${stage.type}`"
           :stage="stage"
           :pipeline-id="pipelineId"
+          :unavailable-reason="unavailableReason"
           @updated="refresh()"
         />
       </section>

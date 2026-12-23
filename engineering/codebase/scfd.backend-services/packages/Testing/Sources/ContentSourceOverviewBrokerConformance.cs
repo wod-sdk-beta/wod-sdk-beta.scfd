@@ -48,6 +48,11 @@ public abstract class ContentSourceOverviewBrokerConformance
     /// <param name="seed">The answers.</param>
     protected abstract Task SeedAnswersAsync(ProcessedAnswerSeed seed);
 
+    /// <summary>Loads or unloads a source's package on the implementation's host.</summary>
+    /// <param name="source">The source.</param>
+    /// <param name="isAvailable">Whether the host has the package.</param>
+    protected abstract Task SetAvailableAsync(ContentSourceModel source, bool isAvailable);
+
     /// <summary>Pauses a source's host until a moment, as a refused request would, in the store.</summary>
     /// <param name="source">The source whose host pauses.</param>
     /// <param name="until">When the pause ends.</param>
@@ -976,6 +981,121 @@ public abstract class ContentSourceOverviewBrokerConformance
         days[0].Should().Match<ContentSourceDayActivityModel>(value => value.Failed == 1 && value.NewPosts == 0);
         days[1].Runs.Should().BeEmpty();
         days[1].Should().Match<ContentSourceDayActivityModel>(value => value.Failed == 0 && value.NewPosts == 2);
+    }
+
+    /// <summary>An unloaded source keeps its sections, history and posts and promises no run.</summary>
+    [Fact]
+    public async Task ListOverview_ShouldPromiseNoWork_WhileTheHostHasNotLoadedTheSource()
+    {
+        var context = await ContextAsync();
+        var listing = await PipelineAsync(context);
+        var staged = await StagedPipelineAsync(context);
+        var due = Clock.GetUtcNow().AddHours(2);
+        (await SetNextDueAsync(listing, WorkType.Capture, due)).Should().BeTrue();
+        (await SetNextDueAsync(staged, WorkType.PostFollowUpCapture, due)).Should().BeTrue();
+        var postId = await SavePostAsync(context, "one", "One");
+
+        var healthy = Single(await Overview.ListOverviewAsync());
+
+        healthy.Should().Match<ContentSourceOverviewModel>(value => value.IsAvailable && value.Status == ContentSourceCollectionStatus.Healthy);
+        healthy.NextPostFollowUpCaptureAt.Should().BeCloseTo(due, TimeSpan.FromMilliseconds(1));
+        healthy.Sections.Should().HaveCount(2).And.OnlyContain(section => section.IsCollecting && section.NextDueAt != null
+            && section.NextWorkType != null && section.PostFollowUpCaptureType != null);
+
+        var run = Value(await Runs.StartAsync(listing.Id));
+        OnRunStarted(run, context.ContentSource.Id);
+        var collecting = Single(await Overview.ListOverviewAsync());
+        collecting.Status.Should().Be(ContentSourceCollectionStatus.Collecting);
+
+        await SetAvailableAsync(context.ContentSource, false);
+        var unloaded = Single(await Overview.ListOverviewAsync());
+
+        unloaded.Should().Match<ContentSourceOverviewModel>(value => !value.IsAvailable
+            && value.Status == ContentSourceCollectionStatus.Idle && value.NextPostFollowUpCaptureAt == null);
+        unloaded.Sections.Should().OnlyContain(section => !section.IsCollecting && !section.IsPaused && section.NextDueAt == null
+            && section.NextWorkType == null && section.PostFollowUpCaptureType == null);
+        unloaded.ContentSourceStatus.Should().Be(ContentSourceStatus.Active);
+        unloaded.Sections.Select(Stored).Should().Equal(collecting.Sections.Select(Stored));
+        unloaded.LastPostFollowUpCapture.Should().BeEquivalentTo(collecting.LastPostFollowUpCapture);
+        unloaded.PostCount.Should().Be(1);
+        unloaded.NewPostsDaily.Should().Equal(collecting.NewPostsDaily);
+        unloaded.Health.Should().BeEquivalentTo(collecting.Health);
+        Value(await Overview.ListContentSourcePostsAsync(context.ContentSource.Id)).Should().ContainSingle(post => post.PostId == postId);
+
+        await SetAvailableAsync(context.ContentSource, true);
+
+        Single(await Overview.ListOverviewAsync()).Should().BeEquivalentTo(collecting);
+
+        if (!await FinishRunAsync(run, RunStatus.Failed, Clock.GetUtcNow().AddHours(-1)))
+            return;
+
+        Single(await Overview.ListOverviewAsync()).Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention);
+        await SetAvailableAsync(context.ContentSource, false);
+        Single(await Overview.ListOverviewAsync()).Should().Match<ContentSourceOverviewModel>(value =>
+            value.Status == ContentSourceCollectionStatus.Idle && value.LastPostFollowUpCapture!.Status == RunStatus.Failed);
+
+        static (Guid, string?, string?, TimeSpan?, TimeSpan?, int?, Guid?, int, int) Stored(ContentSourceSectionModel section) =>
+            (section.PipelineId, section.Name, section.Url, section.CaptureEvery, section.CheckEvery, section.MaxPages,
+                section.LastRun?.RunId, section.Posts, section.Subscribers);
+    }
+
+    /// <summary>The operator's pipeline switch and the host's cooldown stay apart from the package.</summary>
+    [Fact]
+    public async Task ListOverview_ShouldKeepThePauseAndTheCooldownApart_WhileTheHostHasNotLoadedTheSource()
+    {
+        var context = await ContextAsync();
+        var pipeline = await PipelineAsync(context);
+        await SetAvailableAsync(context.ContentSource, false);
+        (await PauseHostAsync(context.ContentSource, Clock.GetUtcNow().AddHours(1))).Should().BeTrue();
+
+        Value(await Runs.SetPausedAsync(pipeline.Id, true));
+        var unloaded = Single(await Overview.ListOverviewAsync());
+
+        unloaded.Should().Match<ContentSourceOverviewModel>(value => !value.IsAvailable && value.Status == ContentSourceCollectionStatus.Idle
+            && value.ContentSourceStatus == ContentSourceStatus.Active && value.Health.PausedUntil != null);
+        unloaded.Sections.Single().IsPaused.Should().BeTrue();
+
+        await SetAvailableAsync(context.ContentSource, true);
+        var loaded = Single(await Overview.ListOverviewAsync());
+
+        loaded.Should().Match<ContentSourceOverviewModel>(value => value.IsAvailable && value.Status == ContentSourceCollectionStatus.NeedsAttention);
+        loaded.Sections.Single().IsPaused.Should().BeTrue();
+
+        await SetAvailableAsync(context.ContentSource, false);
+        Value(await Runs.SetPausedAsync(pipeline.Id, false));
+
+        Single(await Overview.ListOverviewAsync()).Sections.Single().IsPaused.Should().BeFalse();
+    }
+
+    /// <summary>An unloaded source's summary keeps its stages and attention, and drops every next run.</summary>
+    [Fact]
+    public async Task GetSummary_ShouldKeepTheStagesWithoutANextRun_WhileTheHostHasNotLoadedTheSource()
+    {
+        var context = await ContextAsync();
+        var pipeline = await StagedPipelineAsync(context);
+        var failed = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
+        OnRunStarted(failed, context.ContentSource.Id);
+        (await FinishRunAsync(failed, RunStatus.Failed, Clock.GetUtcNow().AddHours(-1))).Should().BeTrue();
+        (await SeedDetailsBacklogAsync(pipeline, pending: 3, failed: 2)).Should().BeTrue();
+        (await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, Clock.GetUtcNow().AddHours(-2))).Should().BeTrue();
+        Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
+        var loaded = Value(await Overview.GetSummaryAsync(context.ContentSource.Id));
+        loaded.Sections.Single().Stages[1].Should().Match<ContentSourceStageSummaryModel>(stage => stage.NextDueAt != null && stage.IsOverdue);
+
+        await SetAvailableAsync(context.ContentSource, false);
+        var unloaded = Value(await Overview.GetSummaryAsync(context.ContentSource.Id));
+
+        var stages = unloaded.Sections.Should().ContainSingle().Which.Stages;
+        stages.Should().OnlyContain(stage => stage.NextDueAt == null && !stage.IsOverdue);
+        stages.Should().BeEquivalentTo(loaded.Sections.Single().Stages, options => options.Excluding(stage => stage.NextDueAt)
+            .Excluding(stage => stage.IsOverdue).WithStrictOrdering());
+        unloaded.Attention.Should().BeEquivalentTo(loaded.Attention, options => options.WithStrictOrdering())
+            .And.Contain(item => item.Type == ContentSourceAttentionType.StageFailed);
+        unloaded.Days.Should().BeEquivalentTo(loaded.Days);
+
+        await SetAvailableAsync(context.ContentSource, true);
+
+        Value(await Overview.GetSummaryAsync(context.ContentSource.Id)).Should().BeEquivalentTo(loaded);
     }
 
     private async Task<PipelineModel> StagedPipelineAsync(Context context) => Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration

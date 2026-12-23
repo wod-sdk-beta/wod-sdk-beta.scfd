@@ -17,6 +17,7 @@ const wrappers: VueWrapper[] = [];
 
 const source: ContentSourceOverviewModel = {
   contentSourceId: 'source-1',
+  isAvailable: true,
   name: 'Afisha',
   key: 'afisha_uz',
   platformInstanceType: 'other',

@@ -57,6 +57,7 @@ const gap = (el: Element, device: Device) => spacing(el, device, 'gap-y', 'gap')
 
 const source = {
   contentSourceId: 'source-1',
+  isAvailable: true,
   name: 'Afisha.uz',
   key: 'www_afisha_uz',
   platformInstanceType: 'other',

@@ -39,6 +39,9 @@ public sealed record ContentSourceOverviewModel
     /// <summary>Gets the source's master availability, independent of its sections' individual pauses.</summary>
     public ContentSourceStatus ContentSourceStatus { get; init; } = ContentSourceStatus.Active;
 
+    /// <summary>Gets whether this host loaded the source's package, so that it can run the source's work.</summary>
+    public required bool IsAvailable { get; init; }
+
     /// <summary>Gets the newest post-details run across the source's sections, whatever its outcome.</summary>
     public ContentSourcePostFollowUpCaptureModel? LastPostFollowUpCapture { get; init; }
 

@@ -1,6 +1,6 @@
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents a section of a source summary: one pipeline and the stages it can run.</summary>
+/// <summary>Represents a section of a source summary: one pipeline and its stages.</summary>
 public sealed record ContentSourceSummarySectionModel
 {
     /// <summary>Gets the section's pipeline.</summary>
@@ -15,6 +15,6 @@ public sealed record ContentSourceSummarySectionModel
     /// <summary>Gets the active subscriptions that follow the section; 0 when none.</summary>
     public required int Subscribers { get; init; }
 
-    /// <summary>Gets the section's available stages in console order.</summary>
+    /// <summary>Gets the section's stages in console order.</summary>
     public required IReadOnlyList<ContentSourceStageSummaryModel> Stages { get; init; }
 }

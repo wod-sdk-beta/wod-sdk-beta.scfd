@@ -5,8 +5,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 /// <summary>Represents one stage in a source section.</summary>
 /// <param name="Type">The stage's work kind.</param>
-/// <param name="IsAvailable">Whether the source section can run this stage.</param>
-/// <param name="Schedule">The saved schedule, if configured.</param>
+/// <param name="IsAvailable">Whether this host can run this stage on the section.</param>
+/// <param name="Schedule">The saved schedule, if configured; without a next due time on an unavailable source.</param>
 /// <param name="Options">The effective batch and filter settings.</param>
 /// <param name="Pending">The open checkpoint pages or discoveries queued for a details capture, when counted.</param>
 /// <param name="Failed">The failed details captures, parked included; null outside Post FollowUp Capture.</param>

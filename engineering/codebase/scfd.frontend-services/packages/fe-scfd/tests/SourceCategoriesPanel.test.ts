@@ -35,6 +35,7 @@ function pipelineOf(id: string, url: string, on: boolean, stages = false, paused
 
 const source = {
   contentSourceId: 'anons',
+  isAvailable: true,
   name: 'Anons.uz',
   contentSourceStatus: 'active',
   sections: [],
@@ -46,6 +47,8 @@ interface Setup {
   readonly contentSourceStatus?: ContentSourceStatus;
   readonly result?: Promise<boolean>;
   readonly loaded?: boolean;
+  /** This host has not loaded the source's package. */
+  readonly unloaded?: boolean;
 }
 
 /** Mounts the panel over a session listing concerts, theatre and expo, concerts collected and theatre off. */
@@ -81,7 +84,11 @@ async function mountPanel(setup: Setup = {}) {
   } as unknown as ScfdConsole;
   const wrapper = mount(SourceCategoriesPanel, {
     props: {
-      source: { ...source, ...(setup.contentSourceStatus ? { contentSourceStatus: setup.contentSourceStatus } : {}) },
+      source: {
+        ...source,
+        ...(setup.contentSourceStatus ? { contentSourceStatus: setup.contentSourceStatus } : {}),
+        ...(setup.unloaded ? { isAvailable: false } : {}),
+      },
     },
     attachTo: document.body,
   });
@@ -92,6 +99,12 @@ async function mountPanel(setup: Setup = {}) {
 const tile = (wrapper: VueWrapper, key: string) => wrapper.get(`[data-tile="${key}"]`);
 
 describe('the Overview’s Categories panel', () => {
+  it('says why a source this host has not loaded lists nothing, rather than that it has no categories', async () => {
+    const { wrapper } = await mountPanel({ unloaded: true, pipelines: [], loaded: false });
+    const panel = wrapper.get('section[data-overview-panel="categories"]');
+    expect(panel.get('[role="status"]').text()).toContain('This host has not loaded the package');
+  });
+
   it('lists every category the source offers, on or off, under its heading, selected meaning collected', async () => {
     const { wrapper } = await mountPanel();
     const panel = wrapper.get('section[data-overview-panel="categories"]');

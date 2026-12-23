@@ -42,10 +42,12 @@ internal sealed partial class ModuleContentSourceOverviewBroker
         var health = ContentSourceOverviewRules.Health(address.HostKey, hosts.GetValueOrDefault(address.HostKey), refusals.GetValueOrDefault(source.Id), now);
 
         var sections = new List<ContentSourceSummarySectionModel>();
+        bool isAvailable = eligible.Contains(source.Id);
         foreach (var pipeline in pipelines)
         {
             var (pending, failed, subscribers) = counts.GetValueOrDefault(pipeline.Id);
-            var stages = SectionStages(adapter, source, descriptor, pipeline, stageRuns, (pending, failed), now);
+            var stages = SectionStages(adapter, source, descriptor, pipeline, stageRuns, (pending, failed), now)
+                .Select(stage => ContentSourceAvailabilityRules.Limit(stage, isAvailable)).ToList();
 
             if (stages.Count == 0)
                 continue;
@@ -67,7 +69,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker
         });
     }
 
-    /// <summary>Builds a section's available stages from the stage runs, in the console order.</summary>
+    /// <summary>Builds a section's stages from the stage runs, in the console order.</summary>
     /// <param name="adapter">The adapter serving the source, or null.</param>
     /// <param name="source">The section's source.</param>
     /// <param name="descriptor">The adapter's descriptor (<see cref="PipelineStages.Describe"/>).</param>

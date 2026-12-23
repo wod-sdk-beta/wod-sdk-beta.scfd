@@ -41,11 +41,16 @@ const subscriptionOf = (id: string, fields: Partial<SubscriptionModel>): Subscri
   ...fields,
 });
 
-function show(subscriptions: readonly SubscriptionModel[], { loaded = true, tenants = [tenant] } = {}) {
+function show(
+  subscriptions: readonly SubscriptionModel[],
+  { loaded = true, tenants = [tenant], tenantState = 'ready' } = {},
+) {
   const pipelines = [pipeline];
   session = {
     loaded: shallowRef(loaded),
     tenants: shallowRef(tenants),
+    tenantState: shallowRef(tenantState),
+    refresh: vi.fn(),
     subscriptions: shallowRef(subscriptions),
     subscriptionState: shallowRef('ready'),
     retrySubscriptions: vi.fn(),
@@ -112,6 +117,15 @@ describe('subscribers page while loading', () => {
     expect(wrapper.text()).not.toContain('Loading');
     expect(wrapper.text()).toContain('No subscribers yet.');
     expect(wrapper.text()).toContain('No subscriptions in this workspace.');
+  });
+
+  it('says the subscribers could not be loaded, with a Retry, instead of that there are none', async () => {
+    const wrapper = show([], { tenants: [], tenantState: 'unavailable' });
+    const failed = wrapper.get('[data-subscribers-failed]');
+    expect(failed.text()).toContain('The subscribers could not be loaded.');
+    expect(wrapper.text()).not.toContain('No subscribers yet.');
+    await failed.get('button').trigger('click');
+    expect(session.refresh).toHaveBeenCalledOnce();
   });
 
   it('shows what it already holds while the rest loads', () => {

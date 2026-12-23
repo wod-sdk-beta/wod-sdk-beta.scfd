@@ -299,6 +299,7 @@ function contentSourceOverviews(value: unknown): Result<readonly ContentSourceOv
         typeof row.contentSourceId === 'string' &&
         typeof row.name === 'string' &&
         typeof row.status === 'string' &&
+        typeof row.isAvailable === 'boolean' &&
         Array.isArray(row.newPostsDaily) &&
         Array.isArray(row.sections) &&
         row.health !== null &&

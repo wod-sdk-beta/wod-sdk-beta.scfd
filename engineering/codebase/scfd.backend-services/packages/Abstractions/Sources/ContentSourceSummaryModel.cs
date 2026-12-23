@@ -6,7 +6,7 @@ public sealed record ContentSourceSummaryModel
     /// <summary>Gets the source's identifier.</summary>
     public required Guid ContentSourceId { get; init; }
 
-    /// <summary>Gets the sections with an available stage, oldest first as the overview orders them.</summary>
+    /// <summary>Gets the sections with a stage, oldest first as the overview orders them.</summary>
     public required IReadOnlyList<ContentSourceSummarySectionModel> Sections { get; init; }
 
     /// <summary>Gets what needs the operator, most severe first, then newest.</summary>

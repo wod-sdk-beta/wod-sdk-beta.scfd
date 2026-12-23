@@ -3,7 +3,7 @@ import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import ContentSourceHeader from '../src/admin/scfdConsole/ContentSourceHeader.vue';
-import { ScfdConsoleKey } from '../src/admin/scfdConsole/ScfdConsole';
+import { type ActionOptions, ScfdConsoleKey } from '../src/admin/scfdConsole/ScfdConsole';
 import type { RunModel, ContentSourceOverviewModel } from '../src/contracts';
 
 const wrappers: ReturnType<typeof mount>[] = [];
@@ -20,6 +20,7 @@ afterEach(() => {
 /** Afisha.uz with one collected section, last collected 3 hours ago, next due in 2 hours. */
 const source = {
   contentSourceId: 'source-1',
+  isAvailable: true,
   name: 'Afisha.uz',
   key: 'www_afisha_uz',
   platformInstanceType: 'other',
@@ -73,7 +74,7 @@ function mountHeader({
   shown = {} as Partial<ContentSourceOverviewModel>,
   operator = true,
   runs = [] as RunModel[],
-  collectNow = vi.fn<(id: string, options?: { quiet?: boolean }) => Promise<boolean>>(async () => true),
+  collectNow = vi.fn<(id: string, options?: ActionOptions) => Promise<boolean>>(async () => true),
   stopContentSourceRuns = vi.fn<(id: string, options?: { quiet?: boolean }) => Promise<boolean>>(async () => true),
 } = {}) {
   const session = {
@@ -315,7 +316,7 @@ describe('the run control', () => {
     const collectNow = vi.fn(() => start.promise);
     const { wrapper, session } = mountHeader({ collectNow });
     await runControl(wrapper).trigger('click');
-    expect(collectNow).toHaveBeenCalledWith('source-1', { quiet: true });
+    expect(collectNow).toHaveBeenCalledWith('source-1', expect.objectContaining({ quiet: true }));
     expect(look(runControl(wrapper))).toMatchObject({ state: 'starting', side: 'start' });
     expect(runControl(wrapper).attributes('aria-busy')).toBe('true');
     expect(runControl(wrapper).find('[data-knob-spinner]').exists()).toBe(true);
@@ -352,6 +353,39 @@ describe('the run control', () => {
     await control.trigger('click');
     await flushPromises();
     expect(collectNow).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the message the server refused the start with, not a general failure', async () => {
+    const refusal = 'This host has not loaded the package of the source.';
+    const collectNow = vi.fn(async (_id: string, options?: { onFailure?: (reason: string) => void }) => {
+      options?.onFailure?.(refusal);
+      return false;
+    });
+    const { wrapper } = mountHeader({ collectNow });
+    await runControl(wrapper).trigger('click');
+    await flushPromises();
+    expect(look(runControl(wrapper)).state).toBe('failed');
+    expect(tooltipOf(wrapper, runControl(wrapper))).toBe(`${refusal}\nPress to try again.`);
+    expect(wrapper.get('[data-source-strip] [aria-live="polite"]').text()).toBe(
+      `Couldn't start the collection. ${refusal}`,
+    );
+  });
+
+  it('reads an unavailable source as not available, with the reason and no run action', () => {
+    const reason = 'This host has not loaded the package that reads this source. Collected posts stay readable.';
+    const { wrapper } = mountHeader({
+      shown: {
+        isAvailable: false,
+        sections: [{ pipelineId: 'pipeline-1', name: 'Fashion', isCollecting: false, isPaused: false }],
+        nextPostFollowUpCaptureAt: undefined,
+      } as unknown as Partial<ContentSourceOverviewModel>,
+    });
+    expect(wrapper.get('[data-source-state]').text()).toBe('Website · Not available');
+    const why = wrapper.findAllComponents(Tooltip).find((tooltip) => tooltip.find('[data-source-state]').exists());
+    expect(why?.props('content')).toBe(reason);
+    expect(runControl(wrapper).attributes('data-state')).toBe('disabled');
+    expect(tooltipOf(wrapper, runControl(wrapper))).toBe(reason);
+    expect(wrapper.find('button[aria-label="Collect now"]').attributes('disabled')).toBeDefined();
   });
 
   it('runs with a stop square at the end and "queued" while every run waits', () => {

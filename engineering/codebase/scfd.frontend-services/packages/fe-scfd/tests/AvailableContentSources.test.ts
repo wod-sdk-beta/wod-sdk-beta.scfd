@@ -77,6 +77,7 @@ const birbir: CatalogContentSourceModel = {
 /** Afisha.uz, set up by its catalog entry. */
 const overview = (contentSourceId: string, name: string, catalogKey?: string) => ({
   contentSourceId,
+  isAvailable: true,
   name,
   key: contentSourceId,
   platformInstanceType: 'other',

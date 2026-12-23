@@ -13,12 +13,12 @@ const teplo: ContentPublisherModel = {
   key: 'teplo',
   name: 'Teplo',
   description: 'Markets and festivals of local brands.',
-  isRegistered: true,
   createdAt: '2026-11-10T08:00:00Z',
   updatedAt: '2026-11-10T08:00:00Z',
 };
 const source: ContentSourceOverviewModel = {
   contentSourceId: 'source-1',
+  isAvailable: true,
   name: 'Bakery site',
   key: 'bakery_example',
   platformInstanceType: 'other',

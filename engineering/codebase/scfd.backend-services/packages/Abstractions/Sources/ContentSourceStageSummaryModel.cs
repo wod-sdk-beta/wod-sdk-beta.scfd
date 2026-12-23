@@ -2,7 +2,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
-/// <summary>Represents one available stage of a section: its driver, last and current run, and next run.</summary>
+/// <summary>Represents one stage of a section: its driver, last and current run, and next run.</summary>
 public sealed record ContentSourceStageSummaryModel
 {
     /// <summary>Gets the stage's work type: preview capture, follow-up capture or content processing.</summary>
@@ -20,7 +20,7 @@ public sealed record ContentSourceStageSummaryModel
     /// <summary>Gets the stage's queued, running or paused run.</summary>
     public ContentSourcePostFollowUpCaptureModel? ActiveRun { get; init; }
 
-    /// <summary>Gets when the driving schedule's next run is due (UTC); null on demand or not yet computed.</summary>
+    /// <summary>Gets when the next run is due (UTC); null on demand, before it is computed, or when unavailable.</summary>
     public DateTimeOffset? NextDueAt { get; init; }
 
     /// <summary>Gets whether <see cref="NextDueAt"/> lies more than one <see cref="Every"/> in the past.</summary>

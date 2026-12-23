@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -25,7 +26,7 @@ public sealed class PipelineStages(
 {
     private static readonly WorkType[] Types = [.. PipelineStageKinds.All];
 
-    /// <summary>Tells whether a section can run a stage; the stage list and the source summary share it.</summary>
+    /// <summary>Tells whether a section's settings allow a stage, apart from whether this host loaded the source.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
     /// <param name="source">The section's source.</param>
     /// <param name="descriptor">The serving adapter's descriptor, empty without one.</param>
@@ -74,6 +75,7 @@ public sealed class PipelineStages(
     }
 
     /// <summary>Reads the three stages for an already authorized source section.</summary>
+    /// <remarks>A source this host did not load has no available stage and no next due time.</remarks>
     public async Task<IReadOnlyList<PipelineStageModel>> ListAsync(PipelineModel pipeline, ContentSourceModel source, CancellationToken ct)
     {
         var adapter = adapters.LastOrDefault(item => item.CanServe(source));
@@ -112,6 +114,7 @@ public sealed class PipelineStages(
         var processOptions = RunPlanner.StageOptions(pipeline, WorkType.PostContentProcessing)!;
         var readiness = await CaptureProcessors.PreflightAsync(
             CaptureProcessors.Resolve(services, processOptions), source, processOptions, ct);
+        bool isLoaded = services.GetRequiredService<EligibleContentSources>().Contains(source.Id);
 
         return Types.Select(kind =>
         {
@@ -120,9 +123,11 @@ public sealed class PipelineStages(
             var processor = kind == WorkType.PostContentProcessing ? CaptureProcessors.Resolve(services, options) : null;
             if (processor is not null)
                 options = options with { Processor = processor.Key };
+            var schedule = pipeline.Schedules.FirstOrDefault(row => row.Type == kind);
+            if (!isLoaded && schedule is not null)
+                schedule = schedule with { NextDueAtUtc = null };
 
-            return new PipelineStageModel(kind, IsAvailable(pipeline, source, descriptor, catalog, kind),
-                pipeline.Schedules.FirstOrDefault(schedule => schedule.Type == kind), options,
+            return new PipelineStageModel(kind, isLoaded && IsAvailable(pipeline, source, descriptor, catalog, kind), schedule, options,
                 pending.GetValueOrDefault(kind), kind == WorkType.PostFollowUpCapture ? failed : null,
                 recent.Where(run => PipelineStageKinds.StageOf(run.Type) == kind).ToArray())
             {

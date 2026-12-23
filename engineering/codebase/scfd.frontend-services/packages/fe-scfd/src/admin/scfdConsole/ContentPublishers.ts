@@ -1,6 +1,7 @@
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import type { ContentPublisherModel, ContentSourceOverviewModel } from '../../contracts';
 
+import { contentSourceLastCollection } from './ContentSourcePresentation';
 import { statusWords } from './ContentSourceWords';
 
 /** The fewest days a publisher trend draws (days). @internal */
@@ -80,9 +81,7 @@ export function publisherCollectionState(sources: readonly ContentSourceOverview
   text: string;
   tone: InertPillVariant;
 } {
-  const collected = sources.flatMap((source) =>
-    source.lastPostFollowUpCapture ? [source.lastPostFollowUpCapture] : [],
-  );
+  const collected = sources.flatMap((source) => contentSourceLastCollection(source) ?? []);
   if (!collected.length) return { text: 'no collection yet', tone: InertPillVariant.Dashed };
   const fresh = collected.reduce((sum, collection) => sum + collection.newPosts, 0);
   const count = fresh ? `+${fresh} new` : 'nothing new';

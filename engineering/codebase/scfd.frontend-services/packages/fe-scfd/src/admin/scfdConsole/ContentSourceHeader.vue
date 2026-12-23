@@ -23,7 +23,13 @@ import { isAutomaticSchedule, nextAutomaticSchedule } from './PipelineSchedule';
 
 import PillIcon from './PillIcon.vue';
 import ContentSourceAvatar from './ContentSourceAvatar.vue';
-import { contentSourceStateLabel, platformInstanceTypeLabel } from './ContentSourcePresentation';
+import {
+  contentSourceLastCollection,
+  contentSourceRunState,
+  contentSourceStateLabel,
+  contentSourceUnavailableReason,
+  platformInstanceTypeLabel,
+} from './ContentSourcePresentation';
 
 import { useScfdConsole } from './ScfdConsole';
 
@@ -98,7 +104,11 @@ const weekTrend = computed(() => props.source.newPostsDaily.slice(-7));
 const weekTotal = computed(() =>
   new Intl.NumberFormat('en-GB').format(weekTrend.value.reduce((sum, value) => sum + value, 0)),
 );
-const needsAttention = computed(() => props.source.status === ContentSourceOverviewState.NeedsAttention);
+/** Why this host cannot run the source; it replaces every word about a next or a current run. */
+const unavailableReason = computed(() => contentSourceUnavailableReason(props.source));
+const needsAttention = computed(
+  () => contentSourceRunState(props.source) === ContentSourceOverviewState.NeedsAttention,
+);
 const method = computed(() => readMethodOf(props.source.platformInstanceType));
 const openLabel = computed(() => (method.value === ReadMethod.Site ? 'Open the site' : 'Open source'));
 const pipelines = computed(() =>
@@ -118,8 +128,8 @@ const site = computed(() => {
   const url = webUrlOf(props.source.url);
   return url && props.source.platformInstanceType === PlatformInstanceType.Other ? new URL('/', url).href : url;
 });
-/** The newest run, whatever its outcome. */
-const last = computed(() => props.source.lastPostFollowUpCapture);
+/** The newest run, whatever its outcome; an unavailable source's unfinished one is left out. */
+const last = computed(() => contentSourceLastCollection(props.source));
 /** A run in flight: the knob shows it live instead of the last successful run. */
 const live = computed(() => last.value?.status === RunStatus.Running || last.value?.status === RunStatus.Queued);
 /** The newest completed or partial run: the knob's age, when the source last gave posts. */
@@ -154,6 +164,7 @@ const lastHint = computed<TipLine[]>(() => {
 });
 /** What holds the source back, one fact per line; empty while it reads normally, so its state line has no tooltip. */
 const healthTip = computed<TipLine[]>(() => {
+  if (unavailableReason.value) return [{ text: unavailableReason.value }];
   // An overview from a server that predates the health block carries none.
   const health: Partial<ContentSourceHealthModel> = props.source.health ?? {};
   const { pausedUntil, pauseReasonType: pauseReason, lastRefusal, consecutiveFailures = 0 } = health;
@@ -198,8 +209,10 @@ const nextStage = computed(() => {
   const legacy = props.source.nextPostFollowUpCaptureAt;
   return next?.nextDueAtUtc && (!legacy || Date.parse(next.nextDueAtUtc) <= Date.parse(legacy)) ? next : undefined;
 });
+/** Whether the source's own switch and this host let it run on a schedule. */
+const canRunOnSchedule = computed(() => readingActive.value && !unavailableReason.value);
 const nextAt = computed(() =>
-  readingActive.value ? (nextStage.value?.nextDueAtUtc ?? props.source.nextPostFollowUpCaptureAt) : undefined,
+  canRunOnSchedule.value ? (nextStage.value?.nextDueAtUtc ?? props.source.nextPostFollowUpCaptureAt) : undefined,
 );
 /** Where the next run stands: scheduled, due, or late from 15 minutes past its time. */
 const timing = computed(() => nextRunTiming(nextAt.value, now.value));
@@ -213,7 +226,7 @@ const TimingLook: Record<NextRunTiming, { icon: IconAdapter; tone?: string }> = 
 };
 const timingLook = computed(() => TimingLook[timing.value]);
 const scheduled = computed(
-  () => readingActive.value && (!!nextAt.value || stageSchedules.value.some(isAutomaticSchedule)),
+  () => canRunOnSchedule.value && (!!nextAt.value || stageSchedules.value.some(isAutomaticSchedule)),
 );
 /** Nothing is scheduled: the idle run control reads "run now", with no clock. */
 const unscheduled = computed(() => !scheduled.value && !nextAt.value);
@@ -224,6 +237,7 @@ const nextText = computed(() =>
 );
 /** The next run, one fact per line: which run, then when. */
 const nextHint = computed<TipLine[]>(() => {
+  if (unavailableReason.value) return [{ text: unavailableReason.value }];
   if (!readingActive.value) return [{ text: 'Automatic runs are off. Each section’s schedule is preserved.' }];
   const next = nextAt.value;
   if (!next) return [{ text: scheduled.value ? 'Automatic runs enabled' : 'No runs scheduled' }];
@@ -246,6 +260,7 @@ const canCollect = computed(
     !fixedPublisher.value,
 );
 const collectReason = computed(() => {
+  if (unavailableReason.value) return unavailableReason.value;
   if (!readingActive.value) return 'This source is off. Section choices are preserved.';
   if (contentSourceState.value && contentSourceState.value !== ContentSourceStatus.Active)
     return 'This source is currently unavailable for collecting.';
@@ -270,7 +285,8 @@ const activeRuns = computed(() => {
   const active: string[] = session.runs.value
     .filter((run) => ids.has(run.pipelineId) && isActive(run.status))
     .map((run) => run.status);
-  const collection = last.value;
+  // The stored run, so a run an unavailable source left queued can still be stopped.
+  const collection = props.source.lastPostFollowUpCapture;
   if (collection && isActive(collection.status) && !session.runs.value.some((run) => run.id === collection.runId))
     active.push(collection.status);
   return active;
@@ -288,6 +304,8 @@ const runWords = computed(() =>
 );
 /** What a press of the run control is doing; the runs themselves come from the session's data. */
 const phase = ref<RunPhase>(RunPhase.Idle);
+/** The server's reason for the last refused start; empty when it gave none. */
+const refusal = ref('');
 watch(
   () => props.source.contentSourceId,
   () => {
@@ -313,7 +331,10 @@ const runState = computed<RunControlState>(() => {
 const runActive = computed(
   () => runState.value === RunControlState.Running || runState.value === RunControlState.Stopping || stopFailed.value,
 );
-const runOff = computed(() => runState.value === RunControlState.Disabled && !readingActive.value);
+/** The source's own switch is off; unavailability is said first, as its reason. */
+const runOff = computed(
+  () => runState.value === RunControlState.Disabled && !readingActive.value && !unavailableReason.value,
+);
 const runWhy = computed(() =>
   canCollect.value && runState.value === RunControlState.Disabled ? collectReason.value : '',
 );
@@ -338,7 +359,9 @@ const runTip = computed<TipLine[]>(() => {
   if (!canCollect.value) return nextHint.value;
   if (runWhy.value) return [{ text: runWhy.value }];
   if (runState.value === RunControlState.Failed)
-    return [{ text: 'The collection could not start. Press to try again.' }];
+    return refusal.value
+      ? [{ text: refusal.value, tone: TipTone.Danger }, { text: 'Press to try again.' }]
+      : [{ text: 'The collection could not start. Press to try again.' }];
   return [...nextHint.value, { text: 'Run the configured collection now', tone: TipTone.Muted }];
 });
 
@@ -349,7 +372,11 @@ const readingTip = computed<TipLine[]>(() =>
 
 async function startCollecting() {
   phase.value = RunPhase.Starting;
-  const started = await session.collectNow(props.source.contentSourceId, { quiet: true });
+  refusal.value = '';
+  const started = await session.collectNow(props.source.contentSourceId, {
+    quiet: true,
+    onFailure: (reason) => (refusal.value = reason),
+  });
   if (phase.value === RunPhase.Starting) phase.value = started ? RunPhase.Idle : RunPhase.Failed;
 }
 
@@ -369,10 +396,11 @@ async function stopCollecting() {
   }, FailureShownMs);
 }
 
-/** What the live region announces: a refused start or stop. */
+/** What the live region announces: a refused start, with the server's reason, or a refused stop. */
 const announcement = computed(() => {
   if (stopFailed.value) return "Couldn't stop the collection";
-  return runState.value === RunControlState.Failed ? "Couldn't start the collection" : '';
+  if (runState.value !== RunControlState.Failed) return '';
+  return ["Couldn't start the collection", refusal.value].filter(Boolean).join('. ');
 });
 
 function pressRun() {

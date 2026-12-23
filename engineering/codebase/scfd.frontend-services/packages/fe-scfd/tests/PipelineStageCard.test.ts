@@ -42,12 +42,15 @@ const followUp: PipelineStageModel = {
 };
 
 /** Mounts one card over a session that may or may not run stages; `startRun` answers the card's Run now. */
-function show(stage: PipelineStageModel, { can = false, startRun = vi.fn() } = {}) {
+function show(
+  stage: PipelineStageModel,
+  { can = false, startRun = vi.fn(), save = vi.fn(), unavailableReason = '' } = {},
+) {
   const places: ConsolePlace[] = [];
   session = {
     can: () => can,
     canOperate: ref(false),
-    client: shallowRef({ startRun, pipelineStages: { save: vi.fn() } }),
+    client: shallowRef({ startRun, pipelineStages: { save } }),
     navigation: shallowRef({
       href: (place: ConsolePlace) => {
         places.push(place);
@@ -56,7 +59,10 @@ function show(stage: PipelineStageModel, { can = false, startRun = vi.fn() } = {
       go: vi.fn(),
     }),
   } as unknown as ScfdConsole;
-  const wrapper = mount(PipelineStageCard, { props: { stage, pipelineId: 'pipeline-1' }, attachTo: document.body });
+  const wrapper = mount(PipelineStageCard, {
+    props: { stage, pipelineId: 'pipeline-1', unavailableReason },
+    attachTo: document.body,
+  });
   wrappers.push(wrapper);
   return { wrapper, places };
 }
@@ -116,6 +122,26 @@ describe('stage card', () => {
     const foot = wrapper.get('footer');
     expect(foot.find('[aria-label="Run post followup capture now"]').exists()).toBe(true);
     expect(foot.find('[aria-label="Disable post followup capture stage"]').exists()).toBe(true);
+  });
+
+  it('keeps the stored switch of an unavailable source flippable and disables Run now with the reason', async () => {
+    const reason = 'This host has not loaded the package that reads this source. Collected posts stay readable.';
+    const startRun = vi.fn();
+    const save = vi.fn(async () => ({ ok: true, value: true }));
+    const stored: PipelineStageModel = { ...followUp, isAvailable: false, runs: [] };
+    const { wrapper } = show(stored, { can: true, startRun, save, unavailableReason: reason });
+
+    const runNow = wrapper.get('[aria-label="Run post followup capture now"]');
+    expect(runNow.attributes('disabled')).toBeDefined();
+    expect(document.getElementById(runNow.attributes('aria-describedby')!)!.textContent!.trim()).toBe(reason);
+    expect(wrapper.text()).not.toContain('not available on this server');
+
+    const disable = wrapper.get('[aria-label="Disable post followup capture stage"]');
+    expect(disable.attributes('disabled')).toBeUndefined();
+    await disable.trigger('click');
+    await flushPromises();
+    expect(save).toHaveBeenCalledOnce();
+    expect(startRun).not.toHaveBeenCalled();
   });
 
   it("shows the server's own reason when a run is refused", async () => {

@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { type ContentSourceOverviewModel, ContentSourceOverviewState } from '../../contracts';
+import type { ContentSourceOverviewModel } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';
 import LastPostFollowUpCapturePill from './LastPostFollowUpCapturePill.vue';
 import NewPostsBars from './NewPostsBars.vue';
 import ContentSourceIcon from './ContentSourceIcon.vue';
 import ContentSourceMethodIcon from './ContentSourceMethodIcon.vue';
-import { contentSourceStateLabel, platformInstanceTypeLabel } from './ContentSourcePresentation';
+import ContentSourceStatePill from './ContentSourceStatePill.vue';
+import { contentSourceLastCollection, platformInstanceTypeLabel } from './ContentSourcePresentation';
 
 import { addressOf, readMethodOf } from './ContentSourceWords';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
@@ -40,15 +40,7 @@ const props = defineProps<{ source: ContentSourceOverviewModel; trendMax?: numbe
           {{ props.source.name }}
         </ConsoleLink>
       </Tooltip>
-      <InertPill
-        :variant="
-          props.source.status === ContentSourceOverviewState.NeedsAttention
-            ? InertPillVariant.Warning
-            : InertPillVariant.Neutral
-        "
-      >
-        {{ contentSourceStateLabel(props.source).toLowerCase() }}
-      </InertPill>
+      <ContentSourceStatePill :source="props.source" />
     </div>
     <div class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <span class="inline-flex items-center gap-1">
@@ -61,7 +53,7 @@ const props = defineProps<{ source: ContentSourceOverviewModel; trendMax?: numbe
     </div>
     <div class="mt-auto flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2 pt-1">
       <LastPostFollowUpCapturePill
-        :collection="props.source.lastPostFollowUpCapture"
+        :collection="contentSourceLastCollection(props.source)"
         :content-source-id="props.source.contentSourceId"
       />
       <span class="ms-auto flex min-w-12 max-w-36 flex-1 justify-end">

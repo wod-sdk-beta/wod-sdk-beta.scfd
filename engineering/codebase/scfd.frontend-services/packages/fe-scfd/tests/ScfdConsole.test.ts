@@ -56,6 +56,7 @@ const sections = [
 /** Afisha.uz, collected: its last collection found 4 new of 23 and stopped at its page limit. */
 const collected = {
   contentSourceId: 'source-1',
+  isAvailable: true,
   name: 'Afisha.uz',
   key: 'www_afisha_uz',
   platformInstanceType: 'other',
@@ -116,6 +117,7 @@ const collected = {
 /** Afisha Telegram, never collected. */
 const idle = {
   contentSourceId: 'source-2',
+  isAvailable: true,
   name: 'Afisha Telegram',
   key: 'afisha_uz',
   platformInstanceType: 'telegram',
@@ -940,6 +942,35 @@ describe('Sources gallery', () => {
     await wrapper.findAll('[aria-label="Filter by state"] button')[4]!.trigger('click');
     expect(wrapper.find('li[aria-label="Afisha.uz"]').exists()).toBe(false);
     expect(wrapper.find('li[aria-label="Afisha Telegram"]').exists()).toBe(true);
+  });
+
+  it('keeps a source this host has not loaded in All and in search, and out of every state count', async () => {
+    const api = createScfdClient({ fetch: fixtureFetch() });
+    vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
+      ResultExtensions.ok([
+        { ...collected, isAvailable: false, status: 'needsAttention' },
+        idle,
+      ] as unknown as ContentSourceOverviewModel[]),
+    );
+    const wrapper = mountConsole({
+      options: { client: api },
+      panels: () => h(ContentSourcesGallery, { view: 'rows' }),
+    });
+    await flushPromises();
+    const chips = () =>
+      wrapper
+        .get('[aria-label="Filter by state"]')
+        .findAll('button')
+        .map((chip) => chip.text());
+
+    expect(chips()).toEqual(['All 2', 'Running 0', 'Needs attention 0', 'Idle 0', 'Manual or disabled 1']);
+    const row = wrapper.get('li[aria-label="Afisha.uz"]');
+    expect(row.get('[data-source-unavailable]').text()).toContain('not available');
+    expect(row.text()).toContain('This host has not loaded the package that reads this source.');
+    expect(row.get('[data-pill="last-collection"]').text()).toContain('4 new');
+    await wrapper.get('input[type="search"]').setValue('afisha.uz');
+    await flushPromises();
+    expect(wrapper.find('li[aria-label="Afisha.uz"]').exists()).toBe(true);
   });
 });
 
@@ -2023,17 +2054,19 @@ describe('stopping a source', () => {
 });
 
 describe('quiet actions and watched runs', () => {
-  /** A session over the fixture whose Fashion runs are `listed`; a start queues `run-new`, unless `refuse` is set. */
-  function mountWatched(options: { refuse?: boolean } = {}) {
+  /** A session over the fixture whose Fashion runs are `listed`; a start queues `run-new`, unless it is refused. */
+  function mountWatched(options: { refuse?: boolean; refusedWith?: string } = {}) {
     let listed: RunModel[] = [];
     const base = fetchWithRuns([]);
     const fetch: typeof globalThis.fetch = (input, init) => {
       const url = new URL(String(input), 'https://scfd.example.test');
       if (url.pathname === '/api/runs' && init?.method === 'POST')
         return Promise.resolve(
-          options.refuse
-            ? Response.json({ title: 'Unavailable', status: 503 }, { status: 503 })
-            : Response.json({ data: runOf('run-new', 'queued') }),
+          options.refusedWith
+            ? Response.json({ title: options.refusedWith, status: 409 }, { status: 409 })
+            : options.refuse
+              ? Response.json({ title: 'Unavailable', status: 503 }, { status: 503 })
+              : Response.json({ data: runOf('run-new', 'queued') }),
         );
       if (url.pathname === '/api/runs') return Promise.resolve(Response.json({ data: listed }));
       return base(input, init);
@@ -2074,6 +2107,17 @@ describe('quiet actions and watched runs', () => {
     expect(refused.notices).toHaveBeenCalledWith(expect.objectContaining({ tone: NoticeTone.Danger }));
   });
 
+  it('hands a run’s 409 message to the caller and to the failure notice, not a general one', async () => {
+    const title = 'This host has not loaded the package of the source.';
+    const { notices, session } = mountWatched({ refusedWith: title });
+    await flushPromises();
+    const onFailure = vi.fn();
+    expect(await session().collectNow('source-1', { quiet: true, onFailure })).toBe(false);
+    expect(onFailure).toHaveBeenCalledWith(title);
+    expect(await session().collectNow('source-1')).toBe(false);
+    expect(notices).toHaveBeenCalledWith(expect.objectContaining({ tone: NoticeTone.Danger, title }));
+  });
+
   it('reports a started run that later fails once, by the source name', async () => {
     const { notices, session, list } = mountWatched();
     await flushPromises();
@@ -2106,5 +2150,99 @@ describe('quiet actions and watched runs', () => {
       await session().refresh();
       expect(notices).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('subscribers and connecting', () => {
+  /** A connected session whose subscribers read answers as `listed`; `registered` records every registration. */
+  async function mountSubscribers(listed: () => Response | Promise<Response> = () => Response.json({ data: [] })) {
+    const registered: { slug: string; name: string }[] = [];
+    const base = fixtureFetch();
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      if (new URL(String(input), 'https://scfd.example.test').pathname !== '/api/tenants') return base(input, init);
+      if (init?.method !== 'POST') return listed();
+      const body = JSON.parse(String(init.body)) as { slug: string; name: string };
+      registered.push(body);
+      return Response.json({ data: { id: `tenant-${registered.length}`, ...body } });
+    };
+    let session!: ScfdConsole;
+    const wrapper = mountConsole({
+      options: { client: createScfdClient({ fetch }), refreshIntervalMs: 60000 },
+      panels: (current) => {
+        session = current;
+        return h(ContentSourcesGallery, { view: 'rows' });
+      },
+    });
+    await flushPromises();
+    return { wrapper, registered, session: () => session };
+  }
+
+  it('registers a subscriber under a slug made from its name, keeping the name as typed', async () => {
+    const { registered, session } = await mountSubscribers();
+    const long = `${'a'.repeat(62)} b`;
+    for (const name of ['Ocharo  Events!', 'O‘zbekiston Rassomlari', 'Café Ünal', long])
+      expect(await session().registerTenant(name)).toBe(true);
+    expect(registered.map((row) => row.slug)).toEqual([
+      'ocharo-events',
+      'ozbekiston-rassomlari',
+      'cafe-unal',
+      'a'.repeat(62),
+    ]);
+    expect(registered[0]!.name).toBe('Ocharo  Events!');
+  });
+
+  it('asks for a name with Latin letters or digits instead of sending an empty slug', async () => {
+    const { registered, session } = await mountSubscribers();
+    expect(await session().registerTenant('Выставка')).toBe(false);
+    expect(registered).toEqual([]);
+    expect(session().failure.value).toBe('Use a name with Latin letters or digits.');
+  });
+
+  it('marks a failed subscribers read and reads them again on the next refresh', async () => {
+    let answers = false;
+    const { session } = await mountSubscribers(() =>
+      answers
+        ? Response.json({ data: [{ id: 't1', slug: 'events', name: 'Events', status: 'active' }] })
+        : Response.json({ title: 'Down', status: 500 }, { status: 500 }),
+    );
+    expect(session().tenantState.value).toBe('unavailable');
+    expect(session().tenants.value).toEqual([]);
+    answers = true;
+    await session().refresh();
+    expect(session().tenantState.value).toBe('ready');
+    expect(session().tenants.value.map((tenant) => tenant.name)).toEqual(['Events']);
+  });
+
+  it('connects while the subscribers read hangs', async () => {
+    const { wrapper } = await mountSubscribers(() => new Promise<Response>(() => {}));
+    expect(button(wrapper, 'Disconnect')).toBeDefined();
+    expect(wrapper.text()).not.toContain('Connect to SCFD');
+  });
+
+  it('gives up on a sources read that hangs while connecting, instead of connecting forever', async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    const fetch: typeof globalThis.fetch = (_input, init) =>
+      new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
+    let session!: ScfdConsole;
+    // The provider shows its slot while connecting too, so the session is read before it connects.
+    wrappers.push(
+      mount(ScfdConsoleProvider, {
+        props: { client: createScfdClient({ fetch }) },
+        slots: {
+          default: (slot: { session: ScfdConsole }) => {
+            session = slot.session;
+            return h('div');
+          },
+        },
+      }),
+    );
+    await flushPromises();
+    expect(session.connecting.value).toBe(true);
+    limit.abort(new DOMException('Timed out', 'TimeoutError'));
+    await flushPromises();
+    expect(session.connecting.value).toBe(false);
+    expect(session.connectFailed.value).toBe(true);
+    timeout.mockRestore();
   });
 });

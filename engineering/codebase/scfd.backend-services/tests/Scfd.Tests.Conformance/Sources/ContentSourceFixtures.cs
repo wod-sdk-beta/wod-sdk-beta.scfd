@@ -54,6 +54,8 @@ public sealed class ContentSourceClientFixture : IAsyncLifetime
 
     /// <summary>Gets the declarations of the in-process host's code: no route registers a source.</summary>
     public IContentSourceDeclarer Declarer => new HostSourceDeclarer(host.Services);
+    /// <summary>Gets the in-process host's own services.</summary>
+    public IServiceProvider HostServices => host.Services;
     public TimeProvider Clock => host.Clock;
     public ServiceProvider Services { get; private set; } = null!;
     public string ConnectionString { get; private set; } = null!;

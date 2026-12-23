@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -27,6 +28,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
     TimeProvider time,
     IEnumerable<ISourceAdapter> adapters,
     ListingFieldMaps listingMaps,
+    EligibleContentSources eligible,
     IServiceProvider services) : IContentSourceOverviewBroker
 {
     /// <inheritdoc />
@@ -78,6 +80,8 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
             [.. sources.Where(ContentSourceCollectionSelection.CanRead).SelectMany(source => byContentSource[source.Id]).Select(pipeline => pipeline.Id)],
             cancellationToken);
         var overviews = new List<ContentSourceOverviewModel>(sources.Count);
+        // One snapshot serves the whole list, so a sync committing meanwhile cannot split it.
+        var loaded = eligible.Ids;
         foreach (var source in sources)
         {
             var readable = ContentSourceCollectionSelection.CanRead(source);
@@ -90,7 +94,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
             var stages = readable
                 ? byContentSource[source.Id].SelectMany(pipeline => SectionStages(adapter, source, descriptor, pipeline, stageRuns, null, now)).ToList()
                 : [];
-            overviews.Add(new ContentSourceOverviewModel
+            overviews.Add(ContentSourceAvailabilityRules.Limit(new ContentSourceOverviewModel
             {
                 ContentSourceId = source.Id,
                 Name = source.Name,
@@ -104,6 +108,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
                 Status = readable ? ContentSourceOverviewRules.State(active.Contains(source.Id), health, lastCollection, sections, stages)
                     : source.Status == ContentSourceStatus.Paused ? ContentSourceCollectionStatus.Idle : ContentSourceCollectionStatus.NeedsAttention,
                 ContentSourceStatus = source.Status,
+                IsAvailable = loaded.Contains(source.Id),
                 LastPostFollowUpCapture = lastPostFollowUpCaptures.GetValueOrDefault(source.Id),
                 LastSuccessfulPostFollowUpCapture = lastSuccessfulPostFollowUpCaptures.GetValueOrDefault(source.Id),
                 NextPostFollowUpCaptureAt = sections.Where(section => section.IsCollecting && section.NextDueAt is not null).Min(section => section.NextDueAt),
@@ -112,7 +117,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
                 NewPostsDaily = ContentSourceOverviewRules.DailySeries(daily.GetValueOrDefault(source.Id) ?? [], now),
                 Sections = sections,
                 Health = health,
-            });
+            }));
         }
 
         return Result<IReadOnlyList<ContentSourceOverviewModel>>.Ok([.. overviews

@@ -9,6 +9,8 @@ import { type RunModel, PipelineStatus } from '../../contracts';
 
 import ConsoleLink from './ConsoleLink.vue';
 import RunFacts from './RunFacts.vue';
+import ContentSourceStatePill from './ContentSourceStatePill.vue';
+import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { useScfdConsole } from './ScfdConsole';
 
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
@@ -51,6 +53,9 @@ const pipelines = computed(() => {
     .map((pipeline) => {
       const runs = byPipeline.get(pipeline.id) ?? [];
       const active = activeRun(runs);
+      const overview = session.overviewOf(pipeline.contentSourceId);
+      /** The source, only when this host cannot run it: the row then counts as neither in flight nor failing. */
+      const unavailable = contentSourceUnavailableReason(overview) ? overview : undefined;
       const label = session.pipelineLabel(pipeline);
       const stages = StageOrder.map((kind) => {
         const run = runs.find((item) => item.type === kind);
@@ -68,19 +73,26 @@ const pipelines = computed(() => {
         source: session.sourceName(pipeline.contentSourceId),
         label,
         active,
+        unavailable,
+        inFlight: !unavailable && !!active,
         stages,
         hasRuns: runs.length > 0,
         read: session.runStateOf(pipeline.id),
         attention:
-          [runs[0], ...stages.map((stage) => stage.run)].some((run) => !!run && isFailedRun(run)) || !!pipeline.autoOff,
+          !unavailable &&
+          ([runs[0], ...stages.map((stage) => stage.run)].some((run) => !!run && isFailedRun(run)) ||
+            !!pipeline.autoOff),
         autoOff: pipeline.autoOff ? { ...autoOffWords(pipeline.autoOff), runId: pipeline.autoOff.runId } : undefined,
         state: pipeline.status === PipelineStatus.Active ? undefined : pipeline.status,
-        next: pipeline.status === PipelineStatus.Active ? nextAutomaticSchedule(pipeline.schedules) : undefined,
+        next:
+          !unavailable && pipeline.status === PipelineStatus.Active
+            ? nextAutomaticSchedule(pipeline.schedules)
+            : undefined,
       };
     })
     .sort(
       (a, b) =>
-        Number(!!b.active) - Number(!!a.active) ||
+        Number(b.inFlight) - Number(a.inFlight) ||
         Number(b.attention) - Number(a.attention) ||
         a.source.localeCompare(b.source) ||
         a.label.localeCompare(b.label),
@@ -92,7 +104,7 @@ const filters = computed(() => [
   {
     value: PipelinesFilter.Active,
     label: 'In flight',
-    count: pipelines.value.filter((row) => row.active).length,
+    count: pipelines.value.filter((row) => row.inFlight).length,
     icon: Glyph.History,
   },
   {
@@ -115,7 +127,7 @@ const visible = computed(() => {
   const query = search.value.trim().toLocaleLowerCase();
   return pipelines.value.filter(
     (row) =>
-      (filter.value !== PipelinesFilter.Active || row.active) &&
+      (filter.value !== PipelinesFilter.Active || row.inFlight) &&
       (filter.value !== PipelinesFilter.Attention || row.attention) &&
       `${row.source} ${row.label} ${row.pipeline.name ?? ''}`.toLocaleLowerCase().includes(query),
   );
@@ -222,7 +234,11 @@ async function retry(pipelineId: string) {
               </td>
               <td class="px-4 py-3 sm:px-5">
                 <div class="grid min-w-0 gap-1.5">
-                  <div v-if="row.state || row.read === ReadState.Stale" class="flex flex-wrap gap-1.5">
+                  <div
+                    v-if="row.unavailable || row.state || row.read === ReadState.Stale"
+                    class="flex flex-wrap gap-1.5"
+                  >
+                    <ContentSourceStatePill v-if="row.unavailable" :source="row.unavailable" />
                     <InertPill v-if="row.state" v-bind="{ 'data-pipeline-state': row.pipeline.status }">
                       {{ row.state }}
                     </InertPill>

@@ -34,7 +34,11 @@ import {
   useContentSourceSectionRows,
   type SectionRow,
 } from './UseContentSourceSectionRows';
-import { contentSourcePauseReason, contentSourceStateLabel } from './ContentSourcePresentation';
+import {
+  contentSourcePauseReason,
+  contentSourceStateLabel,
+  contentSourceUnavailableReason,
+} from './ContentSourcePresentation';
 import {
   checkChoiceOf,
   dateTimeOf,
@@ -77,6 +81,8 @@ const metadata = computed(() => capabilities.value[props.source.contentSourceId]
 const profileSchema = computed(() => contentSourceProfileSchema(metadata.value?.configuration.scopeSchema));
 const canCapture = computed(() => session.canCapture(props.source.contentSourceId));
 const canCheck = computed(() => metadata.value?.workTypes.includes(WorkType.Check) ?? false);
+/** An unavailable source lists no work types, so its stored check schedule stays editable. */
+const unavailableReason = computed(() => contentSourceUnavailableReason(props.source));
 const sectionsLabel = computed(() =>
   profileSchema.value?.fixedUrl ? 'Publisher' : profileSchema.value ? 'Profiles' : 'Sections',
 );
@@ -211,7 +217,11 @@ const publisherName = computed(() => session.publisherOf(props.source.contentPub
             Retry sections
           </Button>
         </div>
-        <p v-else-if="!canCapture" class="mt-2 text-sm text-muted-foreground" role="status">
+        <!-- The profile panel below says it itself. -->
+        <p v-else-if="unavailableReason && !profileSchema" class="mt-2 text-sm text-muted-foreground" role="status">
+          {{ unavailableReason }}
+        </p>
+        <p v-else-if="!canCapture && !unavailableReason" class="mt-2 text-sm text-muted-foreground" role="status">
           {{
             metadata
               ? 'This source’s reader cannot collect on this server yet.'
@@ -319,7 +329,7 @@ const publisherName = computed(() => session.publisherOf(props.source.contentPub
                       :model-value="checkOf(row)"
                       :choices="checkChoices"
                       :label="`How often ${row.label} is checked for changes`"
-                      :is-disabled="pending || !canCheck"
+                      :is-disabled="pending || (!canCheck && !unavailableReason)"
                       @update:model-value="
                         (value) => session.saveSectionSchedule(row.pipeline!.id, { check: value as SectionCheck })
                       "
@@ -356,7 +366,7 @@ const publisherName = computed(() => session.publisherOf(props.source.contentPub
                   Not configured
                 </td>
               </tr>
-              <tr v-if="!rows.length && metadata && !capabilityError">
+              <tr v-if="!rows.length && metadata && !capabilityError && !unavailableReason">
                 <td colspan="5" class="py-4 text-sm text-muted-foreground">This source’s reader lists no sections.</td>
               </tr>
             </tbody>
@@ -497,7 +507,13 @@ const publisherName = computed(() => session.publisherOf(props.source.contentPub
             <dd class="font-semibold wrap-anywhere" v-bind="{ 'data-setting': 'name' }">{{ props.source.name }}</dd>
             <dt class="text-muted-foreground">Reader</dt>
             <dd class="font-semibold">
-              {{ metadata ? `${metadata.configuration.displayName}, from an adapter release` : '—' }}
+              {{
+                unavailableReason
+                  ? contentSourceStateLabel(props.source)
+                  : metadata
+                    ? `${metadata.configuration.displayName}, from an adapter release`
+                    : '—'
+              }}
             </dd>
           </dl>
         </Card>

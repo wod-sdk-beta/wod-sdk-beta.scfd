@@ -63,6 +63,7 @@ const LinkStub = defineComponent({
 
 const source = {
   contentSourceId: 'afisha',
+  isAvailable: true,
   name: 'Afisha.uz',
   platformInstanceType: 'other',
   processedCount: 8,

@@ -29,6 +29,7 @@ afterEach(() => {
 
 const source: ContentSourceOverviewModel = {
   contentSourceId: 'anons',
+  isAvailable: true,
   name: 'Anons.uz',
   key: 'anons_uz',
   platformInstanceType: 'other',

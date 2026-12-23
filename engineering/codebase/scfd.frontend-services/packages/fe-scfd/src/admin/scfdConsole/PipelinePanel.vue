@@ -15,6 +15,8 @@ import {
 import BackLink from './BackLink.vue';
 import ChoicePicker from './ChoicePicker.vue';
 import ConsoleLink from './ConsoleLink.vue';
+import ContentSourceStatePill from './ContentSourceStatePill.vue';
+import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { useScfdConsole } from './ScfdConsole';
 
 import { activeRun, inStageOrder, RunTones, WorkInitials, WorkLabels } from './PipelineActivity';
@@ -46,6 +48,7 @@ const session = useScfdConsole();
 const canRead = computed(() => session.can('pipelines:read'));
 const pipeline = computed(() => (canRead.value ? session.pipelineOf(props.pipelineId) : undefined));
 const source = computed(() => (pipeline.value ? session.overviewOf(pipeline.value.contentSourceId) : undefined));
+const unavailableReason = computed(() => contentSourceUnavailableReason(source.value));
 const isInstagram = computed(() => {
   const contentSourceId = pipeline.value?.contentSourceId;
   return (
@@ -195,6 +198,7 @@ async function togglePipeline() {
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <ContentSourceStatePill v-if="source && unavailableReason" :source="source" />
         <InertPill v-if="pipeline.status !== PipelineStatus.Active" :variant="InertPillVariant.Warning">
           {{ pipeline.status.toLowerCase() }}
         </InertPill>
@@ -252,6 +256,7 @@ async function togglePipeline() {
             :stage="selectedStage"
             :pipeline-id="pipeline.id"
             :show-detail-link="false"
+            :unavailable-reason="unavailableReason"
             @updated="stageUpdated"
           />
         </aside>
@@ -279,6 +284,7 @@ async function togglePipeline() {
           :key="entry.type"
           :stage="entry"
           :pipeline-id="pipeline.id"
+          :unavailable-reason="unavailableReason"
           @updated="stageUpdated"
         />
       </section>

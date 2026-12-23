@@ -65,6 +65,7 @@ theme.
 - `RunModel.NeedsAttention` mirrors `RunAttention.Matches`: failed, interrupted, or partial for a reason other than `pageLimit` / `itemLimit`.
 - The Overview read returns each section's stages now and next, what needs the operator and its days of activity; a client that predates it, or the runs read, leaves it out, as an older host leaves out `NeedsAttention`.
 - The overview's processed count is the posts that carry a tags answer of any status, the total of the unfiltered processed list; an older host omits it.
+- An overview row's `isAvailable` is required: false means this host has not loaded the source's package, so nothing of it runs or is due, while its stored switches, posts and run history still read; running it answers 409.
 - `GET api/content-sources/{id}/processed/{postId}` opens one processed post in full; `POST api/content-sources/{id}/processed/query` takes the posts query's shape without its one-post narrowing.
 - An evidence key is the field's JSON path as the flags name it: `occurrences[0]`, `prices[1]`, `registration.opens`, `registration.deadline`, `price` or `rentalTerms.deposit`.
 - A pass's attempts are every call the inference log holds for it over the revision its answer is about, oldest first: failed calls and earlier re-runs beside the one whose id is `inferenceId`; empty for a rule's answer or without an inference log; an older host omits them.

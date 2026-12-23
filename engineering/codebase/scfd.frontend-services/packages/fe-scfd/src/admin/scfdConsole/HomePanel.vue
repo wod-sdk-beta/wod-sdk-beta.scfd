@@ -21,7 +21,11 @@ import { runCounts, RunTones } from './PipelineActivity';
 
 import { useScfdConsole, type ConsolePlace } from './ScfdConsole';
 
-import { contentSourceStateLabel } from './ContentSourcePresentation';
+import {
+  contentSourceLastCollection,
+  contentSourceRunState,
+  contentSourceStateLabel,
+} from './ContentSourcePresentation';
 
 import { outcomeWords, plural, statusWords, whenOf } from './ContentSourceWords';
 import { ReadState } from './ReadState';
@@ -66,12 +70,24 @@ const subscriptionsKnown = computed(
   () => subscriptionState.value === ReadState.Ready || subscriptionState.value === ReadState.Stale,
 );
 
-const activeRuns = computed(() => runs.value.filter(isActiveRun).length);
+/** The sources this host cannot run, by id. */
+const unavailable = computed(
+  () => new Set(overviews.value.filter((source) => !source.isAvailable).map((source) => source.contentSourceId)),
+);
+/** The runs that are waiting or working; an unavailable source's runs never move. */
+const activeRuns = computed(
+  () =>
+    runs.value.filter(
+      (run) => isActiveRun(run) && !unavailable.value.has(session.pipelineOf(run.pipelineId)?.contentSourceId ?? ''),
+    ).length,
+);
 const failedRuns = computed(() => runs.value.filter(isFailedRun).length);
 const attention = computed(() =>
-  overviews.value.filter((source) => source.status === ContentSourceOverviewState.NeedsAttention),
+  overviews.value.filter((source) => contentSourceRunState(source) === ContentSourceOverviewState.NeedsAttention),
 );
-const collected = computed(() => overviews.value.filter((source) => source.sections.some((row) => row.isCollecting)));
+const collected = computed(() =>
+  overviews.value.filter((source) => source.isAvailable && source.sections.some((row) => row.isCollecting)),
+);
 const activeSubscriptions = computed(() =>
   subscriptions.value.filter((item) => item.status === SubscriptionStatus.Active),
 );
@@ -293,7 +309,7 @@ const subscribersLink = computed(() => {
             </ConsoleLink>
             <div class="flex flex-wrap items-center gap-1.5">
               <LastPostFollowUpCapturePill
-                :collection="source.lastPostFollowUpCapture"
+                :collection="contentSourceLastCollection(source)"
                 :content-source-id="source.contentSourceId"
               />
               <InertPill
@@ -307,8 +323,11 @@ const subscribersLink = computed(() => {
             </div>
           </li>
         </ul>
+        <p v-else-if="!overviews.length" class="text-sm text-muted-foreground">
+          Sources appear here once they are registered.
+        </p>
         <p v-else class="text-sm text-muted-foreground">
-          {{ overviews.length ? 'Every source is fine.' : 'Sources appear here once they are registered.' }}
+          {{ unavailable.size ? 'Every available source is fine.' : 'Every source is fine.' }}
         </p>
       </Card>
     </div>

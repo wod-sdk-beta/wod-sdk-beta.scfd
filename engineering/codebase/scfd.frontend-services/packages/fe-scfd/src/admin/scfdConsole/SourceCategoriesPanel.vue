@@ -5,7 +5,7 @@ import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import type { ContentSourceOverviewModel } from '../../contracts';
 import ToggleTileGrid from './ToggleTileGrid.vue';
 import { useScfdConsole } from './ScfdConsole';
-import { contentSourcePauseReason } from './ContentSourcePresentation';
+import { contentSourcePauseReason, contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { CategoryWords } from './ContentSourceWords';
 import { isSectionOn, useContentSourceSectionRows } from './UseContentSourceSectionRows';
 import { Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
@@ -27,6 +27,8 @@ const pauseReason = computed(() =>
 const metadata = computed(() => session.capabilities.value[props.source.contentSourceId]);
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.contentSourceId]);
 const isDisabled = computed(() => !canManage.value || session.pending.value || !!pauseReason.value);
+/** Stands in for the empty state: an unavailable source's reader lists nothing on this host. */
+const unavailableReason = computed(() => contentSourceUnavailableReason(props.source));
 
 /** The state each tile asked for, kept only while its call is on its way. */
 const asked = ref<Readonly<Record<string, boolean>>>({});
@@ -84,7 +86,7 @@ async function change(value: string, on: boolean) {
           </Button>
         </div>
         <p v-else class="text-sm text-muted-foreground" role="status">
-          {{ metadata ? CategoryWords.None : CategoryWords.Reading }}
+          {{ unavailableReason || (metadata ? CategoryWords.None : CategoryWords.Reading) }}
         </p>
         <p v-if="options.length && pauseReason" class="mt-3 text-xs text-muted-foreground">{{ pauseReason }}</p>
       </div>

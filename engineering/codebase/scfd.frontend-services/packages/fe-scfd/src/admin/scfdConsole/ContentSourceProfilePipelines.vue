@@ -14,6 +14,7 @@ import { useScfdConsole } from './ScfdConsole';
 import { activeRun } from './PipelineActivity';
 import ContentSourceProfileForm from './ContentSourceProfileForm.vue';
 import type { ContentSourceProfileSchema } from './ContentSourceProfileSchema';
+import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { sameSection } from './ContentSourceSections';
 import { Size, Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
@@ -44,10 +45,13 @@ const loading = computed(() => !capabilityError.value && !session.capabilities.v
 const contentSourceState = computed(
   () => props.source.contentSourceStatus ?? session.contentSourceOf(props.source.contentSourceId)?.status,
 );
+/** An unavailable source has no profile schema to offer, yet keeps its saved profiles, switches and history. */
+const unavailableReason = computed(() => contentSourceUnavailableReason(props.source));
 
 function canCaptureProfile(pipeline: PipelineModel) {
   return (
     !pending.value &&
+    !unavailableReason.value &&
     session.can('pipelines:run') &&
     canCapture.value &&
     contentSourceState.value === ContentSourceStatus.Active &&
@@ -71,7 +75,8 @@ function captureProfile(pipeline: PipelineModel) {
     v-bind="isFlat ? {} : { padding: Padding.Xl, radius: Radius.Xxl }"
   >
     <component :is="isFlat ? 'h3' : 'h2'" class="text-sm font-semibold">Capture</component>
-    <div v-if="!schema" class="flex flex-wrap items-center gap-3">
+    <p v-if="unavailableReason" class="text-sm text-muted-foreground" role="status">{{ unavailableReason }}</p>
+    <div v-else-if="!schema" class="flex flex-wrap items-center gap-3">
       <p class="text-sm text-muted-foreground" role="status">
         {{ loading ? 'Loading capture settings…' : 'Capture settings are unavailable for this connection.' }}
       </p>
@@ -84,15 +89,18 @@ function captureProfile(pipeline: PipelineModel) {
         Retry capture settings
       </Button>
     </div>
-    <template v-else>
-      <p v-if="schema.fixedUrl && (pipelines.length || !canManage)" class="text-sm text-muted-foreground wrap-anywhere">
+    <template v-if="schema || unavailableReason">
+      <p
+        v-if="schema?.fixedUrl && (pipelines.length || !canManage)"
+        class="text-sm text-muted-foreground wrap-anywhere"
+      >
         {{ schema.fixedUrl }}
       </p>
-      <p v-if="!canCapture" class="text-sm text-muted-foreground" role="status">
+      <p v-if="!canCapture && !unavailableReason" class="text-sm text-muted-foreground" role="status">
         This source’s reader cannot collect on this server yet.
       </p>
       <ContentSourceProfileForm
-        v-if="canManage && !pipelineId && (!schema.fixedUrl || !pipelines.length)"
+        v-if="schema && canManage && !pipelineId && (!schema.fixedUrl || !pipelines.length)"
         :content-source-id="source.contentSourceId"
         :schema="schema"
       />
@@ -124,12 +132,14 @@ function captureProfile(pipeline: PipelineModel) {
           </div>
         </div>
         <ContentSourceProfileForm
-          v-if="canManage"
+          v-if="schema && canManage"
           :content-source-id="source.contentSourceId"
           :schema="schema"
           :pipeline="pipeline"
         />
-        <p class="text-xs text-muted-foreground">Capture now runs once using these saved limits.</p>
+        <p v-if="!unavailableReason" class="text-xs text-muted-foreground">
+          Capture now runs once using these saved limits.
+        </p>
         <ConsoleLink
           :to="{ kind: PlaceKind.Pipeline, id: pipeline.id, tab: PipelineTab.Logs }"
           class="text-sm text-primary underline-offset-2 hover:underline"

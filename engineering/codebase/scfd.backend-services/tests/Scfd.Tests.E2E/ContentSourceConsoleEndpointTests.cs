@@ -61,7 +61,8 @@ public sealed class ContentSourceConsoleEndpointTests(ScfdApiFixture fixture)
         var overview = (await DataAsync(await admin.GetAsync($"/api/content-sources/overview"))).EnumerateArray()
             .Single(source => source.GetProperty("contentSourceId").GetString() == lane.ContentSourceId);
 
-        Keys(overview).Should().BeEquivalentTo("contentSourceId", "name", "key", "platformInstanceType", "url", "readMethod", "contentPublisherId", "status", "contentSourceStatus", "postCount", "processedCount", "newPostsDaily", "sections", "health");
+        Keys(overview).Should().BeEquivalentTo("contentSourceId", "name", "key", "platformInstanceType", "url", "readMethod", "contentPublisherId", "status", "contentSourceStatus", "isAvailable", "postCount", "processedCount", "newPostsDaily", "sections", "health");
+        overview.GetProperty("isAvailable").GetBoolean().Should().BeTrue();
         overview.GetProperty("name").GetString().Should().Be(lane.Host);
         overview.GetProperty("contentPublisherId").GetString().Should().Be(contentPublisherId);
         overview.GetProperty("platformInstanceType").GetString().Should().Be("other");

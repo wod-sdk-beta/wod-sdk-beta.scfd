@@ -133,6 +133,8 @@ export interface ContentSourceOverviewModel {
   /** The catalog entry that set the source up; omitted or null for a source registered by hand. */
   readonly catalogKey?: string | null;
   readonly status: ContentSourceOverviewState;
+  /** Whether this host loaded the source's package; false means nothing of the source runs here. */
+  readonly isAvailable: boolean;
   /** Source master gate; optional when connected to an older host. */
   readonly contentSourceStatus?: ContentSourceStatus;
   /** The newest capture run across the source's sections; omitted when none ran. */
@@ -161,8 +163,6 @@ export interface ContentPublisherModel {
   readonly description: string;
   /** The publisher's logo identifier in Files, if assigned. */
   readonly logoFileId?: string | null;
-  /** Whether the publisher is registered in this host. */
-  readonly isRegistered: boolean;
   /** When the publisher record was created. */
   readonly createdAt: string;
   /** When the publisher was last saved. */

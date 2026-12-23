@@ -13,6 +13,7 @@ import ContentPublisherSection from './ContentPublisherSection.vue';
 import ContentPublishersDialog from './ContentPublishersDialog.vue';
 import ContentPublisherTile from './ContentPublisherTile.vue';
 import { galleryPublishersOf, publisherElementId } from './ContentPublishers';
+import { contentSourceRunState } from './ContentSourcePresentation';
 import { useScfdConsole } from './ScfdConsole';
 import { useContentSourcesView, type ContentSourcesGalleryState } from './UseContentSourcesView';
 import { ContentSourceListSummaryLabels, GalleryView } from './ContentSourceWords';
@@ -30,25 +31,27 @@ const Filters = [
     key: ContentSourcesFilter.Collecting,
     label: 'Running',
     icon: Glyph.History,
-    keeps: (source: ContentSourceOverviewModel) => source.status === ContentSourceOverviewState.Collecting,
+    keeps: (source: ContentSourceOverviewModel) =>
+      contentSourceRunState(source) === ContentSourceOverviewState.Collecting,
   },
   {
     key: ContentSourcesFilter.NeedsAttention,
     label: 'Needs attention',
     icon: Glyph.Attention,
-    keeps: (source: ContentSourceOverviewModel) => source.status === ContentSourceOverviewState.NeedsAttention,
+    keeps: (source: ContentSourceOverviewModel) =>
+      contentSourceRunState(source) === ContentSourceOverviewState.NeedsAttention,
   },
   {
     key: ContentSourcesFilter.Healthy,
     label: 'Idle',
     icon: Glyph.Clock,
-    keeps: (source: ContentSourceOverviewModel) => source.status === ContentSourceOverviewState.Healthy,
+    keeps: (source: ContentSourceOverviewModel) => contentSourceRunState(source) === ContentSourceOverviewState.Healthy,
   },
   {
     key: ContentSourcesFilter.Idle,
     label: 'Manual or disabled',
     icon: Glyph.Section,
-    keeps: (source: ContentSourceOverviewModel) => source.status === ContentSourceOverviewState.Idle,
+    keeps: (source: ContentSourceOverviewModel) => contentSourceRunState(source) === ContentSourceOverviewState.Idle,
   },
 ] as const;
 

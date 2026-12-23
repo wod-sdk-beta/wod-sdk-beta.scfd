@@ -37,6 +37,7 @@ async function fixture() {
             ? [
                 {
                   contentSourceId: 'source',
+                  isAvailable: true,
                   name: 'Example',
                   key: 'example_test',
                   platformInstanceType: 'other',

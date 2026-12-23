@@ -311,7 +311,8 @@ Check that the absent source's settings and historical data remain intact.
 ## Private source media
 
 The internal host queues icons for registered web sources with pipelines and copies HTTPS images from newly collected
-posts; the source media worker runs only while `Scfd:Worker:Enabled` is true. Eligible images are on the source's own host or on the image domains its adapter declares
+posts; the source media worker runs only while `Scfd:Worker:Enabled` is true, and only for sources whose package this
+host loaded. Images already copied stay readable without the package. Eligible images are on the source's own host or on the image domains its adapter declares
 (`AdapterDescriptor.Media`; OLX declares `olxcdn.com`, first 6 images of a post), a declared domain and its subdomains
 only, with the default port and no credentials in the URL. Requests use SCFD's robots policy and host pacing, and a
 declared domain's images keep the adapter's gap per image host. SCFD serves the stored bytes through the source's

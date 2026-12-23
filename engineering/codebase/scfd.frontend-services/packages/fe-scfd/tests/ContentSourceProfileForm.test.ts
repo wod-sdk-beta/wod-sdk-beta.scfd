@@ -47,6 +47,7 @@ const postsSchema = {
 };
 const source: ContentSourceOverviewModel = {
   contentSourceId: 'source-ig',
+  isAvailable: true,
   name: 'Instagram',
   key: 'www_instagram_com',
   platformInstanceType: 'instagram',
@@ -85,6 +86,8 @@ function mountProfiles(
     workerEnabled?: boolean;
     publisher?: { name: string; handle: string };
     surface?: 'settings' | 'pipelines';
+    /** This host has not loaded the source's package: no reader, so no work types and no profile URL to require. */
+    unloaded?: boolean;
   } = {},
 ) {
   let pipelines = [...initial];
@@ -100,6 +103,7 @@ function mountProfiles(
         }
       : {}),
     ...(options.contentSourcePaused ? { contentSourceStatus: 'paused' as const } : {}),
+    ...(options.unloaded ? { isAvailable: false } : {}),
     sections: initial
       .filter((pipeline) => pipeline.contentSourceId === source.contentSourceId)
       .map((pipeline) => ({
@@ -154,13 +158,15 @@ function mountProfiles(
           contentSourceId: source.contentSourceId,
           adapterKey: 'instagram',
           canScopeByPath: true,
-          workTypes: ['capture'],
+          workTypes: options.unloaded ? [] : ['capture'],
           configuration: {
             displayName: 'Instagram',
             readinessType: options.ready === false ? 'configurationRequired' : 'ready',
-            scopeSchema: fixedUrl
-              ? { ...postsSchema, properties: { url: { ...schema.properties.url, const: fixedUrl } } }
-              : schema,
+            scopeSchema: options.unloaded
+              ? { ...schema, required: [] }
+              : fixedUrl
+                ? { ...postsSchema, properties: { url: { ...schema.properties.url, const: fixedUrl } } }
+                : schema,
           },
         },
       });
@@ -336,6 +342,34 @@ describe('stored source profiles', () => {
       await capture.trigger('click');
     }
     expect(writes).toEqual([]);
+  });
+
+  it('keeps a saved profile and its switch for a source this host has not loaded, and offers no capture', async () => {
+    const { wrapper, writes } = mountProfiles([{ ...existing, status: 'paused', schedules: [] }], {
+      unloaded: true,
+      surface: 'pipelines',
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain('This host has not loaded the package that reads this source.');
+    expect(wrapper.text()).not.toContain('Capture settings are unavailable');
+    expect(wrapper.text()).not.toContain('cannot collect on this server yet');
+    expect(wrapper.text()).not.toContain('Capture now runs once');
+    const capture = wrapper.get('[aria-label="Capture Saved publisher now"]');
+    expect((capture.element as HTMLButtonElement).disabled).toBe(true);
+
+    await wrapper.get('[aria-label="Enable Saved publisher"]').trigger('click');
+    await flushPromises();
+    expect(writes).toEqual([{ path: '/api/pipelines/profile-1/pause', method: 'POST', body: { isPaused: false } }]);
+  });
+
+  it('says why in Settings for a source this host has not loaded, and keeps its saved section', async () => {
+    const { wrapper } = mountProfiles([existing], { unloaded: true, surface: 'settings' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('This host has not loaded the package that reads this source.');
+    expect(wrapper.text()).not.toContain('cannot collect on this server yet');
+    expect(wrapper.text()).not.toContain('lists no sections');
+    expect(wrapper.find('[data-section="Saved publisher"]').exists()).toBe(true);
+    expect(wrapper.text()).not.toContain('from an adapter release');
   });
 
   it('offers URL creation only for a required URL schema with valid bounds', () => {
