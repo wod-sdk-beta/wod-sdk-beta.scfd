@@ -1,3 +1,4 @@
+using Scfd.Tests.Shared;
 using System.Globalization;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;

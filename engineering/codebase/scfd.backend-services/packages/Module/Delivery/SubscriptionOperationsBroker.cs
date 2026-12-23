@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -265,12 +266,11 @@ internal sealed class SubscriptionOperationsBroker(
             && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() : null;
 
     /// <summary>Replaces the contacts in a title and cuts it to <see cref="MaxTitleLength"/> characters.</summary>
-    private static string? Clean(string? title)
+    internal static string? Clean(string? title)
     {
         if (string.IsNullOrWhiteSpace(title)) return null;
 
-        string scrubbed = PostExtractionValidation.Scrub(title.Trim());
-        return scrubbed.Length <= MaxTitleLength ? scrubbed : scrubbed[..(char.IsHighSurrogate(scrubbed[MaxTitleLength - 1]) ? MaxTitleLength - 1 : MaxTitleLength)];
+        return TextExtensions.Cut(PostExtractionValidation.Scrub(title.Trim()), MaxTitleLength);
     }
 
     private DateTimeOffset Now()

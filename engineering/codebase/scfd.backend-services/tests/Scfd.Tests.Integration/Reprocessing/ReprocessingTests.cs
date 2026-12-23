@@ -287,6 +287,35 @@ public sealed class ReprocessingTests
     }
 
     [Fact]
+    public async Task Rerun_ShouldAnswerTheTimeItsLaterReadCarries()
+    {
+        await using var host = await StartAsync();
+        var saved = await host.SaveAsync("timed", Title, Text);
+        // Seven ticks are finer than the microsecond PostgreSQL keeps.
+        host.Clock.Advance(TimeSpan.FromTicks(7));
+
+        var started = (await Reruns(host).RerunAsync(new PostRerunRequest { PostIds = [saved.Post.Id], UseCases = [PostTagsConstants.UseCase] }))
+            .ValueOrThrow();
+
+        (await Reruns(host).GetRunAsync(started.RunId!.Value)).ValueOrThrow().CreatedAtUtc.Should().Be(started.CreatedAtUtc);
+    }
+
+    [Fact]
+    public async Task Rerun_ShouldCutALongRequesterName_WithoutSplittingASurrogatePair()
+    {
+        await using var host = await StartAsync();
+        var saved = await host.SaveAsync("named", Title, Text);
+        string name = new('x', 99);
+
+        var started = (await Reruns(host).RerunAsync(new PostRerunRequest
+        {
+            PostIds = [saved.Post.Id], UseCases = [PostTagsConstants.UseCase], RequestedBy = name + "\U0001F600 and more",
+        })).ValueOrThrow();
+
+        (await Reruns(host).GetRunAsync(started.RunId!.Value)).ValueOrThrow().RequestedBy.Should().Be(name);
+    }
+
+    [Fact]
     public async Task Rerun_ShouldRefuseMalformedRequests_AndTaggingOff()
     {
         await using var host = await StartAsync();

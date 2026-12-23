@@ -187,7 +187,10 @@ internal sealed class ContentSourceQuerySections
 
     private static string SectionValue(ContentSourceSectionDefinition section) => section.Key ?? section.Label;
 
-    private static bool IsSameSection(string expected, string? actual) =>
+    /// <summary>Whether two addresses name one section; <c>www.</c> and a trailing slash do not count.</summary>
+    /// <param name="expected">The section's address.</param>
+    /// <param name="actual">The address to compare, or null.</param>
+    internal static bool IsSameSection(string expected, string? actual) =>
         Uri.TryCreate(expected, UriKind.Absolute, out var left)
         && Uri.TryCreate(actual, UriKind.Absolute, out var right)
         && Host(left) == Host(right)

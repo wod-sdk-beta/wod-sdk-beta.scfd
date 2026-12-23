@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
 
@@ -236,7 +237,7 @@ internal static partial class AfishaEventProjector
                 date = value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
-        return new { raw = evidence.Length > 500 ? evidence[..500] : evidence, date };
+        return new { raw = TextExtensions.Cut(evidence, 500), date };
     }
 
     private static string? ValidDate(string? raw)

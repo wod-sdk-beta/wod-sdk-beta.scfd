@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Test support, not a test tier: the Testcontainers PostgreSQL server and the declaration helpers the database tiers
-    share (Scfd.Tests.Integration, .Migrations, .Conformance, .E2E, ScfdAdapters.Tests.Integration,
+    Test support, not a test tier: the Testcontainers PostgreSQL server, the declaration and run control helpers and the
+    contract normalizer the database tiers share (Scfd.Tests.Integration, .Migrations, .Conformance, .E2E, ScfdAdapters.Tests.Integration,
     ScfdSources.Tests.E2E). Each tier references this project instead of linking its files. It needs Docker only when
     a tier starts the server.
   -->

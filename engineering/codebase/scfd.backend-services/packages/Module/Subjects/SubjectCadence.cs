@@ -36,9 +36,6 @@ internal static class SubjectCadence
         return new("irregular", Round(sample), null);
     }
 
-    /// <summary>Returns the next start after <paramref name="last"/> for a regular cadence, else null.</summary>
-    internal static DateOnly? Next(DateOnly last, string cadence) => Step(last, cadence, 1);
-
     /// <summary>Returns the start to predict as of <paramref name="today"/>, or null for none.</summary>
     /// <param name="last">The last real run's start.</param>
     /// <param name="cadence">The inferred cadence.</param>

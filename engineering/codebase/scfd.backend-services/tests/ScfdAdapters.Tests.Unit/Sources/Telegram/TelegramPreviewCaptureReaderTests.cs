@@ -259,6 +259,16 @@ public sealed class TelegramPreviewCaptureReaderTests
             .Should().BeOfType<Result<CaptureReadResult>.Success>("an answer with no declared type is read as HTML");
     }
 
+    [Fact]
+    public async Task A_long_first_line_is_cut_without_splitting_a_surrogate_pair()
+    {
+        string head = new('x', 239);
+
+        var capture = (await ReadAsync(Page(Message(101, head + "\U0001F600 and more")))).Captures.Should().ContainSingle().Subject;
+
+        capture.Structured[0].GetProperty("title").GetString().Should().Be(head);
+    }
+
     private static async Task<CaptureReadResult> ReadAsync(string html, string url = "https://t.me/s/demo_channel")
     {
         var read = await Reader.ReadAsync(Document(html, url));

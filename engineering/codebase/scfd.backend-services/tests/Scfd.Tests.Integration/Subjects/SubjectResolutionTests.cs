@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Scfd.Tests.Integration.PostExtraction;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
+using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;

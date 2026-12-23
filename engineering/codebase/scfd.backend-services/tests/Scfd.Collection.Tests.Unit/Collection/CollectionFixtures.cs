@@ -13,7 +13,7 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
 
 namespace Scfd.Collection.Tests.Unit.Collection;
 
-/// <summary>Reads <c>item URL [title]</c>, <c>next URL</c>, <c>ad KEY</c>, <c>shell</c> and <c>bad</c> lines.</summary>
+/// <summary>Reads <c>item URL [title]</c>, <c>next URL</c>, <c>ad KEY</c>, <c>shell</c> and refusal lines.</summary>
 internal sealed class LineReader : ICaptureReader
 {
     public string Key => "test-lines";
@@ -34,6 +34,8 @@ internal sealed class LineReader : ICaptureReader
                 case "ad": captures.Add(Capture(document, parts[1], [])); break;
                 case "shell": captures.Add(Capture(document, "shell", ["render_required"])); break;
                 case "bad": return Task.FromResult(Result<CaptureReadResult>.Fail(AppErrorFactory.Validation("bad page")));
+                // A reason whose 300th character opens a surrogate pair.
+                case "long": return Task.FromResult(Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(new string('r', 299) + "\U0001F600 and more")));
             }
         }
 

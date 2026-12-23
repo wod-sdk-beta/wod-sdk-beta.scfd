@@ -3,7 +3,7 @@ using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Platforms.Addresses.Constants;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 
-namespace Eca.Tests.Unit.Platforms;
+namespace Platforms.Tests.Unit.Addresses;
 
 /// <summary>Verifies the address shape of each named platform.</summary>
 public sealed class PlatformAddressShapesTests

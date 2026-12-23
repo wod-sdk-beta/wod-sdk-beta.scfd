@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     The pieces bound for the core kernel package WoD.Sdk.Beta.Be.Abstractions (repository wod-sdk-beta.be, folders
-    src/Abstractions/Foundation/Naming/, src/Abstractions/Foundation/Enums/ and src/Abstractions/Foundation/Identifiers/): the enum and string key
+    src/Abstractions/Foundation/Naming/, Enums/, Identifiers/ and Text/): the enum, string key and text
     foundations; the package README lists the types. The project
     cannot take the exact name WoD.Sdk.Beta.Be.Abstractions, because the kernel package of that
     name already exists and two assemblies would share one simple name; it is named Pending until the files move, and extraction
@@ -12,7 +12,7 @@
   -->
   <PropertyGroup>
     <RootNamespace>WoD.Sdk.Beta.Be</RootNamespace>
-    <Description>The enum display names, enum attributes and readers and the typed string key bound for the core kernel.</Description>
+    <Description>The enum display names and readers, the typed string key and the text cut bound for the core kernel.</Description>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 </Project>

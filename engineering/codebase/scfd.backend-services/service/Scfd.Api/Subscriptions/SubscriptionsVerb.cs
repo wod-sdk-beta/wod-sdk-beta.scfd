@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -18,7 +17,7 @@ namespace Scfd.Api.Subscriptions;
 
 /// <summary>Answers <c>subscriptions</c>: lists, changes, previews, diffs, explains and adopts selectors.</summary>
 /// <remarks>Described in <c>scfd.backend-services/service/Scfd.Api/Subscriptions/subscriptions.md</c>.</remarks>
-public static partial class SubscriptionsVerb
+public static class SubscriptionsVerb
 {
     /// <summary>Holds the verb's name, the first process argument.</summary>
     public const string Name = "subscriptions";
@@ -26,7 +25,6 @@ public static partial class SubscriptionsVerb
     private const int ResultLineLimit = 16 * 1024;
     private const int DefaultDiffLimit = 50;
     private const int DefaultSamples = 10;
-    private const int TitleLimit = 140;
     private const string DefaultBy = "operator";
 
     private const string Usage = """
@@ -561,36 +559,10 @@ public static partial class SubscriptionsVerb
     {
         postId = post.PostId,
         revision = post.Revision,
-        title = Clean(post.Title),
-        titleEn = Clean(post.TitleEn),
+        title = SubscriptionOperationsBroker.Clean(post.Title),
+        titleEn = SubscriptionOperationsBroker.Clean(post.TitleEn),
         verdictType = post.VerdictType,
         clauses = post.Clauses,
         lastUpdatedAtUtc = post.LastUpdatedAtUtc,
     };
-
-    /// <summary>Replaces the contacts in a title and cuts it to 140 characters.</summary>
-    private static string? Clean(string? title)
-    {
-        if (string.IsNullOrWhiteSpace(title))
-            return null;
-
-        const string Removed = "…";
-        string text = Email().Replace(title.Trim(), Removed);
-        text = Messenger().Replace(text, Removed);
-        text = Handle().Replace(text, Removed);
-        text = Phone().Replace(text, match => match.Value.Count(char.IsAsciiDigit) >= 9 ? Removed : match.Value);
-        return text.Length <= TitleLimit ? text : text[..(char.IsHighSurrogate(text[TitleLimit - 1]) ? TitleLimit - 1 : TitleLimit)];
-    }
-
-    [GeneratedRegex(@"[+\d][\d\s\-().]{7,}\d", RegexOptions.CultureInvariant)]
-    private static partial Regex Phone();
-
-    [GeneratedRegex(@"[\w.+-]+@[\w-]+\.[\w.-]+", RegexOptions.CultureInvariant)]
-    private static partial Regex Email();
-
-    [GeneratedRegex(@"(?<![\w.])@[A-Za-z0-9_]{4,}", RegexOptions.CultureInvariant)]
-    private static partial Regex Handle();
-
-    [GeneratedRegex(@"\b(?:t\.me|wa\.me|telegram\.me)/\S*", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-    private static partial Regex Messenger();
 }

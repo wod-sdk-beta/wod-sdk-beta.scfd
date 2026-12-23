@@ -1,3 +1,4 @@
+using Scfd.Tests.Shared;
 using System.Text;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Engine;

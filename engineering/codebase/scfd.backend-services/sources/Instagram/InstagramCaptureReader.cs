@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
@@ -29,7 +30,7 @@ public static partial class InstagramCaptureReader
         string caption = InstagramConfiguration.Text(record, "caption") ?? "";
         string type = InstagramConfiguration.Text(record, "media_type") ?? "UNKNOWN";
         string title = caption.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? $"@{username} · {id}";
-        if (title.Length > 240) title = title[..240];
+        title = TextExtensions.Cut(title, 240);
         bool announcement = Announcement().IsMatch(caption) && !Retrospective().IsMatch(caption);
 
         var children = new List<string>();

@@ -72,9 +72,8 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
   keys are the module's alone to check, so no case refuses an unknown domain key.
 - `FakeDeliveryBroker.ReadScope` runs under the post store's lock, where nothing can await; the registry fake answers
   from memory, so its reads complete at once.
-- `FakeSubscriptionPreviewBroker` judges each post once with `SubscriptionSelectorMatcher`; a clause's adds read off the
-  matched posts' clauses, its removes judge the refused posts again without that exclusion; a post's context link is
-  the title's link when the selector's sources admit it, else the first admitted one, and a post with none joins no row.
+- `FakeSubscriptionPreviewBroker` counts with the module's own `SubscriptionPreviewRules`, over the fake post store and
+  registry: a post's context link is the title's link when the selector's sources admit it, else the first admitted one.
 - `FakeSubjectsBroker` search scores by shared words of the name and aliases, where the module uses trigram similarity;
   both keep a hit at 0.35 or more.
 - `FakeContentSourceOverviewBroker` has no adapters, so it stands in the module's generic ones: Post FollowUp Capture runs

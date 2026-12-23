@@ -115,6 +115,8 @@ tenant and judges each post as delivery does.
   exclusion (`except:…`, `exclude-domain:…`, `exclude-topic:…`, `exclude-timeframe:…`, `type`) the posts that would match
   without it (`removes`).
 - `samples` (default 10, 0 to 50) are the newest matches and `nearMisses` up to 10 refused posts one relaxation admits.
+- `SubscriptionPreviewRules` (`packages/Abstractions/Delivery/`) reads the request and counts the window, for the module
+  broker and the test kit's fake alike.
 - `ModuleSubscriptionPreviewBroker` judges the live posts newest first, posts and links in two batches, never one post at
   a time. Every preview reads the whole pool, as delivery does; the saved selector alone decides what a post counts as.
 - Each post is judged once with `SubscriptionSelectorMatcher.Evaluate`: a clause's `adds` read off the matched posts'

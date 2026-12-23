@@ -224,6 +224,22 @@ public sealed class AfishaCaptureReaderTests
     }
 
     [Fact]
+    public async Task Read_ShouldCutLongDeadlineEvidenceWithoutSplittingASurrogatePair()
+    {
+        const string lead = "Прием заявок до 11.11.2026. ";
+        string head = lead + new string('x', 499 - lead.Length);
+        string html = Page("", new
+        {
+            title = "Открыт прием заявок на конкурс дизайнеров", type = "ARTICLE", publishedAt = "2026-10-14T16:27:28+05:00",
+            content = $"<p>{head}\U0001F600 and more</p>",
+        });
+
+        JsonElement evidence = (await Read(html)).Captures.Single().Structured[0].GetProperty("afisha");
+
+        evidence.GetProperty("applicationDeadlineEvidence").GetProperty("raw").GetString().Should().Be(head);
+    }
+
+    [Fact]
     public async Task Read_ShouldNotMistakeAnEventDateInApplicationTextForADeadline()
     {
         string html = Page("", new

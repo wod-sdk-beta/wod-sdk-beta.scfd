@@ -62,7 +62,7 @@ public sealed class EventContractPagesTests
 
         var files = new List<ContractFile>();
         var wire = host.Services.GetRequiredService<IOptions<JsonOptions>>().Value.JsonSerializerOptions;
-        var normalizer = new ContractNormalizer(wire);
+        var normalizer = new ContractNormalizer(wire, hasSelectorItemIds: false);
 
         // The subscription every page comes from: the event schema under Ocharo's filter and catalog, live from now on.
         string tenantId = await CreateAsync(client, "/api/tenants", new { slug = "events-contract", name = "Events contract" });

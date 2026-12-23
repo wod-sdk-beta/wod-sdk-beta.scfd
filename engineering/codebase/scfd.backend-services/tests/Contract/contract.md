@@ -21,7 +21,7 @@ Golden pages of SCFD's pull wire. `wod.event.v1/` holds `GET api/subscriptions/{
   `itemId` is recomputed by the writer's rule `sha256("{postId:N}:{revision}:{type}")`; a cursor keeps
   `base64("{subscription:N}:{tx}:{row}")` with the transaction id as its ordinal, its row id as served, and equal cursors
   stay equal. Nothing else is touched: everything else stays byte for byte, and replacement strings are encoded with the
-  host's own JSON options (`ContractNormalizer`).
+  host's own JSON options (`ContractNormalizer`, `tests/Shared`).
 - `05-lifecycle` carries the post and link lifecycle a step emits; `post.relisted`, `pipeline.run` and
   `pipeline.health` have no producer yet. `08-purged` is a reserved type inserted with the writer's columns, no
   payload, revision + 1. `09-deadline` is a Craftfair-shaped call whose `deadlines` lists its closed application
@@ -157,6 +157,6 @@ to the folder). The existing channel files keep their bytes; Events copies the f
 - Stable values: the channel pages' rule with its own clock (`2026-11-20T09:00Z`, one minute per write) and its own Guid
   numbering from `…01`, and the item id of a change by the writer's selector rule,
   `sha256("{postId:N}:{revision}:{type}:s{selectorVersion}")`; `01` keeps the ingest rule
-  `sha256("{postId:N}:{revision}:{type}")`. The folder keeps its own numbering and normalizer, in the same test file: the
+  `sha256("{postId:N}:{revision}:{type}")`. The folder keeps its own numbering, in its own `ContractNormalizer` instance: the
   channel pages' normalizer takes only the ingest `itemId` form, and a served `itemId` that follows neither the ingest form
   nor the `:s{selectorVersion}` form fails the run.

@@ -6,6 +6,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
@@ -84,8 +85,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
         IReadOnlyList<CaptureMedia> media = Media(message);
 
         string title = text.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? $"@{username} · {id}";
-        if (title.Length > MaxTitle)
-            title = title[..MaxTitle];
+        title = TextExtensions.Cut(title, MaxTitle);
         string by = author.Length > 0 ? author : "@" + username;
         // The projection holds what the post says, not what its readers did; the edited key keeps the name stored hashes use.
         string projection = JsonSerializer.Serialize(new

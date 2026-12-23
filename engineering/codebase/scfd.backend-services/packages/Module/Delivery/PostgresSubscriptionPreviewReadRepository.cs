@@ -75,16 +75,16 @@ internal static class PostgresSubscriptionPreviewReadRepository
     }
 
     /// <summary>Reads each source's publisher and display name.</summary>
-    internal static async Task<IReadOnlyDictionary<Guid, PreviewContentSourceModel>> ReadContentSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    internal static async Task<IReadOnlyDictionary<Guid, PreviewContentSource>> ReadContentSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         CancellationToken ct)
     {
-        var sources = new Dictionary<Guid, PreviewContentSourceModel>();
+        var sources = new Dictionary<Guid, PreviewContentSource>();
         await using var command = connection.Command(transaction, """
             SELECT s.content_source_id,c.content_publisher_id,c.name FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id
             """);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            sources[reader.GetGuid(0)] = new PreviewContentSourceModel { ContentPublisherId = reader.GetGuid(1), Name = reader.IsDBNull(2) ? null : reader.GetString(2) };
+            sources[reader.GetGuid(0)] = new PreviewContentSource(reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetGuid(1));
 
         return sources;
     }
@@ -126,7 +126,7 @@ internal static class PostgresSubscriptionPreviewReadRepository
 
     /// <summary>Reads the live links of the window's posts, by post.</summary>
     internal static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadLinksAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<PreviewPostModel> posts, IReadOnlyDictionary<Guid, PreviewContentSourceModel> sources,
+        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<PreviewPostModel> posts, IReadOnlyDictionary<Guid, PreviewContentSource> sources,
         CancellationToken ct)
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();

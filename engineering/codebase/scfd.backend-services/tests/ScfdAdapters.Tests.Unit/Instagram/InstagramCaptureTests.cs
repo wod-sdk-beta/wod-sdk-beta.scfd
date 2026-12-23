@@ -79,6 +79,16 @@ public sealed class InstagramCaptureTests
         new OcharoFashionFilter().IsMatch(((WoD.Sdk.Beta.Be.Foundation.Results.Result<PostEnvelope>.Success)result).Value).Should().BeFalse();
     }
 
+    [Fact]
+    public void A_long_first_caption_line_is_cut_without_splitting_a_surrogate_pair()
+    {
+        string head = new('x', 239);
+
+        var capture = InstagramCaptureReader.Read(Media(head + "\U0001F600 and more", 1), "teplofest", "https://www.instagram.com/teplofest/", DateTimeOffset.UtcNow)!;
+
+        capture.Structured[0].GetProperty("title").GetString().Should().Be(head);
+    }
+
     internal static JsonElement Media(string caption, int likes) => JsonSerializer.SerializeToElement(new
     {
         id = "123", caption, timestamp = "2026-10-27T10:00:00+0000", permalink = "https://www.instagram.com/p/Abc123/",

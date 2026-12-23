@@ -17,7 +17,7 @@
 [SCFD Module](../../packages/Module/ContentPackages/content-packages.md) maps these declarations to its own
 entities, validates writes and synchronizes its store. ECA has no entity, repository, EF mapping or startup sync.
 
-- `tests/Eca.Abstractions.Tests.Unit` and `tests/Eca.Tests.Unit` check the portable declarations.
+- `tests/Eca.Abstractions.Tests.Unit` checks the portable declarations.
   `tests/Eca.Testing.Tests.Unit` exercises the test kit on passing and failing samples. Each registry keeps its
   own external enum snapshot. The conformance suite checks append-only membership, routes and internal mappings.
 - `CheckEcaIsolation` and `tests/Eca.Tests.Architecture` guard the dependency direction. No ECA project depends on

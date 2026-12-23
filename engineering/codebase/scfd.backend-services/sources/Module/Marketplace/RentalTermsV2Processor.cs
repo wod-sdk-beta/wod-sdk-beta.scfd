@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -99,8 +100,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         }
 
         bool truncated = input.Text.Length > MaxInputLength;
-        int end = truncated && char.IsHighSurrogate(input.Text[MaxInputLength - 1]) ? MaxInputLength - 1 : MaxInputLength;
-        string description = truncated ? input.Text[..end] : input.Text;
+        string description = TextExtensions.Cut(input.Text, MaxInputLength);
         var runner = services.GetRequiredService<IAiRunner>();
         var response = await input.Trace.RunOperationAsync("call-model", () => runner.RunAsync(new()
         {

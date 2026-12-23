@@ -1,3 +1,4 @@
+using Scfd.Tests.Shared;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;

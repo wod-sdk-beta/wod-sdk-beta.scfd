@@ -156,6 +156,15 @@ public sealed class SourceCollectionBrokerTests
     }
 
     [Fact]
+    public async Task GetById_ShouldCutALongReason_WithoutSplittingASurrogatePair()
+    {
+        pages.Page(TestRegistry.Ad("1"), "long");
+
+        Error(await Broker.GetByIdAsync(new SourceGetByIdRequest { Id = "1" })).Message
+            .Should().Be("The source document could not be parsed: " + new string('r', 299) + "…");
+    }
+
+    [Fact]
     public async Task GetById_ShouldReadByUrl_AndPlaceTheAdInNoCategoryByDefault()
     {
         pages.Page(TestRegistry.Ad("7"), "ad 7");

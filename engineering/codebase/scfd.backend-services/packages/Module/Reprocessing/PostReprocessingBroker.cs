@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Ai.Inferences;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -47,14 +48,16 @@ internal sealed partial class PostReprocessingBroker(
         var scope = new RerunScope(request.PostIds.Count > 0 ? [.. request.PostIds.Distinct()] : null,
             request.ContentSourceIds.Count > 0 ? [.. request.ContentSourceIds.Distinct()] : null, request.SinceUtc?.ToUniversalTime(), request.PromptBefore);
         var wanted = await extraction.WantedAsync(cancellationToken);
+        // The store keeps microseconds, so the answer is cut to them: a later read of the run returns the same instant.
         var now = time.GetUtcNow();
+        now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         var runId = Guid.CreateVersion7(now);
         var counts = new SortedDictionary<string, PostRerunCounts>(StringComparer.Ordinal);
 
         await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken))
         await using (var transaction = await connection.BeginTransactionAsync(cancellationToken))
         {
-            string? by = string.IsNullOrWhiteSpace(request.RequestedBy) ? null : request.RequestedBy.Trim()[..Math.Min(100, request.RequestedBy.Trim().Length)];
+            string? by = string.IsNullOrWhiteSpace(request.RequestedBy) ? null : TextExtensions.Cut(request.RequestedBy.Trim(), 100);
             await PostgresReprocessingRepository.InsertRunAsync(connection, transaction, runId, useCases, scope, by, now, cancellationToken);
             // Tags first: an extraction of the same run leaves out the posts queued for tags, whose extraction follows them.
             foreach (var useCase in useCases)

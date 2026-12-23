@@ -146,7 +146,6 @@
     <Project Path="to-extract/eca/tests/Eca.Abstractions.Tests.Unit/Eca.Abstractions.Tests.Unit.csproj" />
     <Project Path="to-extract/eca/tests/Eca.Testing.Tests.Unit/Eca.Testing.Tests.Unit.csproj" />
     <Project Path="to-extract/eca/tests/Eca.Tests.Architecture/Eca.Tests.Architecture.csproj" />
-    <Project Path="to-extract/eca/tests/Eca.Tests.Unit/Eca.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj" />

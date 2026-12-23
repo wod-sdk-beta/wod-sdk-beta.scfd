@@ -124,8 +124,4 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
             success => Ok(ApiResponse<IReadOnlyList<PipelineDiscoveryModel>>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
-
-    /// <summary>Holds the refusal a tenant gets for a stage's request gap or parallel fetches.</summary>
-    private const string OperatorPacing =
-        "Only an operator sets a stage's request gap and parallel fetches; they pace a host every tenant shares.";
 }

@@ -117,9 +117,6 @@ internal static class SubjectJson
     /// <summary>Whether two JSON values hold the same data.</summary>
     internal static bool IsSame(JsonNode? left, JsonNode? right) => JsonNode.DeepEquals(left, right);
 
-    /// <summary>Turns a value into a JSON node with the web options.</summary>
-    internal static JsonNode? Node<T>(T value) => JsonSerializer.SerializeToNode(value, Options);
-
     /// <summary>Cuts a text to <paramref name="max"/> characters without splitting a surrogate pair.</summary>
     internal static string? Clip(string? value, int max) =>
         string.IsNullOrEmpty(value) ? value : value.Length <= max ? value : value[..(char.IsHighSurrogate(value[max - 1]) ? max - 1 : max)];

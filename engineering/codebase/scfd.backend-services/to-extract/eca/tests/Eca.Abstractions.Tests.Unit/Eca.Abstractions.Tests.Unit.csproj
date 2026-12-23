@@ -8,7 +8,7 @@
     Unit tier of the ECA Abstractions family, with zero I/O (no database, no network, no Docker): the content source category
     declarations (the attributes, the registry, the ref model) and the validators that check them. It references the ECA
     Abstractions and Validation packages only; the isolation guard rejects any SCFD reference (Directory.Build.targets).
-    The publisher, source and platform tests are Eca.Tests.Unit; the OLX source's tests are Scfd.Collection.Tests.Unit.
+    The platform contracts' tests are Platforms.Tests.Unit; the OLX source's tests are Scfd.Collection.Tests.Unit.
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

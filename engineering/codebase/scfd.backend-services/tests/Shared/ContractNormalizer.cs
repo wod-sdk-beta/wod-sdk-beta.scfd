@@ -4,12 +4,13 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Scfd.Tests.E2E.Contract;
+namespace Scfd.Tests.Shared;
 
-/// <summary>Applies the contract's stable-value rule to served bytes, so two runs give identical files.</summary>
+/// <summary>Applies a contract folder's stable-value rule to served bytes, so two runs give identical files.</summary>
 /// <remarks>Described in <c>engineering/codebase/scfd.backend-services/tests/Contract/contract.md</c>.</remarks>
 /// <param name="wire">The host's JSON options, which encode a replacement exactly as the host would.</param>
-internal sealed partial class ContractNormalizer(JsonSerializerOptions wire)
+/// <param name="hasSelectorItemIds">Whether an item id may take the selector-version form, <c>:s{n}</c>.</param>
+public sealed partial class ContractNormalizer(JsonSerializerOptions wire, bool hasSelectorItemIds)
 {
     private const string StablePrefix = "00000000-0000-7000-8000-";
 
@@ -50,7 +51,7 @@ internal sealed partial class ContractNormalizer(JsonSerializerOptions wire)
         {
             string? replacement = IsGuid(value, out var guid) ? Map(guid).ToString("D")
                 : cursors.Contains(value) ? Cursor(value)
-                : items.TryGetValue(value, out var item) ? ItemId(Map(item.Post), item.Revision, item.Type)
+                : items.TryGetValue(value, out var item) ? ItemId(Map(item.Post), item.Revision, item.Type, item.SelectorVersion)
                 : null;
 
             if (replacement is null || replacement == value)
@@ -72,13 +73,16 @@ internal sealed partial class ContractNormalizer(JsonSerializerOptions wire)
     }
 
     /// <summary>Computes an event's item id the way the module's delivery-event writer does.</summary>
-    public static string ItemId(Guid post, int revision, string type) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post:N}:{revision}:{type}"))).ToLowerInvariant();
+    public static string ItemId(Guid post, int revision, string type) => ItemId(post, revision, type, null);
 
-    private static (HashSet<string> Cursors, Dictionary<string, (Guid Post, int Revision, string Type)> Items) Facts(byte[] served)
+    private static string ItemId(Guid post, int revision, string type, int? selectorVersion) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"{post:N}:{revision}:{type}" + (selectorVersion is { } version ? $":s{version}" : string.Empty)))).ToLowerInvariant();
+
+    private (HashSet<string> Cursors, Dictionary<string, (Guid Post, int Revision, string Type, int? SelectorVersion)> Items) Facts(byte[] served)
     {
         var cursors = new HashSet<string>(StringComparer.Ordinal);
-        var items = new Dictionary<string, (Guid Post, int Revision, string Type)>(StringComparer.Ordinal);
+        var items = new Dictionary<string, (Guid Post, int Revision, string Type, int? SelectorVersion)>(StringComparer.Ordinal);
         using var document = JsonDocument.Parse(served);
 
         if (!document.RootElement.TryGetProperty("data", out var page) || page.ValueKind != JsonValueKind.Object
@@ -92,11 +96,17 @@ internal sealed partial class ContractNormalizer(JsonSerializerOptions wire)
             var post = item.GetProperty("postId").GetGuid();
             var revision = item.GetProperty("revision").GetInt32();
             var type = item.GetProperty("type").GetString()!;
+            int? version = null;
 
             if (ItemId(post, revision, type) != itemId)
-                throw new InvalidOperationException($"Item {itemId} no longer follows sha256(postId:N:revision:type).");
+            {
+                version = hasSelectorItemIds && item.TryGetProperty("match", out var match) && match.TryGetProperty("selectorVersion", out var number)
+                    ? number.GetInt32() : null;
+                if (version is null || ItemId(post, revision, type, version) != itemId)
+                    throw new InvalidOperationException($"Item {itemId} follows no item id form these pages may serve.");
+            }
 
-            items[itemId] = (post, revision, type);
+            items[itemId] = (post, revision, type, version);
         }
 
         return (cursors, items);
