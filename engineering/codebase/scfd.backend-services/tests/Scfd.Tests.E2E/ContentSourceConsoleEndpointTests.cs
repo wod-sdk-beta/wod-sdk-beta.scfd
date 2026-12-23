@@ -129,7 +129,7 @@ public sealed class ContentSourceConsoleEndpointTests(ScfdApiFixture fixture)
         var source = (await DataAsync(view)).EnumerateArray().Single(row => row.GetProperty("contentSourceId").GetString() == own.ContentSourceId);
         source.GetProperty("health").GetProperty("minDelayMs").GetInt32().Should().Be(5000, "a denied write leaves the setting unchanged");
         await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, new { maxPages = 2 })), HttpStatusCode.Forbidden);
-        await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, null)), HttpStatusCode.OK);
+        await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", Edit(own, null)), HttpStatusCode.Forbidden);
 
         await ExpectAsync(client.GetAsync($"/api/content-sources/overview"), HttpStatusCode.OK);
         await ExpectAsync(client.GetAsync($"/api/content-publishers"), HttpStatusCode.OK);

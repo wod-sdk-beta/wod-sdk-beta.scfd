@@ -30,15 +30,17 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     [Fact]
-    public async Task Runs_ShouldAllowOwnControls_AndShowTheSharedPoolsRunsAndHosts()
+    public async Task Runs_ShouldShowATenantTheSharedPoolsRunsAndHosts_AndLeaveTheirControlsToTheOperator()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var own = await LaneAsync(operatorClient);
         var other = await LaneAsync(operatorClient);
         using var client = fixture.CreateClient(await KeyAsync(operatorClient, own.TenantId, TenantScopes));
         var edit = new { name = "Saved search", scope = new { url = $"https://{own.Host}/search?q=fashion" }, schedules = Array.Empty<object>() };
-        await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", edit), HttpStatusCode.OK);
-        var ownRun = await DataAsync(await PostAsync(client, "/api/runs", new { pipelineId = own.PipelineId }));
+        await ExpectAsync(client.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", edit), HttpStatusCode.Forbidden);
+        await ExpectAsync(operatorClient.PutAsJsonAsync($"/api/pipelines/{own.PipelineId}", edit), HttpStatusCode.OK);
+        await ExpectAsync(PostAsync(client, "/api/runs", new { pipelineId = own.PipelineId }), HttpStatusCode.Forbidden);
+        var ownRun = await DataAsync(await PostAsync(operatorClient, "/api/runs", new { pipelineId = own.PipelineId }));
         var otherRun = await DataAsync(await PostAsync(operatorClient, "/api/runs", new { pipelineId = other.PipelineId }));
         var ownRunId = ownRun.GetProperty("id").GetString();
         var otherRunId = otherRun.GetProperty("id").GetString();
@@ -55,17 +57,19 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
 
         foreignAfter.GetProperty("status").GetString().Should().Be("queued");
 
-        var cancelled = await DataAsync(await PostAsync(client, $"/api/runs/{ownRunId}/cancel", new { }));
+        await ExpectAsync(PostAsync(client, $"/api/runs/{ownRunId}/cancel", new { }), HttpStatusCode.Forbidden);
+        var cancelled = await DataAsync(await PostAsync(operatorClient, $"/api/runs/{ownRunId}/cancel", new { }));
 
         cancelled.GetProperty("status").GetString().Should().Be("cancelled");
 
-        var paused = await DataAsync(await PostAsync(client, $"/api/pipelines/{own.PipelineId}/pause", new { isPaused = true }));
+        await ExpectAsync(PostAsync(client, $"/api/pipelines/{own.PipelineId}/pause", new { isPaused = true }), HttpStatusCode.Forbidden);
+        var paused = await DataAsync(await PostAsync(operatorClient, $"/api/pipelines/{own.PipelineId}/pause", new { isPaused = true }));
 
         paused.GetProperty("status").GetString().Should().Be("paused");
     }
 
     [Fact]
-    public async Task StageSettings_ShouldNeedPipelinesManage_OnBothRoutes()
+    public async Task StageSettings_ShouldBeTheOperatorsToWrite_OnBothRoutes()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var lane = await LaneAsync(operatorClient);
@@ -74,7 +78,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         var cases = new[]
         {
             (Client: operatorClient, Batch: 5, Status: HttpStatusCode.OK),
-            (Client: manager, Batch: 6, Status: HttpStatusCode.OK),
+            (Client: manager, Batch: 6, Status: HttpStatusCode.Forbidden),
             (Client: runner, Batch: 7, Status: HttpStatusCode.Forbidden),
         };
 
@@ -91,7 +95,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         var stages = await DataAsync(await runner.GetAsync($"/api/pipelines/{lane.PipelineId}/stages"));
 
         stages.EnumerateArray().Single(item => item.GetProperty("type").GetString() == "postContentProcessing")
-            .GetProperty("options").GetProperty("batchSize").GetInt32().Should().Be(6, "the refused caller changed nothing");
+            .GetProperty("options").GetProperty("batchSize").GetInt32().Should().Be(5, "a refused caller changed nothing");
     }
 
     [Fact]
@@ -128,30 +132,64 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         Has(await OptionsAsync("postFollowUpCapture"), "parallel").Should().BeFalse();
         Has(await OptionsAsync("postPreviewCapture"), "gapMs").Should().BeFalse();
 
-        // A tenant sets the walk, the batch and the cadence as before.
-        await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("postPreviewCapture", 5, walk: "full")), HttpStatusCode.OK);
+        // The operator sets them, with the walk.
+        await ExpectAsync(operatorClient.PutAsJsonAsync(stages, Stage("postPreviewCapture", 5, walk: "full")), HttpStatusCode.OK);
 
         (await OptionsAsync("postPreviewCapture")).GetProperty("walkType").GetString().Should().Be("full");
 
-        await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("postFollowUpCapture", 7)), HttpStatusCode.OK);
-
-        // The operator sets them.
         await ExpectAsync(operatorClient.PutAsJsonAsync(stages, Stage("postFollowUpCapture", 5, gapMs: 250, parallel: 4)), HttpStatusCode.OK);
         var tuned = await OptionsAsync("postFollowUpCapture");
 
         tuned.GetProperty("gapMs").GetInt32().Should().Be(250);
         tuned.GetProperty("parallel").GetInt32().Should().Be(4);
 
-        // A tenant save that keeps the stored values passes; one that drops or changes them does not.
-        await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("postFollowUpCapture", 9, gapMs: 250, parallel: 4)), HttpStatusCode.OK);
-        await ExpectAsync(Edit(tenant, Stage("postFollowUpCapture", 9, gapMs: 250, parallel: 4)), HttpStatusCode.OK);
+        // A tenant save is refused whether it keeps, drops or changes the stored values.
+        await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("postFollowUpCapture", 9, gapMs: 250, parallel: 4)), HttpStatusCode.Forbidden);
+        await ExpectAsync(Edit(tenant, Stage("postFollowUpCapture", 9, gapMs: 250, parallel: 4)), HttpStatusCode.Forbidden);
         await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("postFollowUpCapture", 9)), HttpStatusCode.Forbidden);
         await ExpectAsync(tenant.PutAsJsonAsync(stages, Stage("postFollowUpCapture", 9, gapMs: 250, parallel: 5)), HttpStatusCode.Forbidden);
         var kept = await OptionsAsync("postFollowUpCapture");
 
-        kept.GetProperty("batchSize").GetInt32().Should().Be(9);
+        kept.GetProperty("batchSize").GetInt32().Should().Be(5);
         kept.GetProperty("gapMs").GetInt32().Should().Be(250);
         kept.GetProperty("parallel").GetInt32().Should().Be(4);
+    }
+
+    [Fact]
+    public async Task TenantKey_ShouldBeForbidden_WhenItChangesOrRunsAPoolPipeline()
+    {
+        using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var lane = await LaneAsync(operatorClient);
+        using var tenant = fixture.CreateClient(await KeyAsync(operatorClient, lane.TenantId, TenantScopes));
+        var queued = await DataAsync(await PostAsync(operatorClient, "/api/runs", new { pipelineId = lane.PipelineId }));
+        var run = $"/api/runs/{queued.GetProperty("id").GetString()}";
+        var pipeline = $"/api/pipelines/{lane.PipelineId}";
+        var update = new { name = "Taken", scope = new { }, schedules = Array.Empty<object>() };
+        var stage = new { type = "postContentProcessing", modeType = "manual", timeZone = "Asia/Tashkent", stage = new { batchSize = 5 } };
+        (string Route, Func<HttpClient, Task<HttpResponseMessage>> Send, HttpStatusCode Allowed)[] writes =
+        [
+            ("update", client => client.PutAsJsonAsync(pipeline, update), HttpStatusCode.OK),
+            ("stages", client => client.PutAsJsonAsync($"{pipeline}/stages", stage), HttpStatusCode.OK),
+            ("cancel", client => PostAsync(client, $"{run}/cancel", new { }), HttpStatusCode.OK),
+            ("start", client => PostAsync(client, "/api/runs", new { pipelineId = lane.PipelineId }), HttpStatusCode.Accepted),
+            ("pause", client => PostAsync(client, $"{pipeline}/pause", new { isPaused = true }), HttpStatusCode.OK),
+        ];
+        var refused = new Dictionary<string, HttpStatusCode>();
+
+        foreach (var write in writes)
+        {
+            using var response = await write.Send(tenant);
+            refused[write.Route] = response.StatusCode;
+        }
+
+        refused.Should().OnlyContain(answer => answer.Value == HttpStatusCode.Forbidden);
+        var stored = await DataAsync(await operatorClient.GetAsync(pipeline));
+        stored.GetProperty("status").GetString().Should().Be("active", "a refused caller changed nothing");
+        (stored.TryGetProperty("name", out var name) ? name.GetString() : null).Should().NotBe("Taken");
+        (await DataAsync(await operatorClient.GetAsync(run))).GetProperty("status").GetString().Should().Be("queued");
+
+        foreach (var write in writes)
+            await ExpectAsync(write.Send(operatorClient), write.Allowed);
     }
 
     [Fact]

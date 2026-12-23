@@ -16,7 +16,7 @@ using WoD.Sdk.Beta.Be.Mediator;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Controllers;
 
-/// <summary>Exposes pipelines over HTTP; only the operator declares one.</summary>
+/// <summary>Exposes pipelines over HTTP; only the operator declares or changes one.</summary>
 [ApiController]
 [Route(RegistrationRouteConstants.Pipelines)]
 public sealed class PipelinesController(ISender sender, CallerResolver callers) : ControllerBase
@@ -37,11 +37,12 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Edits the saved scope and cadence in a container the caller owns.</summary>
+    /// <summary>Edits the saved scope and cadence; operator only, since every subscriber shares the pipeline.</summary>
     /// <param name="pipelineId">The pipeline's identifier.</param>
-    /// <param name="update">The replacement name, scope and schedules, and any limits to set (operator only).</param>
+    /// <param name="update">The replacement name, scope and schedules, and any limits to set.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpPut("{pipelineId:guid}")]
+    [Authorize(Policy = AccessPolicies.Operator)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
     [ProducesResponseType<ApiResponse<PipelineModel>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(Guid pipelineId, [FromBody] PipelineUpdate update, CancellationToken ct)
@@ -98,8 +99,9 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Sets one stage's independent settings and cadence, as the pipeline update does.</summary>
+    /// <summary>Sets one stage's independent settings and cadence; operator only, as the pipeline update is.</summary>
     [HttpPut("{pipelineId:guid}/stages")]
+    [Authorize(Policy = AccessPolicies.Operator)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
     public async Task<IActionResult> SaveStage(Guid pipelineId, [FromBody] ScheduleDeclaration schedule, CancellationToken ct)
     {

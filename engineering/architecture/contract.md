@@ -49,8 +49,8 @@
 - `modelProcessing` (`ModelProcessingModeType`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
   every write and lets scheduled Post Content Processing stages run. `ContentSourceModel.isAiAllowed` stays on the wire, true unless the mode is
-  `off`; a test declaration's `isAiAllowed` `true`/`false` maps to `auto`/`off`, and `modelProcessing` wins whatever the property order; stored runs and
-  older callers that send only the switch read as `auto` or `off`.
+  `off`; a test declaration states the mode, and its `isAiAllowed` only reads it. A stored run that holds the switch without the
+  mode reads as `auto` or `off`; a stated mode wins over the switch, whatever the property order.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
 - `isPaused: true` persists `ContentSourceStatus.Paused`; `false` resumes an active/paused source without changing permission,
   individual pipeline states or schedule rows. The setup mode change takes no scheduler lock. Pausing is
@@ -91,10 +91,10 @@
 |---|---|---|
 | `api/tenants` · `api/tenants/{id}/api-keys` · `api/api-keys/{id}` | `tenants:manage` | nothing (403) |
 | `GET api/content-sources` | any live key | the one shared pool (no route registers a source: `POST api/content-sources` answers 404) |
-| `POST api/pipelines` | operator only | a tenant key is 403 even with `pipelines:manage`; it still reads pipelines and updates one with `PUT` |
-| `PUT api/pipelines/{id}` · `PUT api/pipelines/{id}/stages` | `pipelines:manage` | edits its own private pipelines and their stages; the pool is 403 (404 on `/stages`) and foreign pipelines are 404 |
+| `POST api/pipelines` | operator only | nothing (403), even with `pipelines:manage`; it still reads pipelines |
+| `PUT api/pipelines/{id}` (`limits` included) · `PUT api/pipelines/{id}/stages` · `POST api/pipelines/{id}/pause` | operator holding `pipelines:manage` | nothing (403) |
+| `POST api/runs` · `POST api/runs/{id}/cancel` | operator holding `pipelines:run` | nothing (403) |
 | `GET api/pipelines` | `pipelines:read` | the pool and its own tenant's; another tenant's is 404 |
-| `PUT api/pipelines/{id}` with `limits` | `pipelines:manage`, operator | nothing (403); the same edit without `limits` follows the row above |
 | `PUT api/content-sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
 | `GET api/content-sources/overview` · `GET api/content-publishers` · `GET api/content-sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
 | `GET api/content-sources/{id}/posts` · `POST api/content-sources/{id}/processed/query` · `GET api/content-sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the pool and its own tenant's; another tenant's is 404 |
@@ -265,7 +265,7 @@ the step contract. Every type references the BCL and the kernel only.
 
 - all successful routes use the same `{ data }` envelope, including `{ data: { data, next, hasMore } }` for pull pages
 - queueing joins an active run of the same pipeline and work kind; only active, permitted pipelines queue work
-- runs, posts and host queues read from the one shared pool; a tenant key's run and pause controls need the route's scope
+- runs, posts and host queues read from the one shared pool; only an operator starts, cancels or pauses
 - subscription creation verifies the tenant; subscription reads and pulls require its owning tenant
 - delivery carries a post as stored: a subscriber's feed is defined only by its subscription, and no link or field source is withheld from a tenant
 - HTTP capture/observation/merge controls require operator scope; no tenant can ingest into or merge the shared pool
@@ -705,7 +705,7 @@ the standard `data` envelope.
 | Route | Access | Request and response |
 |---|---|---|
 | `GET /api/pipelines/{id}/stages` | `pipelines:read` | `PipelineStageModel[]` with effective options, schedule, catalog when available, operation keys, recent runs and, for Post Content Processing, the registered processor keys with their console labels (`processorLabels`) |
-| `PUT /api/pipelines/{id}/stages` | `pipelines:manage`, as `PUT /api/pipelines/{id}` | A `ScheduleDeclaration` with stage options for Post Preview Capture, Post FollowUp Capture or Post Content Processing. Returns whether settings were saved |
+| `PUT /api/pipelines/{id}/stages` | operator holding `pipelines:manage`, as `PUT /api/pipelines/{id}` | A `ScheduleDeclaration` with stage options for Post Preview Capture, Post FollowUp Capture or Post Content Processing. Returns whether settings were saved |
 | `GET /api/pipelines/{id}/discoveries` | `pipelines:read` | Optional `state` (`pending`, `captured`, `failed`, `gone`), `offset` and `limit` (default 50, maximum 200). Returns `PipelineDiscoveryModel[]` |
 | `GET /api/content-sources/{id}/runs` | `pipelines:read` | Optional `pipelineId`, `isAttentionNeeded`, `pageToken` and `pageSize` (default 30, maximum 100). `ContentSourceRunPage` returns runs newest queued first, `nextPageToken`, `totalCount` and the source's whole-history `counts` |
 | `GET /api/runs/{id}/audit` | `pipelines:read` | Optional `offset`, `limit` (default 100, maximum 200) and `isNewestFirst`. Returns `RunAttemptModel[]` with camelCase outcomes (`rateLimited`), retry times, HTTP statuses and recorded operations |

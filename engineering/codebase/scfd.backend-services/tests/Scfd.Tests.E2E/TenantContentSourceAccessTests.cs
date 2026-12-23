@@ -73,12 +73,13 @@ public sealed class TenantContentSourceAccessTests(ScfdApiFixture fixture)
         object Declaration(string url) => new { contentSourceId = source.Id, scope = new { url } };
         object Update(string url) => new { scope = new { url }, schedules = Array.Empty<object>() };
 
-        // A pipeline is declared by the operator; a pipelines:manage key updates one, but not onto another port.
+        // The operator alone declares and updates a pipeline; a pipelines:manage key moves none onto any port.
         await ExpectAsync(manager.PostAsJsonAsync("/api/pipelines", Declaration($"https://{host}/events")), HttpStatusCode.Forbidden);
 
         var tenantPipeline = await CreatedAsync(admin.PostAsJsonAsync("/api/pipelines", Declaration($"https://{host}/events")));
 
-        await ExpectAsync(manager.PutAsJsonAsync($"/api/pipelines/{tenantPipeline}", Update($"https://{host}/events")), HttpStatusCode.OK);
+        await ExpectAsync(manager.PutAsJsonAsync($"/api/pipelines/{tenantPipeline}", Update($"https://{host}/events")),
+            HttpStatusCode.Forbidden);
         await ExpectAsync(manager.PutAsJsonAsync($"/api/pipelines/{tenantPipeline}", Update($"https://{host}:8443/events")),
             HttpStatusCode.Forbidden);
         await ExpectAsync(manager.PutAsJsonAsync($"/api/pipelines/{tenantPipeline}", Update($"http://{host}:443/events")),
@@ -87,6 +88,8 @@ public sealed class TenantContentSourceAccessTests(ScfdApiFixture fixture)
         var operatorPipeline = await CreatedAsync(admin.PostAsJsonAsync("/api/pipelines", Declaration($"https://{host}:8443/archive")));
 
         await ExpectAsync(manager.PutAsJsonAsync($"/api/pipelines/{operatorPipeline}", Update($"https://{host}:8443/archive")),
+            HttpStatusCode.Forbidden);
+        await ExpectAsync(admin.PutAsJsonAsync($"/api/pipelines/{tenantPipeline}", Update($"https://{host}:8443/events")),
             HttpStatusCode.OK);
     }
 

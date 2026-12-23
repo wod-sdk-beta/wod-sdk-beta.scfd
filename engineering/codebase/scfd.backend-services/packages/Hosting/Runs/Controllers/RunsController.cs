@@ -17,13 +17,14 @@ using WoD.Sdk.Beta.Be.Mediator;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
 
-/// <summary>Controls runs while keeping each tenant inside its containers.</summary>
+/// <summary>Exposes runs over HTTP; every caller with the scope reads them, only the operator controls them.</summary>
 [ApiController]
 [Route("api/runs")]
 public sealed class RunsController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Queues work in a writable pipeline.</summary>
+    /// <summary>Queues work in a pipeline; operator only.</summary>
     [HttpPost]
+    [Authorize(Policy = AccessPolicies.Operator)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRun)]
     public async Task<IActionResult> Start([FromBody] StartRunRequest request, CancellationToken ct)
     {
@@ -105,8 +106,9 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Cancels outstanding work without removing its history.</summary>
+    /// <summary>Cancels outstanding work without removing its history; operator only.</summary>
     [HttpPost("{runId:guid}/cancel")]
+    [Authorize(Policy = AccessPolicies.Operator)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRun)]
     public async Task<IActionResult> Cancel(Guid runId, CancellationToken ct)
     {
@@ -118,8 +120,9 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
             failure => this.ToProblem(failure.Error));
     }
 
-    /// <summary>Pauses or resumes a writable pipeline.</summary>
+    /// <summary>Pauses or resumes a pipeline; operator only.</summary>
     [HttpPost("/api/pipelines/{pipelineId:guid}/pause")]
+    [Authorize(Policy = AccessPolicies.Operator)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
     public async Task<IActionResult> Pause(Guid pipelineId, [FromBody] PausePipelineRequest request, CancellationToken ct)
     {

@@ -41,8 +41,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
     {
         var (contentSourceId, query, resolvedCaller) = message;
 
-        if (resolvedCaller is null
-            || await registry.GetContentSourceAsync(contentSourceId, ct) is not Result<ContentSourceModel>)
+        if (resolvedCaller is null)
             return AppResult<ContentSourceRunPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         return (await runs.ListByContentSourceAsync(contentSourceId, query, ct)).ToAppResult();
@@ -113,7 +112,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
         return (await runs.SetReadingPaceAsync(message.ContentSourceId, message.MinDelayMs, ct)).ToAppResult();
     }
 
-    // Route scopes are the only limit; a pipeline the registry does not hold answers as missing.
+    // Route policies are the only limit; a pipeline the registry does not hold answers as missing.
     private async Task<bool> IsAllowedAsync(Guid pipelineId, CancellationToken ct, Caller? resolvedCaller) =>
         resolvedCaller is not null && await registry.GetPipelineAsync(pipelineId, ct) is Result<PipelineModel>.Success;
 
