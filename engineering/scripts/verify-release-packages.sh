@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verifies the packed NuGet families before anything is tagged or pushed: one nupkg and snupkg per project
-# packable-projects.sh prints (Scfd.*, Scfd.Sources.Olx, Scfd.Collection[.*], Scfd.Delivery.* and the to-extract Eca.* (Eca.SocialMedia.* included)), each at the release version, MIT, README, the
+# packable-projects.sh prints, each at the release version, MIT, README, the
 # release commit, its assembly; family dependencies (SCFD, Sources, Collection and ECA, one be line) at the same version; every
 # dependency on the be sdk at the core pin; the pure Scfd.Domain and Eca.Domain packages on the BCL; Eca.Abstractions (WoD.Sdk.Beta.Be.Eca.*) on the
 # kernel, Files.Abstractions, Eca.Domain and Eca.SocialMedia.Abstractions,
@@ -32,10 +32,14 @@ shopt -s nullglob
 projects=()
 while IFS= read -r project; do projects+=("$project"); done \
   < <(bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/packable-projects.sh")
-# The ids of the projects that do not pack (a csproj with IsPackable false under a package folder): no packed package may depend on one.
+# Staged projects inherit IsPackable=false, including any without the usual .ToExtract suffix.
 unpackable=()
+for folder in "${backend[0]}"/to-extract/*/packages; do
+  while IFS= read -r skipped; do unpackable+=("$(basename "$skipped" .csproj)"); done \
+    < <(find "$folder" -name '*.csproj' ! -name '*.ToExtract.csproj')
+done
 while IFS= read -r skipped; do unpackable+=("$(basename "$skipped" .csproj)"); done \
-  < <(grep -l '<IsPackable>false</IsPackable>' "${backend[0]}"/packages/*/*.csproj "${backend[0]}"/sources/*/WoD.Sdk.Beta.Be.Scfd.*.csproj \
+  < <(grep -Eil '<IsPackable>[[:space:]]*false[[:space:]]*</IsPackable>' "${backend[0]}"/packages/*/*.csproj "${backend[0]}"/sources/*/WoD.Sdk.Beta.Be.Scfd.*.csproj \
     "${backend[0]}"/delivery/*/WoD.Sdk.Beta.Be.Scfd.Delivery.*.csproj 2>/dev/null || true)
 nupkgs=("$artifacts"/*.nupkg)
 snupkgs=("$artifacts"/*.snupkg)
@@ -149,8 +153,15 @@ for project in "${projects[@]}"; do
     # pinned dependencies into this nuspec. The shared checks above enforce SDK and family versions.
     others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" \
       | grep -vE '^dependency id="WoD\.Sdk\.Beta\.Be(\.Scfd\.SourceCollection\.Abstractions|\.Abstractions|\.Data\.Abstractions)?"$' \
-      | grep -vE '^dependency id="(Cronos|Microsoft\.AspNetCore\.SignalR\.StackExchangeRedis|Microsoft\.Extensions\.AI\.Abstractions)"$' || true)
+      | grep -vE '^dependency id="(Cronos|Microsoft\.AspNetCore\.SignalR\.StackExchangeRedis|Microsoft\.Extensions\.AI\.Abstractions|YamlDotNet)"$' || true)
     [ -z "$others" ] || fail "$id: unexpected source aggregate dependency: $others"
+    for dependency in Cronos Microsoft.AspNetCore.SignalR.StackExchangeRedis Microsoft.Extensions.AI.Abstractions YamlDotNet; do
+      grep -Fq "dependency id=\"$dependency\"" <<< "$nuspec" || continue
+      pin=$(awk -F'"' -v name="$dependency" '/<PackageVersion Include=/ && $2 == name {print $4}' "${backend[0]}/Directory.Packages.props")
+      if [ -z "$pin" ] || ! grep -Fq "dependency id=\"$dependency\" version=\"$pin\"" <<< "$nuspec"; then
+        fail "$id: $dependency does not match its central pin"
+      fi
+    done
   fi
   if [[ "$id" != *.Testing ]] && grep -Eq 'dependency id="(xunit|Microsoft.NET.Test.Sdk|AwesomeAssertions)' <<< "$nuspec"; then
     fail "$id: a production package depends on a test framework"

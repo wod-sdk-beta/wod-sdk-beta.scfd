@@ -33,7 +33,7 @@ cat > "$consumer/nuget.config" <<XML
   </packageSourceCredentials>
   <packageSourceMapping>
     <packageSource key="local">
-      <package pattern="WoD.*" />
+      <package pattern="WoD.Sdk.Beta.Be.Scfd.*" />
     </packageSource>
     <packageSource key="wod-sdk-beta">
       <package pattern="WoD.*" />
@@ -55,12 +55,12 @@ cat > "$consumer/Consumer.csproj" <<XML
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="WoD.Sdk.Beta.Be.Files.Testing" Version="$files_version" />
-    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Module" Version="$version" />
-    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Hosting" Version="$version" />
-    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Client" Version="$version" />
-    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Testing" Version="$version" />
-    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions" Version="$version" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Files.Testing" Version="[$files_version]" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Module" Version="[$version]" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Hosting" Version="[$version]" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Client" Version="[$version]" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Testing" Version="[$version]" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions" Version="[$version]" />
   </ItemGroup>
 </Project>
 XML
@@ -127,6 +127,7 @@ Console.WriteLine(\$"pack smoke: {nameof(RegistrationBrokerConformance)}, {nameo
 CS
 
 # No HTTP cache: a core version published minutes ago must resolve, not a cached index that predates it.
-dotnet restore "$consumer/Consumer.csproj" --packages "$consumer/packages" --no-http-cache -v quiet
+dotnet restore "$consumer/Consumer.csproj" --configfile "$consumer/nuget.config" \
+  --packages "$consumer/packages" --no-http-cache -v quiet
 dotnet build "$consumer/Consumer.csproj" --no-restore -nologo -v quiet
 dotnet "$consumer/bin/Debug/net11.0/Consumer.dll"

@@ -18,8 +18,17 @@ setup() { # setup <folder> <assembly>: a throwaway repository whose one packable
   mkdir -p "$repo/engineering/codebase/scfd.backend-services/$1" "$artifacts" "$content/lib/net11.0"
   git -C "$repo" init -q
   touch "$repo/engineering/codebase/scfd.backend-services/$1/$assembly.csproj"
-  printf '<Project><BackendSdkVersion>%s</BackendSdkVersion></Project>\n' "$core" \
-    > "$repo/engineering/codebase/scfd.backend-services/Directory.Packages.props"
+  cat > "$repo/engineering/codebase/scfd.backend-services/Directory.Packages.props" <<XML
+<Project>
+  <PropertyGroup><BackendSdkVersion>$core</BackendSdkVersion></PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Cronos" Version="0.10.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="10.8.3" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+</Project>
+XML
   touch "$content/README.md" "$content/lib/net11.0/$assembly.dll" "$artifacts/$id.$version.snupkg"
 }
 
@@ -60,6 +69,19 @@ rejects() { # rejects <expected error> <label>: the packed fixture fails with th
 }
 
 setup packages/Module WoD.Sdk.Beta.Be.Scfd.Module
+backend="$repo/engineering/codebase/scfd.backend-services"
+mkdir -p "$backend/to-extract/be/packages/Core" "$backend/packages/Staged" "$backend/packages/Private"
+touch "$backend/to-extract/be/packages/Core/WoD.Sdk.Beta.Be.ToExtract.csproj" \
+  "$backend/to-extract/be/packages/Core/Inherited.csproj" "$backend/packages/Staged/Example.ToExtract.csproj"
+printf '<Project><PropertyGroup><IsPackable> False </IsPackable></PropertyGroup></Project>\n' \
+  > "$backend/packages/Private/WoD.Sdk.Beta.Be.Scfd.Private.csproj"
+pack "WoD.Sdk.Beta.Be=$core"
+accepts 'only release candidates pack, excluding staged and explicitly unlisted projects'
+pack "WoD.Sdk.Beta.Be=$core" "Inherited=$version"
+rejects 'depends on a project that does not pack' 'staged dependencies are rejected even without a suffix'
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Private=$version"
+rejects 'depends on a project that does not pack' 'private dependencies are rejected regardless of property spacing'
+
 pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version" \
   "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "WoD.Sdk.Beta.Be.Identity.Auth=11.0.0-beta"
 accepts 'independent Identity.Auth version is not an SCFD family dependency'
@@ -105,7 +127,8 @@ pack "WoD.Sdk.Beta.Be.Testing=$core" "WoD.Sdk.Beta.Be.Scfd.Collection.Abstractio
   "WoD.Sdk.Beta.Be.Eca.Abstractions=$version"
 accepts 'the Collection test kit on the SDK test kit and the Collection and ECA contracts is accepted'
 
-setup to-extract/eca/packages/Abstractions WoD.Sdk.Beta.Be.Eca.Abstractions
+# Use a release folder for synthetic future ECA packages. The current to-extract tree cannot ship.
+setup packages/Eca.Abstractions WoD.Sdk.Beta.Be.Eca.Abstractions
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Files.Abstractions=11.0.2-beta"
 accepts 'the ECA contract on the kernel and Files abstractions is accepted'
 
@@ -133,7 +156,7 @@ accepts 'the ECA contract on the kernel and the ECA domain is accepted'
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Domain=11.0.0-beta"
 rejects "a family dependency is not at $version" 'the ECA contract on a mismatched ECA domain is rejected'
 
-setup to-extract/eca/packages/Domain WoD.Sdk.Beta.Be.Eca.Domain
+setup packages/Eca.Domain WoD.Sdk.Beta.Be.Eca.Domain
 pack
 accepts 'the ECA domain on the BCL alone is accepted'
 
@@ -181,8 +204,12 @@ accepts 'source aggregates may use the SDK and source contract'
 
 pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=$version" \
   "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Data.Abstractions=$core" \
-  "Cronos=0.10.0" "Microsoft.AspNetCore.SignalR.StackExchangeRedis=11.0.0" "Microsoft.Extensions.AI.Abstractions=10.8.3"
+  "Cronos=0.10.0" "Microsoft.AspNetCore.SignalR.StackExchangeRedis=11.0.0" "Microsoft.Extensions.AI.Abstractions=10.8.3" \
+  "YamlDotNet=18.1.2"
 accepts 'source aggregates accept centrally pinned dependencies promoted by NuGet'
+
+pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=$version" "YamlDotNet=16.3.0"
+rejects 'YamlDotNet does not match its central pin' 'a stale promoted dependency is rejected'
 
 pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=$version" \
   "WoD.Sdk.Beta.Be.Data.Abstractions=11.0.0-beta"
@@ -218,7 +245,7 @@ rejects 'the contract depends on more than its allowed contracts' 'the Delivery 
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.Abstractions=11.0.0-beta"
 rejects "a family dependency is not at $version" 'a mismatched ECA dependency on the Delivery contract is rejected'
 
-setup to-extract/eca/packages/SocialMedia/Abstractions WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions
+setup packages/SocialMedia.Abstractions WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions
 pack
 accepts 'the social media constants package with no dependency is accepted'
 
@@ -241,7 +268,7 @@ accepts 'an SCFD package on the social media package at the release version is a
 pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=11.0.0-beta"
 rejects "a social media dependency is not at $version" 'a mismatched social media dependency is rejected'
 
-setup to-extract/eca/packages/SocialMedia/Validation WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation
+setup packages/SocialMedia.Validation WoD.Sdk.Beta.Be.Eca.SocialMedia.Validation
 pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version"
 accepts 'the social media validation package on FluentValidation and the social media contract is accepted'
 
@@ -257,7 +284,7 @@ rejects 'a social media validation package depends on more than FluentValidation
 pack "FluentValidation=12.2.0" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version" "Microsoft.Extensions.Options=10.0.0"
 rejects 'a social media validation package depends on more than FluentValidation, the kernel and its own packages' 'a social media validation package on another third-party package is rejected'
 
-setup to-extract/eca/packages/Abstractions WoD.Sdk.Beta.Be.Eca.Abstractions
+setup packages/Eca.Abstractions WoD.Sdk.Beta.Be.Eca.Abstractions
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions=$version"
 accepts 'the ECA contract on the kernel and the social media contract is accepted'
 
@@ -267,7 +294,7 @@ rejects "a social media dependency is not at $version" 'a mismatched social medi
 pack "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Scfd.Abstractions=$version"
 rejects 'an ECA package depends on an SCFD package' 'the ECA contract on an SCFD package is rejected'
 
-setup to-extract/eca/packages/Testing WoD.Sdk.Beta.Be.Eca.Testing
+setup packages/Eca.Testing WoD.Sdk.Beta.Be.Eca.Testing
 pack "WoD.Sdk.Beta.Be.Eca.Abstractions=$version" "xunit=2.9.2"
 accepts 'the ECA test kit on the ECA contract and xunit is accepted'
 

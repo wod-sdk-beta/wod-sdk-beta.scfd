@@ -56,7 +56,7 @@
   </Target>
 
   <Target Name="CheckCollectionContractReferences"
-          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions'">
     <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract'"
            Text="$(MSBuildProjectName): the Collection contract takes no project reference but Eca.Abstractions: %(ProjectReference.Identity)." />

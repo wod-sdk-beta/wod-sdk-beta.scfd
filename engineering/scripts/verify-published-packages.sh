@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Polls GitHub Packages until every package of the family shows at <version>; one deadline for the whole family. The family
-# is what packable-projects.sh prints (Scfd.*, Sources, Collection, Delivery and the to-extract Eca.*, Eca.SocialMedia.* and
-# Validation.* packages); --list prints its ids and calls nothing.
+# is what packable-projects.sh prints. --list prints its ids without contacting the registry.
 #
 #   verify-published-packages.sh <version> [timeout-seconds] [poll-seconds]
 #   verify-published-packages.sh --list
