@@ -89,7 +89,7 @@ services.AddSourceCollection(configuration, fetch => fetch.UserAgent = "Haven/1.
 - `MeteredStream` counts every wire byte before any decoder sees it, whatever `Content-Encoding` the body used, and
   keeps the last eight bytes read, where a gzip stream holds its trailer.
 - The runtime's decoders return what they have when a stream is cut short, which would store a partial page, so
-  `ContentEncodings` checks the end itself: a Brotli stream must reach its last block (`BrotliDecodingStream`) and a
+  `ContentDecoder` checks the end itself: a Brotli stream must reach its last block (`BrotliDecodingStream`) and a
   gzip stream's trailer must hold the decoded length, with the runtime's own check of the gzip checksum. A gzip body of
   several members is a decode error.
 - What a decoder leaves on the wire is drained, so every wire byte is metered and a pooled connection is reusable; a
@@ -175,7 +175,8 @@ services.AddSourceCollection(fetch => fetch.UserAgent = "Haven/1.0 (+https://exa
 - A page limit is 1 to 1,000; an automatic run interval is at least one minute, or omitted for on-demand runs.
 - A run starts at the first catalog page and walks up to its page limit; the handler receives each new or changed ad,
   and a failed detail read stays eligible on the next run. A run returns `NotFound` for an unknown pipeline or broker,
-  `Conflict` while the pipeline already runs, `Validation` for invalid settings, or the first catalog page's failure.
+  `Conflict` while the pipeline already runs, `Validation` for invalid settings, or a catalog page's failure, whichever
+  page it is; the counts of the pages before it are then not returned.
 - The hosted service runs each pipeline that states an `Interval`, once at start and then every interval; with none
   stated it ends at once and runs nothing.
 - `InMemorySourceCollectionCheckpointRepository` keeps the newest 65,536 checkpoints for the process, the oldest go

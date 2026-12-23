@@ -15,6 +15,20 @@ public static class ContentSourcePostDates
             ? Timing(Boundary(post.StartsAt, timeZone), Boundary(post.EndsAt, timeZone, end: true), asOf)
             : null;
 
+    /// <summary>Reads a source's timestamp as a UTC instant; one that names no offset is Tashkent time.</summary>
+    public static DateTimeOffset? Instant(string? value)
+    {
+        // RoundtripKind leaves a value without an offset unspecified, where other styles read it in the host's zone.
+        if (!DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var written))
+            return null;
+        if (written.Kind == DateTimeKind.Unspecified)
+            return written.Year is 1 or 9999 ? null : new DateTimeOffset(written, DefaultTimeZone.GetUtcOffset(written)).ToUniversalTime();
+
+        return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var instant)
+            ? instant.ToUniversalTime()
+            : null;
+    }
+
     internal static EventTimingType Timing(DateTimeOffset? start, DateTimeOffset? end, DateTimeOffset asOf)
     {
         if (end <= asOf) return EventTimingType.Finished;

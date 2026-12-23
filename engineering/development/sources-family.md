@@ -1,6 +1,6 @@
 # Sources family
 
-*Last updated: 2026-12-16*
+*Last updated: 2026-12-23*
 
 `WoD.Sdk.Beta.Be.Eca.*` (ECA, External Content Access) is the registry-neutral base package family, bound for the `wod-sdk-beta.eca` repository and shaped as it under `B/to-extract/eca`: the publishers, sources and categories a registry
 declares, with no collection seam and no SCFD store, run, post or delivery type. A product injects one registry (OLX) without SCFD; SCFD
@@ -21,7 +21,8 @@ became `Scfd.Collection.{same}`.
 | `WoD.Sdk.Beta.Be.Eca.Domain.ToExtract` | `to-extract/eca/packages/Domain` | domain | BCL | `ContentSourceReadMethod` |
 | `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` | `to-extract/eca/packages/Abstractions` | contract | Eca.Domain, kernel and staged kernel, Files, OMD and Platforms abstractions | Publisher and source specs, keys and access models, `ContentPackageDeclaration`, `ContentSourceCategoryBinding` |
 | `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract` | `to-extract/eca/packages/Testing` | test kit | Eca.Abstractions, staged kernel and ORE test kits | Publisher, source and category conformance |
-| `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` | `sources/Olx` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, Scfd.Collection, AngleSharp | OLX Uzbekistan: `OlxSourceCollectionBroker` with `OlxGetAllRequest`, `OlxCaptureReader`, `OlxUrls.IsHost`, `OlxSourceFields`, `OlxCategories` |
+| `WoD.Sdk.Beta.Be.Eca.SocialMedia[.{Network}].Abstractions.ToExtract` | `to-extract/eca/packages/SocialMedia` | contract | kernel; Instagram also Platforms abstractions | Each social network's address constants and handle pattern |
+| `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` | `sources/Olx` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, Scfd.Collection, AngleSharp | OLX Uzbekistan: `OlxSourceCollectionBroker` with `OlxGetAllRequest`, `OlxCaptureReader`, `OlxUrls.IsHost`, `OlxSourceFields`, `OlxExternalCategoryType`, `OlxInternalCategoryType` |
 
 - Planned, each in `sources/{Name}`: `Scfd.Sources.Playwright`, one `Scfd.Sources.{Registry}` per registry still inside its
   `ScfdAdapters.*` project.

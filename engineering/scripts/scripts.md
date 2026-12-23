@@ -35,7 +35,7 @@ Package publishing is paused (developer, 2026-12-11): `publish-packages.yml` run
 - Registry: packages publish to GitHub Packages only while they are prototypes; nothing is mirrored to nuget.org.
 - Delete: `gh workflow run publish-packages.yml -f unlist=11.0.3-beta` (the family) or `-f unlist='<id>@<version> …'`;
   it publishes nothing and deletes the named versions from GitHub Packages (it has no unlist): a deleted version
-  cannot be restored, and its number is burned.
+  cannot be restored, and its number is burned. Like every publishing job it runs only when armed (below).
 - No release commit, no GitHub Release for `be-v` / `fe-v`; the notes are the commit log between tags.
 - Arming, once per repo: the repository variable `PUBLISH_PACKAGES=true`; the `be-release` job pushes to GitHub Packages
   (`https://nuget.pkg.github.com/wod-sdk-beta/index.json`) with the workflow's `GITHUB_TOKEN`, so the push needs no

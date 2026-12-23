@@ -125,13 +125,15 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             LEFT JOIN scfd.post_duplicates d ON d.link_id=fl.id
             LEFT JOIN scfd.post_links dr ON dr.id=d.reference_link_id
                 AND dr.retired_at IS NULL AND dr.url_key<>fl.url_key
-            LEFT JOIN LATERAL (
-                SELECT r.pipeline_id FROM scfd.post_links l
+            -- Each post's first capture, read in one pass of the captures instead of one search per post.
+            LEFT JOIN (
+                SELECT DISTINCT ON (l.post_id) l.post_id,r.pipeline_id FROM scfd.post_links l
                 JOIN scfd.captures c ON c.link_id=l.id
                 LEFT JOIN scfd.runs r ON r.id=c.run_id
-                WHERE l.post_id=p.id AND l.content_source_id=@source
-                ORDER BY c.captured_at,c.id LIMIT 1
-            ) fc ON true
+                WHERE l.content_source_id=@source AND (cardinality(@ids)=0 OR l.post_id=ANY(@ids))
+                    AND (NOT @exact OR l.post_id=@post_id)
+                ORDER BY l.post_id,c.captured_at,c.id
+            ) fc ON fc.post_id=p.id
             WHERE p.merged_into IS NULL AND p.first_seen_at<=@as_of
                 AND (NOT @exact OR p.id=@post_id)
                 AND (cardinality(@ids)=0 OR p.id=ANY(@ids))

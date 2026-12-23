@@ -1,6 +1,4 @@
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
@@ -29,7 +27,6 @@ public static partial class HostConfiguration
         builder.AddSubjects();
         builder.AddAiApiForOperators();
         builder.Services.AddScfdPostReprocessing();
-        builder.Services.AddOlxContentPackage().AddAfishaContentPackage();
         builder.Services.AddOptions<ScfdContentSourceOptions>().BindConfiguration(ScfdContentSourceOptions.SectionName)
             .Validate(options => Enum.IsDefined(options.DefaultModelProcessingMode), "Scfd:ContentSources:DefaultModelProcessingMode must be Off, Manual or Auto.")
             .ValidateOnStart();

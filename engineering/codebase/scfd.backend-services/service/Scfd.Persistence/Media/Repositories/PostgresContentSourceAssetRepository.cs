@@ -50,34 +50,36 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
             WITH rules AS (
                 SELECT r.content_source_id,r.domain,r.max_images
                 FROM unnest(@rule_sources,@rule_domains,@rule_limits) AS r(content_source_id,domain,max_images)
-            ), limits AS (
-                SELECT content_source_id,min(max_images) AS max_images FROM rules GROUP BY content_source_id
-            ), urls AS (
-                SELECT DISTINCT l.content_source_id,m.value->>'url' AS url
-                FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
-                JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
-                JOIN scfd.content_sources cs ON cs.id=s.content_source_id
+            ), sources AS MATERIALIZED (
+                -- One row per source, so its host and image limit are read once, not once per image.
+                SELECT s.content_source_id,cs.platform_instance_type,sh.host,
+                    COALESCE((SELECT min(r.max_images) FROM rules r WHERE r.content_source_id=s.content_source_id),@images) AS max_images
+                FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
                 CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
-                LEFT JOIN limits lim ON lim.content_source_id=s.content_source_id
-                CROSS JOIN LATERAL {Images("p")} m
-                CROSS JOIN LATERAL (SELECT lower(substring(m.value->>'url' from '^https://([A-Za-z0-9.-]+)/')) AS host) h
-                WHERE s.status='active' AND l.content_source_id=ANY(@eligible)
-                    AND p.merged_into IS NULL AND p.status<>'gone' AND l.retired_at IS NULL
+                WHERE s.status='active' AND s.content_source_id=ANY(@eligible)
+            ), missing AS MATERIALIZED (
+                -- The images with no job yet come first: the URL checks below are slow and then run for these alone.
+                SELECT DISTINCT l.content_source_id,m.value->>'url' AS url
+                FROM sources s JOIN scfd.post_links l ON l.content_source_id=s.content_source_id
+                JOIN scfd.posts p ON p.id=l.post_id
+                CROSS JOIN LATERAL {Images("p")} m(value,position)
+                WHERE l.content_source_id=ANY(@eligible) AND p.merged_into IS NULL AND p.status<>'gone' AND l.retired_at IS NULL
                     AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE is_singleton)
-                    AND m.position<=COALESCE(lim.max_images,@images)
+                    AND m.position<=s.max_images
                     AND length(m.value->>'url')<=2000
-                    AND ((cs.platform_instance_type<>'instagram' AND sh.host IS NOT NULL
-                            AND (starts_with(m.value->>'url','https://' || sh.host || '/')
-                                OR EXISTS (SELECT 1 FROM rules r WHERE r.content_source_id=s.content_source_id
-                                    AND (h.host=r.domain OR right(h.host,length(r.domain)+1)='.' || r.domain))))
-                        OR (cs.platform_instance_type='instagram'
-                            AND m.value->>'url' ~* '{InstagramMediaPattern}'
-                            AND position('access_token' in lower(m.value->>'url'))=0))
+                    AND NOT EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.content_source_id=l.content_source_id
+                        AND a.kind='image' AND a.origin_url=m.value->>'url')
             )
             INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url)
-            SELECT scfd.new_uuid_v7(),u.content_source_id,'image',u.url FROM urls u
-            WHERE NOT EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.content_source_id=u.content_source_id
-                AND a.kind='image' AND a.origin_url=u.url)
+            SELECT scfd.new_uuid_v7(),u.content_source_id,'image',u.url
+            FROM missing u JOIN sources s ON s.content_source_id=u.content_source_id
+            CROSS JOIN LATERAL (SELECT lower(substring(u.url from '^https://([A-Za-z0-9.-]+)/')) AS host) h
+            WHERE (s.platform_instance_type<>'instagram' AND s.host IS NOT NULL
+                    AND (starts_with(u.url,'https://' || s.host || '/')
+                        OR EXISTS (SELECT 1 FROM rules r WHERE r.content_source_id=u.content_source_id
+                            AND (h.host=r.domain OR right(h.host,length(r.domain)+1)='.' || r.domain))))
+                OR (s.platform_instance_type='instagram' AND u.url ~* '{InstagramMediaPattern}'
+                    AND position('access_token' in lower(u.url))=0)
             ORDER BY u.content_source_id,u.url LIMIT 500
             ON CONFLICT DO NOTHING
             """, connection);
@@ -116,7 +118,7 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
                 -- Reading the posts of a source costs milliseconds per image, so only the head of the queue pays it.
                 SELECT a.*,a.kind='favicon' OR EXISTS (
                     SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
-                    CROSS JOIN LATERAL {Images("p")} m
+                    CROSS JOIN LATERAL {Images("p")} m(value,position)
                     WHERE l.content_source_id=a.content_source_id AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.status<>'gone'
                         AND m.value->>'url'=a.origin_url
                         AND m.position<=COALESCE((SELECT lim.max_images FROM limits lim WHERE lim.content_source_id=a.content_source_id),@images)
@@ -148,13 +150,11 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
         return null;
     }
 
-    /// <summary>Returns the SQL of a post's images as <c>(value,position)</c>, numbered without other media.</summary>
+    /// <summary>Returns the SQL of a post's images, to name <c>(value,position)</c>, numbered without other media.</summary>
     /// <param name="alias">The alias of the <c>scfd.posts</c> row.</param>
-    private static string Images(string alias) => $"""
-        (SELECT e.value,row_number() OVER (ORDER BY e.position) AS position
-         FROM jsonb_array_elements(CASE WHEN jsonb_typeof({alias}.base->'media')='array'
-             THEN {alias}.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY e(value,position)
-         WHERE e.value->>'type'='image')
+    private static string Images(string alias) => $$"""
+        jsonb_path_query(CASE WHEN jsonb_typeof({{alias}}.base->'media')='array' THEN {{alias}}.base->'media' ELSE '[]'::jsonb END,
+            'strict $[*] ? (@.type == "image")') WITH ORDINALITY
         """;
 
     /// <summary>Returns the SQL reading a source's host from its URL, lower case, without userinfo or port.</summary>

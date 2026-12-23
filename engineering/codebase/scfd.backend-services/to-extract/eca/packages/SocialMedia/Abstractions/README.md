@@ -33,8 +33,4 @@ The prefixes and patterns have one copy, in Platforms; the platform projects abo
 - A handle is written without `@`; a WhatsApp channel id keeps the case WhatsApp issues.
 
 The package is bound for its own social media repo. Until that repo exists it lives in the SCFD repository under
-`to-extract/eca/packages/SocialMedia/`, is packed and published on SCFD's `be-v*` line, and is read by SCFD (never the other way).
-
-```bash
-dotnet add package WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract --prerelease
-```
+`to-extract/eca/packages/SocialMedia/`, is referenced as a project and not published, and is read by SCFD (never the other way).

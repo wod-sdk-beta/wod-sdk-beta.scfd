@@ -89,5 +89,6 @@ internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceSc
     {
         await scope.DisposeAsync();
         await services.DisposeAsync();
+        PostgresServer.ClearPool(connectionString);
     }
 }

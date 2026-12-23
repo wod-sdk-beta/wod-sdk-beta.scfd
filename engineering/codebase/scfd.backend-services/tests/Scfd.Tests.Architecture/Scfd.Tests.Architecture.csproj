@@ -26,6 +26,28 @@
     <ProjectReference Include="..\..\service\*\*.csproj" />
   </ItemGroup>
 
+  <!-- A test package brings an older Roslyn, which would replace the references below; the analyzers need the SDK's. -->
+  <Target Name="DropPackageRoslyn" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <ResolvedCompileFileDefinitions Remove="@(ResolvedCompileFileDefinitions)"
+          Condition="$([System.String]::new('%(ResolvedCompileFileDefinitions.NuGetPackageId)').StartsWith('Microsoft.CodeAnalysis'))" />
+      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)"
+          Condition="$([System.String]::new('%(RuntimeCopyLocalItems.NuGetPackageId)').StartsWith('Microsoft.CodeAnalysis'))" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The build's own analyzers, referenced to run them over snippets with the SDK's Roslyn they compile against. -->
+  <ItemGroup>
+    <ProjectReference Update="$(MSBuildThisFileDirectory)..\..\tools\InterfaceDocumentation\Scfd.InterfaceDocumentation.csproj"
+                      ReferenceOutputAssembly="true" />
+    <Reference Include="Microsoft.CodeAnalysis">
+      <HintPath>$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp">
+      <HintPath>$(RoslynTargetsPath)/bincore/Microsoft.CodeAnalysis.CSharp.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>

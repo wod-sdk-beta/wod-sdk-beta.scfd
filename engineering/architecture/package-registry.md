@@ -135,9 +135,11 @@ own HttpClient.
 
 ## Pins
 
-- Core pin: `BackendSdkVersion` `11.0.23-beta`; Identity `11.0.12-beta` supplies API-key auth and the BFF client.
-- Files pin: `FilesSdkVersion` `11.0.0-beta` — `Files.Client` in `service/Scfd.Api` and `service/Scfd.Infrastructure`.
-- AI pin: `AiSdkVersion` `11.0.0-beta` — `Ai.Abstractions` in Module, `Ai.Module`, `Ai.Providers` and `Ai.Hosting`
+`Directory.Packages.props` holds the version numbers.
+
+- Core pin: `BackendSdkVersion`; Identity (`IdentitySdkVersion`) supplies API-key auth and the BFF client.
+- Files pin: `FilesSdkVersion` — `Files.Client` in `service/Scfd.Api` and `service/Scfd.Infrastructure`.
+- AI pin: `AiSdkVersion` — `Ai.Abstractions` in Module, `Ai.Module`, `Ai.Providers` and `Ai.Hosting`
   (the `api/ai` routes, operators only) in the host,
   `Ai.Testing` (`ScriptedAiModelCaller`) in the Integration and source E2E tiers.
 - The Client takes client-credentials tokens through the be sdk's `Http.Auth`; `Scfd.Tests.Unit` uses Identity's

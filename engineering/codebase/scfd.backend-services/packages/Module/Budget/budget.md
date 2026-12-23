@@ -15,6 +15,9 @@ stop before a provider credit runs out (`engineering/development/ai-operations.m
   spent ≥ `limit × SoftShare`, else `open`. The projection is spent ÷ elapsed × the window's length, monthly windows only.
   A reading's amounts are micro-USD with the same figures in USD (four places) beside them; `HasReadFailed` marks a
   guard that failed closed with no earlier reading, so the spend is unknown, not zero.
+- A model with no price in effect is priced at zero by the runner, so it never moves the spend: `BudgetCalculator.Unpriced`
+  counts its attempts into `BudgetReading.UnpricedCalls` (null without a readable price list), and `ProcessingBudget` warns
+  once per model and process. The state is not changed by it.
 - `ProcessingBudget` is a singleton: it reads the scoped log in a scope of its own, keeps a reading for `RefreshInterval`
   (one refresh at a time; callers that arrive meanwhile wait for it and take its reading), keeps the last good reading when a read fails, and with none fails closed at `hard`
   (`ReadFailed`) when a limit is set. It never throws into a worker and logs each change of state once.

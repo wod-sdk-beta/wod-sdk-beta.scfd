@@ -12,7 +12,3 @@ read method without taking ECA's contract can reference it alone -- the Platform
 - the namespace root is ECA's, `WoD.Sdk.Beta.Be.Eca`, so the enum kept its namespace when it moved out of the contract
 - which read methods each platform allows is the platform's own declaration: `[PlatformReadMethods]` on each
   `PlatformInstanceType` member, read through `PlatformReadMethods` (`WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract`)
-
-```bash
-dotnet add package WoD.Sdk.Beta.Be.Eca.Domain.ToExtract --prerelease
-```

@@ -45,7 +45,8 @@ public sealed class ContentSourceHostTests
         builder.Services.AddFakeFiles();
         var sitemap = ContentSourceSpecs.Web("catalog.example.test", ContentSourceReadMethod.Sitemap);
         var youtube = ContentSourceSpecs.Platform(PlatformInstanceType.YouTube, "wowtwo");
-        builder.Services.AddSourcePackages([sitemap, youtube]);
+        var page = ContentSourceSpecs.Web("page.example.test", ContentSourceReadMethod.Page);
+        builder.Services.AddSourcePackages([sitemap, youtube, page]);
         await using var host = builder.Build();
         await host.ConfigureAsync();
         await host.StartAsync();
@@ -53,16 +54,13 @@ public sealed class ContentSourceHostTests
         client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
         (await client.GetAsync("/api/ocharo/content-sources/presets")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
+        // No reader of a named source runs here, so no package of one (OLX, Afisha) loads either.
         var sources = await SourceIdsAsync(client);
-        sources.Keys.Should().BeEquivalentTo(new[]
-        {
-            OlxConstants.SourceKey, AfishaContentPackage.SourceKey, sitemap.Key.Value, youtube.Key.Value,
-        });
-        var afisha = sources[AfishaContentPackage.SourceKey];
+        sources.Keys.Should().BeEquivalentTo(new[] { page.Key.Value, sitemap.Key.Value, youtube.Key.Value });
+        var paced = sources[page.Key.Value];
         foreach (var (id, adapter) in new[]
         {
-            (afisha, "generic-page"),
-            (sources[OlxConstants.SourceKey], "generic-page"),
+            (paced, "generic-page"),
             (sources[sitemap.Key.Value], "generic-site"),
         })
         {
@@ -82,11 +80,11 @@ public sealed class ContentSourceHostTests
         using HttpClient reader = host.GetTestClient();
         reader.DefaultRequestHeaders.Add("X-Api-Key", issued.GetProperty("secret").GetString());
         (await reader.GetAsync("/api/content-sources")).StatusCode.Should().Be(HttpStatusCode.OK);
-        var pace = await ReadingPaceAsync(client, afisha);
-        var path = $"/api/content-sources/{afisha}/reading";
+        var pace = await ReadingPaceAsync(client, paced);
+        var path = $"/api/content-sources/{paced}/reading";
         var denied = await reader.PutAsJsonAsync(path, new { minDelayMs = pace == 5000 ? 6000 : 5000 });
         denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await ReadingPaceAsync(client, afisha)).Should().Be(pace);
+        (await ReadingPaceAsync(client, paced)).Should().Be(pace);
         var updated = await client.PutAsJsonAsync(path, new { minDelayMs = 5000 });
         updated.StatusCode.Should().Be(HttpStatusCode.OK);
         (await Data(updated)).GetProperty("minDelayMs").GetInt32().Should().Be(5000);

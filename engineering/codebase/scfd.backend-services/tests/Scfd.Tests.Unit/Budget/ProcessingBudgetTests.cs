@@ -1,7 +1,9 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using WoD.Sdk.Beta.Be.Ai.Inferences;
+using WoD.Sdk.Beta.Be.Ai.Prices;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -33,6 +35,26 @@ public sealed class ProcessingBudgetTests
         query.FromUtc.Should().Be(new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero));
         query.ToUtc.Should().Be(Start.AddSeconds(1));
         query.Scopes.Should().BeNullOrEmpty("every data scope counts");
+    }
+
+    [Fact]
+    public async Task Read_ShouldCountTheCallsOfModelsWithNoPrice_AndWarnOncePerModel()
+    {
+        var log = new FakeLog(
+            Totals("post-tags", "anthropic", "claude-haiku-5-5", attempts: 40, cost: 1_500_000),
+            Totals("post-tags", "anthropic", "claude-sonnet-5-5", attempts: 2, cost: 0),
+            Totals("extract-listing", "anthropic", "claude-sonnet-5-5", attempts: 3, cost: 0));
+        // Sonnet's price starts tomorrow, so no price is in effect for it yet.
+        var prices = new FakePrices(Price("claude-haiku-5-5", Start.AddDays(-1)), Price("claude-sonnet-5-5", Start.AddDays(1)));
+        var warnings = new Warnings();
+        using var host = Build(log, options => options.LimitUsd = 10m, prices: prices, warnings: warnings);
+
+        (await host.Budget.ReadAsync()).UnpricedCalls.Should().Be(5);
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        (await host.Budget.ReadAsync()).UnpricedCalls.Should().Be(5);
+
+        log.Queries.Should().HaveCount(2);
+        warnings.Messages.Should().ContainSingle().Which.Should().Contain("anthropic/claude-sonnet-5-5 has no price");
     }
 
     [Fact]
@@ -287,8 +309,14 @@ public sealed class ProcessingBudgetTests
         UseCase = useCase, Provider = provider, Model = model, Attempts = attempts, CostMicroUsd = cost,
     };
 
+    private static ModelPriceModel Price(string model, DateTimeOffset from) => new()
+    {
+        Provider = "anthropic", Model = model, EffectiveFromUtc = from, InputPerMTokMicroUsd = 100_000, OutputPerMTokMicroUsd = 500_000,
+    };
+
     /// <summary>Builds the guard; a log gets a runner (AI on) unless <paramref name="runner"/> is false.</summary>
-    private static Host Build(FakeLog? log = null, Action<ProcessingBudgetOptions>? configure = null, bool runner = true)
+    private static Host Build(FakeLog? log = null, Action<ProcessingBudgetOptions>? configure = null, bool runner = true,
+        IModelPricesBroker? prices = null, Warnings? warnings = null)
     {
         var clock = new TestClock(Start);
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
@@ -298,6 +326,10 @@ public sealed class ProcessingBudgetTests
             if (runner)
                 services.AddSingleton<IAiRunner, StubRunner>();
         }
+        if (prices is not null)
+            services.AddSingleton(prices);
+        if (warnings is not null)
+            services.AddLogging(logging => logging.AddProvider(warnings));
         services.AddScfdProcessingBudget().Configure(options => configure?.Invoke(options));
         var provider = services.BuildServiceProvider(validateScopes: true);
         return new Host(provider, clock);
@@ -326,6 +358,38 @@ public sealed class ProcessingBudgetTests
     {
         public Task<Result<AiRunModel>> RunAsync(AiRunRequest request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+    }
+
+    private sealed class FakePrices(params ModelPriceModel[] prices) : IModelPricesBroker
+    {
+        public Task<Result<IReadOnlyList<ModelPriceModel>>> ListAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<IReadOnlyList<ModelPriceModel>>.Ok(prices));
+
+        public Task<Result<ModelPriceModel>> PutAsync(ModelPriceModel price, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
+    /// <summary>Keeps the text of every warning logged.</summary>
+    private sealed class Warnings : ILoggerProvider, ILogger
+    {
+        internal List<string> Messages { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning)
+                Messages.Add(formatter(state, exception));
+        }
+
+        public void Dispose()
+        {
+        }
     }
 
     private sealed class FakeLog(params InferenceTotals[] totals) : IInferencesBroker

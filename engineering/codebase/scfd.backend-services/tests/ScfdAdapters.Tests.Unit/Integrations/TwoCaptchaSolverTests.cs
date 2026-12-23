@@ -144,9 +144,13 @@ public sealed class TwoCaptchaSolverTests
         host.Http.Calls.Should().BeEmpty();
     }
 
+    /// <summary>Waits for the solver to reach a step, failing after ten seconds.</summary>
     private static async Task UntilAsync(Func<bool> condition)
     {
-        for (int index = 0; index < 1000 && !condition(); index++) await Task.Yield();
-        condition().Should().BeTrue();
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+
+        while (!condition() && waited.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(1);
+
+        condition().Should().BeTrue("the solver makes its next call within ten seconds");
     }
 }

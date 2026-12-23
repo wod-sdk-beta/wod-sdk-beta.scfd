@@ -221,8 +221,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
         return encoding.GetString(document.Body.Span).TrimStart('\uFEFF');
     }
 
-    private static DateTimeOffset? Timestamp(string? raw) => DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture,
-        DateTimeStyles.None, out DateTimeOffset timestamp) ? timestamp.ToUniversalTime() : null;
+    private static DateTimeOffset? Timestamp(string? raw) => WoD.Sdk.Beta.Be.Scfd.Sources.ContentSourcePostDates.Instant(raw);
 
     private static string Text(INode? node) => node is null ? string.Empty : Clean(string.Join(' ', TextNodes(node)));
 

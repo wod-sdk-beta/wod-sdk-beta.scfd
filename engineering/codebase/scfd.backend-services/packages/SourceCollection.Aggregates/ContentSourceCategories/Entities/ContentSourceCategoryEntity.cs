@@ -26,11 +26,6 @@ internal abstract record ContentSourceCategoryEntity : IEntityWithId<Guid>, ICre
     /// <summary>Gets the external member name used in the source's unique category key.</summary>
     internal abstract string ExternalKey { get; }
 
-    /// <summary>Checks whether another row names the same external member of the same source.</summary>
-    /// <param name="other">The candidate row.</param>
-    /// <returns>Whether the source and member agree.</returns>
-    public abstract bool HasSameMember(ContentSourceCategoryEntity other);
-
     /// <inheritdoc />
     public DateTimeOffset CreatedAt { get; set; }
 

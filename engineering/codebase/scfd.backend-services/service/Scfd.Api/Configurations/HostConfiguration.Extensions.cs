@@ -4,6 +4,8 @@ using Scfd.Infrastructure.Media.BackgroundServices;
 using Scfd.Persistence.Media.Repositories;
 using Scfd.Application.Media.Repositories;
 using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Mediator;
@@ -32,6 +34,8 @@ public static partial class HostConfiguration
     {
         builder.Services.AddOcharoEventContentSources();
         builder.Services.AddScfdListingContentSources();
+        // The packages load beside their readers, so a host without a reader shows no source of it as available.
+        builder.Services.AddOlxContentPackage().AddAfishaContentPackage();
         return builder;
     }
 

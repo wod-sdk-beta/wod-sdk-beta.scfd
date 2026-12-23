@@ -284,8 +284,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
 
     private static DateTimeOffset? Timestamp(string? value)
     {
-        return value is not null && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset timestamp)
-            ? timestamp.ToUniversalTime() : null;
+        return WoD.Sdk.Beta.Be.Scfd.Sources.ContentSourcePostDates.Instant(value);
     }
 
     private static string Text(INode? node)

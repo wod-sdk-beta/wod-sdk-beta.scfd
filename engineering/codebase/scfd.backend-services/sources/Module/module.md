@@ -1,9 +1,12 @@
 # ScfdAdapters.Module
 
-Source composition over Scfd.Module: Afisha, ANONS, CAEx, Craftfair/Hunarmand, Uzexpocentre, the Telegram preview
-reader (`telegram-preview`, one source per channel, type `Telegram`, URL `https://t.me/{username}`), the registry's
-generic routes (`generic-feed`, `generic-page`, `generic-site`, over the generic readers), a capture cadence per
-profile (cron `0 1,7,13,19 * * *` in `Asia/Tashkent` unless a profile names its own), the
+Source composition over Scfd.Module. Two extensions register what runs: `AddOcharoEventContentSources` (Afisha's
+website broker, Ocharo's filters, provisioner and catalog) and `AddScfdListingContentSources` (OLX's website broker and
+content package, the listing filter, the rental-terms processors, the marketplace provisioner, catalog and importer).
+The registry also routes readers that no host registers today: ANONS, CAEx, Craftfair/Hunarmand, Uzexpocentre, the
+Telegram preview reader (`telegram-preview`, one source per channel, type `Telegram`, URL `https://t.me/{username}`)
+and the generic routes (`generic-feed`, `generic-page`, `generic-site`, over the generic readers). The module also
+holds a capture cadence per profile (cron `0 1,7,13,19 * * *` in `Asia/Tashkent` unless a profile names its own), the
 `ocharo-fashion-v1` delivery filter (rules), the `ocharo-relevance-v1` filter (rules plus a post the model tagged
 `type:event` and `domain:style-fashion` at a score of 0.5 or above; `engineering/development/post-tags.md` § No relevance
 verdict), Ocharo's one
@@ -11,8 +14,8 @@ selector, `ocharo-selector.json` (`OcharoSelector`: the clauses it follows and t
 or `followRegistry` for every provisioned publisher, resolved to a container's content publishers at setup) and explicit
 repeatable source setup (`Ocharo/`); every marketplace site's listings (the readers: `engineering/architecture/package-registry.md`
 § Source readers), the `marketplace-listing-v1` filter and repeatable marketplace profiles such as Haven's (`Marketplace/`,
-`AddScfdListingContentSources`, `MarketplaceProvisioner`); `AddScfdListingContentSources` also maps OLX's category entity onto
-`scfd.content_source_categories` (`AddScfdContentSourceCategories`; `engineering/development/source-categories.md` § The category entity).
+`AddScfdListingContentSources`, `MarketplaceProvisioner`). OLX's category rows are mapped by the binding its content
+package declares (`engineering/development/source-categories.md` § The category entity).
 
 Not packable: `Scfd.Api` references this project and the image ships it.
 

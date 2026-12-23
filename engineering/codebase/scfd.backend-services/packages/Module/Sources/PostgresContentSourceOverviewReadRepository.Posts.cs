@@ -25,13 +25,37 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     internal static async Task<List<ContentSourcePostModel>> ListPostsAsync(NpgsqlConnection connection, ContentSourceModel source, int limit,
         ListingFieldMaps listingMaps, CancellationToken ct)
     {
-        await using var command = ReadPosts(connection, null, source, limit, [], null, "", DateTimeOffset.MaxValue, media: true, listing: true);
+        // The page's ids come first, so the hydrate reads the captures of these posts alone, in one pass.
+        var ids = await NewestPostIdsAsync(connection, source.Id, limit, ct);
+
+        if (ids.Length == 0)
+            return [];
+
+        await using var command = ReadPosts(connection, null, source, limit, ids, null, "", DateTimeOffset.MaxValue, media: true, listing: true);
         await using var reader = await command.ExecuteReaderAsync(ct);
         var posts = new List<ContentSourcePostModel>();
         while (await reader.ReadAsync(ct))
             posts.Add(ReadPost(reader, listingMaps));
 
         return posts;
+    }
+
+    /// <summary>Reads the ids of a source's newest posts, in the order of the post list.</summary>
+    private static async Task<Guid[]> NewestPostIdsAsync(NpgsqlConnection connection, Guid contentSourceId, int limit, CancellationToken ct)
+    {
+        await using var command = connection.Command(null, """
+            SELECT p.id FROM scfd.posts p
+            WHERE p.merged_into IS NULL
+                AND EXISTS (SELECT 1 FROM scfd.post_links l WHERE l.post_id=p.id AND l.content_source_id=@source)
+            ORDER BY p.first_seen_at DESC,p.id DESC LIMIT @limit
+            """, ("source", contentSourceId), ("limit", limit));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var ids = new List<Guid>(limit);
+
+        while (await reader.ReadAsync(ct))
+            ids.Add(reader.GetGuid(0));
+
+        return [.. ids];
     }
 
     /// <summary>Reads one page of a source's posts over the transaction's snapshot.</summary>

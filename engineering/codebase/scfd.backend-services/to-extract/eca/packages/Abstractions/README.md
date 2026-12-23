@@ -43,7 +43,3 @@ The kernel readers cache every attribute read in frozen maps, never reading by r
 
 The rules a publisher or a source spec must pass are in `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract`'s README; a
 registry's categories are checked by its own unit tests (`engineering/development/source-categories.md`).
-
-```bash
-dotnet add package WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract --prerelease
-```

@@ -1,7 +1,7 @@
 # The contract's conformance suite against the released image: pulls the image, starts it beside a throwaway
 # PostgreSQL (the platform image) and the Files service it uploads publisher logos to, with one-run keys, and runs the
 # Client side of Scfd.Tests.Conformance against it (CONFORMANCE_BASE_URL, CONFORMANCE_API_KEY). It proves little: a
-# case that declares a source skips, since no route declares one, and the job fails when more than MAX_SKIPPED do.
+# case that declares a source skips, since no route declares one, and the job fails when fewer than MIN_PASSED pass.
 # Runs after each image publish on main, nightly and on dispatch. It cannot block a publish; the descriptor's verify
 # dev check is the promotion gate.
 #
@@ -23,9 +23,8 @@ on:
         required: false
         default: latest
 
-permissions:
-  contents: read
-  packages: read
+# Nothing at the workflow level: each job names what its token may do.
+permissions: {}
 
 concurrency:
   group: conformance
@@ -41,14 +40,16 @@ jobs:
       && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read # the checkout
+      packages: read # the image and the Files image from ghcr.io
     env:
       TAG: ${{ inputs.tag || 'latest' }}
       # The Files release checked with this job; a newer one is a deliberate bump.
       FILES_IMAGE: ghcr.io/wod-sdk-beta/wod-sdk-beta.files/fss:0.1.29
-      # The cases that skip against an image, of 64; a rise means the job proves less than it did.
-      MAX_SKIPPED: 45
-      # The suite's dotnet test restores WoD.* from GitHub Packages (NuGet.config).
-      WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
+      # The cases that reach their assertions against an image; fewer means the job proves less than it did. A new case
+      # that skips changes nothing here.
+      MIN_PASSED: 19
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,8 +80,9 @@ jobs:
           docker run --detach --name scfd-db --network scfd-conformance \
             --env POSTGRES_DB=harvest --env POSTGRES_USER=harvest --env POSTGRES_PASSWORD=conformance postgres:19-alpine
           ready=false
+          # Over TCP: the socket also answers during the first start, before the server restarts.
           for _ in $(seq 1 30); do
-            if docker exec scfd-db pg_isready --username harvest --dbname harvest >/dev/null 2>&1; then
+            if docker exec scfd-db pg_isready --host 127.0.0.1 --username harvest --dbname harvest >/dev/null 2>&1; then
               ready=true
               break
             fi
@@ -131,6 +133,8 @@ jobs:
       - name: Run the conformance suite against the image
         env:
           CONFORMANCE_BASE_URL: http://127.0.0.1:8080
+          # This step's dotnet test restores WoD.* from GitHub Packages (NuGet.config); no other step sees the token.
+          WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
         run: |
           set -euo pipefail
           suites=(ClientRegistrationConformanceTests ClientScfdReadConformanceTests ClientPostDeliveryConformanceTests
@@ -141,9 +145,9 @@ jobs:
             --filter "${filter%|}" --results-directory "$results" --logger "trx;LogFileName=conformance.trx" \
             -- RunConfiguration.TreatNoTestsAsError=true
           [ -s "$results/conformance.trx" ] || { echo "::error::the run wrote no results"; exit 1; }
-          skipped=$({ grep -o 'outcome="NotExecuted"' "$results/conformance.trx" || true; } | wc -l)
-          echo "Cases skipped against the image: $skipped, at most $MAX_SKIPPED" >> "$GITHUB_STEP_SUMMARY"
-          [ "$skipped" -le "$MAX_SKIPPED" ] || { echo "::error::$skipped cases skipped, at most $MAX_SKIPPED may"; exit 1; }
+          passed=$({ grep -o '<UnitTestResult [^>]*outcome="Passed"' "$results/conformance.trx" || true; } | wc -l)
+          echo "Cases passed against the image: $((passed)), at least $MIN_PASSED" >> "$GITHUB_STEP_SUMMARY"
+          [ "$passed" -ge "$MIN_PASSED" ] || { echo "::error::$((passed)) cases passed, at least $MIN_PASSED must"; exit 1; }
 
       - name: Service and database logs
         if: failure()

@@ -77,5 +77,6 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
     {
         await scope.DisposeAsync();
         await services.DisposeAsync();
+        PostgresServer.ClearPool(ConnectionString);
     }
 }

@@ -38,10 +38,4 @@ internal sealed record ContentSourceCategoryEntity<TExternal> : ContentSourceCat
 
     /// <inheritdoc />
     internal override string ExternalKey => EnumSnakeCaseNames<TExternal>.Names[External];
-
-    /// <inheritdoc />
-    public override bool HasSameMember(ContentSourceCategoryEntity other) =>
-        other is ContentSourceCategoryEntity<TExternal> candidate
-        && ContentSourceId == candidate.ContentSourceId && ContentSourceKey == candidate.ContentSourceKey
-        && EqualityComparer<TExternal>.Default.Equals(External, candidate.External);
 }

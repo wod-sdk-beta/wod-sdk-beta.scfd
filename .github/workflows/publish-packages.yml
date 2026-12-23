@@ -1,10 +1,10 @@
 # PAUSED (developer, 2026-12-11): this workflow runs only by hand; no push or tag publishes a package until extraction.
 # What follows is the procedure for when it resumes.
 # Publishes the domain's packages from main, with versions derived from tags — CI never commits a version:
-#   line be  the NuGet families WoD.Sdk.Beta.Be.Scfd.* and the registry-neutral WoD.Sdk.Beta.Be.Scfd.Sources.Olx and WoD.Sdk.Beta.Be.Scfd.Collection[.*],
-#            plus the Delivery family WoD.Sdk.Beta.Be.Scfd.Delivery.* and the to-extract WoD.Sdk.Beta.Be.Eca.*, WoD.Sdk.Beta.Be.Eca.SocialMedia.*,
-#            WoD.Sdk.Beta.Be.Omd.*, WoD.Sdk.Beta.Be.Ore.* and WoD.Sdk.Beta.Be.Validation.* packages bound for their own repo or the SDK, one
-#            line 11.y.z-beta, tag be-v{version}, GitHub Packages; engineering/scripts/packable-projects.sh lists the projects
+#   line be  the NuGet families WoD.Sdk.Beta.Be.Scfd.* and the registry-neutral WoD.Sdk.Beta.Be.Scfd.Sources.Olx and
+#            WoD.Sdk.Beta.Be.Scfd.Collection[.*], plus the Delivery family WoD.Sdk.Beta.Be.Scfd.Delivery.*; one line
+#            11.y.z-beta, tag be-v{version}, GitHub Packages; engineering/scripts/packable-projects.sh lists the
+#            projects, and no to-extract project is one of them
 #   line fe  @wod-sdk-beta/fe-scfd, line 0.0.z, tag fe-v{version}, GitHub Packages (npm)
 #   job unlist  a manual dispatch with `unlist` deletes versions from GitHub Packages (it has no unlist)
 # Each line runs only when its sources changed since its newest tag (for be: the packable projects' folders and the
@@ -16,8 +16,8 @@
 #
 # GitHub Packages takes the workflow's own GITHUB_TOKEN with packages: write, for NuGet and npm alike; the first
 # version creates the package, linked to this repository through `repository` in its package.json. Restores read the
-# org secret WOD_PACKAGES_TOKEN (read:packages) through NuGet.config and .npmrc. Disarmed until the repository variable
-# PUBLISH_PACKAGES is true.
+# org secret WOD_PACKAGES_TOKEN (read:packages) through NuGet.config and .npmrc. Disarmed, the unlist job included,
+# until the repository variable PUBLISH_PACKAGES is true.
 #
 # GitHub Packages is the only registry for these packages while they are prototypes: nothing is mirrored to nuget.org.
 name: publish-packages
@@ -306,7 +306,7 @@ jobs:
   # GitHub Packages has no unlist, so a version is deleted for good and its number cannot be pushed again.
   unlist:
     name: delete
-    if: inputs.unlist && github.ref == 'refs/heads/main'
+    if: vars.PUBLISH_PACKAGES == 'true' && inputs.unlist && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

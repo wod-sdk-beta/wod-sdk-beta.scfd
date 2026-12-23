@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Ai.Inferences;
+using WoD.Sdk.Beta.Be.Ai.Prices;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
@@ -19,6 +20,8 @@ internal sealed class ProcessingBudget(
     private volatile Held? held;
     private BudgetReading? lastGood;
     private BudgetStatus? logged;
+    // The models this process already warned about; touched under the refresh lock only.
+    private readonly HashSet<string> warned = new(StringComparer.Ordinal);
 
     /// <inheritdoc />
     public async Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default)
@@ -77,9 +80,38 @@ internal sealed class ProcessingBudget(
             }
         }
 
-        var reading = BudgetCalculator.Compose(settings, now, rows);
+        var unpriced = await UnpricedCallsAsync(scope.ServiceProvider, rows, now, ct);
+        var reading = BudgetCalculator.Compose(settings, now, rows) with { UnpricedCalls = unpriced };
         lastGood = reading;
         return reading;
+    }
+
+    /// <summary>Counts the attempts on models with no price, warning once per model; null when not known.</summary>
+    private async Task<long?> UnpricedCallsAsync(IServiceProvider services, IReadOnlyList<BudgetUsageModel> rows, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        if (services.GetService<IModelPricesBroker>() is not { } broker)
+            return null;
+
+        try
+        {
+            if (await broker.ListAsync(ct) is not Result<IReadOnlyList<ModelPriceModel>>.Success { Value: var prices })
+                return null;
+
+            var unpriced = BudgetCalculator.Unpriced(rows, prices, now);
+
+            foreach (var (model, calls) in unpriced)
+                if (warned.Add(model))
+                    logger.LogWarning("The AI model {Model} has no price, so its calls count as free against the spend limit ({Calls} so far)",
+                        model, calls);
+
+            return unpriced.Sum(model => model.Calls);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            logger.LogWarning(error, "The AI spend guard could not read the model prices");
+            return null;
+        }
     }
 
     private BudgetReading Unreadable(ProcessingBudgetOptions settings, DateTimeOffset now, string why)

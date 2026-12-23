@@ -4,7 +4,10 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 
 ## Backend
 
-- `Scfd.BackendServices.slnx` groups `Packages/`, `Sources/`, `Services/` and `Tests/`.
+- `Scfd.BackendServices.slnx` groups `Packages/` (by family: `Scfd`, `Registries` for the source readers, `Collection`,
+  `Delivery`, `SourceCollection`), `Services/`, `ToExtract/` and `Tools/`; a family's tests sit in its `Tests/` folder.
+- `delivery/Abstractions` (`WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions`) opens the Delivery family: the post query
+  limits a feed or an overview read shares (`engineering/development/sources-family.md` § Delivery family).
 - `packages/` holds the NuGet family `WoD.Sdk.Beta.Be.Scfd.*`: `Domain` (shared business types),
   `Abstractions` (the contract, by concept:
   `Registration`, `Tenants`, `Containers`, `Sources`, `ContentPublishers`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
@@ -52,12 +55,15 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   the EF model), `Eca.Tests.Architecture` (contract isolation), `Scfd.Collection.Tests.Architecture` (Collection and OLX
   rules), `Integration` (the module over PostgreSQL: rows, self-test, key
   store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, subject
-  resolution, reads and the change feed over scripted extraction rows), `E2E` (the generic host in
+  resolution, reads and the change feed over scripted extraction rows), `E2E` (`Scfd.Api` in
   process: boot and refusal, access, the wire, the subject routes, `/health`, the descriptor's dev check), `Conformance`
   (one suite per broker against module, client and fake), `Migrations` (the module's SQL set and the be sdk migration lint from `011` on).
   `ScfdAdapters.Tests.Unit` (readers against source fixtures, fake providers, the registry),
-  `ScfdAdapters.Tests.Integration` (Ocharo and OLX pipelines over PostgreSQL) and `ScfdSources.Tests.E2E` (the
-  source host: setup authority, capability metadata, the `ocharo`, `rental-terms`, `post-tags`, `extract` and `subjects` verbs, the console on `/` beside `/api`). The database tiers run
+  `ScfdAdapters.Tests.Integration` (the Afisha, OLX, Telegram, Instagram, catalog, setup and rental terms pipelines over
+  PostgreSQL) and `ScfdSources.Tests.E2E` (the same `Scfd.Api` with its sources: setup authority, capability metadata, the
+  `ocharo`, `rental-terms`, `post-tags`, `extract` and `subjects` verbs, the console on `/` beside `/api`). Collection has
+  `Scfd.Collection.Tests.Unit`; the to-extract projects have their own tiers under `to-extract/{target}/tests`
+  (`Architecture` also holds the enum naming rule and the build analyzers' cases). The database tiers run
   `postgres:19-alpine` in Testcontainers through `tests/Shared/PostgresServer.cs` and `tests/Shared/ContentSourcePostgres.cs`
   — one server per test assembly, a fresh database per fixture — so they need Docker. Run them with
   `dotnet test Scfd.BackendServices.slnx`; fixtures and fake providers make no live request.
@@ -100,7 +106,8 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
 - PostgreSQL's snapshot horizon spans the cluster: a feed or pull shows an event only once no older transaction of the
   server is open, which another parallel test's transaction may be, so a concurrent test can briefly hide a committed event.
   - Tests that read a feed wait for it: `SectionImpliedTagsTests` pulls for up to five seconds, `MigratedRowReadTests` polls
-    the delivered events, and the Conformance pull helpers wait up to five seconds for the expected events.
+    the delivered events, and the Conformance pull helpers wait up to five seconds for the expected events, the subject
+    feed's head up to thirty.
   - Keep `Delivery/PostDeliveryCollection` serialized. A deliberately open transaction affects even separate databases
     on the same server.
 - `tests/Shared/ModuleSourceDeclarer.cs`: `ContentSourceDeclarations.Declarer(registry)` reaches a registry's test seeding
@@ -182,7 +189,8 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
     nothing and the host's pause holds no item left.
 - `ContentSourceAssetsTests` declares a source by family: `instagram` an Instagram account, `site` a sitemap-read website,
   anything else a website read as a page; the posture a caller states is no longer stored.
-- `AssetsReportTests`: a copy made before the release has no recorded bytes or outcome; the report prints counts only.
+- `ContentSourceAssetsTests` in `AssetsReportTests.cs`: a copy made before the release has no recorded bytes or outcome;
+  the report prints counts only.
 - `ListingRouteTests` and `MarketplaceHostTests` ads carry the key in the title so two ads never read as one post; OLX's step
   pace spaces the reads, so a capture helper waits out idle turns.
 

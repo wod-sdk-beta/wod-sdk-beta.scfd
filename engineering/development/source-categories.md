@@ -1,6 +1,6 @@
 # Source categories
 
-*Last updated: 2026-12-16*
+*Last updated: 2026-12-23*
 
 How SCFD names a content source's categories in code. The data rules — C# declarations as an enum, English member names,
 the registry's codes only in the member's attributes (the route), stable names — are the w2 convention
@@ -10,9 +10,9 @@ names (developer, 2026-11-29).
 ## Two layers per content source
 
 - must keep two category layers per content source, each its own enum (developer, 2026-12-09):
-  - `{Registry}ExternalCategory` — the registry's own categories, one member per native node, carrying its route as the kernel's generic `[EnumRoute]`, and the format of its routes as an enum-level `[EnumRoutePattern]`:
+  - `{Registry}ExternalCategoryType` — the registry's own categories, one member per native node, carrying its route as the kernel's generic `[EnumRoute]`, and the format of its routes as an enum-level `[EnumRoutePattern]`:
     `OlxExternalCategoryType.RealEstateApartmentsSale` → route `/nedvizhimost/kvartiry/prodazha/`.
-  - `{Registry}InternalCategory` — the registry library's own categories, one member each, carrying its parent as
+  - `{Registry}InternalCategoryType` — the registry library's own categories, one member each, carrying its parent as
     `[Parent]`; each internal leaf carries the external members it merges as `[MapsFrom]`, and a parent
     gets everything its descendants map. The tree has two levels, a top category (a vertical) and its leaves:
     `OlxInternalCategoryType.RealEstateApartmentsRental` is a leaf of the vertical `RealEstate` and covers OLX's long-term rent apartments.
@@ -275,9 +275,10 @@ An internal tree only maps externals and keeps queries short, so it changes free
     (`content_source_key`, `external_key`) is unique, `ux_content_source_categories_source_external` (`087`). The converter is
     the module's `SnakeCaseEnum`. Every closed type shares the one column and brings its own converter; EF sees it as nullable (table per
     hierarchy), so the mapping marks it required.
-- a host composes a source in with `AddScfdContentSourceCategories<TExternal>(source)` (`WoD.Sdk.Beta.Be.Scfd.Module`), before the first read
-  of the store: it registers an internal `IScfdModelContribution` keyed by the source key, maps the table and creates nothing, and
-  registering the same source twice changes nothing. `AddScfdListingContentSources` registers OLX's.
+- a host maps a source's categories from the registered package's `CategoryBindings` (`OlxContentPackage` declares OLX's). A source can
+  also be composed with `AddScfdContentSourceCategories<TExternal>(source)` (`WoD.Sdk.Beta.Be.Scfd.Module`), which only tests call today.
+  Either way an internal `IScfdModelContribution` keyed by the source key maps the table and creates nothing, before the first read of the
+  store, and the same source twice changes nothing.
   - `ScfdDbContext` maps the root and applies every contribution when it builds its model, and only when one exists: an abstract root with no
     derived type is not mapped, so a host that composes no source has no category entity.
   - EF caches a model per context type, so `AddScfd` replaces the context's `IModelCacheKeyFactory` with one keyed by the context type, design

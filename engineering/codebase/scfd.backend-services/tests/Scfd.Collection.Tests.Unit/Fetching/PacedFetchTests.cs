@@ -145,8 +145,7 @@ public sealed class PacedFetchTests
         };
 
         var first = host.Fetcher.FetchAsync(Request(Gap));
-        while (host.Hosts.Disposals < 1)
-            await Task.Delay(5); // The first request reserved its start and released the lock; its reply is still in flight.
+        await UntilReleasedAsync(host); // The first request reserved its start; its reply is still in flight.
         var second = host.Fetcher.FetchAsync(Request(Gap));
         var answers = await Task.WhenAll(first, second);
 
@@ -214,8 +213,7 @@ public sealed class PacedFetchTests
         };
 
         var first = host.Fetcher.FetchAsync(Request(Gap));
-        while (host.Hosts.Disposals < 1)
-            await Task.Delay(5);
+        await UntilReleasedAsync(host);
         var second = host.Fetcher.FetchAsync(Request(Gap));
         await first;
         release.SetResult();
@@ -250,8 +248,7 @@ public sealed class PacedFetchTests
         };
 
         var first = host.Fetcher.FetchAsync(Request(Gap));
-        while (host.Hosts.Disposals < 1)
-            await Task.Delay(5);
+        await UntilReleasedAsync(host);
         var second = host.Fetcher.FetchAsync(Request(Gap));
         await first;
         release.SetResult();
@@ -353,8 +350,7 @@ public sealed class PacedFetchTests
         host.Transport.Responses.Enqueue(FetchTestHost.Response());
 
         var request = host.Fetcher.FetchAsync(Request(Gap));
-        while (host.Hosts.Disposals < 1)
-            await Task.Delay(5); // The request reserved its start and released the lock; it is waiting for that start.
+        await UntilReleasedAsync(host); // The request reserved its start and is waiting for it.
         host.Hosts.State.PauseReason = reason;
         if (pausedUntil)
             host.Hosts.State.PausedUntil = host.Clock.Now.AddMinutes(5);
@@ -437,6 +433,18 @@ public sealed class PacedFetchTests
         await host.Fetcher.FetchAsync(Request(Gap));
 
         host.Hosts.State.NextAllowedAt.Should().Be(far);
+    }
+
+    /// <summary>Waits for the first request to release the host's lock, failing after ten seconds.</summary>
+    private static async Task UntilReleasedAsync(FetchTestHost host)
+    {
+        var waited = Stopwatch.StartNew();
+
+        while (host.Hosts.Disposals < 1)
+        {
+            waited.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10), "the first request releases the host's lock");
+            await Task.Delay(5);
+        }
     }
 
     private static FetchTestHost Create()

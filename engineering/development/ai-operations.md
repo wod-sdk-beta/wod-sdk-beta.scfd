@@ -198,6 +198,9 @@ input tokens make 600,000 input tokens (about $0.06) soft and a second such call
 - The guard needs no AI flag: it is `off` only without a `LimitUsd` or without an inference log, and every internal host
   composes the log whatever the switch (§ Shared AI on the host).
 - **Spent** is the cost of every use case and data scope in the window, evals included.
+- **A model without a price costs nothing**, so its calls never move the spend toward the limit. The reading's `unpricedCalls`
+  counts the window's attempts on models with no price in effect, and the host logs one warning per such model and process: add
+  the model's price in the AI module. Calls made before a price took effect stay at cost 0 and leave the count once it does.
 - **Operator single runs** are `post-tags run`, `extract run` and the `rental-terms@2` stage run. At `hard` the first two
   answer `Conflict` — "The AI spend limit for this window is reached (… of … USD); raise
   Scfd:Processing:Budget:LimitUsd or wait for the next window." — and the stage reports its unavailable outcome with
@@ -221,8 +224,8 @@ Operator only, as the re-run routes (`harvest:manage-storage`); a tenant key get
 for every state including `off`, and works through Wheelhouse Run (no listener, no operator token). The reading holds `state`,
 `windowStartUtc`, `windowEndUtc` (monthly windows only), `limitMicroUsd`, `softMicroUsd`, `spentMicroUsd`,
 `projectedMicroUsd` (spent ÷ elapsed × the window's length; monthly windows only), `readAtUtc`, the same amounts in USD with
-four places (`limitUsd`, `softUsd`, `spentUsd`, `projectedUsd`) and `rows`: `{ useCase, model, attempts, costMicroUsd }` per
-use case and model. The route reuses a reading for `RefreshInterval`; `readAtUtc` says when it was summed.
+four places (`limitUsd`, `softUsd`, `spentUsd`, `projectedUsd`), `unpricedCalls` (no value when the host composes no price list
+or could not read it) and `rows`: `{ useCase, model, attempts, costMicroUsd }` per use case and model. The route reuses a reading for `RefreshInterval`; `readAtUtc` says when it was summed.
 
 - **Event matching follows the guard and the modes.** The match advisor (`resolve-event-match`) logs each call; at `hard`
   it is not asked and the resolver decides alone (`subjects.md` § Model assistance).

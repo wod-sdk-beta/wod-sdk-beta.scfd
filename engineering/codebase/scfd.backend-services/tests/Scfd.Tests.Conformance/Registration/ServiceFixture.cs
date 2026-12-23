@@ -59,6 +59,7 @@ public sealed class ServiceFixture : IAsyncLifetime
                 {
                     ["DatabaseSettings:ConnectionString"] = connectionString,
                     [HostConfiguration.OperatorApiKeySetting] = OperatorKey,
+                    ["Scfd:Worker:Enabled"] = "false",
                     ["Logging:LogLevel:Default"] = "Warning",
                 }),
                 ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),

@@ -100,6 +100,8 @@ implementation. Content publishers and display names are the registry's (`Regist
   repeatable-read snapshot: a scan of every post feeds the selection, which settles the page, and the page's posts are
   then read again with their images, listings and event dates. A list scan's estimate passes the JIT thresholds, so
   `WithoutJitAsync` turns JIT off for the transaction.
+- Each post's pipeline is that of its first capture, read by one join over the captures, not one search per post. So the
+  newest-first list reads its page's ids first (`NewestPostIdsAsync`) and reads only those posts' captures.
 - Processed page reads in two phases over one snapshot: `ProcessedScanSql` gives the general filter set every processed
   post's filter, sort and facet fields, each with the subject type of the tags answer it picks (the done answer about
   the current title and text, else the newest done one; the content hash is worked out only for a post with more than

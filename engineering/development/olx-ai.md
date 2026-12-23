@@ -107,11 +107,11 @@ The evidence check and the answer types moved to `packages/Module/PostExtraction
 `RentalTerms.cs`) so Layer 2 `extract-listing` embeds the same terms and checks them term by term (`extraction.md`);
 `rental-terms@2` keeps its schema and still rejects a whole answer on one bad claim.
 
-The package pin moved to `10.0.3-beta` with the post-tags pass (`post-tags.md`); `rental-terms@2` builds and passes
-unchanged on it. The earlier pin, `10.0.0-beta`, is published on NuGet. AI commit `d71898b` and tag `be-v10.0.0-beta`
+The package pin moved to `10.0.3-beta` with the post-tags pass (`post-tags.md`), and later on (`AiSdkVersion` in
+`Directory.Packages.props` is current); `rental-terms@2` built and passed unchanged on it. The earlier pin, `10.0.0-beta`, is published on NuGet. AI commit `d71898b` and tag `be-v10.0.0-beta`
 passed [publish run 44042733179](https://github.com/wod-sdk-beta/wod-sdk-beta.ai/actions/runs/44042733179)
 on November 17, 2026. All five packages restored from public NuGet in a clean consumer, which built and passed
-its smoke check. SCFD verification uses that published version without an `AiSdkVersion` override.
+its smoke check. SCFD verification used that published version without an `AiSdkVersion` override.
 
 Earlier on November 17, 2026, the isolated backend checks passed all 969 tests, including the disabled-stage settings
 regressions. The frontend package passed 108 tests, ESLint, touched-file formatting, its package build and both

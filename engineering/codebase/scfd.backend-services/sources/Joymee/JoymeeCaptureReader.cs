@@ -103,8 +103,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         var location = Property(root, "location");
         var sellerName = string.Join(' ', new[] { Text(seller, "first_name"), Text(seller, "last_name") }.OfType<string>());
         string? postedAtText = Text(root, "ads_at");
-        var published = DateTimeOffset.TryParse(postedAtText, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
-            ? parsed.ToUniversalTime() : (DateTimeOffset?)null;
+        var published = WoD.Sdk.Beta.Be.Scfd.Sources.ContentSourcePostDates.Instant(postedAtText);
         var attributes = Attributes(detail);
         var (images, media) = ImagesAndMedia(root);
 
