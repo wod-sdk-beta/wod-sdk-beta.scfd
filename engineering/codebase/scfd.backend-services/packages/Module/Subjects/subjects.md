@@ -25,7 +25,7 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   - a new real occurrence is `occurrence.added`; a predicted one that turned real `occurrence.confirmed`; a real one
     whose dates, status or place moved `occurrence.updated`
   - a new predicted one is `occurrence.predicted`, naming the prediction it replaces; a prediction gone with no
-    replacement `occurrence.removed`
+    replacement, or a real one withdrawn, `occurrence.removed`
   - a merge appends `subject.merged` for the subject merged away, then the one that stays as compared; a split appends
     `subject.split` for each subject of the pair
   - payloads carry names, dates, statuses and places, never post text
@@ -61,15 +61,25 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   (dates within `EventDateWindowDays`, or the edition label's year) add 0.1 each. Roles: `announcement` creates or
   confirms occurrences (a predicted one turns real), `update` applies its updates (dates, a `cancelled` or `postponed`
   status, place, prices, registration) with history, `report` marks the occurrence held, `mention` and `unsure` only
-  attach. An estimated date never overrides a stated one. A corrected `announcement` moves the upcoming run only it
-  stated (`ReadOutdatedAsync`), and a named edition year limits every role to runs of that year (`IsOfEdition`).
+  attach. A named edition year limits every role to runs of that year (`IsOfEdition`).
+- What live posts state (`SubjectResolver.Statements.cs`): `ReadStatementsAsync` reads each live post's answer for the
+  content its relation holds, and `Settle` checks every run after the post was applied. The rules are in
+  `engineering/development/subjects.md` § How a post binds.
+  - the resolving post's earlier text comes from the answer for its relation's `content_hash`; `IsNews` compares the two,
+    so a changed statement overrules other posts and a repeated one does not
+  - an answer no newer than the relation (`IsRepeat`) overrules nothing and stays with its run
+  - an update has no earlier text on its first resolution or a re-run; its value is new unless the run's `history` shows
+    the run already lost it (`Earlier`)
+  - `Find` is `Match`, plus the run a live update moved off the stated days, so a repeat of the old date adds no run
+  - `TrySettleDates` keeps, moves or withdraws a run ahead; `SettleStatus` and `SettlePlace` do the same per value, the
+    place part by part
 - Rebinding (`BindAsync`) drops the post's other relations of the same use case, and those of a use case that has no done
-  answer for the current content.
+  answer for the current content, and returns their subjects; `LeaveAsync` settles each event among them.
 - Cadence (`SubjectCadence`): from two or more distinct stated starts, else `unknown`; one `predicted` occurrence while
   the cadence's confidence reaches `Cadence:PredictMinConfidence`: the last real start plus one period, or plus two once
   that date has passed, and none once both have passed. A real run replaces it. Resolution and merge recompute it, and
-  the worker re-checks stored predictions once a UTC day (`SubjectBroker.RollPredictionsAsync`), each in its own
-  transaction under its container's lock, appending `occurrence.predicted` or `occurrence.removed`.
+  the worker re-checks stored predictions, and events with a merged or purged post, once a UTC day
+  (`SubjectBroker.RollPredictionsAsync`), each in its own transaction under its container's lock.
   - the median gap picks the period: ~365 days annual, ~182 semiannual, ~91 quarterly, ~30 monthly, each within its
     configured tolerance; anything else is `irregular`
   - confidence is the mean fit of every gap to the period (1 on the period, 0 at the tolerance's edge), scaled by the

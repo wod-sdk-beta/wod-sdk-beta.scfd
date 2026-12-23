@@ -43,12 +43,12 @@ internal static class SubjectEntityRules
     };
 
     /// <summary>Records a change in the occurrence's history with its post, then marks it changed.</summary>
-    internal static void Record(OccurrenceEntity occurrence, OccurrenceChanges changes, string field, JsonNode? from, JsonNode? to, Guid postId,
+    internal static void Record(OccurrenceEntity occurrence, OccurrenceChanges changes, string field, JsonNode? from, JsonNode? to, Guid? postId,
         DateTimeOffset at)
     {
         occurrence.History.Add(new JsonObject
         {
-            ["field"] = field, ["from"] = from?.DeepClone(), ["to"] = to?.DeepClone(), ["postId"] = postId.ToString("D"),
+            ["field"] = field, ["from"] = from?.DeepClone(), ["to"] = to?.DeepClone(), ["postId"] = postId?.ToString("D"),
             ["at"] = at.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
         });
         changes.Change(occurrence);

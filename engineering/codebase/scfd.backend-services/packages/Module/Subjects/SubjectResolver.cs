@@ -13,11 +13,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Binds a post's extraction answers to subjects in the caller's transaction and container lock.</summary>
 /// <remarks>Described in <c>engineering/development/subjects.md</c>.</remarks>
-internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectOptions options, DateTimeOffset now,
+internal sealed partial class SubjectResolver(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectOptions options, DateTimeOffset now,
     EventMatchSuggestion? advice = null)
 {
     private const string EventUseCase = PostExtractionConstants.EventUseCase;
     private const string ListingUseCase = PostExtractionConstants.ListingUseCase;
+    private const int DayRank = 2;
 
     /// <summary>Gets the occurrences this resolver added, changed and removed.</summary>
     internal OccurrenceChanges Changes { get; } = new();
@@ -44,9 +45,8 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         if (keys.Length == 0)
             return await UnsureAsync(post, EventUseCase, "name", "no-name", null, null, ct);
 
-        var spans = Spans(answer.Occurrences);
-        int? editionYear = SubjectNames.Year(answer.EditionLabel);
-        var (decision, bindings, apart) = await MatchEventAsync(post, answer, keys, spans, editionYear, domains, ct);
+        var (decision, bindings, apart) = await MatchEventAsync(post, answer, keys, Spans(answer.Occurrences), SubjectNames.Year(answer.EditionLabel),
+            domains, ct);
         if (advice is not null && decision.Type != DecisionType.Bind
             && post.ContentHash.AsSpan().SequenceEqual(advice.ContentHash) && saved.UpdatedAt == advice.AnswerUpdatedAt)
         {
@@ -73,10 +73,9 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         SubjectEntityRules.AddAlias(subject, original);
         subject.PrimaryDomain ??= Primary(domains);
 
-        var binding = bindings.FirstOrDefault(row => row.SubjectId == subject.Id);
-        List<OccurrenceEntity> outdated = role == "announcement" && binding is not null
-            ? await ReadOutdatedAsync(post, binding, rows, spans, editionYear, ct) : [];
-        var (target, updates) = ApplyEvent(post, subject, rows, answer, role, spans, editionYear, binding?.OccurrenceId, outdated);
+        var said = await ReadStatementsAsync(post, answer, saved, subject.Id, bindings.FirstOrDefault(row => row.SubjectId == subject.Id), ct);
+        var (target, updates, about) = ApplyEvent(post, subject, rows, answer, said);
+        Settle(subject, rows, said with { Current = said.Current with { OccurrenceId = target?.Id } }, about, post.PostId);
         Recompute(subject, rows);
         if (target is not null && Changes.IsRemoved(target))
             target = null;
@@ -85,9 +84,11 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
         await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, Changes, now, ct);
         decimal confidence = created ? 1m : Confidence(decision.Candidate!.Score);
-        await PostgresSubjectRepository.BindAsync(connection, transaction, post, EventUseCase, subject.Id, target?.Id, role, updates, null,
+        var left = await PostgresSubjectRepository.BindAsync(connection, transaction, post, EventUseCase, subject.Id, target?.Id, role, updates, null,
             confidence, now, ct);
         await SubjectEventLog.AppendAsync(connection, transaction, SubjectEventLog.Diff(before, subject, rows, post.PostId, now, Changes), ct);
+        foreach (var subjectId in left)
+            await LeaveAsync(post, subjectId, ct);
 
         return new SubjectResolveOutcome
         {
@@ -124,10 +125,13 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             string theirCity = SubjectNames.PlaceKey(SubjectJson.Text(candidate.Facts, "place", "city"));
             if (cityKey.Length > 0 && theirCity.Length > 0)
             {
-                if (!SubjectNames.IsSamePlace(cityKey, theirCity))
+                bool isSamePlace = SubjectNames.IsSamePlace(cityKey, theirCity);
+                // The city of an event no other post tells about is this post's to correct.
+                if (!isSamePlace && !(bound.Contains(candidate.Id)
+                    && (await PostgresSubjectRepository.ReadStatementsAsync(connection, transaction, candidate.Id, post.PostId, ct)).Count == 0))
                     continue;
 
-                score += 0.1;
+                score += isSamePlace ? 0.1 : 0;
             }
             var occurrences = await PostgresSubjectRepository.ReadOccurrencesAsync(connection, transaction, candidate.Id, ct);
             if (spans.Any(span => Match(occurrences, span, editionYear) is not null))
@@ -136,44 +140,6 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         }
 
         return (Decide(scored, bound), bindings, apart);
-    }
-
-    /// <summary>Finds the runs still ahead that only this post stated and that its new text no longer states.</summary>
-    private async Task<List<OccurrenceEntity>> ReadOutdatedAsync(SubjectPost post, SubjectBinding binding, List<OccurrenceEntity> rows,
-        List<EventSpan> spans, int? editionYear, CancellationToken ct)
-    {
-        var matched = spans.Select(span => Match(rows, span, editionYear)).ToList();
-
-        if (matched.All(match => match is not null))
-            return [];
-
-        var before = (await PostgresSubjectRepository.ReadAnswersAsync(connection, transaction, post.PostId, binding.ContentHash, ct))
-            .Where(saved => saved.UseCase == EventUseCase).SelectMany(saved => SpansOf(saved.Json)).ToList();
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
-        // A run that already passed is history, and another edition year is another run; neither is a wrong date.
-        var outdated = rows.Where(row => !Changes.IsRemoved(row) && !row.IsPredicted && !matched.Contains(row)
-            && (row.Id == binding.OccurrenceId || before.Any(span => IsStating(span, row)))
-            && row.Status is OccurrenceStatus.Scheduled or OccurrenceStatus.Unknown
-            && SubjectEntityRules.Last(row) >= today && IsOfEdition(row, editionYear)).ToList();
-
-        if (outdated.Count == 0)
-            return outdated;
-
-        await using var command = connection.Command(transaction, """
-            SELECT r.occurrence_id,x.answer::text FROM scfd.subject_relations r
-            JOIN scfd.posts p ON p.id=r.post_id AND p.merged_into IS NULL AND p.purged_at IS NULL
-            LEFT JOIN scfd.post_extractions x ON x.post_id=r.post_id AND x.content_hash=r.content_hash AND x.use_case=r.use_case AND x.status='done'
-            WHERE r.subject_id=@subject AND r.post_id<>@post
-            """, ("subject", binding.SubjectId), ("post", post.PostId));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-        {
-            Guid? supported = reader.IsDBNull(0) ? null : reader.GetGuid(0);
-            var stated = reader.IsDBNull(1) ? [] : SpansOf(reader.GetString(1));
-            outdated.RemoveAll(row => row.Id == supported || stated.Any(span => IsStating(span, row)));
-        }
-
-        return outdated;
     }
 
     private async Task<Candidate?> ReadConfirmedCandidateAsync(Guid candidateId, DateTimeOffset? version,
@@ -189,84 +155,76 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         return new(subject, await PostgresSubjectRepository.ReadOccurrencesAsync(connection, transaction, candidateId, ct), options.MinMatchConfidence);
     }
 
-    private (OccurrenceEntity? Target, List<string> Updates) ApplyEvent(SubjectPost post, SubjectEntity subject, List<OccurrenceEntity> rows,
-        ExtractEventAnswer answer, string role, List<EventSpan> spans, int? editionYear, Guid? boundOccurrence, List<OccurrenceEntity> outdated)
+    /// <summary>Applies the post in its role; returns its run, its updates and every run it tells about.</summary>
+    private (OccurrenceEntity? Target, List<string> Updates, List<OccurrenceEntity> About) ApplyEvent(SubjectPost post, SubjectEntity subject,
+        List<OccurrenceEntity> rows, ExtractEventAnswer answer, EventStatements said)
     {
         var facts = EventFacts(answer);
-        var place = PlaceOf(answer.Place);
+        var (spans, editionYear) = (said.Current.Spans, said.Current.EditionYear);
         var updates = new List<string>();
+        var about = new List<OccurrenceEntity>();
         OccurrenceEntity? target = null;
-        switch (role)
+        switch (said.Current.Role)
         {
             case "announcement":
                 SubjectJson.FillMissing(subject.Facts, facts);
+                var outdated = Outdated(rows, said);
                 foreach (var span in spans)
                 {
-                    var match = Match(rows, span, editionYear);
-                    if (match is null && Closest(outdated.Where(row => span.IsStated || row.Certainty != "stated"), span) is { } corrected)
+                    var match = Find(rows, span, said.Current, said);
+                    if (match is null && Closest(outdated, span) is { } corrected)
                     {
                         outdated.Remove(corrected);
                         MoveDates(match = corrected, span, post.PostId);
+                        match.Label = Label(answer.EditionLabel) ?? match.Label;
                     }
                     else if (match is null)
-                        rows.Add(match = NewOccurrence(subject, span, Status(answer.Status), answer.EditionLabel, place));
-                    else
-                        Confirm(match, span, place, post.PostId);
-                    target ??= match;
+                        rows.Add(match = NewOccurrence(subject, span, said.Current));
+                    else if (match.IsPredicted)
+                        Confirm(match, span, said.Current.Place, post.PostId);
+                    else if (CanRestate(match, span, rows, said))
+                        MoveDates(match, span, post.PostId);
+                    about.Add(match);
                 }
-                target ??= spans.Count == 0 ? ByYear(rows, editionYear) : null;
+                target = about.FirstOrDefault() ?? (spans.Count == 0 ? ByYear(rows, editionYear) : null);
                 break;
 
             case "update":
                 updates = [.. (answer.Relation?.Updates ?? []).Select(update => update.ToString().ToLowerInvariant()).Distinct()];
-                target = Target(rows, spans, editionYear, boundOccurrence, post, report: false);
-                OccurrenceStatus? moved = answer.Relation?.Status switch
-                {
-                    RelationStatus.Cancelled => OccurrenceStatus.Cancelled,
-                    RelationStatus.Postponed => OccurrenceStatus.Postponed,
-                    _ => null,
-                };
+                bool isMoving = said.Current.HasUpdate(SubjectPostUpdateType.Dates) || said.Current.Status == OccurrenceStatus.Postponed;
+                about = isMoving ? MoveRuns(subject, rows, said, post.PostId) : [];
+                target = about.FirstOrDefault() ?? Target(rows, said, post, isStrict: !isMoving);
                 if (target is null && spans.Count > 0)
-                    rows.Add(target = NewOccurrence(subject, spans[0], moved ?? Status(answer.Status), answer.EditionLabel, place));
-                else if (target is not null)
-                {
-                    if ((updates.Contains("dates") || moved == OccurrenceStatus.Postponed) && NewDates(target, spans) is { } span)
-                        MoveDates(target, span, post.PostId);
-                    if (moved is { } movedStatus)
-                        SetStatus(target, movedStatus, post.PostId);
-                    if (updates.Contains("place") && place is not null && !SubjectJson.IsSame(target.Place, place))
-                    {
-                        SubjectEntityRules.Record(target, Changes, "place", target.Place, place, post.PostId, now);
-                        target.Place = place;
-                    }
-                }
+                    rows.Add(target = NewOccurrence(subject, spans[0], said.Current));
+                if (said.Current.Status != OccurrenceStatus.Postponed)
+                    about.AddRange(spans.Select(span => Find(rows, span, said.Current, said)).OfType<OccurrenceEntity>());
+                if (target is not null)
+                    about.Add(target);
                 foreach (var (update, key) in new[] { ("price", "prices"), ("registration", "registration"), ("deadline", "registration"), ("place", "place") })
                     if (updates.Contains(update))
-                        Overwrite(subject.Facts, facts, key, target, post.PostId);
+                        Overwrite(subject.Facts, facts, key, rows, target, said, post.PostId);
                 SubjectJson.FillMissing(subject.Facts, facts);
                 break;
 
             case "report":
-                target = Target(rows, spans, editionYear, boundOccurrence, post, report: true);
+                target = Target(rows, said, post, isStrict: true);
                 if (target is null && spans.Count > 0)
-                    rows.Add(target = NewOccurrence(subject, spans[0], OccurrenceStatus.Held, answer.EditionLabel, place));
-                else if (target is not null)
-                {
-                    if (target.IsPredicted)
-                        Confirm(target, spans.FirstOrDefault(span => HasOverlap(target, span)), place, post.PostId);
-                    SetStatus(target, OccurrenceStatus.Held, post.PostId);
-                }
+                    rows.Add(target = NewOccurrence(subject, spans[0], said.Current));
+                else if (target is { IsPredicted: true })
+                    Confirm(target, spans.FirstOrDefault(span => HasOverlap(target, span)), said.Current.Place, post.PostId);
+                if (target is not null)
+                    about.Add(target);
                 SubjectJson.FillMissing(subject.Facts, facts);
                 break;
 
             default:
-                target = spans.Select(span => Match(rows, span, editionYear)).FirstOrDefault(match => match is not null)
+                target = spans.Select(span => Find(rows, span, said.Current, said)).FirstOrDefault(match => match is not null)
                     ?? (spans.Count == 0 ? ByYear(rows, editionYear) : null)
-                    ?? rows.FirstOrDefault(row => row.Id == boundOccurrence && !Changes.IsRemoved(row) && IsOfEdition(row, editionYear));
+                    ?? rows.FirstOrDefault(row => row.Id == said.Current.OccurrenceId && !Changes.IsRemoved(row) && IsOfEdition(row, editionYear));
                 break;
         }
 
-        return (target, updates);
+        return (target, updates, about);
     }
 
     private async Task<SubjectResolveOutcome> ListingAsync(SubjectPost post, ExtractListingAnswer answer, string role,
@@ -354,9 +312,11 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         SubjectEntityRules.Seen(subject, post);
 
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
-        await PostgresSubjectRepository.BindAsync(connection, transaction, post, ListingUseCase, subject.Id, null, effective, updates, offer,
+        var left = await PostgresSubjectRepository.BindAsync(connection, transaction, post, ListingUseCase, subject.Id, null, effective, updates, offer,
             confidence, now, ct);
         await SubjectEventLog.AppendAsync(connection, transaction, SubjectEventLog.Diff(before, subject, [], post.PostId, now), ct);
+        foreach (var subjectId in left)
+            await LeaveAsync(post, subjectId, ct);
 
         return new SubjectResolveOutcome
         {
@@ -420,83 +380,79 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         if (year is null)
             return null;
 
-        var same = rows.Where(row => !Changes.IsRemoved(row) && IsOfEdition(row, year)).Take(2).ToList();
-        return same.Count == 1 ? same[0] : null;
+        var edition = OfEdition(Changes.Live(rows), year);
+        return edition.Count == 1 ? edition[0] : null;
+    }
+
+    /// <summary>Returns the runs of a stated edition year: those it names, else those that last into it.</summary>
+    private static List<OccurrenceEntity> OfEdition(IEnumerable<OccurrenceEntity> rows, int? year)
+    {
+        var edition = rows.Where(row => IsOfEdition(row, year)).ToList();
+        var named = edition.Where(row => Year(row) == year).ToList();
+        return named.Count > 0 ? named : edition;
     }
 
     /// <summary>Whether an occurrence is the edition of a stated year; no stated year rules none out.</summary>
-    private static bool IsOfEdition(OccurrenceEntity row, int? year) => year is null || (SubjectNames.Year(row.Label) ?? row.Starts.Year) == year;
+    /// <remarks>A run that keeps its default label, its start year, is the edition of every year it touches.</remarks>
+    private static bool IsOfEdition(OccurrenceEntity row, int? year) => year is null || Year(row) == year
+        || Year(row) == row.Starts.Year && year > row.Starts.Year && year <= SubjectEntityRules.Last(row).Year;
 
-    /// <summary>Whether a span states the days of an occurrence.</summary>
-    private static bool IsStating(EventSpan span, OccurrenceEntity row) =>
-        SubjectDates.HasOverlap(row.Starts, SubjectEntityRules.Last(row), span.Starts, span.Last, 0);
+    private static int Year(OccurrenceEntity row) => SubjectNames.Year(row.Label) ?? row.Starts.Year;
 
     /// <summary>Finds the occurrence an update or report is about, by dates or name, else the nearest.</summary>
-    private OccurrenceEntity? Target(List<OccurrenceEntity> rows, List<EventSpan> spans, int? editionYear, Guid? boundOccurrence, SubjectPost post,
-        bool report)
+    /// <param name="rows">The event's occurrences.</param>
+    /// <param name="said">What the event's live posts state.</param>
+    /// <param name="post">The post.</param>
+    /// <param name="isStrict">Whether a stated date that no run has is a run of its own.</param>
+    private OccurrenceEntity? Target(List<OccurrenceEntity> rows, EventStatements said, SubjectPost post, bool isStrict)
     {
-        var matched = spans.Select(span => Match(rows, span, editionYear)).FirstOrDefault(match => match is not null)
-            ?? (spans.Count == 0 ? ByYear(rows, editionYear) : null);
+        bool isReport = said.Current.Role == "report";
+        var (spans, editionYear) = (said.Current.Spans, said.Current.EditionYear);
+        // A repeat stays with its run: a run other posts added since is no news of this one.
+        var held = said.IsRepeat ? Changes.Live(rows).FirstOrDefault(row => row.Id == said.Current.OccurrenceId) : null;
+        if (held is not null || said.IsRepeat && spans.Count == 0)
+            return held;
 
-        if (matched is not null || (report && spans.Any(span => span.Certainty == "stated")))
+        // A report of the days a run was moved off is about those days, not about the moved run.
+        var named = spans.Select(span => isReport ? Match(rows, span, editionYear) : Find(rows, span, said.Current, said)).OfType<OccurrenceEntity>().ToList();
+        var matched = named.FirstOrDefault(row => row.Id == said.Current.OccurrenceId) ?? named.FirstOrDefault()
+            ?? (spans.Count == 0 ? ByYear(rows.Where(row => !row.IsPredicted), editionYear) ?? ByYear(rows, editionYear) : null);
+
+        if (matched is not null || isStrict && spans.Any(span => span.IsStated))
             return matched;
 
         // A post that names its edition year never falls back to a run of another year.
-        var edition = rows.Where(row => !Changes.IsRemoved(row) && IsOfEdition(row, editionYear)).ToList();
-        var bound = edition.FirstOrDefault(row => row.Id == boundOccurrence);
+        var edition = Changes.Live(rows).Where(row => IsOfEdition(row, editionYear)).ToList();
+        var bound = edition.FirstOrDefault(row => row.Id == said.Current.OccurrenceId);
 
         if (bound is not null)
             return bound;
 
         var reference = spans.Count > 0 ? spans[0].Starts : post.PostedOn ?? DateOnly.FromDateTime(now.UtcDateTime);
-        var real = edition.Where(row => !row.IsPredicted
-            && Math.Abs(row.Starts.DayNumber - reference.DayNumber) <= options.UpdateWindowDays).ToList();
+        var real = OfEdition(edition.Where(row => !row.IsPredicted && IsWithinUpdateWindow(row, reference)), editionYear);
 
-        if (report)
+        if (isReport)
             return real.Where(row => row.Starts <= reference && row.Status != OccurrenceStatus.Cancelled).MaxBy(row => row.Starts);
 
         var open = real.Where(row => row.Status is not (OccurrenceStatus.Held or OccurrenceStatus.Cancelled)).ToList();
-        return open.Where(row => SubjectEntityRules.Last(row) >= reference).MinBy(row => row.Starts)
+        return (spans.Count == 0 ? open.Where(row => SubjectEntityRules.Last(row) >= reference).MinBy(row => row.Starts) : null)
             ?? open.MinBy(row => Math.Abs(row.Starts.DayNumber - reference.DayNumber));
     }
 
-    /// <summary>Returns the span an update moves its occurrence to: one apart from it, else with other dates.</summary>
-    private EventSpan? NewDates(OccurrenceEntity target, List<EventSpan> spans) =>
-        spans.FirstOrDefault(span => !SubjectDates.HasOverlap(target.Starts, SubjectEntityRules.Last(target), span.Starts, span.Last, 0))
-        ?? spans.FirstOrDefault(span => span.Starts != target.Starts || span.Ends != target.Ends || span.Precision != target.Precision);
+    private bool IsWithinUpdateWindow(OccurrenceEntity row, DateOnly date) => Math.Abs(row.Starts.DayNumber - date.DayNumber) <= options.UpdateWindowDays;
 
-    /// <summary>Turns a predicted occurrence real with the post's dates, or refines a real one's dates.</summary>
+    /// <summary>Turns a predicted occurrence real with the post's dates and place.</summary>
     private void Confirm(OccurrenceEntity row, EventSpan? span, JsonObject? place, Guid postId)
     {
-        if (row.IsPredicted)
-        {
-            SubjectEntityRules.Record(row, Changes, "predicted", SubjectEntityRules.Dates(row), span is null ? null : Dates(span), postId, now);
-            row.IsPredicted = false;
-            if (span is not null)
-                SetDates(row, span);
-            if (row.Place is null && place is not null)
-                row.Place = place;
-            return;
-        }
-        if (span is null)
-            return;
-
-        if (row.Certainty == "estimated" && span.IsStated || row.Certainty == span.Certainty && Rank(span.Precision) > Rank(row.Precision))
-            MoveDates(row, span, postId);
-        if (row.Place is null && place is not null)
-        {
-            row.Place = place;
-            Changes.Change(row);
-        }
+        SubjectEntityRules.Record(row, Changes, "predicted", SubjectEntityRules.Dates(row), span is null ? null : Dates(span), postId, now);
+        row.IsPredicted = false;
+        row.Place = place;
+        if (span is not null)
+            SetDates(row, span);
     }
 
-    private void MoveDates(OccurrenceEntity row, EventSpan span, Guid postId)
+    private void MoveDates(OccurrenceEntity row, EventSpan span, Guid? postId)
     {
-        if (row.Certainty == "stated" && !span.IsStated)
-            return;
-        if (row.Starts == span.Starts && row.Ends == span.Ends && row.Precision == span.Precision && row.Certainty == span.Certainty)
-            return;
-
         SubjectEntityRules.Record(row, Changes, "dates", SubjectEntityRules.Dates(row), Dates(span), postId, now);
         SetDates(row, span);
     }
@@ -512,16 +468,14 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         Changes.Change(row);
     }
 
-    private void SetStatus(OccurrenceEntity row, OccurrenceStatus status, Guid postId)
+    private void SetStatus(OccurrenceEntity row, OccurrenceStatus status, Guid? postId)
     {
-        if (row.Status == status)
-            return;
-
         SubjectEntityRules.Record(row, Changes, "status", SubjectJson.Wire(row.Status), SubjectJson.Wire(status), postId, now);
         row.Status = status;
     }
 
-    private void Overwrite(JsonObject facts, JsonObject incoming, string key, OccurrenceEntity? target, Guid postId)
+    private void Overwrite(JsonObject facts, JsonObject incoming, string key, List<OccurrenceEntity> rows, OccurrenceEntity? target,
+        EventStatements said, Guid postId)
     {
         if (!incoming.TryGetPropertyValue(key, out var value) || value is null or JsonArray { Count: 0 })
             return;
@@ -530,24 +484,31 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
 
         if (SubjectJson.IsSame(previous, value))
             return;
+        // Resolved again with the same text, an older update does not undo a later one.
+        if (said.IsRepeat || said is { IsBound: true, Previous: null }
+            && rows.Any(row => Earlier(row, $"facts.{key}").Any(was => SubjectJson.IsSame(was, value))))
+            return;
 
         if (target is not null)
             SubjectEntityRules.Record(target, Changes, $"facts.{key}", previous, value, postId, now);
         facts[key] = value.DeepClone();
     }
 
-    private OccurrenceEntity NewOccurrence(SubjectEntity subject, EventSpan span, OccurrenceStatus status, string? editionLabel, JsonObject? place)
+    private OccurrenceEntity NewOccurrence(SubjectEntity subject, EventSpan span, EventStatement by)
     {
         var occurrence = new OccurrenceEntity
         {
             Id = Guid.CreateVersion7(now), SubjectId = subject.Id,
-            Label = SubjectJson.Clip(Clean(editionLabel), 40) ?? span.Starts.Year.ToString(CultureInfo.InvariantCulture),
-            Starts = span.Starts, Ends = span.Ends, Precision = span.Precision, Certainty = span.Certainty, Status = status, Place = place,
+            Label = Label(by.Answer!.EditionLabel) ?? span.Starts.Year.ToString(CultureInfo.InvariantCulture),
+            Starts = span.Starts, Ends = span.Ends, Precision = span.Precision, Certainty = span.Certainty, Status = by.Status ?? Status(by.Answer.Status),
+            Place = by.Place,
         };
         Changes.Add(occurrence);
 
         return occurrence;
     }
+
+    private static string? Label(string? editionLabel) => SubjectJson.Clip(Clean(editionLabel), 40);
 
     private Decision Decide(List<Candidate> scored, HashSet<Guid> bound)
     {
@@ -593,9 +554,8 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     private static string[] Keys(ExtractEventAnswer answer) =>
         [.. new[] { SubjectNames.Key(Clean(answer.Name?.En)), SubjectNames.Key(Clean(answer.Name?.Original)) }.Where(key => key.Length > 0).Distinct()];
 
-    private static List<EventSpan> SpansOf(string json) => Spans(PostExtractionDefinitions.Parse<ExtractEventAnswer>(json)?.Occurrences);
-
-    private static List<EventSpan> Spans(IReadOnlyList<EventOccurrence>? occurrences)
+    /// <summary>Returns the dates an answer's occurrences state; one without a readable date states none.</summary>
+    internal static List<EventSpan> Spans(IReadOnlyList<EventOccurrence>? occurrences)
     {
         var spans = new List<EventSpan>();
         foreach (var occurrence in occurrences ?? [])
@@ -623,15 +583,17 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         ["precision"] = span.Precision, ["certainty"] = span.Certainty,
     };
 
+    /// <summary>Ranks a date's precision, finer higher; <see cref="DayRank"/> is a day.</summary>
     private static int Rank(string precision) => precision switch
     {
         "year" => 0,
         "month" => 1,
-        "day" => 2,
-        _ => 3,
+        "day" => DayRank,
+        _ => DayRank + 1,
     };
 
-    private static OccurrenceStatus Status(EventStatus status) => status switch
+    /// <summary>Returns the occurrence status an answer's status names.</summary>
+    internal static OccurrenceStatus Status(EventStatus status) => status switch
     {
         EventStatus.Scheduled => OccurrenceStatus.Scheduled,
         EventStatus.Cancelled => OccurrenceStatus.Cancelled,
@@ -652,7 +614,8 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         return facts;
     }
 
-    private static JsonObject? PlaceOf(EventPlace? place)
+    /// <summary>Returns an answer's place as an occurrence keeps it, or null when it names nothing.</summary>
+    internal static JsonObject? PlaceOf(EventPlace? place)
     {
         if (place is null || Clean(place.Venue) is null && Clean(place.City) is null && Clean(place.Country) is null)
             return null;

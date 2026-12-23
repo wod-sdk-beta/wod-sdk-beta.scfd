@@ -57,16 +57,18 @@ A host with `MatchModel` set asks one model question for an event post, under th
 
 - **Only when undecided.** The resolver scores the post first, in a transaction that writes nothing; a post it binds on
   its own asks no model. A post with no candidate asks none either.
-- **Spend.** At the guard's `hard` state no model is asked and the resolver decides alone, so the queue keeps moving. A
-  host without the guard (`AddScfdProcessingBudget`) asks none.
+- **Spend.** At the guard's `hard` state no model is asked and the resolver decides alone, so the queue keeps moving.
+  `AddScfdSubjects` adds the guard (`AddScfdProcessingBudget`).
 - **Source mode.** The post's strictest source mode applies (`ai-operations.md`): `off` asks none, and `manual` asks only
   for `subjects resolve --post`, where an operator names the post. A candidate's names, places and excerpt come from its
   other posts, so every one of their sources must be `auto`; if one candidate fails this, no model is asked, because a
   partial list could turn a known event into a new one.
 - **Log.** The call goes through the AI module's runner (`IAiRunner`), the only writer of the inference log, so it has a
-  row with its tokens and cost and counts toward the guard. An advisor composed without the runner asks no model and
-  logs a warning.
-- **Pace.** An advised host claims one row at a time, because a call may take most of a lease.
+  row with its tokens and cost and counts toward the guard. The host composes the advisor only while shared AI is on.
+- **Pace.** An advised host claims one row at a time, because a call may take most of a lease. A call and its retries end
+  after three quarters of `LeaseDuration`, 90 seconds by default, and the resolver decides alone: past the lease a second
+  host would pay for the same post. The runner has no limit of its own per call, only a timeout per provider attempt
+  (60 s) and `Ai:Module:RetriesPerModel` (2). An attempt cut off this way leaves no inference row.
 
 ## When it runs
 
@@ -90,17 +92,35 @@ A host with `MatchModel` set asks one model question for an event post, under th
 - **Roles**: `announcement` creates the subject or an occurrence, or confirms one (a predicted occurrence turns real);
   `update` applies the updates the answer lists in `relation.changes` — a `cancelled` or `postponed` status and new dates move the occurrence, keeping each
   prior value with the post that changed it in `history`; `report` marks the occurrence held; `mention` and `unsure` only attach.
-  An estimated date never overrides a stated one. An `update` or `report` finds its occurrence by its dates or edition
-  name, else the one the post already points at, else the nearest real one within `UpdateWindowDays` (a report: the
-  latest one already started by the post's date). A post that names an edition year only ever touches a run of that
-  year; with none known it attaches to the event alone.
-- **Corrected dates**: an `announcement` whose new text states another date moves the run it stated before, with the
-  prior dates in `history`, when no other post supports that run. A run that already passed, belongs to another edition
-  year or was cancelled, postponed or held stays, and the new date becomes its own run.
+  An estimated date never overrides a stated one that a live post still states. An `update` or `report` finds its
+  occurrence by its dates or edition name, else the one the post already points at, else the nearest real one within
+  `UpdateWindowDays` (a report: the latest one already started by the post's date). A report, or an update that moves no
+  date, whose stated date no run has makes a run of its own. A post that names an edition year only ever touches a run of
+  that year; with none known it attaches to the event alone. A run is of the year its label names, else of every year from
+  its start to its end: `2026` and `2027` both name a run from 25 December to 5 January.
+- **An update of several runs**: each stated date that no run has moves the nearest open run. A run the post also names by
+  its own date moves only to a later one ("from the 20th to the 27th"). A postponement marks the moved runs; the place and
+  status of any other update reach every run whose date it states.
+- **What a run shows** is what the event's live posts state now (a post not merged into another and not purged). Every
+  resolution checks the runs that end today or later:
+  - an `announcement` whose new text states another date moves the run it stated before, unless another live post still
+    states that run or cancelled, postponed or reported it; then the new date is its own run
+  - the post's place and status move along; a changed statement wins over what others still state, a repeated one does not
+  - a run on dates no live post states goes to the date a post states with no run of its own, else it is withdrawn
+  - a date an `announcement` states, whose run an update had moved, gets a run again once that update is gone
+  - a place or status that no live post states any more falls back to what another post states, else the place is empty
+    and the status `scheduled`
+  - a run that already passed is history: only a post that states it changes it
+  - each change keeps the prior dates, place or status in `history` with its post
+- **Repeats**: resolving a post again changes nothing and adds nothing to the feed: an answer no newer than the post's
+  relation is no news. A repeat of the date an update moved a run away from attaches to the moved run.
+- **Leaving an event**: a post that now names another event, or became a listing, takes along the runs only it stated. The
+  worker does the same once a day for posts merged or purged since. A post that corrects the city stays with its event
+  while no other post tells about it.
 - **Cadence**: from two or more stated starts — ~365 days annual, ~182 semiannual, ~91 quarterly, ~30 monthly, else
   irregular — with a confidence; one `predicted` occurrence follows the last real one, on or after today: when the next
   run's date passes without a post, the prediction moves one period on, and an event two runs overdue predicts nothing.
-  The worker re-checks predictions once a day; a real run replaces the prediction.
+  The worker re-checks predictions once a day; a real run replaces the prediction and takes the post's place.
 - **Listings**: the same post or the same `(content_source_id, external_key)` is an `update`. Otherwise item identity scores the
   ad — offer type, category path, city, district, and from the answer's `item` the rooms, `areaM2.total` within 5%,
   floor, floors, building and `yearBuilt`, then the price band — and the same author adds to it (`ListingIdentity`;
@@ -152,8 +172,9 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
   `subject.created`, `subject.updated` (`status`, `cadence`, `price`), `subject.merged` and `subject.split` (naming the
   other subject), `occurrence.added`, `occurrence.updated` (`dates`, `status`, `place`, with the state before),
   `occurrence.confirmed` (a predicted run turned real), `occurrence.predicted` (naming the prediction it replaces) and
-  `occurrence.removed` (a prediction withdrawn). Events carry the subject's name, status, cadence and the occurrence's
-  state; never post text.
+  `occurrence.removed` (a prediction, or a run no live post states, withdrawn). Events carry the subject's name, status,
+  cadence and the occurrence's state; never post text. One resolution sends at most one event per occurrence, with every
+  value that moved.
 - `SubjectEvent.RelatedSubjectId` is the subject a merge folded this one into, or the one a split keeps it apart from.
 - The feed cursor is opaque: `(transaction, row id)`; `PullEventsAsync` returns committed events below PostgreSQL's
   snapshot horizon in log order, as the subscription pull reads its log; an older cursor replays the same events, no
@@ -200,6 +221,9 @@ dotnet Scfd.Api.dll subjects report
 
 ## Not yet
 
+- A re-run keeps no earlier answer of an unchanged text. When another live post still states the old place, status or
+  overlapping dates, a corrected answer changes the run only once the post's text changes.
+- A corrected `announcement` changes the event's dates, place and status; its prices and registration only fill gaps.
 - Per-subscription routing of subject events, and a subscription choosing posts, subjects or both, wait for the selector
   (S09); the change feed is the pool's.
 - The change feed keeps every row; it has no retention policy yet.

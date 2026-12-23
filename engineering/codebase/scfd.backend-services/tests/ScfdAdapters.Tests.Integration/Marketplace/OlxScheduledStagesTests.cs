@@ -206,7 +206,8 @@ public sealed class OlxScheduledStagesTests
         Guid[] accepted = [.. eligible.Ids];
         int requested = section.Origin.Requests.Count;
 
-        eligible.Publish([]);
+        // The host keeps another source: with none at all it would not look at the queue.
+        eligible.Publish([Guid.CreateVersion7()]);
         host.Clock.Advance(OlxSection.PreviewEvery);
         var stored = await SchemaSnapshot.TakeAsync(host.ConnectionString);
 

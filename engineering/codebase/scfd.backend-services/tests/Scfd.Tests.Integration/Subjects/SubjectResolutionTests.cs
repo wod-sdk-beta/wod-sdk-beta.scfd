@@ -127,6 +127,26 @@ public sealed class SubjectResolutionTests
         report.OccurrenceId.Should().Be(first.OccurrenceId);
     }
 
+    [Fact]
+    public async Task Advice_ShouldEndWithinTheClaimsLease_WhenTheModelDoesNotAnswer()
+    {
+        var advisor = new SilentAdvisor();
+        await using var host = await StartAdvisedAsync(advisor);
+        await host.EventAsync("poetry-invite", Event("She'riyat Kechasi", null, [Run("2026-11-13")], venue: "Teplo Store"));
+        var post = await host.PostAsync("recap", "Recap of the evening.");
+        await host.ExtractAsync(post, "extract-event", Event("Poetry Evening at Teplo Store", null, [Run("2026-11-13")], role: "report",
+            status: "held", venue: "Teplo Store"), "style-fashion/womens-fashion");
+        (await host.Subjects().BackfillAsync(new SubjectBackfillRequest())).ValueOrThrow().Should().Be(1);
+
+        var working = host.Subjects().ProcessDueAsync();
+        await advisor.Asked.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        host.Clock.Advance(new SubjectOptions().LeaseDuration - TimeSpan.FromSeconds(20));
+
+        (await working.WaitAsync(TimeSpan.FromSeconds(30))).Should().Be(1);
+        (await RelationsAsync(host, post)).Should().Be("extract-event", "the resolver decides alone, and no second host may claim the row yet");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='subject-resolve'")).Should().Be(0);
+    }
+
     private const string Runs = """
         SELECT string_agg(o.starts || ':' || o.status || ':' || jsonb_array_length(o.history) || ':'
             || (SELECT count(*) FROM scfd.subject_relations r WHERE r.occurrence_id=o.id), ',' ORDER BY o.starts)
@@ -337,6 +357,20 @@ public sealed class SubjectResolutionTests
             Seen.Add(evidence);
             Offered.AddRange(await lookup(null, cancellationToken));
             return new("review", null);
+        }
+    }
+
+    /// <summary>Never answers; ends only with its token.</summary>
+    private sealed class SilentAdvisor : IEventMatchAdvisor
+    {
+        internal TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<EventMatchDecision?> AdviseAsync(EventMatchEvidence evidence,
+            Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken)
+        {
+            Asked.SetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return null;
         }
     }
 

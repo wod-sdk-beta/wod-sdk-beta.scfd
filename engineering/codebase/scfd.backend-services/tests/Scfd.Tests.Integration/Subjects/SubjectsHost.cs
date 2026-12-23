@@ -53,13 +53,13 @@ internal static class SubjectsHost
         string hash = PostTagsContent.SqlHash("p.base");
         await host.ExecuteAsync($"""
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,subject_type,domains,timeframe_type,status,created_at)
-            SELECT p.id,{hash},p.revision,@type,CAST(@domains AS jsonb),'upcoming','done',now() FROM scfd.posts p WHERE p.id=@post
+            SELECT p.id,{hash},p.revision,@type,CAST(@domains AS jsonb),'upcoming','done',@now FROM scfd.posts p WHERE p.id=@post
             ON CONFLICT DO NOTHING;
             INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,role,answer,status,created_at,updated_at)
-            SELECT p.id,{hash},@useCase,p.revision,@role,CAST(@answer AS jsonb),'done',now(),now() FROM scfd.posts p WHERE p.id=@post
+            SELECT p.id,{hash},@useCase,p.revision,@role,CAST(@answer AS jsonb),'done',@now,@now FROM scfd.posts p WHERE p.id=@post
             """, ("type", useCase == "extract-event" ? "event" : "listing"),
             ("domains", JsonSerializer.Serialize(new[] { new { node = domain, primary = true } })), ("post", postId), ("useCase", useCase),
-            ("role", role), ("answer", answer));
+            ("role", role), ("answer", answer), ("now", host.Clock.GetUtcNow()));
     }
 
     /// <summary>Saves an event post with its answer and resolves it.</summary>

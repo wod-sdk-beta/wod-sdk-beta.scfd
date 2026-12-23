@@ -24,7 +24,7 @@ internal sealed record SubjectPost(
 internal sealed record SubjectAnswer(string UseCase, string Role, string Json, DateTimeOffset UpdatedAt);
 
 /// <summary>Represents a post's existing binding for one use case.</summary>
-internal sealed record SubjectBinding(Guid SubjectId, Guid? OccurrenceId, byte[] ContentHash);
+internal sealed record SubjectBinding(Guid SubjectId, Guid? OccurrenceId, byte[] ContentHash, DateTimeOffset UpdatedAt);
 
 /// <summary>Represents one run an answer states: its first and last day, precision and certainty.</summary>
 internal sealed record EventSpan(DateOnly Starts, DateOnly? Ends, string Precision, string Certainty)

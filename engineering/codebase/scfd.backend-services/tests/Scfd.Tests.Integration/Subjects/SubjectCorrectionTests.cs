@@ -1,0 +1,485 @@
+using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using Scfd.Tests.Integration.Tagging;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using static Scfd.Tests.Integration.Subjects.SubjectsHost;
+
+namespace Scfd.Tests.Integration.Subjects;
+
+/// <summary>What an event shows after its posts were corrected: the runs, places and statuses they state now.</summary>
+public sealed class SubjectCorrectionTests
+{
+    private const string Fair = "Navoi Book Fair";
+
+    [Theory]
+    [InlineData("Old Hall", "New Hall", "scheduled", "2026-12-27 scheduled New Hall [dates,place]", "dates+place")]
+    [InlineData(null, "New Hall", "scheduled", "2026-12-27 scheduled New Hall [dates,place]", "dates+place")]
+    [InlineData("Old Hall", null, "scheduled", "2026-12-27 scheduled - [dates,place]", "dates+place")]
+    [InlineData("Old Hall", "Old Hall", "postponed", "2026-12-27 postponed Old Hall [dates,status]", "dates+status")]
+    public async Task CorrectedPost_ShouldTakeItsPlaceAndStatusAlong_WhenItMovesItsRun(string? oldVenue, string? newVenue, string status, string runs,
+        string updates)
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: oldVenue));
+
+        await CorrectAsync(host, post, "fair", Event(Fair, null, [Run("2026-12-27")], venue: newVenue, status: status));
+
+        (await RunsAsync(host)).Should().Be(runs);
+        (await FeedAsync(host)).Should().Be($"created, added 2026-12-20, updated 2026-12-27 {updates}");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData("2026-12-20", "2026-12-22", "New Hall", "scheduled", "2026-12-20/2026-12-22 scheduled New Hall [place]")]
+    [InlineData("2026-12-20", "2026-12-22", "Old Hall", "cancelled", "2026-12-20/2026-12-22 cancelled Old Hall [status]")]
+    [InlineData("2026-12-20", "2026-12-24", "Old Hall", "scheduled", "2026-12-20/2026-12-24 scheduled Old Hall [dates]")]
+    [InlineData("2026-12-21", "2026-12-22", "Old Hall", "scheduled", "2026-12-21/2026-12-22 scheduled Old Hall [dates]")]
+    public async Task CorrectedPost_ShouldChangeItsRun_WhenTheNewDatesStillOverlapTheOldOnes(string starts, string ends, string venue, string status,
+        string runs)
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20", "2026-12-22")], venue: "Old Hall"));
+        await host.EventAsync("copy", Event(Fair, null, [Run("2026-12-20", "2026-12-22")], venue: "Old Hall"));
+
+        await CorrectAsync(host, post, "fair", Event(Fair, null, [Run(starts, ends)], venue: venue, status: status));
+
+        (await RunsAsync(host)).Should().Be(runs, "the newest correction wins over a copy of the old text");
+        (await FeedAsync(host)).Should().EndWith(", updated " + runs[..10] + " " + runs.Split('[', ']')[1]);
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Correction_ShouldLeaveNoRunNobodyStates_WhenAnotherPostAlreadyStatesTheNewDate()
+    {
+        await using var host = await StartAsync();
+        var (first, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
+        var (second, _) = await host.EventAsync("copy", Event(Fair, null, [Run("2026-12-20")]));
+
+        await CorrectAsync(host, first, "fair", Event(Fair, null, [Run("2026-12-27")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled - [], 2026-12-27 scheduled - []", "the copy still states the 20th");
+
+        await CorrectAsync(host, second, "copy", Event(Fair, null, [Run("2026-12-27")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-27 scheduled - []");
+        (await FeedAsync(host)).Should().Be("created, added 2026-12-20, added 2026-12-27, removed 2026-12-20");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Rerun_ShouldMoveASecondRun_WhenTheSameTextGetsACorrectedAnswer()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20"), Run("2027-01-10")]));
+
+        await RerunAsync(host, post, Event(Fair, null, [Run("2026-12-20"), Run("2027-01-17")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled - [], 2027-01-17 scheduled - [dates]");
+
+        await RerunAsync(host, post, Event(Fair, null, [Run("2026-12-20")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled - []");
+        (await FeedAsync(host)).Should().Be("created, added 2026-12-20, added 2027-01-10, updated 2027-01-17 dates, removed 2027-01-17");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Rerun_ShouldDropThePlace_WhenNoPostStatesItAnyMore()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+
+        await RerunAsync(host, post, Event(Fair, null, [Run("2026-12-27")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-27 scheduled - [dates,place]");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Replay_ShouldRecordNothing_WhenAPlaceUpdateNamesNoVenue()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+
+        await host.EventAsync("moved", Event(Fair, null, role: "update", changes: ["place"]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled Old Hall [facts.place]");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Replay_ShouldNotTakeANewerRunsPlace_WhenAPlaceUpdateNamesNoDate()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        await host.EventAsync("place", Event(Fair, null, role: "update", changes: ["place"], venue: "New Hall"));
+        await host.EventAsync("later", Event(Fair, null, [Run("2027-01-10")], venue: "Third Hall"));
+
+        await CorrectAsync(host, post, "fair", Event(Fair, null, role: "mention"));
+
+        (await RunsAsync(host)).Should().Be("2027-01-10 scheduled Third Hall []");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Correction_ShouldReturnToTheFirstDate_WhenThePostTakesItsCorrectionBack()
+    {
+        await using var host = await StartAsync();
+        string first = Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall");
+        var (post, created) = await host.EventAsync("fair", first);
+
+        await CorrectAsync(host, post, "fair", Event(Fair, null, [Run("2026-12-27")], venue: "New Hall"));
+        var back = await CorrectAsync(host, post, "fair", first);
+
+        back.OccurrenceId.Should().Be(created.OccurrenceId!.Value);
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled Old Hall [dates,place,dates,place]");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Correction_ShouldWithdrawTheRun_WhenThePostNoLongerStatesItsDate()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2025-12-20"), Run("2026-12-20")]));
+        await host.EventAsync("talk", Event(Fair, null, role: "mention"));
+
+        // A time of day alone names no day.
+        await CorrectAsync(host, post, "fair", Event(Fair, null, [Run("18:00", precision: "minute")]));
+
+        (await RunsAsync(host)).Should().Be("2025-12-20 scheduled - []", "last year's run took place");
+        (await FeedAsync(host)).Should().EndWith(", removed 2026-12-20");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Correction_ShouldMoveTheRun_WhenOthersNameOnlyItsMonthOrNoDate()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
+        await host.EventAsync("month", Event(Fair, null, [Run("2026-12", precision: "month")]));
+        await host.EventAsync("price", Event(Fair, null, role: "update", changes: ["price"]));
+
+        await CorrectAsync(host, post, "fair", Event(Fair, null, [Run("2026-12-27")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-27 scheduled - [dates]");
+        await ReplayAsync(host);
+
+        await CorrectAsync(host, post, "fair", Event(Fair, null));
+
+        (await RunsAsync(host)).Should().Be("2026-12-01 scheduled - [dates,dates]", "only the month is still stated");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Update_ShouldOutlastARepeatOfTheOldDate_AndGiveWayWhenItIsTakenBack()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        var (mover, _) = await host.EventAsync("moved", Event(Fair, null, [Run("2026-12-27")], role: "update", changes: ["dates", "place", "status"],
+            relationStatus: "postponed", venue: "New Hall"));
+
+        (await RunsAsync(host)).Should().Be("2026-12-27 postponed New Hall [dates,facts.place,status,place]");
+        await ReplayAsync(host);
+
+        await CorrectAsync(host, post, "fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        await host.EventAsync("late", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+
+        (await RunsAsync(host)).Should().Be("2026-12-27 postponed New Hall [dates,facts.place,status,place]", "both posts repeat what the update overtook");
+
+        await CorrectAsync(host, mover, "moved", Event(Fair, null, role: "update", changes: ["price"]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled Old Hall [dates,facts.place,status,place,dates,status,place]");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Update_ShouldNotUndoALaterOne_WhenItIsResolvedAgain()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
+        await host.EventAsync("first", Event(Fair, null, [Run("2026-12-27")], role: "update", changes: ["dates"]));
+        await host.EventAsync("second", Event(Fair, null, [Run("2027-01-05")], role: "update", changes: ["dates"]));
+
+        (await RunsAsync(host)).Should().Be("2027-01-05 scheduled - [dates,dates]");
+        await ReplayAsync(host);
+
+        await host.EventAsync("back", Event(Fair, null, [Run("2026-12-20")], role: "update", changes: ["dates"]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled - [dates,dates,dates]", "a new update may return to an earlier date");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData("2026-12-27", null, "2026-12-27 postponed - [dates,status], 2027-01-10 scheduled - []")]
+    [InlineData("2026-12-27", "2027-01-10", "2026-12-27 postponed - [dates,status], 2027-01-10 scheduled - []")]
+    [InlineData("2026-12-20", "2026-12-27", "2026-12-27 postponed - [dates,status], 2027-01-10 scheduled - []")]
+    [InlineData("2026-12-20", "2027-01-17", "2026-12-20 scheduled - [], 2027-01-17 postponed - [dates,status]")]
+    [InlineData("2027-01-03", "2027-01-10", "2027-01-03 postponed - [dates,status], 2027-01-10 scheduled - []")]
+    public async Task Update_ShouldMoveOneOfTwoRuns(string first, string? second, string runs)
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20"), Run("2027-01-10")]));
+
+        await host.EventAsync("moved", Event(Fair, null, second is null ? [Run(first)] : [Run(first), Run(second)], role: "update",
+            changes: ["dates", "status"], relationStatus: "postponed", status: "postponed"));
+
+        (await RunsAsync(host)).Should().Be(runs);
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Update_ShouldPlaceEveryRunItNames_WhenItMovesOneOfThem()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20"), Run("2027-01-10")], venue: "Old Hall"));
+
+        await host.EventAsync("moved", Event(Fair, null, [Run("2026-12-20"), Run("2027-01-17")], role: "update", changes: ["dates", "place"],
+            venue: "New Hall"));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled New Hall [place], 2027-01-17 scheduled New Hall [dates,facts.place,place]");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Replay_ShouldStayWithItsRun_WhenItsOldDateGetsARunOfItsOwn()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
+        await host.EventAsync("late", Event(Fair, null, [Run("2026-12-27")], role: "update", changes: ["dates", "status"], relationStatus: "postponed"));
+        var (post, _) = await host.EventAsync("later", Event(Fair, null, [Run("2027-01-03")], role: "update", changes: ["dates"]));
+
+        await CorrectAsync(host, post, "later", Event(Fair, null, [Run("2026-12-27"), Run("2027-01-03")], role: "update", changes: ["dates"]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-27 postponed - [status], 2027-01-03 postponed - [dates,status,dates]");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Correction_ShouldBringARunBack_WhenTheUpdateThatMovedItIsTakenBack()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
+        var (mover, _) = await host.EventAsync("moved", Event(Fair, null, [Run("2026-12-27")], role: "update", changes: ["dates"]));
+        await host.EventAsync("both", Event(Fair, null, [Run("2026-12-20"), Run("2026-12-27")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-27 scheduled - [dates]");
+
+        await CorrectAsync(host, mover, "moved", Event(Fair, null, role: "mention"));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled - [], 2026-12-27 scheduled - [dates]");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Correction_ShouldLeaveTheOldPlaceBehind_WhenTheMovedRunBecomesItsOwn()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2027-01-02")], venue: "Old Hall"));
+        var (mover, _) = await host.EventAsync("moved", Event(Fair, null, [Run("2026-12-19")], role: "update", changes: ["dates"]));
+
+        await CorrectAsync(host, mover, "moved", Event(Fair, null, [Run("2026-12-19")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-19 scheduled - [dates,place], 2027-01-02 scheduled Old Hall []");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Cancellation_ShouldReachOnlyTheRunItNames_AndLeaveItWhenCorrected()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20"), Run("2027-01-10")]));
+        var (canceller, _) = await host.EventAsync("off", Cancelled([Run("2027-01-10")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled - [], 2027-01-10 cancelled - [status]");
+        await ReplayAsync(host);
+
+        await CorrectAsync(host, canceller, "off", Cancelled([Run("2026-12-20")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 cancelled - [status], 2027-01-10 scheduled - [status,status]");
+
+        await CorrectAsync(host, canceller, "off", Event(Fair, null, role: "mention"));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled - [status,status], 2027-01-10 scheduled - [status,status]");
+
+        await host.EventAsync("spring", Cancelled([Run("2027-03-05")]));
+
+        (await RunsAsync(host)).Should().EndWith(", 2027-03-05 cancelled - []", "a stated date no run has is a run of its own");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Cancellation_ShouldReachARun_WhenItComesToTheCancelledDateLater()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
+        await host.EventAsync("off", Event(Fair, null, [Run("2026-12-06"), Run("2026-12-27")], role: "update", changes: ["status"],
+            relationStatus: "cancelled", status: "cancelled", venue: "Old Hall"));
+
+        await CorrectAsync(host, post, "fair", Event(Fair, null, [Run("2026-12-27")], role: "update", changes: ["dates"]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-06 cancelled Old Hall [], 2026-12-27 cancelled Old Hall [dates,status,place]");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Cancellation_ShouldReachEveryRunItNames_WhenThePostAnnouncedOtherDates()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20"), Run("2027-01-10")]));
+
+        await CorrectAsync(host, post, "fair", Cancelled([Run("2026-12-27"), Run("2027-01-10")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-27 cancelled - [dates,status], 2027-01-10 cancelled - [status]");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData(null, "2027")]
+    [InlineData(null, "2026")]
+    [InlineData("2027", "2027")]
+    public async Task Cancellation_ShouldReachARunOverNewYear_WhenItNamesAYearTheRunTouches(string? label, string cancelledLabel)
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("last", Event(Fair, null, [Run("2025-12-25", "2026-01-05")]));
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-25", "2027-01-05")], editionLabel: label));
+
+        await host.EventAsync("off", Event(Fair, null, role: "update", changes: ["status"], relationStatus: "cancelled", editionLabel: cancelledLabel));
+
+        (await RunsAsync(host)).Should().Be("2025-12-25/2026-01-05 scheduled - [], 2026-12-25/2027-01-05 cancelled - [status]");
+    }
+
+    [Fact]
+    public async Task Correction_ShouldKeepARunAnotherPostCancelled_AndAddTheNewDate()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
+        await host.EventAsync("off", Event(Fair, null, role: "update", changes: ["status"], relationStatus: "cancelled"));
+
+        await CorrectAsync(host, post, "fair", Event(Fair, null, [Run("2026-12-27")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 cancelled - [status], 2026-12-27 scheduled - []");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Correction_ShouldWork_AfterItsEventWasMergedOrKeptApart()
+    {
+        await using var host = await StartAsync(options => options.CandidateFloor = 0.6);
+        var (_, tashkent) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
+        var (other, twin) = await host.EventAsync("festival", Event("Alisher Reading Days", null, [Run("2026-12-20")]));
+        var (_, samarkand) = await host.EventAsync("samarkand", Event(Fair, null, [Run("2027-02-10")], city: "Samarkand"));
+        (await host.Subjects().MergeAsync(twin.SubjectId!.Value, tashkent.SubjectId!.Value)).ValueOrThrow();
+        (await host.Subjects().SplitAsync(samarkand.SubjectId!.Value, tashkent.SubjectId.Value)).ValueOrThrow();
+
+        await CorrectAsync(host, other, "festival", Event("Alisher Reading Days", null, [Run("2026-12-27")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled - [merged], 2026-12-27 scheduled - [], 2027-02-10 scheduled - []");
+
+        await CorrectAsync(host, other, "festival", Event("Alisher Reading Days", null, [Run("2026-12-20")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled - [merged], 2027-02-10 scheduled - []");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task PostThatLeavesItsEvent_ShouldTakeTheRunsOnlyItStatedAlong()
+    {
+        await using var host = await StartAsync();
+        var (renamed, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20"), Run("2027-01-10")]));
+        await host.EventAsync("copy", Event(Fair, null, [Run("2027-01-10")]));
+
+        await CorrectAsync(host, renamed, "fair", Event("Samarkand Silk Expo", null, [Run("2026-12-20")]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled - [], 2027-01-10 scheduled - []");
+        (await host.ScalarAsync<string>("""
+            SELECT string_agg(e.name || ' ' || o.starts, ', ' ORDER BY o.starts) FROM scfd.subject_occurrences o JOIN scfd.subjects e ON e.id=o.subject_id
+            """)).Should().Be("Samarkand Silk Expo 2026-12-20, Navoi Book Fair 2027-01-10");
+
+        await host.PostAsync("fair", "Now a flat for rent.");
+        await host.ExtractAsync(renamed, "extract-listing", Listing(500m), "real-estate/apartments");
+        (await host.Subjects().ResolveAsync(renamed)).ValueOrThrow();
+
+        (await RunsAsync(host)).Should().Be("2027-01-10 scheduled - []", "a post that became a listing states no run");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Correction_ShouldKeepItsEvent_WhenOnlyThisPostNamedTheWrongCity()
+    {
+        await using var host = await StartAsync();
+        var (post, created) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], city: "Tashkent"));
+
+        var corrected = await CorrectAsync(host, post, "fair", Event(Fair, null, [Run("2026-12-20")], city: "Samarkand"));
+
+        corrected.SubjectId.Should().Be(created.SubjectId!.Value);
+        (await host.ScalarAsync<string>("""
+            SELECT (e.facts->'place'->>'city') || ' ' || (o.place->>'city') FROM scfd.subject_occurrences o JOIN scfd.subjects e ON e.id=o.subject_id
+            """)).Should().Be("Samarkand Samarkand");
+        (await FeedAsync(host)).Should().Be("created, added 2026-12-20, updated 2026-12-20 place");
+    }
+
+    [Fact]
+    public async Task DailyPass_ShouldWithdrawTheRunOfAPurgedPost()
+    {
+        await using var host = await StartAsync();
+        var (purged, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2025-12-20"), Run("2026-12-20"), Run("2027-01-10")]));
+        await host.EventAsync("copy", Event(Fair, null, [Run("2027-01-10")]));
+
+        (await RollAsync(host)).Should().Be(0);
+
+        await host.ExecuteAsync("UPDATE scfd.posts SET purged_at=now() WHERE id=@post", ("post", purged));
+
+        (await RollAsync(host)).Should().Be(1);
+        (await RunsAsync(host)).Should().Be("2025-12-20 scheduled - [], 2027-01-10 scheduled - []");
+        (await RollAsync(host)).Should().Be(0);
+    }
+
+    private static string Cancelled(object[] runs) =>
+        Event(Fair, null, runs, role: "update", changes: ["status"], relationStatus: "cancelled", status: "cancelled");
+
+    private static Task<SubjectResolveOutcome> CorrectAsync(TagsHost host, Guid post, string key, string answer) =>
+        host.ReviseAsync(post, key, "extract-event", answer);
+
+    /// <summary>Replaces the answer of a post's unchanged text, as a re-run does, and resolves the post.</summary>
+    private static async Task RerunAsync(TagsHost host, Guid post, string answer)
+    {
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await host.ExecuteAsync("UPDATE scfd.post_extractions SET answer=CAST(@answer AS jsonb),updated_at=@now WHERE post_id=@post",
+            ("answer", answer), ("now", host.Clock.GetUtcNow()), ("post", post));
+        (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
+    }
+
+    /// <summary>Resolves every bound post again, and expects the same runs and no new change in the feed.</summary>
+    private static async Task ReplayAsync(TagsHost host)
+    {
+        string runs = await RunsAsync(host);
+        long feed = await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_events");
+        foreach (var post in await host.ScalarAsync<Guid[]>("SELECT array_agg(post_id ORDER BY created_at) FROM scfd.subject_relations"))
+            (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
+
+        (await RunsAsync(host)).Should().Be(runs, "a replay states nothing new");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_events")).Should().Be(feed);
+    }
+
+    /// <summary>Reads every real run as its dates, status, venue and the fields of its history.</summary>
+    private static Task<string> RunsAsync(TagsHost host) => host.ScalarAsync<string>("""
+        SELECT COALESCE(string_agg(concat(o.starts,'/' || o.ends,' ',o.status,' ',COALESCE(o.place->>'venue','-'),' [',
+            (SELECT string_agg(h->>'field',',' ORDER BY n) FROM jsonb_array_elements(o.history) WITH ORDINALITY AS t(h,n)),']'),', ' ORDER BY o.starts),'')
+        FROM scfd.subject_occurrences o WHERE NOT o.is_predicted
+        """);
+
+    /// <summary>Reads the change feed's events about real runs, after the one that created the event.</summary>
+    private static Task<string> FeedAsync(TagsHost host) => host.ScalarAsync<string>("""
+        SELECT string_agg(concat_ws(' ',split_part(type,'.',2),payload->'occurrence'->>'starts',
+            (SELECT string_agg(u,'+' ORDER BY n) FROM jsonb_array_elements_text(payload->'updates') WITH ORDINALITY AS t(u,n))),', ' ORDER BY id)
+        FROM scfd.subject_events WHERE type NOT IN ('subject.updated','occurrence.predicted') AND NOT COALESCE(CAST(payload->'occurrence'->>'isPredicted' AS boolean),false)
+        """);
+
+    private static Task<int> RollAsync(TagsHost host) => SubjectBroker.RollPredictionsAsync(
+        host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
+        host.Scoped.GetRequiredService<IOptionsMonitor<SubjectOptions>>().CurrentValue, host.Clock.GetUtcNow(), CancellationToken.None);
+}

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
@@ -26,6 +27,7 @@ public static class ScfdSubjectsServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddScfdProcessingBudget();
         services.TryAddSingleton<SubjectGate>();
         services.TryAddScoped<ISubjectBroker, SubjectBroker>();
         services.AddScfdSubjectReads();

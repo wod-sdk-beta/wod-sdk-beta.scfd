@@ -22,8 +22,8 @@ internal sealed class SubjectBroker(
     IOptionsMonitor<SubjectOptions> options,
     TimeProvider time,
     ILogger<SubjectBroker> logger,
-    IEventMatchAdvisor? advisor = null,
-    IProcessingBudget? budget = null) : ISubjectBroker
+    IProcessingBudget budget,
+    IEventMatchAdvisor? advisor = null) : ISubjectBroker
 {
     private const int MaxBackfill = 100_000;
     private const int MaxMergeHops = 10;
@@ -32,8 +32,7 @@ internal sealed class SubjectBroker(
     public async Task<Result<SubjectResolveModel>> ResolveAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default)
     {
         var advice = dryRun || advisor is null ? null
-            : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, options.CurrentValue, time.GetUtcNow(), logger, postId, null,
-                cancellationToken);
+            : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, options.CurrentValue, time, logger, postId, null, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var outcome = await ResolveAsync(connection, transaction, postId, null, cancellationToken, advice);
@@ -244,8 +243,8 @@ internal sealed class SubjectBroker(
             try
             {
                 var advice = advisor is null ? null
-                    : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, settings, time.GetUtcNow(), logger, claim.PostId,
-                        claim.ContentHash, cancellationToken);
+                    : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, settings, time, logger, claim.PostId, claim.ContentHash,
+                        cancellationToken);
                 await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
                 await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
                 var result = await ResolveAsync(connection, transaction, claim.PostId, claim.ContentHash, cancellationToken, advice);
@@ -268,16 +267,16 @@ internal sealed class SubjectBroker(
         return claims.Count;
     }
 
-    /// <summary>Re-checks stored predictions the clock has passed, moving or withdrawing them; run daily.</summary>
+    /// <summary>Re-checks events whose prediction has passed or whose post was merged or purged; run daily.</summary>
     /// <param name="dataSource">The module's data source.</param>
     /// <param name="options">The subject options; their cadence settings apply.</param>
     /// <param name="now">The pass's time; its UTC date is today.</param>
     /// <param name="ct">The token that cancels the pass.</param>
-    /// <returns>The number of events whose prediction moved or was withdrawn.</returns>
+    /// <returns>The number of events whose runs changed.</returns>
     internal static async Task<int> RollPredictionsAsync(NpgsqlDataSource dataSource, SubjectOptions options, DateTimeOffset now, CancellationToken ct)
     {
         var today = DateOnly.FromDateTime(now.UtcDateTime);
-        var stale = await PostgresSubjectRepository.ReadStalePredictionsAsync(dataSource, today, ct);
+        var stale = await PostgresSubjectRepository.ReadStaleEventsAsync(dataSource, today, ct);
 
         int changed = 0;
         foreach (var subjectId in stale)
@@ -293,16 +292,14 @@ internal sealed class SubjectBroker(
 
             var rows = await PostgresSubjectRepository.ReadOccurrencesAsync(connection, transaction, subjectId, ct);
             var before = SubjectEventLog.Take(subject, rows);
-            var (cadence, confidence) = (subject.Cadence, subject.CadenceConfidence);
             var resolver = new SubjectResolver(connection, transaction, options, now);
-            resolver.Recompute(subject, rows);
+            await resolver.SettleAsync(subject, rows, null, ct);
             var events = SubjectEventLog.Diff(before, subject, rows, null, now, resolver.Changes);
             if (events.Count == 0)
                 continue;
 
             await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, resolver.Changes, now, ct);
-            if (subject.Cadence != cadence || subject.CadenceConfidence != confidence)
-                await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
+            await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
             await SubjectEventLog.AppendAsync(connection, transaction, events, ct);
             await transaction.CommitAsync(ct);
             changed++;
