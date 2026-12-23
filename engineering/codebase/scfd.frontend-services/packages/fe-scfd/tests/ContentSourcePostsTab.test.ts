@@ -105,12 +105,12 @@ describe('posts rows', () => {
     expect(posted.text()).toBe('3 days ago');
     expect(posted.attributes()).toMatchObject({ tabindex: '0', 'aria-label': 'Posted 3 days ago' });
     expect(posted.get('time').attributes('datetime')).toBe(postedAt);
-    expect(posted.get('svg').classes()).toContain('lucide-file-plus-icon');
+    expect(posted.get('svg').classes()).toContain('lucide-megaphone-icon');
     expect(tooltipOf(wrapper, posted.element)).toBe(dateTimeOf(postedAt));
     const collected = dates.get('[data-post-date="collected"]');
     expect(collected.text()).toBe('5 hours ago');
     expect(collected.attributes('aria-label')).toBe('Collected 5 hours ago');
-    expect(collected.get('svg').classes()).toContain('lucide-folder-down-icon');
+    expect(collected.get('svg').classes()).toContain('lucide-zoom-in-icon');
     expect(tooltipOf(wrapper, collected.element)).toBe(dateTimeOf(firstSeenAt));
     expect(wrapper.findAll('[role="columnheader"]').map((header) => header.text())).toEqual([
       'Post',

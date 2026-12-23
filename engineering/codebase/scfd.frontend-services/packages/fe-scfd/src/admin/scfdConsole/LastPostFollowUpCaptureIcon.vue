@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Activity, Clock, FolderDown, Pause } from 'lucide-vue-next';
+import { Activity, Clock, Pause, SearchCheck } from 'lucide-vue-next';
 import { Icon, type IconAdapter } from '@wod-sdk-beta/fe/foundation/icons';
 import type { RunStatus } from '../../contracts';
 
@@ -13,7 +13,7 @@ const Icons: Partial<Record<RunStatus, IconAdapter>> = {
   running: Activity,
   paused: Pause,
 };
-const icon = computed(() => (props.status ? Icons[props.status] : undefined) ?? FolderDown);
+const icon = computed(() => (props.status ? Icons[props.status] : undefined) ?? SearchCheck);
 </script>
 
 <template>

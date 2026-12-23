@@ -70,6 +70,8 @@ Defer to `wod-ws/conventions/development/frontend/`.
   floor values for review and keep the captured values in the detailed record.
 - Use distinct icon and time pills for the external publication and first collection, and keep the two dates
   independent. No server response carries a move-in day, so no card shows one.
+  The megaphone is what the platform did: `Megaphone` posted, `MegaphoneOff` removed. The magnifier is what SCFD did:
+  `ZoomIn` collected (first found), `SearchCheck` last checked (a source's last collection). `Eye` never marks a time.
 - The columns follow the content width: 1 on phones, 2 on tablets, 2-3 at 1024, 3-4 at 1280, 4-5 at 1440, 5 at 1920.
 
 ## Trail and publisher names

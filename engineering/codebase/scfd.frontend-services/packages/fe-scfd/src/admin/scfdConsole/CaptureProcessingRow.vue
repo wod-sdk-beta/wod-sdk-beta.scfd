@@ -114,7 +114,7 @@ const markLines = computed(() =>
         is-focusable
         v-bind="markAttrsOf(label)"
       >
-        <PillIcon :name="Glyph.Posted" :size="18" />
+        <PillIcon :name="Glyph.Other" :size="18" />
       </InertPill>
     </span>
     <div class="grid min-w-0 flex-1 gap-1.5">

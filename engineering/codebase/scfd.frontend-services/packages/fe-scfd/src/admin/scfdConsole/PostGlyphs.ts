@@ -6,10 +6,7 @@ import {
   Clock,
   Drama,
   FileText,
-  FilePlus,
-  FileX,
   Folder,
-  FolderDown,
   Globe,
   History,
   House,
@@ -17,6 +14,8 @@ import {
   Instagram,
   Languages,
   List,
+  Megaphone,
+  MegaphoneOff,
   MessageSquare,
   Music,
   Network,
@@ -25,6 +24,7 @@ import {
   Shirt,
   Tag,
   TriangleAlert,
+  ZoomIn,
 } from 'lucide-vue-next';
 import type { ReadMethod } from './ContentSourceWords';
 
@@ -52,11 +52,11 @@ export const Glyph = {
   Language: 'language',
   /** Refers to a clock face with a return arrow, for history. */
   History: 'history',
-  /** Refers to a folder with an arrow, for a collected post. */
+  /** Refers to a magnifier with a plus, for a post SCFD collected. */
   Collected: 'collected',
-  /** Refers to a sheet with a plus, for a posted post. */
+  /** Refers to a megaphone, for a post the platform published. */
   Posted: 'posted',
-  /** Refers to a sheet with a cross, for a deleted post. */
+  /** Refers to a struck megaphone, for a post the platform removed. */
   Deleted: 'deleted',
   /** Refers to a clock. */
   Clock: 'clock',
@@ -99,9 +99,9 @@ export const Glyphs = {
   [Glyph.Section]: Folder,
   [Glyph.Language]: Languages,
   [Glyph.History]: History,
-  [Glyph.Collected]: FolderDown,
-  [Glyph.Posted]: FilePlus,
-  [Glyph.Deleted]: FileX,
+  [Glyph.Collected]: ZoomIn,
+  [Glyph.Posted]: Megaphone,
+  [Glyph.Deleted]: MegaphoneOff,
   [Glyph.Clock]: Clock,
   [Glyph.All]: List,
   [Glyph.Active]: CircleCheck,

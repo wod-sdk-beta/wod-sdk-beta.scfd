@@ -488,11 +488,11 @@ describe('post list review refinements', () => {
     expect(posted!.text()).toBe('16 h');
     expect(posted!.attributes('aria-label')).toBe('Posted 16 hours ago');
     expect(posted!.get('time').attributes('datetime')).toBe(postedAt);
-    expect(posted!.get('svg').classes()).toContain('lucide-file-plus-icon');
+    expect(posted!.get('svg').classes()).toContain('lucide-megaphone-icon');
     expect(collected!.text()).toBe('8 h');
     expect(collected!.attributes('aria-label')).toBe('Collected 8 hours ago');
     expect(collected!.get('time').attributes('datetime')).toBe(firstSeenAt);
-    expect(collected!.get('svg').classes()).toContain('lucide-folder-down-icon');
+    expect(collected!.get('svg').classes()).toContain('lucide-zoom-in-icon');
     expect(wrapper.get('[role="img"][aria-label="Removed from the source"]').attributes('tabindex')).toBe('0');
     expect(wrapper.find('[title]').exists()).toBe(false);
   });

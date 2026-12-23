@@ -8,7 +8,7 @@ describe('pill icon', () => {
   it('draws the glyph’s lucide icon through the SDK Icon, decorative, at the pill size', () => {
     const icon = mount(PillIcon, { props: { name: 'posted' } });
     const svg = icon.get('svg');
-    expect(svg.classes()).toEqual(expect.arrayContaining(['lucide-file-plus-icon', 'shrink-0']));
+    expect(svg.classes()).toEqual(expect.arrayContaining(['lucide-megaphone-icon', 'shrink-0']));
     expect(svg.attributes()).toMatchObject({ 'aria-hidden': 'true', width: '13', height: '13', 'data-icon': '' });
     expect(svg.attributes('role')).toBeUndefined();
   });

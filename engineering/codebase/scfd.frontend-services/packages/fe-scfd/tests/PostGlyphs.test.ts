@@ -1,4 +1,4 @@
-import { ArrowUpRight, FilePlus, FileX, FolderDown, Network } from 'lucide-vue-next';
+import { ArrowUpRight, Megaphone, MegaphoneOff, Network, ZoomIn } from 'lucide-vue-next';
 import { describe, expect, it } from 'vitest';
 import { Glyphs, kindGlyphOf, sectionGlyphOf } from '../src/admin/scfdConsole/PostGlyphs';
 import { contentSourceSections } from '../src/admin/scfdConsole/ContentSourceSections';
@@ -24,9 +24,9 @@ describe('post pill glyphs', () => {
 
   it('maps every glyph name to a lucide component, never a pasted path', () => {
     for (const glyph of Object.values(Glyphs)) expect(typeof glyph).toBe('function');
-    expect(Glyphs.posted).toBe(FilePlus);
-    expect(Glyphs.collected).toBe(FolderDown);
-    expect(Glyphs.deleted).toBe(FileX);
+    expect(Glyphs.posted).toBe(Megaphone);
+    expect(Glyphs.collected).toBe(ZoomIn);
+    expect(Glyphs.deleted).toBe(MegaphoneOff);
     expect(Glyphs.external).toBe(ArrowUpRight);
     expect(Glyphs.publisher).toBe(Network);
   });

@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue';
-import { FilePlus, FileX, FolderDown, FolderSync } from 'lucide-vue-next';
+import { FolderSync } from 'lucide-vue-next';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { ageOf, agoOf } from './ContentSourceWords';
 import { PostDateKind } from './PostDateKind';
+import { Glyph, Glyphs } from './PostGlyphs';
 
 const PostDates: Record<PostDateKind, { label: string; icon: Component }> = {
-  [PostDateKind.Posted]: { label: 'Posted', icon: FilePlus },
-  [PostDateKind.Collected]: { label: 'Collected', icon: FolderDown },
+  [PostDateKind.Posted]: { label: 'Posted', icon: Glyphs[Glyph.Posted] },
+  [PostDateKind.Collected]: { label: 'Collected', icon: Glyphs[Glyph.Collected] },
   [PostDateKind.Updated]: { label: 'Updated', icon: FolderSync },
-  [PostDateKind.Removed]: { label: 'Removed', icon: FileX },
+  [PostDateKind.Removed]: { label: 'Removed', icon: Glyphs[Glyph.Deleted] },
 };
 
 /** One of a post's dates as the SDK pill at `md`, its exact age in the tooltip; the caller picks the variant. */

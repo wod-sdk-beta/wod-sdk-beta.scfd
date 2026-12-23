@@ -142,7 +142,7 @@ describe('the last collection', () => {
       /^Last successful collection\ntoday \d\d:\d\d · 4 new\nLatest run today \d\d:\d\d · cancelled$/,
     );
     expect(words.text()).toBe('last successful collection 3 h');
-    expect(words.find('svg.lucide-folder-down-icon').exists()).toBe(true);
+    expect(words.find('svg.lucide-search-check-icon').exists()).toBe(true);
     const paused = mountHeader({ shown: { contentSourceStatus: 'paused' } });
     expect(tooltipOf(paused.wrapper, reading(paused.wrapper))).toBe('source off');
     expect(reading(paused.wrapper).text()).toBe('source off');

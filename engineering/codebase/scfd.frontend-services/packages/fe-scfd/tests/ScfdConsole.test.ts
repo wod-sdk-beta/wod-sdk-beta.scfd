@@ -1776,7 +1776,7 @@ describe('post page and cards', () => {
     expect(cards).toHaveLength(2);
     for (const card of cards) {
       expect(card.findAll('[data-post-age]').map((pill) => pill.attributes('data-post-age'))).toEqual(['collected']);
-      expect(card.get('[data-post-age="collected"] svg').classes()).toContain('lucide-folder-down-icon');
+      expect(card.get('[data-post-age="collected"] svg').classes()).toContain('lucide-zoom-in-icon');
     }
     expect(cards[0]!.text()).not.toContain('21 Nov 2099');
   });

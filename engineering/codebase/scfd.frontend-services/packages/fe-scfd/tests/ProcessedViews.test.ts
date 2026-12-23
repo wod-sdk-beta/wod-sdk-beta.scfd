@@ -1019,11 +1019,11 @@ describe('processed card', () => {
     expect(posted!.text()).toBe('16 h');
     expect(posted!.attributes('aria-label')).toBe('Posted 16 hours ago');
     expect(posted!.get('time').attributes('datetime')).toBe(postedAt);
-    expect(posted!.get('svg').classes()).toContain('lucide-file-plus-icon');
+    expect(posted!.get('svg').classes()).toContain('lucide-megaphone-icon');
     expect(collected!.text()).toBe('8 h');
     expect(collected!.attributes('aria-label')).toBe('Collected 8 hours ago');
     expect(collected!.get('time').attributes('datetime')).toBe(firstSeenAt);
-    expect(collected!.get('svg').classes()).toContain('lucide-folder-down-icon');
+    expect(collected!.get('svg').classes()).toContain('lucide-zoom-in-icon');
     expect(metadata.find('[data-post-language]').exists()).toBe(false);
     expect(wrapper.get('[data-line="dates"] svg').classes()).toContain('lucide-calendar-icon');
     expect(wrapper.get('[data-line="languages"]').text()).toBe('Event language · Uzbek, English');
