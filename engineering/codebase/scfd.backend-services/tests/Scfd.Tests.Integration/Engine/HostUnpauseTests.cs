@@ -1,8 +1,12 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 
@@ -96,6 +100,26 @@ public sealed class HostUnpauseTests
         Message(await engine.UnpauseHostAsync("nowhere.example")).Should().Contain("No host 'nowhere.example'");
         Message(await engine.UnpauseHostAsync("nowhere.example", lane)).Should().Contain("No host 'nowhere.example'");
         Message(await engine.UnpauseHostAsync("mstar.uz", "missing")).Should().Contain("Host 'mstar.uz' has no lane 'missing'");
+    }
+
+    [Fact]
+    public async Task UnpauseHost_ShouldWaitPastACommandsTimeout_WhileAFetchHoldsTheHost()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var until = host.Clock.GetUtcNow().AddHours(2);
+        await host.ExecuteAsync("INSERT INTO scfd.host_state(host_key,next_allowed_at,paused_until,updated_at) VALUES('mstar.uz',@now,@until,@now)",
+            ("now", host.Clock.GetUtcNow()), ("until", until));
+        await using var impatient = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(host.ConnectionString) { CommandTimeout = 1 });
+        var hosts = new PostgresFetchHostRepository(
+            host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), host.Clock);
+        var fetching = await hosts.AcquireAsync("mstar.uz", CancellationToken.None);
+        var lifting = new HostUnpauser(impatient, host.Clock, NullLogger<HostUnpauser>.Instance).UnpauseHostAsync("mstar.uz");
+
+        var ended = await Task.WhenAny(lifting, Task.Delay(TimeSpan.FromSeconds(2.5)));
+        await fetching.DisposeAsync();
+
+        ended.Should().NotBe(lifting, "a fetch may hold its host for longer than a command's timeout");
+        EngineHost.Data(await lifting.WaitAsync(TimeSpan.FromSeconds(20))).HostPausedUntilUtc.Should().Be(until);
     }
 
     private static string Message(Result<HostUnpause> result) => result.Should().BeOfType<Result<HostUnpause>.Failure>().Subject.Error.Message;

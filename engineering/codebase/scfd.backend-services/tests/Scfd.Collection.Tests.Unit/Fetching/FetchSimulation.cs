@@ -51,6 +51,27 @@ internal sealed class FetchSimulation
         }
     }
 
+    /// <summary>Waits in virtual time, or until the token ends it.</summary>
+    /// <remarks>A <c>Task.Delay</c> parks before it hears its token, so the clock could pass the deadline first.</remarks>
+    private async Task WaitAsync(TimeSpan wait, CancellationToken cancellationToken)
+    {
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int isEnded = 0;
+        void End(Action end)
+        {
+            if (Interlocked.Exchange(ref isEnded, 1) != 0)
+                return;
+
+            Unpark();
+            end();
+        }
+
+        await using var timer = Clock.CreateTimer(_ => End(ended.SetResult), null, wait, Timeout.InfiniteTimeSpan);
+        await using var registration = cancellationToken.Register(() => End(() => ended.SetCanceled(cancellationToken)));
+        Park();
+        await ended.Task;
+    }
+
     internal void Park() => Interlocked.Increment(ref parked);
 
     internal void Unpark() => Interlocked.Decrement(ref parked);
@@ -168,7 +189,8 @@ internal sealed class FetchSimulation
         }
     }
 
-    /// <summary>Keeps one lock and one state per host; a wait for the lock parks its actor.</summary>
+    /// <summary>Keeps one lock and one state per host as the store does; a wait for the lock parks its actor.</summary>
+    /// <remarks>Only the caller's token ends a wait, however long; a lease reads a copy that only a save keeps.</remarks>
     internal sealed class SimHosts(FetchSimulation simulation) : IFetchHostRepository
     {
         private readonly Lock gate = new();
@@ -178,6 +200,15 @@ internal sealed class FetchSimulation
         {
             lock (gate)
                 return Entry(host).State;
+        }
+
+        /// <summary>Tells whether the host was paused before this moment; a pause saved just now may cross a send.</summary>
+        internal bool WasPaused(string host)
+        {
+            var now = simulation.Clock.GetUtcNow();
+
+            lock (gate)
+                return Entry(host) is { PausedSince: { } since } entry && since < now && now < entry.State.PausedUntil;
         }
 
         public Task<IFetchHostLease> AcquireAsync(string host, CancellationToken cancellationToken)
@@ -197,7 +228,6 @@ internal sealed class FetchSimulation
                 }
 
                 entry.Waiters.Add(waiter);
-                simulation.Park();
             }
 
             var registration = cancellationToken.Register(() =>
@@ -212,6 +242,8 @@ internal sealed class FetchSimulation
 
                 waiter.TrySetCanceled(cancellationToken);
             });
+            // Parked last: the clock moves on at once, and a deadline it passes must find the registration.
+            simulation.Park();
             waiter.Task.ContinueWith(_ => registration.Dispose(), TaskScheduler.Default);
 
             return waiter.Task;
@@ -223,6 +255,16 @@ internal sealed class FetchSimulation
                 hosts[host] = entry = new Host();
 
             return entry;
+        }
+
+        private void Save(Host entry, FetchHostState state)
+        {
+            lock (gate)
+            {
+                if (state.PausedUntil != entry.State.PausedUntil)
+                    entry.PausedSince = simulation.Clock.GetUtcNow();
+                state.CopyTo(entry.State);
+            }
         }
 
         private void Release(Host entry)
@@ -247,6 +289,7 @@ internal sealed class FetchSimulation
         private sealed class Host
         {
             internal FetchHostState State { get; } = new();
+            internal DateTimeOffset? PausedSince { get; set; }
             internal bool IsHeld { get; set; }
             internal List<TaskCompletionSource<IFetchHostLease>> Waiters { get; } = [];
         }
@@ -255,8 +298,15 @@ internal sealed class FetchSimulation
         {
             private int disposed;
 
-            public FetchHostState State => host.State;
-            public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+            public FetchHostState State { get; } = host.State.CopyTo(new());
+
+            public Task SaveAsync(CancellationToken cancellationToken)
+            {
+                hosts.Save(host, State);
+
+                return Task.CompletedTask;
+            }
+
             public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) => Task.FromResult<ResponseValidators?>(null);
             public Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -274,12 +324,18 @@ internal sealed class FetchSimulation
     internal sealed class SimTransport(FetchSimulation simulation) : HttpMessageHandler, IFetchTransportFactory
     {
         private readonly Lock gate = new();
-        private readonly List<(Uri Uri, DateTimeOffset At)> starts = [];
+        private readonly List<(Uri Uri, DateTimeOffset At, bool WasPaused)> starts = [];
 
         /// <summary>Gets or sets what a URL answers: its body, how long the reply takes and where it redirects.</summary>
         internal Func<Uri, (string Body, TimeSpan Latency, string? Location)> Reply { get; set; } = _ => ("content", TimeSpan.Zero, null);
 
-        internal IReadOnlyList<(Uri Uri, DateTimeOffset At)> Starts
+        /// <summary>Gets or sets the error a URL's reply ends with once its latency passed; null for a reply.</summary>
+        internal Func<Uri, Exception?>? Fault { get; set; }
+
+        /// <summary>Gets or sets a URL's whole reply, for a status or a header; null keeps <see cref="Reply"/>.</summary>
+        internal Func<Uri, HttpResponseMessage?>? Response { get; set; }
+
+        internal IReadOnlyList<(Uri Uri, DateTimeOffset At, bool WasPaused)> Starts
         {
             get
             {
@@ -294,11 +350,15 @@ internal sealed class FetchSimulation
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             lock (gate)
-                starts.Add((request.RequestUri!, simulation.Clock.GetUtcNow()));
+                starts.Add((request.RequestUri!, simulation.Clock.GetUtcNow(), simulation.Hosts.WasPaused(request.RequestUri!.IdnHost)));
 
             var (body, latency, location) = Reply(request.RequestUri!);
             if (latency > TimeSpan.Zero)
-                await Task.Delay(latency, simulation.Clock, cancellationToken);
+                await simulation.WaitAsync(latency, cancellationToken);
+            if (Fault?.Invoke(request.RequestUri!) is { } fault)
+                throw fault;
+            if (Response?.Invoke(request.RequestUri!) is { } reply)
+                return reply;
 
             var response = new HttpResponseMessage(location is null ? HttpStatusCode.OK : HttpStatusCode.MovedPermanently)
             {

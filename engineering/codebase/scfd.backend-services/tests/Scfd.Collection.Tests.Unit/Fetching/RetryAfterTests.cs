@@ -1,0 +1,101 @@
+using System.Net;
+using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+
+namespace Scfd.Collection.Tests.Unit.Fetching;
+
+/// <summary>Pins a <c>Retry-After</c> on the answers a fetch goes on from: robots.txt and a redirect.</summary>
+public sealed class RetryAfterTests
+{
+    private static readonly TimeSpan Long = TimeSpan.FromHours(2);
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, FetchOutcomeType.FetchTimeout, true)]
+    [InlineData(HttpStatusCode.NotFound, FetchOutcomeType.FetchTimeout, true)]
+    [InlineData(HttpStatusCode.MovedPermanently, FetchOutcomeType.FetchTimeout, true)]
+    [InlineData(HttpStatusCode.Unauthorized, FetchOutcomeType.RobotsDisallowed, false)]
+    [InlineData(HttpStatusCode.Forbidden, FetchOutcomeType.RobotsDisallowed, false)]
+    [InlineData(HttpStatusCode.InternalServerError, FetchOutcomeType.HttpError, false)]
+    [InlineData(HttpStatusCode.TooManyRequests, FetchOutcomeType.RateLimited, false)]
+    public async Task Robots_ShouldHoldTheHostBack_ForTheWaitTheirAnswerNames(HttpStatusCode status, FetchOutcomeType expected, bool isDeferred)
+    {
+        var host = new FetchTestHost();
+        Answer(host, "/robots.txt", status, Long);
+
+        var first = await host.Fetcher.FetchAsync(Request(paced: false, robots: true));
+        var pausedUntil = host.Hosts.State.PausedUntil;
+        DateTimeOffset? asked = host.Clock.Now + Long;
+        host.Clock.Now += Long - TimeSpan.FromSeconds(1);
+        await host.Fetcher.FetchAsync(Request(paced: false, robots: true));
+        int early = host.Transport.Requests.Count;
+        host.Clock.Now += TimeSpan.FromSeconds(1);
+        await host.Fetcher.FetchAsync(Request(paced: false, robots: true));
+
+        first.OutcomeType.Should().Be(expected);
+        first.IsDeferred.Should().Be(isDeferred, "a page kept back by its robots answer was not asked for");
+        if (expected != FetchOutcomeType.RobotsDisallowed)
+            first.RetryAfter.Should().Be(Long);
+        pausedUntil.Should().Be(isDeferred ? null : asked, "a refusal's pause lasts as long as the wait it names");
+        early.Should().Be(1, "nothing is sent before the wait ends");
+        host.Transport.Requests.Should().HaveCountGreaterThan(1, "the host is asked again once it ends");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Redirect_ShouldHoldTheHostBack_ForALongerWaitThanAFetchMayTake(bool paced)
+    {
+        var host = new FetchTestHost();
+        Answer(host, "/event", HttpStatusCode.Redirect, Long);
+
+        var result = await host.Fetcher.FetchAsync(Request(paced, robots: false));
+
+        result.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
+        result.RetryAfter.Should().Be(Long);
+        host.Hosts.State.RetryAfterUntil.Should().Be(host.Clock.Now + Long);
+        host.Transport.Requests.Select(request => request.Uri.AbsolutePath).Should().Equal("/event");
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ShortWait_ShouldBeSatOut_BeforeTheNextRequest(bool paced, bool robots)
+    {
+        var host = new FetchTestHost { Clock = { IsSkippingWaits = true } };
+        var started = host.Clock.Now;
+        Answer(host, robots ? "/robots.txt" : "/event", HttpStatusCode.Redirect, TimeSpan.FromSeconds(10));
+        var starts = new List<TimeSpan>();
+        var answer = host.Transport.SendOverride!;
+        host.Transport.SendOverride = (request, cancellation) =>
+        {
+            starts.Add(host.Clock.Now - started);
+            return answer(request, cancellation);
+        };
+
+        var result = await host.Fetcher.FetchAsync(Request(paced, robots));
+
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        starts.Take(2).Should().Equal(TimeSpan.Zero, TimeSpan.FromSeconds(10));
+        host.Hosts.State.RetryAfterUntil.Should().BeNull("a wait the fetch sat out pauses nobody");
+    }
+
+    /// <summary>Answers one path with the status and the wait, and every other path as allowed.</summary>
+    private static void Answer(FetchTestHost host, string path, HttpStatusCode status, TimeSpan wait) => host.Transport.SendOverride = (request, _) =>
+    {
+        bool isNamed = request.RequestUri!.AbsolutePath == path;
+        var reply = FetchTestHost.Response(isNamed ? status : HttpStatusCode.OK, "User-agent: *\nAllow: /", "text/plain");
+        if (isNamed)
+            reply.Headers.RetryAfter = new(wait);
+        if (isNamed && (int)status is 301 or 302)
+            reply.Headers.Location = new Uri("/moved", UriKind.Relative);
+
+        return Task.FromResult(reply);
+    };
+
+    private static FetchRequest Request(bool paced, bool robots) => new()
+    {
+        Uri = new Uri("https://example.com/event"), Pace = paced ? new RequestPace() : null,
+        RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore,
+    };
+}

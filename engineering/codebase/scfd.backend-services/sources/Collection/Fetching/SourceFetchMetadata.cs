@@ -3,11 +3,14 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Represents the classified outcome and diagnostics of a source fetch.</summary>
-internal sealed record SourceFetchMetadata(FetchOutcomeType OutcomeType, ChallengeType? ChallengeType = null, TimeSpan? RetryAfter = null, string? Message = null)
+internal sealed record SourceFetchMetadata(FetchOutcomeType OutcomeType, ChallengeType? ChallengeType = null, TimeSpan? RetryAfter = null, string? Message = null,
+    bool IsDeferred = false)
 {
     internal static readonly HttpRequestOptionsKey<FetchRequest> RequestKey = new("Sources.FetchRequest");
     internal static readonly HttpRequestOptionsKey<SourceFetchMetadata> ResponseKey = new("Sources.FetchResponse");
     internal static readonly HttpRequestOptionsKey<bool> BodyPrefixKey = new("Sources.BodyPrefix");
+    /// <summary>The mark of a request that reads robots rules, whatever its path; a redirect may name any.</summary>
+    internal static readonly HttpRequestOptionsKey<bool> RobotsKey = new("Sources.Robots");
 
     internal static bool IsBodyPrefix(HttpResponseMessage response) =>
         response.RequestMessage?.Options.TryGetValue(BodyPrefixKey, out bool prefix) == true && prefix;

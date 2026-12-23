@@ -77,7 +77,7 @@ internal sealed class FetchHostGate(
         }
     }
 
-    /// <summary>Answers the gated page with the caller's read; sends <c>robots.txt</c> over the real route.</summary>
+    /// <summary>Answers the gated page with the caller's read; sends a robots request over the real route.</summary>
     private sealed class ReadHandler(HttpClient route, Uri target, Func<Uri, CancellationToken, Task<FetchedDocument>> read) : HttpMessageHandler
     {
         private static readonly HashSet<string> Dropped = new(StringComparer.OrdinalIgnoreCase)
@@ -88,7 +88,7 @@ internal sealed class FetchHostGate(
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Uri? uri = request.RequestUri;
-            if (uri is not null && uri.AbsolutePath == "/robots.txt" && target.AbsolutePath != "/robots.txt")
+            if (request.Options.TryGetValue(SourceFetchMetadata.RobotsKey, out bool isRobots) && isRobots)
             {
                 // The outer client marked the handler's message as sent; the real route gets a copy.
                 var robots = new HttpRequestMessage(request.Method, uri) { Version = request.Version, VersionPolicy = request.VersionPolicy };

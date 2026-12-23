@@ -1,6 +1,8 @@
+using System.Net;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Testing;
 
 namespace Scfd.Collection.Tests.Unit.Collection;
@@ -37,6 +39,47 @@ public sealed class FetchHostGateTests
 
         page.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed);
         renderer.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("/robots-main.txt", "/ad/1", false)]
+    [InlineData("/robots-main.txt", "/ad/1", true)]
+    [InlineData("/", "/", false)]
+    [InlineData("/", "/", true)]
+    [InlineData("/robots.txt?again", "/robots.txt", false)]
+    public async Task Read_ShouldFollowARobotsRedirectOverTheRoute_AndRenderOnlyThePage(string location, string path, bool isAllowed)
+    {
+        var target = new Uri(TestRegistry.Ad("1"), path);
+        host.Transport.SendOverride = (request, _) =>
+        {
+            var reply = new HttpResponseMessage(host.Transport.Requests.Count == 1 ? HttpStatusCode.MovedPermanently : HttpStatusCode.OK)
+            {
+                Content = new StringContent(isAllowed ? "User-agent: *\nAllow: /" : "User-agent: *\nDisallow: /"),
+            };
+            if (reply.StatusCode == HttpStatusCode.MovedPermanently)
+                reply.Headers.Location = new Uri(location, UriKind.Relative);
+
+            return Task.FromResult(reply);
+        };
+        var rendered = new List<Uri>();
+
+        for (int read = 0; read < 2; read++)
+        {
+            var response = await host.Gate.ReadAsync(new FetchRequest { Uri = target }, (uri, _) =>
+            {
+                rendered.Add(uri);
+                return Task.FromResult(new FetchedDocument
+                {
+                    RequestUrl = uri, FinalUrl = uri, StatusCode = 200, ContentType = "text/html", Body = "<html>page</html>"u8.ToArray(),
+                    FetchedAtUtc = host.Clock.GetUtcNow(),
+                });
+            });
+
+            response.OutcomeType.Should().Be(isAllowed ? FetchOutcomeType.Ok : FetchOutcomeType.RobotsDisallowed);
+        }
+
+        rendered.Should().HaveCount(isAllowed ? 2 : 0).And.OnlyContain(uri => uri == target, "the renderer gets the page alone, once a read");
+        host.Transport.Requests.Select(request => request.Uri.PathAndQuery).Should().Equal(["/robots.txt", location], "the rules are read once, over the network");
     }
 
     [Fact]

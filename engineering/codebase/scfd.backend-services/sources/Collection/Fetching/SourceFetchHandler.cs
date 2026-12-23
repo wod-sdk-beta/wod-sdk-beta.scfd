@@ -22,7 +22,7 @@ internal sealed class SourceFetchHandler(
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var fetch = new FetchResourceUsageCounters { ArrivedAt = clock.GetUtcNow() };
+        var fetch = new FetchResourceUsageCounters { ArrivedAt = clock.GetUtcNow(), Caller = cancellationToken };
         request.Options.Set(FetchResourceUsageCounters.Key, fetch);
         Uri? uri = request.RequestUri;
 
@@ -57,8 +57,6 @@ internal sealed class SourceFetchHandler(
         }
         catch (ResponseTooLargeException)
         {
-            await RecordPauseAsync(host, FetchOutcomeType.ResponseTooLarge, null);
-
             return Synthetic(request, FetchOutcomeType.ResponseTooLarge, HttpStatusCode.RequestEntityTooLarge, "Response exceeded the configured byte limit.");
         }
         catch (ResponseDecodeException)
@@ -67,19 +65,14 @@ internal sealed class SourceFetchHandler(
         }
         catch (Exception error) when (error is HttpRequestException or IOException)
         {
-            var delay = await RecordPauseAsync(host, FetchOutcomeType.NetworkError, null);
-
-            return Synthetic(request, FetchOutcomeType.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", delay);
+            return Synthetic(request, FetchOutcomeType.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", fetch.PausedFor);
         }
         catch (OperationCanceledException) when (expiry.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            // A silent host pauses as a failed connection does.
-            TimeSpan? paused = IsHostSilent(fetch) ? await RecordPauseAsync(host, FetchOutcomeType.FetchTimeout, null) : null;
-
             if (fetch.IsCommitted)
                 throw;
 
-            TimeSpan wait = paused ?? fetch.NextStartAt - clock.GetUtcNow() ?? TimeSpan.Zero;
+            TimeSpan wait = fetch.NextStartAt - clock.GetUtcNow() ?? TimeSpan.Zero;
             return NotAsked(request, wait > options.MinimumDelay ? wait : options.MinimumDelay);
         }
         finally
@@ -124,6 +117,12 @@ internal sealed class SourceFetchHandler(
                     Uri? location = response.Headers.Location;
                     Uri? next = location is not null && Uri.TryCreate(uri, location, out var resolved) ? resolved : null;
 
+                    if (RetryAfter(response) is { } asked)
+                    {
+                        lease ??= await LockAsync(host);
+                        HoldBack(lease.State, asked, fetch);
+                    }
+
                     response.Dispose();
                     if (redirects >= options.MaximumRedirects || !IsSafeRedirect(uri, next) || !route.IsAllowed(next!)
                         || policy.DestinationPolicy is not null && !policy.DestinationPolicy.IsAllowed(next!))
@@ -160,13 +159,20 @@ internal sealed class SourceFetchHandler(
 
                 var outcome = status is 404 or 410 ? FetchOutcomeType.Gone
                     : status == 304 || response.IsSuccessStatusCode ? FetchOutcomeType.Ok : FetchOutcomeType.HttpError;
-                var retryAfter = GenericChallengeDetector.ParseRetryAfter(Headers(response), clock.GetUtcNow());
+                var retryAfter = RetryAfter(response);
                 if (outcome == FetchOutcomeType.HttpError)
                     retryAfter = Pause(lease.State, outcome, retryAfter);
                 else
                     await RecordReplyAsync(lease, uri, request.Method, policy, response, body, retryAfter, turn);
                 request.Options.Set(SourceFetchMetadata.ResponseKey, new(outcome, RetryAfter: retryAfter));
                 return response;
+            }
+            catch (Exception error) when (FailureOf(error, fetch) is { } failure)
+            {
+                // An unpaced request still holds the lock here, so nothing that waits for it goes out before the pause.
+                lease ??= await LockAsync(host);
+                fetch.PausedFor = Pause(lease.State, failure, null);
+                throw;
             }
             finally
             {
@@ -228,7 +234,8 @@ internal sealed class SourceFetchHandler(
                     {
                         if (answer!.Status >= 500)
                         {
-                            TimeSpan delay = Pause(state, FetchOutcomeType.HttpError, TimeSpan.FromMinutes(5));
+                            TimeSpan asked = state.RetryAfterUntil - now ?? TimeSpan.Zero;
+                            TimeSpan delay = Pause(state, FetchOutcomeType.HttpError, Longer(TimeSpan.FromMinutes(5), asked));
                             return new(Synthetic(request, FetchOutcomeType.HttpError, HttpStatusCode.ServiceUnavailable, "Robots policy is temporarily unavailable.", delay));
                         }
 
@@ -238,7 +245,8 @@ internal sealed class SourceFetchHandler(
                             return new(Synthetic(request, FetchOutcomeType.RobotsDisallowed, HttpStatusCode.Forbidden, "Host robots policy disallows this path."));
                     }
 
-                    DateTimeOffset start = Later(state.NextAllowedAt, now);
+                    // The robots answer read just now may ask for a wait of its own.
+                    DateTimeOffset start = Later(Later(state.NextAllowedAt, now), state.RetryAfterUntil ?? now);
                     fetch.NextStartAt = start;
 
                     // Counted from the arrival, since the wait for the host's lock used the same deadline.
@@ -274,6 +282,17 @@ internal sealed class SourceFetchHandler(
                     sleptFor = null;
                 }
             }
+            catch (OperationCanceledException) when (fetch.SentAt is not null && !fetch.Caller.IsCancellationRequested)
+            {
+                // robots.txt was asked for and got no reply: the read failed, as one whose page gets none.
+                fetch.PausedFor = IsHostSilent(fetch) ? Pause(lease.State, FetchOutcomeType.FetchTimeout, null) : null;
+                return new(Synthetic(request, FetchOutcomeType.FetchTimeout, HttpStatusCode.RequestTimeout, "The host's robots.txt did not answer.", fetch.PausedFor));
+            }
+            catch (Exception error) when (FailureOf(error, fetch) is { } failure)
+            {
+                fetch.PausedFor = Pause(lease.State, failure, null);
+                throw;
+            }
             finally
             {
                 if (!isHeld)
@@ -295,8 +314,14 @@ internal sealed class SourceFetchHandler(
 
         int redirects = followed?.RedirectsTo == target ? followed.Redirects : 0;
         using var message = CreateMessage(target, route, HttpMethod.Get, null, null);
+        message.Options.Set(SourceFetchMetadata.RobotsKey, true);
         using var response = await SendAndReadAsync(message, target, route, HttpMethod.Get, null, fetch, cancellationToken);
         int status = (int)response.StatusCode;
+        TimeSpan? retryAfter = RetryAfter(response);
+
+        // Whatever robots.txt answers, the wait it asks for holds back the next request.
+        if (retryAfter is { } asked)
+            HoldBack(state, asked, fetch);
 
         if (ShouldFollowRedirect(response))
         {
@@ -325,7 +350,7 @@ internal sealed class SourceFetchHandler(
         robots[origin] = new(status, status is 401 or 403 ? "User-agent: *\nDisallow: /"
             : status is >= 400 and < 500 ? string.Empty : Decode(body, response.Content.Headers.ContentType?.CharSet), clock.GetUtcNow(), null, redirects);
         if (status is 401 or 403)
-            Pause(state, FetchOutcomeType.RobotsDisallowed, null);
+            Pause(state, FetchOutcomeType.RobotsDisallowed, retryAfter);
 
         return null;
     }
@@ -359,14 +384,22 @@ internal sealed class SourceFetchHandler(
             return null;
 
         var outcome = PauseOutcome(state.PauseReason);
+        if (outcome == FetchOutcomeType.FetchTimeout)
+            return NotAsked(request, until - now);
+
         return Synthetic(request, outcome, outcome == FetchOutcomeType.RateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.Forbidden,
             "Host remains paused after its previous response.", until - now);
     }
 
     /// <summary>Answers a fetch whose page was not asked for with the wait until it may be.</summary>
     /// <remarks>Described in <c>sources/Collection/README.md</c> § Fetching.</remarks>
-    private static HttpResponseMessage NotAsked(HttpRequestMessage request, TimeSpan wait) => Synthetic(request, FetchOutcomeType.FetchTimeout,
-        HttpStatusCode.RequestTimeout, "The host's next start is too far off; the page was not requested.", wait);
+    private static HttpResponseMessage NotAsked(HttpRequestMessage request, TimeSpan wait)
+    {
+        var response = Synthetic(request, FetchOutcomeType.FetchTimeout, HttpStatusCode.RequestTimeout, NotAskedMessage, wait);
+        request.Options.Set(SourceFetchMetadata.ResponseKey, new(FetchOutcomeType.FetchTimeout, RetryAfter: wait, Message: NotAskedMessage, IsDeferred: true));
+
+        return response;
+    }
 
     /// <summary>Takes the host's lock for a record, however the fetch's own deadline stands.</summary>
     private async Task<IFetchHostLease> LockAsync(string host)
@@ -393,20 +426,26 @@ internal sealed class SourceFetchHandler(
         return null;
     }
 
-    /// <summary>Takes the host lock briefly to pause the host after a refusal, an error or an oversize reply.</summary>
-    /// <returns>How long the host is paused.</returns>
-    private async Task<TimeSpan> RecordPauseAsync(string host, FetchOutcomeType outcome, TimeSpan? retryAfter)
+    /// <summary>Names the outcome a failed request pauses its host with; null when the host is not at fault.</summary>
+    private FetchOutcomeType? FailureOf(Exception error, FetchResourceUsageCounters fetch) => error switch
     {
-        var lease = await LockAsync(host);
+        ResponseTooLargeException => FetchOutcomeType.ResponseTooLarge,
+        HttpRequestException when IsBlockedDestination(error) => null,
+        HttpRequestException or IOException => FetchOutcomeType.NetworkError,
+        // A silent host pauses as a failed connection does; a caller that gave up says nothing about it.
+        OperationCanceledException when IsHostSilent(fetch) && !fetch.Caller.IsCancellationRequested => FetchOutcomeType.FetchTimeout,
+        _ => null,
+    };
 
-        try
-        {
-            return Pause(lease.State, outcome, retryAfter);
-        }
-        finally
-        {
-            await ReleaseAsync(lease);
-        }
+    /// <summary>Holds the host's next request back for the wait a reply names; a long one is a pause.</summary>
+    private void HoldBack(FetchHostState state, TimeSpan wait, FetchResourceUsageCounters fetch)
+    {
+        DateTimeOffset until = clock.GetUtcNow() + wait;
+
+        if (until - fetch.ArrivedAt < options.Timeout)
+            state.NextAllowedAt = Later(state.NextAllowedAt, until);
+        else
+            state.RetryAfterUntil = Later(state.RetryAfterUntil, until);
     }
 
     /// <summary>Records a read reply in the host's state; it never moves the next allowed time.</summary>
@@ -592,6 +631,16 @@ internal sealed class SourceFetchHandler(
 
             return response;
         }
+        // A refusal is told by its status and headers, so a body that cannot be decoded hides none.
+        catch (ResponseDecodeException) when (Detect(uri, response, []) is not null)
+        {
+            response.Content.Dispose();
+            response.Content = new ByteArrayContent([]);
+            response.RequestMessage = message;
+            resourceUsage.SentAt = null;
+
+            return response;
+        }
         catch
         {
             response.Dispose();
@@ -671,6 +720,8 @@ internal sealed class SourceFetchHandler(
 
     private static TimeSpan Longer(TimeSpan left, TimeSpan right) => left >= right ? left : right;
 
+    private TimeSpan? RetryAfter(HttpResponseMessage response) => GenericChallengeDetector.ParseRetryAfter(Headers(response), clock.GetUtcNow());
+
     private static IReadOnlyList<KeyValuePair<string, string>> Headers(HttpResponseMessage response) => response.Headers.Concat(response.Content.Headers)
         .SelectMany(header => header.Value.Select(value => new KeyValuePair<string, string>(header.Key, value))).ToArray();
 
@@ -699,6 +750,8 @@ internal sealed class SourceFetchHandler(
     /// <summary>Reads the outcome a stored pause records; an unreadable reason reads as rate limited.</summary>
     private static FetchOutcomeType PauseOutcome(string? reason) =>
         reason?.Contains(',') != true && Enum.TryParse<FetchOutcomeType>(reason, out var previous) ? previous : FetchOutcomeType.RateLimited;
+
+    private const string NotAskedMessage = "The host's next start is too far off; the page was not requested.";
 
     private const string DecodeMessage = "The response used a content encoding the fetcher cannot decode, or its encoded body was corrupt.";
 

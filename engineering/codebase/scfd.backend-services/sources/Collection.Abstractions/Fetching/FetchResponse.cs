@@ -18,6 +18,9 @@ public sealed record FetchResponse
     /// <summary>Gets the minimum time before the host may be tried again.</summary>
     public TimeSpan? RetryAfter { get; init; }
 
+    /// <summary>Gets whether the page was not asked for: a wait of <see cref="RetryAfter"/>, not a failure.</summary>
+    public bool IsDeferred { get; init; }
+
     /// <summary>Gets whether a conditional fetch returned 304; existing content remains authoritative.</summary>
     public bool IsNotModified { get; init; }
 

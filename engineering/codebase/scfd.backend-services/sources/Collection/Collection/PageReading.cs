@@ -47,7 +47,7 @@ internal static class PageReading
             return new()
             {
                 OutcomeType = response.OutcomeType, Document = document, ChallengeType = response.ChallengeType, RetryAfter = response.RetryAfter,
-                Message = response.Message, ResourceUsage = resourceUsage,
+                IsDeferred = response.IsDeferred, Message = response.Message, ResourceUsage = resourceUsage,
                 Link = missing ? new() { ExternalKey = externalKey, SignalType = LinkSignalType.StrongNegative, Reason = $"direct_{document!.StatusCode}", HttpStatus = document.StatusCode } : null,
             };
         if (response.IsNotModified && (document is null || document.Body.IsEmpty))

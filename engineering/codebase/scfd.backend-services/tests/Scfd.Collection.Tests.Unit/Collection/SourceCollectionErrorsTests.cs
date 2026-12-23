@@ -50,6 +50,19 @@ public sealed class SourceCollectionErrorsTests
         FluentActions.Invoking(() => SourceCollectionErrors.FromOutcome(FetchOutcomeType.Ok)).Should().Throw<ArgumentOutOfRangeException>();
     }
 
+    [Theory]
+    [InlineData(FetchOutcomeType.FetchTimeout, true)]
+    [InlineData(FetchOutcomeType.HttpError, false)]
+    public void FromFailure_ShouldKeepTheFailure_AndItsWaitOnlyForAnOutcomeThatHasOne(FetchOutcomeType outcome, bool hasWait)
+    {
+        var failure = new SourceFailure { OutcomeType = outcome, RetryAfter = TimeSpan.FromMinutes(3), IsDeferred = hasWait };
+
+        var error = SourceCollectionErrors.FromFailure(failure, "Stopped.");
+
+        SourceCollectionErrors.Failure(error).Should().Be(hasWait ? failure : failure with { RetryAfter = null });
+        error.Message.Should().Be("Stopped.");
+    }
+
     [Fact]
     public void FromOutcome_ShouldPutOneTypedFailureIntoTheMetadata()
     {

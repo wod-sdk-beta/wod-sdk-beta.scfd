@@ -40,7 +40,7 @@ outcome as `code` and a `SourceFailure` under `failure` in its metadata:
 | `Gone` | `NotFound` | `gone` |
 | `RobotsDisallowed`, `Restricted`, `NotApproved` | `Forbidden` | the outcome |
 | `Challenge`, `WaitingRoom`, `Blocked`, `RateLimited`, `LoginRequired` | `ExternalUnavailable`; these keep the host's wait | the outcome |
-| `FetchTimeout` | `ExternalUnavailable`; a wait says the page was not asked for and when it may be | `fetch_timeout` |
+| `FetchTimeout` | `ExternalUnavailable`; keeps its wait, and `IsDeferred` says the page was not asked for yet | `fetch_timeout` |
 | `RenderRequired`, `CapabilityUnavailable` | `ExternalUnavailable` | `render_required` |
 | every other outcome | `ExternalUnavailable` | the outcome |
 | a malformed request (`InvalidRequest`): both or neither of two exclusive fields, a category of another registry's enums, a value its enum does not define, a category with no live route, a deal the category does not have | `Validation`, no `SourceFailure` | `invalid_request` |
@@ -51,7 +51,7 @@ outcome as `code` and a `SourceFailure` under `failure` in its metadata:
   an authoritative negative. A challenge, block or rate limit is recorded and backs the host off; nothing retries it through
   another route.
   - `DecodeError`: a content encoding other than `gzip`, `br` or none, or a corrupt encoded stream; a failed fetch, not a
-    refusal, so the host is not paused.
+    refusal, so the host is not paused. A reply whose status or headers refuse the read keeps its refusal.
 - `IFetchClientFactory` creates direct clients from the host's own address, through core's safe outbound client, under
   SCFD's one configured user agent; there is no proxy, rotation or disguised client, and generic retries stay off.
 - `FetchResponse.ResourceUsage` counts the transport attempts and bytes read, including robots and redirect hops; a cached

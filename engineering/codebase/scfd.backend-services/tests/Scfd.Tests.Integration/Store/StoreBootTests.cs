@@ -208,6 +208,72 @@ public sealed class StoreBootTests
     }
 
     [Fact]
+    public async Task Startup_ShouldRefuseUntilThisMonthHasAPartition_WhenCapturesStaysInUse()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
+        await ExecuteAsync(host, $"DROP TABLE {partitions[0]}");
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using (var read = new NpgsqlCommand("SELECT count(*) FROM scfd.captures", connection, transaction))
+            await read.ExecuteScalarAsync();
+        var boot = () => host.Services.MigrateScfdOnStartupAsync("test");
+
+        (await boot.Should().ThrowAsync<InvalidOperationException>("the upkeep gave up without an error"))
+            .WithMessage("*scfd.captures has no partition for this month*");
+        await transaction.RollbackAsync();
+        await boot.Should().NotThrowAsync();
+
+        (await host.ScalarAsync<string[]>(PartitionsSql)).Should().Equal(partitions);
+    }
+
+    [Fact]
+    public async Task Startup_ShouldWaitForTheOtherHost_WhenThatOneIsCreatingThisMonth()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
+        await ExecuteAsync(host, $"DROP TABLE {partitions[0]}");
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using (var other = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(3)", connection, transaction))
+            (await other.ExecuteScalarAsync()).Should().Be(1);
+        var boot = host.Services.MigrateScfdOnStartupAsync("test");
+        using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (!boot.IsCompleted && !await host.ScalarAsync<bool>("""
+            SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+                AND database = (SELECT oid FROM pg_database WHERE datname = current_database()))
+            """))
+            await Task.Delay(20, patience.Token);
+
+        await transaction.CommitAsync();
+
+        await FluentActions.Awaiting(() => boot).Should().NotThrowAsync("the other host made the partition");
+        (await host.ScalarAsync<string[]>(PartitionsSql)).Should().Equal(partitions);
+    }
+
+    [Fact]
+    public async Task Startup_ShouldGoOn_WhenThisMonthsCapturesAlreadyLieInTheDefaultPartition()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
+        await ExecuteAsync(host, $"DROP TABLE {partitions[0]}");
+        await ExecuteAsync(host, """
+            SET session_replication_role = replica;
+            INSERT INTO scfd.captures (id, content_source_id, captured_at, request_url, final_url, raw_hash, content_hash, retention_class)
+            VALUES (gen_random_uuid(), gen_random_uuid(), now(),
+                'https://mstar.uz/e/1', 'https://mstar.uz/e/1', sha256('raw'), sha256('content'), 'standard');
+            RESET session_replication_role
+            """);
+
+        var boot = () => host.Services.MigrateScfdOnStartupAsync("test");
+
+        await boot.Should().NotThrowAsync("that month can never get its partition, so refusing would never end");
+        (await host.ScalarAsync<string[]>(PartitionsSql)).Should().Equal(partitions[1..]);
+    }
+
+    [Fact]
     public async Task Captures_ShouldLandInTheMonthsPartition_WhenTheMonthExists()
     {
         await using var host = await ModuleHost.StartAsync();

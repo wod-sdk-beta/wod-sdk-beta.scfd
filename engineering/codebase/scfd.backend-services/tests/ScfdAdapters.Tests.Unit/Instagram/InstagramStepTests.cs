@@ -124,9 +124,10 @@ public sealed class InstagramStepTests
     }
 
     [Theory]
-    [InlineData(FetchOutcomeType.RateLimited)]
-    [InlineData(FetchOutcomeType.Blocked)]
-    public async Task A_closed_request_gate_prevents_provider_access_and_preserves_the_retry_delay(FetchOutcomeType outcome)
+    [InlineData(FetchOutcomeType.RateLimited, false)]
+    [InlineData(FetchOutcomeType.Blocked, false)]
+    [InlineData(FetchOutcomeType.FetchTimeout, true)]
+    public async Task A_closed_request_gate_prevents_provider_access_and_preserves_the_retry_delay(FetchOutcomeType outcome, bool isDeferred)
     {
         var client = new FixtureClient();
         var context = new Context { RequestOutcomeType = outcome, RequestRetryAfter = TimeSpan.FromSeconds(17) };
@@ -135,6 +136,7 @@ public sealed class InstagramStepTests
 
         result.OutcomeType.Should().Be(outcome);
         result.RetryAfter.Should().Be(context.RequestRetryAfter);
+        result.IsDeferred.Should().Be(isDeferred, "a host paused after a hang was not asked for this page");
         result.ResourceUsage.Requests.Should().Be(0);
         client.Calls.Should().BeEmpty();
         var lease = context.RequestLeases.Should().ContainSingle().Subject;

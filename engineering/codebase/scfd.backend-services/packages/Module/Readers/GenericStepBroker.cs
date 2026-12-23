@@ -99,7 +99,7 @@ public sealed class GenericStepBroker : IStepBroker
             return new()
             {
                 OutcomeType = response.OutcomeType, ChallengeType = response.ChallengeType, RetryAfter = response.RetryAfter,
-                Message = response.Message, ResourceUsage = resourceUsage,
+                IsDeferred = response.IsDeferred, Message = response.Message, ResourceUsage = resourceUsage,
                 Links = response.OutcomeType == FetchOutcomeType.Gone && document?.StatusCode is 404 or 410
                     ? [new() { ExternalKey = externalKey, SignalType = LinkSignalType.StrongNegative, Reason = $"direct_{document.StatusCode}", HttpStatus = document.StatusCode, ObservedAtUtc = document.FetchedAtUtc }] : [],
             };

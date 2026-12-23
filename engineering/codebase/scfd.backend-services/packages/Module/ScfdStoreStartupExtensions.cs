@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Store;
 
@@ -59,14 +60,36 @@ public static class ScfdStoreStartupExtensions
         }
         catch (Exception error) when (!cancellationToken.IsCancellationRequested)
         {
-            // Without this month's partition its captures go to the default one, and the month never gets its own.
-            await using var month = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).CreateCommand(
-                """SELECT to_regclass('scfd.captures_y' || to_char(now() AT TIME ZONE 'UTC', 'YYYY"m"MM')) IS NOT NULL""");
-            if (await month.ExecuteScalarAsync(cancellationToken) is not true)
+            if (await IsThisMonthAtRiskAsync(services, cancellationToken))
                 throw;
 
             services.GetRequiredService<ILogger<CapturePartitions>>().PartitionCreationFailed(ExceptionNames.NameOf(error));
+            return;
         }
+
+        // The upkeep ends without an error too when captures stayed in use.
+        if (await IsThisMonthAtRiskAsync(services, cancellationToken))
+            throw new InvalidOperationException("SCFD refuses to start: scfd.captures has no partition for this month, and once captures are "
+                + "stored without one it can never get its own. Something kept the table in use; end it and start again.");
+    }
+
+    /// <summary>Tells whether captures stored now would cost this month the partition it does not have yet.</summary>
+    /// <remarks>A month <c>captures_default</c> already holds is past saving, so it holds no boot back.</remarks>
+    private static async Task<bool> IsThisMonthAtRiskAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var store = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+        // Another host may be creating the partition at this moment; its work shows once its lock is free.
+        await using (var others = store.CreateCommand(AdvisoryLocks.LockCapturePartitions))
+            await others.ExecuteNonQueryAsync(cancellationToken);
+
+        await using var month = store.CreateCommand("""
+            SELECT to_regclass('scfd.captures_y' || to_char(now() AT TIME ZONE 'UTC', 'YYYY"m"MM')) IS NULL
+                AND NOT EXISTS (SELECT 1 FROM scfd.captures_default
+                    WHERE captured_at >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
+                        AND captured_at < (date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month') AT TIME ZONE 'UTC')
+            """);
+
+        return await month.ExecuteScalarAsync(cancellationToken) is true;
     }
 
     /// <summary>Checks the store without changing it.</summary>

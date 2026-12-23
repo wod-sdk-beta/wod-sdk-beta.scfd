@@ -94,6 +94,7 @@ internal sealed class FetchTestHost
         }
     }
 
+    /// <summary>Keeps one host as the store does: a lease reads a copy, and only a save changes what is kept.</summary>
     internal sealed class MemoryHosts : IFetchHostRepository
     {
         internal FetchHostState State { get; } = new() { AdaptiveDelayMilliseconds = 0, MinimumDelayMilliseconds = 0 };
@@ -111,8 +112,12 @@ internal sealed class FetchTestHost
 
         private sealed class Lease(MemoryHosts host) : IFetchHostLease
         {
-            public FetchHostState State => host.State;
-            public Task SaveAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+            public FetchHostState State { get; } = host.State.CopyTo(new());
+            public Task SaveAsync(CancellationToken cancellationToken)
+            {
+                State.CopyTo(host.State);
+                return Task.CompletedTask;
+            }
             public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) =>
                 Task.FromResult(host._validators.GetValueOrDefault(url));
             public Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken)

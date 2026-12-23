@@ -1,7 +1,9 @@
 using Scfd.Application.Media.Repositories;
 using Scfd.Domain.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -11,8 +13,9 @@ namespace Scfd.Persistence.Media.Repositories;
 
 /// <summary>Maintains durable, source-scoped media jobs and their private Files references.</summary>
 /// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Private source media.</remarks>
-public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database)
-    : IContentSourceAssetRepository
+public sealed class PostgresContentSourceAssetRepository(
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
+    IOptions<SourceFetchOptions> fetching) : IContentSourceAssetRepository
 {
     /// <summary>Holds the pattern an official Instagram image URL matches: https on a Meta media CDN.</summary>
     private static readonly string InstagramMediaPattern =
@@ -107,11 +110,14 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
                 JOIN scfd.content_sources cs ON cs.id=s.content_source_id
                 CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
                 LEFT JOIN scfd.host_state h ON h.host_key=sh.host
+                -- The host the file is on, which a source's images need not share with its pages, keeps its own pace.
+                LEFT JOIN scfd.host_state f ON f.host_key=lower(substring(a.origin_url from '^https?://([^/?#:]+)'))
                 WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.status='active' AND sh.host IS NOT NULL
                     AND a.content_source_id=ANY(@eligible)
                     AND (a.kind<>'favicon' OR {SourceOn})
                     AND (h.paused_until IS NULL OR h.paused_until<=now())
                     AND (h.retry_after_until IS NULL OR h.retry_after_until<=now())
+                    AND (f.next_allowed_at IS NULL OR f.next_allowed_at<=now()+@reach)
                 ORDER BY {ClaimOrder}
                 LIMIT @judged FOR UPDATE OF a SKIP LOCKED
             ), judged AS MATERIALIZED (
@@ -139,6 +145,8 @@ public sealed class PostgresContentSourceAssetRepository([FromKeyedServices(Scfd
         command.Parameters.AddWithValue("eligible", eligibleContentSourceIds.ToArray());
         AddRules(command, rules);
         command.Parameters.AddWithValue("judged", JudgedPerClaim);
+        // The fetch refuses a start further off, so such a claim would only be put back once per gap.
+        command.Parameters.AddWithValue("reach", fetching.Value.MaximumStartWait);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {

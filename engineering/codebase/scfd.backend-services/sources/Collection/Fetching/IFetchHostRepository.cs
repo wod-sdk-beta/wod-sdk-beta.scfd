@@ -4,9 +4,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 /// <remarks>Register your own before <c>AddSourceCollection</c> for restart-proof or shared state.</remarks>
 public interface IFetchHostRepository
 {
-    /// <summary>Waits for the host's lock and returns a lease over its state.</summary>
+    /// <summary>Waits for the host's lock, for as long as the token allows, and returns a lease over its state.</summary>
     /// <param name="host">The lower-case IDNA host, without a trailing dot.</param>
-    /// <param name="cancellationToken">Cancels the wait for the lock.</param>
+    /// <param name="cancellationToken">Cancels the wait for the lock; nothing else ends it.</param>
     /// <returns>The lease, which releases the lock when disposed.</returns>
     Task<IFetchHostLease> AcquireAsync(string host, CancellationToken cancellationToken);
 }

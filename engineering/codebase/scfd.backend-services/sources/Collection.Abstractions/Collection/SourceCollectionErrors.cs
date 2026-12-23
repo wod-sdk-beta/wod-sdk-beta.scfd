@@ -35,6 +35,20 @@ public static class SourceCollectionErrors
         if (outcome == FetchOutcomeType.Ok)
             throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "A successful read is not an error.");
 
+        return FromFailure(new SourceFailure
+        {
+            OutcomeType = outcome, ChallengeType = challenge, RetryAfter = retryAfter, Evidence = evidence ?? new(),
+        }, message);
+    }
+
+    /// <summary>Creates the error of a failed read.</summary>
+    /// <param name="failure">Why the read failed; its wait is kept only for an outcome that names one.</param>
+    /// <param name="message">The read's message; a default names the outcome.</param>
+    /// <returns>The error, with its code and the failure in <see cref="AppError.Metadata"/>.</returns>
+    public static AppError FromFailure(SourceFailure failure, string? message)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        var outcome = failure.OutcomeType;
         var type = outcome switch
         {
             FetchOutcomeType.Gone => AppErrorType.NotFound,
@@ -42,12 +56,7 @@ public static class SourceCollectionErrors
             _ => AppErrorType.ExternalUnavailable,
         };
         var code = outcome is FetchOutcomeType.RenderRequired or FetchOutcomeType.CapabilityUnavailable ? RenderRequiredCode : SnakeCase(outcome.ToString());
-        var failure = new SourceFailure
-        {
-            OutcomeType = outcome, ChallengeType = challenge, RetryAfter = HasWait(outcome) ? retryAfter : null,
-            Evidence = evidence ?? new(),
-        };
-        var metadata = new Dictionary<string, object?> { [CodeKey] = code, [FailureKey] = failure };
+        var metadata = new Dictionary<string, object?> { [CodeKey] = code, [FailureKey] = HasWait(outcome) ? failure : failure with { RetryAfter = null } };
 
         return AppError.Of(type, message ?? $"The source answered {outcome}.", metadata);
     }
@@ -78,7 +87,7 @@ public static class SourceCollectionErrors
     /// <returns>The wait; <see langword="null"/> when the read named none.</returns>
     public static TimeSpan? RetryAfter(AppError error) => Failure(error)?.RetryAfter;
 
-    /// <summary>Tells whether an outcome keeps its wait: a refusal, or a fetch timeout whose page was not asked for.</summary>
+    /// <summary>Tells whether an outcome keeps its wait: a refusal or a fetch timeout.</summary>
     private static bool HasWait(FetchOutcomeType outcome) => outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom
         or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited or FetchOutcomeType.LoginRequired or FetchOutcomeType.FetchTimeout;
 

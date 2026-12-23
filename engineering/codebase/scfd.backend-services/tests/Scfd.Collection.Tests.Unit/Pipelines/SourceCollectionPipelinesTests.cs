@@ -126,6 +126,29 @@ public sealed class SourceCollectionPipelinesTests
     }
 
     [Fact]
+    public async Task Run_ShouldFailAfterOneRequest_WhenTheHostsRobotsTxtNeverAnswers()
+    {
+        var simulation = new Fetching.FetchSimulation();
+        simulation.Transport.Reply = _ => (string.Empty, TimeSpan.FromDays(20), null);
+        fetcher = simulation.Fetcher;
+        clock = simulation.Clock;
+        await using var provider = Provider();
+        // A run that asked again for ever would end here.
+        using var patience = new CancellationTokenSource(TimeSpan.FromDays(1), simulation.Clock);
+        Result<SourceCollectionPipelineRun>? run = null;
+        var walk = simulation.Start(async () => run = await provider.GetRequiredService<ISourceCollectionPipelines>().RunAsync(Name, patience.Token));
+
+        simulation.Run();
+        await walk;
+
+        var failure = SourceCollectionErrors.Failure(Error(run!))!;
+        failure.OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
+        failure.IsDeferred.Should().BeFalse();
+        failure.RetryAfter.Should().Be(TimeSpan.FromMinutes(5), "the caller learns how long the host is paused");
+        simulation.Transport.Starts.Should().ContainSingle().Which.Uri.AbsolutePath.Should().Be("/robots.txt");
+    }
+
+    [Fact]
     public async Task Run_ShouldFail_WhenThePipelineOrItsBrokerIsUnknown_OrTheFirstPageIsRefused()
     {
         await using var provider = Provider(pipeline => pipeline.Source = "missing-registry");
@@ -232,7 +255,7 @@ public sealed class SourceCollectionPipelinesTests
         private readonly HashSet<Uri> asked = [];
 
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) => asked.Add(request.Uri)
-            ? Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = wait, Message = "Too far off." })
+            ? Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = wait, IsDeferred = true })
             : pages.FetchAsync(request, cancellationToken);
     }
 

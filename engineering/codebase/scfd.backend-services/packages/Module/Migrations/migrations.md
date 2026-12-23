@@ -413,8 +413,9 @@ rows intact and avoid a general checksum repair.
   caller works and the others return at once. A month that `scfd.captures_default` already holds captures of gets no
   partition, since PostgreSQL refuses it and no row is moved; a warning names the month and the months after it still
   get theirs. A build waits at most 5 seconds for `scfd.captures`; then the call stops, and that month and the ones
-  after it wait for the next call. A call that fails at boot is logged and left to the daily upkeep, unless this month
-  has no partition: then the boot fails. Rollback restores 032's function; the partitions stay.
+  after it wait for the next call. The boot checks this month after its call, whether that failed or stopped early, and
+  fails when the month has no partition, unless `scfd.captures_default` already holds captures of it; any other failure
+  is logged and left to the daily upkeep. Rollback restores 032's function; the partitions stay.
 - `097-pipeline-plan-targets` adds `scfd.pipelines.target_key` and `plan`: a pipeline a source's plan declares holds its
   target's key and the target as last applied, both NULL or both set (`ck_pipelines_target`), and one row per target of a source
   (`ux_pipelines_content_source_target`). Standing rows stay NULL until the startup sync adopts them by URL. Its Rollback

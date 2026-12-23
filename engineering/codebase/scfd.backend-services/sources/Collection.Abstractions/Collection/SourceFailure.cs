@@ -27,6 +27,9 @@ public sealed record SourceFailure
     /// <summary>Gets the wait before asking again: a refusal's, or the time until a page not asked for may be.</summary>
     public TimeSpan? RetryAfter { get; init; }
 
+    /// <summary>Gets whether the page was not asked for: a wait of <see cref="RetryAfter"/>, not a failure.</summary>
+    public bool IsDeferred { get; init; }
+
     /// <summary>Gets what the failed read saw; every part is empty when it saw nothing.</summary>
     public SourceFailureEvidence Evidence { get; init; } = new();
 

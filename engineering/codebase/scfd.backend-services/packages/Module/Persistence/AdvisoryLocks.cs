@@ -27,11 +27,14 @@ internal static class AdvisoryLocks
     /// <summary>Serializes subject writes until the transaction ends.</summary>
     internal const string LockSubjects = "SELECT pg_advisory_xact_lock(" + SubjectsKey + ")";
 
+    /// <summary>Waits for a running <c>scfd.ensure_capture_partitions</c>, which takes the same lock, to end.</summary>
+    internal const string LockCapturePartitions = "SELECT pg_advisory_xact_lock(hashtextextended('scfd:capture-partitions',0))";
+
     /// <summary>Locks the fetch host <c>@host</c> until the transaction ends.</summary>
     internal const string LockFetchHost = "SELECT pg_advisory_xact_lock(" + FetchHostSpace + ", hashtext(@host))";
 
-    /// <summary>Locks the fetch host <c>$1</c> for the session, until it is unlocked.</summary>
-    internal const string LockFetchHostSession = "SELECT pg_advisory_lock(" + FetchHostSpace + ", hashtext($1))";
+    /// <summary>Locks the fetch host <c>@host</c> for the session, until it is unlocked.</summary>
+    internal const string LockFetchHostSession = "SELECT pg_advisory_lock(" + FetchHostSpace + ", hashtext(@host))";
 
     /// <summary>Releases the session lock on the fetch host <c>$1</c>.</summary>
     internal const string UnlockFetchHostSession = "SELECT pg_advisory_unlock(" + FetchHostSpace + ", hashtext($1))";

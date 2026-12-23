@@ -35,28 +35,38 @@ through `SourceFetchHandler`, which sends nothing that has not taken the host's 
   taught, so the first page keeps the `Crawl-delay` as well.
 - **Lock.** Never held while waiting for a turn. A request without a `RequestPace` is sent under it and counts its gap
   from its reply, so such requests never overlap; one with a `RequestPace` is sent outside it, so parallel fetches
-  overlap in flight and still start a gap apart. Every reply is recorded under the lock.
+  overlap in flight and still start a gap apart. Every reply and every failure is recorded under the lock, and a request
+  sent under it records its failure before it lets go, so nothing that waits goes out in between. An
+  `IFetchHostRepository` waits for the lock until the caller's token ends, with no timeout of its own.
 - **Not asked.** A fetch waits for a turn up to `MaximumStartWait` (half of `Timeout`) after it arrived. A turn further
-  off, a host paused after a hang, or a deadline that ended before the page was sent ends as `FetchTimeout` with a
-  `RetryAfter`: the page did not fail, and a turn that is too far off leaves the host's state as it was. A
-  `FetchTimeout` without a `RetryAfter` is a page that was sent and got no reply.
-- **Who waits.** The owner of the loop asks again after `RetryAfter`, within its own limits and its cancellation: the
-  engine requeues the item, `SourceCollectionPipelines` waits and asks again, the asset worker requeues the copy and
-  goes on from the icon it had reached.
+  off, a host paused after a hang, or a deadline that ended before anything was sent ends as `FetchTimeout` with
+  `IsDeferred` and a `RetryAfter` of at least the fetch minimum: the page did not fail, and a turn that is too far off
+  leaves the host's state as it was. Every other `FetchTimeout` is a failed read: a page without a reply names no
+  wait, a `robots.txt` without a reply names the pause it set.
+- **Who waits.** Only a deferred read is waited for, by the owner of the loop, within its own limits and its
+  cancellation: the engine requeues the item, `SourceCollectionPipelines` waits and asks again, the asset worker
+  requeues the copy and goes on from the icon it had reached. So a host whose `robots.txt` never answers uses up its
+  attempts as any silent host does.
 - **Committed.** A fetch that sent what the next fetch would have to send again (the page, whose redirect it follows,
   or robots its route keeps for one fetch only) waits for its turn up to the whole `Timeout`; a turn beyond that ends
   as `FetchTimeout` without a wait, since asking again would only repeat the same requests.
-- **Deadline.** `Timeout` runs on the fetch's clock from its arrival through lock, waits, robots and reply; nothing
-  waits past it. A host whose `Scfd:Fetch:Timeout` is longer than a step may run is refused at startup.
+- **Deadline.** `Timeout` runs on the fetch's clock from its arrival through lock, waits, robots and reply. Only the
+  record of a request sent outside the lock outlasts it: it waits for the lock at most another `Timeout`, so a refusal is
+  not lost. A host whose `Scfd:Fetch:Timeout` is longer than a step may run is refused at startup.
 - **Robots.** One answer per origin (scheme, host, port), the redirect a read has reached included, so the next fetch
   goes on from that hop: in the host's durable state on a shared route, in `RouteRobotsCache` (memory, by host and
   route key) on a fixed exit (`IFetchTransportLease.IsRobotsCachedByRoute`), and for one fetch on a private route or
   with credentials. An answer lasts `RobotsCacheDuration` plus one gap. An origin without an answer is read before
-  its page: not read never means allowed. A `401` or `403` disallows everything and pauses; a `5xx` pauses.
+  its page: not read never means allowed. A `401` or `403` disallows everything and pauses; a `5xx` pauses. A redirect
+  is followed within the host and its route, and one that leaves them ends the read and is forgotten.
+- **Retry-After.** Counts on every answer. On a refusal or an error it is the least the pause lasts; on a redirect or any
+  `robots.txt` answer it holds back the host's next request: within the fetch's deadline as its next start, beyond it
+  as a pause.
 - **Pauses.** A refusal, an HTTP or network error, an oversize reply and a reply awaited for half of `Timeout` pause
-  the host under the lock, and a pause answers every request with the outcome that set it (an unreadable stored reason
-  reads as rate limited) until it or a `Retry-After` ends. A shorter pause never shortens a longer one. A reply that
-  was read clears the failure state unless a pause began after its start, decays a raised delay and saves validators.
+  the host under the lock. A refusal told by its status or headers does so even when its body cannot be decoded. A
+  pause answers every request with the outcome that set it (an unreadable stored reason reads as rate limited) until
+  it or a `Retry-After` ends. A shorter pause never shortens a longer one. A reply that was read clears the failure
+  state unless a pause began after its start, decays a raised delay and saves validators.
 
 Beside the model:
 
@@ -74,8 +84,8 @@ Beside the model:
 - The request's cookies, response cache and prefix policy are ignored. The read is called at most once, only when the
   gate lets the page through, and throws `FetchTransportUnavailableException` when its capability is unavailable.
 - `FetchHostGate` runs the read through the fetch handler: the handler gets a route whose client answers the page with
-  the caller's read and passes every `robots.txt` request to the real route, so nothing in the policy is evaluated
-  twice or copied.
+  the caller's read and passes the requests the handler marks as robots requests, redirects included, to the real
+  route, so nothing in the policy is evaluated twice or copied.
 
 ## Decoding
 
@@ -170,7 +180,7 @@ services.AddSourceCollection(fetch => fetch.UserAgent = "Haven/1.0 (+https://exa
 - A page limit is 1 to 1,000; an automatic run interval is at least one minute, or omitted for on-demand runs.
 - A run starts at the first catalog page and walks up to its page limit; the handler receives each new or changed ad,
   and a failed detail read stays eligible on the next run. A read its host was not asked for yet (§ Fetching, not asked)
-  is waited for and asked again, until the run is cancelled. A run returns `NotFound` for an unknown pipeline or broker,
+  is waited for and asked again, until the run is cancelled; any other timeout fails. A run returns `NotFound` for an unknown pipeline or broker,
   `Conflict` while the pipeline already runs, `Validation` for invalid settings, or a catalog page's failure, whichever
   page it is; the counts of the pages before it are then not returned.
 - The hosted service runs each pipeline that states an `Interval`, once at start and then every interval; with none

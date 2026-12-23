@@ -27,7 +27,7 @@ internal sealed partial class HostUnpauser(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         // The host's fetch lock first, so waiting on a fetch in flight holds no scheduler lock; the scheduler's second.
-        await connection.ExecuteAsync(transaction, AdvisoryLocks.LockFetchHost, ct, ("host", hostKey));
+        await connection.LockFetchHostAsync(transaction, hostKey, ct);
         await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, ct);
 
         (DateTimeOffset? PausedUntil, DateTimeOffset? RetryAfterUntil, string? Reason)? host = null;

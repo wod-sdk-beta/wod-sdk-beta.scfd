@@ -20,11 +20,7 @@ internal sealed class PostgresFetchHostRepository(
 
         try
         {
-            await using (var command = new NpgsqlCommand(AdvisoryLocks.LockFetchHostSession, connection))
-            {
-                command.Parameters.AddWithValue(host);
-                await command.ExecuteNonQueryAsync(cancellationToken);
-            }
+            await connection.LockFetchHostAsync(transaction: null, host, cancellationToken);
 
             await using (var command = new NpgsqlCommand("INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES ($1,$2,$2) ON CONFLICT DO NOTHING", connection))
             {

@@ -145,10 +145,12 @@ calls the adapter's brokers.
 
 - a network item is claimed only when its host's `next_allowed_at` is at most `SourceFetchOptions.MaximumStartWait` away (half the fetch
   timeout, 30 s by default), the wait at which the fetch itself refuses a start; until then it stays queued and holds no worker slot
-- a `FetchTimeout` with a `RetryAfter` says the page was never asked for (`sources/Collection/README.md` § Fetching): the item goes back to
+- a `FetchTimeout` with `IsDeferred` says the page was never asked for (`sources/Collection/README.md` § Fetching): the item goes back to
   the queue, due after that wait, and the run stays `running`. It is no failed item or page of the run, no failed detail fetch, no failed check and
   no refusal of the lane, and it does not count toward `MaxAttemptsPerItem`; its attempt row keeps the outcome, the reason and the
-  retry time. Claims that pass the check together still meet such refusals: one of them takes the start, the others wait again
+  retry time. Claims that pass the check together still meet such refusals: one of them takes the start, the others wait again.
+  A `FetchTimeout` without it is a failed read, also when the host's `robots.txt` was asked for and did not answer; a `RetryAfter`
+  it names puts off the listing's next detail read
 - a claim first reads the pool's runs that can work now and the open lanes that hold work, and stops when there is none of either:
   every lane is paused or busy, or no run sets parallel fetches. It then takes the first item that fits in the order of
   `ix_work_item_open`, only among those runs and lanes. `enable_sort` is off for that statement alone, since the planner would
@@ -178,7 +180,8 @@ calls the adapter's brokers.
   after a commit is logged by the worker and the next failed run checks again
 - `UnpauseHostAsync` takes the host's fetch lock first (`PostgresFetchHostRepository`'s key), then the scheduler lock: waiting on
   a fetch in flight holds no scheduler lock, no code holding the fetch lease takes the scheduler lock so the order cannot
-  deadlock, and a long fetch (a pacing delay under the lease) delays only this call; a host with no pause still has stale
+  deadlock, and a long fetch (one without a pace of its own is sent under the lease) delays only this call, which has no command
+  timeout for that wait; a host with no pause still has stale
   values cleared, and `HostUnpause.WasPaused` tells the two apart; a host's own failure count stays
 
 ## Discovery

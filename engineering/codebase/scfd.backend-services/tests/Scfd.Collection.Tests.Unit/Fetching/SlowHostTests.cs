@@ -24,6 +24,7 @@ public sealed class SlowHostTests
 
         result.OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
         result.RetryAfter.Should().Be(TimeSpan.FromSeconds(30));
+        result.IsDeferred.Should().BeTrue();
         result.ResourceUsage.Requests.Should().Be(0);
         host.Transport.Requests.Should().BeEmpty();
         host.Hosts.State.NextAllowedAt.Should().Be(next, "a request that is not sent takes no start from the others");
@@ -145,6 +146,7 @@ public sealed class SlowHostTests
 
         result.OutcomeType.Should().Be(expected);
         result.RetryAfter.Should().BeNull("another fetch would send the same request and get no further");
+        result.IsDeferred.Should().BeFalse();
         starts.Should().HaveCount(requests);
         host.Hosts.State.PausedUntil.Should().BeNull();
         host.Hosts.State.NextAllowedAt.Should().Be(starts[^1].At.AddSeconds(gapSeconds));
@@ -229,12 +231,14 @@ public sealed class SlowHostTests
     {
         var host = new FetchTestHost();
         host.Options.Timeout = TimeSpan.FromMilliseconds(300);
+        host.Options.MinimumDelay = TimeSpan.FromSeconds(2);
         await using var held = await host.Hosts.AcquireAsync("example.com", CancellationToken.None);
 
         var result = await host.Fetcher.FetchAsync(Request(paced, robots: false)).WaitAsync(TimeSpan.FromSeconds(10));
 
         result.OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
-        result.RetryAfter.Should().NotBeNull("the page was not asked for, so the caller is told when to ask");
+        result.IsDeferred.Should().BeTrue("the page was not asked for");
+        result.RetryAfter.Should().Be(host.Options.MinimumDelay, "a host whose next start is unknown is not asked again at once");
         host.Transport.Requests.Should().BeEmpty();
     }
 

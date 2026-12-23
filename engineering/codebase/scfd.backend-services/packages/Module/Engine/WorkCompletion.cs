@@ -65,9 +65,9 @@ internal sealed class WorkCompletion(
         bool withinLimits = limit is null;
         bool ok = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone;
         bool refused = IsRefusal(result.OutcomeType);
-        // The fetch names a wait only for a page it never asked for, so the item is not yet read rather than failed.
+        // A page its host was never asked for is not yet read rather than failed.
         bool isNotYet = claim.Frozen.Type != WorkType.PostContentProcessing
-            && result is { OutcomeType: FetchOutcomeType.FetchTimeout, RetryAfter: not null };
+            && result is { OutcomeType: FetchOutcomeType.FetchTimeout, IsDeferred: true, RetryAfter: not null };
         int captured = 0;
         int created = 0;
         int unchanged = 0;

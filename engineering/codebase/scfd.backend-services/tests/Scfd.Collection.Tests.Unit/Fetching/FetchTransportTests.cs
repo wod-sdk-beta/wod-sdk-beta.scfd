@@ -83,8 +83,7 @@ public sealed class FetchTransportTests
             (await host.Fetcher.FetchAsync(request, cancellation.Token)).OutcomeType.Should().Be(expected);
 
         factory.Leases.Should().ContainSingle().Which.IsDisposed.Should().BeTrue();
-        // A failed reply is recorded under a second, brief lease.
-        host.Hosts.Acquisitions.Should().Be(scenario is "network" or "oversize" ? 2 : 1); host.Hosts.Disposals.Should().Be(host.Hosts.Acquisitions);
+        host.Hosts.Acquisitions.Should().Be(1, "a failure is recorded under the lease it was sent under"); host.Hosts.Disposals.Should().Be(1);
     }
 
     [Theory]
@@ -321,11 +320,12 @@ public sealed class FetchTransportTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task FetchAsync_ShouldPauseTheHost_WhenASentRequestGetsNoReply(bool paced, bool robots)
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    public async Task FetchAsync_ShouldPauseTheHost_WhenASentRequestGetsNoReply(bool paced, bool robots, bool ownRobots)
     {
         var host = new FetchTestHost();
         host.Options.Timeout = TimeSpan.FromMilliseconds(600);
@@ -337,16 +337,20 @@ public sealed class FetchTransportTests
         var request = Request() with
         {
             RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore, Pace = paced ? new RequestPace() : null,
+            Cookies = ownRobots ? new CookieContainer() : null,
         };
 
         var hung = await host.Fetcher.FetchAsync(request);
         var next = await host.Fetcher.FetchAsync(request);
 
         hung.OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
-        (hung.RetryAfter is null).Should().Be(!robots, "a page that was asked for failed; one whose robots.txt hung was not asked for");
+        hung.IsDeferred.Should().BeFalse("the host was asked and did not answer, for the page or for the robots.txt before it");
+        hung.RetryAfter.Should().Be(robots ? host.Options.RefusalBackoff : null);
         host.Hosts.State.PauseReason.Should().Be(nameof(FetchOutcomeType.FetchTimeout));
         host.Hosts.State.PausedUntil.Should().Be(host.Clock.Now + host.Options.RefusalBackoff);
         next.OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
+        next.IsDeferred.Should().BeTrue("a read that only finds the host paused was not asked for");
+        next.RetryAfter.Should().Be(host.Options.RefusalBackoff);
         next.ResourceUsage.Requests.Should().Be(0, "the paused host is not asked again");
     }
 
@@ -386,6 +390,64 @@ public sealed class FetchTransportTests
         (await fetch).OutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
 
         host.Hosts.State.PausedUntil.Should().BeNull("the host had a third of the deadline to answer");
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task FetchAsync_ShouldSaveTheStartItTakes_BeforeItSendsAnything(bool paced, bool robots)
+    {
+        var host = new FetchTestHost { Clock = { IsSkippingWaits = true } };
+        host.Options.MinimumDelay = TimeSpan.FromSeconds(2);
+        var saved = new List<TimeSpan>();
+        host.Transport.SendOverride = (_, _) =>
+        {
+            saved.Add(host.Hosts.State.NextAllowedAt - host.Clock.Now);
+            return Task.FromResult(FetchTestHost.Response(body: "User-agent: *\nAllow: /", type: "text/plain"));
+        };
+
+        await host.Fetcher.FetchAsync(Request() with
+        {
+            RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore, Pace = paced ? new RequestPace() : null,
+        });
+
+        saved.Should().HaveCount(robots ? 2 : 1).And.OnlyContain(gap => gap == host.Options.MinimumDelay, "a worker that dies in flight leaves its gap behind");
+    }
+
+    [Fact]
+    public async Task FetchAsync_ShouldReadRobotsFromItsStartAgain_WhenItsRedirectLeftTheHost()
+    {
+        var host = new FetchTestHost();
+        foreach (string location in new[] { "https://example.com/moved", "https://elsewhere.example/robots.txt" })
+        {
+            var redirect = FetchTestHost.Response(HttpStatusCode.MovedPermanently);
+            redirect.Headers.Location = new Uri(location);
+            host.Transport.Responses.Enqueue(redirect);
+        }
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "User-agent: *\nAllow: /", type: "text/plain"));
+        host.Transport.Responses.Enqueue(FetchTestHost.Response());
+        var request = Request() with { RobotsPolicyType = RobotsPolicyType.Obey };
+
+        var refused = await host.Fetcher.FetchAsync(request);
+        var read = await host.Fetcher.FetchAsync(request);
+
+        refused.OutcomeType.Should().Be(FetchOutcomeType.InvalidRedirect);
+        read.OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        host.Transport.Requests.Select(item => item.Uri.AbsolutePath).Should().Equal("/robots.txt", "/moved", "/robots.txt", "/event");
+    }
+
+    [Fact]
+    public async Task FetchAsync_ShouldSendNothing_WhenItsRouteMayNotReachTheStoredRobotsRedirect()
+    {
+        var (host, _) = Create();
+        host.Hosts.State.Robots["https://example.com"] = new RobotsAnswer(301, null, host.Clock.Now, new Uri("https://example.com:8443/robots.txt"), 1);
+
+        var result = await host.Fetcher.FetchAsync(Request() with { RobotsPolicyType = RobotsPolicyType.Obey });
+
+        result.OutcomeType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
+        host.Transport.Requests.Should().BeEmpty("another route stored that redirect, and this one may not follow it");
     }
 
     [Theory]

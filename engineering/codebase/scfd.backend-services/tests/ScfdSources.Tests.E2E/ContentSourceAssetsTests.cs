@@ -106,7 +106,7 @@ public sealed partial class ContentSourceAssetsTests
         // A host paced beyond one fetch's wait: its icon is not asked for right after its home page.
         int icons = 0;
         fixture.Fetcher.Reply = request => request.Uri.AbsolutePath == "/favicon.ico" && icons++ == 0
-            ? new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = TimeSpan.FromSeconds(45) } : null;
+            ? new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = TimeSpan.FromSeconds(45), IsDeferred = true } : null;
         using var worker = fixture.Worker();
 
         await worker.CopyAsync(asset, default);
@@ -116,6 +116,31 @@ public sealed partial class ContentSourceAssetsTests
             .Should().Equal([new Uri(asset.Url).PathAndQuery, "/favicon.ico", "/favicon.ico"],
                 "a favicon that starts over at its home page takes the host's turn again and never reaches its icon");
         fixture.Files.Uploads.Should().ContainSingle(upload => upload.IdempotencyKey == asset.Id.ToString("D"));
+    }
+
+    [Fact]
+    public async Task Claim_ShouldLeaveAnImageQueued_WhileTheHostItIsOnIsFurtherOffThanAFetchWaits()
+    {
+        await using var fixture = await Fixture.CreateAsync(new MediaAdapter("shop.example.test", new ContentSourceMediaHosts { Domains = ["cdn.example"] }));
+        var lane = await fixture.ContentSourceAsync("site", "shop.example.test", "official");
+        await fixture.CaptureAsync(lane, "https://img.cdn.example/one.jpg", "https://other.cdn.example/two.jpg");
+        await fixture.QueueAssetsAsync();
+        await fixture.ExecuteAsync("UPDATE scfd.source_assets SET retry_at=now()+interval '1 day' WHERE kind='favicon'");
+        async Task PaceAsync(string host, int seconds) => await fixture.ExecuteAsync("""
+            INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES(@host,now()+@wait,now())
+            ON CONFLICT (host_key) DO UPDATE SET next_allowed_at=excluded.next_allowed_at
+            """, ("host", host), ("wait", TimeSpan.FromSeconds(seconds)));
+        await PaceAsync("shop.example.test", 3600);
+        await PaceAsync("img.cdn.example", 45);
+
+        var first = await fixture.ClaimAssetAsync();
+        var none = await fixture.ClaimAssetAsync();
+        await PaceAsync("img.cdn.example", 20);
+        var second = await fixture.ClaimAssetAsync();
+
+        first!.Url.Should().Be("https://other.cdn.example/two.jpg", "the pace of the source's own pages holds back no file on another host");
+        none.Should().BeNull("the fetch would refuse a start this far off, once a gap");
+        second!.Url.Should().Be("https://img.cdn.example/one.jpg", "the fetch can wait out the rest");
     }
 
     [Fact]

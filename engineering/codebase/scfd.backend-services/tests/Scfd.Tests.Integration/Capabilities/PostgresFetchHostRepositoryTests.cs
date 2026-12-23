@@ -66,6 +66,23 @@ public sealed class PostgresFetchHostRepositoryTests
     }
 
     [Fact]
+    public async Task AcquireAsync_ShouldWaitPastACommandsTimeout_WhileAnotherLeaseHoldsTheHost()
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+        await using var impatient = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(host.ConnectionString) { CommandTimeout = 1 });
+        var holder = await new PostgresFetchHostRepository(source, host.Clock).AcquireAsync("example.com", CancellationToken.None);
+        var waiting = new PostgresFetchHostRepository(impatient, host.Clock).AcquireAsync("example.com", CancellationToken.None);
+
+        var ended = await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(2.5)));
+        await holder.DisposeAsync();
+
+        ended.Should().NotBe(waiting, "only the caller's token ends the wait for a host's lock");
+        await using var next = await waiting.WaitAsync(TimeSpan.FromSeconds(20));
+        next.State.PausedUntil.Should().BeNull();
+    }
+
+    [Fact]
     public async Task AcquireAsync_ShouldUnlockTheHost_WhenCancelledAtTheHostRow()
     {
         await using var host = await ModuleHost.StartAsync();

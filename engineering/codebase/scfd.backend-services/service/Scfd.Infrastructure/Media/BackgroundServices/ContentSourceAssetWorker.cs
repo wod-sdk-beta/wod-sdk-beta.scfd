@@ -189,7 +189,7 @@ internal sealed partial class ContentSourceAssetWorker(
 
             // An icon its host was not asked for yet is asked first by the next claim, which then leaves the home page alone:
             // starting over there would take the host's turn again, and on a slow host no icon would ever be reached.
-            if (result is { OutcomeType: FetchOutcomeType.FetchTimeout, RetryAfter: not null })
+            if (result is { IsDeferred: true })
                 iconsLeft[asset.Id] = icons[index..];
             if ((result?.OutcomeType == FetchOutcomeType.Ok && ContentSourceImageFormat.From(result.Document?.ContentType) is not null)
                 || result?.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))

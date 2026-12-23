@@ -26,6 +26,7 @@ internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider cloc
                 OutcomeType = metadata?.OutcomeType ?? (response.IsSuccessStatusCode ? FetchOutcomeType.Ok : FetchOutcomeType.HttpError),
                 ChallengeType = metadata?.ChallengeType,
                 RetryAfter = metadata?.RetryAfter,
+                IsDeferred = metadata?.IsDeferred == true,
                 Message = metadata?.Message,
                 IsNotModified = response.StatusCode == System.Net.HttpStatusCode.NotModified,
                 ResourceUsage = FetchResourceUsageCounters.Read(message),

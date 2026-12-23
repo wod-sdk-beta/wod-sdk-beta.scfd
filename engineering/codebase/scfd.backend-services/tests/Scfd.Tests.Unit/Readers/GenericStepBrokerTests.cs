@@ -79,6 +79,18 @@ public sealed class GenericStepBrokerTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Check_ShouldTellAPageThatWasNotAskedFor_FromOneThatTimedOut(bool isDeferred)
+    {
+        var fetcher = new Fetcher(new() { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = TimeSpan.FromMinutes(3), IsDeferred = isDeferred });
+
+        var result = await new GenericStepBroker("generic-page", "check", fetcher, []).ExecuteAsync(Item(), new Context());
+
+        (result.OutcomeType, result.RetryAfter, result.IsDeferred).Should().Be((FetchOutcomeType.FetchTimeout, TimeSpan.FromMinutes(3), isDeferred));
+    }
+
+    [Theory]
     [InlineData(404)]
     [InlineData(410)]
     public async Task Check_ShouldEmitStrongEvidenceOnlyForDirectMissingResponses(int status)

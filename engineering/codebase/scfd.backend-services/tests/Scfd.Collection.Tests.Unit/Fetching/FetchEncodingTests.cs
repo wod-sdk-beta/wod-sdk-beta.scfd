@@ -149,6 +149,32 @@ public sealed class FetchEncodingTests
     }
 
     [Theory]
+    [InlineData("zstd", HttpStatusCode.TooManyRequests, false, false, FetchOutcomeType.RateLimited)]
+    [InlineData("zstd", HttpStatusCode.TooManyRequests, true, false, FetchOutcomeType.RateLimited)]
+    [InlineData("zstd", HttpStatusCode.TooManyRequests, false, true, FetchOutcomeType.RateLimited)]
+    [InlineData("gzip", HttpStatusCode.TooManyRequests, false, false, FetchOutcomeType.RateLimited)]
+    [InlineData("zstd", HttpStatusCode.Forbidden, false, false, FetchOutcomeType.Blocked)]
+    public async Task Fetch_ShouldPauseTheHost_WhenARefusalsBodyCannotBeDecoded(
+        string encoding, HttpStatusCode status, bool paced, bool robots, FetchOutcomeType expected)
+    {
+        var host = Create(false);
+        var refusal = FetchTestHost.Encoded(Page(1), encoding);
+        refusal.StatusCode = status;
+        refusal.Headers.RetryAfter = new(TimeSpan.FromHours(2));
+        host.Transport.Responses.Enqueue(refusal);
+        var request = Request(paced) with { RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore };
+
+        var refused = await host.Fetcher.FetchAsync(request);
+        var next = await host.Fetcher.FetchAsync(request);
+
+        refused.OutcomeType.Should().Be(expected);
+        refused.RetryAfter.Should().Be(TimeSpan.FromHours(2));
+        host.Hosts.State.PausedUntil.Should().Be(host.Clock.Now.AddHours(2));
+        next.OutcomeType.Should().Be(expected);
+        host.Transport.Requests.Should().ContainSingle("the paused host is not asked again");
+    }
+
+    [Theory]
     [InlineData("gzip", false, false)]
     [InlineData("br", false, false)]
     [InlineData("gzip", true, false)]

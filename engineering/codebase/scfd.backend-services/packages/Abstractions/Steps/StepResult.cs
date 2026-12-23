@@ -34,6 +34,9 @@ public sealed record StepResult
     /// <summary>Gets how long the host asked to wait.</summary>
     public TimeSpan? RetryAfter { get; init; }
 
+    /// <summary>Gets whether the page was not asked for: a wait of <see cref="RetryAfter"/>, not a failure.</summary>
+    public bool IsDeferred { get; init; }
+
     /// <summary>Gets a short description for the run's log.</summary>
     public string? Message { get; init; }
 }

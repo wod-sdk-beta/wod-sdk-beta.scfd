@@ -117,6 +117,47 @@ public sealed class SlowHostReadTests
         (await ReadAsync(host, run)).Status.Should().Be(RunStatus.Completed);
     }
 
+    [Fact]
+    public async Task Detail_ShouldCountAnAttempt_WhenItsHostsRobotsTxtDoesNotAnswer()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var pipeline = (await host.RegisterAsync()).PipelineId;
+        Publish(host, 1);
+        await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
+        var pause = TimeSpan.FromHours(20);
+        host.Fetcher.Set(First, (_, _) => Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = pause }));
+
+        var run = await RunAsync(host, pipeline, WorkType.PostFollowUpCapture);
+
+        run.Status.Should().NotBe(RunStatus.Running, "the page was asked for and failed");
+        run.Failed.Should().Be(1);
+        run.FetchOutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
+        (await host.ScalarAsync<int>("SELECT detail_attempts FROM scfd.discoveries")).Should().Be(1);
+        (await host.ScalarAsync<DateTimeOffset>("SELECT next_detail_at FROM scfd.discoveries"))
+            .Should().Be(host.Clock.GetUtcNow() + pause, "the listing is not due while its host is paused");
+    }
+
+    [Fact]
+    public async Task Run_ShouldEndFailedAfterOneRequest_WhenTheHostsRobotsTxtNeverAnswers()
+    {
+        var asked = new List<string>();
+        await using var host = await EngineHost.StartAsync(services =>
+        {
+            ReadThroughTheRealFetch(services, TimeProvider.System, request => throw new InvalidOperationException(request.RequestUri!.AbsolutePath));
+            services.RemoveAll<IFetchTransportFactory>().AddSingleton<IFetchTransportFactory>(new Silence(asked));
+            services.Configure<SourceFetchOptions>(options => options.Timeout = TimeSpan.FromSeconds(2));
+        });
+        var pipeline = (await host.RegisterAsync()).PipelineId;
+
+        var run = await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
+
+        run.Status.Should().Be(RunStatus.Failed);
+        run.Failed.Should().Be(1);
+        run.FetchOutcomeType.Should().Be(FetchOutcomeType.FetchTimeout);
+        asked.Should().Equal("/robots.txt");
+        (await host.ScalarAsync<bool>("SELECT paused_until IS NOT NULL FROM scfd.host_state")).Should().BeTrue();
+    }
+
     [Theory]
     [InlineData("Crawl-delay: 120", 2000, null, 120)]
     [InlineData("Crawl-delay: 120", 2000, 250, 120)]
@@ -171,7 +212,7 @@ public sealed class SlowHostReadTests
     {
         before?.Invoke();
 
-        return Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = wait, Message = "Too far off." });
+        return Task.FromResult(new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = wait, IsDeferred = true });
     });
 
     private static void Publish(EngineHost host, int events)
@@ -247,6 +288,21 @@ public sealed class SlowHostReadTests
             var (body, contentType) = reply(request);
 
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, contentType) });
+        }
+    }
+
+    /// <summary>A host that takes every request and answers none.</summary>
+    private sealed class Silence(List<string> asked) : HttpMessageHandler, IFetchTransportFactory
+    {
+        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false)));
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            asked.Add(request.RequestUri!.AbsolutePath);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+
+            throw new InvalidOperationException("Only the read's deadline ends this request.");
         }
     }
 

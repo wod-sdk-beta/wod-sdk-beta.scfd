@@ -207,8 +207,9 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(SourceCollectionErrors.InvalidRequest(message));
 
     private static AppError ReadError(CollectedPage collected, FetchOutcomeType outcome, string? message) =>
-        SourceCollectionErrors.FromOutcome(outcome, collected.RetryAfter, message, collected.ChallengeType, new SourceFailureEvidence
+        SourceCollectionErrors.FromFailure(new SourceFailure
         {
-            HttpStatus = collected.Document?.StatusCode, FinalUrl = collected.Document?.FinalUrl, Message = message,
-        });
+            OutcomeType = outcome, ChallengeType = collected.ChallengeType, RetryAfter = collected.RetryAfter, IsDeferred = collected.IsDeferred,
+            Evidence = new() { HttpStatus = collected.Document?.StatusCode, FinalUrl = collected.Document?.FinalUrl, Message = message },
+        }, message);
 }

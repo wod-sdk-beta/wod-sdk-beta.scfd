@@ -129,7 +129,7 @@ internal sealed class SourceCollectionPipelines(
             var result = await read();
 
             if (result is not Result<T>.Failure failure
-                || SourceCollectionErrors.Failure(failure.Error) is not { OutcomeType: FetchOutcomeType.FetchTimeout, RetryAfter: { } wait })
+                || SourceCollectionErrors.Failure(failure.Error) is not { IsDeferred: true, RetryAfter: { } wait })
                 return result;
 
             await Task.Delay(wait, clock, cancellationToken);

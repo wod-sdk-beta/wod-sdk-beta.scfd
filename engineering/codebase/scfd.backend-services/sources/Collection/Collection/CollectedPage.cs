@@ -21,6 +21,9 @@ public sealed record CollectedPage
     /// <summary>Gets the host's wait, when it named one.</summary>
     public TimeSpan? RetryAfter { get; init; }
 
+    /// <summary>Gets whether the page was not asked for: a wait of <see cref="RetryAfter"/>, not a failure.</summary>
+    public bool IsDeferred { get; init; }
+
     /// <summary>Gets a diagnostic message.</summary>
     public string? Message { get; init; }
 

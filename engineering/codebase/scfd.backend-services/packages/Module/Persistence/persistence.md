@@ -15,8 +15,9 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 
 - `AdvisoryLocks` holds every advisory lock key and statement; a new lock is declared there. A lock taken through the
   SDK's `AcquireTransactionLocksAsync` keeps only its key in `AdvisoryLocks`. A stored function's lock stays in its SQL:
-  `scfd:capture-partitions` in `scfd.ensure_capture_partitions`.
-- `SqlExtensions` is the one helper for hand-written SQL: parameterized commands on a connection and the pool lock.
+  `scfd:capture-partitions` in `scfd.ensure_capture_partitions`, which `LockCapturePartitions` waits for at boot.
+- `SqlExtensions` is the one helper for hand-written SQL: parameterized commands on a connection, the pool lock and the
+  fetch host lock. Take a host's lock through `LockFetchHostAsync` alone: its wait has no command timeout.
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.
 - The context runs the be sdk's `AuditInterceptor`: an entity that is `IUpdatedTimeAuditable` (`ContentSourceSettingsEntity`,

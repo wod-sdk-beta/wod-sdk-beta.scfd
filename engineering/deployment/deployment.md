@@ -321,7 +321,8 @@ posts; the source media worker runs only while `Scfd:Worker:Enabled` is true, an
 host loaded. Images already copied stay readable without the package. Eligible images are on the source's own host or on the image domains its adapter declares
 (`AdapterDescriptor.Media`; OLX declares `olxcdn.com`, first 6 images of a post), a declared domain and its subdomains
 only, with the default port and no credentials in the URL. Requests use SCFD's robots policy and host pacing, and a
-declared domain's images keep the adapter's gap per image host. SCFD serves the stored bytes through the source's
+declared domain's images keep the adapter's gap per image host. An image waits in the queue until its host's next start
+is near enough for a fetch to wait for, so a slow image host holds back no other. SCFD serves the stored bytes through the source's
 authorized API and uses the source URL while an image copy is pending or unavailable.
 
 Operators choose which WebP sizes to generate under **System → Media**. New instances enable all five presets

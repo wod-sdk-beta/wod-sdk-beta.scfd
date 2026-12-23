@@ -64,7 +64,11 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         await using (var lease = await context.AcquireRequestAsync(gap, cancellationToken))
         {
             if (lease.OutcomeType != FetchOutcomeType.Ok)
-                return new() { OutcomeType = lease.OutcomeType, RetryAfter = lease.RetryAfter, Message = "The provider request gate did not admit this request." };
+                return new()
+                {
+                    OutcomeType = lease.OutcomeType, RetryAfter = lease.RetryAfter, IsDeferred = lease.OutcomeType == FetchOutcomeType.FetchTimeout,
+                    Message = "The provider request gate did not admit this request.",
+                };
 
             result = await broker.ReadTracedAsync(username, pageSize, after, context, cancellationToken);
             await lease.CompleteAsync(result.OutcomeType, result.RetryAfter, cancellationToken);
