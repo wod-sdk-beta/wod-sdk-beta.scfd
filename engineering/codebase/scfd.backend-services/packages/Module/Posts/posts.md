@@ -85,8 +85,8 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
 - `PostDuplicateRules` (`packages/Abstractions/Posts`), shared with the fake, says which readings are never one post by
   their text alone: other contacts, another number signature (dates and prices), or a link that is a reply or a part of a
   post. The intake's candidate query compares the contacts in SQL (`link_readings.contacts`), to the same effect
-- `NumberSignature` keeps the key names its hashed booleans had before they became predicates, so every stored `num_sig`
-  still matches a new capture of the same post
+- `NumberSignature` hashes the names its members had before v0.4.1 (`role`, `precision`, `certainty`, `yearInferred`, `negotiable`), so
+  every `num_sig` an older store holds still matches a new capture of the same post
 - `WriteTagsAsync`: the answer is keyed by `(post_id, content_hash)`; the write-back keeps the title and text, so its
   content hash already has a done answer and queues nothing; the same resolve writes the event kind of a done
   `extract-event` answer about the same content, in one revision; identical tags leave `base` unchanged, with no

@@ -1169,7 +1169,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         {
             ["listing"] = JsonSerializer.Deserialize<JsonElement>("""
                 {"schema":"{{schema}}","property":{},"unit":{},"offers":[{"isNegotiable":true}],
-                "features":[{"code":"lift","scope":"building","isPresent":true}],"publisher":{"isVerified":true},
+                "features":[{"code":"lift","scopeType":"building","isPresent":true}],"publisher":{"isVerified":true},
                 "mapping":{"sourceSchema":"olx@1","version":"1"},
                 "evidence":[{"path":"/offers/0/isNegotiable","sourcePath":"/negotiable","raw":"yes","method":"native"}],
                 "unknownValues":[{"path":"/publisher/isVerified","sourcePath":"/verified","raw":"?","reason":"unknown"}]}

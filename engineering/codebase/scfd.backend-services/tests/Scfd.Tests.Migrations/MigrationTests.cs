@@ -805,9 +805,11 @@ public sealed class MigrationTests : IAsyncLifetime
         // The base repeats an old word, which is no link's run kind and stays.
         static string Payload(params string?[] kinds) =>
             $$"""{"revision":1,"base":{"title":"Show","eventKind":"discover"},"links":[{{string.Join(',', kinds.Select((kind, index) => Link(index, kind)))}}]}""";
-        // The keys 080 and 090 renamed in the model, not in an old document, are read as the model spells them.
+        // 090 and 106 give an old document the names the model reads.
+        static string AtHead(string payload) => payload.Replace("\"postSourceId\":", "\"contentSourceId\":").Replace("\"eventKind\":", "\"formatType\":")
+            .Replace("\"state\":", "\"status\":").Replace("\"role\":", "\"roleType\":").Replace("\"lastCheckRunKind\":", "\"lastCheckRunType\":");
         static PostLinkModel[] Links(string payload) =>
-            JsonDocument.Parse(payload.Replace("\"postSourceId\":", "\"contentSourceId\":").Replace("\"state\":", "\"status\":").Replace("\"role\":", "\"roleType\":").Replace("\"lastCheckRunKind\":", "\"lastCheckRunType\":"))
+            JsonDocument.Parse(AtHead(payload))
                 .RootElement.GetProperty("links").Deserialize<PostLinkModel[]>(JsonOptionsConstants.Default)!;
         var old = Payload("discover", "harvest", "process", "capture", null);
         var renamed = Payload("post_preview_capture", "post_follow_up_capture", "post_content_processing", "capture", null);
@@ -852,19 +854,17 @@ public sealed class MigrationTests : IAsyncLifetime
         links.Select(link => link.LastCheckRunType).Should().Equal(
             WorkType.PostPreviewCapture, WorkType.PostFollowUpCapture, WorkType.PostContentProcessing, WorkType.Capture, null);
         links.Select(link => link.ExternalKey).Should().Equal("0", "1", "2", "3", "4");
-        // 090 names the links' source key at head.
-        var renamedAtHead = renamed.Replace("\"postSourceId\":", "\"contentSourceId\":");
-        (await IsHolding("old", renamedAtHead)).Should().BeTrue("only the links' run kinds change");
+        (await IsHolding("old", AtHead(renamed))).Should().BeTrue("the links' run kinds change, and the names");
         (await ScalarAsync<string>(Untouched)).Should().Be(untouched, "an event without an old value is not rewritten");
-        (await IsHolding("renamed", renamedAtHead)).Should().BeTrue("a link without an old run kind keeps it");
-        (await IsHolding("settled", settled.Replace("\"postSourceId\":", "\"contentSourceId\":"))).Should().BeTrue("a link without an old run kind keeps it");
+        (await IsHolding("renamed", AtHead(renamed))).Should().BeTrue("a link without an old run kind keeps it");
+        (await IsHolding("settled", AtHead(settled))).Should().BeTrue("a link without an old run kind keeps it");
         (await ScalarAsync<string>(Records)).Should().Be(
             "mixed links.1.lastCheckRunKind=harvest, "
             + "old links.0.lastCheckRunKind=discover, old links.1.lastCheckRunKind=harvest, old links.2.lastCheckRunKind=process, "
             + "purged links.0.lastCheckRunKind=discover, purged links.1.lastCheckRunKind=harvest, purged links.2.lastCheckRunKind=process");
 
         // An event written since 035 arrives, and a recorded one goes.
-        await ExecuteAsync(Event("later", renamedAtHead) + "DELETE FROM scfd.subscription_event WHERE item_id = 'purged';");
+        await ExecuteAsync(Event("later", AtHead(renamed)) + "DELETE FROM scfd.subscription_event WHERE item_id = 'purged';");
         var versions = await ScalarAsync<string>(Versions);
         var records = await ScalarAsync<string>(RecordVersions);
         await ExecuteAsync(MigrationSql(migration, "Apply"));
@@ -876,7 +876,7 @@ public sealed class MigrationTests : IAsyncLifetime
         (await IsHolding("old", old)).Should().BeTrue();
         (await IsHolding("mixed", mixed)).Should().BeTrue("only the recorded path takes its old name");
         (await IsHolding("renamed", renamed)).Should().BeTrue("Apply did not change it");
-        (await IsHolding("later", renamed)).Should().BeTrue("Apply did not change it");
+        (await IsHolding("later", AtHead(renamed).Replace("\"contentSourceId\":", "\"postSourceId\":"))).Should().BeTrue("only 090 renames without a record");
         Links(await ScalarAsync<string>("SELECT payload::text FROM scfd.subscription_event WHERE item_id = 'later'"))
             .Select(link => link.LastCheckRunType).Should().Equal(
                 WorkType.PostPreviewCapture, WorkType.PostFollowUpCapture, WorkType.PostContentProcessing, WorkType.Capture, null);
@@ -1914,9 +1914,9 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ScalarAsync<string>(KindsNow)).Should().Be(
             "capture,capture,post_content_processing,post_content_processing,post_follow_up_capture,post_follow_up_capture,post_preview_capture");
         var frozen = await ScalarAsync<string>(Frozen);
-        frozen.Should().Contain("\"kind\": \"postFollowUpCapture\"").And.Contain("\"postPreviewCapture\": [").And.Contain("\"postContentProcessing\": [")
+        frozen.Should().Contain("\"type\": \"postFollowUpCapture\"").And.Contain("\"postPreviewCapture\": [").And.Contain("\"postContentProcessing\": [")
             .And.NotContain("\"discover\"").And.NotContain("\"harvest\"");
-        (await ScalarAsync<string>("SELECT frozen::text FROM scfd.runs WHERE type = 'capture'")).Should().Contain("\"kind\": \"capture\"");
+        (await ScalarAsync<string>("SELECT frozen::text FROM scfd.runs WHERE type = 'capture'")).Should().Contain("\"type\": \"capture\"");
         (await ScalarAsync<bool>("SELECT count(*) = 1 FROM pg_constraint WHERE conname = 'ck_runs_kind' AND convalidated")).Should().BeTrue();
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 34, CancellationToken.None)).Should().Equal(Migrations.Skip(34).Reverse());
@@ -2102,20 +2102,21 @@ public sealed class MigrationTests : IAsyncLifetime
 
         var bases = await ScalarAsync<string>(Bases);
         bases.Should().NotContain("classification").And.NotContain("verdict");
-        bases.Should().Be("""{"kind": "event", "title": "Show", "eventKind": "runway", "fieldSources": {"title": {"rule": "t"}}}|"""
-            + """{"kind": "event", "title": "Fair"}|{"kind": "event", "title": "Plain"}""",
+        bases.Should().Be("""{"type": "event", "title": "Show", "formatType": "runway", "fieldSources": {"title": {"rule": "t"}}}|"""
+            + """{"type": "event", "title": "Fair"}|{"type": "event", "title": "Plain"}""",
             "an extract-event format becomes the event kind; a kind copied from the subject type goes with the verdict");
         (await ScalarAsync<string>(Provenance)).Should().Be($$"""{"title": "{{link}}"}|{"title": "{{link}}"}|{}""");
         (await ScalarAsync<string>(Readings)).Should().Be("""{"title": "Show"}|{"title": {"rule": "t"}}""");
         var payloads = await ScalarAsync<string>(Payloads);
         payloads.Should().NotContain("classification");
-        payloads.Should().Contain("\"eventKind\": \"runway\"").And.Contain("\"fieldSources\": {}");
+        payloads.Should().Contain("\"formatType\": \"runway\"").And.Contain("\"fieldSources\": {}");
         (await ScalarAsync<string>(Revisions)).Should().Be("created;extras,tags;;");
 
         var stripped = (bases, payloads);
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().BeEmpty();
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 36, CancellationToken.None)).Should().Equal(Migrations.Skip(36).Reverse());
-        (await ScalarAsync<string>(Bases), await ScalarAsync<string>(Payloads)).Should().Be(stripped, "the verdicts cannot come back");
+        (await ScalarAsync<string>(Bases), await ScalarAsync<string>(Payloads)).Should().Be((Before106(bases), Before106(payloads)), "the verdicts cannot come back");
+        static string Before106(string documents) => documents.Replace("\"type\":", "\"kind\":").Replace("\"formatType\":", "\"eventKind\":");
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(36));
         (await ScalarAsync<string>(Bases), await ScalarAsync<string>(Payloads)).Should().Be(stripped, "a rerun finds nothing left to do");
     }

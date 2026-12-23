@@ -260,6 +260,8 @@ schema owner at startup.
 1. Rehearse on an isolated restore with its own Files service and consumer delivery disabled. Test the restore
    before scheduling a maintenance window. On the target, stop traffic, all hosts, workers and other migration
    jobs, including Wheelhouse automation. Take a fresh backup and preserve the journal, audit events and Files data.
+   Run `ANALYZE` on a restored store before anything reads it: a dump brings no planner statistics. On a restored
+   Haven copy the processed posts of a source took 3 to 5 s without them and about 1 s with them.
 2. Set `DB_CONNECTION` securely for `Scfd.Api`. It overrides `DatabaseSettings:ConnectionString`. Check the host
    and database independently because `--confirm` checks only the exact database name. Use a direct or
    session-pinned PostgreSQL connection and allow two simultaneous connections for the session lock and SDK runner.

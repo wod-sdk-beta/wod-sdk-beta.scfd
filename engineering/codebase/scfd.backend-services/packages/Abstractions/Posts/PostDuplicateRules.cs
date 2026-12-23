@@ -21,6 +21,9 @@ internal static class PostDuplicateRules
     /// <remarks>The hashed key names never change, so every stored <c>num_sig</c> still matches.</remarks>
     internal static byte[] NumberSignature(PostEnvelope value, JsonSerializerOptions wire) => MD5.HashData(Encoding.UTF8.GetBytes(
         JsonSerializer.Serialize(new { value.Dates, value.Prices }, wire)
+            .Replace("\"roleType\":", "\"role\":", StringComparison.Ordinal)
+            .Replace("\"precisionLevel\":", "\"precision\":", StringComparison.Ordinal)
+            .Replace("\"certaintyType\":", "\"certainty\":", StringComparison.Ordinal)
             .Replace("\"isYearInferred\":", "\"yearInferred\":", StringComparison.Ordinal)
             .Replace("\"isNegotiable\":", "\"negotiable\":", StringComparison.Ordinal)));
 }

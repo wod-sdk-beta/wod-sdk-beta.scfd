@@ -89,7 +89,7 @@ internal static class PostgresEventMatchRepository
                   WHERE b.post_id=@post AND b.use_case='extract-event')
             )
             SELECT q.id,q.name,q.aliases,q.facts->>'organizer',q.facts->'place'->>'venue',
-              q.facts->'place'->>'city',q.facts->>'format',q.starts::text,q.ends::text,
+              q.facts->'place'->>'city',q.facts->>'formatType',q.starts::text,q.ends::text,
               q.updated_at,q.name_score,(
                 SELECT left(p.base->>'text',@limitText) FROM scfd.subject_relations b JOIN scfd.posts p
                   ON p.id=b.post_id

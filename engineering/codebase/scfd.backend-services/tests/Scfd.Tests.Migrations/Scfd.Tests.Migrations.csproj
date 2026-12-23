@@ -28,6 +28,12 @@
     <ProjectReference Include="..\Shared\Scfd.Tests.Shared.csproj" />
   </ItemGroup>
 
+  <!-- The member snapshot also names every jsonb column. -->
+  <ItemGroup>
+    <None Include="..\Scfd.Tests.Architecture\Persistence\Snapshots\stored-members.txt" Link="Snapshots\stored-members.txt"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>

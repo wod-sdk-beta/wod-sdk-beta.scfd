@@ -8,6 +8,8 @@ A change takes the next free number. Source readers add no schema.
   in one transaction and hold their locks until then; a headed file runs alone and bare. Either way every statement can
   run again, so a rerun after an interrupted run finishes the rest.
 - The EF context (`Persistence/ScfdDbContext`) maps over the SQL in the same schema and never creates it.
+- A member of a stored type takes a new name in this order: a migration that rewrites every jsonb column that holds it (`106`),
+  then its line in `tests/Scfd.Tests.Architecture/Persistence/Snapshots/stored-members.txt`, whose test fails until both are done.
 
 ## Guarded 037 repair
 
@@ -42,6 +44,8 @@ rows intact and avoid a general checksum repair.
   - Post search: the source's catalog entry gates the keyword query and the page of evidence; the test turns the entry
     on for the two reads and off again.
   - The reads that claim work write, so they follow the rollback check.
+- `StoredMemberNameTests` writes each document `106` renames once, with a renamed key as `old|new`: the store at 105 takes the
+  old names, a second one both. It also fails when a jsonb column of the schema has no entry in the stored member snapshot.
 - `074`/`075` fixtures: the nodes are those the Telegram and Instagram readers return today; an Instagram announcement
   is a schema.org event whose evidence `074` renamed.
   - The decoy envelope holds the keys' old names where the migration looks for none: another source schema and another
@@ -294,7 +298,7 @@ rows intact and avoid a general checksum repair.
 - `080-enum-member-names` renames 26 columns to their C# member's name (`kind` to `type`, `state` to `status`, `mode` to
   `mode_type`, `role` to `role_type`) and the native enum types `post_source_robots_policy` and `post_source_state` to
   `robots_policy_type` and `post_source_status`. Constraint and index names stay. The Rollback restores the old names.
-  Stored JSON documents keep their old keys. It also redefines
+  Stored JSON documents keep their old keys until `106-stored-member-names`. It also redefines
   `scfd.search_event_spans` to read the stored dates' `roleType` and `certaintyType` and the extraction occurrences'
   `certaintyType`; the Rollback restores the old keys.
 - `081-post-source-shape` addresses a post source by what it is. It adds the unique snake_case `key` (`ux_post_sources_key`,
@@ -482,6 +486,21 @@ rows intact and avoid a general checksum repair.
     stored pages name the old address and the two orders list different pages.
   - `scfd.start_address_rewrites` records each pipeline moved. Rollback restores only those that still start at the plain address
     and whose former one is free, and drops the table. Moved work keeps the plain address, which an older release reads too.
+- `106-stored-member-names` gives the stored documents the member names v0.4.1 gave the types that read them (`kind` to `type`,
+  `precision` to `precisionLevel`, `tier` to `tierLevel`, `role` to `roleType`); `080` renamed the columns only, so an upgraded
+  store answered 500 for every post. The Apply lists the columns; each name moves only where its type had it.
+  - What a publisher, an operator or an adapter named stays: `schemaOrg`, a listing's attributes, a scope's parameters, a tag
+    flag's `field`. So do the keys of a source's native fields, but for the five sources whose own types were renamed.
+  - What names a member moves with it: `evidence[].path`, `unknownValues[].path` and `sourcePath` of a listing, `field` in an
+    occurrence's history, and `post_revisions.prices_hash`, which hashes the stored prices.
+  - A run frozen before a source had a `key`, `url`, `platformInstanceType` and `readMethod` takes them from its source's row.
+  - `scfd.stored_member_rewrites` records each document with the hash of its new text, and the old document only when renaming
+    back would not give it exactly: one that held both names, where the new one stays, and every frozen run. A row per name would
+    be 1.6 million rows for 18,685 posts; this is 176,000 rows and 37 MB. Rollback restores a document only while it still has
+    that hash, so one written since stays, and drops the table.
+  - It takes 43 s for that store, nearly all in one statement, so `Command Timeout` must be above the driver's 30 s. It locks the
+    rows it rewrites and keeps their tables from schema changes only, but commits with `104` and `105`, so `104`'s lock holds the
+    writers of `scfd.subjects` for that time.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

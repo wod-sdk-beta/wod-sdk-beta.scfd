@@ -1,0 +1,1159 @@
+# Every member name of the documents scfd keeps in jsonb, checked by StoredMemberTests: one line per name, as column: path[].member.
+# A rename or a removal breaks the rows already stored, so the migration that rewrites them comes first and the line here second.
+# A new member adds its line. `path = column` holds that column's document; `* = column` repeats its member names as keys or parts.
+posts.base: author
+posts.base: author.handle
+posts.base: author.name
+posts.base: author.url
+posts.base: contacts
+posts.base: contacts[].raw
+posts.base: contacts[].type
+posts.base: contacts[].value
+posts.base: dates
+posts.base: dates[].certaintyType
+posts.base: dates[].end
+posts.base: dates[].isYearInferred
+posts.base: dates[].precisionLevel
+posts.base: dates[].raw
+posts.base: dates[].roleType
+posts.base: dates[].status
+posts.base: dates[].value
+posts.base: engagement
+posts.base: engagement.atUtc
+posts.base: engagement.comments
+posts.base: engagement.reactions
+posts.base: engagement.shares
+posts.base: engagement.views
+posts.base: extraction
+posts.base: extraction.ai
+posts.base: extraction.ai.atUtc
+posts.base: extraction.ai.model
+posts.base: extraction.ai.promptVersion
+posts.base: extraction.ai.tokens
+posts.base: extraction.normVersion
+posts.base: extraction.rulesVersion
+posts.base: extraction.tiersRun
+posts.base: extras
+posts.base: fieldSources
+posts.base: fieldSources{}.rule
+posts.base: fieldSources{}.tierLevel
+posts.base: flags
+posts.base: formatType
+posts.base: language
+posts.base: language.code
+posts.base: language.confidence
+posts.base: language.isMixed
+posts.base: language.script
+posts.base: links
+posts.base: links[].text
+posts.base: links[].type
+posts.base: links[].url
+posts.base: location
+posts.base: location.geo
+posts.base: location.geo.latitude
+posts.base: location.geo.longitude
+posts.base: location.mentions
+posts.base: location.mentions[].geo
+posts.base: location.mentions[].geo.latitude
+posts.base: location.mentions[].geo.longitude
+posts.base: location.mentions[].text
+posts.base: location.mentions[].type
+posts.base: media
+posts.base: media[].fileRef
+posts.base: media[].hash
+posts.base: media[].height
+posts.base: media[].role
+posts.base: media[].type
+posts.base: media[].url
+posts.base: media[].width
+posts.base: postedAt
+posts.base: postedAt.precisionLevel
+posts.base: postedAt.timeZone
+posts.base: postedAt.value
+posts.base: prices
+posts.base: prices[].amount
+posts.base: prices[].currency
+posts.base: prices[].free
+posts.base: prices[].isNegotiable
+posts.base: prices[].max
+posts.base: prices[].min
+posts.base: prices[].per
+posts.base: prices[].raw
+posts.base: prices[].roleType
+posts.base: schema
+posts.base: sourceTags
+posts.base: tags
+posts.base: tags[].score
+posts.base: tags[].tag
+posts.base: tags[].tierLevel
+posts.base: tags[].version
+posts.base: text
+posts.base: title
+posts.base: type
+posts.base extras.event: * = posts.base
+posts.base extras.listing: evidence
+posts.base extras.listing: evidence[].method
+posts.base extras.listing: evidence[].path
+posts.base extras.listing: evidence[].raw
+posts.base extras.listing: evidence[].sourcePath
+posts.base extras.listing: features
+posts.base extras.listing: features[].code
+posts.base extras.listing: features[].isPresent
+posts.base extras.listing: features[].scopeType
+posts.base extras.listing: mapping
+posts.base extras.listing: mapping.parser
+posts.base extras.listing: mapping.sourceSchema
+posts.base extras.listing: mapping.version
+posts.base extras.listing: offers
+posts.base extras.listing: offers[].hasCommission
+posts.base extras.listing: offers[].isNegotiable
+posts.base extras.listing: offers[].periodType
+posts.base extras.listing: offers[].previousPrice
+posts.base extras.listing: offers[].previousPrice.amount
+posts.base extras.listing: offers[].previousPrice.currency
+posts.base extras.listing: offers[].previousPrice.max
+posts.base extras.listing: offers[].previousPrice.min
+posts.base extras.listing: offers[].previousPrice.raw
+posts.base extras.listing: offers[].price
+posts.base extras.listing: offers[].price.amount
+posts.base extras.listing: offers[].price.currency
+posts.base extras.listing: offers[].price.max
+posts.base extras.listing: offers[].price.min
+posts.base extras.listing: offers[].price.raw
+posts.base extras.listing: offers[].transactionType
+posts.base extras.listing: place
+posts.base extras.listing: place.address
+posts.base extras.listing: place.city
+posts.base extras.listing: place.district
+posts.base extras.listing: place.latitude
+posts.base extras.listing: place.longitude
+posts.base extras.listing: property
+posts.base extras.listing: property.buildYear
+posts.base extras.listing: property.buildYear.from
+posts.base extras.listing: property.buildYear.roleType
+posts.base extras.listing: property.buildYear.to
+posts.base extras.listing: property.constructionType
+posts.base extras.listing: property.finishingType
+posts.base extras.listing: property.marketSegmentType
+posts.base extras.listing: property.renovationType
+posts.base extras.listing: property.type
+posts.base extras.listing: publisher
+posts.base extras.listing: publisher.accountClassType
+posts.base extras.listing: publisher.isVerified
+posts.base extras.listing: qualityFlags
+posts.base extras.listing: schema
+posts.base extras.listing: unit
+posts.base extras.listing: unit.bathroomArrangementType
+posts.base extras.listing: unit.bathroomsMin
+posts.base extras.listing: unit.buildingFloors
+posts.base extras.listing: unit.ceilingHeightM
+posts.base extras.listing: unit.floor
+posts.base extras.listing: unit.furnishingType
+posts.base extras.listing: unit.kitchenAreaM2
+posts.base extras.listing: unit.layoutType
+posts.base extras.listing: unit.livingAreaM2
+posts.base extras.listing: unit.lotAreaM2
+posts.base extras.listing: unit.roomConnectivityType
+posts.base extras.listing: unit.rooms
+posts.base extras.listing: unit.totalAreaM2
+posts.base extras.listing: unknownValues
+posts.base extras.listing: unknownValues[].path
+posts.base extras.listing: unknownValues[].raw
+posts.base extras.listing: unknownValues[].reason
+posts.base extras.listing: unknownValues[].sourcePath
+posts.base extras.source birbir.ad.v1: fields
+posts.base extras.source birbir.ad.v1: fields.addressText
+posts.base extras.source birbir.ad.v1: fields.areaSquareMetres
+posts.base extras.source birbir.ad.v1: fields.attributes
+posts.base extras.source birbir.ad.v1: fields.availabilityType
+posts.base extras.source birbir.ad.v1: fields.buildingFloors
+posts.base extras.source birbir.ad.v1: fields.city
+posts.base extras.source birbir.ad.v1: fields.conditionType
+posts.base extras.source birbir.ad.v1: fields.countryCode
+posts.base extras.source birbir.ad.v1: fields.currencyType
+posts.base extras.source birbir.ad.v1: fields.description
+posts.base extras.source birbir.ad.v1: fields.district
+posts.base extras.source birbir.ad.v1: fields.externalId
+posts.base extras.source birbir.ad.v1: fields.floor
+posts.base extras.source birbir.ad.v1: fields.imageUrls
+posts.base extras.source birbir.ad.v1: fields.localeType
+posts.base extras.source birbir.ad.v1: fields.locationText
+posts.base extras.source birbir.ad.v1: fields.offerValidFrom
+posts.base extras.source birbir.ad.v1: fields.postedAtText
+posts.base extras.source birbir.ad.v1: fields.priceAmount
+posts.base extras.source birbir.ad.v1: fields.priceText
+posts.base extras.source birbir.ad.v1: fields.propertyType
+posts.base extras.source birbir.ad.v1: fields.publishedAtUtc
+posts.base extras.source birbir.ad.v1: fields.roomCount
+posts.base extras.source birbir.ad.v1: fields.roomsText
+posts.base extras.source birbir.ad.v1: fields.sellerName
+posts.base extras.source birbir.ad.v1: fields.title
+posts.base extras.source birbir.ad.v1: fields.transactionType
+posts.base extras.source birbir.ad.v1: fields.url
+posts.base extras.source birbir.ad.v1: parserVersion
+posts.base extras.source birbir.ad.v1: schema
+posts.base extras.source etagi.ad.v1: fields
+posts.base extras.source etagi.ad.v1: fields.addressId
+posts.base extras.source etagi.ad.v1: fields.addressText
+posts.base extras.source etagi.ad.v1: fields.agentId
+posts.base extras.source etagi.ad.v1: fields.animalsAllowed
+posts.base extras.source etagi.ad.v1: fields.areaSquareMetres
+posts.base extras.source etagi.ad.v1: fields.attributes
+posts.base extras.source etagi.ad.v1: fields.bedsCount
+posts.base extras.source etagi.ad.v1: fields.breadcrumbs
+posts.base extras.source etagi.ad.v1: fields.buildingFloors
+posts.base extras.source etagi.ad.v1: fields.buildingYear
+posts.base extras.source etagi.ad.v1: fields.ceilingHeightMetres
+posts.base extras.source etagi.ad.v1: fields.childrenAllowed
+posts.base extras.source etagi.ad.v1: fields.city
+posts.base extras.source etagi.ad.v1: fields.cityDistrict
+posts.base extras.source etagi.ad.v1: fields.cityDistrictId
+posts.base extras.source etagi.ad.v1: fields.cityId
+posts.base extras.source etagi.ad.v1: fields.deadlineYear
+posts.base extras.source etagi.ad.v1: fields.debtTransfer
+posts.base extras.source etagi.ad.v1: fields.deposit
+posts.base extras.source etagi.ad.v1: fields.description
+posts.base extras.source etagi.ad.v1: fields.district
+posts.base extras.source etagi.ad.v1: fields.districtId
+posts.base extras.source etagi.ad.v1: fields.euro
+posts.base extras.source etagi.ad.v1: fields.externalId
+posts.base extras.source etagi.ad.v1: fields.floor
+posts.base extras.source etagi.ad.v1: fields.forStudents
+posts.base extras.source etagi.ad.v1: fields.hasInstallment
+posts.base extras.source etagi.ad.v1: fields.hasPhone
+posts.base extras.source etagi.ad.v1: fields.hasVideos
+posts.base extras.source etagi.ad.v1: fields.house
+posts.base extras.source etagi.ad.v1: fields.imageUrls
+posts.base extras.source etagi.ad.v1: fields.isExclusive
+posts.base extras.source etagi.ad.v1: fields.isNewBuilding
+posts.base extras.source etagi.ad.v1: fields.isSellOff
+posts.base extras.source etagi.ad.v1: fields.isStudio
+posts.base extras.source etagi.ad.v1: fields.kitchenAreaSquareMetres
+posts.base extras.source etagi.ad.v1: fields.latitude
+posts.base extras.source etagi.ad.v1: fields.localeType
+posts.base extras.source etagi.ad.v1: fields.longitude
+posts.base extras.source etagi.ad.v1: fields.metroDistanceMetres
+posts.base extras.source etagi.ad.v1: fields.metros
+posts.base extras.source etagi.ad.v1: fields.metros[].distanceMetres
+posts.base extras.source etagi.ad.v1: fields.metros[].id
+posts.base extras.source etagi.ad.v1: fields.metros[].name
+posts.base extras.source etagi.ad.v1: fields.newComplex
+posts.base extras.source etagi.ad.v1: fields.newHousesId
+posts.base extras.source etagi.ad.v1: fields.objectType
+posts.base extras.source etagi.ad.v1: fields.objectTypeId
+posts.base extras.source etagi.ad.v1: fields.objectTypeText
+posts.base extras.source etagi.ad.v1: fields.officeId
+posts.base extras.source etagi.ad.v1: fields.onDeadline
+posts.base extras.source etagi.ad.v1: fields.onlineShowing
+posts.base extras.source etagi.ad.v1: fields.pageTitle
+posts.base extras.source etagi.ad.v1: fields.photoCount
+posts.base extras.source etagi.ad.v1: fields.priceAmount
+posts.base extras.source etagi.ad.v1: fields.priceCurrencyType
+posts.base extras.source etagi.ad.v1: fields.pricePerSquareMetre
+posts.base extras.source etagi.ad.v1: fields.pricePeriodText
+posts.base extras.source etagi.ad.v1: fields.priceText
+posts.base extras.source etagi.ad.v1: fields.propertyId
+posts.base extras.source etagi.ad.v1: fields.realtyClass
+posts.base extras.source etagi.ad.v1: fields.rentalPeriodId
+posts.base extras.source etagi.ad.v1: fields.repairText
+posts.base extras.source etagi.ad.v1: fields.repairTypeId
+posts.base extras.source etagi.ad.v1: fields.roomCount
+posts.base extras.source etagi.ad.v1: fields.shareSale
+posts.base extras.source etagi.ad.v1: fields.shortPeriod
+posts.base extras.source etagi.ad.v1: fields.status
+posts.base extras.source etagi.ad.v1: fields.street
+posts.base extras.source etagi.ad.v1: fields.streetId
+posts.base extras.source etagi.ad.v1: fields.studioTypeId
+posts.base extras.source etagi.ad.v1: fields.ticketTypeId
+posts.base extras.source etagi.ad.v1: fields.timeToMetroMinutes
+posts.base extras.source etagi.ad.v1: fields.title
+posts.base extras.source etagi.ad.v1: fields.totalAreaSquareMetres
+posts.base extras.source etagi.ad.v1: fields.transactionType
+posts.base extras.source etagi.ad.v1: fields.updatedAtText
+posts.base extras.source etagi.ad.v1: fields.updatedAtUtc
+posts.base extras.source etagi.ad.v1: fields.url
+posts.base extras.source etagi.ad.v1: fields.utilitiesCost
+posts.base extras.source etagi.ad.v1: fields.utilitiesHeating
+posts.base extras.source etagi.ad.v1: fields.utilitiesMeters
+posts.base extras.source etagi.ad.v1: fields.wallId
+posts.base extras.source etagi.ad.v1: fields.wallsText
+posts.base extras.source etagi.ad.v1: fields.withStuff
+posts.base extras.source etagi.ad.v1: fields.withoutFurniture
+posts.base extras.source etagi.ad.v1: parserVersion
+posts.base extras.source etagi.ad.v1: schema
+posts.base extras.source immo.ad.v1: fields
+posts.base extras.source immo.ad.v1: fields.address
+posts.base extras.source immo.ad.v1: fields.addressUz
+posts.base extras.source immo.ad.v1: fields.areaSquareMetres
+posts.base extras.source immo.ad.v1: fields.attributes
+posts.base extras.source immo.ad.v1: fields.availability
+posts.base extras.source immo.ad.v1: fields.buildingFloors
+posts.base extras.source immo.ad.v1: fields.ceilingHeightText
+posts.base extras.source immo.ad.v1: fields.city
+posts.base extras.source immo.ad.v1: fields.className
+posts.base extras.source immo.ad.v1: fields.complexId
+posts.base extras.source immo.ad.v1: fields.complexName
+posts.base extras.source immo.ad.v1: fields.complexSlug
+posts.base extras.source immo.ad.v1: fields.complexUrl
+posts.base extras.source immo.ad.v1: fields.currencyLabel
+posts.base extras.source immo.ad.v1: fields.currencyType
+posts.base extras.source immo.ad.v1: fields.description
+posts.base extras.source immo.ad.v1: fields.descriptionUz
+posts.base extras.source immo.ad.v1: fields.developerFinishedProjects
+posts.base extras.source immo.ad.v1: fields.developerInProgressProjects
+posts.base extras.source immo.ad.v1: fields.developerName
+posts.base extras.source immo.ad.v1: fields.district
+posts.base extras.source immo.ad.v1: fields.districtUz
+posts.base extras.source immo.ad.v1: fields.externalId
+posts.base extras.source immo.ad.v1: fields.finishing
+posts.base extras.source immo.ad.v1: fields.floor
+posts.base extras.source immo.ad.v1: fields.floorsText
+posts.base extras.source immo.ad.v1: fields.handoverDate
+posts.base extras.source immo.ad.v1: fields.handoverText
+posts.base extras.source immo.ad.v1: fields.hasCommercialRoom
+posts.base extras.source immo.ad.v1: fields.hasMortgage
+posts.base extras.source immo.ad.v1: fields.hasPhone
+posts.base extras.source immo.ad.v1: fields.hasSecurity
+posts.base extras.source immo.ad.v1: fields.hasUndergroundParking
+posts.base extras.source immo.ad.v1: fields.housingCount
+posts.base extras.source immo.ad.v1: fields.imageUrls
+posts.base extras.source immo.ad.v1: fields.isPriceFrom
+posts.base extras.source immo.ad.v1: fields.jsonLdHighPrice
+posts.base extras.source immo.ad.v1: fields.jsonLdLowPrice
+posts.base extras.source immo.ad.v1: fields.jsonLdOfferCount
+posts.base extras.source immo.ad.v1: fields.jsonLdPriceCurrency
+posts.base extras.source immo.ad.v1: fields.jsonLdPriceValidUntil
+posts.base extras.source immo.ad.v1: fields.landmark
+posts.base extras.source immo.ad.v1: fields.latitude
+posts.base extras.source immo.ad.v1: fields.layouts
+posts.base extras.source immo.ad.v1: fields.layouts[].highPrice
+posts.base extras.source immo.ad.v1: fields.layouts[].lowPrice
+posts.base extras.source immo.ad.v1: fields.layouts[].minAreaSquareMetres
+posts.base extras.source immo.ad.v1: fields.layouts[].name
+posts.base extras.source immo.ad.v1: fields.layouts[].offerCountText
+posts.base extras.source immo.ad.v1: fields.layouts[].priceRangeText
+posts.base extras.source immo.ad.v1: fields.layouts[].roomCount
+posts.base extras.source immo.ad.v1: fields.localeType
+posts.base extras.source immo.ad.v1: fields.longitude
+posts.base extras.source immo.ad.v1: fields.mapImageUrl
+posts.base extras.source immo.ad.v1: fields.maxPrice
+posts.base extras.source immo.ad.v1: fields.maxPricePerSquareMetre
+posts.base extras.source immo.ad.v1: fields.metros
+posts.base extras.source immo.ad.v1: fields.metros[].distanceMetres
+posts.base extras.source immo.ad.v1: fields.metros[].id
+posts.base extras.source immo.ad.v1: fields.metros[].lineName
+posts.base extras.source immo.ad.v1: fields.metros[].lineNumber
+posts.base extras.source immo.ad.v1: fields.metros[].name
+posts.base extras.source immo.ad.v1: fields.metros[].slug
+posts.base extras.source immo.ad.v1: fields.minPrice
+posts.base extras.source immo.ad.v1: fields.minPricePerSquareMetre
+posts.base extras.source immo.ad.v1: fields.offerCount
+posts.base extras.source immo.ad.v1: fields.offers
+posts.base extras.source immo.ad.v1: fields.offers[].areaSquareMetres
+posts.base extras.source immo.ad.v1: fields.offers[].buildingFloors
+posts.base extras.source immo.ad.v1: fields.offers[].finishing
+posts.base extras.source immo.ad.v1: fields.offers[].floorText
+posts.base extras.source immo.ad.v1: fields.offers[].handoverText
+posts.base extras.source immo.ad.v1: fields.offers[].hasMortgage
+posts.base extras.source immo.ad.v1: fields.offers[].id
+posts.base extras.source immo.ad.v1: fields.offers[].isPriceFrom
+posts.base extras.source immo.ad.v1: fields.offers[].priceAmount
+posts.base extras.source immo.ad.v1: fields.offers[].pricePerSquareMetre
+posts.base extras.source immo.ad.v1: fields.offers[].roomsText
+posts.base extras.source immo.ad.v1: fields.offers[].title
+posts.base extras.source immo.ad.v1: fields.priceAmount
+posts.base extras.source immo.ad.v1: fields.pricePerSquareMetre
+posts.base extras.source immo.ad.v1: fields.promotions
+posts.base extras.source immo.ad.v1: fields.promotions[].activeUntil
+posts.base extras.source immo.ad.v1: fields.promotions[].announcement
+posts.base extras.source immo.ad.v1: fields.promotions[].description
+posts.base extras.source immo.ad.v1: fields.promotions[].name
+posts.base extras.source immo.ad.v1: fields.promotions[].type
+posts.base extras.source immo.ad.v1: fields.regionSlug
+posts.base extras.source immo.ad.v1: fields.roomCount
+posts.base extras.source immo.ad.v1: fields.sellerId
+posts.base extras.source immo.ad.v1: fields.sellerLogoUrl
+posts.base extras.source immo.ad.v1: fields.sellerSlug
+posts.base extras.source immo.ad.v1: fields.sellerType
+posts.base extras.source immo.ad.v1: fields.sellerTypeLabel
+posts.base extras.source immo.ad.v1: fields.siteAreaText
+posts.base extras.source immo.ad.v1: fields.slug
+posts.base extras.source immo.ad.v1: fields.title
+posts.base extras.source immo.ad.v1: fields.titleUz
+posts.base extras.source immo.ad.v1: fields.type
+posts.base extras.source immo.ad.v1: fields.updatedText
+posts.base extras.source immo.ad.v1: fields.url
+posts.base extras.source immo.ad.v1: fields.wallMaterial
+posts.base extras.source immo.ad.v1: parserVersion
+posts.base extras.source immo.ad.v1: schema
+posts.base extras.source joymee.ad.v1: fields
+posts.base extras.source joymee.ad.v1: fields.addressLine
+posts.base extras.source joymee.ad.v1: fields.advertiserType
+posts.base extras.source joymee.ad.v1: fields.attributes
+posts.base extras.source joymee.ad.v1: fields.category
+posts.base extras.source joymee.ad.v1: fields.city
+posts.base extras.source joymee.ad.v1: fields.dealType
+posts.base extras.source joymee.ad.v1: fields.description
+posts.base extras.source joymee.ad.v1: fields.detail
+posts.base extras.source joymee.ad.v1: fields.detail.apartment_type
+posts.base extras.source joymee.ad.v1: fields.detail.area_m2
+posts.base extras.source joymee.ad.v1: fields.detail.floor_number
+posts.base extras.source joymee.ad.v1: fields.detail.floors_count
+posts.base extras.source joymee.ad.v1: fields.detail.repair
+posts.base extras.source joymee.ad.v1: fields.detail.room_quantity
+posts.base extras.source joymee.ad.v1: fields.district
+posts.base extras.source joymee.ad.v1: fields.externalId
+posts.base extras.source joymee.ad.v1: fields.imageUrls
+posts.base extras.source joymee.ad.v1: fields.location
+posts.base extras.source joymee.ad.v1: fields.location.latitude
+posts.base extras.source joymee.ad.v1: fields.location.longitude
+posts.base extras.source joymee.ad.v1: fields.media
+posts.base extras.source joymee.ad.v1: fields.media[].file
+posts.base extras.source joymee.ad.v1: fields.media[].file.id
+posts.base extras.source joymee.ad.v1: fields.media[].file.url
+posts.base extras.source joymee.ad.v1: fields.media[].is_cover
+posts.base extras.source joymee.ad.v1: fields.media[].order
+posts.base extras.source joymee.ad.v1: fields.postedAtText
+posts.base extras.source joymee.ad.v1: fields.previousPrice
+posts.base extras.source joymee.ad.v1: fields.priceText
+posts.base extras.source joymee.ad.v1: fields.pricing
+posts.base extras.source joymee.ad.v1: fields.pricing.currency
+posts.base extras.source joymee.ad.v1: fields.pricing.currency_display
+posts.base extras.source joymee.ad.v1: fields.pricing.price
+posts.base extras.source joymee.ad.v1: fields.pricing.price_from
+posts.base extras.source joymee.ad.v1: fields.pricing.price_to
+posts.base extras.source joymee.ad.v1: fields.propertyType
+posts.base extras.source joymee.ad.v1: fields.publisherVerified
+posts.base extras.source joymee.ad.v1: fields.sellerName
+posts.base extras.source joymee.ad.v1: fields.title
+posts.base extras.source joymee.ad.v1: parserVersion
+posts.base extras.source joymee.ad.v1: schema
+posts.base extras.source olx.ad.v1: fields
+posts.base extras.source olx.ad.v1: fields.attributes
+posts.base extras.source olx.ad.v1: fields.category
+posts.base extras.source olx.ad.v1: fields.categoryPath
+posts.base extras.source olx.ad.v1: fields.createdTime
+posts.base extras.source olx.ad.v1: fields.descriptionHtml
+posts.base extras.source olx.ad.v1: fields.externalId
+posts.base extras.source olx.ad.v1: fields.id
+posts.base extras.source olx.ad.v1: fields.isActive
+posts.base extras.source olx.ad.v1: fields.isBusiness
+posts.base extras.source olx.ad.v1: fields.isJob
+posts.base extras.source olx.ad.v1: fields.itemCondition
+posts.base extras.source olx.ad.v1: fields.lastRefreshTime
+posts.base extras.source olx.ad.v1: fields.location
+posts.base extras.source olx.ad.v1: fields.map
+posts.base extras.source olx.ad.v1: fields.originalProduct
+posts.base extras.source olx.ad.v1: fields.params
+posts.base extras.source olx.ad.v1: fields.photos
+posts.base extras.source olx.ad.v1: fields.postedAtText
+posts.base extras.source olx.ad.v1: fields.price
+posts.base extras.source olx.ad.v1: fields.priceText
+posts.base extras.source olx.ad.v1: fields.salary
+posts.base extras.source olx.ad.v1: fields.sellerName
+posts.base extras.source olx.ad.v1: fields.status
+posts.base extras.source olx.ad.v1: fields.title
+posts.base extras.source olx.ad.v1: fields.url
+posts.base extras.source olx.ad.v1: fields.validToTime
+posts.base extras.source olx.ad.v1: parserVersion
+posts.base extras.source olx.ad.v1: schema
+posts.base extras.source realt24.ad.v1: fields
+posts.base extras.source realt24.ad.v1: fields.addressText
+posts.base extras.source realt24.ad.v1: fields.areaSquareMetres
+posts.base extras.source realt24.ad.v1: fields.attributes
+posts.base extras.source realt24.ad.v1: fields.buildingFloors
+posts.base extras.source realt24.ad.v1: fields.categoryKey
+posts.base extras.source realt24.ad.v1: fields.ceilingHeightMetres
+posts.base extras.source realt24.ad.v1: fields.city
+posts.base extras.source realt24.ad.v1: fields.createdAtUtc
+posts.base extras.source realt24.ad.v1: fields.currencyType
+posts.base extras.source realt24.ad.v1: fields.description
+posts.base extras.source realt24.ad.v1: fields.district
+posts.base extras.source realt24.ad.v1: fields.externalId
+posts.base extras.source realt24.ad.v1: fields.floor
+posts.base extras.source realt24.ad.v1: fields.hasPhone
+posts.base extras.source realt24.ad.v1: fields.house
+posts.base extras.source realt24.ad.v1: fields.imageUrls
+posts.base extras.source realt24.ad.v1: fields.isCommissioned
+posts.base extras.source realt24.ad.v1: fields.latitude
+posts.base extras.source realt24.ad.v1: fields.layoutImageUrls
+posts.base extras.source realt24.ad.v1: fields.localeType
+posts.base extras.source realt24.ad.v1: fields.locationRouteKey
+posts.base extras.source realt24.ad.v1: fields.locationTypeKey
+posts.base extras.source realt24.ad.v1: fields.longitude
+posts.base extras.source realt24.ad.v1: fields.metros
+posts.base extras.source realt24.ad.v1: fields.metros[].distanceMetres
+posts.base extras.source realt24.ad.v1: fields.metros[].key
+posts.base extras.source realt24.ad.v1: fields.metros[].lineKey
+posts.base extras.source realt24.ad.v1: fields.metros[].name
+posts.base extras.source realt24.ad.v1: fields.postedAtText
+posts.base extras.source realt24.ad.v1: fields.priceAmount
+posts.base extras.source realt24.ad.v1: fields.priceUnit
+posts.base extras.source realt24.ad.v1: fields.prices
+posts.base extras.source realt24.ad.v1: fields.prices.eur
+posts.base extras.source realt24.ad.v1: fields.prices.rub
+posts.base extras.source realt24.ad.v1: fields.prices.usd
+posts.base extras.source realt24.ad.v1: fields.prices.uzs
+posts.base extras.source realt24.ad.v1: fields.pricesPerUnit
+posts.base extras.source realt24.ad.v1: fields.pricesPerUnit.eur
+posts.base extras.source realt24.ad.v1: fields.pricesPerUnit.rub
+posts.base extras.source realt24.ad.v1: fields.pricesPerUnit.usd
+posts.base extras.source realt24.ad.v1: fields.pricesPerUnit.uzs
+posts.base extras.source realt24.ad.v1: fields.publishedAtUtc
+posts.base extras.source realt24.ad.v1: fields.roomCount
+posts.base extras.source realt24.ad.v1: fields.secondaryTitle
+posts.base extras.source realt24.ad.v1: fields.sellerId
+posts.base extras.source realt24.ad.v1: fields.sellerName
+posts.base extras.source realt24.ad.v1: fields.sellerRole
+posts.base extras.source realt24.ad.v1: fields.sellerRoleName
+posts.base extras.source realt24.ad.v1: fields.status
+posts.base extras.source realt24.ad.v1: fields.street
+posts.base extras.source realt24.ad.v1: fields.subCategoryKey
+posts.base extras.source realt24.ad.v1: fields.subCategoryName
+posts.base extras.source realt24.ad.v1: fields.tariffKey
+posts.base extras.source realt24.ad.v1: fields.title
+posts.base extras.source realt24.ad.v1: fields.transactionType
+posts.base extras.source realt24.ad.v1: fields.updatedAtUtc
+posts.base extras.source realt24.ad.v1: fields.url
+posts.base extras.source realt24.ad.v1: fields.videoUrl
+posts.base extras.source realt24.ad.v1: fields.viewCount
+posts.base extras.source realt24.ad.v1: parserVersion
+posts.base extras.source realt24.ad.v1: schema
+posts.base extras.source realting.ad.v1: fields
+posts.base extras.source realting.ad.v1: fields.addressLine
+posts.base extras.source realting.ad.v1: fields.agencyReference
+posts.base extras.source realting.ad.v1: fields.areaSquareMetres
+posts.base extras.source realting.ad.v1: fields.attributes
+posts.base extras.source realting.ad.v1: fields.bathroomCount
+posts.base extras.source realting.ad.v1: fields.bedroomCount
+posts.base extras.source realting.ad.v1: fields.buildingFloors
+posts.base extras.source realting.ad.v1: fields.city
+posts.base extras.source realting.ad.v1: fields.country
+posts.base extras.source realting.ad.v1: fields.countryCode
+posts.base extras.source realting.ad.v1: fields.currency
+posts.base extras.source realting.ad.v1: fields.dealType
+posts.base extras.source realting.ad.v1: fields.description
+posts.base extras.source realting.ad.v1: fields.district
+posts.base extras.source realting.ad.v1: fields.externalId
+posts.base extras.source realting.ad.v1: fields.features
+posts.base extras.source realting.ad.v1: fields.floor
+posts.base extras.source realting.ad.v1: fields.imageUrls
+posts.base extras.source realting.ad.v1: fields.latitude
+posts.base extras.source realting.ad.v1: fields.listingCategory
+posts.base extras.source realting.ad.v1: fields.livingAreaSquareMetres
+posts.base extras.source realting.ad.v1: fields.locale
+posts.base extras.source realting.ad.v1: fields.locationId
+posts.base extras.source realting.ad.v1: fields.longitude
+posts.base extras.source realting.ad.v1: fields.metro
+posts.base extras.source realting.ad.v1: fields.priceAmount
+posts.base extras.source realting.ad.v1: fields.priceByCurrency
+posts.base extras.source realting.ad.v1: fields.priceHistory
+posts.base extras.source realting.ad.v1: fields.priceHistory[].amountUsd
+posts.base extras.source realting.ad.v1: fields.priceHistory[].date
+posts.base extras.source realting.ad.v1: fields.priceHistory[].dateText
+posts.base extras.source realting.ad.v1: fields.priceHistory[].priceByCurrency
+posts.base extras.source realting.ad.v1: fields.priceHistory[].priceText
+posts.base extras.source realting.ad.v1: fields.pricePerSquareMetreText
+posts.base extras.source realting.ad.v1: fields.pricePerSquareMetreUsd
+posts.base extras.source realting.ad.v1: fields.pricePeriodText
+posts.base extras.source realting.ad.v1: fields.priceText
+posts.base extras.source realting.ad.v1: fields.promotionLabel
+posts.base extras.source realting.ad.v1: fields.propertyKind
+posts.base extras.source realting.ad.v1: fields.roomCount
+posts.base extras.source realting.ad.v1: fields.schemaType
+posts.base extras.source realting.ad.v1: fields.sellerLanguages
+posts.base extras.source realting.ad.v1: fields.sellerName
+posts.base extras.source realting.ad.v1: fields.sellerType
+posts.base extras.source realting.ad.v1: fields.sellerUrl
+posts.base extras.source realting.ad.v1: fields.streetAddress
+posts.base extras.source realting.ad.v1: fields.title
+posts.base extras.source realting.ad.v1: fields.url
+posts.base extras.source realting.ad.v1: fields.yearBuilt
+posts.base extras.source realting.ad.v1: parserVersion
+posts.base extras.source realting.ad.v1: schema
+posts.base extras.source salomuy.ad.v1: fields
+posts.base extras.source salomuy.ad.v1: fields.addressText
+posts.base extras.source salomuy.ad.v1: fields.areaSquareMetres
+posts.base extras.source salomuy.ad.v1: fields.buildingFloors
+posts.base extras.source salomuy.ad.v1: fields.city
+posts.base extras.source salomuy.ad.v1: fields.currency
+posts.base extras.source salomuy.ad.v1: fields.description
+posts.base extras.source salomuy.ad.v1: fields.district
+posts.base extras.source salomuy.ad.v1: fields.externalId
+posts.base extras.source salomuy.ad.v1: fields.floor
+posts.base extras.source salomuy.ad.v1: fields.imageUrls
+posts.base extras.source salomuy.ad.v1: fields.priceAmount
+posts.base extras.source salomuy.ad.v1: fields.publishedOn
+posts.base extras.source salomuy.ad.v1: fields.roomCount
+posts.base extras.source salomuy.ad.v1: fields.title
+posts.base extras.source salomuy.ad.v1: fields.url
+posts.base extras.source salomuy.ad.v1: parserVersion
+posts.base extras.source salomuy.ad.v1: schema
+posts.base extras.source uybor.ad.v1: fields
+posts.base extras.source uybor.ad.v1: fields.address
+posts.base extras.source uybor.ad.v1: fields.attributes
+posts.base extras.source uybor.ad.v1: fields.categoryId
+posts.base extras.source uybor.ad.v1: fields.cityId
+posts.base extras.source uybor.ad.v1: fields.clicks
+posts.base extras.source uybor.ad.v1: fields.countryId
+posts.base extras.source uybor.ad.v1: fields.createdAt
+posts.base extras.source uybor.ad.v1: fields.description
+posts.base extras.source uybor.ad.v1: fields.districtId
+posts.base extras.source uybor.ad.v1: fields.expiredAt
+posts.base extras.source uybor.ad.v1: fields.externalId
+posts.base extras.source uybor.ad.v1: fields.favorites
+posts.base extras.source uybor.ad.v1: fields.floor
+posts.base extras.source uybor.ad.v1: fields.floorTotal
+posts.base extras.source uybor.ad.v1: fields.foundation
+posts.base extras.source uybor.ad.v1: fields.imageUrls
+posts.base extras.source uybor.ad.v1: fields.isActive
+posts.base extras.source uybor.ad.v1: fields.isNewBuilding
+posts.base extras.source uybor.ad.v1: fields.isPremium
+posts.base extras.source uybor.ad.v1: fields.isPriceAuction
+posts.base extras.source uybor.ad.v1: fields.isUrgently
+posts.base extras.source uybor.ad.v1: fields.isVip
+posts.base extras.source uybor.ad.v1: fields.lat
+posts.base extras.source uybor.ad.v1: fields.lng
+posts.base extras.source uybor.ad.v1: fields.media
+posts.base extras.source uybor.ad.v1: fields.media[].fileName
+posts.base extras.source uybor.ad.v1: fields.media[].id
+posts.base extras.source uybor.ad.v1: fields.media[].url
+posts.base extras.source uybor.ad.v1: fields.metroId
+posts.base extras.source uybor.ad.v1: fields.moderationStatus
+posts.base extras.source uybor.ad.v1: fields.operationType
+posts.base extras.source uybor.ad.v1: fields.premiumExpiredAt
+posts.base extras.source uybor.ad.v1: fields.price
+posts.base extras.source uybor.ad.v1: fields.priceCurrency
+posts.base extras.source uybor.ad.v1: fields.priceEquivalent
+posts.base extras.source uybor.ad.v1: fields.pricePeriodUnit
+posts.base extras.source uybor.ad.v1: fields.priceType
+posts.base extras.source uybor.ad.v1: fields.prices
+posts.base extras.source uybor.ad.v1: fields.prices.usd
+posts.base extras.source uybor.ad.v1: fields.prices.uzs
+posts.base extras.source uybor.ad.v1: fields.regionId
+posts.base extras.source uybor.ad.v1: fields.repair
+posts.base extras.source uybor.ad.v1: fields.residentialComplexId
+posts.base extras.source uybor.ad.v1: fields.room
+posts.base extras.source uybor.ad.v1: fields.square
+posts.base extras.source uybor.ad.v1: fields.streetId
+posts.base extras.source uybor.ad.v1: fields.subCategoryId
+posts.base extras.source uybor.ad.v1: fields.upAt
+posts.base extras.source uybor.ad.v1: fields.updatedAt
+posts.base extras.source uybor.ad.v1: fields.urgentlyExpiredAt
+posts.base extras.source uybor.ad.v1: fields.url
+posts.base extras.source uybor.ad.v1: fields.userId
+posts.base extras.source uybor.ad.v1: fields.verifiedExpiredAt
+posts.base extras.source uybor.ad.v1: fields.views
+posts.base extras.source uybor.ad.v1: fields.vipExpiredAt
+posts.base extras.source uybor.ad.v1: fields.zoneId
+posts.base extras.source uybor.ad.v1: parserVersion
+posts.base extras.source uybor.ad.v1: schema
+captures.warnings: (a list of texts)
+catalog_pages.payload: (the source's own fields)
+check_policies.policy: (no code reads it)
+content_source_settings.capability_policy: defaults
+content_source_settings.capability_policy: defaults.lane
+content_source_settings.capability_policy: defaults.maxUsdPerMonth
+content_source_settings.capability_policy: monthUsd
+content_source_settings.capability_policy: steps
+content_source_settings.capability_policy: steps{}.lane
+content_source_settings.capability_policy: steps{}.maxUsdPerMonth
+discoveries.native_fields: (the source's own fields)
+host_policies.content_signals: (no code reads it)
+host_state.robots: {}.body
+host_state.robots: {}.cachedAt
+host_state.robots: {}.redirects
+host_state.robots: {}.redirectsTo
+host_state.robots: {}.status
+link_check_log.evidence: (no code reads it)
+link_events.evidence: (no code reads it)
+link_readings.contacts: [].raw
+link_readings.contacts: [].type
+link_readings.contacts: [].value
+link_readings.fields: = posts.base
+link_readings.tier_map: * = posts.base
+link_readings.tier_map: {}.rule
+link_readings.tier_map: {}.tierLevel
+pipelines.limits: maxBytes
+pipelines.limits: maxDuration
+pipelines.limits: maxItems
+pipelines.limits: maxPages
+pipelines.limits: maxProbes
+pipelines.limits: maxRequests
+pipelines.limits: pageSize
+pipelines.plan: key
+pipelines.plan: limits
+pipelines.plan: limits = pipelines.limits
+pipelines.plan: name
+pipelines.plan: operations
+pipelines.plan: operations[].cron
+pipelines.plan: operations[].every
+pipelines.plan: operations[].modeType
+pipelines.plan: operations[].timeZone
+pipelines.plan: operations[].type
+pipelines.plan: selection
+pipelines.plan: selection.externalCategoryKey
+pipelines.plan: selection.locale
+pipelines.plan: selection.region
+pipelines.plan: selection.section
+pipelines.plan: url
+pipelines.scope: isRestrictedToPath
+pipelines.scope: parameters
+pipelines.scope: url
+pipelines.step_overrides: {}.isEnabled
+pipelines.step_overrides: {}.lane
+pipelines.step_overrides: {}.maxUsdPerMonth
+post_extractions.answer extract-event: accessType
+post_extractions.answer extract-event: editionLabel
+post_extractions.answer extract-event: fashion
+post_extractions.answer extract-event: fashion.audienceType
+post_extractions.answer extract-event: fashion.exhibitorProfile
+post_extractions.answer extract-event: fashion.garmentCategories
+post_extractions.answer extract-event: fashion.segments
+post_extractions.answer extract-event: fieldEvidence
+post_extractions.answer extract-event: fieldEvidence.accessType
+post_extractions.answer extract-event: fieldEvidence.formatType
+post_extractions.answer extract-event: fieldEvidence.name
+post_extractions.answer extract-event: fieldEvidence.place
+post_extractions.answer extract-event: fieldEvidence.status
+post_extractions.answer extract-event: flags
+post_extractions.answer extract-event: flags[].field
+post_extractions.answer extract-event: flags[].proposed
+post_extractions.answer extract-event: flags[].reason
+post_extractions.answer extract-event: formatType
+post_extractions.answer extract-event: languages
+post_extractions.answer extract-event: languages[].code
+post_extractions.answer extract-event: languages[].evidence
+post_extractions.answer extract-event: name
+post_extractions.answer extract-event: name.en
+post_extractions.answer extract-event: name.original
+post_extractions.answer extract-event: occurrences
+post_extractions.answer extract-event: occurrences[].certaintyType
+post_extractions.answer extract-event: occurrences[].ends
+post_extractions.answer extract-event: occurrences[].evidence
+post_extractions.answer extract-event: occurrences[].precisionLevel
+post_extractions.answer extract-event: occurrences[].starts
+post_extractions.answer extract-event: organizer
+post_extractions.answer extract-event: participation
+post_extractions.answer extract-event: place
+post_extractions.answer extract-event: place.city
+post_extractions.answer extract-event: place.country
+post_extractions.answer extract-event: place.venue
+post_extractions.answer extract-event: prices
+post_extractions.answer extract-event: prices[].amount
+post_extractions.answer extract-event: prices[].currency
+post_extractions.answer extract-event: prices[].evidence
+post_extractions.answer extract-event: prices[].label
+post_extractions.answer extract-event: registration
+post_extractions.answer extract-event: registration.deadline
+post_extractions.answer extract-event: registration.deadline.evidence
+post_extractions.answer extract-event: registration.deadline.precisionLevel
+post_extractions.answer extract-event: registration.deadline.value
+post_extractions.answer extract-event: registration.link
+post_extractions.answer extract-event: registration.opens
+post_extractions.answer extract-event: registration.opens.evidence
+post_extractions.answer extract-event: registration.opens.precisionLevel
+post_extractions.answer extract-event: registration.opens.value
+post_extractions.answer extract-event: relation
+post_extractions.answer extract-event: relation.changes
+post_extractions.answer extract-event: relation.roleType
+post_extractions.answer extract-event: relation.status
+post_extractions.answer extract-event: status
+post_extractions.answer extract-listing: acceptedTenants
+post_extractions.answer extract-listing: apartmentAmenities
+post_extractions.answer extract-listing: author
+post_extractions.answer extract-listing: author.type
+post_extractions.answer extract-listing: categoryPath
+post_extractions.answer extract-listing: excludedTenants
+post_extractions.answer extract-listing: flags
+post_extractions.answer extract-listing: flags[].field
+post_extractions.answer extract-listing: flags[].proposed
+post_extractions.answer extract-listing: flags[].reason
+post_extractions.answer extract-listing: furnishedType
+post_extractions.answer extract-listing: invalidReasonType
+post_extractions.answer extract-listing: item
+post_extractions.answer extract-listing: item.areaM2
+post_extractions.answer extract-listing: item.areaM2.kitchen
+post_extractions.answer extract-listing: item.areaM2.living
+post_extractions.answer extract-listing: item.areaM2.total
+post_extractions.answer extract-listing: item.bathrooms
+post_extractions.answer extract-listing: item.bathrooms.count
+post_extractions.answer extract-listing: item.bathrooms.type
+post_extractions.answer extract-listing: item.building
+post_extractions.answer extract-listing: item.buildingType
+post_extractions.answer extract-listing: item.ceilingM
+post_extractions.answer extract-listing: item.floor
+post_extractions.answer extract-listing: item.floors
+post_extractions.answer extract-listing: item.layoutType
+post_extractions.answer extract-listing: item.propertyType
+post_extractions.answer extract-listing: item.renovationLevel
+post_extractions.answer extract-listing: item.rooms
+post_extractions.answer extract-listing: item.yearBuilt
+post_extractions.answer extract-listing: landmarks
+post_extractions.answer extract-listing: landmarks[].evidence
+post_extractions.answer extract-listing: landmarks[].name
+post_extractions.answer extract-listing: landmarks[].type
+post_extractions.answer extract-listing: location
+post_extractions.answer extract-listing: location.address
+post_extractions.answer extract-listing: location.city
+post_extractions.answer extract-listing: location.district
+post_extractions.answer extract-listing: nearbyAmenities
+post_extractions.answer extract-listing: noAgents
+post_extractions.answer extract-listing: offerType
+post_extractions.answer extract-listing: price
+post_extractions.answer extract-listing: price.amount
+post_extractions.answer extract-listing: price.basisType
+post_extractions.answer extract-listing: price.currencyType
+post_extractions.answer extract-listing: price.evidence
+post_extractions.answer extract-listing: price.negotiable
+post_extractions.answer extract-listing: price.periodType
+post_extractions.answer extract-listing: propertyType
+post_extractions.answer extract-listing: relation
+post_extractions.answer extract-listing: relation.changes
+post_extractions.answer extract-listing: relation.roleType
+post_extractions.answer extract-listing: relation.status
+post_extractions.answer extract-listing: rentalTerms
+post_extractions.answer extract-listing: rentalTerms.advanceRent
+post_extractions.answer extract-listing: rentalTerms.advanceRent.claims
+post_extractions.answer extract-listing: rentalTerms.advanceRent.claims[].evidence
+post_extractions.answer extract-listing: rentalTerms.advanceRent.claims[].value
+post_extractions.answer extract-listing: rentalTerms.advanceRent.claims[].value.amount
+post_extractions.answer extract-listing: rentalTerms.advanceRent.claims[].value.currencyType
+post_extractions.answer extract-listing: rentalTerms.advanceRent.claims[].value.duration
+post_extractions.answer extract-listing: rentalTerms.advanceRent.claims[].value.duration.count
+post_extractions.answer extract-listing: rentalTerms.advanceRent.claims[].value.duration.unitType
+post_extractions.answer extract-listing: rentalTerms.advanceRent.claims[].value.rentMultiple
+post_extractions.answer extract-listing: rentalTerms.advanceRent.status
+post_extractions.answer extract-listing: rentalTerms.commission
+post_extractions.answer extract-listing: rentalTerms.commission.claims
+post_extractions.answer extract-listing: rentalTerms.commission.claims[].evidence
+post_extractions.answer extract-listing: rentalTerms.commission.claims[].value
+post_extractions.answer extract-listing: rentalTerms.commission.claims[].value.amount
+post_extractions.answer extract-listing: rentalTerms.commission.claims[].value.currencyType
+post_extractions.answer extract-listing: rentalTerms.commission.claims[].value.percent
+post_extractions.answer extract-listing: rentalTerms.commission.claims[].value.rentMultiple
+post_extractions.answer extract-listing: rentalTerms.commission.status
+post_extractions.answer extract-listing: rentalTerms.deposit
+post_extractions.answer extract-listing: rentalTerms.deposit.claims
+post_extractions.answer extract-listing: rentalTerms.deposit.claims[].evidence
+post_extractions.answer extract-listing: rentalTerms.deposit.claims[].value
+post_extractions.answer extract-listing: rentalTerms.deposit.claims[].value.amount
+post_extractions.answer extract-listing: rentalTerms.deposit.claims[].value.currencyType
+post_extractions.answer extract-listing: rentalTerms.deposit.claims[].value.rentMultiple
+post_extractions.answer extract-listing: rentalTerms.deposit.status
+post_extractions.answer extract-listing: rentalTerms.minimumStay
+post_extractions.answer extract-listing: rentalTerms.minimumStay.claims
+post_extractions.answer extract-listing: rentalTerms.minimumStay.claims[].evidence
+post_extractions.answer extract-listing: rentalTerms.minimumStay.claims[].value
+post_extractions.answer extract-listing: rentalTerms.minimumStay.claims[].value.count
+post_extractions.answer extract-listing: rentalTerms.minimumStay.claims[].value.unitType
+post_extractions.answer extract-listing: rentalTerms.minimumStay.status
+post_extractions.answer extract-listing: rentalTerms.utilities
+post_extractions.answer extract-listing: rentalTerms.utilities.claims
+post_extractions.answer extract-listing: rentalTerms.utilities.claims[].evidence
+post_extractions.answer extract-listing: rentalTerms.utilities.claims[].value
+post_extractions.answer extract-listing: rentalTerms.utilities.claims[].value.billingType
+post_extractions.answer extract-listing: rentalTerms.utilities.status
+post_extractions.answer extract-listing: space
+post_extractions.answer extract-listing: space.commercialType
+post_extractions.answer extract-listing: space.level
+post_extractions.answer extract-listing: space.levelEvidence
+post_extractions.answer extract-listing: space.useType
+post_extractions.answer extract-listing: title
+post_extractions.answer extract-listing: urgent
+post_extractions.flags: [].field
+post_extractions.flags: [].proposed
+post_extractions.flags: [].reason
+post_tags.domains: [].node
+post_tags.domains: [].primary
+post_tags.flags: = post_extractions.flags
+posts.field_prov: * = posts.base
+processing_results.result rental-terms: advanceRent
+processing_results.result rental-terms: advanceRent.claims
+processing_results.result rental-terms: advanceRent.claims[].evidence
+processing_results.result rental-terms: advanceRent.claims[].value
+processing_results.result rental-terms: advanceRent.claims[].value.amount
+processing_results.result rental-terms: advanceRent.claims[].value.currency
+processing_results.result rental-terms: advanceRent.claims[].value.duration
+processing_results.result rental-terms: advanceRent.claims[].value.duration.count
+processing_results.result rental-terms: advanceRent.claims[].value.duration.unitType
+processing_results.result rental-terms: advanceRent.claims[].value.rentMultiple
+processing_results.result rental-terms: advanceRent.status
+processing_results.result rental-terms: deposit
+processing_results.result rental-terms: deposit.claims
+processing_results.result rental-terms: deposit.claims[].evidence
+processing_results.result rental-terms: deposit.claims[].value
+processing_results.result rental-terms: deposit.claims[].value.amount
+processing_results.result rental-terms: deposit.claims[].value.currency
+processing_results.result rental-terms: deposit.claims[].value.rentMultiple
+processing_results.result rental-terms: deposit.status
+processing_results.result rental-terms: minimumStay
+processing_results.result rental-terms: minimumStay.claims
+processing_results.result rental-terms: minimumStay.claims[].evidence
+processing_results.result rental-terms: minimumStay.claims[].value
+processing_results.result rental-terms: minimumStay.claims[].value.count
+processing_results.result rental-terms: minimumStay.claims[].value.unitType
+processing_results.result rental-terms: minimumStay.status
+processing_results.result rental-terms: utilities
+processing_results.result rental-terms: utilities.claims
+processing_results.result rental-terms: utilities.claims[].evidence
+processing_results.result rental-terms: utilities.claims[].value
+processing_results.result rental-terms: utilities.claims[].value.billingType
+processing_results.result rental-terms: utilities.status
+processing_results.result saved-reading.listing: = posts.base extras.listing
+processing_runs.counts: {}.costBasis
+processing_runs.counts: {}.costPerPostMicroUsd
+processing_runs.counts: {}.estimatedCostMicroUsd
+processing_runs.counts: {}.inFlight
+processing_runs.counts: {}.manual
+processing_runs.counts: {}.model
+processing_runs.counts: {}.notEligible
+processing_runs.counts: {}.queued
+processing_runs.counts: {}.refused
+processing_runs.counts: {}.skipped
+runs.errors: (no code reads it)
+runs.frozen: adapter
+runs.frozen: adapter.hostKey
+runs.frozen: adapter.media
+runs.frozen: adapter.media.domains
+runs.frozen: adapter.media.limit
+runs.frozen: adapter.media.minDelay
+runs.frozen: adapter.plans
+runs.frozen: adapter.sourceUrl
+runs.frozen: adapter.steps
+runs.frozen: adapter.steps[].isOptional
+runs.frozen: adapter.steps[].key
+runs.frozen: adapter.steps[].lane
+runs.frozen: adapter.steps[].requires
+runs.frozen: adapter.steps[].requires.minDelay
+runs.frozen: adapter.steps[].requires.pace
+runs.frozen: adapter.steps[].requires.pace.gap
+runs.frozen: adapter.steps[].requires.renderNeedType
+runs.frozen: adapter.steps[].requires.shouldQueueAtHostPace
+runs.frozen: adapter.steps[].roleType
+runs.frozen: adapterKey
+runs.frozen: catalogEntry
+runs.frozen: contentSource
+runs.frozen: contentSource.capabilityPolicy
+runs.frozen: contentSource.capabilityPolicy = content_source_settings.capability_policy
+runs.frozen: contentSource.catalogKey
+runs.frozen: contentSource.contentPublisherId
+runs.frozen: contentSource.createdAtUtc
+runs.frozen: contentSource.id
+runs.frozen: contentSource.isAiAllowed
+runs.frozen: contentSource.isTurnedOn
+runs.frozen: contentSource.key
+runs.frozen: contentSource.modelProcessingModeType
+runs.frozen: contentSource.name
+runs.frozen: contentSource.platformInstanceType
+runs.frozen: contentSource.readMethod
+runs.frozen: contentSource.retentionClass
+runs.frozen: contentSource.robotsPolicyType
+runs.frozen: contentSource.stateSinceUtc
+runs.frozen: contentSource.status
+runs.frozen: contentSource.url
+runs.frozen: pipeline
+runs.frozen: pipeline.aiModeType
+runs.frozen: pipeline.autoOff
+runs.frozen: pipeline.autoOff.atUtc
+runs.frozen: pipeline.autoOff.failures
+runs.frozen: pipeline.autoOff.reasonType
+runs.frozen: pipeline.autoOff.runId
+runs.frozen: pipeline.contentSourceId
+runs.frozen: pipeline.createdAtUtc
+runs.frozen: pipeline.id
+runs.frozen: pipeline.isPinned
+runs.frozen: pipeline.limits
+runs.frozen: pipeline.limits = pipelines.limits
+runs.frozen: pipeline.name
+runs.frozen: pipeline.pauseReasonType
+runs.frozen: pipeline.schedules
+runs.frozen: pipeline.schedules[].cron
+runs.frozen: pipeline.schedules[].every
+runs.frozen: pipeline.schedules[].id
+runs.frozen: pipeline.schedules[].isEnabled
+runs.frozen: pipeline.schedules[].maxEvery
+runs.frozen: pipeline.schedules[].modeType
+runs.frozen: pipeline.schedules[].nextDueAtUtc
+runs.frozen: pipeline.schedules[].stage
+runs.frozen: pipeline.schedules[].stage = schedules.stage_options
+runs.frozen: pipeline.schedules[].timeZone
+runs.frozen: pipeline.schedules[].turnedOffAtUtc
+runs.frozen: pipeline.schedules[].type
+runs.frozen: pipeline.schedules[].window
+runs.frozen: pipeline.schedules[].window.end
+runs.frozen: pipeline.schedules[].window.start
+runs.frozen: pipeline.scope
+runs.frozen: pipeline.scope = pipelines.scope
+runs.frozen: pipeline.scopeKey
+runs.frozen: pipeline.status
+runs.frozen: pipeline.steps
+runs.frozen: pipeline.steps{}.isEnabled
+runs.frozen: pipeline.steps{}.lane
+runs.frozen: pipeline.steps{}.maxUsdPerMonth
+runs.frozen: pipeline.targetKey
+runs.frozen: selection
+runs.frozen: selection.externalCategoryKey
+runs.frozen: selection.locale
+runs.frozen: selection.region
+runs.frozen: selection.section
+runs.frozen: stage
+runs.frozen: stage = schedules.stage_options
+runs.frozen: type
+runs.steps: (a list of texts)
+schedules.stage_options: batchSize
+schedules.stage_options: catalogUrl
+schedules.stage_options: gapMs
+schedules.stage_options: isDisabled
+schedules.stage_options: model
+schedules.stage_options: parallel
+schedules.stage_options: processor
+schedules.stage_options: promptVersion
+schedules.stage_options: publishedSinceUtc
+schedules.stage_options: startsOn
+schedules.stage_options: titleContains
+schedules.stage_options: walkType
+search_snapshots.criteria: dateFilter
+search_snapshots.criteria: dateFilter.end
+search_snapshots.criteria: dateFilter.start
+search_snapshots.criteria: dateFilter.type
+search_snapshots.criteria: excludeContentPublisherIds
+search_snapshots.criteria: excludeContentSourceIds
+search_snapshots.criteria: includeContentPublisherIds
+search_snapshots.criteria: includeContentSourceIds
+search_snapshots.criteria: kind
+search_snapshots.criteria: modeType
+search_snapshots.criteria: realEstate
+search_snapshots.criteria: realEstate.propertyUseType
+search_snapshots.criteria: realEstate.transactionType
+search_snapshots.criteria: realEstate.type
+search_snapshots.criteria: searchText
+search_snapshots.criteria: tag
+search_snapshots.method: candidateModes
+search_snapshots.method: modeType
+search_snapshots.method: models
+search_snapshots.method: models[].model
+search_snapshots.method: models[].promptVersion
+search_snapshots.method: models[].provider
+search_snapshots.method: models[].stage
+search_snapshots.method: ranking
+search_snapshots.method: rankingBatches
+search_snapshots.method: sortType
+step_attempts.operations: [].finishedAtUtc
+step_attempts.operations: [].key
+step_attempts.operations: [].result
+step_attempts.operations: [].result.httpStatus
+step_attempts.operations: [].result.input
+step_attempts.operations: [].result.message
+step_attempts.operations: [].result.output
+step_attempts.operations: [].result.status
+step_attempts.operations: [].startedAtUtc
+stored_member_rewrites.original: (a document as it was before 106)
+subject_events.payload: cadenceType
+subject_events.payload: name
+subject_events.payload: occurrence
+subject_events.payload: occurrence.certaintyType
+subject_events.payload: occurrence.ends
+subject_events.payload: occurrence.id
+subject_events.payload: occurrence.isPredicted
+subject_events.payload: occurrence.label
+subject_events.payload: occurrence.place
+subject_events.payload: occurrence.place.city
+subject_events.payload: occurrence.place.country
+subject_events.payload: occurrence.place.venue
+subject_events.payload: occurrence.precisionLevel
+subject_events.payload: occurrence.starts
+subject_events.payload: occurrence.status
+subject_events.payload: previous
+subject_events.payload: previous.certaintyType
+subject_events.payload: previous.ends
+subject_events.payload: previous.id
+subject_events.payload: previous.isPredicted
+subject_events.payload: previous.label
+subject_events.payload: previous.place
+subject_events.payload: previous.place.city
+subject_events.payload: previous.place.country
+subject_events.payload: previous.place.venue
+subject_events.payload: previous.precisionLevel
+subject_events.payload: previous.starts
+subject_events.payload: previous.status
+subject_events.payload: relatedSubjectId
+subject_events.payload: replacesOccurrenceId
+subject_events.payload: status
+subject_events.payload: updates
+subject_occurrences.history: (read by name in code, not by a type)
+subject_occurrences.place: (read by name in code, not by a type)
+subject_relations.offer: (read by name in code, not by a type)
+subjects.facts event: = post_extractions.answer extract-event
+subjects.facts listing: (read by name in code, not by a type)
+subscription_event.matched: clauses
+subscription_event.matched: context
+subscription_event.matched: selectorVersion
+subscription_event.matched: verdictType
+subscription_event.payload: base
+subscription_event.payload: base = posts.base
+subscription_event.payload: fieldSources
+subscription_event.payload: firstSeenAtUtc
+subscription_event.payload: id
+subscription_event.payload: lastUpdatedAtUtc
+subscription_event.payload: links
+subscription_event.payload: links[].captureId
+subscription_event.payload: links[].capturedAtUtc
+subscription_event.payload: links[].checkCount
+subscription_event.payload: links[].contentSourceId
+subscription_event.payload: links[].duplicate
+subscription_event.payload: links[].duplicate.groupId
+subscription_event.payload: links[].duplicate.matchType
+subscription_event.payload: links[].duplicate.referenceContentSourceId
+subscription_event.payload: links[].duplicate.referencePostId
+subscription_event.payload: links[].duplicate.referenceUrl
+subscription_event.payload: links[].duplicate.similarity
+subscription_event.payload: links[].externalKey
+subscription_event.payload: links[].id
+subscription_event.payload: links[].lastCheckHttpStatus
+subscription_event.payload: links[].lastCheckOutcomeType
+subscription_event.payload: links[].lastCheckRunId
+subscription_event.payload: links[].lastCheckRunType
+subscription_event.payload: links[].lastCheckedAtUtc
+subscription_event.payload: links[].lastSeenAtUtc
+subscription_event.payload: links[].nextCheckEligibleAtUtc
+subscription_event.payload: links[].roleType
+subscription_event.payload: links[].sourceFields
+subscription_event.payload: links[].status
+subscription_event.payload: links[].url
+subscription_event.payload: mergedInto
+subscription_event.payload: revision
+subscription_event.payload: status
+subscription_selectors.counts: (read by name in code, not by a type)
+subscription_selectors.selector: contentSources
+subscription_selectors.selector: contentSources.exclude
+subscription_selectors.selector: contentSources.exclude[].contentPublisherId
+subscription_selectors.selector: contentSources.exclude[].contentSourceId
+subscription_selectors.selector: contentSources.exclude[].context
+subscription_selectors.selector: contentSources.exclude[].pipelineId
+subscription_selectors.selector: contentSources.include
+subscription_selectors.selector: contentSources.include[].contentPublisherId
+subscription_selectors.selector: contentSources.include[].contentSourceId
+subscription_selectors.selector: contentSources.include[].context
+subscription_selectors.selector: contentSources.include[].pipelineId
+subscription_selectors.selector: domains
+subscription_selectors.selector: domains[].except
+subscription_selectors.selector: domains[].key
+subscription_selectors.selector: excludeDomains
+subscription_selectors.selector: excludeTimeframes
+subscription_selectors.selector: excludeTopics
+subscription_selectors.selector: subjectTypes
+subscription_selectors.selector: topics
+subscriptions.context: (the subscriber's own keys)
+subscriptions.rules: (a list of texts)
+subscriptions.selector: = subscription_selectors.selector
+work_item.payload: (read by name in code, not by a type)
+work_item.plan_ref: hostKey
+work_item.plan_ref: lane
+work_item.plan_ref: requirements
+work_item.plan_ref: requirements.minDelay
+work_item.plan_ref: requirements.pace
+work_item.plan_ref: requirements.pace.gap
+work_item.plan_ref: requirements.renderNeedType
+work_item.plan_ref: requirements.shouldQueueAtHostPace
+work_item.plan_ref: stepKey
