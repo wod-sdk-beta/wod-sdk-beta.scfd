@@ -86,7 +86,7 @@ is its only SQL, and every write holds the posts lock.
   `ingest`, for a live or suspect post their subscriptions never saw. A capture that also changes the post does the same
   through `AppendAsync`, so each subscription gets one event of the write.
 - The section still decides after the membership: `HasUrl` of the pipeline's scope holds for at least one link of the post.
-- Migration 098 filled the stored links from captures, discoveries and checks. A pipeline that found a link and left none of
+- Migration 093 filled the stored links from captures, discoveries and checks. A pipeline that found a link and left none of
   these has no row until its next run finds the link; its subscribers keep every post they hold, and a new subscriber
   gets the post then.
 

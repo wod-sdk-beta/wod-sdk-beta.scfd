@@ -409,13 +409,18 @@ rows intact and avoid a general checksum repair.
   partition, since PostgreSQL refuses it and no row is moved; a warning names the month and the months after it still
   get theirs. A build waits at most 5 seconds for `scfd.captures`, then leaves the month to the next call. Rollback
   restores 032's function; the partitions stay.
+- `097-pipeline-plan-targets` adds `scfd.pipelines.target_key` and `plan`: a pipeline a source's plan declares holds its
+  target's key and the target as last applied, both NULL or both set (`ck_pipelines_target`), and one row per target of a source
+  (`ux_pipelines_content_source_target`). Standing rows stay NULL until the startup sync adopts them by URL. Its Rollback
+  drops both columns; the next start of a release with 097 adopts the rows again and writes their declared limits and names.
+- `098-schedule-turned-off` adds the nullable `scfd.schedules.turned_off_at`, when an operator turned the schedule off. A standing row that is off and was queued before takes `last_queued_at`, since only a row that was on is ever queued; rows of a
+  pipeline that went off by itself stay NULL. Its Rollback drops the column.
+- `099-work-item-open-index` builds `scfd.ix_work_item_open` concurrently: the queued and running items in claim order
+  (`priority DESC, due_at, id`), so a claim stops at the first item it can work on (`../Engine/engine.md` § Claims and
+  completion). 001's claim index holds one state and starts with the host, which gives no such order. Rollback drops it.
+- `100-refusal-times` adds `discoveries.refused_at`, when the host last refused the listing, and `host_lane.recovered_at`,
+  when the lane last read a page again after refusals. A refusal is the listing's own when the lane recovered since its
+  last one (`../Engine/engine.md` § Discovery). Stored rows start unknown. Rollback drops both and keeps the counts.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
-- A pipeline a source's plan declares holds its target's key and the target as last applied: `097-pipeline-plan-targets` adds
-  `scfd.pipelines.target_key` and `plan`, both NULL or both set (`ck_pipelines_target`), and one row per target of a source
-  (`ux_pipelines_content_source_target`). Standing rows stay NULL until the startup sync adopts them by URL. Its Rollback
-  drops both columns; the next start of a release with 097 adopts the rows again and writes their declared limits and names.
-- A schedule remembers that an operator turned it off: `098-schedule-turned-off` adds the nullable `scfd.schedules.turned_off_at`.
-  A standing row that is off and was queued before takes `last_queued_at`, since only a row that was on is ever queued; rows of a
-  pipeline that went off by itself stay NULL. Its Rollback drops the column.

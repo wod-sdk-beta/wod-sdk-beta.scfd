@@ -41,7 +41,7 @@ public sealed record ContentSourceSectionModel
     /// <summary>Gets when the next automatic run is due (UTC); null until the scheduler computes it.</summary>
     public DateTimeOffset? NextDueAt { get; init; }
 
-    /// <summary>Gets the posts whose first capture from this source came from this pipeline's runs.</summary>
+    /// <summary>Gets the posts of the source that this pipeline found before any other pipeline did.</summary>
     public required int Posts { get; init; }
 
     /// <summary>Gets the active subscriptions that follow this pipeline.</summary>

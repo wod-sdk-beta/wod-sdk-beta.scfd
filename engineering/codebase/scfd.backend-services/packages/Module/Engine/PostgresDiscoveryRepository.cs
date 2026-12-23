@@ -89,12 +89,12 @@ internal static class PostgresDiscoveryRepository
         int found = 0;
         bool isPageLimit = false;
         bool anyNew = false;
+        // A target no run could queue is left out: saved, it would stay due for ever.
+        StepTarget[] admitted = [.. next.Where(target => RunPlanner.IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter)
+            && Address(target.Target).Length <= RunPlanner.MaxAddressLength)];
         // Listings go first, so a walk that stops at a page with nothing new knows it before it queues the next page.
-        foreach (var target in next)
+        foreach (var target in admitted)
         {
-            if (!RunPlanner.IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter))
-                continue;
-
             var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType;
 
             if (role != StepRoleType.Detail)
@@ -107,11 +107,8 @@ internal static class PostgresDiscoveryRepository
         if (frozen.Stage?.WalkType == DiscoveryWalkType.New && !anyNew)
             return (found, isPageLimit);
 
-        foreach (var target in next)
+        foreach (var target in admitted)
         {
-            if (!RunPlanner.IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter))
-                continue;
-
             string address = Address(target.Target);
             var role = frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType;
 
@@ -236,39 +233,49 @@ internal static class PostgresDiscoveryRepository
     }
 
     /// <summary>Records a detail fetch: a failure counts an attempt, a capture or a gone finding resets.</summary>
-    /// <remarks>A host that refuses answers for itself, so the listing keeps its state and count.</remarks>
-    internal static Task<int> CompleteDetailAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
+    /// <remarks>Of a host's refusals only the listing's own count, so a refusing host parks nothing.</remarks>
+    internal static async Task CompleteDetailAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
         FetchOutcomeType outcome, Guid? link, DateTimeOffset now, DateTimeOffset? retry, CancellationToken ct)
     {
         if (PayloadId(item, "discoveryId") is not { } id)
-            return Task.FromResult(0);
+            return;
 
         long revision = item.Payload!.Value.GetProperty("revision").GetInt64();
+        bool refused = WorkCompletion.IsHostRefusal(outcome);
         string? state = outcome switch
         {
             FetchOutcomeType.Ok => "captured",
             FetchOutcomeType.Gone => "gone",
-            FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited => null,
+            _ when refused && !await IsOwnRefusalAsync(connection, transaction, item, id, ct) => null,
             _ => "failed",
         };
-        // A refused listing is due again behind every other one that is due now.
+        // A listing whose refusal does not count is due again behind every other one that is due now.
         DateTimeOffset next = outcome == FetchOutcomeType.Gone ? now + GoneDetailRetry : retry ?? now;
-        return connection.ExecuteAsync(transaction, """
+        await connection.ExecuteAsync(transaction, """
             UPDATE scfd.discoveries
             SET detail_state=CASE WHEN revision=@revision THEN COALESCE(@state::text,detail_state) ELSE 'pending' END,
                 link_id=COALESCE(@link,link_id),
                 detail_attempts=CASE WHEN revision<>@revision OR @state::text IS NULL THEN detail_attempts
                     WHEN @state='failed' THEN detail_attempts+1 ELSE 0 END,
+                refused_at=CASE WHEN @refused THEN @now WHEN @state='failed' THEN refused_at END,
                 next_detail_at=CASE WHEN revision<>@revision THEN @now
                     WHEN @state IS DISTINCT FROM 'failed' THEN @next
                     WHEN detail_attempts+1>=@limit THEN 'infinity'::timestamptz
                     ELSE GREATEST(@retry::timestamptz,@now+(@retries::interval[])[detail_attempts+1]) END,
                 reserved_run_id=NULL
             WHERE id=@id AND content_source_id=@source AND reserved_run_id=@run
-            """, ct, ("state", state), ("link", link), ("next", next), ("retry", retry), ("now", now),
+            """, ct, ("state", state), ("refused", refused), ("link", link), ("next", next), ("retry", retry), ("now", now),
             ("limit", DetailAttemptLimit), ("retries", DetailRetries), ("revision", revision),
             ("id", id), ("source", item.ContentSourceId), ("run", item.RunId));
     }
+
+    /// <summary>Tells whether the lane read another page since it last refused the listing.</summary>
+    private static async Task<bool> IsOwnRefusalAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, Guid id,
+        CancellationToken ct) =>
+        await connection.ScalarAsync(transaction, """
+            SELECT 1 FROM scfd.discoveries d JOIN scfd.host_lane l ON l.recovered_at>d.refused_at
+            WHERE d.id=@id AND l.host_key=@host AND l.lane=@lane
+            """, ct, ("id", id), ("host", item.HostKey), ("lane", item.Lane)) is not null;
 
     /// <summary>Reads an identifier the planner put into an item's payload, or null when it holds none.</summary>
     internal static Guid? PayloadId(StepItem item, string name) =>

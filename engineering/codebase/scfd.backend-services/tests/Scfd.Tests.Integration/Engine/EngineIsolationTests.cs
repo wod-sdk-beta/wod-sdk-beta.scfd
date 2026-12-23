@@ -96,7 +96,7 @@ public sealed class EngineIsolationTests
             "SELECT a.message FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id=a.work_item_id WHERE w.run_id=@run AND w.step='detail'",
             ("run", run.Id))).Should().Be(StoreMessage, "the audit names the store's refusal, not an expired lease");
         var finished = EngineHost.Data(await runs.GetAsync(run.Id));
-        finished.Status.Should().Be(RunStatus.Partial, "the run read its listing");
+        finished.Status.Should().Be(RunStatus.Failed, "a run that captures and saved nothing has no result");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(0);
     }
 

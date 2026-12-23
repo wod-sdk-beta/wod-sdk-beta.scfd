@@ -60,7 +60,7 @@ public sealed class FakeContentSourceOverviewBroker(
         lock (posts.Gate)
         {
             links = posts.Links();
-            firstPipelines = FirstPipelines(links.Where(link => posts.Find(link.PostId) is { MergedInto: null }));
+            firstPipelines = FoundFirst(links.Where(link => posts.Find(link.PostId) is { MergedInto: null }));
             processed = links.Where(link => answers.GetValueOrDefault(link.PostId) is { Status: ExtractionStatus.Done }
                 && posts.Find(link.PostId) is { MergedInto: null })
                 .GroupBy(link => link.ContentSourceId).ToDictionary(group => group.Key, group => group.Select(link => link.PostId).Distinct().Count());
@@ -548,6 +548,12 @@ public sealed class FakeContentSourceOverviewBroker(
         links.GroupBy(link => (link.PostId, link.ContentSourceId))
             .ToDictionary(group => (group.Key.PostId, group.Key.ContentSourceId),
                 group => posts.PipelineFor(group.OrderBy(link => link.FirstSeen).ThenBy(link => link.Id).First().FirstRun));
+
+    /// <summary>Gets, per post and source, the pipeline that found the earliest link first; null for several at once.</summary>
+    private static Dictionary<(Guid Post, Guid ContentSource), Guid?> FoundFirst(IEnumerable<FakePostBroker.LinkView> links) =>
+        links.GroupBy(link => (link.PostId, link.ContentSourceId))
+            .ToDictionary(group => (group.Key.PostId, group.Key.ContentSourceId),
+                group => group.OrderBy(link => link.FirstSeen).ThenBy(link => link.Id).First().FoundFirstBy);
 
     private static IReadOnlyList<int> Daily(IEnumerable<FakePostBroker.LinkView> links, DateTimeOffset now)
     {

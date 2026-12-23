@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -117,6 +118,80 @@ public sealed class ContentSourceOverviewStoreTests
             ("until", now.AddMinutes(30)), ("host", Handle));
 
         ContentSourceHost.Value(await host.Overview.ListOverviewAsync())[0].Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention);
+    }
+
+    [Fact]
+    public async Task ListOverview_ShouldCountAPostUnderTheSectionThatFoundItFirst_WhenAnotherFindsItLater()
+    {
+        await using var host = await ContentSourceHost.StartAsync(DayOne);
+        var source = await RegisterAsync(host);
+        var fashion = await FashionAsync(host, source);
+        var theatre = ContentSourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = source, Name = "Afisha · Theatre", Scope = new PipelineScope { Url = $"https://{Handle}/ru/theatre" },
+        }));
+        var fashionRun = await RunAsync(host, fashion.Id, "capture", "completed", "exhausted", 1, 1, DayOne, DayOne.AddMinutes(1));
+        var theatreRun = await RunAsync(host, theatre.Id, "capture", "completed", "exhausted", 1, 1, DayOne, DayOne.AddMinutes(1));
+
+        foreach (var (key, first, later) in new[] { ("one", fashionRun, theatreRun), ("two", theatreRun, fashionRun), ("three", fashionRun, theatreRun) })
+        {
+            ContentSourceHost.Value(await host.Posts.SaveCaptureAsync(source, first, host.Capture(Handle, key, key), ContentSourceHost.Envelope(key, key)));
+            host.Clock.Advance(TimeSpan.FromHours(1));
+            ContentSourceHost.Value(await host.Posts.SaveCaptureAsync(source, later, host.Capture(Handle, key, key + " again"),
+                ContentSourceHost.Envelope(key, key + " again")));
+        }
+
+        (await SectionPostsAsync(host)).Should().BeEquivalentTo([(fashion.Id, 2), (theatre.Id, 1)]);
+    }
+
+    [Fact]
+    public async Task ListOverview_ShouldCountAMergedPostOnce_UnderTheSectionThatFoundTheFirstOfItsLinks()
+    {
+        await using var host = await ContentSourceHost.StartAsync(DayOne);
+        var source = await RegisterAsync(host);
+        var fashion = await FashionAsync(host, source);
+        var theatre = ContentSourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = source, Name = "Afisha · Theatre", Scope = new PipelineScope { Url = $"https://{Handle}/ru/theatre" },
+        }));
+        var posts = new List<Guid>();
+        foreach (var (key, pipeline) in new[] { ("early", theatre.Id), ("late", fashion.Id) })
+        {
+            var run = await RunAsync(host, pipeline, "capture", "completed", "exhausted", 1, 1, DayOne, DayOne.AddMinutes(1));
+            posts.Add(ContentSourceHost.Value(await host.Posts.SaveCaptureAsync(source, run, host.Capture(Handle, key, key), ContentSourceHost.Envelope(key, key))).Post.Id);
+            host.Clock.Advance(TimeSpan.FromHours(1));
+        }
+        ContentSourceHost.Value(await host.Posts.MergeAsync(posts[1], posts[0]));
+
+        ContentSourceHost.Value(await host.Overview.ListOverviewAsync()).Single().PostCount.Should().Be(1);
+        (await SectionPostsAsync(host)).Should().BeEquivalentTo([(fashion.Id, 0), (theatre.Id, 1)]);
+    }
+
+    [Fact]
+    public async Task ListOverview_ShouldCountAnImportedPost_OnlyWhileTheSourceHasOneSection()
+    {
+        await using var host = await ContentSourceHost.StartAsync(DayOne);
+        var source = await RegisterAsync(host);
+        var fashion = await FashionAsync(host, source);
+        ContentSourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "one", "one"), ContentSourceHost.Envelope("one", "one")));
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var theatre = ContentSourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = source, Name = "Afisha · Theatre", Scope = new PipelineScope { Url = $"https://{Handle}/ru/theatre" },
+        }));
+        ContentSourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(Handle, "two", "two"), ContentSourceHost.Envelope("two", "two")));
+
+        ContentSourceHost.Value(await host.Overview.ListOverviewAsync()).Single().PostCount.Should().Be(2);
+        (await SectionPostsAsync(host)).Should().BeEquivalentTo([(fashion.Id, 1), (theatre.Id, 0)], "the second post counts for both sections at once, so for none first");
+    }
+
+    [Fact]
+    public async Task PostCounts_ShouldNotReadTheCaptures()
+    {
+        string store = await ScfdTestDatabase.CreateMigratedAsync("sources");
+
+        (await QueryPlan.ReadAsync(store, PostgresContentSourceOverviewReadRepository.PostCountsSql))
+            .Should().Contain("post_link_pipelines").And.NotContain("captures");
     }
 
     [Fact]
@@ -410,6 +485,10 @@ public sealed class ContentSourceOverviewStoreTests
 
         (await Revisions(host, other)).Should().BeEmpty("a post from before the revision log has no rows");
     }
+
+    /// <summary>Reads the sections' post counts; sections made at one moment come in no fixed order.</summary>
+    private static async Task<IEnumerable<(Guid Section, int Posts)>> SectionPostsAsync(ContentSourceHost host) =>
+        ContentSourceHost.Value(await host.Overview.ListOverviewAsync()).Single().Sections.Select(section => (section.PipelineId, section.Posts));
 
     private static async Task<IReadOnlyList<PostRevisionModel>> Revisions(ContentSourceHost host, Guid post) =>
         ContentSourceHost.Value(await host.Overview.ListPostRevisionsAsync(post));

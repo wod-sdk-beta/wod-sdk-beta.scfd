@@ -227,6 +227,80 @@ public sealed class DiscoveryRetryTests
         host.Fetcher.Calls.Should().Equal(OlxSecondPage);
     }
 
+    [Theory]
+    [InlineData(FetchOutcomeType.RobotsDisallowed)]
+    [InlineData(FetchOutcomeType.LoginRequired)]
+    [InlineData(FetchOutcomeType.Restricted)]
+    public async Task Preview_ShouldStartAgainAtTheFirstPage_WhenALaterPageIsKeptOutOfReach(FetchOutcomeType refusal)
+    {
+        await using var host = await StartOlxAsync();
+        var pipeline = (await host.RegisterAsync("www.olx.uz", ContentSourceReadMethod.Page, pipelineScope: new() { Url = OlxCatalog })).PipelineId;
+        host.Fetcher.Set(OlxCatalog, OlxGrid(OlxAd, "?page=2"));
+        Answer(host, OlxSecondPage, refusal);
+        await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
+        host.Fetcher.Calls.Clear();
+        host.Fetcher.Set(OlxCatalog, OlxGrid(OtherOlxAd, "?page=2"));
+        host.Clock.Advance(TimeSpan.FromHours(17));
+
+        await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
+
+        host.Fetcher.Calls.Should().Equal(OlxCatalog, OlxSecondPage);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(2, "the new ad on the first page is found");
+    }
+
+    [Theory]
+    [InlineData(FetchOutcomeType.Blocked)]
+    [InlineData(FetchOutcomeType.Challenge)]
+    public async Task Detail_ShouldBeParkedAndPauseTheLaneNoMore_WhenOnlyItIsRefused(FetchOutcomeType refusal)
+    {
+        await using var host = await EngineHost.StartAsync();
+        var pipeline = (await host.RegisterAsync()).PipelineId;
+        host.Fetcher.Set(Entry, Listing(First), "application/xml");
+        Answer(host, First, refusal);
+
+        // The lane reads the catalog before each refusal of the ad, whose first refusal counts nothing.
+        for (int cycle = 0; cycle < PostgresDiscoveryRepository.DetailAttemptLimit + 1; cycle++)
+        {
+            (await host.ScalarAsync<long>("SELECT coalesce(max(detail_attempts),0)::bigint FROM scfd.discoveries")).Should().Be(Math.Max(0, cycle - 1));
+            await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
+            await RunAsync(host, pipeline, WorkType.PostFollowUpCapture);
+            host.Clock.Advance(TimeSpan.FromHours(25));
+        }
+
+        (await host.ScalarAsync<bool>("SELECT next_detail_at='infinity' FROM scfd.discoveries")).Should().BeTrue();
+        host.Fetcher.Calls.Clear();
+        for (int cycle = 0; cycle < 3; cycle++)
+        {
+            await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
+            (await RunAsync(host, pipeline, WorkType.PostFollowUpCapture)).CompletionReasonType.Should().Be(RunReasonType.NoItems);
+            host.Clock.Advance(TimeSpan.FromHours(25));
+        }
+
+        host.Fetcher.Calls.Should().Equal(Entry, Entry, Entry);
+        (await host.ScalarAsync<int>("SELECT max(consecutive_failures) FROM scfd.host_lane")).Should().Be(0, "nothing pauses the lane again");
+    }
+
+    [Fact]
+    public async Task Detail_ShouldStartItsCountAgain_WhenItIsReadAfterItsOwnRefusals()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var pipeline = (await host.RegisterAsync()).PipelineId;
+        host.Fetcher.Set(Entry, Listing(First), "application/xml");
+        Answer(host, First, FetchOutcomeType.Blocked);
+        for (int cycle = 0; cycle < 3; cycle++)
+        {
+            await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
+            await RunAsync(host, pipeline, WorkType.PostFollowUpCapture);
+            host.Clock.Advance(TimeSpan.FromHours(25));
+        }
+        (await host.ScalarAsync<int>("SELECT detail_attempts FROM scfd.discoveries")).Should().Be(2);
+        host.Fetcher.Set(First, Event(1));
+
+        (await RunAsync(host, pipeline, WorkType.PostFollowUpCapture)).Captured.Should().Be(1);
+
+        (await host.ScalarAsync<bool>("SELECT detail_attempts=0 AND refused_at IS NULL FROM scfd.discoveries")).Should().BeTrue();
+    }
+
     /// <summary>Finds the listing gone, publishes its page two days later and expects a saved post.</summary>
     private static async Task AssertReadAgainAsync(EngineHost host, Guid pipeline, string detail, string page)
     {

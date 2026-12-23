@@ -73,11 +73,15 @@ calls the adapter's brokers.
 - a resumable capture's run audit records the retry boundary, and cancellation still blocks the queued page
 - the duration budget counts the time in which at least one of the run's claims worked, at most a lease per claim; waiting for a
   busy lane or a paused host does not count
-- so no run lives for ever: the page and item limits admit finitely many items, each is claimed at most `MaxAttemptsPerItem` times for
-  one lease, a host's pause ends (after 64 x `RefusalBackoff` at most, or its Retry-After), its next start comes (its pace, at most a day
-  for a `Crawl-delay`), and a lane claims its items oldest first (no adapter sets a priority), so a newer run never overtakes an older one
-- a run with no work left is `completed` when no item failed, `partial` when at least one finished, `failed` when none did
-  (`PostgresRunRepository.FinishAsync`); a limit or a refusal ends it `partial`
+- what ends a run: its page and item limits, except that a Post Preview Capture run has neither and stops at its request, byte or
+  time budget or at the last page; an item is claimed at most `MaxAttemptsPerItem` times for one lease each, a host's pause ends
+  (after 64 x `RefusalBackoff` at most, or its Retry-After) and its next start comes (its pace, at most a day for a `Crawl-delay`)
+- a lane's items are claimed by priority, then `due_at`, then id, whatever run they belong to. No adapter sets a priority and
+  `due_at` is when the item was queued, so the pages a run queues later wait behind what a newer run queued before them
+- a run with no work left is `completed` when no item failed. With a failed item it is `partial` when it has a result, else `failed`
+  (`PostgresRunRepository.FinishAsync`): a run that captures (`capture`, `post_follow_up_capture`, `sweep`, `link`, `intake`) needs
+  a saved item, changed or not, since the listing it read is no result; any other run needs one finished item. A limit or a
+  refusal ends it `partial`
 - a lane's pause doubles with each refusal in a row (`RefusalBackoff` × 2^n, n capped at 6); a successful network step on
   the lane resets the count, so the next refusal backs off from the first step
 - `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` verb) is the one write that lowers a pause: under the scheduler
@@ -126,6 +130,9 @@ calls the adapter's brokers.
   the engine's own request default still bounds both
 - a stage with its own gap or parallel fetches freezes `pace` into the plan, so work already queued keeps the pace it was queued with
 - page admission runs under the run's row lock and counts the whole frontier, queued work included
+- a target outside the pipeline's scope, or with an address over `RunPlanner.MaxAddressLength` (2,500 bytes), is skipped, never cut:
+  no item, listing or catalog page is stored for it and `discovered` leaves it out, so the `save-discoveries` operation of a preview
+  shows it as input without output
 - follow-up admission: inside the stale group never-read details go first and page order breaks a tie; one set-based query reads
   the links of all detail targets of a result; `RecentReadWindow` is the cadence of the run's own schedule row (the capture row
   when it has none), else `DefaultRecentRead` (6 h); a suspect or gone link counts as known but never recently read; links are
@@ -139,18 +146,23 @@ calls the adapter's brokers.
   the queue, due after that wait, and the run stays `running`. It is no failed item or page of the run, no failed detail fetch, no failed check and
   no refusal of the lane, and it does not count toward `MaxAttemptsPerItem`; its attempt row keeps the outcome, the reason and the
   retry time. Claims that pass the check together still meet such refusals: one of them takes the start, the others wait again
+- a claim first reads the pool's runs that can work now and the open lanes that hold work, and stops when there is none of either:
+  every lane is paused or busy, or no run sets parallel fetches. It then takes the first item that fits in the order of
+  `ix_work_item_open`, only among those runs and lanes. `enable_sort` is off for that statement alone, since the planner would
+  otherwise read and sort the whole queue
 - a claim fails, in its own transaction, an item already claimed `MaxAttemptsPerItem` (5) times, gated rate-limit resumes and refused starts
   aside, or whose frozen run or plan no longer reads, then claims the next due item (at most 20 failures per call); the stored message
   names the exception's type and JSON path only, as its text may quote the post. Its target is released as after a failed read: a
   catalog page is finished, a discovery counts a failed attempt, a link's next check moves on
 - an operator-paused source holds its runs that have not started; a run that already started finishes its work
 - completion locks the run before its claim, as cancellation does; a cancelled or expired result writes nothing
-- a refusal by the post store, or data PostgreSQL rejects (SQLSTATE class 22 or 23), rolls the completion back; a fresh owner-fenced
-  completion fails the item with the store's message or the SQLSTATE and finishes the run as usual, so the claim does not wait out its
-  lease; any other store error keeps the lease, and the item is claimed again
+- a refusal by the post store, or data PostgreSQL rejects (SQLSTATE class 22 or 23, or 54000, a key too long for its index), rolls
+  the completion back; a fresh owner-fenced completion fails the item with the store's message or the SQLSTATE and finishes the run
+  as usual, so the claim does not wait out its lease; any other store error keeps the lease, and the item is claimed again
 - `StoredText` removes U+0000, which PostgreSQL stores in neither text nor jsonb, where captures, listings, payloads, processing
   results and messages enter the store, so no source handles it
-- the engine's logs name an exception by its type, with the SQLSTATE of a PostgreSQL error (`EngineExceptions.NameOf`), never by its text
+- the engine's logs name an exception by its type, with the SQLSTATE of a PostgreSQL error (`EngineExceptions.NameOf`), never by its
+  text; a failed step or worker tick adds the stack trace and the types inside it (`EngineExceptions.TraceOf`), again without text
 - the worker waits `PollInterval` or until a running claim ends, whichever comes first: a run's own completion locks its run row
   and the claim query skips locked rows, so a full wait would leave the slots idle; a finished claim is dropped first so
   `Task.WhenAny` cannot return at once; with no parallel run only the shared slot works; a failed scheduler tick rolls back only
@@ -174,12 +186,16 @@ calls the adapter's brokers.
 - a host that refuses (challenge, waiting room, block, rate limit) says nothing about the listing: it keeps its state and count and is
   due again at once, behind the others already due, or after the host's Retry-After; a page that robots rules, a restriction or a login
   keeps out of reach counts as a failure
+- a refusal is the listing's own, and a failed attempt like any other, when the lane read another page since it last refused that
+  listing: `host_lane.recovered_at`, set by the first successful step after refusals, is later than `discoveries.refused_at`. So an
+  ad that always answers 403 is parked after 9 fetches, its first refusal counting nothing, and a refusing host parks nothing. The
+  lane still pauses for each refusal
 - a listing found gone is read again once `GoneDetailRetry` (24 h) has passed and a catalog still lists it; sightings before that
   change nothing, and each new gone finding starts the wait again
 - the fingerprint changes on a new URL, a later source modification time, or other native fields; a listing is new when first saved
   `pending` or put back to `pending` by a changed fingerprint or the wait after a gone finding, never otherwise
-- a catalog page is finished when it is read, found gone or answers something that cannot be read; a refusal or a network failure keeps
-  it, so the next run starts there
+- a catalog page is finished when it is read, found gone, answers something that cannot be read, or is kept out of reach by robots
+  rules, a restriction or a login; a host that refuses (as above) or a network failure keeps it, so the next run starts there
 - a Post Preview Capture run seeds the cursor's unfinished pages, or the entry page when none is left; with restart it clears
   every cursor row of the pipeline first, as a full or new walk does on every run; a page result's listings go first, so a walk that
   stops at a page with nothing new knows it before it queues the next page

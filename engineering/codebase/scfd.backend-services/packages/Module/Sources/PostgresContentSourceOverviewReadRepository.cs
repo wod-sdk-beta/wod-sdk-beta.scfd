@@ -247,21 +247,29 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         return counts;
     }
 
-    /// <summary>Counts each source's posts and attributes their first captures to collect sections.</summary>
+    /// <summary>Holds the counts of posts per source, and per pipeline that found one of their links first.</summary>
+    /// <remarks>Pipelines that found a post at the same moment, as an import does, are none of them first.</remarks>
+    internal const string PostCountsSql = """
+        SELECT first.content_source_id,first.pipeline_id,count(*)::int FROM (
+            SELECT DISTINCT ON (found.post_id,found.content_source_id) found.post_id,found.content_source_id,
+                CASE WHEN lead(found.at) OVER (PARTITION BY found.post_id,found.content_source_id ORDER BY found.at)=found.at
+                    THEN NULL ELSE found.pipeline_id END AS pipeline_id
+            FROM (
+                SELECT l.post_id,l.content_source_id,f.pipeline_id,min(f.first_seen_at) AS at
+                FROM scfd.post_links l LEFT JOIN scfd.post_link_pipelines f ON f.link_id=l.id
+                GROUP BY l.post_id,l.content_source_id,f.pipeline_id
+            ) found
+            ORDER BY found.post_id,found.content_source_id,found.at
+        ) first
+        JOIN scfd.posts p ON p.id=first.post_id AND p.merged_into IS NULL
+        GROUP BY GROUPING SETS ((first.content_source_id),(first.pipeline_id))
+        """;
+
+    /// <summary>Counts each source's posts, and each section's by the pipeline that found them first.</summary>
     internal static async Task<(Dictionary<Guid, int> ContentSources, Dictionary<Guid, int> Sections)> PostCountsAsync(
         NpgsqlConnection connection, CancellationToken ct)
     {
-        await using var command = connection.Command(null, """
-            SELECT f.content_source_id,r.pipeline_id,count(*)::int FROM (
-                SELECT DISTINCT ON (l.post_id,l.content_source_id) l.post_id,l.content_source_id,c.run_id
-                FROM scfd.post_links l LEFT JOIN scfd.captures c ON c.link_id=l.id
-                
-                ORDER BY l.post_id,l.content_source_id,c.captured_at,c.id
-            ) f
-            LEFT JOIN scfd.runs r ON r.id=f.run_id
-            JOIN scfd.posts p ON p.id=f.post_id AND p.merged_into IS NULL
-            GROUP BY GROUPING SETS ((f.content_source_id),(r.pipeline_id))
-            """);
+        await using var command = connection.Command(null, PostCountsSql);
         var sources = new Dictionary<Guid, int>();
         var sections = new Dictionary<Guid, int>();
         await using var reader = await command.ExecuteReaderAsync(ct);

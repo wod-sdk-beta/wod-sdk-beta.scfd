@@ -2934,6 +2934,52 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Contain("098-schedule-turned-off");
     }
 
+    [Fact]
+    public async Task WorkItemOpenIndex_ShouldHoldTheClaimOrder_AndReplaceAnUnfinishedBuild()
+    {
+        const string claimOrder = "SELECT pg_get_indexdef('scfd.ix_work_item_open'::regclass)";
+        const string built = "SELECT count(to_regclass('scfd.ix_work_item_open'))";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 98, CancellationToken.None)).Should().Equal(Migrations.Skip(98).Reverse());
+        (await ScalarAsync<long>(built)).Should().Be(0);
+        await ExecuteAsync(MigrationSql("099-work-item-open-index", "Rollback"));
+        // An index of the same name stands in for a concurrent build that was cut short.
+        await ExecuteAsync("CREATE INDEX ix_work_item_open ON scfd.work_item (id)");
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(98));
+
+        (await ScalarAsync<string>(claimOrder)).Should().Contain("(priority DESC, due_at, id) WHERE").And.Contain("queued").And.Contain("running");
+    }
+
+    [Fact]
+    public async Task RefusalTimes_ShouldStartUnknown_AndRollBackWithTheAttemptCountsKept()
+    {
+        const string columns = "table_name IN ('scfd.discoveries', 'scfd.host_lane') AND column_name IN ('refused_at', 'recovered_at')";
+        const string counts = "SELECT string_agg(external_key || ':' || detail_state || ':' || detail_attempts, ',' ORDER BY external_key) FROM scfd.discoveries";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 99, CancellationToken.None)).Should().Equal(Migrations.Skip(99).Reverse());
+        (await ColumnCountAsync(columns)).Should().Be(0);
+        await ExecuteAsync("""
+            SET session_replication_role = replica;
+            INSERT INTO scfd.discoveries(id,content_source_id,external_key,url,first_seen_at,last_seen_at,next_detail_at,detail_state,detail_attempts)
+            VALUES(gen_random_uuid(),gen_random_uuid(),'a','https://example.uz/a',now(),now(),now(),'failed',3);
+            INSERT INTO scfd.host_lane(host_key,lane) VALUES('example.uz','default')
+            """);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(99));
+
+        (await ColumnCountAsync(columns + " AND data_type = 'timestamp with time zone' AND is_nullable = 'YES'")).Should().Be(2);
+        (await ScalarAsync<long>("SELECT (SELECT count(refused_at) FROM scfd.discoveries) + (SELECT count(recovered_at) FROM scfd.host_lane)")).Should().Be(0);
+        await ExecuteAsync(MigrationSql("100-refusal-times", "Apply"));
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 99, CancellationToken.None));
+
+        (await ColumnCountAsync(columns)).Should().Be(0);
+        (await ScalarAsync<string>(counts)).Should().Be("a:failed:3");
+        await ExecuteAsync(MigrationSql("100-refusal-times", "Rollback"));
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+    }
+
     /// <summary>Matches the two columns 092 drops.</summary>
     private const string RegistrationFlags =
         "table_name IN ('scfd.content_publishers', 'scfd.content_sources') AND column_name = 'is_registered'";

@@ -85,7 +85,8 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
   pending and the failed ones as failed.
 - Stages come from the source's runs, newest queued first, as the module does; the summary's sections and the overview's
   state share them; daily counts run over the summary's window and leave a day with nothing out.
-- The earliest first-seen link of a post names the pipeline whose run made it, the fake's first capture.
+- The earliest first-seen link of a post names the section that found it first; a post saved without a run counts for the
+  source's only section, and for none when the source has several.
 
 ## Suite rules
 

@@ -254,13 +254,15 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         Guid[] found = runId is { } id
             ? runs[id].Type is WorkType.Check or WorkType.Refresh or WorkType.Metrics or WorkType.PostContentProcessing ? [] : [runs[id].Pipeline]
             : entry.FoundBy.Count > 0 ? [] : [.. pipelines.Select(pipeline => pipeline.Id)];
+        if (entry.FoundBy.Count == 0 && found is [var only])
+            entry.FoundFirstBy = only;
 
         return [.. found.Where(entry.FoundBy.Add)];
     }
 
     /// <summary>Gets the links with when each was first seen and the run of its first capture.</summary>
     internal IReadOnlyList<LinkView> Links() => [.. links.Values
-        .Select(link => new LinkView(link.Id, link.PostId, link.ContentSourceId, link.Url, link.FirstSeen, link.FirstRun,
+        .Select(link => new LinkView(link.Id, link.PostId, link.ContentSourceId, link.Url, link.FirstSeen, link.FirstRun, link.FoundFirstBy,
             link.Status == LinkStatus.Gone ? link.StateSince : null))];
 
     /// <summary>Gets a post as stored, or null when the fake holds none.</summary>
@@ -373,9 +375,10 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         internal DateTimeOffset FirstSeen;
         internal Guid? FirstRun;
         internal HashSet<Guid> FoundBy { get; } = [];
+        internal Guid? FoundFirstBy;
     }
 
     /// <summary>Represents a link as the fake overview reads it.</summary>
-    internal sealed record LinkView(Guid Id, Guid PostId, Guid ContentSourceId, string Url, DateTimeOffset FirstSeen, Guid? FirstRun,
+    internal sealed record LinkView(Guid Id, Guid PostId, Guid ContentSourceId, string Url, DateTimeOffset FirstSeen, Guid? FirstRun, Guid? FoundFirstBy,
         DateTimeOffset? GoneAt = null);
 }

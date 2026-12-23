@@ -110,7 +110,8 @@ internal sealed class WorkExecutor(
         }
         catch (Exception error)
         {
-            logger.LogError("SCFD step {Step} failed in run {RunId} ({Error})", claim.Item.StepKey, claim.Item.RunId, EngineExceptions.NameOf(error));
+            logger.LogError("SCFD step {Step} failed in run {RunId} ({Error})\n{StackTrace}", claim.Item.StepKey, claim.Item.RunId,
+                EngineExceptions.NameOf(error), EngineExceptions.TraceOf(error));
             result = new StepResult { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The step could not read its content. See the host log." };
         }
 

@@ -16,6 +16,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Freezes adapters and seeds the durable frontier in the queue transaction.</summary>
 internal static class RunPlanner
 {
+    /// <summary>Holds the longest address, in bytes, a target may have.</summary>
+    /// <remarks>A row of the unique index over a run's targets holds 2,704 bytes, its run and step included.</remarks>
+    internal const int MaxAddressLength = 2500;
+
     /// <summary>Queues a pipeline's run of one kind, or returns its active one.</summary>
     /// <remarks>Refuses a source this host has not loaded, before it creates or reuses a run.</remarks>
     /// <param name="connection">The open connection.</param>
@@ -309,6 +313,10 @@ internal static class RunPlanner
             return EnqueueResultType.Skipped;
 
         string address = frozen.Type == WorkType.PostContentProcessing ? target.Target : PostgresDiscoveryRepository.Address(target.Target);
+
+        if (address.Length > MaxAddressLength)
+            return EnqueueResultType.Skipped;
+
         if (frozen.Pipeline.Limits.MaxPages is { } pageLimit && PageSteps(frozen) is var pageSteps
             && pageSteps.Contains(step.Key, StringComparer.Ordinal))
         {

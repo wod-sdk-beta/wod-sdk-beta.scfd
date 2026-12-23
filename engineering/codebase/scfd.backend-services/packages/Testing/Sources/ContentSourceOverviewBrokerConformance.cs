@@ -301,7 +301,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         Value(await Overview.GetSummaryAsync(context.ContentSource.Id)).Attention.Should().BeEmpty();
     }
 
-    /// <summary>Today's new links, the posts a section first captured and its active subscribers are counted.</summary>
+    /// <summary>Today's new links, the posts a section found first and its active subscribers are counted.</summary>
     [Fact]
     public async Task ListOverview_ShouldCountNewPostsAndSubscribers_WhenASectionCaptured()
     {
@@ -319,7 +319,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
         overview.NewPostsDaily[^1].Should().Be(2);
         overview.NewPostsDaily.Sum().Should().Be(2);
-        overview.Sections[0].Posts.Should().Be(1);
+        overview.Sections[0].Posts.Should().Be(2, "a post saved without a run counts for the source's only section");
         overview.Sections[0].Subscribers.Should().Be(1);
     }
 

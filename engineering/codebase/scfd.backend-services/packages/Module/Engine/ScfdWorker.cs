@@ -39,7 +39,8 @@ internal sealed class ScfdWorker(
                     }
                     catch (Exception error) when (error is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                     {
-                        logger.LogError("SCFD scheduler tick failed ({Error}); queued work still runs", EngineExceptions.NameOf(error));
+                        logger.LogError("SCFD scheduler tick failed ({Error}); queued work still runs\n{StackTrace}", EngineExceptions.NameOf(error),
+                            EngineExceptions.TraceOf(error));
                     }
 
                     if (shared is null or { IsCompleted: true }
@@ -62,7 +63,8 @@ internal sealed class ScfdWorker(
                 }
                 catch (Exception error)
                 {
-                    logger.LogError("SCFD claim tick failed ({Error}); expired work remains recoverable", EngineExceptions.NameOf(error));
+                    logger.LogError("SCFD claim tick failed ({Error}); expired work remains recoverable\n{StackTrace}", EngineExceptions.NameOf(error),
+                        EngineExceptions.TraceOf(error));
                 }
 
                 // A finished claim is dropped here: WhenAny would return at once and spin the worker.
@@ -120,7 +122,8 @@ internal sealed class ScfdWorker(
         }
         catch (Exception error)
         {
-            logger.LogError("SCFD queue tick failed ({Error}); expired work remains recoverable", EngineExceptions.NameOf(error));
+            logger.LogError("SCFD queue tick failed ({Error}); expired work remains recoverable\n{StackTrace}", EngineExceptions.NameOf(error),
+                EngineExceptions.TraceOf(error));
         }
     }, CancellationToken.None);
 }

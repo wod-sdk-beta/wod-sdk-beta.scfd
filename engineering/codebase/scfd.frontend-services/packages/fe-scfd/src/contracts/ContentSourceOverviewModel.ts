@@ -71,7 +71,7 @@ export interface ContentSourceSectionOverviewModel {
   readonly maxPages?: number;
   readonly lastRun?: ContentSourcePostFollowUpCaptureModel;
   readonly nextDueAt?: string;
-  /** Posts whose first link capture came from this section's runs. */
+  /** Posts of the source that this section found before any other section did. */
   readonly posts: number;
   /** Active subscriptions on this section. */
   readonly subscribers: number;

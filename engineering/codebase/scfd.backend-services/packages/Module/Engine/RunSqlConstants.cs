@@ -11,8 +11,13 @@ internal static class RunSqlConstants
         + "finished_at, discovered, captured, unchanged, failed, pages, requests, bytes, fetch_outcome_type, completion_reason_type, message, new_posts, "
         + "trigger_type";
 
-    /// <summary>Holds whether a run aliased <c>r</c> finished at least one work item; such a run is not failed.</summary>
+    /// <summary>Holds whether a run aliased <c>r</c> finished at least one work item.</summary>
     internal const string HasFinishedWork = "EXISTS(SELECT 1 FROM scfd.work_item w WHERE w.run_id=r.id AND w.state='done')";
+
+    /// <summary>Holds whether a run aliased <c>r</c> did part of its work; a failure then ends it partial.</summary>
+    /// <remarks>A listing that was read is no result of a run that captures; it saves an item or fails.</remarks>
+    internal const string HasResult = "CASE WHEN r.type IN ('capture','post_follow_up_capture','sweep','link','intake') "
+        + "THEN r.captured+r.unchanged>0 ELSE " + HasFinishedWork + " END";
 
     /// <summary>Holds <see cref="RunAttention.IsMatch"/> as SQL over an unqualified <c>scfd.runs</c> row.</summary>
     internal static readonly string NeedsAttention = "(status IN ('failed','interrupted') OR (status = 'partial' AND "

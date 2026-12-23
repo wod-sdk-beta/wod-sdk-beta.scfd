@@ -141,7 +141,7 @@ internal static class PostgresRunRepository
         await connection.ScalarAsync(transaction,
             $"""
             UPDATE scfd.runs r SET status=CASE WHEN completion_reason_type IS NOT NULL THEN 'partial'
-                WHEN failed=0 THEN 'completed' WHEN {RunSqlConstants.HasFinishedWork} THEN 'partial' ELSE 'failed' END,
+                WHEN failed=0 THEN 'completed' WHEN {RunSqlConstants.HasResult} THEN 'partial' ELSE 'failed' END,
               completion_reason_type=coalesce(completion_reason_type,CASE WHEN failed=0 THEN @exhausted ELSE @detailFailures END),
               started_at=coalesce(started_at,@now),finished_at=@now
             WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))

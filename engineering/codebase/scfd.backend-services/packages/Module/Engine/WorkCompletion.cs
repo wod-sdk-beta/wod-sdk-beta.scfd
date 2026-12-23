@@ -133,7 +133,8 @@ internal sealed class WorkCompletion(
         {
             await PostgresDiscoveryRepository.CompleteDetailAsync(connection, transaction, claim.Item, result.OutcomeType, detailLink,
                 now, result.RetryAfter is { } detailWait ? now + detailWait : null, ct);
-            await sightings.RecordDetailAsync(connection, transaction, claim.Item, now, ct);
+            // After the capture's own time, so the pipeline whose run captured the listing stays its first.
+            await sightings.RecordDetailAsync(connection, transaction, claim.Item, clock.GetUtcNow(), ct);
         }
 
         if (claim.Frozen.Type == WorkType.PostContentProcessing)
@@ -145,7 +146,7 @@ internal sealed class WorkCompletion(
         }
         // The cursor keeps a page the host refused or the network lost; any other answer finishes the page.
         else if (claim.Frozen.Type == WorkType.PostPreviewCapture && limit is null
-            && !refused && result.OutcomeType is not (FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout))
+            && !IsHostRefusal(result.OutcomeType) && result.OutcomeType is not (FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout))
         {
             var (found, isPageLimit) = await PostgresDiscoveryRepository.CompleteCatalogAsync(connection, transaction, claim.Frozen,
                 claim.Item, result.Next, now, ct);
@@ -395,16 +396,20 @@ internal sealed class WorkCompletion(
     {
         return connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.host_lane SET consecutive_failures=0,last_challenge_type=NULL,updated_at=@now
+            UPDATE scfd.host_lane SET consecutive_failures=0,last_challenge_type=NULL,recovered_at=@now,updated_at=@now
             WHERE host_key=@host AND lane=@lane AND (consecutive_failures<>0 OR last_challenge_type IS NOT NULL)
             """, ct, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("now", now));
     }
 
     internal static bool IsRefusal(FetchOutcomeType outcome)
     {
-        return outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked
-            or FetchOutcomeType.RateLimited or FetchOutcomeType.RobotsDisallowed or FetchOutcomeType.Restricted or FetchOutcomeType.LoginRequired;
+        return IsHostRefusal(outcome)
+            || outcome is FetchOutcomeType.RobotsDisallowed or FetchOutcomeType.Restricted or FetchOutcomeType.LoginRequired;
     }
+
+    /// <summary>Tells whether the host refused the request itself, which says nothing about the page.</summary>
+    internal static bool IsHostRefusal(FetchOutcomeType outcome) =>
+        outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited;
 
     /// <summary>Carries the post store's refusal of a capture or an observation, with its message.</summary>
     internal sealed class StoreRefusalException(string message) : Exception(message);

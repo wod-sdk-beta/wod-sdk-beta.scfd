@@ -28,7 +28,7 @@ implementation. Content publishers and display names are the registry's (`Regist
 
 | Implements (Abstractions) | Over |
 |---|---|
-| `Sources.IContentSourceOverviewBroker` → `ContentSourceOverviewModel` (sections, last Post FollowUp Capture, 14-day series, health), `ContentSourcePostModel`, `ContentSourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `scfd.runs`, `scfd.post_links`, `scfd.captures`, `scfd.posts`, `scfd.post_revisions`, `scfd.subscriptions`, `scfd.host_state`, `scfd.host_lane`, `scfd.post_tags`, `scfd.post_extractions`, `scfd.taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
+| `Sources.IContentSourceOverviewBroker` → `ContentSourceOverviewModel` (sections, last Post FollowUp Capture, 14-day series, health), `ContentSourcePostModel`, `ContentSourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `scfd.runs`, `scfd.post_links`, `scfd.post_link_pipelines`, `scfd.captures`, `scfd.posts`, `scfd.post_revisions`, `scfd.subscriptions`, `scfd.host_state`, `scfd.host_lane`, `scfd.post_tags`, `scfd.post_extractions`, `scfd.taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
 
 - The overview reads the lanes' tables for all registered sources.
 - A source this host has not loaded (`isAvailable: false`) passes through `ContentSourceAvailabilityRules` after the
@@ -54,7 +54,12 @@ implementation. Content publishers and display names are the registry's (`Regist
   and the 371 UTC days of finished stage runs and first-seen links. The overview's two health reads follow;
   `031-run-finished-index` serves the finished-time ranges. Rules: `../../../../../architecture/contract.md` §
   Sources overview.
-- A post belongs to the section whose run made its earliest capture from the source; merged posts are left out.
+- A section's `posts` counts the posts its pipeline found first: of the source's links of a post, the earliest `first_seen_at` in
+  `scfd.post_link_pipelines` (`../Delivery/delivery.md` § Which pipeline found a post). The captures are not read. Merged posts are
+  left out, and a post counts once per source. Pipelines that found a post at the same moment are none of them first, so an
+  import into a source with several pipelines counts under no section; with one pipeline it counts under that one.
+- The Posts and Processed lists still name a post's section by the run of its earliest capture from the source, so a post imported
+  into a source with one pipeline counts under the section and is listed without one.
 - `imageUrl` is the source `url` of the first `image` in the post's `base.media`, omitted when there is none; a stored
   copy (`fileRef`) is never used, since no step writes one onto the post; the `wod.event.v1` pull fills it on the wire
   from the source-asset copy (`../Delivery/delivery.md`).

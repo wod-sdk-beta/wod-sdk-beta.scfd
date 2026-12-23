@@ -104,6 +104,8 @@ public static class ScfdTestMigrations
         "096-capture-partition-upkeep",
         "097-pipeline-plan-targets",
         "098-schedule-turned-off",
+        "099-work-item-open-index",
+        "100-refusal-times",
     ];
 
     /// <summary>Gets every non-partition table expected after the last migration.</summary>
