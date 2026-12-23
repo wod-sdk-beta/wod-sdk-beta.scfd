@@ -243,7 +243,7 @@ public abstract class RegistrationBrokerConformance
         var source = Value(await Declarer.DeclareContentSourceAsync(declaration with
         {
             Spec = declaration.Spec with { Name = "OLX" },
-            IsAiAllowed = false,
+            ModelProcessingModeType = ModelProcessingModeType.Off,
             RetentionClass = "telegram",
             CapabilityPolicy = policy,
         }));
@@ -645,7 +645,7 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.ListContentSourcesAsync()).Should().NotContain(source => source.Key == ContentSourceKeys.SourceKey(handle).Value);
     }
 
-    /// <summary>A declaration sets the source's mode and pause; the older switch maps to automatic or off.</summary>
+    /// <summary>A declaration sets the source's mode and pause; the older switch reads true unless off.</summary>
     [Fact]
     public async Task DeclareContentSource_ShouldSetTheRunControls_FromTheDeclaration()
     {
@@ -655,9 +655,10 @@ public abstract class RegistrationBrokerConformance
         manual.IsAiAllowed.Should().BeTrue("a manual content source may still reach a model on an operator run");
         manual.Status.Should().Be(ContentSourceStatus.Paused);
 
-        var closed = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("closed", ModelProcessingModeType.Auto) with { IsAiAllowed = false }));
+        var closed = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("closed", ModelProcessingModeType.Off)));
 
         closed.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
+        closed.IsAiAllowed.Should().BeFalse();
         closed.Status.Should().Be(ContentSourceStatus.Active);
         Value(await Broker.GetContentSourceAsync(manual.Id)).Should().BeEquivalentTo(manual);
     }

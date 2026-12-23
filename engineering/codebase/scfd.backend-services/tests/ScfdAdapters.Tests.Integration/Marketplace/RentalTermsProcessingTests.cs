@@ -47,7 +47,7 @@ public sealed class RentalTermsProcessingTests
         var source = Value(await registry.Declarer(host.Provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("rentals.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("rentals.example") },
-            IsAiAllowed = true,
+            ModelProcessingModeType = ModelProcessingModeType.Auto,
         }));
         var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null)));
 

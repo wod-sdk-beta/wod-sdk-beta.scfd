@@ -58,7 +58,7 @@ public sealed class OlxPipelineTests
         Guid source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
-            IsAiAllowed = false,
+            ModelProcessingModeType = ModelProcessingModeType.Off,
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
@@ -153,7 +153,7 @@ public sealed class OlxPipelineTests
         Guid source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
-            IsAiAllowed = false,
+            ModelProcessingModeType = ModelProcessingModeType.Off,
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
         {

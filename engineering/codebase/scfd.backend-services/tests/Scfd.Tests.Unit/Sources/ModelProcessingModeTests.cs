@@ -19,6 +19,10 @@ public sealed class ModelProcessingModeTests
     [InlineData("""{"isAiAllowed":true,"modelProcessingModeType":"manual"}""", ModelProcessingModeType.Manual)]
     [InlineData("""{"modelProcessingModeType":"manual","isAiAllowed":true}""", ModelProcessingModeType.Manual)]
     [InlineData("""{"modelProcessingModeType":"off","isAiAllowed":false}""", ModelProcessingModeType.Off)]
+    [InlineData("""{"isAiAllowed":false,"modelProcessingModeType":"auto"}""", ModelProcessingModeType.Auto)]
+    [InlineData("""{"modelProcessingModeType":"auto","isAiAllowed":false}""", ModelProcessingModeType.Auto)]
+    [InlineData("""{"isAiAllowed":true,"modelProcessingModeType":"off"}""", ModelProcessingModeType.Off)]
+    [InlineData("""{"modelProcessingModeType":"off","isAiAllowed":true}""", ModelProcessingModeType.Off)]
     [InlineData("{}", ModelProcessingModeType.Off)]
     public void ContentSource_ShouldReadItsModeFromEitherSwitch_InAnyOrder(string json, ModelProcessingModeType expected)
     {
@@ -54,14 +58,15 @@ public sealed class ModelProcessingModeTests
     };
 
     [Fact]
-    public void Registration_ShouldStartAutomatic_AndMapTheOlderSwitch()
+    public void Registration_ShouldStartAutomatic_AndReportTheOlderSwitchFromItsMode()
     {
-        new ContentSourceRegistration {
+        var declared = new ContentSourceRegistration
+        {
             Spec = ContentSourceSpecs.Web("a", ContentSourceReadMethod.Sitemap),
-        }.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
-        new ContentSourceRegistration {
-            Spec = ContentSourceSpecs.Web("a", ContentSourceReadMethod.Sitemap),
-            IsAiAllowed = false,
-        }.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
+        };
+
+        declared.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
+        declared.IsAiAllowed.Should().BeTrue();
+        (declared with { ModelProcessingModeType = ModelProcessingModeType.Off }).IsAiAllowed.Should().BeFalse();
     }
 }

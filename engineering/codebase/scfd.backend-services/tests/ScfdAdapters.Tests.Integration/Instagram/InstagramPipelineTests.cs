@@ -484,7 +484,7 @@ public sealed class InstagramPipelineTests
             var source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
             {
                 Spec = ContentSourceSpecs.Instagram("www.instagram.com") with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.instagram.com") },
-                IsAiAllowed = false,
+                ModelProcessingModeType = ModelProcessingModeType.Off,
             }));
 
             Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
@@ -534,7 +534,7 @@ public sealed class InstagramPipelineTests
             var source = Value(await registry.Declarer(Services).DeclareContentSourceAsync(new()
             {
                 Spec = ContentSourceSpecs.Instagram(username) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(username) },
-                IsAiAllowed = false,
+                ModelProcessingModeType = ModelProcessingModeType.Off,
             }));
 
             return Value(await registry.DeclarePipelineAsync(new()

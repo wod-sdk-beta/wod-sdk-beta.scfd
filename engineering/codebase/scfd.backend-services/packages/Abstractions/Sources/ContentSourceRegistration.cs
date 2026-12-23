@@ -14,17 +14,8 @@ public sealed record ContentSourceRegistration
     /// <summary>Gets whether the source is declared paused: its master pause stops every pipeline's collection.</summary>
     public bool IsPaused { get; init; }
 
-    /// <summary>Gets whether a model may read the source's text.</summary>
-    /// <remarks>Setting this alias to a different value sets the mode to automatic or off.</remarks>
-    public bool IsAiAllowed
-    {
-        get => ModelProcessingModeType != ModelProcessingModeType.Off;
-        init
-        {
-            if (value != IsAiAllowed)
-                ModelProcessingModeType = value ? ModelProcessingModeType.Auto : ModelProcessingModeType.Off;
-        }
-    }
+    /// <summary>Gets whether a model may read the source's text: any mode but off.</summary>
+    public bool IsAiAllowed => ModelProcessingModeType != ModelProcessingModeType.Off;
 
     /// <summary>Gets how a model may access the source's posts.</summary>
     public ModelProcessingModeType ModelProcessingModeType { get; init; } = ModelProcessingModeType.Auto;

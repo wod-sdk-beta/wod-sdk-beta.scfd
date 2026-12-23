@@ -37,7 +37,7 @@ public sealed class InstagramRegistrationTests
         var source = Value(await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Instagram(host) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
-            IsAiAllowed = false,
+            ModelProcessingModeType = ModelProcessingModeType.Off,
         }));
 
         Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
