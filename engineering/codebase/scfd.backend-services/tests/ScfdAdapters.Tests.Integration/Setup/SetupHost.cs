@@ -9,8 +9,14 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -104,6 +110,71 @@ internal sealed class SetupHost : IAsyncDisposable
 
         return await call(scope.ServiceProvider.GetRequiredService<TService>());
     }
+
+    /// <summary>Runs one call that answers a result, and fails the test on a failure.</summary>
+    /// <typeparam name="TService">The service's type.</typeparam>
+    /// <typeparam name="T">The result's value.</typeparam>
+    /// <param name="call">The call.</param>
+    internal async Task<T> ValueAsync<TService, T>(Func<TService, Task<Result<T>>> call)
+        where TService : notnull
+        where T : notnull
+    {
+        var result = await RunAsync(call);
+
+        return result is Result<T>.Success success ? success.Value
+            : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
+    }
+
+    /// <summary>Queues what is due, as the worker's scheduler pass does; returns the count it reports.</summary>
+    internal Task<int> TickAsync() => RunAsync<ScfdEngine, int>(engine => engine.QueueDueAsync());
+
+    /// <summary>Claims and runs one item, a pacing gap later; false when none can be claimed.</summary>
+    internal Task<bool> WorkAsync()
+    {
+        Clock.Advance(TimeSpan.FromSeconds(3));
+
+        return RunAsync<ScfdEngine, bool>(engine => engine.ProcessNextAsync());
+    }
+
+    /// <summary>Works until nothing can be claimed.</summary>
+    internal async Task DrainAsync()
+    {
+        for (int item = 0; item < 100; item++)
+            if (!await WorkAsync())
+                return;
+
+        throw new InvalidOperationException("The queued work did not drain.");
+    }
+
+    /// <summary>Turns a stage of a section on with an interval, as the source console saves it.</summary>
+    /// <param name="pipelineId">The section's pipeline.</param>
+    /// <param name="type">The stage.</param>
+    /// <param name="every">The interval.</param>
+    internal async Task EnableStageAsync(Guid pipelineId, WorkType type, TimeSpan every)
+    {
+        var pipeline = await ValueAsync<IRegistrationBroker, PipelineModel>(registry => registry.GetPipelineAsync(pipelineId));
+        var source = await ValueAsync<IRegistrationBroker, ContentSourceModel>(registry => registry.GetContentSourceAsync(pipeline.ContentSourceId));
+        var stage = new ScheduleDeclaration
+        {
+            Type = type, ModeType = ScheduleModeType.Interval, Every = every, IsEnabled = true, Stage = new() { BatchSize = 10 },
+        };
+        await ValueAsync<PipelineStages, bool>(stages => stages.SaveAsync(pipeline, source, stage, seedOnly: false, CancellationToken.None));
+    }
+
+    /// <summary>Reads the stored posts, as the posts API does.</summary>
+    internal Task<IReadOnlyList<PostModel>> PostsAsync() => ValueAsync<IPostBroker, IReadOnlyList<PostModel>>(posts => posts.ListPostsAsync());
+
+    /// <summary>Pulls a subscription's events from its start, as a consumer does.</summary>
+    /// <param name="subscriptionId">The subscription.</param>
+    internal async Task<IReadOnlyList<DeliveryEvent>> EventsAsync(Guid subscriptionId) =>
+        (await ValueAsync<IDeliveryBroker, CursorPage<DeliveryEvent>>(delivery => delivery.PullAsync(subscriptionId))).Data;
+
+    /// <summary>Reads every run as one line, oldest first: its type, end and counts.</summary>
+    internal async Task<string[]> RunsAsync() => (await ScalarAsync<string>("""
+        SELECT coalesce(string_agg(concat_ws(' ', type, status, completion_reason_type, 'captured=' || captured,
+            'unchanged=' || unchanged, 'failed=' || failed, 'requests=' || requests), E'\n' ORDER BY queued_at, type), '')
+        FROM scfd.runs
+        """)).Split('\n');
 
     /// <summary>Runs a statement that writes, as an operator or an earlier setup left the store.</summary>
     /// <param name="sql">The statement.</param>
