@@ -117,9 +117,11 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     }
 
     /// <summary>Saves a capture of <paramref name="key"/> with the given title and text, now.</summary>
-    internal Task<CaptureSaveResult> SaveAsync(string key, string title, string text, Guid? contentSourceId = null, string domain = "mstar.uz",
-        PostEnvelope? envelope = null) =>
-        SaveAsync(key, contentSourceId ?? ContentSourceId, domain, envelope ?? PostStoreTests.Envelope(title, text), $"{title}\n{text}");
+    internal Task<CaptureSaveResult> SaveAsync(string key, string title, string text) => SaveAsync(key, title, text, ContentSourceId, "mstar.uz");
+
+    /// <summary>Saves a capture of another source's page with the given title and text, now.</summary>
+    internal Task<CaptureSaveResult> SaveAsync(string key, string title, string text, Guid contentSourceId, string domain) =>
+        SaveAsync(key, contentSourceId, domain, PostStoreTests.Envelope(title, text), $"{title}\n{text}");
 
     /// <summary>Saves a capture with the given page body; one like the last is not read again.</summary>
     internal async Task<CaptureSaveResult> SaveAsync(string key, Guid contentSourceId, string domain, PostEnvelope envelope, string page)

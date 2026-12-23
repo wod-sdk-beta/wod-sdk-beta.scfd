@@ -275,6 +275,55 @@ public sealed class PostTagsQueueTests
     }
 
     [Fact]
+    public async Task Process_ShouldKeepAskingTheOtherRoutes_WhenTheFirstOneUsedUpTheInvalidAnswers()
+    {
+        await using var host = await StartRoutesAsync(3, new PostTagsOptions().LeaseDuration);
+        host.Scoped.GetRequiredService<IOptions<PostTagsOptions>>().Value.MaxInvalidAnswers = 3;
+        var saved = await host.SaveAsync("fw", Title, First);
+        host.Caller.Respond = request => request.Model.Model == "m1" ? ScriptedAiModelCaller.Answer("{}")
+            : ScriptedAiModelCaller.Error(AiErrorKind.Unavailable);
+
+        await PassDaysAsync(host, 5);
+
+        host.Caller.Requests.CountBy(request => request.Model.Model).Should().BeEquivalentTo(
+            new Dictionary<string, int> { ["m1"] = 3, ["m2"] = 5, ["m3"] = 5 }, "an outage is no answer, so those two stay open");
+
+        host.Caller.Respond = request => ScriptedAiModelCaller.Answer(request.Model.Model == "m3" ? TagsHost.Answer() : "{}");
+        await PassDaysAsync(host, 2);
+
+        (await host.ScalarAsync<string>("SELECT status || ':' || model FROM scfd.post_tags WHERE post_id=@post", ("post", saved.Post.Id)))
+            .Should().Be("done:anthropic/m3");
+        host.Caller.Requests.Should().HaveCount(15, "one more answer from each of the two");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("none");
+    }
+
+    [Fact]
+    public async Task Process_ShouldPayOneAnswerPerRouteBeyondTheLimit_WhenEveryRouteAnswersBadly()
+    {
+        await using var host = await StartRoutesAsync(3, new PostTagsOptions().LeaseDuration);
+        host.Scoped.GetRequiredService<IOptions<PostTagsOptions>>().Value.MaxInvalidAnswers = 3;
+        var saved = await host.SaveAsync("fw", Title, First);
+        bool isBack = false;
+        int paid = 0;
+        host.Caller.Respond = request =>
+        {
+            if (request.Model.Model != "m1" && !isBack)
+                return ScriptedAiModelCaller.Error(AiErrorKind.Unavailable);
+
+            paid++;
+            return ScriptedAiModelCaller.Answer(Refused);
+        };
+        await PassDaysAsync(host, 4);
+        isBack = true;
+
+        await PassDaysAsync(host, 10);
+
+        paid.Should().Be(3 + 3 - 1, "the first route used up the limit, and each other route answered once");
+        (await AnswerAsync(host, saved.Post.Id)).Should().Be("failed:answerInvalid");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("none");
+    }
+
+    [Fact]
     public async Task Process_ShouldLeaveAnotherWorkersClaim_WhenItsOwnLeaseRanOut()
     {
         await using var host = await TagsHost.StartAsync();

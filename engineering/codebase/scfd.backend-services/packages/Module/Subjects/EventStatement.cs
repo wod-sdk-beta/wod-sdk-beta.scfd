@@ -30,6 +30,9 @@ internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Ro
     /// <summary>Gets the year of the edition the post names, if any.</summary>
     internal int? EditionYear { get; } = SubjectNames.Year(Answer?.EditionLabel);
 
+    /// <summary>Whether the post is an update that gives a run new dates.</summary>
+    internal bool IsMoving => HasUpdate(SubjectPostUpdateType.Dates) || Role == "update" && Status == OccurrenceStatus.Postponed;
+
     /// <summary>Whether the post is an update that lists this kind of change.</summary>
     internal bool HasUpdate(SubjectPostUpdateType type) => Role == "update" && Answer?.Relation?.Updates?.Contains(type) == true;
 }
@@ -39,9 +42,10 @@ internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Ro
 /// <param name="Previous">What its earlier text stated; none for a post new to the event or an unchanged text.</param>
 /// <param name="IsBound">Whether the post was already bound to the event.</param>
 /// <param name="IsRepeat">Whether the event was already resolved with this very answer.</param>
+/// <param name="AwaySince">When the post was merged into another, if that was undone since its last resolution.</param>
 /// <param name="Others">The other live posts' statements, updates first, then the latest bound first.</param>
 internal sealed record EventStatements(EventStatement Current, EventStatement? Previous, bool IsBound, bool IsRepeat,
-    IReadOnlyList<EventStatement> Others)
+    DateTimeOffset? AwaySince, IReadOnlyList<EventStatement> Others)
 {
     /// <summary>Gets every live statement, the resolving post's first.</summary>
     internal IEnumerable<EventStatement> All => Others.Prepend(Current);

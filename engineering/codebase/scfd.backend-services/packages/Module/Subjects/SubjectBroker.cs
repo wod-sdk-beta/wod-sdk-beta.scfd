@@ -24,10 +24,13 @@ internal sealed partial class SubjectBroker(
     TimeProvider time,
     ILogger<SubjectBroker> logger,
     IProcessingBudget budget,
-    IEventMatchAdvisor? advisor = null) : ISubjectBroker
+    IServiceProvider services) : ISubjectBroker
 {
     private const int MaxBackfill = 100_000;
     private const int MaxMergeHops = 10;
+
+    /// <summary>Holds the host's advisor on an event's identity; none on a host without one.</summary>
+    private readonly IEventMatchAdvisor? advisor = services.GetService<IEventMatchAdvisor>();
 
     /// <inheritdoc />
     public async Task<Result<SubjectResolveModel>> ResolveAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default)
@@ -312,6 +315,8 @@ internal sealed partial class SubjectBroker(
     private async Task<Result<SubjectResolveModel>> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[]? expectedHash, CancellationToken ct, EventMatchSuggestion? advice)
     {
+        // Read under the lock: a resolution that waited here must not bind the text the post had before.
+        await PostgresSubjectRepository.LockAsync(connection, transaction, ct);
         var post = await PostgresSubjectRepository.ReadPostAsync(connection, transaction, postId, ct);
 
         if (post is null || !post.IsCurrent)
@@ -319,19 +324,26 @@ internal sealed partial class SubjectBroker(
         if (expectedHash is not null && !expectedHash.AsSpan().SequenceEqual(post.ContentHash))
             return Result<SubjectResolveModel>.Fail(AppErrorFactory.Conflict("The post's content moved on since it was queued."));
 
-        await PostgresSubjectRepository.LockAsync(connection, transaction, ct);
+        var tags = await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, postId, post.ContentHash, ct);
+        var resolver = new SubjectResolver(connection, transaction, options.CurrentValue, time.GetUtcNow());
+        var outcomes = new List<SubjectResolveOutcome>();
+        if (tags is not null && PostExtractionConstants.UseCaseFor(tags.SubjectType) is null)
+        {
+            foreach (var subjectId in await resolver.LeaveAsync(post, ct))
+                outcomes.Add(new SubjectResolveOutcome { UseCase = PostExtractionConstants.EventUseCase, Outcome = "left", SubjectId = subjectId });
+
+            return outcomes.Count > 0 ? Result<SubjectResolveModel>.Ok(new SubjectResolveModel { PostId = postId, Outcomes = outcomes })
+                : Result<SubjectResolveModel>.Fail(AppErrorFactory.Validation("The post's tags name neither an event nor a listing."));
+        }
+
         var answers = await PostgresSubjectRepository.ReadAnswersAsync(connection, transaction, postId, post.ContentHash, ct);
 
         if (answers.Count == 0)
             return Result<SubjectResolveModel>.Fail(AppErrorFactory.Conflict(
                 "Extract the post first: its current title and text have no done extraction answer."));
 
-        var tags = await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, postId, post.ContentHash, ct);
-        IReadOnlyList<PostTagsDomain> domains = tags?.Domains ?? [];
-        var resolver = new SubjectResolver(connection, transaction, options.CurrentValue, time.GetUtcNow(), advice);
-        var outcomes = new List<SubjectResolveOutcome>();
         foreach (var answer in answers)
-            outcomes.Add(await resolver.ResolveAsync(post, answer, domains, ct));
+            outcomes.Add(await resolver.ResolveAsync(post, answer, tags?.Domains ?? [], advice, ct));
 
         return Result<SubjectResolveModel>.Ok(new SubjectResolveModel { PostId = postId, Outcomes = outcomes });
     }

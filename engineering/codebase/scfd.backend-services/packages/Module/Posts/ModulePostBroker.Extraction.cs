@@ -49,15 +49,12 @@ internal sealed partial class ModulePostBroker
     private async Task QueueExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         byte[] contentHash, DateTimeOffset now, bool explicitRow, bool isRepriced, CancellationToken ct)
     {
-        if (!extraction.IsEnabled)
+        if (!extraction.IsEnabled && !extraction.IsResolvingSubjects
+            || await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, postId, contentHash, ct) is not { } tags
+            || await QueueLeaveAsync(connection, transaction, postId, contentHash, tags, null, now, ct) || !extraction.IsEnabled)
             return;
 
         var wanted = await extraction.WantedAsync(ct);
-
-        if (wanted.Count == 0
-            || await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, postId, contentHash, ct) is not { } tags)
-            return;
-
         if (PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains) is { } useCase)
             await PostgresPostExtractionRepository.QueueAsync(connection, transaction, postId, contentHash, useCase, now, ct,
                 explicitRow: explicitRow, force: isRepriced && useCase == PostExtractionConstants.ListingUseCase);
@@ -73,16 +70,31 @@ internal sealed partial class ModulePostBroker
 
         var update = await PostgresPostExtractionRepository.ReadContentUpdateAsync(connection, transaction, postId, contentHash, ct);
         if (update is { IsTextRestored: true, IsRepriced: false } && extraction.IsResolvingSubjects)
-            await PostgresSubjectRepository.QueueAsync(connection, transaction, postId, contentHash, now, ct);
+            await PostgresSubjectRepository.QueueAsync(connection, transaction, postId, contentHash, now, null, force: false, ct);
         await QueueExtractionAsync(connection, transaction, postId, contentHash, now, explicitRow: false, update.IsRepriced, ct);
+    }
+
+    /// <summary>Queues a post whose tags name no event and no listing out of the event it is bound to, if any.</summary>
+    /// <returns>Whether the tags name neither, so no extraction follows.</returns>
+    private async Task<bool> QueueLeaveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
+        ExtractionTags tags, Guid? runId, DateTimeOffset now, CancellationToken ct)
+    {
+        if (PostExtractionConstants.UseCaseFor(tags.SubjectType) is not null)
+            return false;
+
+        if (extraction.IsResolvingSubjects && await PostgresSubjectRepository.IsBoundOrQueuedAsync(connection, transaction, postId, ct))
+            await PostgresSubjectRepository.QueueAsync(connection, transaction, postId, contentHash, now, runId, force: true, ct);
+
+        return true;
     }
 
     /// <summary>Queues the extraction a re-run's done tags lead to, carrying the run.</summary>
     private async Task QueueRerunExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, Guid runId,
         bool changed, DateTimeOffset now, CancellationToken ct)
     {
-        if (!extraction.IsEnabled
+        if (!extraction.IsEnabled && !extraction.IsResolvingSubjects
             || await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, record.PostId, record.ContentHash, ct) is not { } tags
+            || await QueueLeaveAsync(connection, transaction, record.PostId, record.ContentHash, tags, runId, now, ct) || !extraction.IsEnabled
             || PostExtractionConstants.UseCaseFor(tags.SubjectType) is not { } useCase)
             return;
 

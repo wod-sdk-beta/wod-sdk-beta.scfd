@@ -22,6 +22,7 @@ internal static class PostExtractionConfiguration
                     .Select(model => model.ToString())
                     .Distinct(StringComparer.Ordinal)];
             })
+            .ValidateLease(PostExtractionConstants.SectionName, options => options.LeaseDuration, options => options.Models)
             .ValidateOnStart();
         builder.Services.AddScfdPostExtractionWorker();
     }

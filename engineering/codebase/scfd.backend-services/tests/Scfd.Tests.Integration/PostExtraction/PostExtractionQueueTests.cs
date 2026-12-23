@@ -221,6 +221,31 @@ public sealed class PostExtractionQueueTests
     }
 
     [Fact]
+    public async Task Process_ShouldKeepAskingTheOtherRoutes_WhenTheFirstOneUsedUpTheInvalidAnswers()
+    {
+        await using var host = await PostExtractionTests.StartAsync(true, services => services.Configure<PostExtractionOptions>(options =>
+        {
+            options.Models = ["anthropic/m1", "anthropic/m2", "anthropic/m3"];
+            options.MaxInvalidAnswers = 3;
+        }), PostExtractionTests.Want("event", "style-fashion"));
+        var post = await TaggedAsync(host, "fw");
+        host.Caller.Respond = request => request.Model.Model == "m1" ? ScriptedAiModelCaller.Answer(Refused())
+            : ScriptedAiModelCaller.Error(AiErrorKind.Unavailable);
+
+        await PassDaysAsync(host, 5);
+
+        Asked(host).Should().Be(3 + 2 + 2, "an answer that passes the schema ends its wait, so the other two come after the third");
+
+        host.Caller.Respond = request => ScriptedAiModelCaller.Answer(request.Model.Model == "m3" ? PostExtractionTests.EventAnswer() : Refused());
+        await PassDaysAsync(host, 2);
+
+        (await host.ScalarAsync<string>("SELECT status || ':' || model FROM scfd.post_extractions WHERE post_id=@post", ("post", post)))
+            .Should().Be("done:anthropic/m3");
+        Asked(host).Should().Be(3 + 2 + 2 + 2, "one more answer from each of the two");
+        (await RowAsync(host, post)).Should().Be("none");
+    }
+
+    [Fact]
     public async Task Process_ShouldLeaveAnotherWorkersClaim_WhenItsOwnLeaseRanOut()
     {
         await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));

@@ -81,7 +81,7 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
   provider without key) store the status, no answer, and retry after `RetryDelay` × attempts, capped at a day. A failure
   never replaces a done answer. An answer of the wrong shape that the AI runner returns from its log is asked for anew in the same
   attempt, one paid answer per route and wait. After `MaxInvalidAnswers` (3) invalid, empty or refused answers to one text under one
-  prompt version and model the row settles and nothing asks again until the text, the price of a listing, the prompt version or
+  prompt version only the routes with none of them are asked; with none left the row settles and nothing asks again until the text, the price of a listing, the prompt version or
   the model changes to one that has not had its answers, or an operator re-runs it
   (`../Tagging/tagging.md`, the cap on invalid answers).
 - Listing delivery: a done `extract-listing` answer about the current content also goes to the subscriptions that hold the

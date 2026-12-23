@@ -52,7 +52,7 @@ internal sealed partial class PostTagsBroker(
         if (!PostTagsContent.HasContent(subject.Post.Base))
             return Result<PostTagsRunModel>.Fail(AppErrorFactory.Validation("The post has no title or text to tag."));
 
-        return Result<PostTagsRunModel>.Ok(await TagAsync(subject, null, dryRun, cancellationToken));
+        return Result<PostTagsRunModel>.Ok(await TagAsync(subject, null, options.Value.Models, dryRun, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -143,13 +143,13 @@ internal sealed partial class PostTagsBroker(
                     continue;
                 }
                 // A save, a backfill or a crash before the answer was stored queues a text that had its last invalid answer.
-                if (await IsGivenUpAsync(subject, claim, cancellationToken))
+                if (await OpenRoutesAsync(subject, claim, cancellationToken) is not { } routes)
                 {
                     await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
                     continue;
                 }
 
-                await TagAsync(subject, claim, dryRun: false, cancellationToken);
+                await TagAsync(subject, claim, routes, dryRun: false, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
@@ -169,9 +169,9 @@ internal sealed partial class PostTagsBroker(
         claim is { RunId: null, IsExplicit: false }
         && await PostgresPostTagsRepository.HasDoneAnswerAsync(dataSource, claim.PostId, PostTagsContent.Hash(subject.Post.Base), ct);
 
-    /// <summary>Whether the row's text has had every invalid answer it may cost under the current prompt and models.</summary>
-    private Task<bool> IsGivenUpAsync(PostTagsSubject subject, PostWorkClaim claim, CancellationToken ct) =>
-        InvalidAnswerLimit.IsReachedAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models, options.Value.PromptVersion,
+    /// <summary>Lists the routes the row's text may still ask with this prompt and these models; null once given up.</summary>
+    private Task<IReadOnlyList<string>?> OpenRoutesAsync(PostTagsSubject subject, PostWorkClaim claim, CancellationToken ct) =>
+        InvalidAnswerLimit.ListOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models, options.Value.PromptVersion,
             options.Value.MaxInvalidAnswers, IsReadable, ct);
 
     /// <summary>Extends a claim's lease by a whole one; false when the row is no longer this worker's.</summary>
@@ -180,12 +180,13 @@ internal sealed partial class PostTagsBroker(
 
     private static bool IsReadable(string output) => PostTagsDefinition.Parse(output) is not null;
 
-    /// <summary>Asks the model and stores its answer; an operator's direct call has no claim.</summary>
-    private async Task<PostTagsRunModel> TagAsync(PostTagsSubject subject, PostWorkClaim? claim, bool dryRun, CancellationToken ct)
+    /// <summary>Asks the routes and stores the answer; an operator's direct call has no claim and asks them all.</summary>
+    private async Task<PostTagsRunModel> TagAsync(PostTagsSubject subject, PostWorkClaim? claim, IReadOnlyList<string> routes, bool dryRun,
+        CancellationToken ct)
     {
         var post = subject.Post;
         var hash = PostTagsContent.Hash(post.Base);
-        var call = await CallAsync(subject, claim, ct);
+        var call = await CallAsync(subject, claim, routes, ct);
         var model = new PostTagsRunModel
         {
             PostId = post.Id, Revision = post.Revision, Status = call.Status, Reason = call.Reason,
@@ -199,7 +200,7 @@ internal sealed partial class PostTagsBroker(
         if (dryRun)
             return model;
 
-        bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await IsGivenUpAsync(subject, claim, ct);
+        bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await OpenRoutesAsync(subject, claim, ct) is null;
         var retry = isLast ? (DateTimeOffset?)null
             : time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim?.Attempts ?? 1, options.Value.RetryDelay);
         var write = await posts.WriteTagsAsync(new PostTagsRecord(post.Id, hash, post.Revision, call.Status, call.Reason,
@@ -209,7 +210,7 @@ internal sealed partial class PostTagsBroker(
         return model with { IsStored = write.IsStored, NewRevision = write.NewRevision };
     }
 
-    private async Task<CallResult> CallAsync(PostTagsSubject subject, PostWorkClaim? claim, CancellationToken ct)
+    private async Task<CallResult> CallAsync(PostTagsSubject subject, PostWorkClaim? claim, IReadOnlyList<string> routes, CancellationToken ct)
     {
         if (services.GetService<IAiRunner>() is not { } runner || services.GetService<IPromptsBroker>() is not { } prompts)
             return CallResult.Unavailable(AiFailureReasonType.AiUnavailable);
@@ -219,10 +220,11 @@ internal sealed partial class PostTagsBroker(
         if (settings.Models.Length == 0)
             return CallResult.Unavailable(AiFailureReasonType.NoModel);
 
-        // The guard may have turned hard since the batch was claimed; a soft one keeps only the last route.
+        // The guard may have turned hard since the batch was claimed; a soft one keeps only the last route, if the text may ask it.
         var spend = await budget.ReadAsync(ct);
+        string[] askable = [.. spend.Routes(settings.Models).Intersect(routes)];
 
-        if (spend.Status == BudgetStatus.Hard)
+        if (spend.Status == BudgetStatus.Hard || askable.Length == 0)
             return CallResult.Unavailable(AiFailureReasonType.BudgetExhausted);
         if (await prompts.GetUseCaseAsync(PostTagsConstants.UseCase, ct) is not Result<UseCaseModel>.Success { Value: var useCase })
             return CallResult.Unavailable(AiFailureReasonType.UseCaseMissing);
@@ -241,7 +243,7 @@ internal sealed partial class PostTagsBroker(
             // The answer's parse maps an out-of-list value to its fallback and flags it (AnswerNormalizer).
             CheckEnums = false,
         };
-        var asked = await ModelRoutes.AskAsync(runner, request, spend.Routes(settings.Models), IsReadable,
+        var asked = await ModelRoutes.AskAsync(runner, request, askable, IsReadable,
             async () => claim is null || await RenewAsync(claim, ct), ct);
 
         return Read(asked, taxonomy.Value.Keys);

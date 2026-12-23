@@ -3,19 +3,26 @@ using Microsoft.Extensions.DependencyInjection;
 using Scfd.Tests.Integration.PostExtraction;
 using Scfd.Tests.Integration.Subjects;
 using Scfd.Tests.Integration.Tagging;
+using WoD.Sdk.Beta.Be.Ai.Prompts;
+using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 
 namespace Scfd.Tests.Integration.Posts;
 
-/// <summary>What a saved listing queues when its price or its text changes, so the subject follows the post.</summary>
+/// <summary>What a saved post queues when its price, text or tags change, so the subject follows the post.</summary>
 public sealed class PostFollowUpQueueTests
 {
     private const string Plain = "Two-room flat, furnished.";
+    private const string Week = "Moda haftaligi 12-14 dekabr kunlari Uzexpocentre'da bo'ladi.";
+    private const string Closed = "The gallery is closed today.";
 
     [Fact]
     public async Task PriceOnlyChange_ShouldQueueTheListingExtraction_AndGiveTheSubjectTheNewPrice()
@@ -130,6 +137,93 @@ public sealed class PostFollowUpQueueTests
         (await QueueAsync(host)).Should().Be("extract-listing", "the first text's answer states the old price");
         (await OfferAsync(host, post)).Should().StartWith("450");
     }
+
+    [Fact]
+    public async Task TextChanged_ShouldKeepTheEvent_WhileTheNewTextHasNoDoneTags()
+    {
+        await using var host = await StartEventsAsync();
+        var post = await BoundAsync(host);
+
+        await RewriteAsync(host, "Gallery", Closed);
+        (await EventAsync(host, post)).Should().Be("bound:2026-12-12", "the tags are pending");
+
+        host.Caller.Enqueue(ScriptedAiModelCaller.Error(AiErrorKind.Unavailable));
+        await DrainAsync(host);
+        (await EventAsync(host, post)).Should().Be("bound:2026-12-12", "the tags failed and are asked for again");
+    }
+
+    [Fact]
+    public async Task TextChanged_ShouldTakeThePostOffItsEvent_WhenTheNewTagsNameNeitherEventNorListing()
+    {
+        await using var host = await StartEventsAsync();
+        var post = await BoundAsync(host);
+        await RewriteAsync(host, "Gallery", Closed);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "none")));
+
+        await DrainAsync(host);
+        (await EventAsync(host, post)).Should().Be("free:none", "no live post states the run");
+
+        await RewriteAsync(host, "Fashion week", Week);
+        await DrainAsync(host);
+        (await EventAsync(host, post)).Should().Be("bound:2026-12-12", "the first text has its tags and its answer");
+
+        await RewriteAsync(host, "Gallery", Closed);
+        await DrainAsync(host);
+        (await EventAsync(host, post)).Should().Be("free:none", "the second text has its tags");
+        host.Caller.Requests.Should().HaveCount(3);
+        (await QueueAsync(host)).Should().Be("none");
+    }
+
+    [Fact]
+    public async Task Rerun_ShouldTakeThePostOffItsEvent_WhenTheSameTextIsNoEventAnyMore()
+    {
+        await using var host = await StartEventsAsync();
+        var post = await BoundAsync(host);
+        (await host.Scoped.GetRequiredService<IPromptsBroker>().SavePromptAsync(new PromptDraft
+        {
+            UseCase = PostTagsConstants.UseCase, SystemTemplate = TagsHost.SystemTemplate, UserTemplate = $"New.\n{TagsHost.UserTemplate}", By = "test",
+        })).ValueOrThrow();
+        var run = (await host.Scoped.GetRequiredService<IPostReprocessingBroker>().RerunAsync(new PostRerunRequest
+        {
+            PostIds = [post], UseCases = [PostTagsConstants.UseCase],
+        })).ValueOrThrow();
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "none")));
+
+        await DrainAsync(host);
+
+        (await EventAsync(host, post)).Should().Be("free:none");
+        (await host.Scoped.GetRequiredService<IPostReprocessingBroker>().GetRunAsync(run.RunId!.Value)).ValueOrThrow().IsDone.Should().BeTrue();
+    }
+
+    private static Task<TagsHost> StartEventsAsync() => PostExtractionTests.StartAsync(true, services =>
+    {
+        services.AddScfdSubjects().Configure(options => options.Enabled = true);
+        services.AddScfdPostReprocessing();
+    }, PostExtractionTests.Want("event", "style-fashion"));
+
+    /// <summary>Saves the week's announcement and lets the three passes bind it.</summary>
+    private static async Task<Guid> BoundAsync(TagsHost host)
+    {
+        var saved = await host.SaveAsync("fw", "Fashion week", Week);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()), ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer()));
+        await DrainAsync(host);
+        (await EventAsync(host, saved.Post.Id)).Should().Be("bound:2026-12-12");
+
+        return saved.Post.Id;
+    }
+
+    private static Task<CaptureSaveResult> RewriteAsync(TagsHost host, string title, string text)
+    {
+        host.Clock.Advance(TimeSpan.FromHours(1));
+
+        return host.SaveAsync("fw", title, text);
+    }
+
+    /// <summary>Reads <c>bound</c> or <c>free</c> for the post, then the starts of the event's runs.</summary>
+    private static Task<string> EventAsync(TagsHost host, Guid postId) => host.ScalarAsync<string>("""
+        SELECT CASE WHEN EXISTS (SELECT FROM scfd.subject_relations WHERE post_id=@post) THEN 'bound:' ELSE 'free:' END
+            || COALESCE((SELECT string_agg(starts::text, ',' ORDER BY starts) FROM scfd.subject_occurrences WHERE NOT is_predicted), 'none')
+        """, ("post", postId));
 
     /// <summary>Saves, extracts and resolves a flat at 500 USD under one text, then at 450 USD under another.</summary>
     private static async Task<Guid> ResolvedTwiceAsync(TagsHost host, string first, string second)

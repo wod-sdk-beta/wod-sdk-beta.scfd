@@ -129,7 +129,7 @@ internal static class PostgresPostExtractionRepository
             : PostgresPostWorkRepository.SettleUnclaimedAsync(connection, transaction, record.PostId, record.UseCase, record.ContentHash, now,
                 record.RetryAtUtc, record.Error, ct));
         if (done && queueSubjects)
-            await PostgresSubjectRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, now, ct, record.Claim?.RunId);
+            await PostgresSubjectRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, now, record.Claim?.RunId, force: false, ct);
     }
 
     /// <summary>Queues stored posts whose done tags match a wanted pair and that have no done answer.</summary>

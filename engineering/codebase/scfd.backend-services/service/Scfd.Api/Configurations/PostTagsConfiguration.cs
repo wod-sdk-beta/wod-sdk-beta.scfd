@@ -22,6 +22,7 @@ internal static class PostTagsConfiguration
                     .Select(model => model.ToString())
                     .Distinct(StringComparer.Ordinal)];
             })
+            .ValidateLease(PostTagsConstants.SectionName, options => options.LeaseDuration, options => options.Models)
             .ValidateOnStart();
         builder.Services.AddScfdPostTagsWorker();
     }

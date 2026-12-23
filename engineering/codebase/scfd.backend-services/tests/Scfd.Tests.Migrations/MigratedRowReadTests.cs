@@ -928,11 +928,11 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var changes = new OccurrenceChanges();
         foreach (var row in rows)
             changes.Add(row);
-        var events = SubjectEventLog.Diff(null, subject, rows, postId, seen);
+        var events = SubjectEventLog.Diff(null, subject, rows, postId, seen, changes);
         var predicted = SubjectEventLog.Take(subject, rows);
         rows[0].IsPredicted = false;
         rows[0].Certainty = "stated";
-        events.AddRange(SubjectEventLog.Diff(predicted, subject, rows, postId, seen));
+        events.AddRange(SubjectEventLog.Diff(predicted, subject, rows, postId, seen, changes));
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, seen, CancellationToken.None);
         await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, changes, seen, CancellationToken.None);
         await using (var relation = new NpgsqlCommand("""

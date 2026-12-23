@@ -77,6 +77,9 @@ A host with `MatchModel` set asks one model question for an event post, under th
 - On a content change: the new title or text is tagged, then extracted, then resolved again; the post's binding moves
   with its content, and the old content's relation to another subject drops. A post that turned from an event into a
   listing, or back, leaves its old subject once the new answer has resolved.
+- On done tags that name neither an event nor a listing: no extraction follows, so the post leaves its event at once. A
+  post whose new text has no done tags yet, or whose tags failed, keeps its relation until they are done.
+- On an unmerge: both posts are resolved again, so a post given back states its runs again.
 - On enabling the layer over stored answers: `subjects backfill` queues every answered post with no relation or flag.
 - On a re-run (`ai-operations.md`): a re-run's done extraction queues resolution carrying the run, so
   `processing status` follows it until the post is resolved again.
@@ -93,12 +96,16 @@ A host with `MatchModel` set asks one model question for an event post, under th
   `update` applies the updates the answer lists in `relation.changes` — a `cancelled` or `postponed` status and new dates move the occurrence, keeping each
   prior value with the post that changed it in `history`; `report` marks the occurrence held; `mention` and `unsure` only attach.
   An estimated date never overrides a stated one that a live post still states. An `update` or `report` finds its
-  occurrence by its dates or edition name, else the one the post already points at, else the nearest real one within
-  `UpdateWindowDays` (a report: the latest one already started by the post's date). A report, or an update that moves no
+  occurrence by its dates or edition name, else it is the one the post already points at. A report with none of these takes
+  the latest run started by the post's date, within `UpdateWindowDays`. A report, or an update that moves no
   date, whose stated date no run has makes a run of its own. A post that names an edition year only ever touches a run of
   that year; with none known it attaches to the event alone. A run is of the year its label names, else of every year from
   its start to its end: `2026` and `2027` both name a run from 25 December to 5 January.
-- **An update of several runs**: each stated date that no run has moves the nearest open run. A run the post also names by
+- **A run that already passed** is history: only a post that states that very run by its dates changes it. An update or a
+  cancellation that names no date is about the nearest run ahead, from the post's own date and within `UpdateWindowDays`;
+  with none ahead it changes nothing. One exception: a postponement that names a new date, with no run ahead, moves the
+  nearest passed run that was not held or cancelled.
+- **An update of several runs**: each stated date that no run has moves the nearest open run ahead, unless the date has passed. A run the post also names by
   its own date moves only to a later one ("from the 20th to the 27th"). A postponement marks the moved runs; the place and
   status of any other update reach every run whose date it states.
 - **What a run shows** is what the event's live posts state now (a post not merged into another and not purged). Every
@@ -106,11 +113,13 @@ A host with `MatchModel` set asks one model question for an event post, under th
   - an `announcement` whose new text states another date moves the run it stated before, unless another live post still
     states that run or cancelled, postponed or reported it; then the new date is its own run
   - the post's place and status move along; a changed statement wins over what others still state, a repeated one does not
-  - a run on dates no live post states goes to the date a post states with no run of its own, else it is withdrawn
-  - a date an `announcement` states, whose run an update had moved, gets a run again once that update is gone
+  - a run on dates no live post states goes to the date a post states with no run of its own, else it is withdrawn; two runs
+    never share the same dates
+  - a date an `announcement` or `update` states, whose run another post had moved, gets a run again once that post is gone
   - a place or status that no live post states any more falls back to what another post states, else the place is empty
     and the status `scheduled`
-  - a run that already passed is history: only a post that states it changes it
+  - a `place` update that names no venue leaves the event's place alone; the parts another one leaves out stay
+  - a post given back by an unmerge regains what its runs lost while it was away, unless a later update changed it
   - each change keeps the prior dates, place or status in `history` with its post
 - **Repeats**: resolving a post again changes nothing and adds nothing to the feed: an answer no newer than the post's
   relation is no news. A repeat of the date an update moved a run away from attaches to the moved run.
@@ -204,7 +213,7 @@ dotnet Scfd.Api.dll subjects calendar --from 2026-01-01 --to 2026-12-31 --domain
 dotnet Scfd.Api.dll subjects report
 ```
 
-- `resolve` prints the outcome per answer: `created`, `bound` or `unsure`, the subject, occurrence, role, updates,
+- `resolve` prints the outcome per answer: `created`, `bound`, `left` (the tags name neither type) or `unsure`, the subject, occurrence, role, updates,
   confidence and, when unsure, the reason (`weak-match`, `ambiguous`, `no-name`). A dry run rolls every write back.
 - `show` prints the subject, its occurrences by year (history included) and each relation's post id, role, source and,
   for a listing, its offer; a merged id reads as the subject it was merged into.

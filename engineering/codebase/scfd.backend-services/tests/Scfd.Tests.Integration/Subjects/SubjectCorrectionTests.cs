@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module;
@@ -107,8 +108,27 @@ public sealed class SubjectCorrectionTests
 
         await host.EventAsync("moved", Event(Fair, null, role: "update", changes: ["place"]));
 
-        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled Old Hall [facts.place]");
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled Old Hall []");
         await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Rerun_ShouldRecordNothing_WhenAPlaceUpdateLeavesPartsOut()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        string moved = Event(Fair, null, role: "update", changes: ["place"], city: null, venue: "New Hall");
+        var (mover, _) = await host.EventAsync("moved", moved);
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled New Hall [facts.place,place]");
+
+        for (int round = 0; round < 2; round++)
+        {
+            (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
+            await CorrectAsync(host, mover, "moved", moved);
+        }
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled New Hall [facts.place,place]", "the update says the same in every text");
+        (await host.ScalarAsync<string>("SELECT facts->'place'->>'city' FROM scfd.subjects")).Should().Be("Tashkent");
     }
 
     [Fact]
@@ -288,6 +308,238 @@ public sealed class SubjectCorrectionTests
     }
 
     [Fact]
+    public async Task Correction_ShouldKeepEachRunItsOwn_WhenTwoStartOnTheSameDay()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("day", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        var (post, _) = await host.EventAsync("next", Event(Fair, null, [Run("2026-12-21")], venue: "New Hall", status: "postponed"));
+
+        await CorrectAsync(host, post, "next", Event(Fair, null, [Run("2026-12-20", "2026-12-21")], venue: "New Hall", status: "postponed"));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled Old Hall [], 2026-12-20/2026-12-21 postponed New Hall [dates]");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData("2026-12-21", ", removed 2026-12-21")]
+    [InlineData("2026-12-22", ", removed 2026-12-21, removed 2026-12-22")]
+    public async Task Correction_ShouldLeaveOneRun_WhenSeveralDaysBecomeOneSpan(string last, string removed)
+    {
+        await using var host = await StartAsync();
+        object[] days = [.. new[] { "2026-12-20", "2026-12-21", "2026-12-22" }.Where(day => string.CompareOrdinal(day, last) <= 0).Select(day => Run(day))];
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, days, venue: "Old Hall"));
+
+        await CorrectAsync(host, post, "fair", Event(Fair, null, [Run("2026-12-20", last)], venue: "Old Hall"));
+        await host.EventAsync("copy", Event(Fair, null, [Run("2026-12-20", last)], venue: "Old Hall"));
+
+        (await RunsAsync(host)).Should().Be($"2026-12-20/{last} scheduled Old Hall [dates]");
+        (await FeedAsync(host)).Should().EndWith(", updated 2026-12-20 dates" + removed);
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData(null, null, "2026-12-01 scheduled New Hall [facts.place]")]
+    [InlineData("2027-02-10", null, "2026-12-01 scheduled New Hall [dates,facts.place,place]")]
+    [InlineData("2027-02-10", "postponed", "2026-12-01 postponed New Hall [dates,facts.place,status,place]")]
+    public async Task Update_ShouldLeaveARunThatPassed_WhenItNamesOnlyTheNewDate(string? ahead, string? status, string moved)
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, ahead is null ? [Run("2026-10-10")] : [Run("2026-10-10"), Run(ahead)], venue: "Old Hall"));
+
+        await host.EventAsync("moved", Event(Fair, null, [Run("2026-12-01")], role: "update", changes: ["dates", "place"],
+            relationStatus: status, venue: "New Hall"));
+
+        (await RunsAsync(host)).Should().Be($"2026-10-10 scheduled Old Hall [], {moved}");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Postponement_ShouldMoveOnlyTheNearestRunThatPassed_WhenNoneIsAhead()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-09-01"), Run("2026-10-10")], venue: "Old Hall"));
+
+        await host.EventAsync("moved", Event(Fair, null, [Run("2026-12-27"), Run("2026-12-30")], role: "update", changes: ["dates", "status"],
+            relationStatus: "postponed"));
+
+        (await RunsAsync(host)).Should().Be("2026-09-01 scheduled Old Hall [], 2026-12-27 postponed Old Hall [dates,status], 2026-12-30 postponed - []");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Postponement_ShouldGiveARunThatPassedBack_WhileItIsMergedAway()
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-10-10")], venue: "Old Hall"));
+        var (post, _) = await host.EventAsync("moved", Event(Fair, null, [Run("2026-12-27")], role: "update", changes: ["dates", "status"],
+            relationStatus: "postponed"));
+
+        var merge = await MergeAwayAsync(host, post);
+
+        (await RunsAsync(host)).Should().Be("2026-10-10 scheduled Old Hall [dates,status,dates,status]");
+
+        await UnmergeAsync(host, merge);
+
+        (await RunsAsync(host)).Should().Be("2026-12-27 postponed Old Hall [dates,status,dates,status,dates,status]");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Replay_ShouldLeaveARunThatPassed_WhenNoPostStatesItsExactDatesAnyMore()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-11-25", "2026-11-26")], venue: "Old Hall"));
+        await host.EventAsync("first-day", Event(Fair, null, [Run("2026-11-25")], venue: "Old Hall"));
+        host.Clock.Advance(TimeSpan.FromDays(14));
+
+        await CorrectAsync(host, post, "fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+
+        (await RunsAsync(host)).Should().Be("2026-11-25/2026-11-26 scheduled Old Hall [], 2026-12-20 scheduled Old Hall []");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Update_ShouldNotPutAnEstimate_OverADateAnotherPostStates()
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("moved", Event(Fair, null, [Run("2026-12-20", "2026-12-21")], role: "update", venue: "Old Hall"));
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+
+        await CorrectAsync(host, post, "moved", Event(Fair, null, [Run("2026-12-25", certainty: "estimated")], role: "update", changes: ["dates"],
+            venue: "Old Hall"));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled Old Hall [dates]");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData("status", "cancelled", "2026-10-10 scheduled Old Hall []")]
+    [InlineData("status", "postponed", "2026-10-10 scheduled Old Hall []")]
+    [InlineData("place", null, "2026-10-10 scheduled Old Hall []")]
+    public async Task Update_ShouldChangeNothing_WhenItNamesNoDateAndEveryRunPassed(string change, string? status, string runs)
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-10-10")], venue: "Old Hall"));
+        string feed = await FeedAsync(host);
+
+        await host.EventAsync("late", Event(Fair, null, role: "update", changes: [change], relationStatus: status, venue: "New Hall"));
+
+        (await RunsAsync(host)).Should().Be(runs);
+        (await FeedAsync(host)).Should().Be(feed);
+        (await host.ScalarAsync<string>("SELECT facts->'place'->>'venue' FROM scfd.subjects")).Should().Be("Old Hall");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Cancellation_ShouldReachTheNearestRunAhead_WhenItNamesNoDate()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-10-10"), Run("2026-12-20"), Run("2027-02-10")]));
+
+        var (first, _) = await host.EventAsync("off", Cancelled([]));
+        await host.EventAsync("copy", Cancelled([]));
+
+        const string Runs = "2026-10-10 scheduled - [], 2026-12-20 cancelled - [status], 2027-02-10 scheduled - []";
+        (await RunsAsync(host)).Should().Be(Runs, "a second post repeats the news of the same run");
+
+        host.Clock.SetUtcNow(new DateTimeOffset(2027, 1, 5, 9, 0, 0, TimeSpan.Zero));
+        await CorrectAsync(host, first, "off", Cancelled([]));
+
+        (await RunsAsync(host)).Should().Be(Runs, "its run has passed since, and the next one is another");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Cancellation_ShouldReachARunThatPassed_WhenItStatesItsDate()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-10-10"), Run("2026-12-20")]));
+
+        await host.EventAsync("off", Cancelled([Run("2026-10-10")]));
+
+        (await RunsAsync(host)).Should().Be("2026-10-10 cancelled - [status], 2026-12-20 scheduled - []");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Unmerge_ShouldGiveTheEventItsRunBack()
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+
+        var merge = await MergeAwayAsync(host, post);
+        (await RunsAsync(host)).Should().BeEmpty("no live post states the run");
+        await UnmergeAsync(host, merge);
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled Old Hall []");
+        (await FeedAsync(host)).Should().Be("created, added 2026-12-20, removed 2026-12-20, added 2026-12-20");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData("dates", null, "2026-12-27", "2026-12-20 scheduled Old Hall [dates,dates]", "2026-12-27 scheduled Old Hall [dates,dates,dates]")]
+    [InlineData("status", "cancelled", null, "2026-12-20 scheduled Old Hall [status,status]", "2026-12-20 cancelled Old Hall [status,status,status]")]
+    [InlineData("place", null, null, "2026-12-20 scheduled Old Hall [facts.place,place,place]",
+        "2026-12-20 scheduled New Hall [facts.place,place,place,place]")]
+    public async Task Unmerge_ShouldGiveBackWhatAnUpdateSaid_OnceTheEventHadLostIt(string change, string? status, string? date, string without, string back)
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        var (update, _) = await host.EventAsync("news", Event(Fair, null, date is null ? [] : [Run(date)], role: "update", changes: [change],
+            relationStatus: status, venue: change == "place" ? "New Hall" : null));
+
+        var merge = await MergeAwayAsync(host, update);
+        (await RunsAsync(host)).Should().Be(without);
+        await UnmergeAsync(host, merge);
+
+        (await RunsAsync(host)).Should().Be(back);
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Unmerge_ShouldNotUndoALaterUpdate(bool isWhileAway)
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
+        var (first, _) = await host.EventAsync("first", Event(Fair, null, [Run("2026-12-27")], role: "update", changes: ["dates", "place", "status"],
+            relationStatus: "postponed", venue: "New Hall"));
+        string later = Event(Fair, null, [Run("2027-01-05")], role: "update", changes: ["dates", "place", "status"], relationStatus: "cancelled",
+            venue: "Third Hall");
+        if (!isWhileAway)
+            await host.EventAsync("later", later);
+        var merge = await MergeAwayAsync(host, first);
+        if (isWhileAway)
+            await host.EventAsync("later", later);
+        string runs = await RunsAsync(host);
+        runs.Should().StartWith("2027-01-05 cancelled Third Hall [");
+
+        await UnmergeAsync(host, merge);
+
+        (await RunsAsync(host)).Should().Be(runs);
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Unmerge_ShouldQueueBothPostsAgain_WhenAWorkerHoldsTheirRow()
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
+        var (other, _) = await host.EventAsync("copy", Event(Fair, null, [Run("2027-01-10")]));
+        var merge = PostHost.Value(await host.Posts.MergeAsync(other, post));
+        await host.ExecuteAsync("""
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,lease_owner,lease_until,attempts)
+            SELECT r.post_id,'subject-resolve',r.content_hash,@now,@now,'worker',@now + interval '2 minutes',1 FROM scfd.subject_relations r WHERE r.post_id=@post
+            """, ("now", host.Clock.GetUtcNow()), ("post", post));
+
+        PostHost.Value(await host.Posts.UnmergeAsync(merge.Id));
+
+        (await host.ScalarAsync<string>("SELECT string_agg(attempts || ':' || COALESCE(lease_owner,'free') || ':' || (queued_at>@now),',' ORDER BY lease_owner) FROM scfd.post_work",
+            ("now", host.Clock.GetUtcNow()))).Should().Be("0:worker:true,0:free:false", "the worker may have read the post while it was merged");
+    }
+
+    [Fact]
     public async Task Cancellation_ShouldReachOnlyTheRunItNames_AndLeaveItWhenCorrected()
     {
         await using var host = await StartAsync();
@@ -438,6 +690,26 @@ public sealed class SubjectCorrectionTests
         (await RollAsync(host)).Should().Be(0);
     }
 
+    /// <summary>Merges a post into one about nothing and runs the daily pass, a minute later each.</summary>
+    private static async Task<Guid> MergeAwayAsync(TagsHost host, Guid post)
+    {
+        var survivor = await host.PostAsync($"survivor-{post:N}", $"About nothing {post:N}");
+        var merge = PostHost.Value(await host.Posts.MergeAsync(survivor, post));
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        await RollAsync(host);
+
+        return merge.Id;
+    }
+
+    /// <summary>Undoes a merge and lets the worker drain what that queued.</summary>
+    private static async Task UnmergeAsync(TagsHost host, Guid merge)
+    {
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        PostHost.Value(await host.Posts.UnmergeAsync(merge));
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        while (await host.Subjects().ProcessDueAsync() > 0) { }
+    }
+
     private static string Cancelled(object[] runs) =>
         Event(Fair, null, runs, role: "update", changes: ["status"], relationStatus: "cancelled", status: "cancelled");
 
@@ -468,7 +740,7 @@ public sealed class SubjectCorrectionTests
     /// <summary>Reads every real run as its dates, status, venue and the fields of its history.</summary>
     private static Task<string> RunsAsync(TagsHost host) => host.ScalarAsync<string>("""
         SELECT COALESCE(string_agg(concat(o.starts,'/' || o.ends,' ',o.status,' ',COALESCE(o.place->>'venue','-'),' [',
-            (SELECT string_agg(h->>'field',',' ORDER BY n) FROM jsonb_array_elements(o.history) WITH ORDINALITY AS t(h,n)),']'),', ' ORDER BY o.starts),'')
+            (SELECT string_agg(h->>'field',',' ORDER BY n) FROM jsonb_array_elements(o.history) WITH ORDINALITY AS t(h,n)),']'),', ' ORDER BY o.starts,o.ends NULLS FIRST),'')
         FROM scfd.subject_occurrences o WHERE NOT o.is_predicted
         """);
 

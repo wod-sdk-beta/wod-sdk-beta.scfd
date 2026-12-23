@@ -40,7 +40,7 @@ public sealed class PostExtractionTests
             Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event], Topics = ["textile"] },
         }));
         var capture = PostStoreTests.Envelope(Title, Text) with { Type = null };
-        var saved = await host.SaveAsync("fw", Title, Text, envelope: capture);
+        var saved = await host.SaveAsync("fw", host.ContentSourceId, "mstar.uz", capture, $"{Title}\n{Text}");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(topics: ["textile"])));
         await host.Tags.ProcessDueAsync();
 

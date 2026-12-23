@@ -38,12 +38,15 @@ asks under the spend guard and the source modes (`engineering/development/subjec
 - Queue: `PostgresPostExtractionRepository.WriteAsync` queues `subject-resolve` for the answer's content in its own transaction when
   `Scfd:Subjects:Enabled` is set (`SubjectGate`), carrying a re-run's `run_id` so its status follows the resolution; a
   re-run re-arms the row even for unchanged content, and a row a worker holds keeps its lease while its `queued_at`
-  moves on. A waiting row takes newer content and starts its attempts over. An answer whose content hash is no longer the post's queues nothing, so it cannot push out the current row. `subjects backfill` queues answered posts with neither a relation nor a flag. The worker re-checks the post
+  moves on. A waiting row takes newer content and starts its attempts over. An answer whose content hash is no longer the post's queues nothing, so it cannot push out the current row. `subjects backfill` queues answered posts with neither a relation nor a flag, unless their done tags name neither type. The worker re-checks the post
   and its hash, resolves under the container's advisory lock (`subjects:{container}`) and drops a row whose post moved
   on; it claims and settles rows through the shared queue (`PostgresPostWorkRepository`, `../Tagging/tagging.md` § Claim and
   settle), so a row re-queued or re-claimed meanwhile stays for the next claim; a finished or moot resolution deletes its
   row, a failure sets the retry time and error, and the lease is released. A post whose text went back to one with a done
   extraction queues its resolution from the post write (`ModulePostBroker.QueueFollowUpAsync`).
+  - done tags that name neither type queue a bound post (`ModulePostBroker.QueueLeaveAsync`), and the resolution takes it off
+    its event (`SubjectResolver.LeaveAsync`)
+  - an unmerge queues both posts; it and a leaving post re-arm the row even for the content a worker holds (`force`)
 - Names (`SubjectNames`): `name_key` is the sorted Latin words of a name, so word order never matters:
   `Неделя моды в Ташкенте` and `Tashkent Fashion Week` share `fashion tashkent week`.
   - Cyrillic is transliterated to Uzbek Latin; apostrophes (`oʻ`, `gʻ`) drop, `kh` reads `x` and `zh` reads `j`, so
@@ -71,9 +74,18 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   - an answer no newer than the relation (`IsRepeat`) overrules nothing and stays with its run
   - an update has no earlier text on its first resolution or a re-run; its value is new unless the run's `history` shows
     the run already lost it (`Earlier`)
-  - `Find` is `Match`, plus the run a live update moved off the stated days, so a repeat of the old date adds no run
-  - `TrySettleDates` keeps, moves or withdraws a run ahead; `SettleStatus` and `SettlePlace` do the same per value, the
+  - `Find` is `Match`, plus the run a live update that moves dates (`IsMoving`) took off the stated days, so a repeat of the old
+    date adds no run
+  - `CanChange` guards a run that passed; `MoveRuns` holds the one exception, a postponement with no run ahead
+  - `AwaySince` is when a since undone merge took the post away; `HasLost` reads from a run's `history` what it lost since, so
+    a post given back regains it though its answer is a repeat
+  - `TrySettleDates` keeps, moves or withdraws a run ahead, never onto dates another run is on, and onto a stated date before an
+    estimated one; `SettleStatus` and `SettlePlace` do the same per value, the
     place part by part
+  - known limit: an update's estimated date gets a run only while the event has no run it could be about. Merged away and given
+    back later, such a post attaches to the nearest run instead, so here the order of the changes still shows.
+    A re-run of an unchanged text keeps no earlier answer to compare with, so a `place` update extracted again may put its place back
+    into the event's facts, and the runs, over another post's
 - Rebinding (`BindAsync`) drops the post's other relations of the same use case, and those of a use case that has no done
   answer for the current content, and returns their subjects; `LeaveAsync` settles each event among them.
 - Cadence (`SubjectCadence`): from two or more distinct stated starts, else `unknown`; one `predicted` occurrence while

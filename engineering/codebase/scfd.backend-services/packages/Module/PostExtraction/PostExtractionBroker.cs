@@ -59,7 +59,7 @@ internal sealed partial class PostExtractionBroker(
         if (PostExtractionConstants.UseCaseFor(tags.SubjectType) is not { } useCase)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Validation("The post's tags name neither an event nor a listing."));
 
-        return Result<PostExtractionRunModel>.Ok(await ExtractAsync(subject, tags, useCase, hash, null, dryRun, cancellationToken));
+        return Result<PostExtractionRunModel>.Ok(await ExtractAsync(subject, tags, useCase, hash, null, options.Value.Models, dryRun, cancellationToken));
     }
 
     /// <inheritdoc />
@@ -158,13 +158,13 @@ internal sealed partial class PostExtractionBroker(
                     continue;
                 }
                 // A save, a backfill or a crash before the answer was stored queues a text that had its last invalid answer.
-                if (await IsGivenUpAsync(subject, claim, cancellationToken))
+                if (await OpenRoutesAsync(subject, claim, cancellationToken) is not { } routes)
                 {
                     await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
                     continue;
                 }
 
-                await ExtractAsync(subject, tags, claim.Kind, hash!, claim, dryRun: false, cancellationToken);
+                await ExtractAsync(subject, tags, claim.Kind, hash!, claim, routes, dryRun: false, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
@@ -179,9 +179,9 @@ internal sealed partial class PostExtractionBroker(
         return claims.Count;
     }
 
-    /// <summary>Whether the row's text has had every invalid answer it may cost under the current prompt and models.</summary>
-    private Task<bool> IsGivenUpAsync(PostTagsSubject subject, PostWorkClaim claim, CancellationToken ct) =>
-        InvalidAnswerLimit.IsReachedAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models,
+    /// <summary>Lists the routes the row's text may still ask with this prompt and these models; null once given up.</summary>
+    private Task<IReadOnlyList<string>?> OpenRoutesAsync(PostTagsSubject subject, PostWorkClaim claim, CancellationToken ct) =>
+        InvalidAnswerLimit.ListOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models,
             options.Value.PromptVersions.TryGetValue(claim.Kind, out var pinned) ? pinned : null, options.Value.MaxInvalidAnswers,
             output => IsReadable(claim.Kind, output), ct);
 
@@ -193,12 +193,12 @@ internal sealed partial class PostExtractionBroker(
         ? PostExtractionDefinitions.Parse<ExtractEventAnswer>(output) is not null
         : PostExtractionDefinitions.Parse<ExtractListingAnswer>(output) is not null;
 
-    /// <summary>Asks the model and stores its checked answer; an operator's direct call has no claim.</summary>
+    /// <summary>Asks the routes and stores the checked answer; an operator's call has no claim and asks them all.</summary>
     private async Task<PostExtractionRunModel> ExtractAsync(PostTagsSubject subject, ExtractionTags tags, string useCase, byte[] hash,
-        PostWorkClaim? claim, bool dryRun, CancellationToken ct)
+        PostWorkClaim? claim, IReadOnlyList<string> routes, bool dryRun, CancellationToken ct)
     {
         var post = subject.Post;
-        var call = await CallAsync(subject, tags, useCase, claim, ct);
+        var call = await CallAsync(subject, tags, useCase, claim, routes, ct);
         var final = call.Run is { Attempts.Count: > 0 } run ? run.Final : null;
         var model = new PostExtractionRunModel
         {
@@ -214,7 +214,7 @@ internal sealed partial class PostExtractionBroker(
             return model;
 
         int attempts = claim?.Attempts ?? 1;
-        bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await IsGivenUpAsync(subject, claim, ct);
+        bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await OpenRoutesAsync(subject, claim, ct) is null;
         var retry = isLast ? (DateTimeOffset?)null
             : time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(attempts, options.Value.RetryDelay);
         var revised = await posts.WriteExtractionAsync(new PostExtractionRecord(post.Id, hash, useCase, post.Revision,
@@ -224,7 +224,8 @@ internal sealed partial class PostExtractionBroker(
         return model with { IsStored = true, NewRevision = revised };
     }
 
-    private async Task<CallResult> CallAsync(PostTagsSubject subject, ExtractionTags tags, string useCase, PostWorkClaim? claim, CancellationToken ct)
+    private async Task<CallResult> CallAsync(PostTagsSubject subject, ExtractionTags tags, string useCase, PostWorkClaim? claim,
+        IReadOnlyList<string> routes, CancellationToken ct)
     {
         if (services.GetService<IAiRunner>() is not { } runner || services.GetService<IPromptsBroker>() is not { } prompts)
             return CallResult.Unavailable(AiFailureReasonType.AiUnavailable);
@@ -234,10 +235,11 @@ internal sealed partial class PostExtractionBroker(
         if (settings.Models.Length == 0)
             return CallResult.Unavailable(AiFailureReasonType.NoModel);
 
-        // The guard may have turned hard since the batch was claimed; a soft one keeps only the last route.
+        // The guard may have turned hard since the batch was claimed; a soft one keeps only the last route, if the text may ask it.
         var spend = await budget.ReadAsync(ct);
+        string[] askable = [.. spend.Routes(settings.Models).Intersect(routes)];
 
-        if (spend.Status == BudgetStatus.Hard)
+        if (spend.Status == BudgetStatus.Hard || askable.Length == 0)
             return CallResult.Unavailable(AiFailureReasonType.BudgetExhausted);
         if (await prompts.GetUseCaseAsync(useCase, ct) is not Result<UseCaseModel>.Success { Value: var registered })
             return CallResult.Unavailable(AiFailureReasonType.UseCaseMissing);
@@ -256,7 +258,7 @@ internal sealed partial class PostExtractionBroker(
             CheckEnums = false,
         };
         var corpus = PostExtractionContent.Corpus(post.Base, listingMaps, settings.MaxTextChars);
-        var asked = await ModelRoutes.AskAsync(runner, request, spend.Routes(settings.Models), output => IsReadable(useCase, output),
+        var asked = await ModelRoutes.AskAsync(runner, request, askable, output => IsReadable(useCase, output),
             async () => claim is null || await RenewAsync(claim, ct), ct);
 
         return Read(asked, useCase, corpus, tags);

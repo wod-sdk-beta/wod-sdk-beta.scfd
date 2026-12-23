@@ -90,7 +90,7 @@ public sealed record SubjectResolveModel
     /// <summary>Gets whether every write was rolled back.</summary>
     public bool IsDryRun { get; init; }
 
-    /// <summary>Gets the outcome of each done extraction answer, event first.</summary>
+    /// <summary>Gets the outcome of each done extraction answer, event first, or of each event the post left.</summary>
     public required IReadOnlyList<SubjectResolveOutcome> Outcomes { get; init; }
 }
 
@@ -100,10 +100,10 @@ public sealed record SubjectResolveOutcome
     /// <summary>Gets the extraction use case: <c>extract-event</c> or <c>extract-listing</c>.</summary>
     public required string UseCase { get; init; }
 
-    /// <summary>Gets the outcome: <c>created</c>, <c>bound</c> or <c>unsure</c> with a flag and no binding.</summary>
+    /// <summary>Gets the outcome: <c>created</c>, <c>bound</c>, <c>left</c>, or <c>unsure</c> with only a flag.</summary>
     public required string Outcome { get; init; }
 
-    /// <summary>Gets the subject bound to, or the best candidate of an unsure outcome.</summary>
+    /// <summary>Gets the subject bound to or left, or the best candidate of an unsure outcome.</summary>
     public Guid? SubjectId { get; init; }
 
     /// <summary>Gets the occurrence the relation points at, for an event.</summary>

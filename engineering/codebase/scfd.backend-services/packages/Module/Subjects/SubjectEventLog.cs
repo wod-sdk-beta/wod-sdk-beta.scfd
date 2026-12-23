@@ -30,16 +30,16 @@ internal static class SubjectEventLog
     /// <param name="rows">Its occurrences after the change, without those <paramref name="changes"/> removed.</param>
     /// <param name="postId">The post whose resolution made the change.</param>
     /// <param name="at">When.</param>
-    /// <param name="changes">The occurrences the change removed; none when null.</param>
+    /// <param name="changes">The occurrences the change added, changed and removed.</param>
     internal static List<SubjectEventEntity> Diff(SubjectSnapshot? before, SubjectEntity subject, IEnumerable<OccurrenceEntity> rows, Guid? postId,
-        DateTimeOffset at, OccurrenceChanges? changes = null)
+        DateTimeOffset at, OccurrenceChanges changes)
     {
         var events = new List<SubjectEventEntity>();
         if (before is null)
             events.Add(Event(SubjectEventType.SubjectCreated, subject, postId, at));
 
         var known = before?.Occurrences ?? new Dictionary<Guid, OccurrenceModel>();
-        var live = rows.Where(row => changes?.IsRemoved(row) != true && row.SubjectId == subject.Id).OrderBy(row => row.Starts).ThenBy(row => row.Id).ToList();
+        var live = rows.Where(row => !changes.IsRemoved(row) && row.SubjectId == subject.Id).OrderBy(row => row.Starts).ThenBy(row => row.Id).ToList();
         var liveIds = live.Select(row => row.Id).ToHashSet();
         var withdrawn = new Queue<OccurrenceModel>(known.Values.Where(old => old.IsPredicted && !liveIds.Contains(old.Id))
             .OrderBy(old => old.Starts).ThenBy(old => old.Id));

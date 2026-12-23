@@ -82,13 +82,14 @@ internal static class PostgresSubjectRepository
     {
         var bindings = new List<SubjectBinding>();
         await using var command = connection.Command(transaction, """
-            SELECT subject_id,occurrence_id,content_hash,updated_at FROM scfd.subject_relations WHERE post_id=@post AND use_case=@useCase
-            ORDER BY created_at,subject_id
+            SELECT r.subject_id,r.occurrence_id,r.content_hash,r.updated_at,
+                (SELECT min(m.created_at) FROM scfd.post_merges m WHERE m.loser_id=r.post_id AND m.undone_at>r.updated_at)
+            FROM scfd.subject_relations r WHERE r.post_id=@post AND r.use_case=@useCase ORDER BY r.created_at,r.subject_id
             """, ("post", postId), ("useCase", useCase));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             bindings.Add(new(reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetFieldValue<byte[]>(2),
-                reader.GetFieldValue<DateTimeOffset>(3)));
+                reader.GetFieldValue<DateTimeOffset>(3), reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4)));
 
         return bindings;
     }
@@ -398,6 +399,29 @@ internal static class PostgresSubjectRepository
         return left;
     }
 
+    /// <summary>Drops a post's bindings of one use case.</summary>
+    /// <returns>The subjects whose binding was dropped.</returns>
+    internal static async Task<List<Guid>> UnbindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string useCase,
+        CancellationToken ct)
+    {
+        var left = new List<Guid>();
+        await using var command = connection.Command(transaction,
+            "DELETE FROM scfd.subject_relations WHERE post_id=@post AND use_case=@useCase RETURNING subject_id", ("post", postId), ("useCase", useCase));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            left.Add(reader.GetGuid(0));
+
+        return left;
+    }
+
+    /// <summary>Whether a post is bound to an event, or has a resolution waiting or running that may bind it.</summary>
+    /// <remarks>One statement: a worker's binding is committed before its queue row goes, so one of the two shows.</remarks>
+    internal static async Task<bool> IsBoundOrQueuedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, CancellationToken ct) =>
+        await connection.ScalarAsync(transaction, """
+            SELECT 1 WHERE EXISTS(SELECT 1 FROM scfd.subject_relations WHERE post_id=@post AND use_case=@useCase)
+                OR EXISTS(SELECT 1 FROM scfd.post_work WHERE post_id=@post AND kind=@kind)
+            """, ct, ("post", postId), ("useCase", PostExtractionConstants.EventUseCase), ("kind", SubjectConstants.WorkKind)) is not null;
+
     /// <summary>Records an unsure resolution for review; the post's existing bindings stay.</summary>
     internal static Task FlagAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectPost post, string useCase, string field,
         string reason, Guid? candidateId, decimal? confidence, DateTimeOffset now, CancellationToken ct) =>
@@ -408,10 +432,18 @@ internal static class PostgresSubjectRepository
                 confidence=EXCLUDED.confidence,created_at=EXCLUDED.created_at,resolved_at=NULL
             """, ct, ("post", post.PostId), ("hash", post.ContentHash), ("useCase", useCase), ("field", field), ("reason", reason), ("candidate", candidateId), ("confidence", confidence), ("now", now));
 
-    /// <summary>Queues a post's resolution inside the extraction's transaction, if the content is still current.</summary>
-    /// <remarks>Pass the run id of a re-run so it re-arms the row and the run's progress waits for it.</remarks>
+    /// <summary>Queues a post's resolution inside the caller's transaction, if the content is still current.</summary>
+    /// <param name="connection">The open connection.</param>
+    /// <param name="transaction">The caller's transaction.</param>
+    /// <param name="postId">The post.</param>
+    /// <param name="contentHash">The hash of its title and text.</param>
+    /// <param name="now">The queue time.</param>
+    /// <param name="runId">The re-run that asks, if any; it re-arms the row, and the run's progress waits for it.</param>
+    /// <param name="force">Whether to re-arm a row of the same content, which a worker may have read already.</param>
+    /// <param name="ct">The token that cancels the write.</param>
+    /// <returns>The number of rows queued or re-armed.</returns>
     internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        byte[] contentHash, DateTimeOffset now, CancellationToken ct, Guid? runId = null) =>
+        byte[] contentHash, DateTimeOffset now, Guid? runId, bool force, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id)
             SELECT p.id,@kind,@hash,@now,@now,CAST(@run AS uuid) FROM scfd.posts p
@@ -419,9 +451,9 @@ internal static class PostgresSubjectRepository
             ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
                 queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                 not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=COALESCE(EXCLUDED.run_id,scfd.post_work.run_id)
-            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR CAST(@run AS uuid) IS NOT NULL
+            WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash OR CAST(@run AS uuid) IS NOT NULL OR @force
             """, ct, ("kind", SubjectConstants.WorkKind), ("hash", contentHash), ("now", now), ("post", postId),
-            ("run", runId));
+            ("run", runId), ("force", force));
 
     /// <summary>Queues posts with a done answer and no relation or flag; a waiting row is re-armed.</summary>
     internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, DateTimeOffset? since, int limit, DateTimeOffset now, CancellationToken ct)
@@ -437,6 +469,8 @@ internal static class PostgresSubjectRepository
                   AND (CAST(@since AS timestamptz) IS NULL OR x.updated_at>=@since)
                   AND NOT EXISTS(SELECT 1 FROM scfd.subject_relations r WHERE r.post_id=p.id AND r.content_hash=x.content_hash AND r.use_case=x.use_case)
                   AND NOT EXISTS(SELECT 1 FROM scfd.subject_flags f WHERE f.post_id=p.id AND f.content_hash=x.content_hash AND f.use_case=x.use_case)
+                  AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash=x.content_hash AND t.status='done'
+                      AND t.subject_type NOT IN ('event','listing'))
                 GROUP BY p.id,{hash}
                 ORDER BY answered DESC,p.id LIMIT @limit)
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)

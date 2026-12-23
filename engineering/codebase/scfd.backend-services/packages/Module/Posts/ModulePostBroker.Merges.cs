@@ -1,6 +1,8 @@
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
@@ -67,6 +69,9 @@ internal sealed partial class ModulePostBroker
         var loser = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken))!;
         await DeliveryEventWriter.AppendAsync(connection, transaction, survivor, survivorBefore, DeliveryEventType.PostUnmerged, null, null, now, postFilters, [], cancellationToken);
         await DeliveryEventWriter.AppendAsync(connection, transaction, loser, loserBefore, DeliveryEventType.PostUnmerged, null, null, now, postFilters, [], cancellationToken);
+        if (extraction.IsResolvingSubjects)
+            foreach (var post in new[] { survivor, loser })
+                await PostgresSubjectRepository.QueueAsync(connection, transaction, post.Id, PostTagsContent.Hash(post.Base), now, null, force: true, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, IsUndone = true });

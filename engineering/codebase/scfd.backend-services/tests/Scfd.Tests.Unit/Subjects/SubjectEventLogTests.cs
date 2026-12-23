@@ -21,7 +21,7 @@ public sealed class SubjectEventLogTests
         var earlier = Row(subject, new DateOnly(2025, 10, 20));
         var predicted = Row(subject, new DateOnly(2027, 10, 18), predicted: true);
 
-        var events = SubjectEventLog.Diff(null, subject, [later, predicted, earlier], Post, At);
+        var events = SubjectEventLog.Diff(null, subject, [later, predicted, earlier], Post, At, new());
 
         events.Select(row => (row.Type, row.OccurrenceId)).Should().Equal((SubjectEventType.SubjectCreated, (Guid?)null),
             (SubjectEventType.OccurrenceAdded, earlier.Id), (SubjectEventType.OccurrenceAdded, later.Id), (SubjectEventType.OccurrencePredicted, predicted.Id));
@@ -46,7 +46,7 @@ public sealed class SubjectEventLogTests
         predicted.Starts = new DateOnly(2026, 10, 18);
         var next = Row(subject, new DateOnly(2027, 10, 18), predicted: true);
 
-        var events = SubjectEventLog.Diff(before, subject, [held, predicted, next], Post, At);
+        var events = SubjectEventLog.Diff(before, subject, [held, predicted, next], Post, At, new());
 
         events.Select(row => (row.Type, row.OccurrenceId)).Should().Equal((SubjectEventType.OccurrenceConfirmed, predicted.Id),
             (SubjectEventType.OccurrencePredicted, next.Id));
@@ -87,7 +87,7 @@ public sealed class SubjectEventLogTests
         run.Status = OccurrenceStatus.Postponed;
         run.Place = new JsonObject { ["venue"] = "Humo Arena", ["city"] = "Tashkent", ["country"] = "Uzbekistan" };
 
-        var events = SubjectEventLog.Diff(before, subject, [run], Post, At);
+        var events = SubjectEventLog.Diff(before, subject, [run], Post, At, new());
 
         var changed = events.Should().ContainSingle().Which;
         changed.Type.Should().Be(SubjectEventType.OccurrenceUpdated);
@@ -104,11 +104,11 @@ public sealed class SubjectEventLogTests
         listing.Facts["priceSpread"] = new JsonArray(new JsonObject { ["currency"] = "USD", ["min"] = 500, ["max"] = 500 });
         var before = SubjectEventLog.Take(listing, []);
 
-        SubjectEventLog.Diff(before, listing, [], Post, At).Should().BeEmpty();
+        SubjectEventLog.Diff(before, listing, [], Post, At, new()).Should().BeEmpty();
 
         listing.Status = SubjectStatus.Sold;
         listing.Facts["priceSpread"] = new JsonArray(new JsonObject { ["currency"] = "USD", ["min"] = 450, ["max"] = 500 });
-        var changed = SubjectEventLog.Diff(before, listing, [], Post, At).Should().ContainSingle().Which;
+        var changed = SubjectEventLog.Diff(before, listing, [], Post, At, new()).Should().ContainSingle().Which;
         changed.Type.Should().Be(SubjectEventType.SubjectUpdated);
         changed.Payload["updates"]!.AsArray().Select(change => change!.GetValue<string>()).Should().Equal("status", "price");
         changed.Payload["status"]!.GetValue<string>().Should().Be("sold");
@@ -116,7 +116,7 @@ public sealed class SubjectEventLogTests
         var annual = Subject();
         var cadence = SubjectEventLog.Take(annual, []);
         annual.Cadence = "annual";
-        SubjectEventLog.Diff(cadence, annual, [], Post, At).Single().Payload["updates"]!.AsArray().Single()!.GetValue<string>().Should().Be("cadence");
+        SubjectEventLog.Diff(cadence, annual, [], Post, At, new()).Single().Payload["updates"]!.AsArray().Single()!.GetValue<string>().Should().Be("cadence");
     }
 
     [Fact]

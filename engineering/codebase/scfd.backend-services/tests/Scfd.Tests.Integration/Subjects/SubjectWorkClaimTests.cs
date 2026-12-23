@@ -152,7 +152,7 @@ public sealed class SubjectWorkClaimTests
     {
         await using var connection = await Data(host).OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        int queued = await PostgresSubjectRepository.QueueAsync(connection, transaction, postId, hash, now, CancellationToken.None, runId);
+        int queued = await PostgresSubjectRepository.QueueAsync(connection, transaction, postId, hash, now, runId, force: false, CancellationToken.None);
         await transaction.CommitAsync();
         return queued;
     }

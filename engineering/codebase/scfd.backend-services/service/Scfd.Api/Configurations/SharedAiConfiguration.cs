@@ -89,6 +89,22 @@ internal static class SharedAiConfiguration
         AiModelRef.TryParse(route, out var model) && model is not null && !model.Provider.Any(char.IsWhiteSpace)
             && !model.Model.Any(char.IsWhiteSpace) ? model : null;
 
+    /// <summary>Refuses, when the host starts, a lease shorter than the longest call of one of its routes.</summary>
+    /// <remarks>Past the lease a second worker pays for the post (<c>packages/Module/Tagging/tagging.md</c>).</remarks>
+    internal static OptionsBuilder<T> ValidateLease<T>(this OptionsBuilder<T> builder, string section, Func<T, TimeSpan> lease,
+        Func<T, IReadOnlyList<string>> models) where T : class =>
+        builder.Validate<IOptions<AiModuleOptions>, IOptions<AiProvidersOptions>>(
+            (options, module, providers) => models(options).All(route => lease(options) >= LongestCall(route, module.Value, providers.Value)),
+            $"{section}:LeaseDuration must last at least one model call with its retries: Ai:Providers:*:TimeoutSeconds, Ai:Module:RetriesPerModel.");
+
+    /// <summary>Returns how long a route's call lasts when every try times out, the waits between them included.</summary>
+    internal static TimeSpan LongestCall(string route, AiModuleOptions module, AiProvidersOptions providers)
+    {
+        var provider = providers.Providers.GetValueOrDefault(route.Split('/')[0]) ?? new AiProviderOptions();
+        return (module.RetriesPerModel + 1) * TimeSpan.FromSeconds(provider.TimeoutSeconds)
+            + Enumerable.Range(0, module.RetriesPerModel).Aggregate(TimeSpan.Zero, (sum, retry) => sum + module.RetryDelay * (1 << retry));
+    }
+
     /// <summary>Composes the AI module over SCFD's own database, with its <c>Ai:Module</c> settings.</summary>
     private static void AddAiModule(this IServiceCollection services) =>
         services.AddAi().BindConfiguration("Ai:Module")

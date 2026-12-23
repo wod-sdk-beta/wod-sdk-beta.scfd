@@ -54,7 +54,7 @@ internal static class SubjectSeedWriter
             command.Parameters.AddWithValue("at", relation.BoundAtUtc);
             await command.ExecuteNonQueryAsync();
         }
-        await SubjectEventLog.AppendAsync(connection, transaction, SubjectEventLog.Diff(null, subject, rows, null, seed.SeenAtUtc), CancellationToken.None);
+        await SubjectEventLog.AppendAsync(connection, transaction, SubjectEventLog.Diff(null, subject, rows, null, seed.SeenAtUtc, new()), CancellationToken.None);
         await transaction.CommitAsync();
     }
 }
