@@ -467,6 +467,32 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.GetPipelineAsync(original.Id)).Should().BeEquivalentTo(updated);
     }
 
+    /// <summary>A schedule names the moment it was turned off, so setup can tell it from one that never ran.</summary>
+    [Fact]
+    public async Task UpdatePipeline_ShouldKeepWhenAScheduleWasTurnedOff_UntilItIsOnAgain()
+    {
+        var source = await ContentSourceAsync();
+        var capture = new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) };
+        var check = new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) };
+        var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = [capture, check with { IsEnabled = false }] }));
+        declared.Schedules.Should().OnlyContain(row => row.TurnedOffAtUtc == null, "no operator turned a new row off");
+
+        async Task<ScheduleModel[]> SaveAsync(params ScheduleDeclaration[] schedules) =>
+        [
+            .. Value(await Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate { Scope = declared.Scope, Schedules = schedules }))
+                .Schedules.OrderBy(row => row.Type),
+        ];
+        var off = await SaveAsync(capture with { IsEnabled = false }, check with { IsEnabled = false });
+        var stillOff = await SaveAsync(capture with { IsEnabled = false });
+        var on = await SaveAsync(capture, check);
+        var omitted = await SaveAsync(capture);
+
+        off.Select(row => row.TurnedOffAtUtc is null).Should().Equal([false, true], "the check row was never on");
+        stillOff.Select(row => row.TurnedOffAtUtc).Should().Equal(off.Select(row => row.TurnedOffAtUtc), "a second save turns nothing off");
+        on.Should().OnlyContain(row => row.IsEnabled && row.TurnedOffAtUtc == null);
+        omitted.Select(row => row.TurnedOffAtUtc is null).Should().Equal([true, false], "an omitted kind is turned off");
+    }
+
     /// <summary>A conflicting normalized URL cannot overwrite another saved filter.</summary>
     [Fact]
     public async Task UpdatePipeline_ShouldRejectDuplicateScopesAndLeaveOriginalUnchanged()

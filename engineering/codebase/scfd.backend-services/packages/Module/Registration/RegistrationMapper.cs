@@ -108,6 +108,7 @@ internal static class RegistrationMapper
         TimeZone = row.TimeZone,
         Window = row.WindowStart is { } start && row.WindowEnd is { } end ? new ScheduleWindow { Start = start, End = end } : null,
         IsEnabled = row.IsEnabled,
+        TurnedOffAtUtc = row.IsEnabled ? null : row.TurnedOffAt,
         NextDueAtUtc = row.NextDueAt,
         Stage = row.StageOptions is not null
             && JsonSerializer.Deserialize<PipelineStageOptions>(row.StageOptions, JsonOptionsConstants.Default) is { } stage

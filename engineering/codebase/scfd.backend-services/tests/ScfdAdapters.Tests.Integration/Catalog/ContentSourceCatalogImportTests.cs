@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
@@ -48,6 +49,19 @@ public sealed class ContentSourceCatalogImportTests
         Value(await host.Scoped<MarketplaceListingImporter>().ImportAsync(MarketplaceProfiles.Haven, Search, Listing, default));
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(1, "with the entry on, the same import is stored");
+    }
+
+    [Fact]
+    public async Task Import_ShouldAnswerConflictAndWriteNothing_WhenAnOperatorSuspendedTheSubscription()
+    {
+        await using var host = await StartAsync();
+        var setup = Value(await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven));
+        Value(await host.Scoped<IDeliveryBroker>().SetStateAsync(setup.Searches.Single(search => search.Key == Search).SubscriptionId, SubscriptionStatus.Suspended));
+
+        var refused = await host.Scoped<MarketplaceListingImporter>().ImportAsync(MarketplaceProfiles.Haven, Search, Listing, default);
+
+        refused.Should().BeOfType<Result<CaptureSaveResult>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Conflict);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(0);
     }
 
     private static async Task<ImportHost> StartAsync()

@@ -2895,6 +2895,45 @@ public sealed class MigrationTests : IAsyncLifetime
         (await ApplyThroughAsync("097-pipeline-plan-targets")).Should().EndWith("097-pipeline-plan-targets");
     }
 
+    [Fact]
+    public async Task ScheduleTurnedOff_ShouldStampOnlyTheSchedulesAnOperatorTurnedOff_AndRollbackShouldKeepTheRows()
+    {
+        const string stamped = "SELECT string_agg(type || ':' || coalesce((turned_off_at AT TIME ZONE 'UTC')::text, 'none'), ',' ORDER BY pipeline_id, type) FROM scfd.schedules";
+        const string rows = "SELECT string_agg((to_jsonb(s) - 'turned_off_at')::text, ',' ORDER BY id) FROM scfd.schedules s";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 97, CancellationToken.None)).Should().Contain("098-schedule-turned-off");
+        // The first pipeline was switched by hand; the second went off by itself after failed runs.
+        await ExecuteAsync("""
+            INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,logo_file_id)
+            VALUES('00000000-0000-7000-8000-0000000098a1','market','Market','A publisher.',now(),now(),gen_random_uuid());
+            INSERT INTO scfd.content_sources(id,key,name,content_publisher_id,content_publisher_key,platform_instance_type,url,read_method,created_at,updated_at)
+            VALUES('00000000-0000-7000-8000-0000000098b1','market_site','Market','00000000-0000-7000-8000-0000000098a1','market','other','https://market.example/','page',now(),now());
+            INSERT INTO scfd.pipelines(id,content_source_id,scope_key,status,state_since,created_at,auto_off_at)
+            VALUES('00000000-0000-7000-8000-0000000098c1','00000000-0000-7000-8000-0000000098b1','a','active',now(),now(),NULL),
+                  ('00000000-0000-7000-8000-0000000098c2','00000000-0000-7000-8000-0000000098b1','b','active',now(),now(),now());
+            INSERT INTO scfd.schedules(id,pipeline_id,type,mode_type,every_interval,time_zone,is_enabled,last_queued_at,created_at)
+            VALUES(gen_random_uuid(),'00000000-0000-7000-8000-0000000098c1','capture','interval','2 hours','Asia/Tashkent',false,'2026-12-01 10:00:00Z',now()),
+                  (gen_random_uuid(),'00000000-0000-7000-8000-0000000098c1','check','interval','1 day','Asia/Tashkent',false,NULL,now()),
+                  (gen_random_uuid(),'00000000-0000-7000-8000-0000000098c1','refresh','interval','1 day','Asia/Tashkent',true,'2026-12-01 11:00:00Z',now()),
+                  (gen_random_uuid(),'00000000-0000-7000-8000-0000000098c2','capture','interval','2 hours','Asia/Tashkent',false,'2026-12-01 12:00:00Z',now());
+            """);
+        var standing = await ScalarAsync<string>(rows);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Contain("098-schedule-turned-off");
+
+        const string expected = "capture:2026-12-01 10:00:00,check:none,refresh:none,capture:none";
+        (await ScalarAsync<string>(stamped)).Should().Be(expected, "a row that never ran, is on or went off by itself was turned off by nobody");
+        (await ScalarAsync<string>(rows)).Should().Be(standing);
+        await ExecuteAsync(MigrationSql("098-schedule-turned-off", "Apply"));
+        (await ScalarAsync<string>(stamped)).Should().Be(expected, "a second apply changes nothing");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 97, CancellationToken.None)).Should().Contain("098-schedule-turned-off");
+        await ExecuteAsync(MigrationSql("098-schedule-turned-off", "Rollback"));
+        (await ColumnCountAsync("table_name = 'scfd.schedules' AND column_name = 'turned_off_at'")).Should().Be(0);
+        (await ScalarAsync<string>(rows)).Should().Be(standing);
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Contain("098-schedule-turned-off");
+    }
+
     /// <summary>Matches the two columns 092 drops.</summary>
     private const string RegistrationFlags =
         "table_name IN ('scfd.content_publishers', 'scfd.content_sources') AND column_name = 'is_registered'";

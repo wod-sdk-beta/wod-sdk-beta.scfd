@@ -48,6 +48,9 @@ public sealed record OcharoContentSourceChannel
     /// <summary>Gets the channel's setup selection policy.</summary>
     public string? Setup { get; init; }
 
+    /// <summary>Gets the key of the plan target that collects the channel, or none for an unplanned source.</summary>
+    public string? TargetKey { get; init; }
+
     /// <summary>Gets the alternate collection URL for the same channel.</summary>
     public string? Seed { get; init; }
 

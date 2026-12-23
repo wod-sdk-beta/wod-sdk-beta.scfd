@@ -161,11 +161,14 @@ database, API audience and operator credentials.
 `dotnet Scfd.Api.dll ocharo setup --publisher afisha [--selector [--selector-reset]] [--run]`
 runs on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 
-- It creates or reuses tenant `ocharo`, one pipeline per reader channel of each
-  selected publisher and one `wod.event.v1` subscription per pipeline (filter `ocharo-fashion-v1`, context
-  `catalog=ocharo-fashion`). Repeating the verb keeps every existing row.
+- It creates or reuses tenant `ocharo` and one `wod.event.v1` subscription per reader channel of each selected publisher
+  (filter `ocharo-fashion-v1`, context `catalog=ocharo-fashion`). Afisha's pipelines come from its plan at startup; setup
+  creates the pipelines of the other publishers. Repeating the verb keeps every existing row.
 - Afisha's plan declares Russian Fashion and Exhibitions, and host startup writes their pipelines with the schedules off.
   Startup no longer creates a Concerts pipeline; one an earlier release created stays as stored.
+- An operator's decisions win over the verb. A schedule an operator turned off stays off with `--schedules`, and a suspended or
+  archived subscription is neither resumed nor replaced; stderr names both, and the JSON line carries them as
+  `schedulesLeftOff` and `subscriptionStatus`. Turn such a schedule on with `pipelines schedule … --on`.
 - Schedules stay off unless `--schedules` is given; the flag also switches on the registry cadences of existing
   pipelines (capture on the cron `0 1,7,13,19 * * *` in `Asia/Tashkent`, four windows a day, plus a 24 h check where
   the source's profile declares one; Instagram capture stays off), keeping the rows a pipeline holds, such as
@@ -198,7 +201,8 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 - A run that is refused, or stored as failed as it is created, goes to stderr and the verb exits `1`; the last stdout
   line still prints, with `runs` listing what was queued.
 - The last stdout line is one JSON object: `tenantId`, `subscriptions` (`contentPublisherId`, `channelId`,
-  `pipelineId`, `subscriptionId`), with `--selector` `selectorSubscriptionId` and `selectorVersion`, and `runs`
+  `pipelineId`, `subscriptionId`, `subscriptionStatus`, `schedulesLeftOff`), with `--selector` `selectorSubscriptionId`,
+  `selectorVersion` and `selectorStatus`, and `runs`
   (`pipelineId`, `kind`, `runId`); `runs` lists only runs this call queued. A consumer's `ClientGrantsJson` entry takes that `tenantId`.
   It also carries `skipped`, the publishers a bulk setup left out because the instance turned them off, and
   `isWorkerEnabled`; when the latter is `false` and the call queued a run, stderr adds `Scfd:Worker:Enabled is false
@@ -386,15 +390,16 @@ A result line over 16 KiB is cut by Wheelhouse; the verb says so on stderr, and 
 `haven` marketplace profile on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another product adds a profile, not a verb.
 
-- It creates or reuses tenant `haven`, sources by marketplace and intake mode, and
-  one pipeline per saved search. OLX reads Tashkent apartments and houses for long-term rent and Tashkent daily rent.
+- It creates or reuses tenant `haven` and one subscription per saved search. OLX's pipelines come from its plan at startup,
+  with their limits and cadence; setup creates the pipelines of the other sites. OLX reads Tashkent apartments and houses for long-term rent and Tashkent daily rent.
   Joymee reads Tashkent apartments for long-term rent. The BirBir collection pipeline starts with the apartment
   rental category and setup uses the public site source with open permission. BirBir and Domtut also accept
   authorized rental imports.
   Each pipeline gets one `wod.post.v1` subscription
   with filter `marketplace-listing-v1` (listings only) and context `catalog=haven-rent-res`, `search=<key>`. Repeating
   the verb keeps every existing row.
-- `--schedules` enables capture every 2 h for OLX, Joymee and BirBir, plus OLX's daily link check, keeping tuned intervals.
+- `--schedules` enables capture every 2 h for OLX, Joymee and BirBir, plus OLX's daily link check, keeping tuned intervals and
+  leaving off what an operator turned off, as `ocharo setup` does. A suspended or archived subscription stays as it is.
   A run reads at most 60 ads. The 64-page budget applies to catalog pages.
 - Setup takes no model option, as `ocharo setup` does: the OLX, Joymee and BirBir collection sources are declared `off` and
   existing ones keep their mode. The import sources stay `off`. `auto` lets the AI passes run on every write, `manual` only on a
@@ -427,7 +432,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
   printing it. Picked over an OAuth client: an OAuth client needs a release of the issuer's Identity (Ocharo's on dev)
   and a `ClientGrantsJson` redeploy here, and production has no SCFD issuer yet.
 - The last stdout line is one JSON object: `profile`, `tenantId`, `searches` (`key`, `url`, `contentSourceId`,
-  `pipelineId`, `subscriptionId`, `isImportOnly`, `canCapture`), `consumerKey` (`id`, `prefix`, `secret` only when issued), `runs`
+  `pipelineId`, `subscriptionId`, `subscriptionStatus`, `schedulesLeftOff`, `isImportOnly`, `canCapture`), `consumerKey` (`id`, `prefix`, `secret` only when issued), `runs`
   and `isWorkerEnabled`, with the same stderr line as `ocharo setup` when the worker is off and a run was queued. It also carries `skipped`: a
   site the instance turned off is skipped and its key (`marketplace.olx_uz`) listed there, and stderr names
   `sources catalog on {key}` to turn it on.
@@ -573,7 +578,7 @@ again; a `completed` `no_items` run, a cancelled run and a run with nothing save
 count nor reset. Post Content Processing schedules, the pipeline's state and runs started by hand stay as they are. To turn a row back on, use
 `pipelines schedule … --on` (or `--every <d>`), the console, `PUT api/pipelines/{id}` or `PUT api/pipelines/{id}/stages`: it clears the record
 and starts the count again, and runs queued before it never count. `ocharo setup` and `marketplace setup` with `--schedules`,
-and the startup stage seeds, leave a turned-off pipeline as it is.
+and the startup stage seeds, leave a turned-off pipeline as it is. The setups also leave off a single row an operator turned off.
 
 The host's value is `Scfd:Worker:AutoOffAfter` (`Scfd__Worker__AutoOffAfter`, 0–1000, default `10`; `0` never turns any
 pipeline off), and a pipeline's own `pipelines auto-off` value wins. Runs from before the release never count, so a pipeline on

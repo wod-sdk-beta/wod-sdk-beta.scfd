@@ -1,6 +1,7 @@
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -72,6 +73,8 @@ public sealed class MarketplaceListingImporter(
 
         if (target.Pipeline is not { } pipeline || target.SubscriptionId is null)
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.NotFound("Run marketplace setup before importing listings."));
+        if (target.SubscriptionStatus != SubscriptionStatus.Active)
+            return Result<CaptureSaveResult>.Fail(AppErrorFactory.Conflict($"Subscription {target.SubscriptionId} of this search is not active."));
         if (await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var registered }
             || registered.Status != ContentSourceStatus.Active || !MarketplaceProvisioner.IsImport(registered))
             return Result<CaptureSaveResult>.Fail(AppErrorFactory.Conflict("The marketplace source is unavailable for imports."));

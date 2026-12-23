@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
@@ -94,6 +95,34 @@ public sealed class MarketplaceSetupVerbTests
         lines[5].Should().Contain("birbir-collection capture 2h due ").And.NotContain("check");
         lines[6].Should().Be("domtut-apartments-rent imports; events 0");
         again.Output.Should().Be(status.Output, "status reads and never queues or writes");
+    }
+
+    [Fact]
+    public async Task Setup_ShouldSayWhatItLeftAlone_WhenAnOperatorTurnedTheSchedulesOffAndSuspendedTheSubscription()
+    {
+        await using var host = await StartAsync();
+        var first = Last((await Run(host.Services, ["setup", "--profile", "haven", "--schedules"])).Output).GetProperty("searches")[0];
+        first.GetProperty("subscriptionStatus").GetString().Should().Be("active");
+        first.GetProperty("schedulesLeftOff").GetArrayLength().Should().Be(0);
+        Guid subscription = first.GetProperty("subscriptionId").GetGuid();
+        using (var scope = host.Services.CreateScope())
+        {
+            var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+            var pipeline = (await registry.GetPipelineAsync(first.GetProperty("pipelineId").GetGuid())).ValueOrThrow();
+            (await registry.UpdatePipelineAsync(pipeline.Id, new() { Name = pipeline.Name, Scope = pipeline.Scope, Schedules = [] })).ValueOrThrow();
+            (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SetStateAsync(subscription, SubscriptionStatus.Suspended)).ValueOrThrow();
+        }
+
+        var again = await Run(host.Services, ["setup", "--profile", "haven", "--schedules"]);
+        var status = await Run(host.Services, ["status", "--profile", "haven"]);
+
+        again.Exit.Should().Be(0, again.Error);
+        again.Error.Should().Contain(
+            $"subscription {subscription} (suspended by an operator, left as it is); an operator turned capture and check off, left off");
+        var left = Last(again.Output).GetProperty("searches")[0];
+        (left.GetProperty("subscriptionId").GetGuid(), left.GetProperty("subscriptionStatus").GetString()).Should().Be((subscription, "suspended"));
+        left.GetProperty("schedulesLeftOff").EnumerateArray().Select(item => item.GetString()).Should().Equal("capture", "check");
+        status.Output.Should().Contain("subscription suspended");
     }
 
     [Fact]

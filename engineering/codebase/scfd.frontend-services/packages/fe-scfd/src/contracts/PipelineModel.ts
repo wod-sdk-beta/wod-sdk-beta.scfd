@@ -20,6 +20,8 @@ export interface ScheduleModel {
   readonly window?: { readonly start: string; readonly end: string };
   readonly isEnabled: boolean;
   readonly nextDueAtUtc?: string;
+  /** When an operator turned the schedule off (UTC); absent when no operator did. */
+  readonly turnedOffAtUtc?: string;
   readonly stage?: PipelineStageOptions;
 }
 
@@ -27,7 +29,7 @@ export interface ScheduleModel {
 export interface PipelineUpdate {
   readonly name?: string;
   readonly scope: PipelineModel['scope'];
-  readonly schedules: readonly Omit<ScheduleModel, 'id' | 'nextDueAtUtc'>[];
+  readonly schedules: readonly Omit<ScheduleModel, 'id' | 'nextDueAtUtc' | 'turnedOffAtUtc'>[];
   /** Only supplied values change; omitted values keep their saved limits. */
   readonly limits?: Pick<PipelineLimits, 'maxPages' | 'pageSize' | 'maxItems'>;
 }
@@ -64,6 +66,8 @@ export interface PipelineModel {
     readonly parameters: Readonly<Record<string, string>>;
   };
   readonly name?: string;
+  /** The declared target the pipeline collects; absent for one no plan declared. */
+  readonly targetKey?: string;
   readonly status: PipelineStatus;
   readonly pauseReasonType?: PipelinePauseReasonType;
   readonly isPinned: boolean;

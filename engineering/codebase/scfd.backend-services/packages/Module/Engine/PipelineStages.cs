@@ -240,6 +240,8 @@ public sealed class PipelineStages(
                 mode_type=excluded.mode_type,every_interval=excluded.every_interval,max_interval=excluded.max_interval,cron=excluded.cron,
                 time_zone=excluded.time_zone,window_start=excluded.window_start,window_end=excluded.window_end,
                 is_enabled=excluded.is_enabled,
+                turned_off_at=CASE WHEN excluded.is_enabled THEN NULL WHEN scfd.schedules.is_enabled AND NOT @seed THEN @now
+                    ELSE scfd.schedules.turned_off_at END,
                 stage_options=CASE WHEN excluded.stage_options->>'isDisabled' IS NULL
                     AND scfd.schedules.stage_options->>'isDisabled' IS NOT NULL
                     THEN jsonb_set(excluded.stage_options,'{isDisabled}',scfd.schedules.stage_options->'isDisabled')

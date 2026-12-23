@@ -33,10 +33,11 @@ public sealed class AfishaPipelinePlanTests
     }
 
     [Fact]
-    public void Declaration_ShouldStartAtTheUrlsTheOcharoRegistryReadsToday()
+    public void Declaration_ShouldHoldEveryTargetTheOcharoRegistryNames_AtTheChannelsUrl()
     {
         var routes = OcharoContentSourceRegistry.Current.Routes(includeInstagram: false, new HashSet<string> { "afisha" });
 
-        AfishaPipelinePlan.Declaration.Targets.Select(target => target.Url).Should().BeEquivalentTo(routes.Select(route => route.Channel.Url));
+        AfishaPipelinePlan.Declaration.Targets.Select(target => (target.Key, target.Url)).Should()
+            .BeEquivalentTo(routes.Select(route => (route.Channel.TargetKey, route.Channel.Url)));
     }
 }

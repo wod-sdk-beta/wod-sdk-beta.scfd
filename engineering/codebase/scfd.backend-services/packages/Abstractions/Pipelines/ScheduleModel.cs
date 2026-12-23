@@ -30,6 +30,9 @@ public sealed record ScheduleModel
     /// <summary>Gets whether the row is live.</summary>
     public required bool IsEnabled { get; init; }
 
+    /// <summary>Gets when an operator turned the row off (UTC), or null when no operator did.</summary>
+    public DateTimeOffset? TurnedOffAtUtc { get; init; }
+
     /// <summary>Gets when the row's next run is due (UTC); null until the scheduler first computes it.</summary>
     public DateTimeOffset? NextDueAtUtc { get; init; }
 

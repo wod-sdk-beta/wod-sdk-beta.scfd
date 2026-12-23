@@ -340,7 +340,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         {
             if (update.Schedules.All(spec => spec.Type != row.Type))
             {
-                row.IsEnabled = false;
+                Switch(row, isEnabled: false);
                 row.NextDueAt = null;
             }
         }
@@ -381,7 +381,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             row.TimeZone = spec.TimeZone;
             row.WindowStart = spec.Window?.Start;
             row.WindowEnd = spec.Window?.End;
-            row.IsEnabled = spec.IsEnabled;
+            Switch(row, spec.IsEnabled);
             if (stage is not null)
                 row.StageOptions = StoreJson.Write(stage);
             if (changed)
@@ -431,6 +431,13 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             .ToLookup(schedule => schedule.PipelineId);
 
         return Result<IReadOnlyList<PipelineModel>>.Ok([.. rows.Select(row => row.ToModel(schedules[row.Id]))]);
+    }
+
+    /// <summary>Turns a row on or off as an operator does; a row that was on remembers when it went off.</summary>
+    private void Switch(ScheduleEntity row, bool isEnabled)
+    {
+        row.TurnedOffAt = isEnabled ? null : row.IsEnabled ? Now() : row.TurnedOffAt;
+        row.IsEnabled = isEnabled;
     }
 
     /// <summary>Reads the clock at PostgreSQL's microsecond precision, so a written row reads back unchanged.</summary>

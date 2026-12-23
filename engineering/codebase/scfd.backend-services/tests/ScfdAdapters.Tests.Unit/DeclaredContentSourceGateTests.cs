@@ -88,6 +88,7 @@ public sealed class DeclaredContentSourceGateTests
         var synced = new SyncedSources(registry);
         await synced.SyncOcharoAsync(OcharoRegisteredSources.Current);
         synced.Eligible.Publish([]);
+        var planned = Value(await registry.ListPipelinesAsync());
         var spec = OcharoSpecs(includeInstagram: false, ["afisha"]).First();
 
         var failure = Error(await synced.Ocharo(OcharoDelivery(registry)).EnsureAsync(contentPublisherIds: ["afisha"]));
@@ -96,7 +97,7 @@ public sealed class DeclaredContentSourceGateTests
         failure.Message.Should().Contain($"'{spec.Key.Value}'").And.Contain("package is not loaded");
         Value(await registry.ListContentSourcesAsync()).Should().ContainSingle("the stored source is untouched");
         Value(await registry.ListTenantsAsync()).Should().BeEmpty();
-        Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
+        Value(await registry.ListPipelinesAsync()).Should().BeEquivalentTo(planned, "the planned pipelines are untouched");
     }
 
     [Fact]
@@ -120,6 +121,7 @@ public sealed class DeclaredContentSourceGateTests
         var synced = new SyncedSources(registry);
         await synced.SyncMarketplaceAsync(EverySource.Marketplace);
         synced.Eligible.Publish([]);
+        var planned = Value(await registry.ListPipelinesAsync());
         string key = MarketplaceProvisioner.SpecOf(MarketplaceProfiles.Haven.Searches[0].Site).Key.Value;
 
         var failure = Error(await synced.Marketplace(MarketplaceDelivery(registry), registered: EverySource.Marketplace).EnsureAsync(MarketplaceProfiles.Haven));
@@ -127,7 +129,7 @@ public sealed class DeclaredContentSourceGateTests
         failure.Type.Should().Be(AppErrorType.Conflict);
         failure.Message.Should().Contain($"'{key}'").And.Contain("package is not loaded");
         Value(await registry.ListTenantsAsync()).Should().BeEmpty();
-        Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
+        Value(await registry.ListPipelinesAsync()).Should().BeEquivalentTo(planned, "the planned pipelines are untouched");
     }
 
     [Fact]

@@ -13,7 +13,7 @@ using WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
-/// <summary>Applies a marketplace profile: its tenant, sources, per-search pipelines, subscriptions and key.</summary>
+/// <summary>Applies a marketplace profile: its tenant, subscriptions and key, and the pipelines no plan declares.</summary>
 /// <remarks>Described in <c>engineering/codebase/scfd.backend-services/sources/Module/module.md</c>.</remarks>
 public sealed class MarketplaceProvisioner
 {
@@ -98,15 +98,20 @@ public sealed class MarketplaceProvisioner
         {
             // A source this host did not accept stops setup before it writes anything.
             var stored = Value(await registry.ListContentSourcesAsync(cancellationToken));
+            var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
             foreach (MarketplaceSite site in selected.Select(search => search.Site).Distinct())
-                Value(AcceptedContentSources.Find(stored, SpecOf(site).Key, eligible));
+            {
+                var accepted = Value(AcceptedContentSources.Find(stored, SpecOf(site).Key, eligible));
+                foreach (MarketplaceSearch search in selected.Where(search => search.Site == site))
+                    if (search.TargetKey is { } target && SetupLookup.Pipeline(pipelines, accepted.Id, target, search.Url) is null)
+                        return Result<MarketplaceSetup>.Fail(SetupLookup.NotPlanned(accepted.Key, target));
+            }
 
             var tenants = Value(await registry.ListTenantsAsync(cancellationToken));
             TenantModel tenant = tenants.SingleOrDefault(item => item.Slug == profile.TenantSlug) ?? Value(await registry.RegisterTenantAsync(
                 new() { Slug = profile.TenantSlug, Name = profile.TenantName, IsPlatformCredentialsAllowed = false }, cancellationToken));
 
             var sources = new Dictionary<MarketplaceSite, ContentSourceModel>();
-            var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken)).ToList();
             var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken)).ToList();
             var rows = new List<MarketplaceSearchRegistration>();
             foreach (MarketplaceSearch search in selected)
@@ -114,8 +119,10 @@ public sealed class MarketplaceProvisioner
                 if (!sources.TryGetValue(search.Site, out var source))
                     sources[search.Site] = source = await EnsureContentSourceAsync(search.Site, modelProcessing, opensOnly, cancellationToken);
                 bool canCapture = !search.Site.IsImportOnly && source.Status == ContentSourceStatus.Active;
-                var schedules = Cadence(profile, search.Site, enableSchedules && canCapture);
-                PipelineModel? pipeline = pipelines.SingleOrDefault(item => item.ContentSourceId == source.Id && item.Scope.Url == search.Url);
+                PipelineModel? pipeline = SetupLookup.Pipeline(pipelines, source.Id, search.TargetKey, search.Url);
+                // The startup sync wrote a planned pipeline with its values; setup only turns its schedules on.
+                var schedules = pipeline?.TargetKey is not null ? ScheduleProvisioning.Planned(pipeline)
+                    : Cadence(profile, search.Site, enableSchedules && canCapture);
                 if (pipeline is not null && enableSchedules && canCapture
                     && ScheduleProvisioning.EnabledCadence(pipeline, schedules) is { } cadence)
                 {
@@ -138,10 +145,7 @@ public sealed class MarketplaceProvisioner
                 if (pipeline.AiModeType != AiModeType.Off)
                     return Conflict($"The existing {search.Key} pipeline enables AI. Review it before applying this profile.");
 
-                SubscriptionModel? subscription = subscriptions.FirstOrDefault(item =>
-                    item.PipelineId == pipeline.Id && item.FilterKey == MarketplaceListingFilter.FilterKey
-                    && item.Schema == PostEnvelopeConstants.Schema && item.Status == SubscriptionStatus.Active
-                    && item.Context.TryGetValue("catalog", out string? catalog) && catalog == profile.Catalog);
+                SubscriptionModel? subscription = SetupLookup.Subscription(subscriptions, item => IsOwn(item, pipeline.Id, profile));
                 if (subscription is null)
                 {
                     subscription = Value(await delivery.SubscribeAsync(new()
@@ -154,7 +158,11 @@ public sealed class MarketplaceProvisioner
                     subscriptions.Add(subscription);
                 }
                 rows.Add(new(search.Key, search.Url, source.Id, pipeline.Id, subscription.Id, search.Site.IsImportOnly,
-                    canCapture && pipeline.Status == PipelineStatus.Active));
+                    canCapture && pipeline.Status == PipelineStatus.Active)
+                {
+                    SubscriptionStatus = subscription.Status,
+                    SchedulesLeftOff = enableSchedules && canCapture ? ScheduleProvisioning.LeftOff(pipeline, schedules) : [],
+                });
             }
 
             if (records is not null && recordCatalog)
@@ -193,10 +201,9 @@ public sealed class MarketplaceProvisioner
             var rows = profile.Searches.Select(search =>
             {
                 var source = FindContentSource(sources, search.Site);
-                PipelineModel? pipeline = pipelines.FirstOrDefault(item => item.ContentSourceId == source?.Id && item.Scope.Url == search.Url);
-                Guid? subscription = pipeline is null ? null : subscriptions.FirstOrDefault(item => item.PipelineId == pipeline.Id
-                    && item.FilterKey == MarketplaceListingFilter.FilterKey && item.Status == SubscriptionStatus.Active)?.Id;
-                return new MarketplaceSearchStatus(search.Key, pipeline, subscription);
+                PipelineModel? pipeline = SetupLookup.Pipeline(pipelines, source?.Id, search.TargetKey, search.Url);
+                var subscription = pipeline is null ? null : SetupLookup.Subscription(subscriptions, item => IsOwn(item, pipeline.Id, profile));
+                return new MarketplaceSearchStatus(search.Key, pipeline, subscription?.Id, subscription?.Status);
             }).ToList();
             int active = Value(await registry.ListApiKeysAsync(tenant.Id, cancellationToken))
                 .Count(item => item.Name == profile.Consumer && item.Status == ApiKeyStatus.Active);
@@ -205,6 +212,12 @@ public sealed class MarketplaceProvisioner
         }
         catch (ProvisioningFailure failure) { return Result<MarketplaceStatus>.Fail(failure.Error); }
     }
+
+    /// <summary>Checks whether setup made a subscription for a pipeline of the profile, whatever its status is now.</summary>
+    private static bool IsOwn(SubscriptionModel subscription, Guid pipelineId, MarketplaceProfile profile) =>
+        subscription.PipelineId == pipelineId && subscription.FilterKey == MarketplaceListingFilter.FilterKey
+        && subscription.Schema == PostEnvelopeConstants.Schema
+        && subscription.Context.TryGetValue("catalog", out string? catalog) && catalog == profile.Catalog;
 
     /// <summary>Finds the accepted source of a marketplace site and applies the requested model processing mode.</summary>
     private async Task<ContentSourceModel> EnsureContentSourceAsync(MarketplaceSite site, ModelProcessingModeType? modelProcessing,
@@ -289,7 +302,7 @@ public sealed class MarketplaceProvisioner
         return new(issued.Key.Id, issued.Key.Prefix, issued.Secret);
     }
 
-    /// <summary>The profile's capture and check cadence, switched on only when asked.</summary>
+    /// <summary>Builds the capture and check cadence of a site without a plan, switched on only when asked.</summary>
     private static List<ScheduleDeclaration> Cadence(MarketplaceProfile profile, MarketplaceSite site, bool isEnabled)
     {
         if (site.IsImportOnly)

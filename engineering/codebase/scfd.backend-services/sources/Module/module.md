@@ -36,14 +36,19 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 
 ## Ocharo setup
 
-- `OcharoContentSourceProvisioner.EnsureAsync` writes no publisher, source or category: it creates missing pipelines, the
-  tenant and filtered subscriptions on the sources the startup sync stored; repeat calls reuse identities. It looks each
+- `OcharoContentSourceProvisioner.EnsureAsync` writes no publisher, source or category: it creates the tenant and filtered
+  subscriptions on the sources the startup sync stored; repeat calls reuse identities. An Afisha channel's `targetKey` in
+  `ocharo-event-sources.json` names its target in Afisha's plan: setup finds that pipeline by source and target key and never
+  creates it or changes its limits or cadence. A channel without a `targetKey` belongs to a source without a plan, and setup
+  creates its missing pipeline. It looks each
   selected source up by key among the sources this host's last sync accepted, before any write, and answers `Conflict` naming the key
-  when one is not stored or its package is not loaded on this host. Run it through one operator host at a time.
+  when one is not stored or its package is not loaded on this host. A target without a stored pipeline answers `Conflict` too,
+  before any write. Run it through one operator host at a time.
 - DI builds the provisioner (internal) from the registry, the host's `EligibleContentSources`, the internal
   `IContentSourceModeService`, `IDeliveryBroker`, the instance's `IContentSourceCatalogRecords` (or none) and
   `OcharoRegisteredSources` (or `Current`).
-- Cadences start disabled unless `enableSchedules`; a request also switches on the registry cadences of pipelines that
+- Cadences start disabled unless `enableSchedules`, which on a planned pipeline only turns on the capture and check rows it
+  holds. On an unplanned one a request also switches on the registry cadences of pipelines that
   already exist, keeping any row they hold (a tuned interval, or the old fixed six hours) and adding the rows they lack.
   The channel's profile gives the capture cadence (four daily windows on a cron by default); the check runs every 24 hours.
 - A source with no publisher joins its content publisher, keyed and named as the registry has it, and a source with no display
@@ -54,12 +59,12 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   `updated_at` of its settings row and nothing else. Without it a source keeps its stored mode (the sync seeds a new one with
   the configured default), so a source an operator switched to `manual` or `auto` never makes a later setup refuse.
 - `selector` binds the shipped selector file to the instance's content publishers and creates the tenant's `ocharo-events`
-  subscription over it, live from now on; one that exists, whatever its state short of archived, is kept as it is so a
+  subscription over it, live from now on; one that exists, whatever its state, is kept as it is so a
   client's edits survive. A file that lists its publishers needs every one to have a content publisher, so a selected setup
   that skips one refuses before the subscription is touched; a file that follows the registry binds every provisioned
   publisher and refuses only when there is none.
 - `selectorReset` puts the file's selector back on an existing subscription as a selector change by `ocharo setup` and
-  requires `selector`; an equal selector keeps the current version.
+  requires `selector`; an equal selector keeps the current version, and an archived subscription is left as it is.
 - Only registered sources are set up (`OcharoRegisteredSources`): a publisher or channel type outside the set is no
   collector, and naming its publisher is refused as an unavailable one.
 - With the catalog records every publisher entry setup sets up is stamped on its sources and turned on (`setup`). A setup
@@ -85,6 +90,17 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   capture row on a staged section stays disabled so it can be reused later, and a pipeline whose schedules went off
   automatically (`PipelineModel.AutoOff`) gets none and stays as it is until an operator turns a row back on.
 
+## What setup leaves alone
+
+Both setups keep what an operator decided, and say so (`SetupLookup`, `ScheduleProvisioning`):
+
+- A schedule an operator turned off stays off, also with `enableSchedules`: `ScheduleModel.TurnedOffAtUtc` tells it from a row
+  that was never on, and the registration lists its kind in `SchedulesLeftOff`. Turning the row on again clears the mark.
+- A subscription setup made earlier is reused whatever its status, an active one before a suspended one before an archived one,
+  and `SubscriptionStatus` reports it. Setup never replaces it, never resumes it and never makes a second one beside it.
+- The setup verbs print both on stderr and in their JSON line.
+- A listing import needs an active subscription and answers `Conflict` for any other.
+
 ## Ocharo selector and filters
 
 - `OcharoSelector.Resolve` binds the selector file to the Ocharo container's content publishers, matching a publisher by its
@@ -107,8 +123,13 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 
 - `MarketplaceProvisioner.EnsureAsync` creates what the profile names and is missing, for the registered sites only: a search
   on a site outside the set is left alone. It writes no source: each site's source is looked up by key among the sources this
-  host's last sync accepted, and a source not stored or not accepted answers `Conflict` naming the key. Schedules start disabled unless requested; a request also switches on the
-  profile's cadences of pipelines that already exist, keeping an operator-tuned interval.
+  host's last sync accepted, and a source not stored or not accepted answers `Conflict` naming the key.
+- An OLX search names its target in OLX's plan (`MarketplaceSearch.TargetKey`): setup finds that pipeline by source and target
+  key and never creates it or changes its limits or cadence, so Haven and Listings share one pipeline whichever is set up
+  first. A target without a stored pipeline answers `Conflict` before any write. A search without a target key belongs to a site
+  without a plan, and setup creates its missing pipeline with the profile's limits and cadence.
+- Schedules start disabled unless requested. A request turns on the capture and check rows of a planned pipeline, and the
+  profile's cadences of an unplanned one that already exists, keeping an operator-tuned interval.
 - Repeat calls reuse identities and issue no key unless `keys` asks. Run it through one operator host at a time: the registry
   rejects conflicting creates.
 - Collected sources start closed to models (`Off`); `modelProcessing` sets the mode of every collected source as `OcharoContentSourceProvisioner.EnsureAsync` does, and without it an existing source keeps its mode. `allowAi` alone is
@@ -128,7 +149,7 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   without a pipeline reads as a row with no pipeline.
 - The consumer's `events:read` key is issued or rotated as `keys` asks; setup reports the newest active one, with its secret
   only when this call issued it.
-- `MarketplaceProfile.Limits`: a run's page count includes every ad detail it reads, so `MaxPages` is the items plus a few
+- `MarketplaceProfile.Limits` bounds the pipelines of sites without a plan: a run's page count includes every ad detail it reads, so `MaxPages` is the items plus a few
   search pages; `MaxItems` is what bounds a run. An OLX search page weighs about 2 MB.
 - `MarketplaceListingFilter` delivers listings only: a search page, an article or an unrecognised post stays out. Lifecycle
   events of a post the subscription already received (`link.state`, merges) pass regardless, as for every filter; a revision
@@ -145,7 +166,8 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   `MaxRequests`; 80 pages hold at least 500 ads on every catalog, Joymee's eight a page included), then a Post FollowUp
   Capture run that reads `MaxItems` (500, the batch cap) pending ads. Immo's apartment catalog yields its ads on the catalog
   pages, so its preview run saves them directly; Etagi's rent catalog holds 74 ads, so its sale search carries the source.
-  Budgets allow a 500-ad run at a five-second pace on a host two searches share.
+  Budgets allow a 500-ad run at a five-second pace on a host two searches share. On OLX the plan's limits hold (60 ads a run),
+  so its sample grows over several runs unless an operator raises the pipeline's limits.
 - A site with an import-only and a collected source gives each its own source-key suffix (`{site key}_{suffix}`), so the two
   keys differ.
 

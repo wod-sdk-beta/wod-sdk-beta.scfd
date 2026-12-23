@@ -23,10 +23,13 @@
 | `ListContentPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
 | `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` over an open or granted source, else `pendingApproval` | `NotFound` source · `Validation` denied source, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
-| `UpdatePipelineAsync(id, PipelineUpdate)` | replaces name, full scope and schedules; sets each limit `Limits` states and keeps the rest; retains IDs/history, lifecycle and queued plans; omitted kinds disabled | `NotFound` pipeline · `Validation` as declaration, `maxPages` outside 1–50 · `Conflict` duplicate scope |
+| `UpdatePipelineAsync(id, PipelineUpdate)` | replaces name, full scope and schedules; sets each limit `Limits` states and keeps the rest; retains IDs/history, lifecycle and queued plans; omitted kinds disabled | `NotFound` pipeline · `Validation` as declaration, `maxPages` outside 1–50 · `Conflict` duplicate scope, another scope for a declared target |
 
 - URL form: registration stores a source's URL as declared; the validator refuses any URL not already exact (every type: absolute http or https, no fragment, equal to its `AbsoluteUri`, at most `MaxUrlLength`; Telegram exactly `https://t.me/{channel}`, lowercase 4-32 `[a-z0-9_]`; Instagram exactly `https://www.instagram.com/{account}/`); the scope key is `*`
   for the whole source, else the normalized URL (sorted query, no fragment) and the parameters sorted by name.
+- `PipelineModel.targetKey` is the key of the declared target the pipeline collects; null for a pipeline no plan declared.
+  `ScheduleModel.turnedOffAtUtc` is when an operator turned the schedule off; null when no operator did. A setup verb never
+  turns such a schedule on. `packages/Module/ContentPackages/content-packages.md` § Pipeline plans.
 - Switches ship permissive (`permission` open, `modelProcessing` `auto`, `robotsPolicy` obey); a
   ban or a takedown is one row's update.
 - No contract member, client call, route, verb or console form registers a source (removed 2026-12-06): only the startup sync
@@ -789,8 +792,12 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
 |---|---|---|---|
 | GET | `/api/ocharo/content-sources/presets` | operator `tenants:manage` | original preset keys, names, seeds |
 | GET | `/api/ocharo/content-sources/registry` | operator `tenants:manage` | `{ format, reviewedOn, contentPublishers }`; a read neither provisions nor fetches |
-| POST | `/api/ocharo/content-sources/setup` | operator `tenants:manage` | `{ tenantId, contentSources: [{ contentSourceKey, seed, contentPublisherId, channelId, eventFamily?, contentSourceId, pipelineId, subscriptionId }], selectorSubscriptionId?, selectorVersion? }` |
+| POST | `/api/ocharo/content-sources/setup` | operator `tenants:manage` | `{ tenantId, contentSources: [{ contentSourceKey, seed, contentPublisherId, channelId, eventFamily?, contentSourceId, pipelineId, subscriptionId, subscriptionStatus, schedulesLeftOff }], selectorSubscriptionId?, selectorStatus?, selectorVersion? }` |
 
+- For a source with a pipeline plan, both setups switch the planned pipelines and never create one: a target the sync has not
+  stored answers `Conflict`. `shouldEnableSchedules` turns on what the plan declares, except a schedule an operator turned off
+  (`schedulesLeftOff`). A subscription an operator suspended or archived stays as it is (`subscriptionStatus`,
+  `selectorStatus`) and is never replaced.
 - The registry (`sources/Module/Ocharo/ocharo-event-sources.json`, [review](../research/ocharo-source-registry.md))
   lists each publisher, its channels and each channel's collection mode: `reader` (installed reader), `provider`
   (installed opt-in integration; credentials and publisher access required), `planned`, `manual`, `reference`. Rank
@@ -886,9 +893,9 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 | Method | Route | Policy | Result |
 |---|---|---|---|
 | GET | `/api/marketplace/profiles` | operator `tenants:manage` | the reviewed profiles; a read neither provisions nor fetches |
-| POST | `/api/marketplace/{profile}/setup` | operator `tenants:manage` | `{ profile, tenantId, searches: [{ key, url, contentSourceId, pipelineId, subscriptionId }], consumerKey? }` |
+| POST | `/api/marketplace/{profile}/setup` | operator `tenants:manage` | `{ profile, tenantId, searches: [{ key, url, contentSourceId, pipelineId, subscriptionId, isImportOnly, canCapture, subscriptionStatus, schedulesLeftOff }], consumerKey? }` |
 | GET | `/api/marketplace/{profile}/status` | operator `tenants:manage` | each search's pipeline with its schedules, its subscription and the active key count |
-| POST | `/api/marketplace/{profile}/searches/{search}/listings` | operator `tenants:manage` | imports one authorized rental into its tenant's subscription |
+| POST | `/api/marketplace/{profile}/searches/{search}/listings` | operator `tenants:manage` | imports one authorized rental into its tenant's subscription; `Conflict` while that subscription is not active |
 
 - Setup takes `{ shouldEnableSchedules: false, shouldIssueKey: false, shouldRotateKey: false }` and no model option: a new
   collected source is stored `off` by the sync and a repeated setup keeps the mode a source holds; import-only sources stay `off`. The mode decides what

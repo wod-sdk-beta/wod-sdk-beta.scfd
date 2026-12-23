@@ -30,6 +30,9 @@ internal sealed class ScheduleEntity
 
     public required bool IsEnabled { get; set; }
 
+    /// <summary>Gets or sets when an operator turned the row off; null while it is on or when no operator did.</summary>
+    public DateTimeOffset? TurnedOffAt { get; set; }
+
     public string? StageOptions { get; set; }
 
     public DateTimeOffset? NextDueAt { get; set; }

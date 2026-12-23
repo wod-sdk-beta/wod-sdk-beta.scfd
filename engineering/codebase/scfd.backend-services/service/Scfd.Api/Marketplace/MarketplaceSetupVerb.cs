@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using Scfd.Api.Pipelines;
 using Scfd.Api.Sources;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace Scfd.Api.Marketplace;
@@ -105,7 +106,8 @@ public static class MarketplaceSetupVerb
         TextWriter output, TextWriter error)
     {
         foreach (var search in value.Searches)
-            await error.WriteLineAsync($"{value.Profile}/{search.Key}: pipeline {search.PipelineId}, subscription {search.SubscriptionId}");
+            await error.WriteLineAsync($"{value.Profile}/{search.Key}: pipeline {search.PipelineId}, subscription {search.SubscriptionId}"
+                + SetupLookup.LeftAlone(search.SubscriptionStatus, search.SchedulesLeftOff));
         string key = value.ConsumerKey is { } consumer
             ? $"key {consumer.Prefix} ({consumer.Id})" + (consumer.Secret is null ? "" : ", issued now; its secret is on stdout only")
             : "no consumer key";
@@ -127,6 +129,8 @@ public static class MarketplaceSetupVerb
                 contentSourceId = search.ContentSourceId,
                 pipelineId = search.PipelineId,
                 subscriptionId = search.SubscriptionId,
+                subscriptionStatus = Snake(search.SubscriptionStatus),
+                schedulesLeftOff = search.SchedulesLeftOff.Select(Snake),
                 isImportOnly = search.IsImportOnly,
                 canCapture = search.CanCapture,
             }),
@@ -172,6 +176,7 @@ public static class MarketplaceSetupVerb
                     + (last.FetchOutcomeType is { } outcome ? " fetch " + Snake(outcome) : ""));
             });
             string delivered = search.SubscriptionId is not { } subscription ? " no subscription"
+                : search.SubscriptionStatus is { } state && state != SubscriptionStatus.Active ? " subscription " + Snake(state)
                 : await delivery.PullAsync(subscription, null, 100, ct) is Result<CursorPage<DeliveryEvent>>.Success { Value: var page }
                     ? $"; events {page.Data.Count}{(page.HasMore ? "+" : "")}" : "; events unreadable";
             string cadence = pipeline.Schedules.Count == 0 ? "imports" : string.Join("; ", parts);

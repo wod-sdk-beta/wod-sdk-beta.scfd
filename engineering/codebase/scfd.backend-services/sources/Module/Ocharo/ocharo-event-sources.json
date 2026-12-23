@@ -321,7 +321,8 @@
           "note": "Runway programmes and local designer announcements.",
           "displayName": "Afisha",
           "adapterKey": "afisha-uz",
-          "setup": "default"
+          "setup": "default",
+          "targetKey": "fashion"
         },
         {
           "id": "calendar",
@@ -345,7 +346,8 @@
           "plan": "Discover localized event permalinks and read embedded Event data; keep editorial articles and visitor routes distinct.",
           "displayName": "Afisha",
           "adapterKey": "afisha-uz",
-          "setup": "default"
+          "setup": "default",
+          "targetKey": "exhibitions"
         },
         {
           "id": "instagram",

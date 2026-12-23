@@ -1,3 +1,6 @@
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 /// <summary>Represents the registered source, pipeline and subscription for one Ocharo channel.</summary>
@@ -13,6 +16,12 @@ public sealed record OcharoContentSourceRegistration(string ContentSourceKey, st
 
     /// <summary>Gets the channel's registry ID.</summary>
     public required string ChannelId { get; init; }
+
+    /// <summary>Gets the subscription's status; setup leaves one an operator suspended or archived as it is.</summary>
+    public required SubscriptionStatus SubscriptionStatus { get; init; }
+
+    /// <summary>Gets the schedules setup was asked to turn on and left off, because an operator turned them off.</summary>
+    public IReadOnlyList<WorkType> SchedulesLeftOff { get; init; } = [];
 
     /// <summary>Gets the recurring event family when the channel represents a single family.</summary>
     public string? EventFamily { get; init; }

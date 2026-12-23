@@ -26,16 +26,16 @@ public sealed record MarketplaceProfile
     /// <summary>Gets the saved marketplace searches, one pipeline and one subscription each.</summary>
     public required IReadOnlyList<MarketplaceSearch> Searches { get; init; }
 
-    /// <summary>Gets how often an enabled capture schedule reads each search.</summary>
+    /// <summary>Gets how often an enabled capture schedule reads a search of a site without a plan.</summary>
     public TimeSpan CaptureEvery { get; init; } = TimeSpan.FromHours(2);
 
-    /// <summary>Gets how often an enabled check schedule re-checks known ads.</summary>
+    /// <summary>Gets how often an enabled check schedule re-checks the ads of a site without a plan.</summary>
     public TimeSpan CheckEvery { get; init; } = TimeSpan.FromHours(24);
 
-    /// <summary>Gets the time zone schedules are declared in.</summary>
+    /// <summary>Gets the time zone of the schedules setup declares, on a site without a plan.</summary>
     public string TimeZone { get; init; } = "Asia/Tashkent";
 
-    /// <summary>Gets the budget of one run of a search's pipeline.</summary>
+    /// <summary>Gets the budget of one run of a pipeline setup creates, on a site without a plan.</summary>
     public PipelineLimits Limits { get; init; } = new()
     {
         MaxPages = 64, MaxItems = 60, MaxRequests = 70, MaxBytes = 160_000_000, MaxDuration = TimeSpan.FromMinutes(20), MaxProbes = 100,
@@ -44,10 +44,14 @@ public sealed record MarketplaceProfile
 
 /// <summary>Represents a saved marketplace search.</summary>
 /// <param name="Key">The search's key inside its profile, echoed as the subscription's <c>search</c> context.</param>
-/// <param name="Name">The pipeline's display name.</param>
+/// <param name="Name">The display name setup gives the pipeline of a site without a plan.</param>
 /// <param name="Url">The complete public search URL the pipeline starts from, on its site's host.</param>
 /// <param name="Site">The marketplace the URL belongs to; searches on one site share its source.</param>
-public sealed record MarketplaceSearch(string Key, string Name, string Url, MarketplaceSite Site);
+public sealed record MarketplaceSearch(string Key, string Name, string Url, MarketplaceSite Site)
+{
+    /// <summary>Gets the key of the site's plan target that collects the search; none on a site without a plan.</summary>
+    public string? TargetKey { get; init; }
+}
 
 /// <summary>Represents a marketplace site and its content publisher.</summary>
 /// <param name="Key">The site's publisher key.</param>

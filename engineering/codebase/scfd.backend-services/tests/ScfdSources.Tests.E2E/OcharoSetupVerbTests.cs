@@ -277,6 +277,30 @@ public sealed class OcharoSetupVerbTests
     private static readonly string[] SelectorPublishers = ["afisha", "anons", "caex", "uzexpocentre"];
 
     [Fact]
+    public async Task Setup_ShouldSayWhatItLeftAlone_WhenAnOperatorArchivedTheSubscriptions()
+    {
+        await using var host = await StartAsync(await ContentSourcePostgres.NewDatabaseAsync(), EverySource.OcharoSpecsOf(SelectorPublishers));
+        var first = Last((await Run(host.Services, SelectorSetup())).Output);
+        first.GetProperty("selectorStatus").GetString().Should().Be("active");
+        Guid selector = first.GetProperty("selectorSubscriptionId").GetGuid();
+        Guid[] filtered = [.. first.GetProperty("subscriptions").EnumerateArray().Select(item => item.GetProperty("subscriptionId").GetGuid())];
+        using (var scope = host.Services.CreateScope())
+            foreach (var id in filtered.Append(selector))
+                Assert.IsType<Result<SubscriptionModel>.Success>(
+                    await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SetStateAsync(id, SubscriptionStatus.Archived));
+
+        var again = await Run(host.Services, [.. SelectorSetup(), "--selector-reset"]);
+
+        again.Exit.Should().Be(0, again.Error);
+        again.Error.Should().Contain($"subscription {selector}, version 1 (archived by an operator, left as it is)");
+        var left = Last(again.Output);
+        (left.GetProperty("selectorSubscriptionId").GetGuid(), left.GetProperty("selectorStatus").GetString()).Should().Be((selector, "archived"));
+        left.GetProperty("subscriptions").EnumerateArray()
+            .Select(item => (item.GetProperty("subscriptionId").GetGuid(), item.GetProperty("subscriptionStatus").GetString()))
+            .Should().Equal(filtered.Select(id => (id, (string?)"archived")));
+    }
+
+    [Fact]
     public async Task Setup_WithSelector_ShouldCreateOneSubscription_AndReuseIt()
     {
         await using var host = await StartAsync(await ContentSourcePostgres.NewDatabaseAsync(), EverySource.OcharoSpecsOf(SelectorPublishers));

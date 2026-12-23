@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
@@ -23,7 +24,14 @@ public sealed record MarketplaceSetup(string Profile, Guid TenantId, IReadOnlyLi
 /// <param name="IsImportOnly">Whether the pipeline receives submitted listings.</param>
 /// <param name="CanCapture">Whether the source and pipeline are active for scheduled or manual fetching.</param>
 public sealed record MarketplaceSearchRegistration(string Key, string Url, Guid ContentSourceId, Guid PipelineId, Guid SubscriptionId, bool IsImportOnly,
-    bool CanCapture = false);
+    bool CanCapture = false)
+{
+    /// <summary>Gets the subscription's status; setup leaves one an operator suspended or archived as it is.</summary>
+    public required SubscriptionStatus SubscriptionStatus { get; init; }
+
+    /// <summary>Gets the schedules setup was asked to turn on and left off, because an operator turned them off.</summary>
+    public IReadOnlyList<WorkType> SchedulesLeftOff { get; init; } = [];
+}
 
 /// <summary>Represents a marketplace consumer's tenant API key.</summary>
 /// <remarks>The key grants <c>events:read</c> within its tenant.</remarks>
@@ -57,4 +65,5 @@ public sealed record MarketplaceStatus(string Profile, Guid TenantId, IReadOnlyL
 /// <param name="Key">The search's key in the profile.</param>
 /// <param name="Pipeline">The search's pipeline and schedules, if provisioned.</param>
 /// <param name="SubscriptionId">The search's listing subscription ID, if provisioned.</param>
-public sealed record MarketplaceSearchStatus(string Key, PipelineModel? Pipeline, Guid? SubscriptionId);
+/// <param name="SubscriptionStatus">The subscription's status, if provisioned.</param>
+public sealed record MarketplaceSearchStatus(string Key, PipelineModel? Pipeline, Guid? SubscriptionId, SubscriptionStatus? SubscriptionStatus);

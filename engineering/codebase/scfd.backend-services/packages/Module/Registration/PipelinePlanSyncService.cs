@@ -5,6 +5,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -24,7 +25,7 @@ internal sealed class PipelinePlanSyncService(
     ScfdDbContext db,
     IContentSourceSettingsRepository settings,
     IEnumerable<ISourceAdapter> adapters,
-    TimeProvider clock)
+    IUtcClock clock)
 {
     /// <summary>Writes each declared target in the caller's transaction, one pipeline and its schedule rows.</summary>
     /// <param name="plans">The registered plans, which passed <see cref="PipelinePlanRules.Validate"/>.</param>
@@ -128,7 +129,7 @@ internal sealed class PipelinePlanSyncService(
 
     private PipelineEntity Add(PipelineTargetSpec target, Guid contentSourceId, PipelineScope scope, string scopeKey)
     {
-        var now = clock.GetUtcNow();
+        var now = clock.UtcNow;
         var row = new PipelineEntity
         {
             Id = Guid.CreateVersion7(now),
@@ -177,7 +178,7 @@ internal sealed class PipelinePlanSyncService(
         {
             if (schedules.SingleOrDefault(item => item.Type == operation.Type) is not { } schedule)
             {
-                AddSchedule(row.Id, operation, clock.GetUtcNow());
+                AddSchedule(row.Id, operation, clock.UtcNow);
                 continue;
             }
 

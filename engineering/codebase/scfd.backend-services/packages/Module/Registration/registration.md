@@ -30,6 +30,9 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 - The pipelines of a planned source come from its adapter's plan: `PipelinePlanRules` checks the plans and `PipelinePlanSyncService`
   writes them in the startup sync ([pipeline plans](../ContentPackages/content-packages.md#pipeline-plans)).
   `PipelineModel.TargetKey` names the target; an update that would change such a pipeline's scope key answers `Conflict`.
+- `scfd.schedules.turned_off_at` records when an operator's write turned a row off that was on: a pipeline update that states the
+  row off or omits its kind, and a stage save. Turning the row on clears it. Auto-off, the startup sync and the startup stage
+  seeds never set it. The product setups read it as `ScheduleModel.TurnedOffAtUtc` and leave such a row off.
 - `RegistrationRules` holds the pure normalization and validation (no store access); `PipelineRules` ties a pipeline
   to its source; `RegistrationMapper` maps rows to the contract's models; `ContentSourceSectionRegistration` registers an
   adapter's sections as dormant pipelines when a source is created and backfills existing sources, only where the section

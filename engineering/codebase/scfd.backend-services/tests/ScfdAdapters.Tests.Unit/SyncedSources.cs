@@ -4,11 +4,14 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 namespace ScfdAdapters.Tests.Unit;
 
@@ -82,6 +85,7 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
             if (OcharoContentSourceProvisioner.SpecOf(route) is { } spec)
                 await StoreAsync(route.ContentPublisher.Id, route.ContentPublisher.Name, route.ContentPublisher.Description, spec);
 
+        await PlanAsync(AfishaPipelinePlan.Declaration);
         await AcceptAsync();
     }
 
@@ -95,12 +99,20 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
         foreach (var site in sites)
             await StoreAsync(site.Key, site.ContentPublisher, site.Description, MarketplaceProvisioner.SpecOf(site));
 
+        await PlanAsync(OlxPipelinePlan.Declaration);
         await AcceptAsync();
     }
 
     /// <summary>Makes every stored source eligible, as a committed sync does.</summary>
     internal async Task AcceptAsync() =>
         Eligible.Publish(Value(await registry.ListContentSourcesAsync()).Select(source => source.Id));
+
+    /// <summary>Applies a source's pipeline plan when this host loads the source.</summary>
+    private async Task PlanAsync(PipelinePlanDeclaration plan)
+    {
+        if (Value(await registry.ListContentSourcesAsync()).Any(source => source.Key == plan.ContentSourceKey.Value))
+            registry.ApplyPlan(plan);
+    }
 
     private async Task StoreAsync(string publisherKey, string publisherName, string description, ContentSourceSpec spec)
     {

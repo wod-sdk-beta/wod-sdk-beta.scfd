@@ -416,3 +416,6 @@ rows intact and avoid a general checksum repair.
   `scfd.pipelines.target_key` and `plan`, both NULL or both set (`ck_pipelines_target`), and one row per target of a source
   (`ux_pipelines_content_source_target`). Standing rows stay NULL until the startup sync adopts them by URL. Its Rollback
   drops both columns; the next start of a release with 097 adopts the rows again and writes their declared limits and names.
+- A schedule remembers that an operator turned it off: `098-schedule-turned-off` adds the nullable `scfd.schedules.turned_off_at`.
+  A standing row that is off and was queued before takes `last_queued_at`, since only a row that was on is ever queued; rows of a
+  pipeline that went off by itself stay NULL. Its Rollback drops the column.

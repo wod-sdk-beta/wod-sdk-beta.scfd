@@ -383,7 +383,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             var schedules = pipeline.Schedules.ToDictionary(row => row.Type);
             foreach (var previous in pipeline.Schedules)
                 if (update.Schedules.All(spec => spec.Type != previous.Type))
-                    schedules[previous.Type] = previous with { IsEnabled = false, NextDueAtUtc = null };
+                    schedules[previous.Type] = previous with { IsEnabled = false, NextDueAtUtc = null, TurnedOffAtUtc = TurnedOffAt(previous, false) };
             foreach (var spec in update.Schedules)
                 schedules[spec.Type] = new ScheduleModel
                 {
@@ -391,6 +391,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                     Type = spec.Type, ModeType = spec.ModeType, Every = spec.Every, MaxEvery = spec.MaxEvery,
                     Cron = spec.Cron?.Trim(), TimeZone = spec.TimeZone, Window = spec.Window, IsEnabled = spec.IsEnabled,
                     Stage = spec.Stage ?? schedules.GetValueOrDefault(spec.Type)?.Stage,
+                    TurnedOffAtUtc = TurnedOffAt(schedules.GetValueOrDefault(spec.Type), spec.IsEnabled),
                 };
             pipelines[index] = pipeline with
             {
@@ -416,6 +417,40 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         lock (gate)
         {
             return Ok<IReadOnlyList<PipelineModel>>([.. pipelines]);
+        }
+    }
+
+    /// <summary>Adds the pipelines of a plan's targets, each with its schedules off, as the startup sync does.</summary>
+    /// <param name="plan">The plan of a declared source; a target the fake already holds stays as it is.</param>
+    public void ApplyPlan(PipelinePlanDeclaration plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+
+        lock (gate)
+        {
+            var source = sources.Single(candidate => candidate.Key == plan.ContentSourceKey.Value);
+            var now = Clock.GetUtcNow();
+            foreach (var target in plan.Targets.Where(target => !pipelines.Any(row => row.ContentSourceId == source.Id && row.TargetKey == target.Key)))
+                pipelines.Add(new PipelineModel
+                {
+                    Id = Guid.CreateVersion7(now),
+                    ContentSourceId = source.Id,
+                    TargetKey = target.Key,
+                    ScopeKey = ScopeKey(new PipelineScope { Url = target.Url })!,
+                    Scope = new PipelineScope { Url = target.Url },
+                    Name = target.Name,
+                    Status = PipelineStatus.Active,
+                    IsPinned = false,
+                    AiModeType = AiModeType.Off,
+                    Limits = target.Limits,
+                    Steps = new Dictionary<string, StepOverride>(),
+                    Schedules = [.. target.Operations.OrderBy(operation => operation.Type).Select(operation => new ScheduleModel
+                    {
+                        Id = Guid.CreateVersion7(now), Type = operation.Type, ModeType = operation.ModeType, Every = operation.Every,
+                        Cron = operation.Cron, TimeZone = operation.TimeZone, IsEnabled = false,
+                    })],
+                    CreatedAtUtc = now,
+                });
         }
     }
 
@@ -469,6 +504,9 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             return Result<PipelineModel>.Ok(pipelines[index]);
         }
     }
+
+    private DateTimeOffset? TurnedOffAt(ScheduleModel? previous, bool isEnabled) =>
+        isEnabled ? null : previous is { IsEnabled: true } ? Clock.GetUtcNow() : previous?.TurnedOffAtUtc;
 
     private static Task<Result<T>> Ok<T>(T value) where T : notnull => Task.FromResult(Result<T>.Ok(value));
 

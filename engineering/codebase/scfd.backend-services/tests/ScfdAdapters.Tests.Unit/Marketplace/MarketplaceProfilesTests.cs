@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Eca.Testing.ContentSources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
@@ -79,6 +80,17 @@ public sealed class MarketplaceProfilesTests
             reader.IsAllowed(url).Should().BeTrue(search.Key);
             Uri.UnescapeDataString(url.Query).Should().Be("?search[order]=created_at:desc", search.Key);
         }
+    }
+
+    /// <summary>A search of a planned site names the target that starts from its URL.</summary>
+    [Fact]
+    public void Searches_ShouldNameThePlansTargetOfTheirUrl_AndNoneOnASiteWithoutAPlan()
+    {
+        foreach (MarketplaceSearch search in MarketplaceProfiles.All.SelectMany(profile => profile.Searches))
+            search.TargetKey.Should().Be(OlxPipelinePlan.Declaration.Targets.SingleOrDefault(target => target.Url == search.Url)?.Key, search.Key);
+        MarketplaceProfiles.Listings.Searches.Select(search => search.TargetKey).OfType<string>().Should()
+            .BeEquivalentTo(OlxPipelinePlan.Declaration.Targets.Select(target => target.Key), "the sample collects every target");
+        MarketplaceProfiles.Haven.Searches.Count(search => search.TargetKey is not null).Should().Be(3);
     }
 
     [Fact]

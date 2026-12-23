@@ -38,6 +38,28 @@ public sealed class ScheduleProvisioningTests
     }
 
     [Fact]
+    public void EnabledCadence_ShouldLeaveARowOff_WhenAnOperatorTurnedItOff()
+    {
+        var pipeline = Pipeline(Row(WorkType.Capture, isEnabled: false) with { TurnedOffAtUtc = DateTimeOffset.UtcNow }, Row(WorkType.Check, isEnabled: false));
+
+        var cadence = ScheduleProvisioning.EnabledCadence(pipeline, Defaults);
+
+        cadence!.Select(row => (row.Type, row.IsEnabled)).Should().BeEquivalentTo([(WorkType.Capture, false), (WorkType.Check, true)]);
+        ScheduleProvisioning.LeftOff(pipeline, Defaults).Should().Equal(WorkType.Capture);
+        ScheduleProvisioning.LeftOff(pipeline, [.. Defaults.Select(row => row with { IsEnabled = false })]).Should().BeEmpty("nobody asked for schedules");
+    }
+
+    [Fact]
+    public void Planned_ShouldAskForTheCaptureAndCheckRowsOnly_AsTheyAreStored()
+    {
+        var pipeline = Pipeline(Row(WorkType.Capture, isEnabled: false) with { Every = TimeSpan.FromHours(6) }, Row(WorkType.PostPreviewCapture, isEnabled: false),
+            Row(WorkType.Check, isEnabled: false) with { ModeType = ScheduleModeType.Manual });
+
+        ScheduleProvisioning.Planned(pipeline).Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6), IsEnabled = true });
+    }
+
+    [Fact]
     public void EnabledCadence_ShouldReturnNull_WhenEveryRowIsAlreadyOn()
     {
         var pipeline = Pipeline(Row(WorkType.Capture, isEnabled: true), Row(WorkType.Check, isEnabled: true));

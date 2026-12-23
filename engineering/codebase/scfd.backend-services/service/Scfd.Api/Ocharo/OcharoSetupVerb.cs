@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using Scfd.Api.Pipelines;
 using Scfd.Api.Sources;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace Scfd.Api.Ocharo;
@@ -112,9 +113,11 @@ public static class OcharoSetupVerb
         TextWriter output, TextWriter error)
     {
         foreach (var source in value.ContentSources)
-            await error.WriteLineAsync($"{source.ContentPublisherId}/{source.ChannelId}: pipeline {source.PipelineId}, subscription {source.SubscriptionId}");
-        if (value.SelectorSubscriptionId is { } selectorId)
-            await error.WriteLineAsync($"selector {OcharoSelector.Current.Name}: subscription {selectorId}, version {value.SelectorVersion}");
+            await error.WriteLineAsync($"{source.ContentPublisherId}/{source.ChannelId}: pipeline {source.PipelineId}, subscription {source.SubscriptionId}"
+                + SetupLookup.LeftAlone(source.SubscriptionStatus, source.SchedulesLeftOff));
+        if (value is { SelectorSubscriptionId: { } selectorId, SelectorStatus: { } state })
+            await error.WriteLineAsync($"selector {OcharoSelector.Current.Name}: subscription {selectorId}, version {value.SelectorVersion}"
+                + SetupLookup.LeftAlone(state, []));
         foreach (var entry in value.Skipped)
             await error.WriteLineAsync($"skipped {entry}: the instance turned it off; name it with --publisher to turn it on again");
         await error.WriteLineAsync($"tenant {value.TenantId}, {value.ContentSources.Count} subscription(s), {runs.Count} run(s) queued");
@@ -130,12 +133,15 @@ public static class OcharoSetupVerb
                 channelId = source.ChannelId,
                 pipelineId = source.PipelineId,
                 subscriptionId = source.SubscriptionId,
+                subscriptionStatus = Snake(source.SubscriptionStatus),
+                schedulesLeftOff = source.SchedulesLeftOff.Select(Snake),
             }).ToArray(),
         };
-        if (value.SelectorSubscriptionId is not null)
+        if (value.SelectorStatus is { } selectorStatus)
         {
             result["selectorSubscriptionId"] = value.SelectorSubscriptionId;
             result["selectorVersion"] = value.SelectorVersion;
+            result["selectorStatus"] = Snake(selectorStatus);
         }
         result["runs"] = runs;
         result["isWorkerEnabled"] = isWorkerEnabled;
