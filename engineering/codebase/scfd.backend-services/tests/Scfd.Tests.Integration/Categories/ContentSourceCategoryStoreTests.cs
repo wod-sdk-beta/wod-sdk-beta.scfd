@@ -280,10 +280,10 @@ public sealed class ContentSourceCategoryStoreTests
     }
 
     private static ContentSourceCategoryEntity<OlxExternalCategoryType> Olx(OlxExternalCategoryType external) =>
-        new(SourceOf(OlxId, OlxKey), external);
+        new(Guid.CreateVersion7(), SourceOf(OlxId, OlxKey), external);
 
     private static ContentSourceCategoryEntity<StageExternalType> Staged(StageExternalType external) =>
-        new(SourceOf(StageId, StageKey), external);
+        new(Guid.CreateVersion7(), SourceOf(StageId, StageKey), external);
 
     private static ContentSourceEntity SourceOf(Guid id, ContentSourceKey key) => new()
     {

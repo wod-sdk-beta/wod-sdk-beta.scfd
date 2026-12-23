@@ -64,16 +64,6 @@ internal static class PostgresPostExtractionRepository
         return await ReadTagsAsync(connection, null, postId, contentHash, ct);
     }
 
-    /// <summary>Reads whether the post's content has an answer of any status, a failed one included.</summary>
-    internal static async Task<bool> HasAnswerAsync(NpgsqlDataSource dataSource, Guid postId, byte[] contentHash, string useCase, CancellationToken ct)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-        return await connection.ScalarAsync(null,
-            "SELECT 1 FROM scfd.post_extractions WHERE post_id=@post AND content_hash=@hash AND use_case=@useCase", ct,
-            ("post", postId), ("hash", contentHash), ("useCase", useCase)) is not null;
-    }
-
     /// <summary>Reads what the post's newest revision changed for its extraction and subject.</summary>
     /// <remarks>A listing answer is outpriced when the price moved after it and is not the one it states.</remarks>
     internal static async Task<PostContentUpdate> ReadContentUpdateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,

@@ -39,7 +39,7 @@ public sealed class SlowHostTests
     {
         var host = new FetchTestHost();
         var held = await host.Hosts.AcquireAsync("example.com", CancellationToken.None);
-        var fetch = host.Fetcher.FetchAsync(Request(paced));
+        var fetch = host.Fetcher.FetchAsync(Request(paced, robots: false));
         host.Clock.Now += TimeSpan.FromSeconds(20);
         host.Hosts.State.NextAllowedAt = host.Clock.Now.AddSeconds(15);
         await held.DisposeAsync();
@@ -57,7 +57,7 @@ public sealed class SlowHostTests
     public async Task FetchAsync_ShouldReadOnePagePerCrawlDelay_WhenItIsLongerThanTheDeadline(bool paced)
     {
         var host = new FetchTestHost();
-        var starts = Serve(host, "User-agent: *\nCrawl-delay: 120\nAllow: /");
+        var starts = Serve(host, "User-agent: *\nCrawl-delay: 120\nAllow: /", redirected: null);
 
         for (int page = 0; page < 5; page++)
         {
@@ -80,7 +80,7 @@ public sealed class SlowHostTests
     public async Task FetchAsync_ShouldStillReadPages_WhenTheCrawlDelayIsAsLongAsRobotsIsKept(bool paced)
     {
         var host = new FetchTestHost();
-        var starts = Serve(host, "User-agent: *\nCrawl-delay: 86400\nAllow: /");
+        var starts = Serve(host, "User-agent: *\nCrawl-delay: 86400\nAllow: /", redirected: null);
 
         for (int day = 0; day < 7; day++)
         {
@@ -99,7 +99,7 @@ public sealed class SlowHostTests
     {
         var host = new FetchTestHost();
         host.Hosts.State.CrawlDelaySeconds = 60;
-        var starts = Serve(host, "User-agent: *\nCrawl-delay: 60\nAllow: /");
+        var starts = Serve(host, "User-agent: *\nCrawl-delay: 60\nAllow: /", redirected: null);
 
         var waiting = await host.Fetcher.FetchAsync(Request(paced, robots: true)).WaitAsync(TimeSpan.FromSeconds(10));
         host.Clock.Now += TimeSpan.FromMinutes(1);
@@ -119,9 +119,9 @@ public sealed class SlowHostTests
         var host = new FetchTestHost { Clock = { IsSkippingWaits = true } };
         var due = host.Clock.Now.AddSeconds(29);
         host.Hosts.State.NextAllowedAt = due;
-        var starts = Serve(host, string.Empty);
+        var starts = Serve(host, string.Empty, redirected: null);
 
-        (await host.Fetcher.FetchAsync(Request(paced))).OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        (await host.Fetcher.FetchAsync(Request(paced, robots: false))).OutcomeType.Should().Be(FetchOutcomeType.Ok);
 
         starts.Should().Equal(("/event", due));
     }
@@ -169,7 +169,7 @@ public sealed class SlowHostTests
     }
 
     /// <summary>Answers robots with the given body, one path with a redirect, the rest with a page.</summary>
-    private static List<(string Path, DateTimeOffset At)> Serve(FetchTestHost host, string robots, string? redirected = null)
+    private static List<(string Path, DateTimeOffset At)> Serve(FetchTestHost host, string robots, string? redirected)
     {
         var starts = new List<(string Path, DateTimeOffset At)>();
         host.Transport.SendOverride = (request, _) =>
@@ -187,7 +187,7 @@ public sealed class SlowHostTests
         return starts;
     }
 
-    private static FetchRequest Request(bool paced, bool robots = false) => new()
+    private static FetchRequest Request(bool paced, bool robots) => new()
     {
         Uri = new Uri("https://example.com/event"), Pace = paced ? new RequestPace() : null,
         RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore,

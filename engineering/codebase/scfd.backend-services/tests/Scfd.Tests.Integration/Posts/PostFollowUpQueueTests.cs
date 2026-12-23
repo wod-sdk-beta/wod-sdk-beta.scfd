@@ -27,7 +27,7 @@ public sealed class PostFollowUpQueueTests
         await DrainAsync(host);
         (await OfferAsync(host, post)).Should().StartWith("500");
 
-        await SaveAsync(host, Plain, 500m, viewed: true);
+        await SaveAsync(host, host.Posts, Plain, 500m, page: "The same ad after a view.");
         (await QueueAsync(host)).Should().Be("none", "a page that changed around the same fields queues nothing");
 
         await SaveAsync(host, Plain, 450m);
@@ -52,7 +52,7 @@ public sealed class PostFollowUpQueueTests
         host.Caller.Respond = _ =>
         {
             host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(SubjectsHost.Listing(450m));
-            SaveAsync(host, Plain, 450m, other.ServiceProvider.GetRequiredService<IPostBroker>()).GetAwaiter().GetResult();
+            SaveAsync(host, other.ServiceProvider.GetRequiredService<IPostBroker>(), Plain, 450m, page: Plain).GetAwaiter().GetResult();
             return ScriptedAiModelCaller.Answer(SubjectsHost.Listing(480m));
         };
 
@@ -84,6 +84,25 @@ public sealed class PostFollowUpQueueTests
 
         (await OfferAsync(host, post)).Should().StartWith("450");
         host.Caller.Requests.Should().HaveCount(5);
+    }
+
+    [Fact]
+    public async Task PriceOnlyChange_ShouldNotPayAgainForAPrice_WhenItGoesBackAndForthBetweenTwo()
+    {
+        await using var host = await StartAsync();
+        await SaveAsync(host, Plain, 500m);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate/apartments", primary = true }])));
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer("{}");
+        await DrainAsync(host);
+
+        for (int turn = 0; turn < 5; turn++)
+            foreach (decimal price in new[] { 450m, 500m })
+            {
+                await SaveAsync(host, Plain, price);
+                await DrainAsync(host);
+            }
+
+        host.Caller.Requests.Should().HaveCount(7, "one tagging call, and three extraction calls per price");
     }
 
     [Fact]
@@ -130,19 +149,24 @@ public sealed class PostFollowUpQueueTests
     private static Task<TagsHost> StartAsync() => PostExtractionTests.StartAsync(true,
         services => services.AddScfdSubjects().Configure(options => options.Enabled = true), PostExtractionTests.Want("listing", "real-estate"));
 
-    private static async Task<Guid> SaveAsync(TagsHost host, string text, decimal price, IPostBroker? posts = null, bool viewed = false)
+    private static Task<Guid> SaveAsync(TagsHost host, string text, decimal price)
     {
-        // A second broker saves at the clock time of the row it queues over.
-        if (posts is null)
-            host.Clock.Advance(TimeSpan.FromMinutes(1));
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        return SaveAsync(host, host.Posts, text, price, page: text);
+    }
+
+    /// <summary>Saves the ad through a broker, now; <paramref name="page"/> is the page around its fields.</summary>
+    private static async Task<Guid> SaveAsync(TagsHost host, IPostBroker posts, string text, decimal price, string page)
+    {
         var capture = new Capture
         {
             ExternalKey = "ad", Url = "https://mstar.uz/ad", RequestUrl = "https://mstar.uz/ad", FinalUrl = "https://mstar.uz/ad",
-            CapturedAtUtc = host.Clock.GetUtcNow(), Body = "x"u8.ToArray(), ContentProjection = $"{text} {price} {viewed}", HttpStatus = 200,
+            CapturedAtUtc = host.Clock.GetUtcNow(), Body = "x"u8.ToArray(), ContentProjection = $"{page} {price}", HttpStatus = 200,
             ContentType = "text/html",
         };
 
-        return PostHost.Value(await (posts ?? host.Posts).SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("Flat", text) with
+        return PostHost.Value(await posts.SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("Flat", text) with
         {
             Type = PostType.Listing, Prices = [new() { Amount = price, Currency = "USD", RoleType = PriceRoleType.Listed }],
         })).Post.Id;

@@ -35,13 +35,14 @@ public sealed class UtcClockTests
     [Fact]
     public void GetElapsedTime_ShouldMeasureOnTheProvidersTimestamps()
     {
-        var time = new FakeTimeProvider(Microsecond);
+        var time = new CorrectedTimeProvider();
         var clock = new UtcClock(time);
         var started = clock.GetTimestamp();
 
-        time.Advance(TimeSpan.FromSeconds(90));
+        time.Timestamp += 90 * time.TimestampFrequency;
+        time.Now -= TimeSpan.FromHours(5);
 
-        clock.GetElapsedTime(started).Should().Be(TimeSpan.FromSeconds(90));
+        clock.GetElapsedTime(started).Should().Be(TimeSpan.FromSeconds(90), "a corrected wall clock moves no measurement");
     }
 
     [Fact]
@@ -62,5 +63,19 @@ public sealed class UtcClockTests
             .BuildServiceProvider();
 
         services.GetRequiredService<IUtcClock>().UtcNow.Should().Be(Microsecond);
+    }
+
+    /// <summary>A provider whose wall time and timestamps move apart, as they do when the system clock is corrected.</summary>
+    private sealed class CorrectedTimeProvider : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = Microsecond;
+
+        public long Timestamp { get; set; }
+
+        public override long TimestampFrequency => 1_000;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+
+        public override long GetTimestamp() => Timestamp;
     }
 }

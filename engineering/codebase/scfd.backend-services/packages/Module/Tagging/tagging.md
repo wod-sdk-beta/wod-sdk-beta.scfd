@@ -22,6 +22,8 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
 - Claim and settle (`PostgresPostWorkRepository`, shared by `post-tags`, `extract-event`, `extract-listing` and
   `subject-resolve`): a claim takes due rows under a lease and returns each row's lease owner and `queued_at`; the two fence
   every later write of that claim.
+  - a claim reads each kind's oldest rows from `ix_post_work_due` and keeps the oldest of them all; a backfill queues a whole
+    table at one instant, and one statement over several kinds sorted all of it for each claim
   - every queue statement moves `queued_at` on when it takes over a row a worker may hold, so a row re-queued meanwhile
     survives the older claim's settle, with its lease released; a row another worker claimed is not touched
   - a settle with no retry time removes the row; with one it sets `not_before` and `last_error`
@@ -29,22 +31,31 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
   - before each row the tags and extraction workers renew its lease (`RenewAsync`), so a batch may outlive the lease it was
     claimed with; a row lost to another worker or queued again is skipped before anything is paid
   - an operator's direct call (`run`) has no claim: it settles the waiting row of the same content and leaves a row a worker holds
-- Lease: 10 minutes by default. It must outlast one call, which at the AI module's defaults is 60 s × 3 attempts plus 3 s of
-  waits per route, about 6 minutes on two routes.
+- Lease: 10 minutes by default, renewed before each row and before each further route of a wait (`ModelRoutes`), so it must
+  outlast one route only, whatever the number of routes. A worker that lost the row by then asks no further route.
+  - one route takes at most 183 s at the AI module's defaults: 60 s × 3 attempts and 3 s of waits between them
+  - a wait asks each route once, so it takes at most 183 s × routes: 366 s on two and 549 s on three
 - A row that throws (a store error, such as an answer PostgreSQL refuses) waits as a failed answer does, with the
   exception's type name as `last_error`. The log line names the type and SQLSTATE only, since a store error's text may
   quote the post. A failure that
   brought no answer (provider, budget, store) has no cap: at a day's wait the row returns daily until it succeeds or is dropped.
 - Invalid answers have a cap (`InvalidAnswerLimit`, both passes): one text costs at most `MaxInvalidAnswers` (3) of them per prompt
-  version. The last one settles the row, and the stored answer keeps its `failed` status and reason.
+  version from the models in use. The last one settles the row, and the stored answer keeps its `failed` status and reason.
   - the count is the AI module's inference log, not `attempts`, which also counts outages: the post's logged attempts under the use
-    case and the prompt version in use whose outcome is `schemaInvalid` or `refused` (the model would refuse the same text again),
-    or whose answer the pass's own parse refuses. Eval runs stay out
-  - it covers the revisions since the title or text last changed (`ReadContentRevisionAsync`; for a listing's extraction also its
-    price), so a changed text starts over; a row an operator asked for (`run_id` or `is_explicit`) counts from its `queued_at`
-  - a save, a backfill or a selector queues a failed text again: the worker counts before it asks and settles such a row unpaid,
-    unless the prompt version is new
-  - an operator's direct call always asks. A pass finishes its routes, so a second route may bring one `schemaInvalid` answer more
+    case, the routes configured now and their prompt version whose outcome is `schemaInvalid` or `refused` (the model would refuse
+    the same text again), that brought an empty or unreadable answer (`invalidResponse`), or whose answer the pass's own parse
+    refuses. Eval runs stay out
+  - a switch to another model gives the text its own attempts under the same prompt version; a switch back finds the first
+    model's count as it was
+  - it covers every revision that holds the same title and text (`scfd.post_revisions.content_hash`, `ListSameContentRevisionsAsync`;
+    for a listing's extraction also the same prices, `prices_hash`), so a changed text has its own count and a text that comes
+    back keeps the one it had
+  - a row an operator asked for counts from the request: its re-run's `created_at`, or the done tags a direct `run` stored; its
+    `queued_at` moves with every new text
+  - a save, a backfill or a selector queues a failed text again, and a worker may die between an answer and its write: the
+    worker counts the log before it asks and settles such a row unpaid. A row whose answers were never stored leaves no `failed` answer
+  - an operator's direct call always asks. A pass finishes its routes, so the last wait may bring one invalid answer more per
+    further route: at most `MaxInvalidAnswers` + routes − 1 in all
 - Re-run cascade: a done answer for a row with a run compares what extraction reads (subject type, domains, about,
   timeframe, English title) before and after, and queues extraction forced, with the run, when it changed and the demand
   wants the pair, or when the run asked for the tagged type's use case (over sources, for a pair the demand wants) (`ModulePostBroker.QueueRerunExtractionAsync`).
@@ -76,7 +87,8 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
   and `unavailable` (no runner, use case or prompt; a provider without key) store the status, write no tags and retry
   after `RetryDelay` × attempts, capped at a day (`PostgresPostWorkRepository.RetryDelayAfter`). The AI runner answers a
   repeated input from its log, so an answer from there that the parse refuses (`answerInvalid`) is asked for anew in the
-  same attempt: one paid call per wait, up to the cap above.
+  same attempt, on its own route: one paid answer per route and wait (`ModelRoutes`), up to the cap above. The run's
+  `CostMicroUsd` is the sum of every route the wait paid.
 - Write-back: the post's resolve overlays the stored answer on every resolve — `base` is derived from the readings each time,
   so a later capture keeps the tags until a new answer replaces them — tags tier `SmallModel`, keys `type:{subjectType}`
   (none for `unsure`), `domain:{node}` with the primary first plus each ancestor (a tier-1 tag filter matches a post tagged

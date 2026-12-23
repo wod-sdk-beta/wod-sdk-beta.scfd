@@ -1,10 +1,13 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Scfd.Tests.Integration.Posts;
+using Scfd.Tests.Integration.Subjects;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Ai.Module;
+using WoD.Sdk.Beta.Be.Ai.Prices;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Providers;
 using WoD.Sdk.Beta.Be.Ai.Runs;
@@ -15,6 +18,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
@@ -147,12 +151,19 @@ public sealed class PostTagsQueueTests
     [InlineData("answerInvalid")]
     [InlineData("schemaInvalid")]
     [InlineData("refused")]
+    [InlineData("providerFailed")]
     public async Task Process_ShouldAskThreeTimesInAll_WhenTheAnswerStaysInvalid(string reason)
     {
         await using var host = await TagsHost.StartAsync();
         var saved = await host.SaveAsync("fw", Title, First);
-        host.Caller.Respond = _ => reason == "refused" ? ScriptedAiModelCaller.Refusal()
-            : ScriptedAiModelCaller.Answer(reason == "answerInvalid" ? Refused : """{"subjectType":"event"}""");
+        host.Caller.Respond = _ => reason switch
+        {
+            "answerInvalid" => ScriptedAiModelCaller.Answer(Refused),
+            "schemaInvalid" => ScriptedAiModelCaller.Answer("""{"subjectType":"event"}"""),
+            "refused" => ScriptedAiModelCaller.Refusal(),
+            // The model spent its whole output budget and answered with no text.
+            _ => ScriptedAiModelCaller.Error(AiErrorKind.InvalidResponse) with { OutputTokens = 1024 },
+        };
 
         await PassDaysAsync(host, 60);
 
@@ -162,7 +173,7 @@ public sealed class PostTagsQueueTests
 
         // A save that changes other fields and a backfill queue the failed text again.
         var priced = PostStoreTests.Envelope(Title, First) with { Prices = [new() { Amount = 5m, Currency = "USD", RoleType = PriceRoleType.Listed }] };
-        (await host.SaveAsync("fw", Title, First, envelope: priced, page: "priced")).Post.Revision.Should().BeGreaterThan(saved.Post.Revision);
+        (await host.SaveAsync("fw", host.ContentSourceId, "mstar.uz", priced, page: "priced")).Post.Revision.Should().BeGreaterThan(saved.Post.Revision);
         (await RowAsync(host, saved.Post.Id)).Should().Be("0:-:free:due");
         await PassDaysAsync(host, 1);
         (await host.Tags.BackfillAsync(new PostTagsBackfillRequest())).ValueOrThrow().Should().Be(1);
@@ -317,14 +328,219 @@ public sealed class PostTagsQueueTests
     }
 
     [Fact]
-    public void LeaseDuration_ShouldOutlastACallThatRetriesOnTwoRoutes()
+    public async Task Process_ShouldNotPayAgainForAText_WhenThePostGoesBackAndForthBetweenTwo()
     {
-        var module = new AiModuleOptions();
-        var call = 2 * ((module.RetriesPerModel + 1) * TimeSpan.FromSeconds(new AiProviderOptions().TimeoutSeconds)
-            + Enumerable.Range(0, module.RetriesPerModel).Aggregate(TimeSpan.Zero, (sum, retry) => sum + module.RetryDelay * (1 << retry)));
+        await using var host = await TagsHost.StartAsync();
+        var saved = await host.SaveAsync("fw", Title, First);
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(Refused);
+        await PassDaysAsync(host, 1);
 
-        new PostTagsOptions().LeaseDuration.Should().BeGreaterThan(call);
-        new PostExtractionOptions().LeaseDuration.Should().BeGreaterThan(call);
+        // Each text is asked about once per turn, so no turn alone reaches the cap.
+        for (int turn = 0; turn < 5; turn++)
+            foreach (var text in new[] { Second, First })
+            {
+                await host.SaveAsync("fw", Title, text);
+                await PassDaysAsync(host, 1);
+            }
+
+        host.Caller.Requests.Should().HaveCount(6, "each of the two texts has its own three");
+        host.Caller.Requests.Count(request => request.User.Contains(First, StringComparison.Ordinal)).Should().Be(3);
+        (await RowAsync(host, saved.Post.Id)).Should().Be("none");
+    }
+
+    [Fact]
+    public async Task Process_ShouldNotPayAgainForAText_WhenARerunsPostGoesBackAndForthBetweenTwo()
+    {
+        await using var host = await StartRerunsAsync();
+        var saved = await host.SaveAsync("fw", Title, First);
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(Refused);
+        (await RerunAsync(host.Scoped, saved.Post.Id)).Queued.Should().Be(1);
+        await PassDaysAsync(host, 1);
+
+        for (int turn = 0; turn < 5; turn++)
+            foreach (var text in new[] { Second, First })
+            {
+                await host.SaveAsync("fw", Title, text);
+                await PassDaysAsync(host, 1);
+            }
+
+        host.Caller.Requests.Should().HaveCount(6, "a new text moves the row's queue time, not the re-run's start");
+    }
+
+    [Fact]
+    public async Task Process_ShouldGiveAnotherModelItsOwnAttempts_UnderTheSamePromptVersion()
+    {
+        await using var host = await TagsHost.StartAsync();
+        var saved = await host.SaveAsync("fw", Title, First);
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(Refused);
+        await PassDaysAsync(host, 10);
+        host.Caller.Requests.Should().HaveCount(3);
+
+        var settings = host.Scoped.GetRequiredService<IOptions<PostTagsOptions>>().Value;
+        settings.Models = ["OpenAI/gpt-6-mini"];
+        (await host.Tags.BackfillAsync(new PostTagsBackfillRequest())).ValueOrThrow().Should().Be(1);
+        await PassDaysAsync(host, 10);
+
+        host.Caller.Requests.Skip(3).Select(request => request.Model.ToString()).Should()
+            .Equal(Enumerable.Repeat("openai/gpt-6-mini", 3), "the first model's answers say nothing about the second's");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("none");
+
+        settings.Models = [PostTagsConstants.DefaultModel];
+        (await host.Tags.BackfillAsync(new PostTagsBackfillRequest())).ValueOrThrow().Should().Be(1);
+        await PassDaysAsync(host, 10);
+
+        host.Caller.Requests.Should().HaveCount(6, "the first model keeps the answers it had");
+    }
+
+    [Fact]
+    public async Task Process_ShouldLeaveEvalRunsOutOfTheCap()
+    {
+        await using var host = await TagsHost.StartAsync();
+        var saved = await host.SaveAsync("fw", Title, First);
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(Refused);
+        await LogThreeAnswersAsync(host, saved.Post, evalRunId: Guid.CreateVersion7());
+
+        await PassDaysAsync(host, 10);
+
+        host.Caller.Requests.Should().HaveCount(6, "three eval answers and the text's own three");
+    }
+
+    [Fact]
+    public async Task Process_ShouldAskNothing_WhenWorkersDiedBeforeTheyStoredTheLastInvalidAnswer()
+    {
+        await using var host = await TagsHost.StartAsync();
+        var saved = await host.SaveAsync("fw", Title, First);
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(Refused);
+        await LogThreeAnswersAsync(host, saved.Post, evalRunId: null);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
+
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+
+        host.Caller.Requests.Should().HaveCount(3, "the log holds the answers that no worker stored");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("none");
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task Run_ShouldPayEachRouteOnce_AndReportWhatTheyCost(int routes)
+    {
+        await using var host = await StartRoutesAsync(routes, new PostTagsOptions().LeaseDuration);
+        var saved = await host.SaveAsync("fw", Title, First);
+        await PriceAsync(host, routes);
+        // The last route's answer passes the schema and is logged; every route before it misses the schema.
+        host.Caller.Respond = request => ScriptedAiModelCaller.Answer(request.Model.Model == $"m{routes}" ? Refused : "{}", inputTokens: 1000, outputTokens: 0);
+
+        for (int wait = 1; wait <= 2; wait++)
+        {
+            var run = (await host.Tags.RunAsync(saved.Post.Id)).ValueOrThrow();
+
+            host.Caller.Requests.Should().HaveCount(wait * routes, "a logged answer is asked for anew on its own route only");
+            host.Caller.Requests.TakeLast(routes).Select(request => request.Model.Model).Should().OnlyHaveUniqueItems();
+            run.CostMicroUsd.Should().Be(routes * 1000, "a wait's cost is that of every route it asked");
+            run.IsFromCache.Should().BeFalse();
+        }
+
+        (await host.ScalarAsync<long>("SELECT sum(cost_micro_usd)::bigint FROM ai.ai_inferences")).Should().Be(2 * routes * 1000);
+    }
+
+    [Fact]
+    public async Task Run_ShouldReportTheRouteItPaid_WhenTheNextOneAnswersFromTheLog()
+    {
+        await using var host = await StartRoutesAsync(2, new PostTagsOptions().LeaseDuration);
+        var saved = await host.SaveAsync("fw", Title, First);
+        await PriceAsync(host, 2);
+        host.Caller.Respond = request => ScriptedAiModelCaller.Answer(request.Model.Model == "m2" ? TagsHost.Answer() : "{}", inputTokens: 1000, outputTokens: 0);
+        (await host.Tags.RunAsync(saved.Post.Id)).ValueOrThrow().CostMicroUsd.Should().Be(2000);
+
+        var again = (await host.Tags.RunAsync(saved.Post.Id)).ValueOrThrow();
+
+        again.IsFromCache.Should().BeTrue();
+        again.CostMicroUsd.Should().Be(1000, "the first route was asked again and paid");
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task Process_ShouldHoldItsRowThroughTheLongestWait(int routes)
+    {
+        // The lease outlasts one route's call and no more.
+        await using var host = await StartRoutesAsync(routes, LongestRoute + TimeSpan.FromSeconds(1));
+        var saved = await host.SaveAsync("fw", Title, First);
+        // The last route has a refused answer in the log, so the second wait asks it anew.
+        host.Caller.Respond = request => ScriptedAiModelCaller.Answer(request.Model.Model == $"m{routes}" ? Refused : "{}");
+        await host.Tags.ProcessDueAsync();
+        host.Clock.Advance(TimeSpan.FromDays(1.1));
+        int taken = 0;
+        host.Caller.Respond = _ =>
+        {
+            host.Clock.Advance(LongestRoute);
+            taken += ClaimAsync(host, "second").GetAwaiter().GetResult().Count;
+            return ScriptedAiModelCaller.Error(AiErrorKind.Timeout);
+        };
+
+        await host.Tags.ProcessDueAsync();
+
+        taken.Should().Be(0, "the lease is renewed before each route");
+        host.Caller.Requests.Should().HaveCount(2 * routes);
+        (await RowAsync(host, saved.Post.Id)).Should().Be("2:timeout:free:waiting");
+    }
+
+    [Fact]
+    public async Task Process_ShouldAskNoFurtherRoute_WhenItLostTheRow()
+    {
+        await using var host = await StartRoutesAsync(3, TimeSpan.FromMinutes(1));
+        var saved = await host.SaveAsync("fw", Title, First);
+        host.Caller.Respond = _ =>
+        {
+            host.Clock.Advance(TimeSpan.FromMinutes(2));
+            ClaimAsync(host, "second").GetAwaiter().GetResult().Should().ContainSingle();
+            return ScriptedAiModelCaller.Error(AiErrorKind.Timeout);
+        };
+
+        await host.Tags.ProcessDueAsync();
+
+        host.Caller.Requests.Should().ContainSingle("the second worker asks from here on");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("2:-:second:due");
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void LeaseDuration_ShouldOutlastEveryRoutesRetries(int routes)
+    {
+        new PostTagsOptions().LeaseDuration.Should().BeGreaterThan(routes * LongestRoute);
+        new PostExtractionOptions().LeaseDuration.Should().BeGreaterThan(routes * LongestRoute);
+    }
+
+    [Fact]
+    public async Task Claim_ShouldReadEachKindInTheOrderOfItsIndex()
+    {
+        await using var host = await TagsHost.StartAsync();
+
+        string plan = await QueryPlan.ReadAsync(host.ConnectionString, PostgresPostWorkRepository.ClaimSql, ("owner", "worker"),
+            ("until", host.Clock.GetUtcNow()), ("kinds", PostExtractionConstants.UseCases.ToArray()), ("now", host.Clock.GetUtcNow()), ("batch", 10));
+
+        plan.Should().Contain("Index Scan using ix_post_work_due").And.NotContain("Sort Key: post_work.", "a backfill queues a whole table at one instant");
+    }
+
+    [Fact]
+    public async Task Claim_ShouldTakeTheOldestRowsOfAllItsKinds()
+    {
+        await using var host = await TagsHost.StartAsync();
+        var saved = await host.SaveAsync("fw", Title, First);
+        await host.ExecuteAsync("DELETE FROM scfd.post_work");
+        string[] kinds = [PostTagsConstants.WorkKind, .. PostExtractionConstants.UseCases];
+        for (int index = 0; index < kinds.Length; index++)
+            await host.ExecuteAsync("""
+                INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before) VALUES(@post,@kind,sha256('x'),@at,@at)
+                """, ("post", saved.Post.Id), ("kind", kinds[index]), ("at", host.Clock.GetUtcNow().AddMinutes(-index)));
+
+        var claims = await PostgresPostWorkRepository.ClaimAsync(Data(host), kinds, "first", host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 2,
+            CancellationToken.None);
+
+        claims.Select(claim => claim.Kind).Should().BeEquivalentTo([kinds[^1], kinds[^2]], "the limit holds over the kinds, the oldest first");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE lease_owner IS NULL")).Should().Be(1);
     }
 
     [Fact]
@@ -397,6 +613,44 @@ public sealed class PostTagsQueueTests
         (await RowAsync(host, held.Post.Id)).Should().Be("none");
     }
 
+    /// <summary>The longest one route's call lasts at the AI module's defaults: every try times out.</summary>
+    internal static TimeSpan LongestRoute { get; } = Longest(new AiModuleOptions(), new AiProviderOptions());
+
+    private static TimeSpan Longest(AiModuleOptions module, AiProviderOptions provider) =>
+        (module.RetriesPerModel + 1) * TimeSpan.FromSeconds(provider.TimeoutSeconds)
+        + Enumerable.Range(0, module.RetriesPerModel).Aggregate(TimeSpan.Zero, (sum, retry) => sum + module.RetryDelay * (1 << retry));
+
+    /// <summary>Starts a host whose routes are <c>anthropic/m1</c> and on, with a cap that no two waits reach.</summary>
+    private static Task<TagsHost> StartRoutesAsync(int routes, TimeSpan lease) => TagsHost.StartAsync(configure: services =>
+        services.Configure<PostTagsOptions>(options =>
+        {
+            options.Models = [.. Enumerable.Range(1, routes).Select(route => $"anthropic/m{route}")];
+            options.LeaseDuration = lease;
+            options.MaxInvalidAnswers = 10;
+        }));
+
+    /// <summary>Prices each route at one micro-USD per input token.</summary>
+    internal static async Task PriceAsync(TagsHost host, int routes)
+    {
+        for (int route = 1; route <= routes; route++)
+            (await host.Scoped.GetRequiredService<IModelPricesBroker>().PutAsync(new ModelPriceModel
+            {
+                Provider = "anthropic", Model = $"m{route}", EffectiveFromUtc = host.Clock.GetUtcNow(), InputPerMTokMicroUsd = 1_000_000,
+                OutputPerMTokMicroUsd = 0,
+            })).ValueOrThrow();
+    }
+
+    /// <summary>Logs three answers to the post's text as a call of the pass does, and stores none of them.</summary>
+    private static async Task LogThreeAnswersAsync(TagsHost host, PostModel post, Guid? evalRunId)
+    {
+        for (int answer = 0; answer < 3; answer++)
+            (await host.Scoped.GetRequiredService<IAiRunner>().RunAsync(new AiRunRequest
+            {
+                UseCase = PostTagsConstants.UseCase, Subject = $"{PostTagsConstants.SubjectPrefix}{post.Id:D}@{post.Revision}", Fresh = true,
+                Models = [PostTagsConstants.DefaultModel], EvalRunId = evalRunId, Variables = PostTagsContent.Variables(post.Base, null, "none", 4000),
+            })).ValueOrThrow();
+    }
+
     /// <summary>Runs the worker once a day; a day is the longest wait a failed row has.</summary>
     private static async Task PassDaysAsync(TagsHost host, int days)
     {
@@ -442,8 +696,10 @@ public sealed class PostTagsQueueTests
     private static Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(TagsHost host, string owner) => PostgresPostWorkRepository.ClaimAsync(Data(host),
         [PostTagsConstants.WorkKind], owner, host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10, CancellationToken.None);
 
+    private static Task<string> RowAsync(TagsHost host, Guid postId) => RowAsync(host, postId, PostTagsConstants.WorkKind);
+
     /// <summary>Reads a row as <c>attempts:error:owner:due or waiting</c>, or <c>none</c>.</summary>
-    internal static Task<string> RowAsync(TagsHost host, Guid postId, string kind = PostTagsConstants.WorkKind) => host.ScalarAsync<string>("""
+    internal static Task<string> RowAsync(TagsHost host, Guid postId, string kind) => host.ScalarAsync<string>("""
         SELECT COALESCE((SELECT attempts || ':' || COALESCE(last_error,'-') || ':' || COALESCE(lease_owner,'free') || ':'
             || CASE WHEN not_before<=@now THEN 'due' ELSE 'waiting' END FROM scfd.post_work WHERE post_id=@post AND kind=@kind),'none')
         """, ("post", postId), ("kind", kind), ("now", host.Clock.GetUtcNow()));

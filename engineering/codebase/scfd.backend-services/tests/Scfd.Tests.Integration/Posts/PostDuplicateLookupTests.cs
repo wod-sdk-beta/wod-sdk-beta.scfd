@@ -155,11 +155,11 @@ public sealed class PostDuplicateLookupTests
     }
 
     /// <summary>Writes a text of 120 different words, the ones at the given places replaced.</summary>
-    private static string Text(IEnumerable<int>? replaced = null)
+    private static string Text(params IEnumerable<int> replaced)
     {
         var words = Enumerable.Range(0, 120).Select(index => "word" + Letters(index)).ToArray();
         words[50] = "pivot";
-        foreach (int index in replaced ?? [])
+        foreach (int index in replaced)
             words[index] = Letters(index) + "q" + Letters(119 - index) + "x";
 
         return string.Join(' ', words) + " end";

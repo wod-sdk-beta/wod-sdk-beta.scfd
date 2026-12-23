@@ -114,5 +114,5 @@ public sealed class ContentRangeDiagnosticsTests
     }
 
     private static ContentSourceCategoryEntity Category(string sourceKey) =>
-        new ContentSourceCategoryEntity<SyncCategoryType>(Source(sourceKey), SyncCategoryType.Fruit);
+        new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), Source(sourceKey), SyncCategoryType.Fruit);
 }

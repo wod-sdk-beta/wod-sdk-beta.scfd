@@ -17,7 +17,7 @@ public sealed class StoreSelfTestTests
     [Fact]
     public void Evaluate_ShouldPassBeforeMigrating_WhenTheTrigramCountIsNotReadYet()
     {
-        StoreSelfTest.Evaluate(new StoreProbe(Supported, "UTF8", IsTrigramAvailable: true)).Should().BeEmpty();
+        StoreSelfTest.Evaluate(new StoreProbe(Supported, "UTF8", IsTrigramAvailable: true, TrigramCount: null)).Should().BeEmpty();
     }
 
     [Theory]
@@ -25,7 +25,7 @@ public sealed class StoreSelfTestTests
     [InlineData(180001, "18.1")]
     public void Evaluate_ShouldRefuse_WhenTheServerIsOlderThanTheSupportedVersion(int serverVersion, string named)
     {
-        var failures = StoreSelfTest.Evaluate(new StoreProbe(serverVersion, "UTF8", IsTrigramAvailable: true));
+        var failures = StoreSelfTest.Evaluate(new StoreProbe(serverVersion, "UTF8", IsTrigramAvailable: true, TrigramCount: null));
 
         failures.Should().ContainSingle().Which.Should().StartWith($"the server is PostgreSQL {named}, older than 19");
     }

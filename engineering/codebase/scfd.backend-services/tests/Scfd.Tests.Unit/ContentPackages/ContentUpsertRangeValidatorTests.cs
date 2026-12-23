@@ -62,7 +62,7 @@ public sealed class ContentUpsertRangeValidatorTests
     {
         var publisher = Publisher("valid") with { Key = new OrganizationKey(key) };
         var source = Source("valid") with { Key = new ContentSourceKey(key) };
-        var category = new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit);
+        var category = new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), source, SyncCategoryType.Fruit);
 
         var publisherFailure = Validate([publisher], Publishers).Failures.Single();
         var sourceFailure = Validate([source], Sources).Failures.Single();
@@ -155,10 +155,10 @@ public sealed class ContentUpsertRangeValidatorTests
     public void Validate_ShouldGroupCategoriesBySourceKeyAndExternalMember_EvenWhenTheSourceIdsDiffer()
     {
         var source = Source("north");
-        var first = new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit);
-        var otherMember = new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls);
-        var otherSource = new ContentSourceCategoryEntity<SyncCategoryType>(Source("south"), SyncCategoryType.Fruit);
-        var duplicate = new ContentSourceCategoryEntity<SyncCategoryType>(Source("north"), SyncCategoryType.Fruit)
+        var first = new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), source, SyncCategoryType.Fruit);
+        var otherMember = new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), source, SyncCategoryType.Stalls);
+        var otherSource = new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), Source("south"), SyncCategoryType.Fruit);
+        var duplicate = new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), Source("north"), SyncCategoryType.Fruit)
         {
             Route = "/new/",
         };
@@ -175,8 +175,8 @@ public sealed class ContentUpsertRangeValidatorTests
     [Fact]
     public void Validate_ShouldAcceptTheSameSnakeCaseExternalKey_WhenTheSourceKeysDiffer()
     {
-        var north = new ContentSourceCategoryEntity<NorthCategoryType>(Source("north"), NorthCategoryType.FreshFruit);
-        var south = new ContentSourceCategoryEntity<SouthCategoryType>(Source("south"), SouthCategoryType.FreshFruit);
+        var north = new ContentSourceCategoryEntity<NorthCategoryType>(Guid.CreateVersion7(), Source("north"), NorthCategoryType.FreshFruit);
+        var south = new ContentSourceCategoryEntity<SouthCategoryType>(Guid.CreateVersion7(), Source("south"), SouthCategoryType.FreshFruit);
 
         var result = Validate([north, south], Categories, AllMapped);
 
@@ -375,7 +375,7 @@ public sealed class ContentUpsertRangeValidatorTests
         row => !ReferenceEquals(row, unmapped);
 
     private static ContentSourceCategoryEntity<SyncCategoryType> Category(ContentSourceEntity source, SyncCategoryType member) =>
-        new(source, member);
+        new(Guid.CreateVersion7(), source, member);
 
     private static IReadOnlyList<FieldError> Fields(IndexedRangeWriteFailureModel failure)
     {

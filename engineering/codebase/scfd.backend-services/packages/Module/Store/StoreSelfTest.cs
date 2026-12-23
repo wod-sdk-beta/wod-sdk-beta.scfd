@@ -21,7 +21,7 @@ internal static class StoreSelfTest
         var available = await ScalarAsync<bool>(connection,
             "SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_trgm')", cancellationToken);
 
-        return new StoreProbe(version, encoding ?? "unknown", available);
+        return new StoreProbe(version, encoding ?? "unknown", available, TrigramCount: null);
     }
 
     /// <summary>Adds the Cyrillic trigram count, the check after the migration installed <c>pg_trgm</c>.</summary>

@@ -101,8 +101,8 @@ public sealed class ContentSourceCategorySyncServiceTests
     [Fact]
     public async Task SyncAsync_ShouldCountAndStoreTheRoute_WhenItChanged_KeepingTheRowId()
     {
-        var stale = new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit) { Route = "/old-fruit/" };
-        store.Rows.AddRange([new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls), stale]);
+        var stale = new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), source, SyncCategoryType.Fruit) { Route = "/old-fruit/" };
+        store.Rows.AddRange([new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), source, SyncCategoryType.Stalls), stale]);
 
         var outcome = Applied(await Sync().SyncAsync([Binding()], Accepted()));
 
@@ -114,8 +114,8 @@ public sealed class ContentSourceCategorySyncServiceTests
     [Fact]
     public async Task SyncAsync_ShouldCountNothingAndWriteNothing_WhenEveryMemberIsStoredUnchanged()
     {
-        store.Rows.AddRange([new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Stalls),
-            new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit)]);
+        store.Rows.AddRange([new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), source, SyncCategoryType.Stalls),
+            new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), source, SyncCategoryType.Fruit)]);
 
         var outcome = Applied(await Sync().SyncAsync([Binding()], Accepted()));
 
@@ -143,7 +143,7 @@ public sealed class ContentSourceCategorySyncServiceTests
     public async Task SyncAsync_ShouldWriteNothing_WhenOneOfTwoRowsConflicts()
     {
         var elsewhere = source with { Id = Guid.CreateVersion7() };
-        var held = new ContentSourceCategoryEntity<SyncCategoryType>(elsewhere, SyncCategoryType.Fruit);
+        var held = new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), elsewhere, SyncCategoryType.Fruit);
         store.Rows.Add(held);
 
         var failed = await Sync().SyncAsync([Binding()], Accepted());

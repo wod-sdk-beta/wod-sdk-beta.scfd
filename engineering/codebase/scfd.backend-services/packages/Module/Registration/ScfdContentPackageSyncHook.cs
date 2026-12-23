@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -14,13 +15,13 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <summary>Provides SCFD's content package sync step: the accepted sources' settings.</summary>
 /// <remarks>Described in <c>engineering/sources.md</c>.</remarks>
 internal sealed class ScfdContentPackageSyncHook(IContentSourceSettingsRepository settings,
-    IOptions<ScfdContentSourceOptions> options, TimeProvider clock) : IContentPackageSyncHook
+    IOptions<ScfdContentSourceOptions> options, IUtcClock clock) : IContentPackageSyncHook
 {
     /// <inheritdoc />
     public async Task<Result> OnAppliedAsync(ContentPackageSyncSummary summary, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(summary);
-        var now = clock.GetUtcNow();
+        var now = clock.UtcNow;
         // Only an inserted source gets defaults; every other accepted source keeps what its operator set.
         ContentSourceSettingsEntity[] rows =
         [

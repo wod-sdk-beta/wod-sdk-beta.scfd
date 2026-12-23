@@ -117,11 +117,13 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     }
 
     /// <summary>Saves a capture of <paramref name="key"/> with the given title and text, now.</summary>
-    /// <remarks>A page body like the last one is not read again; <paramref name="page"/> replaces it.</remarks>
-    internal async Task<CaptureSaveResult> SaveAsync(string key, string title, string text, Guid? contentSourceId = null, string domain = "mstar.uz",
-        PostEnvelope? envelope = null, string? page = null)
+    internal Task<CaptureSaveResult> SaveAsync(string key, string title, string text, Guid? contentSourceId = null, string domain = "mstar.uz",
+        PostEnvelope? envelope = null) =>
+        SaveAsync(key, contentSourceId ?? ContentSourceId, domain, envelope ?? PostStoreTests.Envelope(title, text), $"{title}\n{text}");
+
+    /// <summary>Saves a capture with the given page body; one like the last is not read again.</summary>
+    internal async Task<CaptureSaveResult> SaveAsync(string key, Guid contentSourceId, string domain, PostEnvelope envelope, string page)
     {
-        page ??= $"{title}\n{text}";
         var capture = new Capture
         {
             ExternalKey = key, Url = $"https://{domain}/{key}", RequestUrl = $"https://{domain}/{key}", FinalUrl = $"https://{domain}/{key}",
@@ -129,8 +131,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
             HttpStatus = 200, ContentType = "text/html",
         };
 
-        return PostHost.Value(await Posts.SaveCaptureAsync(contentSourceId ?? ContentSourceId, null, capture,
-            envelope ?? PostStoreTests.Envelope(title, text)));
+        return PostHost.Value(await Posts.SaveCaptureAsync(contentSourceId, null, capture, envelope));
     }
 
     /// <summary>Builds a schema-valid answer.</summary>

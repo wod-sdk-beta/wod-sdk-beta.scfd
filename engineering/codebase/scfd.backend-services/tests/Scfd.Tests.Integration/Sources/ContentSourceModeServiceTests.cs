@@ -42,7 +42,7 @@ public sealed class ContentSourceModeServiceTests
         });
         await StoreSettingsAsync(host, RepositoryRows.Settings(other));
         (await host.UpsertAsync<IContentSourceCategoryRepository, ContentSourceCategoryEntity>(
-            [new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Concerts)])).Outcomes().Should().ContainSingle();
+            [new ContentSourceCategoryEntity<RepositoryCategoryType>(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts)])).Outcomes().Should().ContainSingle();
         var stored = host.Clock.GetUtcNow();
         host.Clock.Advance(TimeSpan.FromHours(1) + TimeSpan.FromTicks(7));
         var before = await ContentStoreProbe.AllRowsAsync(host.ConnectionString);

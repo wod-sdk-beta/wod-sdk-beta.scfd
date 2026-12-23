@@ -2980,6 +2980,48 @@ public sealed class MigrationTests : IAsyncLifetime
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
     }
 
+    [Fact]
+    public async Task AiQueueReads_ShouldHashTheTextAndPricesAPostHoldsNow_AndRollBackToTheKeyOf012()
+    {
+        const string post = "00000000-0000-7000-8000-000000000099";
+        const string due = "SELECT pg_get_indexdef('scfd.ix_post_work_due'::regclass)";
+        const string hashed = "table_name = 'scfd.post_revisions' AND column_name IN ('content_hash', 'prices_hash')";
+        // One letter per revision and hash: the post's own (P), another (x), none (-).
+        const string hashes = """
+            SELECT string_agg(
+                CASE WHEN r.content_hash IS NULL THEN '-' WHEN r.content_hash = sha256(convert_to('Flat' || chr(31) || 'Two rooms.', 'UTF8')) THEN 'P' ELSE 'x' END ||
+                CASE WHEN r.prices_hash IS NULL THEN '-' WHEN r.prices_hash = sha256(convert_to((p.base->'prices')::text, 'UTF8')) THEN 'P' ELSE 'x' END,
+                ',' ORDER BY r.revision) FROM scfd.post_revisions r JOIN scfd.posts p ON p.id = r.post_id
+            """;
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        (await ScalarAsync<string>(due)).Should().EndWith("(kind, not_before, post_id)");
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 100, CancellationToken.None)).Should().Equal(Migrations.Skip(100).Reverse());
+        (await ScalarAsync<string>(due)).Should().EndWith("(kind, not_before)");
+        (await ColumnCountAsync(hashed)).Should().Be(0);
+        // The text came with the second revision, the price with the fourth, and tags alone with the third and the fifth.
+        await ExecuteAsync($$"""
+            INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at,revision,base,field_prov)
+            VALUES('{{post}}','listing',now(),now(),now(),5,'{"title":"Flat","text":"Two rooms.","prices":[{"amount":500}]}','{}');
+            INSERT INTO scfd.post_revisions(post_id,revision,at,updated_fields) VALUES
+                ('{{post}}',1,now(),ARRAY['created']),('{{post}}',2,now(),ARRAY['text']),('{{post}}',3,now(),ARRAY['tags']),
+                ('{{post}}',4,now(),ARRAY['prices']),('{{post}}',5,now(),ARRAY['tags']);
+            """);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(100));
+
+        (await ScalarAsync<string>(hashes)).Should().Be("--,P-,P-,PP,PP", "an older text or price is not known");
+        await ExecuteAsync("UPDATE scfd.post_revisions SET content_hash = sha256('kept') WHERE revision = 5");
+        await ExecuteAsync("UPDATE scfd.post_revisions SET content_hash = NULL, prices_hash = NULL WHERE revision = 4");
+        foreach (string statement in MigrationSql("101-ai-queue-reads", "Apply").Split(";\n", StringSplitOptions.RemoveEmptyEntries))
+            await ExecuteAsync(statement);
+        (await ScalarAsync<string>(hashes)).Should().Be("--,P-,P-,PP,xP", "a rerun fills what is missing and keeps the rest");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 100, CancellationToken.None));
+        await ExecuteAsync(MigrationSql("101-ai-queue-reads", "Rollback"));
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.post_revisions")).Should().Be(5, "the rollback keeps the revisions");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(100));
+    }
+
     /// <summary>Matches the two columns 092 drops.</summary>
     private const string RegistrationFlags =
         "table_name IN ('scfd.content_publishers', 'scfd.content_sources') AND column_name = 'is_registered'";

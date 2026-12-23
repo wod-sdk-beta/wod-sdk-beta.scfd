@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -13,6 +14,8 @@ using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace Scfd.Tests.Integration.PostExtraction;
 
@@ -75,11 +78,18 @@ public sealed class PostExtractionQueueTests
     [Theory]
     [InlineData("answerInvalid")]
     [InlineData("schemaInvalid")]
+    [InlineData("providerFailed")]
     public async Task Process_ShouldAskThreeTimesInAll_WhenTheAnswerStaysInvalid(string reason)
     {
         await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));
         var post = await TaggedAsync(host, "fw");
-        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(reason == "answerInvalid" ? Refused() : "{}");
+        host.Caller.Respond = _ => reason switch
+        {
+            "answerInvalid" => ScriptedAiModelCaller.Answer(Refused()),
+            "schemaInvalid" => ScriptedAiModelCaller.Answer("{}"),
+            // The model spent its whole output budget and answered with no text.
+            _ => ScriptedAiModelCaller.Error(AiErrorKind.InvalidResponse) with { OutputTokens = 1024 },
+        };
 
         await PassDaysAsync(host, 60);
 
@@ -90,7 +100,7 @@ public sealed class PostExtractionQueueTests
         // A backfill queues the failed text again, and so does a save that changes other fields.
         (await PostExtractionTests.Extraction(host).BackfillAsync(new PostExtractionBackfillRequest())).ValueOrThrow().Should().Be(1);
         await PassDaysAsync(host, 1);
-        await SaveAsync(host, "fw", Text, 5m);
+        await SaveAsync(host, "fw", Text, new PostPrice { Amount = 5m, Currency = "USD", RoleType = PriceRoleType.Listed });
         (await RowAsync(host, post)).Should().Be("0:-:free:due");
         await PassDaysAsync(host, 1);
 
@@ -131,6 +141,83 @@ public sealed class PostExtractionQueueTests
 
         Asked(host).Should().Be(6, "the new text has its own three");
         (await RowAsync(host, post)).Should().Be("none");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Process_ShouldNotPayAgainForAText_WhenThePostGoesBackAndForthBetweenTwo(bool isAskedByAnOperator)
+    {
+        await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));
+        host.Caller.Respond = request => ScriptedAiModelCaller.Answer(request.System == "Extract." ? Refused() : TagsHost.Answer());
+        // An operator's direct tagging under a manual source marks the extraction as asked for, with no re-run behind it.
+        await SetModeAsync(host, isAskedByAnOperator ? ModelProcessingModeType.Manual : ModelProcessingModeType.Auto);
+        var post = (await SaveAsync(host, "fw", Text)).Post.Id;
+        (await host.Tags.RunAsync(post)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Done);
+        (await host.ScalarAsync<bool>("SELECT is_explicit FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(isAskedByAnOperator);
+        await SetModeAsync(host, ModelProcessingModeType.Auto);
+        await PassDaysAsync(host, 1);
+
+        // Each text is asked about once per turn, so no turn alone reaches the cap.
+        for (int turn = 0; turn < 5; turn++)
+            foreach (var text in new[] { $"{Text} Yangi.", Text })
+            {
+                await SaveAsync(host, "fw", text);
+                await host.Tags.ProcessDueAsync();
+                await PassDaysAsync(host, 1);
+            }
+
+        Asked(host).Should().Be(6, "each of the two texts has its own three");
+        (await RowAsync(host, post)).Should().Be("none");
+    }
+
+    [Fact]
+    public async Task Process_ShouldAskNothing_WhenWorkersDiedBeforeTheyStoredTheLastInvalidAnswer()
+    {
+        await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));
+        var post = await TaggedAsync(host, "fw");
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(Refused());
+        // A dry run logs its answer and stores nothing, as a worker that dies after the call does.
+        for (int death = 0; death < 3; death++)
+            (await PostExtractionTests.Extraction(host).RunAsync(post, dryRun: true)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Failed);
+
+        (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
+
+        Asked(host).Should().Be(3, "the log holds the answers that no worker stored");
+        (await RowAsync(host, post)).Should().Be("none");
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task Process_ShouldPayEachRouteOncePerWait_AndHoldItsRowThroughTheLongestOne(int routes)
+    {
+        // The lease outlasts one route's call and no more.
+        await using var host = await PostExtractionTests.StartAsync(true, services => services.Configure<PostExtractionOptions>(options =>
+        {
+            options.Models = [.. Enumerable.Range(1, routes).Select(route => $"anthropic/m{route}")];
+            options.LeaseDuration = PostTagsQueueTests.LongestRoute + TimeSpan.FromSeconds(1);
+            options.MaxInvalidAnswers = 10;
+        }), PostExtractionTests.Want("event", "style-fashion"));
+        var post = await TaggedAsync(host, "fw");
+        await PostTagsQueueTests.PriceAsync(host, routes);
+        int taken = 0;
+        // The last route's answer passes the schema and is logged; every route before it misses the schema.
+        host.Caller.Respond = request =>
+        {
+            host.Clock.Advance(PostTagsQueueTests.LongestRoute);
+            taken += ClaimAsync(host, "second").GetAwaiter().GetResult().Count;
+            return ScriptedAiModelCaller.Answer(request.Model.Model == $"m{routes}" ? Refused() : "{}", inputTokens: 1000, outputTokens: 0);
+        };
+
+        await PostExtractionTests.Extraction(host).ProcessDueAsync();
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        await PostExtractionTests.Extraction(host).ProcessDueAsync();
+
+        taken.Should().Be(0, "the lease is renewed before each route");
+        Asked(host).Should().Be(2 * routes, "a logged answer is asked for anew on its own route only");
+        (await PostExtractionTests.Extraction(host).RunAsync(post, dryRun: true)).ValueOrThrow().CostMicroUsd
+            .Should().Be(routes * 1000, "a wait's cost is that of every route it asked");
     }
 
     [Fact]
@@ -210,20 +297,21 @@ public sealed class PostExtractionQueueTests
         }
     }
 
+    private static async Task SetModeAsync(TagsHost host, ModelProcessingModeType mode) =>
+        PostHost.Value(await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, mode: mode));
+
     /// <summary>Counts the extraction calls; the tagging calls use the other system prompt.</summary>
     private static int Asked(TagsHost host) => host.Caller.Requests.Count(request => request.System == "Extract.");
 
     private static Task<string> AnswerAsync(TagsHost host, Guid postId) =>
         host.ScalarAsync<string>("SELECT status || ':' || error FROM scfd.post_extractions WHERE post_id=@post", ("post", postId));
 
-    private static Task<CaptureSaveResult> SaveAsync(TagsHost host, string key, string text, decimal? price = null)
+    private static Task<CaptureSaveResult> SaveAsync(TagsHost host, string key, string text, params PostPrice[] prices)
     {
         string title = $"Tashkent Fashion Week {key}", keyed = $"{text} {key}";
 
-        return host.SaveAsync(key, title, keyed, envelope: PostStoreTests.Envelope(title, keyed) with
-        {
-            Prices = price is { } amount ? [new() { Amount = amount, Currency = "USD", RoleType = PriceRoleType.Listed }] : [],
-        }, page: $"{title} {keyed} {price}");
+        return host.SaveAsync(key, host.ContentSourceId, "mstar.uz", PostStoreTests.Envelope(title, keyed) with { Prices = prices },
+            $"{title} {keyed} {string.Join(' ', prices.Select(price => price.Amount))}");
     }
 
     private static async Task<Guid> TaggedAsync(TagsHost host, string key)

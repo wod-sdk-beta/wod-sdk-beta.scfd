@@ -123,7 +123,7 @@ internal sealed class PostTagsBroker(
             try
             {
                 // The rows before this one may have used up the batch's lease, and another worker may hold the row by now.
-                if (!await PostgresPostWorkRepository.RenewAsync(dataSource, claim, time.GetUtcNow() + settings.LeaseDuration, cancellationToken))
+                if (!await RenewAsync(claim, cancellationToken))
                     continue;
 
                 var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, claim.PostId, cancellationToken);
@@ -141,9 +141,8 @@ internal sealed class PostTagsBroker(
                     await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
                     continue;
                 }
-                // A save or a backfill queues a failed text again; one with its last invalid answer keeps that answer.
-                if (await PostgresPostTagsRepository.HasAnswerAsync(dataSource, claim.PostId, PostTagsContent.Hash(subject.Post.Base), cancellationToken)
-                    && await IsGivenUpAsync(subject, claim, cancellationToken))
+                // A save, a backfill or a crash before the answer was stored queues a text that had its last invalid answer.
+                if (await IsGivenUpAsync(subject, claim, cancellationToken))
                 {
                     await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
                     continue;
@@ -170,24 +169,30 @@ internal sealed class PostTagsBroker(
         claim is { RunId: null, IsExplicit: false }
         && await PostgresPostTagsRepository.HasDoneAnswerAsync(dataSource, claim.PostId, PostTagsContent.Hash(subject.Post.Base), ct);
 
-    /// <summary>Whether the row's text has had every invalid answer it may cost under the current prompt.</summary>
+    /// <summary>Whether the row's text has had every invalid answer it may cost under the current prompt and models.</summary>
     private Task<bool> IsGivenUpAsync(PostTagsSubject subject, PostWorkClaim claim, CancellationToken ct) =>
         InvalidAnswerLimit.IsReachedAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models, options.Value.PromptVersion,
-            options.Value.MaxInvalidAnswers, output => PostTagsDefinition.Parse(output) is not null, ct);
+            options.Value.MaxInvalidAnswers, IsReadable, ct);
+
+    /// <summary>Extends a claim's lease by a whole one; false when the row is no longer this worker's.</summary>
+    private Task<bool> RenewAsync(PostWorkClaim claim, CancellationToken ct) =>
+        PostgresPostWorkRepository.RenewAsync(dataSource, claim, time.GetUtcNow() + options.Value.LeaseDuration, ct);
+
+    private static bool IsReadable(string output) => PostTagsDefinition.Parse(output) is not null;
 
     /// <summary>Asks the model and stores its answer; an operator's direct call has no claim.</summary>
     private async Task<PostTagsRunModel> TagAsync(PostTagsSubject subject, PostWorkClaim? claim, bool dryRun, CancellationToken ct)
     {
         var post = subject.Post;
         var hash = PostTagsContent.Hash(post.Base);
-        var call = await CallAsync(subject, ct);
+        var call = await CallAsync(subject, claim, ct);
         var model = new PostTagsRunModel
         {
             PostId = post.Id, Revision = post.Revision, Status = call.Status, Reason = call.Reason,
             InferenceId = call.Run is { Attempts.Count: > 0 } inferred && inferred.Final.Id != Guid.Empty ? inferred.Final.Id : null,
             Model = call.Run is { Attempts.Count: > 0 } run ? $"{run.Final.Provider}/{run.Final.Model}" : null,
             PromptVersion = call.Run is { Attempts.Count: > 0 } versioned ? versioned.Final.PromptVersion : null,
-            IsFromCache = call.Run?.FromCache ?? false, CostMicroUsd = call.Run is { FromCache: false } paid ? paid.CostMicroUsd : 0,
+            IsFromCache = call.Run?.FromCache ?? false, CostMicroUsd = call.CostMicroUsd,
             Answer = call.Tags is null ? null : PostgresPostTagsRepository.Element(call.Tags),
         };
 
@@ -204,7 +209,7 @@ internal sealed class PostTagsBroker(
         return model with { IsStored = write.IsStored, NewRevision = write.NewRevision };
     }
 
-    private async Task<CallResult> CallAsync(PostTagsSubject subject, CancellationToken ct)
+    private async Task<CallResult> CallAsync(PostTagsSubject subject, PostWorkClaim? claim, CancellationToken ct)
     {
         if (services.GetService<IAiRunner>() is not { } runner || services.GetService<IPromptsBroker>() is not { } prompts)
             return CallResult.Unavailable(AiFailureReasonType.AiUnavailable);
@@ -231,32 +236,31 @@ internal sealed class PostTagsBroker(
             UseCase = PostTagsConstants.UseCase,
             Subject = $"{PostTagsConstants.SubjectPrefix}{post.Id:D}@{post.Revision}",
             Version = settings.PromptVersion,
-            Models = spend.Routes(settings.Models),
             Variables = PostTagsContent.Variables(post.Base, SourceCategory(subject), taxonomy.Value.Rendered, settings.MaxTextChars,
                 post.FirstSeenAtUtc),
             // The answer's parse maps an out-of-list value to its fallback and flags it (AnswerNormalizer).
             CheckEnums = false,
         };
-        var call = Read(await runner.RunAsync(request, ct), taxonomy.Value.Keys);
+        var asked = await ModelRoutes.AskAsync(runner, request, spend.Routes(settings.Models), IsReadable,
+            async () => claim is null || await RenewAsync(claim, ct), ct);
 
-        // The runner answers a repeated input from its log, so an answer the parse refused is asked for anew.
-        return call is { Tags: null, Run.FromCache: true } ? Read(await runner.RunAsync(request with { Fresh = true }, ct), taxonomy.Value.Keys) : call;
+        return Read(asked, taxonomy.Value.Keys);
     }
 
-    private static CallResult Read(Result<AiRunModel> response, IReadOnlySet<string> nodes)
+    private static CallResult Read(ModelRoutesResult asked, IReadOnlySet<string> nodes)
     {
-        if (response is not Result<AiRunModel>.Success { Value: var run })
+        if (asked.Run is not { } run)
             return CallResult.Unavailable(AiFailureReasonType.PromptUnavailable);
         if (run.Outcome != AiOutcome.Succeeded)
         {
             var reason = AiFailureReasons.Of(run);
             return new(reason is AiFailureReasonType.NotConfigured or AiFailureReasonType.Unauthorized ? ExtractionStatus.Unavailable : ExtractionStatus.Failed,
-                AiFailureReasons.Text(reason), run, null);
+                AiFailureReasons.Text(reason), run, null, asked.CostMicroUsd);
         }
 
         return PostTagsDefinition.Parse(run.Output) is { } answer
-            ? new(ExtractionStatus.Done, null, run, PostTagsValidation.Validate(answer, nodes))
-            : new(ExtractionStatus.Failed, AiFailureReasons.Text(AiFailureReasonType.AnswerInvalid), run, null);
+            ? new(ExtractionStatus.Done, null, run, PostTagsValidation.Validate(answer, nodes), asked.CostMicroUsd)
+            : new(ExtractionStatus.Failed, AiFailureReasons.Text(AiFailureReasonType.AnswerInvalid), run, null, asked.CostMicroUsd);
     }
 
     /// <summary>Whether the registered use case keeps versions and outputs and uses the code's schema.</summary>
@@ -278,8 +282,8 @@ internal sealed class PostTagsBroker(
     private static string? SourceCategory(PostTagsSubject subject) =>
         subject.Post.Base.SourceTags.Count > 0 ? string.Join(" › ", subject.Post.Base.SourceTags.Take(5)) : subject.Section;
 
-    private sealed record CallResult(ExtractionStatus Status, string? Reason, AiRunModel? Run, ValidatedPostTags? Tags)
+    private sealed record CallResult(ExtractionStatus Status, string? Reason, AiRunModel? Run, ValidatedPostTags? Tags, long CostMicroUsd)
     {
-        internal static CallResult Unavailable(AiFailureReasonType reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null);
+        internal static CallResult Unavailable(AiFailureReasonType reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null, 0);
     }
 }

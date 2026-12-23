@@ -257,25 +257,25 @@ internal static class PostgresPostTagsRepository
         return await HasDoneAnswerAsync(connection, null, postId, contentHash, ct);
     }
 
-    /// <summary>Reads whether the post's content has an answer of any status, a failed one included.</summary>
-    internal static async Task<bool> HasAnswerAsync(NpgsqlDataSource dataSource, Guid postId, byte[] contentHash, CancellationToken ct)
+    /// <summary>Lists the post's revisions, newest first, that hold the same title and text as the given one.</summary>
+    /// <remarks><paramref name="isPriced"/> also asks for its prices, since a new price asks for a listing again.</remarks>
+    internal static async Task<IReadOnlyList<int>> ListSameContentRevisionsAsync(NpgsqlDataSource dataSource, Guid postId, int revision, bool isPriced,
+        CancellationToken ct)
     {
+        var revisions = new List<int>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var command = connection.Command(null, """
+            SELECT CAST(@revision AS integer) UNION
+            SELECT r.revision FROM scfd.post_revisions r
+            JOIN scfd.post_revisions asked ON asked.post_id=r.post_id AND asked.revision=@revision
+            WHERE r.post_id=@post AND r.content_hash=asked.content_hash AND (NOT @priced OR r.prices_hash=asked.prices_hash)
+            ORDER BY 1 DESC
+            """, ("post", postId), ("revision", revision), ("priced", isPriced));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            revisions.Add(reader.GetInt32(0));
 
-        return await connection.ScalarAsync(null, "SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash", ct,
-            ("post", postId), ("hash", contentHash)) is not null;
-    }
-
-    /// <summary>Reads the revision, at or below the given one, that brought the post's current title and text.</summary>
-    /// <remarks><paramref name="isPriced"/> also stops at a price change, which asks for a listing again.</remarks>
-    internal static async Task<int> ReadContentRevisionAsync(NpgsqlDataSource dataSource, Guid postId, int revision, bool isPriced, CancellationToken ct)
-    {
-        await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-        return (int)(await connection.ScalarAsync(null, """
-            SELECT COALESCE(max(revision),1) FROM scfd.post_revisions
-            WHERE post_id=@post AND revision<=@revision AND (updated_fields && ARRAY['title','text'] OR @priced AND 'prices'=ANY(updated_fields))
-            """, ct, ("post", postId), ("revision", revision), ("priced", isPriced)))!;
+        return revisions;
     }
 
     /// <summary>Writes the model-less tags a post's source sections imply; a done answer is never replaced.</summary>

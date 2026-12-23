@@ -65,6 +65,8 @@ container-scoped reads, merge and unmerge; `AddScfdPosts()` registers the Postgr
   or raises its revision; `updated_fields` names the top-level `base` fields whose jsonb differs from the previous `base`,
   never `extraction`, `fieldSources` or `flags`, and is empty when only state or provenance moved. A merge records the
   loser's raised revision the same way; posts from before `006-source-groups` have no rows
+- a revision row holds the hash of its title and text (`content_hash`, the key of a stored answer) and of its prices
+  (`prices_hash`), so the cap on invalid answers finds every revision of a text that comes back
 - `updated_fields` comes from PostgreSQL's own jsonb comparison of the previous and the new `base`, so key order and
   spacing never count as a change; a revision already recorded stays as it is
 - `ResolveAsync`: the stored `post-tags` answer overlays the resolved envelope on every resolve and, from a done

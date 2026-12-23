@@ -24,9 +24,9 @@ public sealed class ContentSourceCategoryUpsertRangeTests
             var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
             return
             [
-                new Category(source, RepositoryCategoryType.Concerts),
-                new Category(source, RepositoryCategoryType.Theatre),
-                new Category(source, RepositoryCategoryType.Exhibitions),
+                new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts),
+                new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Theatre),
+                new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Exhibitions),
             ];
         },
         WithNewId = static row => row with { Id = Guid.CreateVersion7() },
@@ -111,7 +111,7 @@ public sealed class ContentSourceCategoryUpsertRangeTests
         var (source, concerts, _) = await StoreTwoAsync(host);
 
         ContentSourceCategoryEntity taker =
-            new Category(source, RepositoryCategoryType.Exhibitions) { Route = "/concerts/" };
+            new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Exhibitions) { Route = "/concerts/" };
         ContentSourceCategoryEntity release = concerts with { Route = "/live/" };
         var result = await Shared.UpsertAsync(host, isTakerFirst ? [taker, release] : [release, taker]);
 
@@ -131,7 +131,7 @@ public sealed class ContentSourceCategoryUpsertRangeTests
 
         var result = await Shared.UpsertAsync(
             host,
-            [new Category(source, RepositoryCategoryType.Exhibitions), concerts with { Route = theatre.Route }]);
+            [new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Exhibitions), concerts with { Route = theatre.Route }]);
 
         result.Causes().Positions().Should().Equal((RangeWriteFailureType.Write, null));
         result.Causes().Single().Error.Type.Should().Be(AppErrorType.Conflict);
@@ -180,7 +180,7 @@ public sealed class ContentSourceCategoryUpsertRangeTests
         await using var host = await RepositoryHost.StartAsync();
         var (source, concerts, theatre) = await StoreTwoAsync(host);
         ContentSourceCategoryEntity unmapped =
-            new Category(source, RepositoryCategoryType.Exhibitions) { ContentSourceKey = new("another_source") };
+            new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Exhibitions) { ContentSourceKey = new("another_source") };
 
         var result = await Shared.UpsertPerItemAsync(host, [concerts, unmapped, theatre]);
 
@@ -214,7 +214,7 @@ public sealed class ContentSourceCategoryUpsertRangeTests
         var replayed = (await scope.ServiceProvider.GetRequiredService<IContentSourceRepository>()
             .UpsertRangeAsync([stored with { Id = Guid.CreateVersion7() }])).Outcomes().Single();
         ContentSourceCategoryEntity category =
-            new Category(stored with { Id = replayed.StoredId }, RepositoryCategoryType.Concerts);
+            new Category(Guid.CreateVersion7(), stored with { Id = replayed.StoredId }, RepositoryCategoryType.Concerts);
 
         replayed.Should().Be((UpsertActionType.Unchanged, stored.Id));
         (await Shared.UpsertAsync(host, [category])).Outcomes()
@@ -233,8 +233,8 @@ public sealed class ContentSourceCategoryUpsertRangeTests
             () => Shared.UpsertAsync(
                 host,
                 [
-                    new Category(source, RepositoryCategoryType.Concerts),
-                    new Category(source, RepositoryCategoryType.Theatre),
+                    new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts),
+                    new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Theatre),
                 ]));
 
         result.Causes().Positions().Should().Equal((RangeWriteFailureType.Write, null));
@@ -247,8 +247,8 @@ public sealed class ContentSourceCategoryUpsertRangeTests
         ContentSourceCategoryEntity Theatre)> StoreTwoAsync(RepositoryHost host)
     {
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
-        ContentSourceCategoryEntity concerts = new Category(source, RepositoryCategoryType.Concerts);
-        ContentSourceCategoryEntity theatre = new Category(source, RepositoryCategoryType.Theatre);
+        ContentSourceCategoryEntity concerts = new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts);
+        ContentSourceCategoryEntity theatre = new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Theatre);
         (await Shared.UpsertAsync(host, [concerts, theatre])).Outcomes().Should().HaveCount(2);
         return (source, concerts, theatre);
     }

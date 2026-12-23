@@ -1,6 +1,7 @@
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -20,6 +21,7 @@ internal static class PostRevisionLog
     }
 
     /// <summary>Records the post's revision when it was created or rose above <paramref name="previous"/>.</summary>
+    /// <remarks>The hashes tell which revisions hold one text and one price, as <c>101</c> filled them.</remarks>
     /// <param name="connection">The open connection.</param>
     /// <param name="transaction">The write's transaction.</param>
     /// <param name="postId">The post.</param>
@@ -28,15 +30,16 @@ internal static class PostRevisionLog
     /// <param name="ct">The token that cancels the call.</param>
     internal static Task<int> RecordAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
         (string Base, int Revision)? previous, DateTimeOffset now, CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.post_revisions(post_id,revision,at,updated_fields)
+        connection.ExecuteAsync(transaction, $"""
+            INSERT INTO scfd.post_revisions(post_id,revision,at,updated_fields,content_hash,prices_hash)
             SELECT p.id,p.revision,@now,
                 CASE WHEN @created THEN ARRAY[CAST(@createdName AS text)] ELSE ARRAY(
                     SELECT COALESCE(n.key,o.key) FROM jsonb_each(p.base) n
                     FULL JOIN jsonb_each(CAST(@old AS jsonb)) o ON o.key=n.key
                     WHERE NOT (COALESCE(n.key,o.key) = ANY(@ignored))
                       AND COALESCE(n.value,'null'::jsonb) IS DISTINCT FROM COALESCE(o.value,'null'::jsonb)
-                    ORDER BY 1) END
+                    ORDER BY 1) END,
+                {PostTagsContent.SqlHash("p.base")},sha256(convert_to(COALESCE(NULLIF(p.base->'prices','null'::jsonb)::text,''),'UTF8'))
             FROM scfd.posts p
             WHERE p.id=@post AND (@created OR p.revision>@revision)
             ON CONFLICT (post_id,revision) DO NOTHING

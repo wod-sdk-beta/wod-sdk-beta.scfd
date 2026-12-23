@@ -21,7 +21,7 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
 | `Scfd__Processing__Extraction__PromptVersions__extract-event` · `__extract-listing` | none | pins a version; none takes the `production` label, else the newest |
 | `Scfd__Processing__Extraction__MaxTextChars` | `6000` | characters of text the prompt receives, and the window quotes must fall in |
 | `Scfd__Processing__Extraction__BatchSize` · `PollInterval` · `RetryDelay` · `LeaseDuration` | `10` · `5s` · `15m` · `10m` | worker pace; a failure retries after `RetryDelay` × attempts, at most a day |
-| `Scfd__Processing__Extraction__MaxInvalidAnswers` | `3` | invalid or refused answers one text may cost per prompt version; then nothing asks again until the text, a listing's price or the prompt changes or an operator re-runs it |
+| `Scfd__Processing__Extraction__MaxInvalidAnswers` | `3` | invalid, empty or refused answers one text may cost per prompt version and model; then nothing asks again until the text, a listing's price, the prompt or the model changes or an operator re-runs it |
 
 - Ocharo's pair: `event` + `style-fashion`. Haven's: `listing` + `real-estate`.
 - A post qualifies when its done tags have the pair's subject type and any taxonomy node at or under the key, and the

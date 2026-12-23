@@ -29,21 +29,22 @@ public sealed class ContentSourceCategoryEntityTests
     };
 
     [Fact]
-    public void Constructor_ShouldTakeTheRouteFromTheMember_AndGiveTheRowAnId()
+    public void Constructor_ShouldTakeTheRouteFromTheMember_AndTheIdItIsGiven()
     {
-        var concerts = new ContentSourceCategoryEntity<StageExternalType>(Stage, StageExternalType.Concerts);
-        var theatre = new ContentSourceCategoryEntity<StageExternalType>(Stage, StageExternalType.Theatre);
+        var id = Guid.CreateVersion7();
+        var concerts = new ContentSourceCategoryEntity<StageExternalType>(id, Stage, StageExternalType.Concerts);
+        var theatre = new ContentSourceCategoryEntity<StageExternalType>(Guid.CreateVersion7(), Stage, StageExternalType.Theatre);
 
         concerts.Should().Match<ContentSourceCategoryEntity<StageExternalType>>(row =>
             row.ContentSourceKey == StageKey && row.External == StageExternalType.Concerts && row.Route == "/concerts/");
         theatre.Route.Should().Be(EnumRoutes<StageExternalType>.Routes[StageExternalType.Theatre]);
-        concerts.Id.Should().NotBeEmpty().And.NotBe(theatre.Id);
+        concerts.Id.Should().Be(id);
     }
 
     [Fact]
     public void Constructor_ShouldTakeTheSourceIdAndKey_AndLeaveTheNavigationUnset()
     {
-        var row = new ContentSourceCategoryEntity<StageExternalType>(Stage, StageExternalType.Concerts);
+        var row = new ContentSourceCategoryEntity<StageExternalType>(Guid.CreateVersion7(), Stage, StageExternalType.Concerts);
 
         row.ContentSourceId.Should().Be(Stage.Id).And.NotBeEmpty();
         row.ContentSourceKey.Should().Be(Stage.Key);
@@ -53,7 +54,7 @@ public sealed class ContentSourceCategoryEntityTests
     [Fact]
     public void Constructor_ShouldRefuseAMemberWithNoRoute()
     {
-        var unrouted = () => new ContentSourceCategoryEntity<StageExternalType>(Stage, StageExternalType.Unrouted);
+        var unrouted = () => new ContentSourceCategoryEntity<StageExternalType>(Guid.CreateVersion7(), Stage, StageExternalType.Unrouted);
 
         unrouted.Should().Throw<ArgumentException>().Which.Message.Should().Contain(nameof(StageExternalType.Unrouted));
     }

@@ -32,8 +32,8 @@ public sealed class ContentSourceCategoryRepositoryTests
     {
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
-        var valid = new Category(source, RepositoryCategoryType.Concerts);
-        var invalid = new Category(source, RepositoryCategoryType.Theatre) { Route = "theatre" };
+        var valid = new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts);
+        var invalid = new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Theatre) { Route = "theatre" };
         await using var scope = host.Services.CreateAsyncScope();
         await check(scope.ServiceProvider.GetRequiredService<IContentSourceCategoryRepository>(), valid, invalid);
     }
@@ -43,8 +43,8 @@ public sealed class ContentSourceCategoryRepositoryTests
     {
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
-        ContentSourceCategoryEntity first = new Category(source, RepositoryCategoryType.Concerts);
-        ContentSourceCategoryEntity second = new Category(source, RepositoryCategoryType.Theatre);
+        ContentSourceCategoryEntity first = new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts);
+        ContentSourceCategoryEntity second = new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Theatre);
         (await Upsert(host, [first])).Outcomes().Should().Equal((UpsertActionType.Inserted, first.Id));
 
         var reuse = () => Upsert(host, [second with { Id = first.Id }]);
@@ -77,8 +77,8 @@ public sealed class ContentSourceCategoryRepositoryTests
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
         await using var scope = host.Services.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IContentSourceCategoryRepository>();
-        var first = new Category(source, RepositoryCategoryType.Concerts) { Id = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff") };
-        var second = new Category(source, RepositoryCategoryType.Theatre);
+        var first = new Category(Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff"), source, RepositoryCategoryType.Concerts);
+        var second = new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Theatre);
         (await repository.UpsertRangeAsync([first])).Outcomes().Should().ContainSingle();
         ((FakeTimeProvider)scope.ServiceProvider.GetRequiredService<TimeProvider>()).Advance(TimeSpan.FromHours(1));
         (await repository.UpsertRangeAsync([second])).Outcomes().Should().ContainSingle();
@@ -99,8 +99,8 @@ public sealed class ContentSourceCategoryRepositoryTests
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
         await using var scope = host.Services.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IContentSourceCategoryRepository>();
-        var first = new Category(source, RepositoryCategoryType.Concerts) { Route = "/theatre/" };
-        var second = new Category(source, RepositoryCategoryType.Theatre);
+        var first = new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts) { Route = "/theatre/" };
+        var second = new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Theatre);
         (await repository.UpsertRangeAsync([first])).Outcomes().Should().ContainSingle();
 
         var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
@@ -120,8 +120,8 @@ public sealed class ContentSourceCategoryRepositoryTests
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
         ContentSourceCategoryEntity[] categories =
-            [new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Concerts),
-             new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Theatre)];
+            [new ContentSourceCategoryEntity<RepositoryCategoryType>(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts),
+             new ContentSourceCategoryEntity<RepositoryCategoryType>(Guid.CreateVersion7(), source, RepositoryCategoryType.Theatre)];
 
         var written = await Upsert(host, categories);
         var read = await host.RunAsync<IContentSourceCategoryRepository, IReadOnlyList<ContentSourceCategoryEntity>>(repository => repository.GetAllAsync());
@@ -137,8 +137,8 @@ public sealed class ContentSourceCategoryRepositoryTests
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
         (await Upsert(host,
-            [new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Concerts),
-             new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Theatre)])).Outcomes().Should().HaveCount(2);
+            [new ContentSourceCategoryEntity<RepositoryCategoryType>(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts),
+             new ContentSourceCategoryEntity<RepositoryCategoryType>(Guid.CreateVersion7(), source, RepositoryCategoryType.Theatre)])).Outcomes().Should().HaveCount(2);
 
         var result = await host.RunAsync<IContentSourceCategoryRepository, RangeResult>(async repository =>
         {
@@ -157,8 +157,8 @@ public sealed class ContentSourceCategoryRepositoryTests
         await using var host = await RepositoryHost.StartAsync();
         var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
         (await Upsert(host,
-            [new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Concerts),
-             new ContentSourceCategoryEntity<RepositoryCategoryType>(source, RepositoryCategoryType.Theatre)])).Outcomes().Should().HaveCount(2);
+            [new ContentSourceCategoryEntity<RepositoryCategoryType>(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts),
+             new ContentSourceCategoryEntity<RepositoryCategoryType>(Guid.CreateVersion7(), source, RepositoryCategoryType.Theatre)])).Outcomes().Should().HaveCount(2);
 
         var result = await host.RunAsync<IContentSourceCategoryRepository, RangeResult>(async repository =>
         {

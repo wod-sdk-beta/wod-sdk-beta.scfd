@@ -25,9 +25,10 @@ public sealed class PostExtractionOptions
     /// <summary>Gets or sets the base retry delay of a failed or unavailable answer; it grows per attempt.</summary>
     public TimeSpan RetryDelay { get; set; } = TimeSpan.FromMinutes(15);
 
-    /// <summary>Gets or sets how long a claim holds a post, renewed before each call; it must outlast one call.</summary>
+    /// <summary>Gets or sets how long a claim holds a post; renewed per route, it must outlast one route's call.</summary>
     public TimeSpan LeaseDuration { get; set; } = TimeSpan.FromMinutes(10);
 
-    /// <summary>Gets or sets how many invalid answers one text may cost per prompt version; then nothing asks again.</summary>
+    /// <summary>Gets or sets how many invalid answers one text may cost per prompt version from the models in use.</summary>
+    /// <remarks>Another model has its own attempts; an answer that came back empty counts, an outage does not.</remarks>
     public int MaxInvalidAnswers { get; set; } = 3;
 }

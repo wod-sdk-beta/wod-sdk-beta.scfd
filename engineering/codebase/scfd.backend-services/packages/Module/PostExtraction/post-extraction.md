@@ -80,15 +80,16 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
   answer of the wrong shape: a wrong JSON type or a missing field) and `unavailable` (no runner, use case or prompt; a
   provider without key) store the status, no answer, and retry after `RetryDelay` × attempts, capped at a day. A failure
   never replaces a done answer. An answer of the wrong shape that the AI runner returns from its log is asked for anew in the same
-  attempt, one paid call per wait. After `MaxInvalidAnswers` (3) invalid or refused answers to one text under one prompt version the row
-  settles and nothing asks again until the text, the price of a listing or the prompt version changes or an operator re-runs it
+  attempt, one paid answer per route and wait. After `MaxInvalidAnswers` (3) invalid, empty or refused answers to one text under one
+  prompt version and model the row settles and nothing asks again until the text, the price of a listing, the prompt version or
+  the model changes to one that has not had its answers, or an operator re-runs it
   (`../Tagging/tagging.md`, the cap on invalid answers).
 - Listing delivery: a done `extract-listing` answer about the current content also goes to the subscriptions that hold the
   post as `post.extracted` with `extras.listingAi` (`ListingAiExtras`: schema, prompt version, model, cost, revision, answer,
   flags), through the Posts lane's write; a failed or unavailable answer delivers nothing. `model` is `{provider}/{model}`; the event is named `:ai{promptVersion}:{model}`
   within its post revision, so a re-run by another prompt version or model is its own event and a replay of the same one is not.
-  The record carries the run's
-  `CostMicroUsd` for that (zero for a cached answer); the table does not store it.
+  The record carries the wait's
+  `CostMicroUsd` for that, the sum of every route it paid (zero for a cached answer alone); the table does not store it.
 - Section-implied route: a post whose tags a section implied (`Tagging/tagging.md`) has its rule tags in the write, so the
   Posts lane queues this lane's use case in the same transaction, in `auto` mode, without a `post-tags` answer.
 - Subjects: a done answer queues the post's `subject-resolve` row in the same transaction while `Scfd:Subjects:Enabled`

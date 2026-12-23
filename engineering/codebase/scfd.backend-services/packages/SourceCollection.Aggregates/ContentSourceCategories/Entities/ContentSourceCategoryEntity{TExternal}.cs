@@ -18,13 +18,14 @@ internal sealed record ContentSourceCategoryEntity<TExternal> : ContentSourceCat
     }
 
     /// <summary>Creates the row of a source's member, holding the route its enum declares.</summary>
+    /// <param name="id">The row's identifier.</param>
     /// <param name="source">The member's source; the row takes its identifier and key, and leaves the navigation unset.</param>
     /// <param name="external">The source's external member.</param>
     /// <exception cref="ArgumentException">The member declares no route.</exception>
     [SetsRequiredMembers]
-    public ContentSourceCategoryEntity(ContentSourceEntity source, TExternal external)
+    public ContentSourceCategoryEntity(Guid id, ContentSourceEntity source, TExternal external)
     {
-        Id = Guid.CreateVersion7();
+        Id = id;
         ContentSourceId = source.Id;
         ContentSourceKey = source.Key;
         External = external;

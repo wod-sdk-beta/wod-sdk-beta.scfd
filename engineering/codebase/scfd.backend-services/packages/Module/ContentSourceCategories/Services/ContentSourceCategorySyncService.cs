@@ -59,6 +59,6 @@ internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRep
     [
         .. Enum.GetValues<TExternal>().Distinct()
             .Where(member => EnumRoutes<TExternal>.RouteOf(member) is not null)
-            .Select(member => new ContentSourceCategoryEntity<TExternal>(source, member) { Id = Guid.CreateVersion7(now) }),
+            .Select(member => new ContentSourceCategoryEntity<TExternal>(Guid.CreateVersion7(now), source, member)),
     ];
 }
