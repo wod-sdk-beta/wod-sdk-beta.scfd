@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
@@ -18,7 +19,7 @@ using WoD.Sdk.Beta.Be.Scfd.Posts;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Serves pull subscriptions over a durable cursor: pipeline channels and tag selectors.</summary>
-internal sealed class ModuleDeliveryBroker(
+internal sealed partial class ModuleDeliveryBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     TimeProvider time,
     IEnumerable<IDeliveryPostFilter> filters,
@@ -339,7 +340,8 @@ internal sealed class ModuleDeliveryBroker(
             }
             catch (Exception exception)
             {
-                logger.LogWarning(exception, "Selector change hook {Hook} failed for subscription {SubscriptionId}", hook.GetType().Name, subscriptionId);
+                string hookType = hook.GetType().Name;
+                LogSelectorHookFailed(hookType, subscriptionId, ExceptionNames.NameOf(exception));
             }
         }
     }
@@ -426,4 +428,8 @@ internal sealed class ModuleDeliveryBroker(
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
     private static Result<T> Conflict<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Conflict(message));
     private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
+
+    [LoggerMessage(EventId = 1702, Level = LogLevel.Warning,
+        Message = "Selector change hook {HookType} failed for subscription {SubscriptionId} ({ExceptionType})")]
+    private partial void LogSelectorHookFailed(string hookType, Guid subscriptionId, string exceptionType);
 }

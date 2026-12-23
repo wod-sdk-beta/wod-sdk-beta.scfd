@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
@@ -18,7 +19,7 @@ internal sealed record SearchMatch(Guid PostId, Guid LinkId, int Revision, Guid 
 internal sealed record SearchEvidence(int Position, PostSearchHit? Hit);
 
 internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    ListingFieldMaps listingMaps)
+    ListingFieldMaps listingMaps, ILogger<PostgresPostSearchRepository> logger)
 {
     private const string EvidenceFields = "'title','text','tags','location','dates','type','postedAt'";
 
@@ -220,6 +221,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
 
             if (post is null)
             {
+                LogEnvelopeReadFailed(reader.GetGuid(0));
                 hits.Add(new(position, null));
                 continue;
             }
@@ -275,4 +277,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         command.Parameters.AddWithValue("limit", NpgsqlDbType.Integer, (object?)limit ?? DBNull.Value);
         return command;
     }
+
+    [LoggerMessage(EventId = 1501, Level = LogLevel.Warning, Message = "Stored envelope of post {PostId} could not be read; its hit is left out")]
+    private partial void LogEnvelopeReadFailed(Guid postId);
 }

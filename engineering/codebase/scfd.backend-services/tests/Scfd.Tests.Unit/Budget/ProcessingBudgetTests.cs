@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using WoD.Sdk.Beta.Be.Ai.Inferences;
 using WoD.Sdk.Beta.Be.Ai.Prices;
 using WoD.Sdk.Beta.Be.Ai.Runs;
@@ -226,6 +227,24 @@ public sealed class ProcessingBudgetTests
         reading.HasReadFailed.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Read_ShouldWriteOneLine_WhenAReadFails(bool throws)
+    {
+        var log = new FakeLog();
+        log.Break(throws);
+        var logger = new FakeLogger<ProcessingBudget>();
+        using var host = BuildLogging(log, options => options.LimitUsd = 10m, runner: true, prices: null, warnings: null, logger);
+
+        await host.Budget.ReadAsync();
+
+        var record = logger.Collector.GetSnapshot().Should().ContainSingle().Which;
+        record.Id.Id.Should().Be(1203);
+        record.Level.Should().Be(LogLevel.Warning);
+        record.Exception.Should().BeNull("an exception's message can hold input");
+    }
+
     [Fact]
     public async Task Read_ShouldNotSwallowACancelledCall()
     {
@@ -316,10 +335,17 @@ public sealed class ProcessingBudgetTests
 
     /// <summary>Builds the guard; a log gets a runner (AI on) unless <paramref name="runner"/> is false.</summary>
     private static Host Build(FakeLog? log = null, Action<ProcessingBudgetOptions>? configure = null, bool runner = true,
-        IModelPricesBroker? prices = null, Warnings? warnings = null)
+        IModelPricesBroker? prices = null, Warnings? warnings = null) =>
+        BuildLogging(log, configure, runner, prices, warnings, logger: null);
+
+    /// <summary>Builds the guard as <c>Build</c> does, writing to the given logger.</summary>
+    private static Host BuildLogging(FakeLog? log, Action<ProcessingBudgetOptions>? configure, bool runner, IModelPricesBroker? prices,
+        Warnings? warnings, ILogger<ProcessingBudget>? logger)
     {
         var clock = new TestClock(Start);
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
+        if (logger is not null)
+            services.AddSingleton(logger);
         if (log is not null)
         {
             services.AddScoped<IInferencesBroker>(_ => log);

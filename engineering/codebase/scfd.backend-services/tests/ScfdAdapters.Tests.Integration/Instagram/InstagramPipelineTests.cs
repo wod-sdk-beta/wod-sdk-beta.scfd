@@ -1,7 +1,6 @@
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
-using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -9,6 +8,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -168,8 +168,9 @@ public sealed class InstagramPipelineTests
         throttled.RetryAtUtc.Should().Be(throttled.FinishedAtUtc!.Value.AddMinutes(20));
         throttled.HttpStatus.Should().Be((short)400);
         throttled.Operations.Single(row => row.Key == "fetch").Result!.Message.Should().Contain("Meta error code 4");
-        fixture.LogMessages.Should().Contain(line => line.Contains("calls 77, CPU 33, total time 66", StringComparison.Ordinal));
-        fixture.LogMessages.Should().NotContain(line => line.Contains("private-header-value", StringComparison.Ordinal));
+        fixture.LogRecords.Should().Contain(record => record.Id.Id == 5101 && record.GetStructuredStateValue("CallCountPercent") == "77"
+            && record.GetStructuredStateValue("CpuTimePercent") == "33" && record.GetStructuredStateValue("TotalTimePercent") == "66");
+        fixture.LogRecords.Should().NotContain(record => record.Message.Contains("private-header-value", StringComparison.Ordinal));
 
         fixture.Clock.Advance(TimeSpan.FromMinutes(19));
         (await fixture.Services.GetRequiredService<ScfdEngine>().ProcessNextAsync()).Should().BeFalse();
@@ -444,13 +445,13 @@ public sealed class InstagramPipelineTests
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, string database, FakeTimeProvider clock,
-        ProviderHandler http, CapturedLogs logs, Guid pipelineId, Guid subscriptionId) : IAsyncDisposable
+        ProviderHandler http, FakeLoggerProvider logs, Guid pipelineId, Guid subscriptionId) : IAsyncDisposable
     {
         public IServiceProvider Services => scope.ServiceProvider;
         public string Database => database;
         public FakeTimeProvider Clock => clock;
         public ProviderHandler Http => http;
-        public IEnumerable<string> LogMessages => logs.Messages;
+        public IReadOnlyList<FakeLogRecord> LogRecords => logs.Collector.GetSnapshot();
         public Guid PipelineId => pipelineId;
         public Guid SubscriptionId => subscriptionId;
         public AsyncServiceScope OpenWorker() => provider.CreateAsyncScope();
@@ -460,7 +461,7 @@ public sealed class InstagramPipelineTests
             string database = await ContentSourcePostgres.NewDatabaseAsync();
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 17, 9, 0, 0, TimeSpan.Zero));
             var http = new ProviderHandler();
-            var logs = new CapturedLogs();
+            var logs = new FakeLoggerProvider();
             var services = new ServiceCollection().AddLogging(builder => builder.AddProvider(logs))
                 .AddSingleton<TimeProvider>(clock);
             services.AddScfd().Configure(options => options.ConnectionString = database);
@@ -577,7 +578,7 @@ public sealed class InstagramPipelineTests
             var persisted = new StringBuilder(JsonSerializer.Serialize(await PostsAsync()));
             while (await reader.ReadAsync())
                 persisted.AppendLine(reader.GetString(0));
-            string combined = persisted.ToString() + string.Join('\n', logs.Messages);
+            string combined = persisted.ToString() + string.Join('\n', LogRecords.Select(record => record.Message));
             combined.Should().NotContain(FakeToken).And.NotContain(CursorA).And.NotContain(CursorB)
                 .And.NotContain("?fields=").And.NotContain("access_token=");
         }
@@ -658,21 +659,6 @@ public sealed class InstagramPipelineTests
                 response.Headers.TryAddWithoutValidation("X-App-Usage", AppUsage);
 
             return response;
-        }
-    }
-
-    private sealed class CapturedLogs : ILoggerProvider
-    {
-        public ConcurrentQueue<string> Messages { get; } = new();
-        public ILogger CreateLogger(string categoryName) => new Logger(Messages);
-        public void Dispose() { }
-
-        private sealed class Logger(ConcurrentQueue<string> messages) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-            public bool IsEnabled(LogLevel logLevel) => true;
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-                Func<TState, Exception?, string> formatter) => messages.Enqueue(formatter(state, exception));
         }
     }
 }

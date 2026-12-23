@@ -88,6 +88,7 @@ holds the steps and counts. The host runs them after the store migration and ver
   other sync that threw, by the exception's type and never its message. `2106` `Warning` names the stored pipeline
   targets no loaded plan declares; each keeps running under its switch until an operator turns it off. `2101`, the
   repositories' per-range `Debug` summary, shares the `2100` range.
+  Every area's range is in [the allocation table](engineering.md#event-ids).
 
 ## Planned Haven additions
 

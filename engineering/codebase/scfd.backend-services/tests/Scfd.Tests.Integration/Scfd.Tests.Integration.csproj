@@ -15,6 +15,7 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <!-- The post-tags pass runs the real AI runner over the same database, answered by the scripted caller. -->
     <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Module" />

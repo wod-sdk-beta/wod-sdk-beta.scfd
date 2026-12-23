@@ -16,3 +16,23 @@ wod-ws/conventions/development/repo/structure/domain-structure.md
 - [Research](research/research.md): source and provider evidence.
 - [Scripts](scripts/scripts.md): release helpers.
 - [Backlog](planning/backlog.md) · active version: newest `planning/version-track/v{X.Y}/`.
+
+## Event ids
+
+SCFD's allocation table. Every log event is a `[LoggerMessage]` method with an id from its area's range; add a range here
+before its first id, and keep a retired id in its row. `Scfd.Tests.Architecture` reads this table.
+
+| Range | Area | Retired |
+|---|---|---|
+| 1001-1099 | Engine: workers, claims, schedules, the run feed (`packages/Module/Engine`) | - |
+| 1201-1299 | AI spend guard (`packages/Module/Budget`) | - |
+| 1301-1399 | Captures (`packages/Module/Posts`) | - |
+| 1401-1499 | Post extraction and tagging (`packages/Module/PostExtraction`, `Tagging`) | - |
+| 1501-1599 | Post search (`packages/Module/Search`) | - |
+| 1601-1699 | Subjects (`packages/Module/Subjects`) | - |
+| 1701-1799 | Delivery (`packages/Module/Delivery`) | - |
+| 2101-2199 | Content package sync and repository range writes | - |
+| 3001-3099 | Hosting (`packages/Hosting`) | - |
+| 4001-4099 | Service hosts (`service/`) | - |
+| 5001-5099 | Source collection (`sources/Collection`) | - |
+| 5101-5199 | Source readers and integrations (the other `sources/` projects) | - |

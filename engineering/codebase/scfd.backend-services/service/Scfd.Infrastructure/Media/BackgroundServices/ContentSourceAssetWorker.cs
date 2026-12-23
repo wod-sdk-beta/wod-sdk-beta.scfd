@@ -7,7 +7,10 @@ using AngleSharp.Html.Parser;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
@@ -17,7 +20,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 namespace Scfd.Infrastructure.Media.BackgroundServices;
 
 /// <summary>Copies eligible source images through the guarded fetcher to Files while the host's worker is on.</summary>
-internal sealed class ContentSourceAssetWorker(
+internal sealed partial class ContentSourceAssetWorker(
     IContentSourceAssetRepository repository,
     IContentSourceImagePolicyRepository imagePolicy,
     ContentSourceMediaRules mediaRules,
@@ -31,6 +34,7 @@ internal sealed class ContentSourceAssetWorker(
 {
     // The icons still to ask for of a favicon whose host named a wait, by asset: its next claim goes on from them.
     private readonly Dictionary<Guid, Uri[]> iconsLeft = [];
+    private readonly FailureStreak _passFailures = new(new UtcClock(clock));
     private DateTimeOffset scanAt = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -38,7 +42,7 @@ internal sealed class ContentSourceAssetWorker(
         // The host composes the worker; null (a test that drives one copy) keeps it on.
         if (engine is { Value.Enabled: false })
         {
-            logger.LogInformation("The source media worker is off: Scfd:Worker:Enabled is false on this host");
+            logger.WorkerSwitchedOff(nameof(ContentSourceAssetWorker), WorkerLogExtensions.EngineSettingKey);
             return;
         }
 
@@ -46,7 +50,10 @@ internal sealed class ContentSourceAssetWorker(
         {
             try
             {
-                if (!await RunPassAsync(stoppingToken))
+                bool isCopied = await RunPassAsync(stoppingToken);
+                if (_passFailures.End() is { } recovery)
+                    LogPassRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds);
+                if (!isCopied)
                     await Task.Delay(options.IdleDelay, clock, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -55,7 +62,13 @@ internal sealed class ContentSourceAssetWorker(
             }
             catch (Exception error)
             {
-                logger.LogWarning(error, "The source media worker will retry");
+                string exceptionType = ExceptionNames.NameOf(error);
+                if (_passFailures.ShouldWrite(exceptionType))
+                {
+                    long delayMs = (long)options.FailureDelay.TotalMilliseconds;
+                    LogPassFailed(exceptionType, _passFailures.FailureCount, delayMs);
+                }
+
                 await Task.Delay(options.FailureDelay, clock, stoppingToken);
             }
         }
@@ -136,7 +149,7 @@ internal sealed class ContentSourceAssetWorker(
             await repository.FinishAsync(asset.Id, success.Value.Id.Value, TimeSpan.Zero, ContentSourceAssetOutcomes.Copied, document.Body.Length, ct);
         else if (saved is Result<FileModel>.Failure failure)
         {
-            logger.LogWarning("Files declined source asset {AssetId}: {Reason}", asset.Id, failure.Error.Message);
+            LogAssetDeclined(asset.Id, failure.Error.Type);
             // The claim already set this delay; finishing records why the copy is waiting.
             await repository.FinishAsync(asset.Id, null, options.FilesDeclinedWait, ContentSourceAssetOutcomes.FilesDeclined, null, ct);
         }
@@ -199,6 +212,17 @@ internal sealed class ContentSourceAssetWorker(
             Uri = url, DestinationPolicy = policy, ShouldCacheResponse = false, RobotsPolicyType = robotsPolicy, MinDelay = minDelay,
         }, ct);
     }
+
+    [LoggerMessage(EventId = 4001, Level = LogLevel.Warning,
+        Message = "The source media worker failed a pass ({ExceptionType}), {FailureCount} so far; retrying in {DelayMs}ms")]
+    private partial void LogPassFailed(string exceptionType, int failureCount, long delayMs);
+
+    [LoggerMessage(EventId = 4002, Level = LogLevel.Information,
+        Message = "The source media worker recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
+    private partial void LogPassRecovered(int failureCount, int suppressedCount, long elapsedMs);
+
+    [LoggerMessage(EventId = 4003, Level = LogLevel.Warning, Message = "Files declined source asset {AssetId} ({ErrorType})")]
+    private partial void LogAssetDeclined(Guid assetId, AppErrorType errorType);
 }
 
 internal sealed record ContentSourceImageFormat(string ContentType, string Extension)

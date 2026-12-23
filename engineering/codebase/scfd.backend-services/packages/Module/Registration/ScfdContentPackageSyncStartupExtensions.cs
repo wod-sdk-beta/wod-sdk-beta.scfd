@@ -47,10 +47,11 @@ public static class ScfdContentPackageSyncStartupExtensions
         }
 
         var summary = ((Result<ContentPackageSyncSummary>.Success)result).Value;
+        long elapsedMs = (long)clock.GetElapsedTime(started).TotalMilliseconds;
         logger.Synced(summary.ContentPublishersAdded, summary.ContentPublishersUpdated,
             summary.ContentSourcesAdded, summary.ContentSourcesUpdated,
             summary.CategoriesAdded, summary.CategoriesUpdated, summary.PipelineTargetsAdded, summary.PipelineTargetsUpdated,
-            (long)clock.GetElapsedTime(started).TotalMilliseconds);
+            elapsedMs);
         if (summary.UndeclaredPipelineTargets is { Count: > 0 } undeclared)
             logger.PipelineTargetsUndeclared(undeclared.Count, string.Join(", ", undeclared));
         return result;

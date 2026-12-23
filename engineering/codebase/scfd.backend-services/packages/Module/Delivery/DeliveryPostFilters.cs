@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
@@ -7,7 +8,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Resolves a subscription's filter without allowing unavailable or failed filters to admit posts.</summary>
 /// <remarks>A filter that throws decides nothing; the warning logs at most once per key per minute.</remarks>
-internal sealed class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filters, ILogger? logger = null, TimeProvider? time = null)
+internal sealed partial class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filters, ILogger? logger = null, TimeProvider? time = null)
 {
     private static readonly long FailureLogInterval = TimeSpan.FromMinutes(1).Ticks;
 
@@ -56,6 +57,10 @@ internal sealed class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filte
             if (LastFailureLogged.TryUpdate(key, now, last)) break;
         }
 
-        logger.LogWarning(exception, "Delivery post filter {FilterKey} threw; posts it cannot judge are withheld from its subscriptions", key);
+        LogFilterFailed(logger, key, ExceptionNames.NameOf(exception));
     }
+
+    [LoggerMessage(EventId = 1701, Level = LogLevel.Warning, Message = "Delivery post filter {FilterKey} threw ({ExceptionType}); "
+        + "posts it cannot judge are withheld from its subscriptions")]
+    private static partial void LogFilterFailed(ILogger logger, string filterKey, string exceptionType);
 }

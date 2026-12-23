@@ -7,6 +7,12 @@ dotnet_diagnostic.WODDOC001.severity = error
 # fails on a line over it (developer, 2026-12-13). Projects without a documentation file are read as plain `///` lines.
 dotnet_diagnostic.WODDOC002.severity = error
 
+# Logging (wod-ws logging convention § Enforcement): a direct Log* call, a placeholder that is not PascalCase and a costly
+# argument warn. CA2254 and CA2017 are errors (Directory.Build.props).
+dotnet_diagnostic.CA1727.severity = warning
+dotnet_diagnostic.CA1848.severity = warning
+dotnet_diagnostic.CA1873.severity = warning
+
 # Private field naming (developer, 2026-12-13): an instance field is _camelCase; a constant and a static readonly field stay
 # PascalCase. Rider and the IDE read these rules; the build does not enforce code style (no EnforceCodeStyleInBuild).
 dotnet_naming_symbols.private_constants.applicable_kinds = field

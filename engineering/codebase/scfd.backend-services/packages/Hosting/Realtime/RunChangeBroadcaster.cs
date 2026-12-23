@@ -1,13 +1,15 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 
 /// <summary>Sends the run feed to every hub client, batching a run's later changes per window.</summary>
 /// <remarks>Described in <c>packages/Module/Engine/engine.md</c> § Run feed.</remarks>
-internal sealed class RunChangeBroadcaster(
+internal sealed partial class RunChangeBroadcaster(
     IRunChangeFeed feed,
     IHubContext<ScfdHub, IScfdHubClient> hub,
     TimeProvider timeProvider,
@@ -18,6 +20,8 @@ internal sealed class RunChangeBroadcaster(
 
     private static readonly TimeSpan RestartDelay = TimeSpan.FromSeconds(5);
 
+    private readonly FailureStreak _cycleFailures = new(new UtcClock(timeProvider));
+    private readonly FailureStreak _readerFailures = new(new UtcClock(timeProvider));
     private readonly Lock gate = new();
     // The runs whose change already went out in the open window; a further change of theirs waits in pending.
     private readonly HashSet<Guid> sent = [];
@@ -46,7 +50,13 @@ internal sealed class RunChangeBroadcaster(
             }
             catch (Exception error)
             {
-                logger.LogError(error, "SCFD run broadcast failed; restarting");
+                string exceptionType = ExceptionNames.NameOf(error);
+                if (_cycleFailures.ShouldWrite(exceptionType))
+                {
+                    long delayMs = (long)RestartDelay.TotalMilliseconds;
+                    LogBroadcastFailed(exceptionType, _cycleFailures.FailureCount, delayMs);
+                }
+
                 isRestart = true;
                 await Task.Delay(RestartDelay, timeProvider, stoppingToken);
             }
@@ -64,9 +74,13 @@ internal sealed class RunChangeBroadcaster(
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
-                await FlushAsync();
+                bool isSent = await FlushAsync();
                 if (reading.IsCompleted)
                     break;
+
+                // A send that went out while the reader still gathers is what shows a failure streak is over.
+                if (isSent)
+                    EndFailureStreaks();
             }
         }
         catch
@@ -95,7 +109,9 @@ internal sealed class RunChangeBroadcaster(
         }
         catch (Exception error)
         {
-            logger.LogError(error, "SCFD run broadcast reader failed while its cycle ended");
+            string exceptionType = ExceptionNames.NameOf(error);
+            if (_readerFailures.ShouldWrite(exceptionType))
+                LogReaderFailed(exceptionType, _readerFailures.FailureCount);
         }
     }
 
@@ -141,7 +157,15 @@ internal sealed class RunChangeBroadcaster(
         }
     }
 
-    private async Task FlushAsync()
+    private void EndFailureStreaks()
+    {
+        _readerFailures.End();
+        if (_cycleFailures.End() is { } recovery)
+            LogBroadcastRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds);
+    }
+
+    /// <summary>Sends what gathered in the closing window; false when nothing had.</summary>
+    private async Task<bool> FlushAsync()
     {
         Dictionary<Guid, RunChange> batch;
         bool isResync;
@@ -164,8 +188,22 @@ internal sealed class RunChangeBroadcaster(
 
         foreach (var change in batch.Values)
             await SendAsync(change);
+
+        return isResync || batch.Count > 0;
     }
 
     private async Task SendAsync(RunChange change) =>
         await hub.Clients.All.RunChanged(new RunChangedMessage(change.RunId, change.PipelineId, change.ContentSourceId, change.Status));
+
+    [LoggerMessage(EventId = 3001, Level = LogLevel.Error,
+        Message = "SCFD run broadcast failed ({ExceptionType}), {FailureCount} so far; restarting in {DelayMs}ms")]
+    private partial void LogBroadcastFailed(string exceptionType, int failureCount, long delayMs);
+
+    [LoggerMessage(EventId = 3002, Level = LogLevel.Information,
+        Message = "SCFD run broadcast recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
+    private partial void LogBroadcastRecovered(int failureCount, int suppressedCount, long elapsedMs);
+
+    [LoggerMessage(EventId = 3003, Level = LogLevel.Error,
+        Message = "SCFD run broadcast reader failed while its cycle ended ({ExceptionType}), {FailureCount} so far")]
+    private partial void LogReaderFailed(string exceptionType, int failureCount);
 }

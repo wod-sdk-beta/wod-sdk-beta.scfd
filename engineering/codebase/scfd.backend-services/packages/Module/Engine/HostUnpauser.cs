@@ -8,7 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Lifts a host's pause as the operator, under the host's fetch lock and the scheduler lock.</summary>
-internal sealed class HostUnpauser(
+internal sealed partial class HostUnpauser(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     TimeProvider clock,
     ILogger<HostUnpauser> logger)
@@ -66,7 +66,8 @@ internal sealed class HostUnpauser(
             WHERE host_key=@host AND (paused_until IS NOT NULL OR retry_after_until IS NOT NULL OR pause_reason IS NOT NULL)
             """, ct, ("host", hostKey), ("lane", lane), ("now", now));
         await transaction.CommitAsync(ct);
-        logger.LogWarning("The operator lifted host {HostKey}'s pause on {Lanes}", hostKey, lane is null ? "every lane" : $"lane {lane}");
+        string laneKey = lane ?? "*";
+        LogHostPauseLifted(hostKey, laneKey);
 
         return Result<HostUnpause>.Ok(new HostUnpause(hostKey, lane, now, lanes, host?.PausedUntil, host?.RetryAfterUntil, host?.Reason));
     }
@@ -79,4 +80,7 @@ internal sealed class HostUnpauser(
 
         return await command.ExecuteScalarAsync(ct) is true;
     }
+
+    [LoggerMessage(EventId = 1019, Level = LogLevel.Warning, Message = "The operator lifted host {HostKey}'s pause on lanes {LaneKey}")]
+    private partial void LogHostPauseLifted(string hostKey, string laneKey);
 }

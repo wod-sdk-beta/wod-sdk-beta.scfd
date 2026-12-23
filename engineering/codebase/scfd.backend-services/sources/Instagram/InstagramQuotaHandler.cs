@@ -76,7 +76,7 @@ internal sealed partial class InstagramQuotaHandler(ILogger<InstagramQuotaHandle
         internal int? HighestPercent { get; set; }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message =
+    [LoggerMessage(EventId = 5101, Level = LogLevel.Information, Message =
         "Meta app quota usage (percent) HTTP {HttpStatus}, calls {CallCountPercent}, CPU {CpuTimePercent}, total time {TotalTimePercent}")]
     private static partial void LogAppUsage(ILogger logger, int httpStatus, int? callCountPercent, int? cpuTimePercent,
         int? totalTimePercent);

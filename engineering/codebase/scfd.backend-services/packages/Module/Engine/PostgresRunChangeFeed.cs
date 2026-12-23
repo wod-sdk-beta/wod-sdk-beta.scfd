@@ -6,6 +6,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 
@@ -13,7 +15,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Listens for run changes on one dedicated connection and fans them out to subscribers.</summary>
 /// <remarks>Described in <c>packages/Module/Engine/engine.md</c> § Run feed.</remarks>
-internal sealed class PostgresRunChangeFeed(
+internal sealed partial class PostgresRunChangeFeed(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IOptions<ScfdRunChangeFeedOptions> options,
     TimeProvider timeProvider,
@@ -22,6 +24,7 @@ internal sealed class PostgresRunChangeFeed(
     /// <summary>Holds the channel the <c>084</c> trigger notifies.</summary>
     internal const string ChannelName = "scfd_run_changed";
 
+    private readonly FailureStreak _listenerFailures = new(new UtcClock(timeProvider));
     private readonly ConcurrentDictionary<Subscriber, byte> subscribers = new();
     private readonly TaskCompletionSource listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -70,6 +73,8 @@ internal sealed class PostgresRunChangeFeed(
                 if (isLost)
                     Publish(RunChange.Resync);
                 listening.TrySetResult();
+                if (_listenerFailures.End() is { } recovery)
+                    LogListenerRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds);
                 await WaitAsync(connection, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -78,7 +83,12 @@ internal sealed class PostgresRunChangeFeed(
             }
             catch (Exception error)
             {
-                logger.LogWarning("SCFD run change listener lost its connection ({Error}); reconnecting", EngineExceptions.NameOf(error));
+                string exceptionType = ExceptionNames.NameOf(error);
+                if (_listenerFailures.ShouldWrite(exceptionType))
+                {
+                    long delayMs = (long)options.Value.ReconnectDelay.TotalMilliseconds;
+                    LogListenerFailed(exceptionType, _listenerFailures.FailureCount, delayMs);
+                }
             }
 
             isLost = true;
@@ -118,7 +128,7 @@ internal sealed class PostgresRunChangeFeed(
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            logger.LogWarning("SCFD run change notification ignored ({Error}); its payload is not a run change", EngineExceptions.NameOf(error));
+            LogNotificationIgnored(ExceptionNames.NameOf(error));
         }
     }
 
@@ -190,4 +200,16 @@ internal sealed class PostgresRunChangeFeed(
             }
         }
     }
+
+    [LoggerMessage(EventId = 1008, Level = LogLevel.Warning,
+        Message = "SCFD run change listener lost its connection ({ExceptionType}), {FailureCount} so far; reconnecting in {DelayMs}ms")]
+    private partial void LogListenerFailed(string exceptionType, int failureCount, long delayMs);
+
+    [LoggerMessage(EventId = 1009, Level = LogLevel.Information,
+        Message = "SCFD run change listener reconnected after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
+    private partial void LogListenerRecovered(int failureCount, int suppressedCount, long elapsedMs);
+
+    [LoggerMessage(EventId = 1010, Level = LogLevel.Warning,
+        Message = "SCFD run change notification ignored ({ExceptionType}); its payload is not a run change")]
+    private partial void LogNotificationIgnored(string exceptionType);
 }

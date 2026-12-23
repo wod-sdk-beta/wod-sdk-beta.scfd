@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -9,7 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Records the operations of a single claim as it works.</summary>
-internal sealed class StepTrace(
+internal sealed partial class StepTrace(
     NpgsqlDataSource database, StepItem item, string leaseOwner, TimeProvider clock, ILogger logger, CancellationToken workerToken)
     : ICaptureProcessTrace
 {
@@ -70,8 +71,7 @@ internal sealed class StepTrace(
         }
         catch (NpgsqlException error)
         {
-            logger.LogWarning("Could not publish operation progress for work item {WorkItemId} ({Error})", item.WorkItemId,
-                EngineExceptions.NameOf(error));
+            LogProgressPublishFailed(item.WorkItemId, ExceptionNames.NameOf(error));
         }
     }
 
@@ -81,6 +81,10 @@ internal sealed class StepTrace(
         JsonException { LineNumber: long line, BytePositionInLine: long offset } => new(StepOperationStatus.Failed,
             Message: $"Invalid JSON at line {line + 1}, byte {offset}."),
         JsonException => new(StepOperationStatus.Failed, Message: "The JSON did not match the expected shape."),
-        _ => new(StepOperationStatus.Failed, Message: EngineExceptions.NameOf(error)),
+        _ => new(StepOperationStatus.Failed, Message: ExceptionNames.NameOf(error)),
     };
+
+    [LoggerMessage(EventId = 1017, Level = LogLevel.Warning,
+        Message = "Operation progress of work item {WorkItemId} not published ({ExceptionType})")]
+    private partial void LogProgressPublishFailed(Guid workItemId, string exceptionType);
 }

@@ -4,13 +4,14 @@ using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Ai.Inferences;
 using WoD.Sdk.Beta.Be.Ai.Prices;
 using WoD.Sdk.Beta.Be.Ai.Runs;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 
 /// <summary>Sums the inference log over the current window, keeping the result for the refresh interval.</summary>
 /// <remarks>Described in <c>packages/Module/Budget/budget.md</c>.</remarks>
-internal sealed class ProcessingBudget(
+internal sealed partial class ProcessingBudget(
     IOptions<ProcessingBudgetOptions> options,
     IServiceScopeFactory scopes,
     TimeProvider time,
@@ -75,8 +76,7 @@ internal sealed class ProcessingBudget(
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                logger.LogWarning(error, "The AI spend guard could not read the inference log");
-                return Unreadable(settings, now, error.GetType().Name);
+                return Unreadable(settings, now, ExceptionNames.NameOf(error));
             }
         }
 
@@ -102,14 +102,13 @@ internal sealed class ProcessingBudget(
 
             foreach (var (model, calls) in unpriced)
                 if (warned.Add(model))
-                    logger.LogWarning("The AI model {Model} has no price, so its calls count as free against the spend limit ({Calls} so far)",
-                        model, calls);
+                    LogModelPriceMissed(model, calls);
 
             return unpriced.Sum(model => model.Calls);
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
-            logger.LogWarning(error, "The AI spend guard could not read the model prices");
+            LogPriceReadFailed(ExceptionNames.NameOf(error));
             return null;
         }
     }
@@ -118,16 +117,16 @@ internal sealed class ProcessingBudget(
     {
         if (settings.LimitUsd is null)
         {
-            logger.LogDebug("The AI spend guard is off and could not read the inference log: {Why}", why);
+            LogReadFailedUnguarded(why);
             return BudgetCalculator.Compose(settings, now, []);
         }
         if (lastGood is { } good)
         {
-            logger.LogWarning("The AI spend guard could not read the inference log ({Why}); it keeps the reading of {ReadAt:u}", why, good.ReadAtUtc);
+            LogReadFailedReadingKept(why, good.ReadAtUtc);
             return good;
         }
 
-        logger.LogWarning("The AI spend guard could not read the inference log ({Why}) and has no earlier reading; it holds model calls back", why);
+        LogReadFailedCallsHeld(why);
         return BudgetCalculator.Compose(settings, now, []) with { Status = BudgetStatus.Hard, HasReadFailed = true };
     }
 
@@ -141,9 +140,29 @@ internal sealed class ProcessingBudget(
             return;
 
         var level = reading.Status is BudgetStatus.Soft or BudgetStatus.Hard ? LogLevel.Warning : LogLevel.Information;
-        logger.Log(level, "The AI spend guard is {State}: {SpentUsd} of {LimitUsd} USD spent since {Start:u}",
-            reading.Status, reading.SpentUsd, reading.LimitUsd, reading.WindowStartUtc);
+        LogStatusChanged(level, reading.Status, reading.SpentUsd, reading.LimitUsd, reading.WindowStartUtc);
     }
 
     private sealed record Held(BudgetReading Reading, DateTimeOffset ExpiresAtUtc);
+
+    [LoggerMessage(EventId = 1201, Level = LogLevel.Debug, Message = "The AI spend guard is off and could not read the inference log: {Reason}")]
+    private partial void LogReadFailedUnguarded(string reason);
+
+    [LoggerMessage(EventId = 1202, Level = LogLevel.Warning,
+        Message = "The AI spend guard could not read the inference log ({Reason}); it keeps the reading of {ReadingAtUtc:u}")]
+    private partial void LogReadFailedReadingKept(string reason, DateTimeOffset readingAtUtc);
+
+    [LoggerMessage(EventId = 1203, Level = LogLevel.Warning, Message = "The AI spend guard could not read the inference log ({Reason}) "
+        + "and has no earlier reading; it holds model calls back")]
+    private partial void LogReadFailedCallsHeld(string reason);
+
+    [LoggerMessage(EventId = 1204, Message = "The AI spend guard is {Status}: {SpentUsd} of {LimitUsd} USD spent since {WindowStartAtUtc:u}")]
+    private partial void LogStatusChanged(LogLevel level, BudgetStatus status, decimal spentUsd, decimal? limitUsd, DateTimeOffset windowStartAtUtc);
+
+    [LoggerMessage(EventId = 1205, Level = LogLevel.Warning,
+        Message = "The AI model {ModelKey} has no price, so its calls count as free against the spend limit ({CallCount} so far)")]
+    private partial void LogModelPriceMissed(string modelKey, long callCount);
+
+    [LoggerMessage(EventId = 1206, Level = LogLevel.Warning, Message = "The AI spend guard could not read the model prices ({ExceptionType})")]
+    private partial void LogPriceReadFailed(string exceptionType);
 }

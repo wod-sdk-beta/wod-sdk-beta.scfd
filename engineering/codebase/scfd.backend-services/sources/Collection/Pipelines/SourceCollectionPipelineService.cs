@@ -2,7 +2,10 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
@@ -29,25 +32,43 @@ internal sealed partial class SourceCollectionPipelineService(
 
     private async Task RunEveryAsync(string name, TimeSpan interval, CancellationToken stoppingToken)
     {
+        var failures = new FailureStreak(new UtcClock(clock));
+        long delayMs = (long)interval.TotalMilliseconds;
         using var timer = new PeriodicTimer(interval, clock);
         do
         {
             try
             {
                 if (await pipelines.RunAsync(name, stoppingToken) is Result<SourceCollectionPipelineRun>.Failure failure)
-                    LogRunFailed(name, failure.Error.Type.ToString(), failure.Error.Message);
+                {
+                    string errorName = failure.Error.Type.ToString();
+                    if (failures.ShouldWrite(errorName))
+                        LogRunFailed(name, failure.Error.Type, failures.FailureCount, delayMs);
+                }
+                else if (failures.End() is { } recovery)
+                {
+                    LogRunRecovered(name, recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds);
+                }
             }
             catch (Exception error) when (error is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
-                LogRunCrashed(error, name);
+                string exceptionType = ExceptionNames.NameOf(error);
+                if (failures.ShouldWrite(exceptionType))
+                    LogRunCrashed(name, exceptionType, failures.FailureCount, delayMs);
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Source collection pipeline {Pipeline} failed: {Type} {Reason}")]
-    private partial void LogRunFailed(string pipeline, string type, string reason);
+    [LoggerMessage(EventId = 5001, Level = LogLevel.Warning, Message = "Source collection pipeline {PipelineName} failed ({ErrorType}), "
+        + "{FailureCount} so far; the next run is in {DelayMs}ms")]
+    private partial void LogRunFailed(string pipelineName, AppErrorType errorType, int failureCount, long delayMs);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Source collection pipeline {Pipeline} crashed")]
-    private partial void LogRunCrashed(Exception error, string pipeline);
+    [LoggerMessage(EventId = 5002, Level = LogLevel.Error, Message = "Source collection pipeline {PipelineName} crashed ({ExceptionType}), "
+        + "{FailureCount} so far; the next run is in {DelayMs}ms")]
+    private partial void LogRunCrashed(string pipelineName, string exceptionType, int failureCount, long delayMs);
+
+    [LoggerMessage(EventId = 5003, Level = LogLevel.Information, Message = "Source collection pipeline {PipelineName} recovered after "
+        + "{FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
+    private partial void LogRunRecovered(string pipelineName, int failureCount, int suppressedCount, long elapsedMs);
 }

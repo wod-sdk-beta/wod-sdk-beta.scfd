@@ -60,12 +60,12 @@ internal static class PipelineStageConfiguration
             if (id is null || await registry.GetPipelineAsync(id.Value, ct) is not Result<PipelineModel>.Success { Value: var pipeline }
                 || await registry.GetContentSourceAsync(pipeline.ContentSourceId, ct) is not Result<ContentSourceModel>.Success { Value: var source })
             {
-                app.Logger.LogWarning("No unique registered source section matches a Scfd:PipelineStages entry.");
+                app.Logger.StageEntryUnmatched();
                 continue;
             }
             if (!acceptedContentSourceIds.Contains(source.Id))
             {
-                app.Logger.LogWarning("A Scfd:PipelineStages entry names a source this host has not loaded.");
+                app.Logger.StageSourceNotLoaded();
                 continue;
             }
 

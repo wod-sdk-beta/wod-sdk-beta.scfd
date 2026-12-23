@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -72,7 +73,7 @@ internal static class SubjectMatchLookup
                 && initial[0].Candidate.City == evidence.City && initial[0].Candidate.Format == evidence.Format))
             return null;
 
-        logger.LogDebug("Event lookup found {Count} candidates for post {PostId}.", initial.Length, postId);
+        logger.EventCandidatesFound(initial.Length, postId);
 
         EventMatchModel[] returned = [];
         bool used = false;
@@ -112,7 +113,7 @@ internal static class SubjectMatchLookup
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            logger.LogWarning(exception, "Event matching advice failed for {PostId}", post.PostId);
+            logger.EventAdviceFailed(post.PostId, ExceptionNames.NameOf(exception));
         }
 
         return null;

@@ -18,7 +18,7 @@ using WorkClaim = WoD.Sdk.Beta.Be.Scfd.Module.Engine.ScfdEngine.WorkClaim;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Claims one due work item under row locks with a fenced owner, or fails an item that cannot run.</summary>
-internal sealed class WorkClaimer(
+internal sealed partial class WorkClaimer(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IOptions<ScfdEngineOptions> options,
     IOptions<SourceFetchOptions> fetching,
@@ -163,7 +163,7 @@ internal sealed class WorkClaimer(
         {
             string? verdict = await FailUnrunnableAsync(connection, transaction, item, type, unrunnable!, now, ct);
             await transaction.CommitAsync(ct);
-            logger.LogWarning("Work item {WorkItemId} in run {RunId} failed at its claim: {Reason}", item.WorkItemId, item.RunId, unrunnable);
+            LogWorkItemFailed(item.WorkItemId, item.RunId, unrunnable);
             // After the commit, as a run's own completion does.
             if (verdict == "failed")
                 await autoOff.AfterFailedRunAsync(item.PipelineId, ct);
@@ -257,4 +257,7 @@ internal sealed class WorkClaimer(
 
         return await PostgresRunRepository.FinishAsync(connection, transaction, item.RunId, now, ct);
     }
+
+    [LoggerMessage(EventId = 1013, Level = LogLevel.Warning, Message = "Work item {WorkItemId} in run {RunId} failed at its claim: {Reason}")]
+    private partial void LogWorkItemFailed(Guid workItemId, Guid runId, string? reason);
 }

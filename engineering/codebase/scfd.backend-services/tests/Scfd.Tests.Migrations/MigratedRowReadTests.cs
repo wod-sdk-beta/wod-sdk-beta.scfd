@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Scfd.Persistence.Media.Repositories;
 using Scfd.Tests.Shared;
@@ -90,7 +91,8 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var subjects = scope.ServiceProvider.GetRequiredService<ISubjectsBroker>();
-        var search = new PostgresPostSearchRepository(database, scope.ServiceProvider.GetRequiredService<ListingFieldMaps>());
+        var search = new PostgresPostSearchRepository(database, scope.ServiceProvider.GetRequiredService<ListingFieldMaps>(),
+            NullLogger<PostgresPostSearchRepository>.Instance);
         var catalog = new PostgresContentSourceCatalogRepository(database, TimeProvider.System);
         var images = new PostgresContentSourceImagePolicyRepository(database);
 

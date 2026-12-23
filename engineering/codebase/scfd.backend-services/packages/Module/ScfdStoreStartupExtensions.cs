@@ -5,6 +5,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Store;
@@ -64,8 +65,7 @@ public static class ScfdStoreStartupExtensions
             if (await month.ExecuteScalarAsync(cancellationToken) is not true)
                 throw;
 
-            services.GetRequiredService<ILogger<CapturePartitions>>()
-                .LogError(error, "Creating the capture partitions failed at boot; the daily upkeep tries again");
+            services.GetRequiredService<ILogger<CapturePartitions>>().PartitionCreationFailed(ExceptionNames.NameOf(error));
         }
     }
 

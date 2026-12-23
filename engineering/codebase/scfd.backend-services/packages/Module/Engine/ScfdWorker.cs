@@ -2,21 +2,29 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Runs explicitly enabled schedules and claims until the host stops.</summary>
 /// <remarks>Described in <c>engineering/codebase/scfd.backend-services/packages/Module/Engine/engine.md</c>.</remarks>
-internal sealed class ScfdWorker(
+internal sealed partial class ScfdWorker(
     IServiceScopeFactory scopes,
     IOptions<ScfdEngineOptions> options,
     TimeProvider clock,
     ILogger<ScfdWorker> logger) : BackgroundService
 {
+    private readonly FailureStreak _schedulerFailures = new(new UtcClock(clock));
+    private readonly FailureStreak _claimFailures = new(new UtcClock(clock));
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!options.Value.Enabled)
+        {
+            logger.WorkerSwitchedOff(nameof(ScfdWorker), WorkerLogExtensions.EngineSettingKey);
             return;
+        }
 
         Task? shared = null;
         var parallel = new List<Task>();
@@ -36,12 +44,22 @@ internal sealed class ScfdWorker(
                     try
                     {
                         await engine.QueueDueAsync(stoppingToken);
+                        if (_schedulerFailures.End() is { } recovery)
+                            LogSchedulerTickRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds);
                     }
                     catch (Exception error) when (error is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                     {
-                        logger.LogError("SCFD scheduler tick failed ({Error}); queued work still runs\n{StackTrace}", EngineExceptions.NameOf(error),
-                            EngineExceptions.TraceOf(error));
+                        string exceptionType = ExceptionNames.NameOf(error);
+                        if (_schedulerFailures.ShouldWrite(exceptionType))
+                        {
+                            string stackTrace = EngineExceptions.TraceOf(error);
+                            LogSchedulerTickFailed(exceptionType, _schedulerFailures.FailureCount, stackTrace);
+                        }
                     }
+
+                    // A pass whose slots are all busy asks the store for nothing, so it ends no streak.
+                    bool isClaiming = shared is null or { IsCompleted: true }
+                        || parallel.Count(task => !task.IsCompleted) < options.Value.ParallelSlots;
 
                     if (shared is null or { IsCompleted: true }
                         && await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, stoppingToken) is { } sharedClaim)
@@ -56,6 +74,9 @@ internal sealed class ScfdWorker(
                         parallel.Add(RunAsync(parallelClaim, stoppingToken));
                         claimed = true;
                     }
+                    if (isClaiming && _claimFailures.End() is { } claimRecovery)
+                        LogClaimTickRecovered(claimRecovery.FailureCount, claimRecovery.SuppressedCount,
+                            (long)claimRecovery.Elapsed.TotalMilliseconds);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
@@ -63,8 +84,12 @@ internal sealed class ScfdWorker(
                 }
                 catch (Exception error)
                 {
-                    logger.LogError("SCFD claim tick failed ({Error}); expired work remains recoverable\n{StackTrace}", EngineExceptions.NameOf(error),
-                        EngineExceptions.TraceOf(error));
+                    string exceptionType = ExceptionNames.NameOf(error);
+                    if (_claimFailures.ShouldWrite(exceptionType))
+                    {
+                        string stackTrace = EngineExceptions.TraceOf(error);
+                        LogClaimTickFailed(exceptionType, _claimFailures.FailureCount, stackTrace);
+                    }
                 }
 
                 // A finished claim is dropped here: WhenAny would return at once and spin the worker.
@@ -122,8 +147,28 @@ internal sealed class ScfdWorker(
         }
         catch (Exception error)
         {
-            logger.LogError("SCFD queue tick failed ({Error}); expired work remains recoverable\n{StackTrace}", EngineExceptions.NameOf(error),
-                EngineExceptions.TraceOf(error));
+            string stackTrace = EngineExceptions.TraceOf(error);
+            LogClaimRunFailed(ExceptionNames.NameOf(error), stackTrace);
         }
     }, CancellationToken.None);
+
+    [LoggerMessage(EventId = 1003, Level = LogLevel.Error,
+        Message = "SCFD scheduler tick failed ({ExceptionType}), {FailureCount} so far; queued work still runs\n{StackTrace}")]
+    private partial void LogSchedulerTickFailed(string exceptionType, int failureCount, string stackTrace);
+
+    [LoggerMessage(EventId = 1004, Level = LogLevel.Information,
+        Message = "SCFD scheduler tick recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
+    private partial void LogSchedulerTickRecovered(int failureCount, int suppressedCount, long elapsedMs);
+
+    [LoggerMessage(EventId = 1005, Level = LogLevel.Error,
+        Message = "SCFD claim tick failed ({ExceptionType}), {FailureCount} so far; expired work remains recoverable\n{StackTrace}")]
+    private partial void LogClaimTickFailed(string exceptionType, int failureCount, string stackTrace);
+
+    [LoggerMessage(EventId = 1006, Level = LogLevel.Information,
+        Message = "SCFD claim tick recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
+    private partial void LogClaimTickRecovered(int failureCount, int suppressedCount, long elapsedMs);
+
+    [LoggerMessage(EventId = 1007, Level = LogLevel.Error,
+        Message = "SCFD queue tick failed ({ExceptionType}); expired work remains recoverable\n{StackTrace}")]
+    private partial void LogClaimRunFailed(string exceptionType, string stackTrace);
 }

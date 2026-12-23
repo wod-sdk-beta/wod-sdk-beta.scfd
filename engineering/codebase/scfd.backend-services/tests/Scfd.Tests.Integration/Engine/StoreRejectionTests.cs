@@ -3,6 +3,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Scfd.Tests.Integration.Posts;
@@ -205,9 +206,11 @@ public sealed class StoreRejectionTests
     public async Task FailedStep_ShouldLogTheExceptionsTypeOnly()
     {
         var logs = new CapturedLogs();
+        var events = new FakeLoggerProvider();
         await using var host = await EngineHost.StartAsync(services =>
         {
             services.AddSingleton<ILoggerProvider>(logs);
+            services.AddSingleton<ILoggerProvider>(events);
             services.AddKeyedSingleton<ICaptureProcessor>("fixture@1", new ScriptedProcessor(() => throw new InvalidOperationException(PostText)));
         });
         var pipeline = (await host.RegisterAsync(schedules: [FixtureProcessing()])).PipelineId;
@@ -220,6 +223,11 @@ public sealed class StoreRejectionTests
 
         logs.Text.Should().Contain("SCFD step detail failed").And.Contain("Saved capture processing failed")
             .And.Contain(nameof(InvalidOperationException)).And.NotContain(PostText);
+        var failures = events.Collector.GetSnapshot().Where(record => record.Id.Id is 1014 or 1015).ToList();
+        failures.Should().HaveCount(2, "one failed step and one failed processing each take one line")
+            .And.OnlyContain(record => record.Level == LogLevel.Error);
+        failures.Should().OnlyContain(record => record.Scopes.OfType<IReadOnlyDictionary<string, object?>>()
+            .Any(scope => scope.ContainsKey("RunId") && scope.ContainsKey("WorkItemId")), "a claim runs inside its scope");
     }
 
     /// <summary>Makes the store reject the first event's capture, with a message that quotes the post.</summary>

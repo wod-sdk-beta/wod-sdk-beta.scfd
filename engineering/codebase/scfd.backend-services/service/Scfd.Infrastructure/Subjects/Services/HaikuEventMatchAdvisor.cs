@@ -13,7 +13,7 @@ namespace Scfd.Infrastructure.Subjects.Services;
 /// <param name="runner">The shared AI runner.</param>
 /// <param name="model">The model route.</param>
 /// <param name="logger">The logger.</param>
-internal sealed class HaikuEventMatchAdvisor(IAiRunner runner, AiModelRef model, ILogger<HaikuEventMatchAdvisor> logger)
+internal sealed partial class HaikuEventMatchAdvisor(IAiRunner runner, AiModelRef model, ILogger<HaikuEventMatchAdvisor> logger)
     : IEventMatchAdvisor
 {
     internal const string UseCase = "resolve-event-match";
@@ -40,12 +40,15 @@ internal sealed class HaikuEventMatchAdvisor(IAiRunner runner, AiModelRef model,
 
         if (response is not Result<AiRunModel>.Success { Value: { Outcome: AiOutcome.Succeeded, Output: { } output } run })
         {
-            logger.LogDebug("Event matching got no answer from {Model}.", model);
+            LogAnswerNotReceived(model);
             return null;
         }
 
         var decision = Read(output);
-        logger.LogDebug("Event matching prompt {Version} returned {Decision}.", run.Final?.PromptVersion, decision?.Decision);
+        // The decision is the model's own text, so only a known one reaches the log.
+        string? decisionName = decision?.Decision is null or "link" or "review" or "create" ? decision?.Decision : "other";
+        int? promptVersion = run.Final?.PromptVersion;
+        LogMatchDecided(promptVersion, decisionName);
         return decision;
     }
 
@@ -60,4 +63,10 @@ internal sealed class HaikuEventMatchAdvisor(IAiRunner runner, AiModelRef model,
             return null;
         }
     }
+
+    [LoggerMessage(EventId = 4006, Level = LogLevel.Debug, Message = "Event matching got no answer from {ModelKey}")]
+    private partial void LogAnswerNotReceived(AiModelRef modelKey);
+
+    [LoggerMessage(EventId = 4007, Level = LogLevel.Debug, Message = "Event matching prompt {PromptVersion} returned {Decision}")]
+    private partial void LogMatchDecided(int? promptVersion, string? decision);
 }

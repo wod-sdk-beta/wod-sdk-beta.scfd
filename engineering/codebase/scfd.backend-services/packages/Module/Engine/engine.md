@@ -164,8 +164,11 @@ calls the adapter's brokers.
   as usual, so the claim does not wait out its lease; any other store error keeps the lease, and the item is claimed again
 - `StoredText` removes U+0000, which PostgreSQL stores in neither text nor jsonb, where captures, listings, payloads, processing
   results and messages enter the store, so no source handles it
-- the engine's logs name an exception by its type, with the SQLSTATE of a PostgreSQL error (`EngineExceptions.NameOf`), never by its
+- the engine's logs name an exception by its type, with the SQLSTATE of a PostgreSQL error (`ExceptionNames.NameOf`), never by its
   text; a failed step or worker tick adds the stack trace and the types inside it (`EngineExceptions.TraceOf`), again without text
+- a loop that fails on each pass (worker ticks, the listener, the broadcaster, the asset worker, source pipelines) writes the
+  first failure of a streak, each new failure name and one line a minute (`FailureStreak`), then one recovery line with the count
+- one claim runs inside one log scope holding `RunId` and `WorkItemId`; its events name them too, as the console sink shows no scope
 - the worker waits `PollInterval` or until a running claim ends, whichever comes first: a run's own completion locks its run row
   and the claim query skips locked rows, so a full wait would leave the slots idle; a finished claim is dropped first so
   `Task.WhenAny` cannot return at once; with no parallel run only the shared slot works; a failed scheduler tick rolls back only

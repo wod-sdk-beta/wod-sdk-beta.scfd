@@ -13,6 +13,7 @@
     <PackageReference Include="WoD.Sdk.Beta.Be" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\to-extract\be\packages\Core\WoD.Sdk.Beta.Be.ToExtract.csproj" />
     <ProjectReference Include="..\..\to-extract\eca\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
     <ProjectReference Include="..\Collection.Abstractions\WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions.csproj" />
   </ItemGroup>

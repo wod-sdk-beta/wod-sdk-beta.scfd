@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -17,7 +18,7 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Resolves posts into subjects and serves the operator's reads and corrections over PostgreSQL.</summary>
-internal sealed class SubjectBroker(
+internal sealed partial class SubjectBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IOptionsMonitor<SubjectOptions> options,
     TimeProvider time,
@@ -250,14 +251,13 @@ internal sealed class SubjectBroker(
                 var result = await ResolveAsync(connection, transaction, claim.PostId, claim.ContentHash, cancellationToken, advice);
                 await transaction.CommitAsync(cancellationToken);
                 if (result is Result<SubjectResolveModel>.Failure { Error: var error })
-                    logger.LogDebug("Subject resolution of post {PostId} dropped: {Reason}", claim.PostId, error.Message);
+                    LogResolutionDropped(claim.PostId, error.Type);
                 await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
                 // The type and SQLSTATE only: a store error's own text may quote the post.
-                logger.LogError("Subject resolution failed for post {PostId} with {ErrorType} {SqlState}; it retries later", claim.PostId,
-                    error.GetType().Name, (error as PostgresException)?.SqlState);
+                LogResolutionFailed(claim.PostId, ExceptionNames.NameOf(error));
                 await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
                     time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
                     cancellationToken);
@@ -394,4 +394,11 @@ internal sealed class SubjectBroker(
 
     private static JsonElement? Element(JsonNode? node) =>
         node is null ? null : JsonDocument.Parse(node.ToJsonString()).RootElement.Clone();
+
+    [LoggerMessage(EventId = 1605, Level = LogLevel.Debug, Message = "Subject resolution of post {PostId} dropped: {ErrorType}")]
+    private partial void LogResolutionDropped(Guid postId, AppErrorType errorType);
+
+    [LoggerMessage(EventId = 1606, Level = LogLevel.Error,
+        Message = "Subject resolution failed for post {PostId} ({ExceptionType}); it retries later")]
+    private partial void LogResolutionFailed(Guid postId, string exceptionType);
 }

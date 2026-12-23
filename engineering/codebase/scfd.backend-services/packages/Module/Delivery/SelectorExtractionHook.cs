@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
@@ -8,7 +10,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Queues the extractions a selector's new pairs call for, after it was created or changed.</summary>
 /// <remarks>Described in <c>engineering/development/subscription-selectors.md</c>.</remarks>
-internal sealed class SelectorExtractionHook(
+internal sealed partial class SelectorExtractionHook(
     IServiceProvider services,
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     ILogger<SelectorExtractionHook> logger) : ISelectorUpdateHook
@@ -27,11 +29,12 @@ internal sealed class SelectorExtractionHook(
         var result = await broker.BackfillAsync(new PostExtractionBackfillRequest { SinceUtc = windowSinceUtc, Limit = BackfillLimit }, cancellationToken);
         if (result is not Result<int>.Success { Value: var queued })
         {
-            logger.LogDebug("Selector subscription {SubscriptionId} queued no extractions: {Reason}", subscriptionId, ((Result<int>.Failure)result).Error.Message);
+            AppErrorType errorType = ((Result<int>.Failure)result).Error.Type;
+            LogExtractionsNotQueued(subscriptionId, errorType);
             return;
         }
 
-        logger.LogInformation("Selector subscription {SubscriptionId} queued {Count} extractions", subscriptionId, queued);
+        LogExtractionsQueued(subscriptionId, queued);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         // A row a worker holds takes a place in the limit but is not queued again, so the count lacks it.
@@ -42,8 +45,20 @@ internal sealed class SelectorExtractionHook(
         var (matching, left) = await PostgresSelectorRepository.CountExtractionsAsync(connection, wanted, windowSinceUtc, cancellationToken);
         // The verb takes the newest posts first and counts the queued ones again, so its limit covers them too.
         if (left > 0)
-            logger.LogWarning("Selector subscription {SubscriptionId} left {Left} matching posts without an extraction; queue them with "
-                + "extract backfill{Since} --limit {Limit}", subscriptionId, left,
-                windowSinceUtc is { } since ? $" --since {since.ToUniversalTime():yyyy-MM-ddTHH:mm:ssZ}" : string.Empty, matching);
+        {
+            string sinceArgument = windowSinceUtc is { } since ? $" --since {since.ToUniversalTime():yyyy-MM-ddTHH:mm:ssZ}" : string.Empty;
+            LogPostsLeftUnextracted(subscriptionId, left, sinceArgument, matching);
+        }
     }
+
+    [LoggerMessage(EventId = 1703, Level = LogLevel.Debug, Message = "Selector subscription {SubscriptionId} queued no extractions: {ErrorType}")]
+    private partial void LogExtractionsNotQueued(Guid subscriptionId, AppErrorType errorType);
+
+    [LoggerMessage(EventId = 1704, Level = LogLevel.Information,
+        Message = "Selector subscription {SubscriptionId} queued {ExtractionCount} extractions")]
+    private partial void LogExtractionsQueued(Guid subscriptionId, int extractionCount);
+
+    [LoggerMessage(EventId = 1705, Level = LogLevel.Warning, Message = "Selector subscription {SubscriptionId} left {PostCount} "
+        + "matching posts without an extraction; queue them with extract backfill{SinceArgument} --limit {Limit}")]
+    private partial void LogPostsLeftUnextracted(Guid subscriptionId, long postCount, string sinceArgument, long limit);
 }

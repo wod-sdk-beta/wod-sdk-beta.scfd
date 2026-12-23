@@ -1,7 +1,7 @@
-using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -24,8 +24,8 @@ public sealed class PipelineAutoOffTests
     [Fact]
     public async Task TenBlockedRuns_ShouldTurnTheCollectingSchedulesOff_AndLeaveTheProcessRowTheStateAndManualRuns()
     {
-        var logs = new CapturedLogs();
-        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<ILoggerProvider>(logs));
+        var logger = new FakeLogger<PipelineAutoOff>();
+        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<ILogger<PipelineAutoOff>>(logger));
         var registration = await host.RegisterAsync(schedules:
             [Interval(WorkType.Capture), Interval(WorkType.Check, 24), Manual(WorkType.Refresh), Interval(WorkType.PostContentProcessing)]);
         await host.ExecuteAsync("UPDATE scfd.schedules SET next_due_at=@due", ("due", host.Clock.GetUtcNow().AddDays(1)));
@@ -61,8 +61,11 @@ public sealed class PipelineAutoOffTests
         pipeline.AutoOff.Failures.Should().Be(10);
         pipeline.AutoOff.ReasonType.Should().Be(FetchOutcomeType.Blocked);
         (await StateAsync(host, registration.PipelineId)).Should().Be(new PipelineAutoOffState(10, true, 10, pipeline.AutoOff));
-        var warning = logs.Warnings.Should().ContainSingle().Which;
-        warning.Should().Contain(registration.PipelineId.ToString()).And.Contain("blocked").And.NotContain("http");
+        var warning = Warnings(logger).Should().ContainSingle().Which;
+        warning.Id.Id.Should().Be(1018);
+        warning.GetStructuredStateValue("PipelineId").Should().Be(registration.PipelineId.ToString());
+        warning.GetStructuredStateValue("FetchOutcomeType").Should().Be("blocked");
+        warning.Message.Should().NotContain("http");
 
         (await RunAsync(host, registration.PipelineId)).Status.Should().Be(RunStatus.Partial, "a run started by hand still runs");
     }
@@ -237,8 +240,8 @@ public sealed class PipelineAutoOffTests
     [Fact]
     public async Task ARowThatFailsAtQueueTimeOnEverySlot_ShouldTurnTheRowsOffThroughTheScheduler()
     {
-        var logs = new CapturedLogs();
-        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<ILoggerProvider>(logs));
+        var logger = new FakeLogger<PipelineAutoOff>();
+        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<ILogger<PipelineAutoOff>>(logger));
         var registration = await host.RegisterAsync(pipelineScope: new() { Url = "https://mstar.uz/unpublished" },
             schedules: [Interval(WorkType.PostPreviewCapture), Interval(WorkType.PostFollowUpCapture)]);
         using (var scope = host.Services.CreateScope())
@@ -263,7 +266,7 @@ public sealed class PipelineAutoOffTests
         state.Off.Should().NotBeNull();
         state.Off!.Failures.Should().Be(3);
         state.Off.ReasonType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
-        logs.Warnings.Should().ContainSingle();
+        Warnings(logger).Should().ContainSingle();
 
         var runCount = await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p", ("p", registration.PipelineId));
         using var after = host.Services.CreateScope();
@@ -354,8 +357,8 @@ public sealed class PipelineAutoOffTests
     [Fact]
     public async Task AFailedManualRunOnAPipelineThatIsAlreadyOff_ShouldWriteNoSecondRecord()
     {
-        var logs = new CapturedLogs();
-        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<ILoggerProvider>(logs));
+        var logger = new FakeLogger<PipelineAutoOff>();
+        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<ILogger<PipelineAutoOff>>(logger));
         var registration = await host.RegisterAsync(schedules: [Interval(WorkType.Capture)]);
         using (var scope = host.Services.CreateScope())
             (await scope.ServiceProvider.GetRequiredService<PipelineAutoOff>().SetAfterAsync(registration.PipelineId, 2)).ValueOrThrow();
@@ -371,7 +374,7 @@ public sealed class PipelineAutoOffTests
 
         manual.Status.Should().Be(RunStatus.Partial);
         (await StateAsync(host, registration.PipelineId)).Off.Should().Be(record);
-        logs.Warnings.Should().ContainSingle();
+        Warnings(logger).Should().ContainSingle();
     }
 
     private static ScheduleDeclaration Interval(WorkType kind, int hours = 1) => new()
@@ -430,31 +433,6 @@ public sealed class PipelineAutoOffTests
     private static Task<bool> IsEnabledAsync(EngineHost host, Guid pipeline, string kind) =>
         host.ScalarAsync<bool>("SELECT is_enabled FROM scfd.schedules WHERE pipeline_id=@p AND type=@k", ("p", pipeline), ("k", kind));
 
-    /// <summary>Keeps the warnings the auto-off logs, to check what they name.</summary>
-    private sealed class CapturedLogs : ILoggerProvider
-    {
-        private readonly ConcurrentQueue<string> warnings = [];
-
-        internal IReadOnlyList<string> Warnings => [.. warnings];
-
-        public ILogger CreateLogger(string categoryName) =>
-            categoryName.EndsWith(nameof(PipelineAutoOff), StringComparison.Ordinal) ? new Sink(warnings) : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
-
-        public void Dispose()
-        {
-        }
-
-        private sealed class Sink(ConcurrentQueue<string> warnings) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => true;
-
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            {
-                if (logLevel == LogLevel.Warning)
-                    warnings.Enqueue(formatter(state, exception));
-            }
-        }
-    }
+    private static IEnumerable<FakeLogRecord> Warnings(FakeLogger<PipelineAutoOff> logger) =>
+        logger.Collector.GetSnapshot().Where(record => record.Level == LogLevel.Warning);
 }

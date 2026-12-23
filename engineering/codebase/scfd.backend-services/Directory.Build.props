@@ -57,6 +57,12 @@
     <RunSettingsFilePath>$(MSBuildThisFileDirectory)tests.runsettings</RunSettingsFilePath>
   </PropertyGroup>
 
+  <!-- Logging rules (wod-ws logging convention § Enforcement): a template that varies or miscounts its arguments fails
+       every build. CA1727, CA1848 and CA1873 warn (.editorconfig), so they fail where warnings are errors. -->
+  <PropertyGroup>
+    <WarningsAsErrors>$(WarningsAsErrors);CA2254;CA2017</WarningsAsErrors>
+  </PropertyGroup>
+
   <!--
     Versions. A package release passes -p:Version (from the newest be-v* tag, engineering/scripts/next-version.sh),
     which wins over everything here. The image build passes APP_VERSION (X.Y.Z from the version track). A local

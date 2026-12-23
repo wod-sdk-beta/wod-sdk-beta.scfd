@@ -1,6 +1,6 @@
 # Backend SDK additions
 
-`WoD.Sdk.Beta.Be.ToExtract` stages four additions to Core. It has no SCFD, ECA, Dapper or EF dependency.
+`WoD.Sdk.Beta.Be.ToExtract` stages five additions to Core. It has no SCFD, ECA, Dapper or EF dependency.
 
 ## Key validation
 
@@ -15,6 +15,12 @@ and `Matches` in that order.
 `UtcNow` is at offset zero and cut down, never rounded, to whole microseconds, so a time stored in a `timestamptz`
 reads back equal. `AddUtcClock()` registers it once, over the registered `TimeProvider` or the system one, and keeps
 an earlier `IUtcClock`. A test drives it through a fake `TimeProvider`.
+
+## Failure streak
+
+`FailureStreak` belongs in Core's `src/Foundation/Logging/`. One background loop owns one and asks it before each failure
+line: the first failure of a streak and each new failure name are due, then each name once a minute. `End()` after a good
+pass gives the counts and the duration for one recovery line, or null. It writes no log itself and is not thread-safe.
 
 ## PostgreSQL range writes
 

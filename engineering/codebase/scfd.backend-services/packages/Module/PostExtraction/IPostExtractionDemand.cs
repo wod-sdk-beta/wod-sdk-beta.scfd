@@ -90,7 +90,12 @@ internal sealed class ConfiguredPostExtractionDemand(IOptionsMonitor<PostExtract
 internal sealed class PostExtractionGate(IServiceProvider services, IServiceProviderIsService registered)
 {
     /// <summary>Gets whether extraction can queue and run in this host.</summary>
-    internal bool IsEnabled => registered.IsService(typeof(IAiRunner)) && registered.IsService(typeof(IPostExtractionDemand));
+    internal bool IsEnabled => MissingDependencyType is null;
+
+    /// <summary>Gets the type name of the service extraction lacks in this host; null when it can queue and run.</summary>
+    internal string? MissingDependencyType => !registered.IsService(typeof(IAiRunner)) ? nameof(IAiRunner)
+        : !registered.IsService(typeof(IPostExtractionDemand)) ? nameof(IPostExtractionDemand)
+        : null;
 
     /// <summary>Gets whether a done extraction queues its post's subject resolution in this host.</summary>
     internal bool IsResolvingSubjects => services.GetService<SubjectGate>()?.IsEnabled == true;

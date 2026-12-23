@@ -6,7 +6,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Keeps a monthly partition of <c>scfd.captures</c> ready for this month and the next three.</summary>
 /// <remarks>Described in <c>Migrations/migrations.md</c> § Schema, <c>096-capture-partition-upkeep</c>.</remarks>
-internal sealed class CapturePartitions(
+internal sealed partial class CapturePartitions(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     ILogger<CapturePartitions> logger)
 {
@@ -27,8 +27,11 @@ internal sealed class CapturePartitions(
         await command.ExecuteNonQueryAsync(cancellationToken);
 
         foreach (var warning in warnings.Except(reported))
-            logger.LogWarning("Capture partitions: {Reason}", warning);
+            LogPartitionWarningRaised(warning);
 
         reported = warnings;
     }
+
+    [LoggerMessage(EventId = 1306, Level = LogLevel.Warning, Message = "Capture partitions: {Reason}")]
+    private partial void LogPartitionWarningRaised(string reason);
 }

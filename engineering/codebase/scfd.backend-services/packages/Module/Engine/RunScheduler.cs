@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -14,7 +15,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Queues due schedule rows into runs and turns a failing pipeline off.</summary>
-internal sealed class RunScheduler(
+internal sealed partial class RunScheduler(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IRegistrationBroker registry,
     IEnumerable<ISourceAdapter> adapters,
@@ -91,8 +92,9 @@ internal sealed class RunScheduler(
             catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 await transaction.RollbackAsync(CandidateSavepoint, cancellationToken);
-                logger.LogWarning("The {ScheduleKind} schedule {ScheduleId} could not queue its run ({Error}); it is tried again after {RetryAfter}",
-                    KindName(kind), id, EngineExceptions.NameOf(error), FailedScheduleRetry);
+                string scheduleKind = KindName(kind);
+                long delayMs = (long)FailedScheduleRetry.TotalMilliseconds;
+                LogScheduleRunFailed(scheduleKind, id, ExceptionNames.NameOf(error), delayMs);
                 // The row's next slot moves on, so it stops sorting first and the rows behind it are reached.
                 await connection.ExecuteAsync(transaction,
                     "UPDATE scfd.schedules SET next_due_at=@next WHERE id=@id", cancellationToken, ("id", id), ("next", now + FailedScheduleRetry));
@@ -122,8 +124,8 @@ internal sealed class RunScheduler(
         }
         catch (Exception error) when (error is ArgumentException or Cronos.CronFormatException or TimeZoneNotFoundException)
         {
-            logger.LogWarning("Disabling invalid {ScheduleKind} schedule {ScheduleId} ({Error})", KindName(schedule.Type), id,
-                EngineExceptions.NameOf(error));
+            string scheduleKind = KindName(schedule.Type);
+            LogScheduleDisabled(scheduleKind, id, ExceptionNames.NameOf(error));
             await connection.ExecuteAsync(transaction,
                 "UPDATE scfd.schedules SET is_enabled=false WHERE id=@id", cancellationToken, ("id", id));
             return false;
@@ -159,4 +161,11 @@ internal sealed class RunScheduler(
     }
 
     private static string KindName(WorkType kind) => RegistrationRules.ScheduleKindName(kind);
+
+    [LoggerMessage(EventId = 1011, Level = LogLevel.Warning,
+        Message = "The {ScheduleKind} schedule {ScheduleId} could not queue its run ({ExceptionType}); it is tried again in {DelayMs}ms")]
+    private partial void LogScheduleRunFailed(string scheduleKind, Guid scheduleId, string exceptionType, long delayMs);
+
+    [LoggerMessage(EventId = 1012, Level = LogLevel.Warning, Message = "Invalid {ScheduleKind} schedule {ScheduleId} disabled ({ExceptionType})")]
+    private partial void LogScheduleDisabled(string scheduleKind, Guid scheduleId, string exceptionType);
 }

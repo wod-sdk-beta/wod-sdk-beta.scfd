@@ -9,6 +9,7 @@ using WoD.Sdk.Beta.Be.Ai.Inferences;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
@@ -19,7 +20,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Extracts tagged posts through the shared AI runner and stores each checked answer.</summary>
-internal sealed class PostExtractionBroker(
+internal sealed partial class PostExtractionBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     PostExtractionGate gate,
     PostSections sections,
@@ -168,8 +169,7 @@ internal sealed class PostExtractionBroker(
             catch (Exception error) when (error is not OperationCanceledException)
             {
                 // The type and SQLSTATE only: a store error's own text may quote the post.
-                logger.LogError("Post extraction {UseCase} failed for post {PostId} with {ErrorType} {SqlState}; it retries later", claim.Kind,
-                    claim.PostId, error.GetType().Name, (error as PostgresException)?.SqlState);
+                LogExtractionFailed(claim.Kind, claim.PostId, ExceptionNames.NameOf(error));
                 await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
                     time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
                     cancellationToken);
@@ -339,4 +339,8 @@ internal sealed class PostExtractionBroker(
     {
         internal static CallResult Unavailable(AiFailureReasonType reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null, 0);
     }
+
+    [LoggerMessage(EventId = 1405, Level = LogLevel.Error,
+        Message = "Post extraction {UseCaseKey} failed for post {PostId} ({ExceptionType}); it retries later")]
+    private partial void LogExtractionFailed(string useCaseKey, Guid postId, string exceptionType);
 }

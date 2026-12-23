@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -13,7 +14,7 @@ using WorkClaim = WoD.Sdk.Beta.Be.Scfd.Module.Engine.ScfdEngine.WorkClaim;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Runs one claim: the step, the extraction, the fenced result write and the auto-off check.</summary>
-internal sealed class WorkExecutor(
+internal sealed partial class WorkExecutor(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     WorkCompletion completion,
     IEnumerable<IStepBroker> brokers,
@@ -30,6 +31,11 @@ internal sealed class WorkExecutor(
     /// <summary>Runs one claim: the step, the extraction, the fenced result write and the auto-off check.</summary>
     internal async Task ExecuteAsync(WorkClaim claim, CancellationToken cancellationToken)
     {
+        using var scope = logger.BeginScope(new Dictionary<string, object?>
+        {
+            ["RunId"] = claim.Item.RunId,
+            ["WorkItemId"] = claim.Item.WorkItemId,
+        });
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         lifetime.CancelAfter(options.Value.StepTimeout);
         var trace = new StepTrace(database, claim.Item, claim.Owner, clock, logger, cancellationToken);
@@ -110,8 +116,8 @@ internal sealed class WorkExecutor(
         }
         catch (Exception error)
         {
-            logger.LogError("SCFD step {Step} failed in run {RunId} ({Error})\n{StackTrace}", claim.Item.StepKey, claim.Item.RunId,
-                EngineExceptions.NameOf(error), EngineExceptions.TraceOf(error));
+            string stackTrace = EngineExceptions.TraceOf(error);
+            LogStepFailed(claim.Item.StepKey, claim.Item.RunId, ExceptionNames.NameOf(error), stackTrace);
             result = new StepResult { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The step could not read its content. See the host log." };
         }
 
@@ -143,12 +149,11 @@ internal sealed class WorkExecutor(
         }
         catch (Exception error)
         {
-            logger.LogWarning("Saved capture processing failed for work item {WorkItemId} in run {RunId} ({Error})",
-                claim.Item.WorkItemId, claim.Item.RunId, EngineExceptions.NameOf(error));
+            LogSavedCaptureFailed(claim.Item.WorkItemId, claim.Item.RunId, ExceptionNames.NameOf(error));
             processed = new(new StepResult
                 {
                     OutcomeType = FetchOutcomeType.UnexpectedContent,
-                    Message = $"The processing result could not be read ({EngineExceptions.NameOf(error)}).",
+                    Message = $"The processing result could not be read ({ExceptionNames.NameOf(error)}).",
                 },
                 CanRetry: CaptureProcessors.Resolve(services, claim.Frozen.Stage)?.IsAiRequired is not true);
         }
@@ -180,9 +185,8 @@ internal sealed class WorkExecutor(
         {
             // The refused completion rolled back; a fresh fenced one fails the item, since the same data is refused again.
             string message = error is WorkCompletion.StoreRefusalException ? error.Message
-                : $"The store rejected the data ({EngineExceptions.NameOf(error)}).";
-            logger.LogWarning("The store refused a result of work item {WorkItemId} in run {RunId} ({Error})",
-                claim.Item.WorkItemId, claim.Item.RunId, EngineExceptions.NameOf(error));
+                : $"The store rejected the data ({ExceptionNames.NameOf(error)}).";
+            LogResultRefused(claim.Item.WorkItemId, claim.Item.RunId, ExceptionNames.NameOf(error));
             if (index is int refusedOperation)
                 trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: message));
             StepResult refused = result with
@@ -200,4 +204,16 @@ internal sealed class WorkExecutor(
             throw;
         }
     }
+
+    [LoggerMessage(EventId = 1014, Level = LogLevel.Error,
+        Message = "SCFD step {StepKey} failed in run {RunId} ({ExceptionType})\n{StackTrace}")]
+    private partial void LogStepFailed(string stepKey, Guid runId, string exceptionType, string stackTrace);
+
+    [LoggerMessage(EventId = 1015, Level = LogLevel.Error,
+        Message = "Saved capture processing failed for work item {WorkItemId} in run {RunId} ({ExceptionType})")]
+    private partial void LogSavedCaptureFailed(Guid workItemId, Guid runId, string exceptionType);
+
+    [LoggerMessage(EventId = 1016, Level = LogLevel.Warning,
+        Message = "The store refused a result of work item {WorkItemId} in run {RunId} ({ExceptionType})")]
+    private partial void LogResultRefused(Guid workItemId, Guid runId, string exceptionType);
 }

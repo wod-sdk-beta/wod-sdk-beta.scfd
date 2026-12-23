@@ -13,7 +13,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Holds a pipeline's failure threshold and turns its collecting schedules off when it is met.</summary>
 /// <remarks>Call after a run's completion commits; the count is read from <c>scfd.runs</c>, never stored.</remarks>
-public sealed class PipelineAutoOff(
+public sealed partial class PipelineAutoOff(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IOptions<ScfdEngineOptions> options,
     TimeProvider clock,
@@ -129,9 +129,8 @@ public sealed class PipelineAutoOff(
             UPDATE scfd.pipelines SET auto_off_at=@now,auto_off_run_id=@run,auto_off_failures=@failures,auto_off_reason=@reason
             WHERE id=@pipeline
             """, ct, ("now", now), ("run", newest), ("failures", after), ("reason", reason), ("pipeline", pipelineId));
-        logger.LogWarning(
-            "Pipeline {PipelineId} turned its {Kinds} schedules off after {Failures} failed runs in a row; run {RunId} ended {Reason}",
-            pipelineId, string.Join(",", kinds.Order(StringComparer.Ordinal)), after, newest, reason);
+        string workTypes = string.Join(",", kinds.Order(StringComparer.Ordinal));
+        LogSchedulesTurnedOff(pipelineId, workTypes, after, newest, reason);
         return true;
     }
 
@@ -232,6 +231,10 @@ public sealed class PipelineAutoOff(
 
         return await ReadAsync(pipelineId, ct);
     }
+
+    [LoggerMessage(EventId = 1018, Level = LogLevel.Warning, Message = "Pipeline {PipelineId} turned its {WorkTypes} schedules off "
+        + "after {FailureCount} failed runs in a row; run {FailedRunId} ended {FetchOutcomeType}")]
+    private partial void LogSchedulesTurnedOff(Guid pipelineId, string workTypes, int failureCount, Guid failedRunId, string? fetchOutcomeType);
 }
 
 /// <summary>Represents a pipeline's automatic schedule turn-off state.</summary>

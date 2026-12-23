@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -19,7 +20,7 @@ public sealed class DeliveryPostFiltersTests
         // The throttle is shared by every owner in the process, so this test keeps a key of its own.
         string key = $"throwing-{Guid.NewGuid():N}";
         var clock = new ManualClock();
-        var logger = new RecordingLogger();
+        var logger = new FakeLogger();
         var filters = new DeliveryPostFilters([new ThrowingFilter(key)], logger, clock);
 
         filters.IsPassing(key, Envelope).Should().BeNull("a filter that throws decides nothing");
@@ -27,31 +28,34 @@ public sealed class DeliveryPostFiltersTests
         clock.Advance(TimeSpan.FromSeconds(59));
         filters.IsPassing(key, Envelope).Should().BeNull();
 
-        var warning = logger.Entries.Should().ContainSingle().Which;
+        var warning = logger.Collector.GetSnapshot().Should().ContainSingle().Which;
+        warning.Id.Id.Should().Be(1701);
         warning.Level.Should().Be(LogLevel.Warning);
-        warning.Exception.Should().BeOfType<InvalidOperationException>().Which.Message.Should().Be("fixture failure");
-        warning.Message.Should().Contain(key);
+        warning.GetStructuredStateValue("FilterKey").Should().Be(key);
+        warning.GetStructuredStateValue("ExceptionType").Should().Be(nameof(InvalidOperationException));
+        warning.Exception.Should().BeNull("an exception's message can quote the post");
+        warning.Message.Should().NotContain("fixture failure");
 
-        var otherOwner = new RecordingLogger();
+        var otherOwner = new FakeLogger();
         new DeliveryPostFilters([new ThrowingFilter(key)], otherOwner, clock).IsPassing(key, Envelope).Should().BeNull();
-        otherOwner.Entries.Should().BeEmpty("another owner within the same minute shares the key's throttle");
+        otherOwner.Collector.GetSnapshot().Should().BeEmpty("another owner within the same minute shares the key's throttle");
 
         clock.Advance(TimeSpan.FromSeconds(1));
         filters.IsPassing(key, Envelope).Should().BeNull();
-        logger.Entries.Should().HaveCount(2, "a minute later the same failure is logged again");
+        logger.Collector.GetSnapshot().Should().HaveCount(2, "a minute later the same failure is logged again");
     }
 
     [Fact]
     public void Evaluate_ShouldNotLog_WhenTheFilterDecides()
     {
         string key = $"deciding-{Guid.NewGuid():N}";
-        var logger = new RecordingLogger();
+        var logger = new FakeLogger();
         var filters = new DeliveryPostFilters([new DecidingFilter(key)], logger, new ManualClock());
 
         filters.IsPassing(key, Envelope).Should().BeTrue();
         filters.IsPassing(null, Envelope).Should().BeTrue();
         filters.IsPassing($"unregistered-{Guid.NewGuid():N}", Envelope).Should().BeNull("an absent filter decides nothing either");
-        logger.Entries.Should().BeEmpty();
+        logger.Collector.GetSnapshot().Should().BeEmpty();
     }
 
     private sealed class ThrowingFilter(string key) : IDeliveryPostFilter
@@ -75,17 +79,5 @@ public sealed class DeliveryPostFiltersTests
         public override DateTimeOffset GetUtcNow() => now;
 
         internal void Advance(TimeSpan by) => now += by;
-    }
-
-    private sealed class RecordingLogger : ILogger
-    {
-        internal List<(LogLevel Level, Exception? Exception, string Message)> Entries { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            Entries.Add((logLevel, exception, formatter(state, exception)));
     }
 }

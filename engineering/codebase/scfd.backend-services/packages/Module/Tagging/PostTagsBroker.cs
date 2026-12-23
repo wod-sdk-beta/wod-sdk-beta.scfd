@@ -9,6 +9,7 @@ using WoD.Sdk.Beta.Be.Ai.Inferences;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
@@ -19,7 +20,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Tags posts through the shared AI runner and stores each answer per title-and-text hash.</summary>
-internal sealed class PostTagsBroker(
+internal sealed partial class PostTagsBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     ModulePostBroker posts,
     ListingFieldMaps listingMaps,
@@ -153,8 +154,7 @@ internal sealed class PostTagsBroker(
             catch (Exception error) when (error is not OperationCanceledException)
             {
                 // The type and SQLSTATE only: a store error's own text may quote the post.
-                logger.LogError("Post tagging failed for post {PostId} with {ErrorType} {SqlState}; it retries later", claim.PostId,
-                    error.GetType().Name, (error as PostgresException)?.SqlState);
+                LogTaggingFailed(claim.PostId, ExceptionNames.NameOf(error));
                 await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
                     time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
                     cancellationToken);
@@ -286,4 +286,7 @@ internal sealed class PostTagsBroker(
     {
         internal static CallResult Unavailable(AiFailureReasonType reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null, 0);
     }
+
+    [LoggerMessage(EventId = 1406, Level = LogLevel.Error, Message = "Post tagging failed for post {PostId} ({ExceptionType}); it retries later")]
+    private partial void LogTaggingFailed(Guid postId, string exceptionType);
 }

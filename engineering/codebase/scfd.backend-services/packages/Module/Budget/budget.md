@@ -20,7 +20,7 @@ stop before a provider credit runs out (`engineering/development/ai-operations.m
   once per model and process. The state is not changed by it.
 - `ProcessingBudget` is a singleton: it reads the scoped log in a scope of its own, keeps a reading for `RefreshInterval`
   (one refresh at a time; callers that arrive meanwhile wait for it and take its reading), keeps the last good reading when a read fails, and with none fails closed at `hard`
-  (`ReadFailed`) when a limit is set. It never throws into a worker and logs each change of state once.
+  (`ReadFailed`) when a limit is set. It never throws into a worker, writes one line per failed read and logs each change of state once.
 - Who gates on it: `PostTagsBroker` and `PostExtractionBroker` (`ProcessDueAsync` claims nothing at `hard`; a call takes
   `BudgetReading.Routes` — the last route only at `soft`; an operator `RunAsync` is refused with `Conflict` at `hard`),
   `RentalTermsV2Processor` in `sources/Module` (no model call at `hard`) and `PostReprocessingBroker` (a dry run carries the
