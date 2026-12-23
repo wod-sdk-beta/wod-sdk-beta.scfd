@@ -29,7 +29,7 @@ export interface PassAttempts {
 
 /** Finds the call the answer came from: the pass's inference id, else the newest that succeeded, else the newest. */
 export function attemptsOf(pass: ProcessedPassModel): PassAttempts {
-  const all = pass.attempts ?? [];
+  const all = pass.attempts;
   const index = (() => {
     const named = all.findIndex((attempt) => attempt.id === pass.inferenceId);
     if (named >= 0) return named;

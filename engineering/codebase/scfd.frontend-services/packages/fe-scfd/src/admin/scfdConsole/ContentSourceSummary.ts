@@ -1,15 +1,7 @@
-import {
-  type ContentSourceAttentionType,
-  type ContentSourceSummaryModel,
-  AttentionSeverity,
-  AttentionKind,
-} from '../../contracts';
+import { type ContentSourceSummaryModel, AttentionSeverity, AttentionKind } from '../../contracts';
 import { WorkLabels } from './PipelineActivity';
 import { attentionFact, OverviewWords } from './ContentSourceWords';
 import { ContentSourceTab } from './ContentSourceTab';
-
-/** What an attention row is about: a server problem, or the session's worker being off. */
-export type AttentionRowKind = ContentSourceAttentionType | 'workerOff';
 
 /** The source tabs that own a problem. */
 export type AttentionTab =
@@ -18,7 +10,7 @@ export type AttentionTab =
 /** One row of the attention list, ready to draw: its glyph's severity, its fact, its time and the tab that owns it. */
 export interface AttentionRow {
   readonly key: string;
-  readonly kind: AttentionRowKind;
+  readonly kind: AttentionKind;
   readonly severity: AttentionSeverity;
   readonly fact: string;
   readonly at?: string;
@@ -38,18 +30,18 @@ export interface AttentionGroup {
 }
 
 /** The tab each problem belongs to: a stage's to Pipelines, a run's to Runs, the host's to Settings. */
-export function attentionTab(kind: AttentionRowKind): AttentionTab {
+export function attentionTab(kind: AttentionKind): AttentionTab {
   if (kind === AttentionKind.StageFailed || kind === AttentionKind.Backlog) return ContentSourceTab.Pipelines;
   if (kind === AttentionKind.HostPaused || kind === AttentionKind.Refusal) return ContentSourceTab.Settings;
   return ContentSourceTab.Runs;
 }
 
 /** The rows about the whole source, whatever section the server names; a row without a section is one too. */
-const ContentSourceWideKinds: ReadonlySet<AttentionRowKind> = new Set([
-  'workerOff',
-  'hostPaused',
-  'refusal',
-  'runsNeedAttention',
+const ContentSourceWideKinds: ReadonlySet<AttentionKind> = new Set([
+  AttentionKind.WorkerOff,
+  AttentionKind.HostPaused,
+  AttentionKind.Refusal,
+  AttentionKind.RunsNeedAttention,
 ]);
 
 const SeverityRank: Readonly<Record<AttentionRow['severity'], number>> = {
@@ -86,8 +78,8 @@ export function attentionGroups(
   const rows: AttentionRow[] = options.workerOff
     ? [
         {
-          key: 'workerOff',
-          kind: 'workerOff',
+          key: AttentionKind.WorkerOff,
+          kind: AttentionKind.WorkerOff,
           severity: AttentionSeverity.Warning,
           fact: OverviewWords.WorkerOff,
           tab: ContentSourceTab.Runs,

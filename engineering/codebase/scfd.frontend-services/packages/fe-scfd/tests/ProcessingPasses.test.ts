@@ -127,7 +127,7 @@ describe('processing passes', () => {
   });
 
   it('says a pass without an inference row has no logged cost', async () => {
-    const wrapper = show([{ ...listing, attempts: undefined, answer: { ...listing.answer, costMicroUsd: undefined } }]);
+    const wrapper = show([{ ...listing, attempts: [], answer: { ...listing.answer, costMicroUsd: undefined } }]);
     await flushPromises();
     const row = wrapper.get('li[data-pass="extract-listing"]');
     expect(row.text()).toContain('Costnot logged');

@@ -68,13 +68,13 @@ theme.
 - Run time bounds are ISO 8601 instants and either bound limits the results to finished runs; `to` must be after `from`; the server clamps the page size to 1 through `ContentSourceRunLimits.max` and uses its default when omitted.
 - `ContentSourceRunPage` carries the matching `totalCount` and the source's whole-history `counts`; an absent `nextPageToken` ends the collection.
 - `ContentSourceRunCounts` counts a source's runs over its whole history, whatever the page's filters; a client that learns of one run's change patches that pipeline's entry and sums again, without a recount.
-- `RunModel.NeedsAttention` mirrors `RunAttention.Matches`: failed, interrupted, or partial for a reason other than `pageLimit` / `itemLimit`.
-- The Overview read returns each section's stages now and next, what needs the operator and its days of activity; a client that predates it, or the runs read, leaves it out, as an older host leaves out `NeedsAttention`.
-- The overview's processed count is the posts that carry a tags answer of any status, the total of the unfiltered processed list; an older host omits it.
+- `RunModel.isAttentionNeeded` mirrors `RunAttention.IsMatch`: failed, interrupted, or partial for a reason other than `pageLimit` / `itemLimit`.
+- `getContentSourceSummary` reads each section's stages now and next, what needs the operator and its days of activity.
+- The overview's processed count is the posts that carry a completed tags answer, the total of the unfiltered processed list.
 - An overview row's `isAvailable` is required: false means this host has not loaded the source's package, so nothing of it runs or is due, while its stored switches, posts and run history still read; running it answers 409, or 403 when it is also not `active` (such as retired), turned off or an import source.
 - `GET api/content-sources/{id}/processed/{postId}` opens one processed post in full; `POST api/content-sources/{id}/processed/query` takes the posts query's shape without its one-post narrowing.
 - An evidence key is the field's JSON path as the flags name it: `occurrences[0]`, `prices[1]`, `registration.opens`, `registration.deadline`, `price` or `rentalTerms.deposit`.
-- A pass's attempts are every call the inference log holds for it over the revision its answer is about, oldest first: failed calls and earlier re-runs beside the one whose id is `inferenceId`; empty for a rule's answer or without an inference log; an older host omits them.
+- A pass's attempts are every call the inference log holds for it over the revision its answer is about, oldest first: failed calls and earlier re-runs beside the one whose id is `inferenceId`; empty for a rule's answer or without an inference log.
 - `CatalogContentSourceModel` is one source the image registers, a publisher or a site, keyed like `ocharo.afisha`, with whether this instance turned it on; operators read the whole catalog.
 - `createSubjectsClient` implements `ISubjectsBroker` over `api/subjects`, over the pool: search, a subject with its occurrences by year, its posts page by page, the calendar of occurrences and the change feed; every read needs `posts:read`.
 

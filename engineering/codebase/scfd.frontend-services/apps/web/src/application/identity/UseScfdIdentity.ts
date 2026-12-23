@@ -24,7 +24,7 @@ export function createScfdIdentity(enabled = true) {
   const access = shallowRef<ConsoleAccess>();
   const message = ref<string | null>(null);
   const bridge = createAuthBridge<BffUser>({ getIdentity: BffSessionExtensions.identity });
-  const bff = createBffStrategy({ sync: { channelName: 'harvest.identity' } });
+  const bff = createBffStrategy({ sync: { channelName: 'scfd.identity' } });
   const api = createApiClient({ credentials: 'same-origin' });
   bridge.subscribeExpired(() => {
     message.value = 'Your session has ended. Sign in again.';
@@ -79,12 +79,12 @@ export function createScfdIdentity(enabled = true) {
   return { identityEnabled, access, message, bridge, bff, strategy, resolveError };
 }
 
-export const ScfdIdentityKey: InjectionKey<ReturnType<typeof createScfdIdentity>> = Symbol('harvest.identity');
+export const ScfdIdentityKey: InjectionKey<ReturnType<typeof createScfdIdentity>> = Symbol('scfd.identity');
 
 /** Composes the shared Identity session and request lifetime with SCFD's authorized console client. */
 export function useScfdIdentity() {
   const provided = inject(ScfdIdentityKey);
-  if (!provided) throw new Error('Harvest Identity requires its app provider.');
+  if (!provided) throw new Error('SCFD Identity requires its app provider.');
   const runtime = provided;
   const auth = useBffAuth();
   const epoch = ref(0);

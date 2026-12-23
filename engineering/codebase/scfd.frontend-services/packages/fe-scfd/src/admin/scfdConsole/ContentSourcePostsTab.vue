@@ -169,10 +169,9 @@ const ArrowClass = `z-20 size-8 border border-white/20 bg-black/35 text-white ri
 const FallbackTileClass = 'absolute inset-0 grid place-items-center bg-gradient-to-br from-primary-soft to-muted';
 // Retain a failed image's fallback when virtualization remounts the card.
 const failedImages = reactive(new Set<string>());
-/** A post's usable images in order: the list's `imageUrls`, else its first image alone. */
+/** A post's usable images in order. */
 function imagesOf(post: ContentSourcePostModel) {
-  const urls = post.imageUrls?.length ? post.imageUrls : post.imageUrl ? [post.imageUrl] : [];
-  return urls.map((url) => imageSrcOf(url)).filter((src): src is string => !!src);
+  return post.imageUrls.map((url) => imageSrcOf(url)).filter((src): src is string => !!src);
 }
 
 /** Whether a card has a picture to lie on: one of its images has not failed. */

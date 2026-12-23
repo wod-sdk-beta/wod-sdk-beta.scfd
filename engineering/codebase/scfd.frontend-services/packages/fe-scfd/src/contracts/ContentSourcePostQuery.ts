@@ -82,7 +82,7 @@ export interface ContentSourceFilteredPage<Item> {
   /** Every post of the source (or every processed post) with no search and no filter. */
   readonly total: number;
   /** The filter keys the server did not know and ignored. */
-  readonly ignored?: readonly string[];
+  readonly ignored: readonly string[];
   /** The facets of `type`, `section`, `language` and `availability`. */
   readonly facets: readonly ContentSourcePostFacet[];
   readonly defaultPageSize?: number;

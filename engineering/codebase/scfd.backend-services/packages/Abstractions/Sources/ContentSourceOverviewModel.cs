@@ -54,7 +54,7 @@ public sealed record ContentSourceOverviewModel
     /// <summary>Gets how many distinct posts this source shows, including posts with no section.</summary>
     public int? PostCount { get; init; }
 
-    /// <summary>Gets how many of the source's non-merged posts carry a tags answer, whatever its status.</summary>
+    /// <summary>Gets how many of the source's non-merged posts carry a completed tags answer.</summary>
     public int? ProcessedCount { get; init; }
 
     /// <summary>Gets daily counts of newly seen post links.</summary>

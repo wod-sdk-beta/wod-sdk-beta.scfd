@@ -115,8 +115,8 @@ const runwayDetails: ContentSourceProcessedPostDetailsModel = {
     { field: 'languages', certaintyType: 'stated', quotes: ['The show is in Uzbek and English'] },
   ],
   passes: [
-    { passType: 'post-tags', status: 'done', inferenceId: RunId, answer: runway.tags.answer },
-    { passType: 'extract-event', status: 'done', answer: runway.extraction!.answer },
+    { passType: 'post-tags', status: 'done', inferenceId: RunId, answer: runway.tags.answer, attempts: [] },
+    { passType: 'extract-event', status: 'done', answer: runway.extraction!.answer, attempts: [] },
   ],
 };
 
@@ -145,6 +145,7 @@ const bare: ContentSourceProcessedPostDetailsModel = {
       passType: 'post-tags',
       status: 'done',
       answer: { provider: 'openai', model: 'gpt-5-mini', answeredAt: Answered },
+      attempts: [],
     },
   ],
 };
@@ -442,7 +443,13 @@ describe('processed post page', () => {
       evidence: [],
       passes: [
         runwayDetails.passes[0]!,
-        { passType: 'extract-event', status: 'failed', errorType: 'answerInvalid', answer: runway.extraction!.answer },
+        {
+          passType: 'extract-event',
+          status: 'failed',
+          errorType: 'answerInvalid',
+          answer: runway.extraction!.answer,
+          attempts: [],
+        },
       ],
     } as ContentSourceProcessedPostDetailsModel;
     const { wrapper } = open(failedExtraction);

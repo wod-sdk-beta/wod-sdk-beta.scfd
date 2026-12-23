@@ -6,7 +6,6 @@ export {
   type ConsolePlace,
   type ScfdConsole,
   type ScfdConsoleOptions,
-  type PipelineDraft,
   type PostDetails,
   type SectionCheck,
   type SectionScheduleUpdate,

@@ -7,15 +7,6 @@ export const TenantStatus = {
 } as const;
 
 export type TenantStatus = (typeof TenantStatus)[keyof typeof TenantStatus];
-/** Defines the api key state. */
-export const ApiKeyStatus = {
-  /** Refers to the active state. */
-  Active: 'active',
-  /** Refers to the revoked state. */
-  Revoked: 'revoked',
-} as const;
-
-export type ApiKeyStatus = (typeof ApiKeyStatus)[keyof typeof ApiKeyStatus];
 /** Defines the platform a source publishes on. */
 export const PlatformInstanceType = {
   /** Refers to a platform that is none of the named ones, such as any website. */

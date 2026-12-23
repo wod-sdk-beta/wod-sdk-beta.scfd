@@ -885,25 +885,3 @@ export const RunAttemptOutcomeType = {
 } as const;
 
 export type RunAttemptOutcomeType = (typeof RunAttemptOutcomeType)[keyof typeof RunAttemptOutcomeType];
-
-/** Defines what a tenant's API key may do, mirroring `ApiKeyScopeType`. */
-export const ApiKeyScopeType = {
-  /** Refers to the pipelines:read scope. */
-  PipelinesRead: 'pipelines:read',
-  /** Refers to the pipelines:run scope. */
-  PipelinesRun: 'pipelines:run',
-  /** Refers to the pipelines:manage scope. */
-  PipelinesManage: 'pipelines:manage',
-  /** Refers to the subscriptions:manage scope. */
-  SubscriptionsManage: 'subscriptions:manage',
-  /** Refers to the events:read scope. */
-  EventsRead: 'events:read',
-  /** Refers to the links:submit scope. */
-  LinksSubmit: 'links:submit',
-  /** Refers to the entries:write scope. */
-  EntriesWrite: 'entries:write',
-  /** Refers to the posts:read scope. */
-  PostsRead: 'posts:read',
-} as const;
-
-export type ApiKeyScopeType = (typeof ApiKeyScopeType)[keyof typeof ApiKeyScopeType];

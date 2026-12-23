@@ -50,3 +50,24 @@ describe('page boundaries', () => {
     expect(await lintPage(statement)).toEqual([]);
   });
 });
+
+/** Lints a file's source and returns what the page-import rule said about it. */
+async function lintPageImport(filePath: string, code: string) {
+  const [result] = await eslint.lintText(code, { filePath });
+  return result!.messages.filter((message) => message.ruleId === 'no-restricted-syntax');
+}
+
+describe('who imports a page', () => {
+  it.each([
+    ['src/presentation/shell/Probe.ts', "import Page from '../console/pages/HomePage.vue'; void Page;"],
+    ['src/application/system/Probe.ts', "export { default } from '../../presentation/console/pages/HomePage.vue';"],
+    ['src/bootstrap/Probe.ts', "void import('../presentation/console/pages/HomePage.vue');"],
+  ])('rejects a page imported from %s', async (filePath, code) => {
+    expect(await lintPageImport(filePath, code)).toHaveLength(1);
+  });
+
+  it('lets the router load one', async () => {
+    const code = "void import('../../presentation/console/pages/HomePage.vue');";
+    expect(await lintPageImport('src/bootstrap/router/Probe.ts', code)).toEqual([]);
+  });
+});

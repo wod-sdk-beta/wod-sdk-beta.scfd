@@ -262,7 +262,9 @@ function choose(wrapper: ReturnType<typeof mount>, filters: Record<string, reado
 }
 
 function show(pages: ContentSourceProcessedPage[]) {
-  const query = vi.fn(async () => ResultExtensions.ok(pages.shift() ?? { items: [], matched: 0, total: 0, facets }));
+  const query = vi.fn(async () =>
+    ResultExtensions.ok(pages.shift() ?? { items: [], matched: 0, total: 0, ignored: [], facets }),
+  );
   session = sessionOf(query);
   const wrapper = mount(ContentSourceProcessedTab, {
     props: { source },
@@ -396,7 +398,7 @@ describe('processed words', () => {
 
 describe('processed tab', () => {
   it('shows the processed title, type, extraction summary and answering brand in the gallery', async () => {
-    const { wrapper, query } = show([{ items: [runway, essay], matched: 2, total: 2, facets }]);
+    const { wrapper, query } = show([{ items: [runway, essay], matched: 2, total: 2, ignored: [], facets }]);
     await flushPromises();
 
     expect(query).toHaveBeenCalledWith('afisha', firstRead, expect.any(AbortSignal));
@@ -433,7 +435,7 @@ describe('processed tab', () => {
     wrapper.get('[data-filter-summary-count] > span > span').text();
 
   it('renders the Posts tab’s filter bar, ending in the summary that counts every processed post at rest', async () => {
-    const { wrapper } = show([{ items: [runway, essay], matched: 2, total: 2, facets }]);
+    const { wrapper } = show([{ items: [runway, essay], matched: 2, total: 2, ignored: [], facets }]);
     await flushPromises();
     const bar = wrapper.get('[data-source-filter-bar]');
     const filters = bar.get('[role="group"][aria-label="Filter processed posts"]');
@@ -460,9 +462,11 @@ describe('processed tab', () => {
     let finish!: (page: ContentSourceProcessedPage) => void;
     const query = vi
       .fn()
-      .mockResolvedValueOnce(ResultExtensions.ok({ items: [runway, essay], matched: 8, total: 8, facets }))
+      .mockResolvedValueOnce(ResultExtensions.ok({ items: [runway, essay], matched: 8, total: 8, ignored: [], facets }))
       .mockImplementationOnce(() => new Promise((resolve) => (finish = (page) => resolve(ResultExtensions.ok(page)))))
-      .mockResolvedValueOnce(ResultExtensions.ok({ items: [runway, essay], matched: 8, total: 8, facets }));
+      .mockResolvedValueOnce(
+        ResultExtensions.ok({ items: [runway, essay], matched: 8, total: 8, ignored: [], facets }),
+      );
     session = sessionOf(query);
     const wrapper = mount(ContentSourceProcessedTab, {
       props: { source },
@@ -476,7 +480,7 @@ describe('processed tab', () => {
     await nextTick();
     expect(query.mock.calls.at(-1)?.[1]).toMatchObject({ filters: { type: ['event'] } });
     expect(wrapper.get('[data-filter-summary-count]').attributes('aria-busy')).toBe('true');
-    finish({ items: [runway], matched: 1, total: 8, facets });
+    finish({ items: [runway], matched: 1, total: 8, ignored: [], facets });
     await flushPromises();
     expect(countOf(wrapper)).toBe('1 of 8');
 
@@ -491,7 +495,7 @@ describe('processed tab', () => {
     const query = vi
       .fn()
       .mockImplementationOnce(() => new Promise((resolve) => (finish = (page) => resolve(ResultExtensions.ok(page)))))
-      .mockResolvedValue(ResultExtensions.ok({ items: [runway], matched: 1, total: 5, facets }));
+      .mockResolvedValue(ResultExtensions.ok({ items: [runway], matched: 1, total: 5, ignored: [], facets }));
     session = sessionOf(query);
     const wrapper = mount(ContentSourceProcessedTab, {
       props: { source },
@@ -500,7 +504,7 @@ describe('processed tab', () => {
     wrappers.push(wrapper);
     await flushPromises();
     expect(wrapper.getComponent({ name: 'FilterSummary' }).props('total')).toBe(8);
-    finish({ items: [runway, essay], matched: 2, total: 5, facets });
+    finish({ items: [runway, essay], matched: 2, total: 5, ignored: [], facets });
     await flushPromises();
     expect(countOf(wrapper)).toBe('2 of 5');
     choose(wrapper, { type: ['event'] });
@@ -529,7 +533,7 @@ describe('processed tab', () => {
     wrapper.findAll('article [data-processed-link]').map((link) => link.text());
 
   it('asks the SDK for a grid of 30 to 90 cards a page, keyed by post, each card an item of the window', async () => {
-    const { wrapper, query } = show([{ items: [runway, essay], matched: 2, total: 2, facets }]);
+    const { wrapper, query } = show([{ items: [runway, essay], matched: 2, total: 2, ignored: [], facets }]);
     await flushPromises();
     expect(loadMoreOptions()).toMatchObject({ pageSizes: { minimum: 30, maximum: 90 }, layout: 'grid' });
     expect(loadMoreOptions().key(runway)).toBe('runway');
@@ -547,7 +551,7 @@ describe('processed tab', () => {
     const query = vi
       .fn()
       .mockImplementationOnce(() => new Promise((resolve) => (finish = (page) => resolve(ResultExtensions.ok(page)))))
-      .mockResolvedValue(ResultExtensions.ok({ items: [], matched: 0, total: 0, facets }));
+      .mockResolvedValue(ResultExtensions.ok({ items: [], matched: 0, total: 0, ignored: [], facets }));
     session = sessionOf(query);
     const wrapper = mount(ContentSourceProcessedTab, {
       props: { source },
@@ -560,7 +564,7 @@ describe('processed tab', () => {
     expect(standIns.every((item) => item.attributes('aria-hidden') === 'true')).toBe(true);
     expect(wrapper.find('article').exists()).toBe(false);
 
-    finish({ items: [], matched: 0, total: 0, facets });
+    finish({ items: [], matched: 0, total: 0, ignored: [], facets });
     await flushPromises();
     expect(wrapper.text()).toContain('No processed posts yet');
     expect(wrapper.text()).toContain('Posts appear here once tags are ready.');
@@ -574,8 +578,8 @@ describe('processed tab', () => {
 
   it('reads the search, filters and sort on the server, and pages the grid on with the cursor behind Show more', async () => {
     const { wrapper, query } = paged({
-      '': () => ResultExtensions.ok({ items: [runway], nextCursor: 'more', matched: 2, total: 2, facets }),
-      more: () => ResultExtensions.ok({ items: [essay], matched: 2, total: 2, facets }),
+      '': () => ResultExtensions.ok({ items: [runway], nextCursor: 'more', matched: 2, total: 2, ignored: [], facets }),
+      more: () => ResultExtensions.ok({ items: [essay], matched: 2, total: 2, ignored: [], facets }),
     });
     await flushPromises();
     const asked = {
@@ -602,9 +606,10 @@ describe('processed tab', () => {
 
   it('stays automatic after one Show more when a filter changes: the next first page asks no press', async () => {
     const { wrapper } = paged({
-      '': () => ResultExtensions.ok({ items: [runway], nextCursor: 'more', matched: 3, total: 3, facets }),
-      more: () => ResultExtensions.ok({ items: [essay], nextCursor: 'last', matched: 3, total: 3, facets }),
-      last: () => ResultExtensions.ok({ items: [flat], matched: 3, total: 3, facets }),
+      '': () => ResultExtensions.ok({ items: [runway], nextCursor: 'more', matched: 3, total: 3, ignored: [], facets }),
+      more: () =>
+        ResultExtensions.ok({ items: [essay], nextCursor: 'last', matched: 3, total: 3, ignored: [], facets }),
+      last: () => ResultExtensions.ok({ items: [flat], matched: 3, total: 3, ignored: [], facets }),
     });
     await flushPromises();
     await button(wrapper, 'Show more')!.trigger('click');
@@ -622,11 +627,11 @@ describe('processed tab', () => {
   it('tells the console toast of a failed next page once, keeps the cards and offers Show more again', async () => {
     let failing = true;
     const { wrapper } = paged({
-      '': () => ResultExtensions.ok({ items: [runway], nextCursor: 'more', matched: 2, total: 2, facets }),
+      '': () => ResultExtensions.ok({ items: [runway], nextCursor: 'more', matched: 2, total: 2, ignored: [], facets }),
       more: () =>
         failing
           ? ResultExtensions.fail({ kind: 'offline' })
-          : ResultExtensions.ok({ items: [essay], matched: 2, total: 2, facets }),
+          : ResultExtensions.ok({ items: [essay], matched: 2, total: 2, ignored: [], facets }),
     });
     await flushPromises();
     await button(wrapper, 'Show more')!.trigger('click');
@@ -648,7 +653,7 @@ describe('processed tab', () => {
     const query = vi
       .fn()
       .mockResolvedValueOnce(ResultExtensions.fail({ kind: 'offline' }))
-      .mockResolvedValueOnce(ResultExtensions.ok({ items: [], matched: 0, total: 0, facets }));
+      .mockResolvedValueOnce(ResultExtensions.ok({ items: [], matched: 0, total: 0, ignored: [], facets }));
     session = sessionOf(query);
     const wrapper = mount(ContentSourceProcessedTab, {
       props: { source },
@@ -667,9 +672,9 @@ describe('processed tab', () => {
   it('reads the head again on Refresh and when the browser tab regains focus, and never polls', async () => {
     const interval = vi.spyOn(globalThis, 'setInterval');
     const { wrapper, query } = show([
-      { items: [runway], matched: 1, total: 1, facets },
-      { items: [essay, runway], matched: 2, total: 2, facets },
-      { items: [flat, essay, runway], matched: 3, total: 3, facets },
+      { items: [runway], matched: 1, total: 1, ignored: [], facets },
+      { items: [essay, runway], matched: 2, total: 2, ignored: [], facets },
+      { items: [flat, essay, runway], matched: 3, total: 3, ignored: [], facets },
     ]);
     await flushPromises();
     expect(query).toHaveBeenCalledTimes(1);
@@ -1166,7 +1171,8 @@ describe('processed post kind icons', () => {
       overviewOf: () => source,
       pageTitle: ref<string>(),
       readContentSourceProcessedPost: async () => ResultExtensions.ok({ post, evidence: [], passes: [] }),
-      queryContentSourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets }),
+      queryContentSourcePosts: async () =>
+        ResultExtensions.ok({ items: [], matched: 0, total: 0, ignored: [], facets }),
     } as unknown as ScfdConsole;
     const wrapper = mount(ProcessedPostPanel, {
       props: { contentSourceId: source.contentSourceId, postId: post.postId },
@@ -1202,7 +1208,7 @@ describe('processed and subject routes', () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
       const path = new URL(String(input), 'https://console.example/').pathname;
       const data = path.endsWith('/processed/query')
-        ? { items: [runway], matched: 1, total: 4, nextCursor: 'c2', facets: [] }
+        ? { items: [runway], matched: 1, total: 4, nextCursor: 'c2', ignored: [], facets: [] }
         : path.endsWith('/posts') || path.endsWith('/events')
           ? { data: [], next: 'n', hasMore: false }
           : path.endsWith('/calendar')
@@ -1245,7 +1251,7 @@ describe('processed and subject routes', () => {
       fetch: async (input) =>
         Response.json({
           data: String(input).includes('/processed')
-            ? { items: [{ postId: 'p', title: 't' }], matched: 1, total: 1, facets: [] }
+            ? { items: [{ postId: 'p', title: 't' }], matched: 1, total: 1, ignored: [], facets: [] }
             : { data: [{ postId: 'p' }], hasMore: false },
         }),
     });

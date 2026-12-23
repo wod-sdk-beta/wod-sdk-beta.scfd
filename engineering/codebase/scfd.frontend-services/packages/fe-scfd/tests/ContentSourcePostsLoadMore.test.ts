@@ -61,6 +61,7 @@ const post = (id: string): ContentSourcePostModel => ({
   lastUpdatedAt: '2026-11-16T00:00:00Z',
   language: 'ru',
   url: 'https://afisha.uz/ru/' + id,
+  imageUrls: [],
 });
 
 const page = (items: ContentSourcePostModel[], total: number, nextCursor: string | null): ContentSourcePostPage => ({
@@ -68,6 +69,7 @@ const page = (items: ContentSourcePostModel[], total: number, nextCursor: string
   matched: total,
   total,
   nextCursor,
+  ignored: [],
   defaultPageSize: 30,
   maxPageSize: 90,
   facets: [{ key: 'type', options: [{ value: 'event', label: 'Event', count: total }] }],

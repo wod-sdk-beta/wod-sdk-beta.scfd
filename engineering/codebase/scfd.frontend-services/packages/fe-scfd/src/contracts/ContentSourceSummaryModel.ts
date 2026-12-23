@@ -83,12 +83,9 @@ export const AttentionKind = {
 
 export type AttentionKind = (typeof AttentionKind)[keyof typeof AttentionKind];
 
-/** The kind of a row of the attention list, under its earlier name. */
-export type ContentSourceAttentionType = AttentionKind;
-
 /** Mirrors `ContentSourceAttentionModel`: one problem that needs the operator. */
 export interface ContentSourceAttentionModel {
-  readonly type: ContentSourceAttentionType;
+  readonly type: AttentionKind;
   readonly severityLevel: AttentionSeverity;
   readonly pipelineId?: string;
   readonly stageType?: PipelineStageKind;

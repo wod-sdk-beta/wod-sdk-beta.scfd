@@ -337,6 +337,7 @@ function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pause
                           firstSeenAt: '2026-11-10T08:12:00Z',
                           lastUpdatedAt: '2026-11-10T08:12:00Z',
                           pipelineId: 'pipeline-1',
+                          imageUrls: [],
                         },
                       ]
                     : path === '/api/posts/post-1'
@@ -404,6 +405,7 @@ function fixtureFetch({ groups = 1, pauseIdle = false }: { groups?: 1 | 2; pause
             items,
             matched: items.length,
             total: all.length,
+            ignored: [],
             facets: [
               {
                 key: 'type',

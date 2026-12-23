@@ -33,7 +33,7 @@ interface ConsolePoolOptions {
 
 /** Orders runs newest first. @internal */
 function newestFirst(a: RunModel, b: RunModel) {
-  return (b.queuedAtUtc ?? '').localeCompare(a.queuedAtUtc ?? '');
+  return b.queuedAtUtc.localeCompare(a.queuedAtUtc);
 }
 
 /** Everything the console reads of the open workspace and keeps on screen, refreshed while the tab is visible. */
@@ -61,11 +61,7 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
   const requestedCapabilities = new Set<string>();
 
   /** Every loaded run of the pool, newest first. */
-  const runs = computed(() =>
-    Object.entries(runsByPipeline.value)
-      .flatMap(([pipelineId, rows]) => rows.map((run) => (run.pipelineId ? run : { ...run, pipelineId })))
-      .sort(newestFirst),
-  );
+  const runs = computed(() => Object.values(runsByPipeline.value).flat().sort(newestFirst));
 
   const poolRead = createLatestRead(async (signal) => {
     const open = api;

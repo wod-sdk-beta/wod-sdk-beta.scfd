@@ -40,6 +40,7 @@ const post = (id: string, extra: Partial<ContentSourcePostModel> = {}): ContentS
   lastUpdatedAt: '2026-11-16T00:00:00Z',
   language: 'ru',
   url: 'https://afisha.uz/ru/' + id,
+  imageUrls: [],
   ...extra,
 });
 const page = (items: ContentSourcePostModel[]): ContentSourcePostPage => ({
@@ -47,6 +48,7 @@ const page = (items: ContentSourcePostModel[]): ContentSourcePostPage => ({
   matched: items.length,
   total: items.length,
   nextCursor: null,
+  ignored: [],
   defaultPageSize: 2,
   maxPageSize: 6,
   facets: [],
@@ -85,7 +87,7 @@ function tooltipOf(wrapper: VueWrapper, element: Element) {
 
 describe('posts cards', () => {
   it('darkens the tint under the white pills of a card with no picture, and only there', async () => {
-    const wrapper = await mountTab('cards', [post('bare'), post('shown', { imageUrl: 'https://afisha.uz/a.jpg' })]);
+    const wrapper = await mountTab('cards', [post('bare'), post('shown', { imageUrls: ['https://afisha.uz/a.jpg'] })]);
     const cards = wrapper.findAll('.group\\/post-card');
     expect(cards).toHaveLength(2);
     expect(cards[0]!.classes()).toContain('[--tint-shade:rgb(0_0_0/0.6)]');

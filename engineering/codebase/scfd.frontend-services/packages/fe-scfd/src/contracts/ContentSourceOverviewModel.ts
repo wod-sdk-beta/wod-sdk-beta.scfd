@@ -126,7 +126,7 @@ export interface ContentSourceOverviewModel {
   /** The earliest next capture among enabled schedules of unpaused sections. */
   readonly nextPostFollowUpCaptureAt?: string;
   readonly postCount?: number;
-  /** The posts with a tags answer of any status, the unfiltered processed total. */
+  /** The posts with a completed tags answer, the unfiltered processed total. */
   readonly processedCount?: number;
   /** New posts per UTC day over 14 days, oldest first; the last entry is today. */
   readonly newPostsDaily: readonly number[];
@@ -186,7 +186,7 @@ export interface ContentSourcePostModel {
   /** The post's first image, as the source published it; omitted when it has none. */
   readonly imageUrl?: string;
   /** The post's images in order, including the full gallery for listings. */
-  readonly imageUrls?: readonly string[];
+  readonly imageUrls: readonly string[];
   /** Unresolved photo and phone capture issues on a post detail lookup. */
   readonly captureFlags?: readonly string[];
   /** Housing facts when SCFD recognizes the listing's source fields. */

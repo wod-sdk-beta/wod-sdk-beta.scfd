@@ -171,7 +171,7 @@ export interface ScfdConsoleOptions {
 }
 
 /** The new pipeline a source and one of its sections describe. */
-export interface PipelineDraft {
+interface PipelineDraft {
   readonly contentSourceId: string;
   readonly name?: string;
   /** The chosen section's URL; omitted, the pipeline follows the whole source. */
@@ -1026,7 +1026,6 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     overviewOf,
     publisherOf,
     sourceName,
-    adapterSectionOf,
     sectionLabel,
     sectionParts,
     pipelineLabel,
@@ -1037,9 +1036,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     retryConnect,
     disconnect,
     registerTenant,
-    declarePipeline,
     declareCustomPipeline,
-    savePipeline,
     savePipelineLimits,
     startRun,
     setPipelinePaused,

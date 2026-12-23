@@ -69,7 +69,7 @@ export default defineConfig(({ command, mode }) => {
             source: JSON.stringify({
               contract: 'scfd.console.v1',
               version,
-              sourceRevision: process.env.HARVEST_SOURCE_REVISION ?? process.env.VCS_REF ?? null,
+              sourceRevision: process.env.VCS_REF ?? null,
             }),
           });
         },

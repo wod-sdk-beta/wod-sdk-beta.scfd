@@ -1427,7 +1427,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         city: row.base.location?.mentions.find((mention) => mention.type === MentionKind.City)?.text,
         url: row.links[0]?.url,
         imageUrl: row.base.media?.find((item) => item.type === MediaType.Image)?.url,
-        imageUrls: row.base.media?.filter((item) => item.type === MediaType.Image).map((item) => item.url),
+        imageUrls: row.base.media?.filter((item) => item.type === MediaType.Image).map((item) => item.url) ?? [],
         text: row.base.text,
         ...(goneAt ? { goneAt } : {}),
       }));

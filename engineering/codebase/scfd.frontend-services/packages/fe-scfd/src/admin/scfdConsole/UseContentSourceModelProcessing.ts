@@ -12,11 +12,7 @@ const ModelProcessingWords: Readonly<Record<ModelProcessingModeType, string>> = 
 /** Reads a source's model processing mode and its label. */
 export function useContentSourceModelProcessing(contentSourceId: MaybeRefOrGetter<string>) {
   const session = useScfdConsole();
-  const mode = computed<ModelProcessingModeType | undefined>(() => {
-    const source = session.contentSourceOf(toValue(contentSourceId));
-    if (source?.modelProcessingModeType) return source.modelProcessingModeType;
-    return source?.isAiAllowed === true ? 'auto' : source?.isAiAllowed === false ? 'off' : undefined;
-  });
+  const mode = computed(() => session.contentSourceOf(toValue(contentSourceId))?.modelProcessingModeType);
   const label = computed(() => (mode.value ? ModelProcessingWords[mode.value] : undefined));
 
   return { mode, label };

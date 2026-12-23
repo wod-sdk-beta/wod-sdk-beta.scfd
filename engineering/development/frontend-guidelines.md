@@ -345,7 +345,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 ### Source page layout
 
 - `ContentSourcePanel` is one source on its own page, as Wheelhouse opens a product: the header card over the Overview, Posts
-  (what the source gave), Processed (what the AI made of it, on a client that reads it), Runs and, for operators,
+  (what the source gave), Processed (what the AI made of it), Pipelines, Runs and, for operators,
   Settings tabs. A tab label carries no count -- each tab counts in its own filter summary. Each tab is its own place,
   `/sources/{id}/{tab}`, so a change goes through the host app's router.
 - The tab strip scrolls sideways on a narrow screen and fades the edge with more tabs; labels drop to `text-xs` on a
@@ -614,7 +614,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   circle; without one it is the `xl` circle of the pipeline and processing rows, a card fill and an edge.
 - `ProcessingPasses` lists every pass that processed the post in one row shape (`ProcessingPassRow`): the AI passes
   (tags, extraction) with their final call and its earlier attempts, then the capture processors that read this
-  source's captures of the post, when the host serves them, each with its output. A processors read that failed says so.
+  source's captures of the post, each with its output. A processors read that failed says so.
 - A pass row shows the mark of the provider that answered (a rule's glyph for a rule), the pass and its model, then the
   final call's start time, duration, cost, tokens, prompt and run. The pass's other calls -- a retry after a failure, an
   earlier re-run -- fold into a block with their outcome and cost.
@@ -639,6 +639,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - `ConsolePool` holds everything the console reads of the open workspace and keeps on screen, apart from the session's
   actions: one slot per list, each with its own state, so a list shows as soon as it arrives. Every read ends within 15
   seconds, as failed when it hangs.
+- Each refresh reads six lists, then the runs one pipeline at a time, on every page: 20 pipelines make 312 requests a
+  minute. `GET api/runs` takes one `pipelineId`, and a source's runs page would drop a quiet pipeline's newest runs.
+  One read is missing: the newest runs of several named pipelines, or of all, up to a limit for each.
 - `refresh()` always reads afresh and cancels the refresh and the runs retry under way, so no answer from before a
   change lands after it, and it resolves once the fresh lists are on screen. The timer leaves a refresh under way alone.
   A pipeline a write answers with is kept at once, so the next edit builds on it even when the read after it fails.

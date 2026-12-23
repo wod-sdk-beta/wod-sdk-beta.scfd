@@ -373,8 +373,8 @@ function filteredPage<Item>(isItem: (item: unknown) => boolean) {
       (page.nextCursor == null || typeof page.nextCursor === 'string') &&
       countOf(page.matched) &&
       countOf(page.total) &&
-      (page.ignored === undefined ||
-        (Array.isArray(page.ignored) && page.ignored.every((key) => typeof key === 'string'))) &&
+      Array.isArray(page.ignored) &&
+      page.ignored.every((key) => typeof key === 'string') &&
       (page.defaultPageSize === undefined || (countOf(page.defaultPageSize) && page.defaultPageSize > 0)) &&
       (page.maxPageSize === undefined || countOf(page.maxPageSize)) &&
       Array.isArray(page.facets) &&
@@ -390,7 +390,7 @@ function filteredPage<Item>(isItem: (item: unknown) => boolean) {
           ),
       );
     return valid
-      ? ResultExtensions.ok({ ...page, ignored: page.ignored ?? [] } as ContentSourceFilteredPage<Item>)
+      ? ResultExtensions.ok(page as ContentSourceFilteredPage<Item>)
       : ResultExtensions.fail(ApiFailureFactory.create('protocol'));
   };
 }

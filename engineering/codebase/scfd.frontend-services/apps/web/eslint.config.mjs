@@ -48,4 +48,20 @@ export default [
     files: ['src/presentation/**/pages/**/*.{ts,vue}'],
     rules: { 'no-restricted-imports': disallow(['bootstrap', 'integration', 'fe-scfd/kit']) },
   },
+  // Only the router loads a page; `\u002F` is `/`, which a selector's pattern cannot hold.
+  {
+    files: ['src/**/*.{ts,vue}'],
+    ignores: ['src/presentation/**/pages/**', 'src/bootstrap/router/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ':matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration)' +
+            '[source.value=/(^|\\u002F)pages\\u002F/]',
+          message: 'Only the router loads a page.',
+        },
+      ],
+    },
+  },
 ];

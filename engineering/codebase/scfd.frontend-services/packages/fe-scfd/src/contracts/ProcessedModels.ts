@@ -198,7 +198,7 @@ export interface ProcessedPassModel {
   readonly inferenceId?: string;
   readonly answer: ProcessedAnswerModel;
   /** Every call the inference log holds for this pass over the revision, oldest first; empty for a rule's answer. */
-  readonly attempts?: readonly ProcessedAttemptModel[];
+  readonly attempts: readonly ProcessedAttemptModel[];
 }
 
 /** Mirrors `ProcessedAttemptModel`: one model call of a pass, from the inference log. */

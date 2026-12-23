@@ -52,6 +52,7 @@ const post = (id: string, extra: Partial<ContentSourcePostModel> = {}): ContentS
   language: 'ru',
   startsAt: '2026-11-18',
   url: 'https://afisha.uz/ru/' + id,
+  imageUrls: [],
   ...extra,
 });
 const page = (items: ContentSourcePostModel[], extra: Partial<ContentSourcePostPage> = {}): ContentSourcePostPage => ({
@@ -59,6 +60,7 @@ const page = (items: ContentSourcePostModel[], extra: Partial<ContentSourcePostP
   matched: items.length,
   total: items.length,
   nextCursor: null,
+  ignored: [],
   defaultPageSize: 2,
   maxPageSize: 6,
   facets: [
@@ -529,7 +531,7 @@ describe('post list review refinements', () => {
     query().mockResolvedValue(
       ok(
         page([
-          post('one', { imageUrl: 'https://afisha.uz/media/one.jpg' }),
+          post('one', { imageUrls: ['https://afisha.uz/media/one.jpg'] }),
           post('two', { title: 'Concert two ' + 'long '.repeat(20) }),
         ]),
       ),

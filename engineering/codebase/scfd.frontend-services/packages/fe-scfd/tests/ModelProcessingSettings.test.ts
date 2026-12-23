@@ -15,7 +15,6 @@ let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
 
 const wrappers: VueWrapper[] = [];
-const isAiAllowed = ref<boolean>();
 const modelProcessing = ref<ModelProcessingModeType>();
 const hasContentSourceScope = ref(true);
 const saveStage = vi.fn(async () => ({ ok: true, value: true }));
@@ -35,7 +34,6 @@ const source: ContentSourceOverviewModel = {
 };
 
 beforeEach(() => {
-  isAiAllowed.value = false;
   modelProcessing.value = undefined;
   hasContentSourceScope.value = true;
   saveStage.mockClear();
@@ -53,7 +51,6 @@ beforeEach(() => {
     sectionsOf: () => [],
     canCapture: () => false,
     contentSourceOf: () => ({
-      isAiAllowed: isAiAllowed.value,
       modelProcessingModeType: modelProcessing.value,
       status: 'active',
     }),
@@ -182,15 +179,7 @@ describe('source model processing settings', () => {
     expect(settings.text()).toContain(note);
   });
 
-  it('reads an older host that reports only isAiAllowed as automatic or off', () => {
-    isAiAllowed.value = true;
-    expect(shown(mountContentSourceSettings())).toBe('Automatic');
-    isAiAllowed.value = false;
-    expect(shown(mountContentSourceSettings())).toBe('Off');
-  });
-
   it('reads "Unavailable" until the setting is known, and only with source management access', () => {
-    isAiAllowed.value = undefined;
     expect(shown(mountContentSourceSettings())).toBe('Unavailable');
 
     hasContentSourceScope.value = false;

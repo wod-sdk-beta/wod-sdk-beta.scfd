@@ -56,7 +56,8 @@ async function mountPost(details: PostDetails, { processed = false } = {}) {
     capabilities: shallowRef({}),
     pageTitle: shallowRef<string>(),
     readPost: async () => ResultExtensions.ok(details),
-    queryContentSourcePosts: async () => ResultExtensions.ok({ items: [], matched: 0, total: 0, facets: [] }),
+    queryContentSourcePosts: async () =>
+      ResultExtensions.ok({ items: [], matched: 0, total: 0, ignored: [], facets: [] }),
     readContentSourceProcessedPost: async () =>
       processed
         ? ResultExtensions.ok({} as ContentSourceProcessedPostDetailsModel)
