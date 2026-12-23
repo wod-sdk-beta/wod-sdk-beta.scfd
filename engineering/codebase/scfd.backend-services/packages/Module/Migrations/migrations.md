@@ -467,6 +467,21 @@ rows intact and avoid a general checksum repair.
   table, the trigger and its function; the names stand in `scfd.subjects`.
   - The fill holds the subjects against writers: 1.4 s for 15,317 of them, 11 to 23 s for 60,000 on a busy machine. A larger
     store needs a longer `Command Timeout` than the driver's 30 s.
+- `105-olx-start-addresses` drops the newest-first parameter from OLX's start addresses, since OLX's `robots.txt` disallows a query
+  with `search[` (`sources/OlxAdapter/olx-adapter.md` § Start addresses). A pipeline of an OLX source that starts at a catalog
+  address with `search[order]=created_at:desc` alone, in either spelling, takes the plain address in `scope` and `scope_key`; its id,
+  plan, schedules, links and history stay. The startup sync then adopts it by that URL, or updates the one it already declared.
+  - An address with any other parameter stays, and so does one whose plain address another pipeline of the source holds; of two
+    that would meet, the declared one moves, else the older. A pipeline left behind is refused at each run until an operator
+    changes its address or turns it off. If it is a declared one, the sync stops the start with `RouteTaken` and names the holder.
+  - Unfinished work moves too. A run queued before 105 holds the old address in its work item, and `robots.txt` refuses it there:
+    the run fails, and the refusal pauses OLX's lane, which all its pipelines share, for 15 minutes, twice as long at each further
+    refusal in a row. It pauses no pipeline and no source, and counts as one failed run of the ten that turn schedules off. So
+    the queued and running items on such an address, or on a later page of it, take the plain one.
+  - The scope a run froze stays as it was queued; nothing fetches it. A discovery walk starts again at its first page, since its
+    stored pages name the old address and the two orders list different pages.
+  - `scfd.start_address_rewrites` records each pipeline moved. Rollback restores only those that still start at the plain address
+    and whose former one is free, and drops the table. Moved work keeps the plain address, which an older release reads too.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

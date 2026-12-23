@@ -3,8 +3,8 @@ namespace Scfd.Collection.Tests.Unit.Olx;
 /// <summary>The OLX pages the broker tests read.</summary>
 internal static class OlxPages
 {
-    internal static readonly Uri SaleInTashkent = new("https://www.olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/?search%5Border%5D=created_at%3Adesc");
-    internal static readonly Uri Sale = new("https://www.olx.uz/nedvizhimost/kvartiry/prodazha/?search%5Border%5D=created_at%3Adesc");
+    internal static readonly Uri SaleInTashkent = new("https://www.olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/");
+    internal static readonly Uri Sale = new("https://www.olx.uz/nedvizhimost/kvartiry/prodazha/");
     internal static readonly Uri Ad = new("https://www.olx.uz/d/obyavlenie/kvartira-IDAb12.html");
 
     internal const string Catalog =

@@ -338,12 +338,14 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         if (pipeline.TargetKey is { } targetKey && scopeKey != pipeline.ScopeKey)
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineScopePlanned(targetKey));
 
-        var (limits, limitsError) = RegistrationRules.MergeLimits(StoreJson.Read(pipeline.Limits, new PipelineLimits()), update.Limits);
+        var storedLimits = StoreJson.Read(pipeline.Limits, new PipelineLimits());
+        var (limits, limitsError) = RegistrationRules.MergeLimits(storedLimits, update.Limits);
 
         if (limitsError is not null)
             return Result<PipelineModel>.Fail(limitsError);
-        if (ValidateContentSourcePipeline(source, update.Scope, limits)
-            is Result.Failure { Error: var adapterError })
+        // A stored scope its adapter no longer takes can still be renamed or turned off.
+        if ((scopeKey != pipeline.ScopeKey || limits != storedLimits)
+            && ValidateContentSourcePipeline(source, update.Scope, limits) is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(row => row.Id != pipelineId
                 && row.ContentSourceId == pipeline.ContentSourceId && row.ScopeKey == scopeKey, cancellationToken))

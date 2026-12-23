@@ -10,9 +10,9 @@ namespace Scfd.Tests.Unit.PostExtraction;
 /// <summary>The section a listing prompt names: the adapter catalog's key when the address is its section.</summary>
 public sealed class PostSectionsTests
 {
-    private const string Apartments = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/?search%5Border%5D=created_at%3Adesc";
-    private const string Houses = "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/?search%5Border%5D=created_at%3Adesc";
-    private const string Daily = "https://www.olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/?search%5Border%5D=created_at%3Adesc";
+    private const string Apartments = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/";
+    private const string Houses = "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/";
+    private const string Daily = "https://www.olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/";
 
     private static readonly ContentSourceModel ContentSource = new()
     {
@@ -28,10 +28,10 @@ public sealed class PostSectionsTests
     [InlineData(Apartments, "apartments-rent")]
     [InlineData(Houses, "houses-rent")]
     [InlineData(Daily, "daily-rent")]
-    [InlineData("https://olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/?search%5Border%5D=created_at%3Adesc", "daily-rent")]
-    [InlineData("https://www.olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/?search%5Border%5D=created_at%3Adesc&page=2", null)]
+    [InlineData("https://olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/", "daily-rent")]
+    [InlineData("https://www.olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/?page=2", null)]
     [InlineData("https://www.olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/", null)]
-    [InlineData("https://other.example/nedvizhimost/posutochno_pochasovo/tashkent/?search%5Border%5D=created_at%3Adesc", null)]
+    [InlineData("https://other.example/nedvizhimost/posutochno_pochasovo/tashkent/", null)]
     [InlineData("not an address", null)]
     public void Key_ShouldNameTheCatalogSectionWhoseAddressThePipelineHas(string address, string? expected)
     {

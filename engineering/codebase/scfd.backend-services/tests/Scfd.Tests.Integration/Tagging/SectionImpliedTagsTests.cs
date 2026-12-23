@@ -37,8 +37,8 @@ public sealed class SectionImpliedTagsTests
 {
     private const string Title = "2 xonali kvartira";
     private const string Text = "Ijaraga 2 xonali kvartira. Narxi 500 USD oyiga. Depozit: 500 USD.";
-    private const string ApartmentsUrl = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/?search%5Border%5D=created_at%3Adesc";
-    private const string HousesUrl = "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/?search%5Border%5D=created_at%3Adesc";
+    private const string ApartmentsUrl = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/";
+    private const string HousesUrl = "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/";
     private const string OtherUrl = "https://www.olx.uz/nedvizhimost/commercial/?section=other";
     private const string GhostUrl = "https://www.olx.uz/nedvizhimost/ghost/?section=ghost";
     private const string Rule = "rule:section-implied@1";

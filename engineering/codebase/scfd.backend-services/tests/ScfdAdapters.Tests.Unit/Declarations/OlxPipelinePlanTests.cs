@@ -25,14 +25,14 @@ public sealed class OlxPipelinePlanTests
     }
 
     [Fact]
-    public void Declaration_ShouldStartEachTargetAtItsCategoryInTheRegionNewestFirst()
+    public void Declaration_ShouldStartEachTargetAtItsCategoryInTheRegion()
     {
         foreach (var target in OlxPipelinePlan.Declaration.Targets)
         {
             var route = EnumRoutes<OlxExternalCategoryType>.RouteOf(EnumSnakeCaseNames<OlxExternalCategoryType>.Members[target.Selection.ExternalCategoryKey!]);
 
             target.Selection.Should().Be(new PipelineTargetSelection { ExternalCategoryKey = target.Selection.ExternalCategoryKey, Region = "tashkent" });
-            target.Url.Should().Be("https://www.olx.uz" + route + "tashkent/?search%5Border%5D=created_at%3Adesc", target.Key);
+            target.Url.Should().Be("https://www.olx.uz" + route + "tashkent/", target.Key);
         }
     }
 

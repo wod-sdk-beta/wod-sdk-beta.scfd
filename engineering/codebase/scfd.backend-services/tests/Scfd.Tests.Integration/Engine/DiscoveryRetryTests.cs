@@ -20,7 +20,7 @@ public sealed class DiscoveryRetryTests
     private const string OlxAd = "https://www.olx.uz/d/obyavlenie/kvartira-IDab12c.html";
     private const string OtherOlxAd = "https://www.olx.uz/d/obyavlenie/kvartira-IDzz99z.html";
     private static readonly string OlxCatalog = OlxSourceAdapter.ApartmentRentCatalog;
-    private static readonly string OlxSecondPage = OlxCatalog + "&page=2";
+    private static readonly string OlxSecondPage = OlxCatalog + "?page=2";
 
     [Fact]
     public async Task GoneDiscovery_ShouldBeReadAgain_WhenTheCatalogStillListsItADayLater()

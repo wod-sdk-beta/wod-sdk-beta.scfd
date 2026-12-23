@@ -1,4 +1,7 @@
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
@@ -8,30 +11,32 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 /// <summary>Declares OLX Uzbekistan's public catalog, detail, refresh and availability operations.</summary>
-public sealed partial class OlxSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
+public sealed partial class OlxSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog,
+    IContentSourcePipelineValidator
 {
-    private const string NewestFirst = "?search%5Border%5D=created_at%3Adesc";
+    // Query fragments OLX's robots.txt disallows (read 2026-12-23); a refused fetch would back the whole host off.
+    private static readonly string[] RobotsQueryFragments = ["search[", "reason=", "ad_reason"];
 
     /// <summary>Holds the published Tashkent long-term apartment catalog.</summary>
-    public const string ApartmentRentCatalog = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/" + NewestFirst;
+    public const string ApartmentRentCatalog = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/";
 
     /// <summary>Holds the published Tashkent long-term house catalog.</summary>
-    public const string HouseRentCatalog = "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/" + NewestFirst;
+    public const string HouseRentCatalog = "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/";
 
     /// <summary>Holds the published Tashkent daily rental catalog.</summary>
-    public const string DailyRentCatalog = "https://www.olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/" + NewestFirst;
+    public const string DailyRentCatalog = "https://www.olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/";
 
     /// <summary>Holds the published Tashkent apartment sale catalog.</summary>
-    public const string ApartmentSaleCatalog = "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/" + NewestFirst;
+    public const string ApartmentSaleCatalog = "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/";
 
     /// <summary>Holds the published Tashkent house sale catalog.</summary>
-    public const string HouseSaleCatalog = "https://www.olx.uz/nedvizhimost/doma/prodazha/tashkent/" + NewestFirst;
+    public const string HouseSaleCatalog = "https://www.olx.uz/nedvizhimost/doma/prodazha/tashkent/";
 
     /// <summary>Holds the published Tashkent commercial rental catalog.</summary>
-    public const string CommercialRentCatalog = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/arenda/tashkent/" + NewestFirst;
+    public const string CommercialRentCatalog = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/arenda/tashkent/";
 
     /// <summary>Holds the published Tashkent commercial sale catalog.</summary>
-    public const string CommercialSaleCatalog = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/prodazha/tashkent/" + NewestFirst;
+    public const string CommercialSaleCatalog = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/prodazha/tashkent/";
 
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
@@ -67,6 +72,24 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IContentSourceCon
     public bool CanServe(ContentSourceModel source)
     {
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url is { } url && OlxUrls.IsHost(url.IdnHost);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>A source the operator reads whatever <c>robots.txt</c> says takes any address.</remarks>
+    public Result ValidatePipeline(ContentSourceModel source, PipelineScope scope, PipelineLimits limits)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(scope);
+        if (source.RobotsPolicyType != RobotsPolicyType.Obey)
+            return Result.Ok();
+
+        string query = Uri.TryCreate(scope.Url, UriKind.Absolute, out Uri? url) ? Uri.UnescapeDataString(url.Query) : string.Empty;
+        string asked = string.Join('&', [query, .. scope.Parameters.Keys.Select(name => name + "=")]);
+
+        return RobotsQueryFragments.FirstOrDefault(fragment => asked.Contains(fragment, StringComparison.Ordinal)) is { } refused
+            ? Result.Fail(RegistrationErrors.Invalid(
+                $"OLX's robots.txt disallows this address (/*?*{refused}); start from a category or search address without that filter."))
+            : Result.Ok();
     }
 
     /// <inheritdoc />

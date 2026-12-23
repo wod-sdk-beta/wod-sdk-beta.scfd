@@ -14,7 +14,7 @@ internal sealed class OlxSection : CollectedSection
     internal const string Catalog = OlxSourceAdapter.ApartmentRentCatalog;
 
     /// <summary>Holds the second search page of the apartments section.</summary>
-    internal const string SecondPage = Catalog + "&page=2";
+    internal const string SecondPage = Catalog + "?page=2";
 
     private readonly MarketplaceSetup setup;
 

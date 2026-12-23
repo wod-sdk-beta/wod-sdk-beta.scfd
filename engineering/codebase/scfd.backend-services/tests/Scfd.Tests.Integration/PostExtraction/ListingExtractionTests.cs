@@ -29,7 +29,7 @@ public sealed class ListingExtractionTests
     private const string Text = "Сдается 2-комнатная квартира. Цена 500 USD в месяц. Депозит: 500 USD. Звоните +998 90 123 45 67 или 93 765 43 21.";
     private const string System = "Extract the listing.";
     private const string User = "{{title}}|{{section}}|{{seller}}|{{sourceCategory}}\n{{attributes}}\n{{text}}";
-    private const string SearchUrl = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/?search%5Border%5D=created_at%3Adesc";
+    private const string SearchUrl = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/";
     private const string PipelineName = "OLX · Tashkent apartments, long-term rent · Haven";
 
     [Fact]
@@ -229,7 +229,7 @@ public sealed class ListingExtractionTests
         public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [
             new("Tashkent long-term apartments", SearchUrl, "und") { Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false },
-            new("Tashkent long-term houses", "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/?search%5Border%5D=created_at%3Adesc", "und")
+            new("Tashkent long-term houses", "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/", "und")
                 { Key = "houses-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false },
         ];
     }

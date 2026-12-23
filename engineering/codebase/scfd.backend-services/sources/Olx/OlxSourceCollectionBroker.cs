@@ -14,7 +14,6 @@ namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBroker, ISourceCollectionBroker<OlxGetAllRequest>
 {
     private const string Origin = "https://www.olx.uz";
-    private const string NewestFirst = "?search%5Border%5D=created_at%3Adesc";
 
     /// <summary>Initializes the broker over the static collector and OLX's reader.</summary>
     /// <param name="collector">The static page collector; the broker's only way to the network.</param>
@@ -69,7 +68,7 @@ public sealed partial class OlxSourceCollectionBroker : StaticSourceCollectionBr
 
         var routes = ((Result<IReadOnlyList<string>>.Success)resolved).Value;
 
-        return Result<IReadOnlyList<Uri>>.Ok(routes.Select(route => new Uri(Origin + route + area + NewestFirst)).ToArray());
+        return Result<IReadOnlyList<Uri>>.Ok(routes.Select(route => new Uri(Origin + route + area)).ToArray());
     }
 
     /// <inheritdoc />

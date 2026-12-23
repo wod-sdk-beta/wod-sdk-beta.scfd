@@ -3,6 +3,11 @@
 Reviewed: 2026-10-27. OLX implementation belongs to the private adapters repository; generic parsing and fetch-policy
 seams belong to public Harvest. ListingShelf remains the read-only reference implementation.
 
+Note, 2026-12-23: OLX's `robots.txt` now disallows every query that holds `search[` or `search%5B`, `reason=` or `ad_reason`. A
+saved filter of that form, as in the scope rows and the command below, is refused: SCFD no longer saves such a pipeline, and one
+stored earlier ends `RobotsDisallowed`. The plain category address, its `?page=N` and an ad's address stay permitted
+(`sources/OlxAdapter/olx-adapter.md` § Start addresses). OLX probably added the rule after 2026-11-24, when such runs still worked.
+
 ## Implementation
 
 `HarvestAdapters.Olx` ports the legacy broker's public route recognition, stable ad IDs, DOM/JSON-LD extraction,

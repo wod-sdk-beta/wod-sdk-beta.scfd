@@ -9,6 +9,7 @@ using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -3139,6 +3140,98 @@ public sealed class MigrationTests : IAsyncLifetime
         await ExecuteAsync(MigrationSql("104-subject-names", "Rollback"));
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(103));
         (await ScalarAsync<string>(names)).Should().Be(heldNames);
+    }
+
+    [Fact]
+    public async Task OlxStartAddresses_ShouldTakeThePlainAddress_WhereTheNewestFirstParameterStoodAlone()
+    {
+        const string rent = "https://www.olx.uz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/", houses = "https://www.olx.uz/nedvizhimost/doma/prodazha/";
+        const string daily = "https://www.olx.uz/nedvizhimost/posutochno_pochasovo/tashkent/", cars = "https://olx.uz/transport/";
+        const string rooms = "https://www.olx.uz/nedvizhimost/komnaty/", land = "https://www.olx.uz/nedvizhimost/zemlja/";
+        const string garages = "https://www.olx.uz/nedvizhimost/garazhi/", offices = "https://www.olx.uz/nedvizhimost/kommercheskie-pomeshcheniya/";
+        const string sorted = "?search%5Border%5D=created_at%3Adesc", bare = "?search[order]=created_at:desc";
+        const string rows = "SELECT string_agg(to_jsonb(p)::text, ',' ORDER BY id) FROM scfd.pipelines p";
+        const string versions = "SELECT string_agg(xmin::text, ',' ORDER BY id) FROM scfd.pipelines";
+        const string records = "SELECT string_agg(to_jsonb(r)::text, ',' ORDER BY pipeline_id) FROM scfd.start_address_rewrites r";
+        // Each start address before and after. Of two that would meet, the one a plan declares moves; it stands last here.
+        // An address that stays for its own reason meets no other, so nothing else holds it back.
+        (string Source, PipelineScope Scope, string Moved)[] pipelines =
+        [
+            ("olx_uz_website", new() { Url = rent + sorted }, rent),
+            ("olx_uz_website", new() { Url = houses + bare }, houses + bare),
+            ("olx_uz_website", new() { Url = cars + bare, IsRestrictedToPath = true }, cars),
+            ("olx_uz_website", new() { Url = land + "?q=new&search%5Border%5D=created_at%3Adesc" }, land + "?q=new&search%5Border%5D=created_at%3Adesc"),
+            ("olx_uz_website", new() { Url = rooms + sorted + "&search%5Bfilter_float_price%3Ato%5D=1000" }, rooms + sorted + "&search%5Bfilter_float_price%3Ato%5D=1000"),
+            ("olx_uz_website", new() { Url = garages + "?search%5Border%5D=filter_float_price%3Aasc" }, garages + "?search%5Border%5D=filter_float_price%3Aasc"),
+            ("olx_uz_website", new() { Url = offices + sorted, Parameters = new Dictionary<string, string> { ["q"] = "desk" } }, offices + sorted),
+            ("olx_uz_website", new() { Url = daily }, daily),
+            ("olx_uz_website", new() { Url = daily + sorted }, daily + sorted),
+            ("olx_uz_website", new() { Url = houses + sorted }, houses),
+            ("market_website", new() { Url = rent + sorted }, rent + sorted),
+        ];
+        static string Id(int row) => $"00000000-0000-7000-8000-0000000105{row:x2}";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 104, CancellationToken.None)).Should().Equal(Migrations.Skip(104).Reverse());
+        await ExecuteAsync("""
+            INSERT INTO scfd.content_publishers(id,key,name,description,created_at,updated_at,logo_file_id)
+            VALUES('00000000-0000-7000-8000-0000000105a1','olx_uz','OLX','A publisher.',now(),now(),gen_random_uuid());
+            INSERT INTO scfd.content_sources(id,key,name,content_publisher_id,content_publisher_key,platform_instance_type,url,read_method,created_at,updated_at)
+            SELECT gen_random_uuid(),key,key,'00000000-0000-7000-8000-0000000105a1','olx_uz','other',url,'page',now(),now()
+            FROM (VALUES ('olx_uz_website','https://www.olx.uz/'),('market_website','https://market.example/')) AS v(key,url);
+            """);
+        foreach (var (row, (source, scope, _)) in pipelines.Index())
+            await ExecuteAsync($"""
+                INSERT INTO scfd.pipelines(id,content_source_id,scope_key,scope,status,state_since,created_at)
+                SELECT '{Id(row)}',id,'{RegistrationRules.CanonicalScopeKey(scope).ScopeKey}','{JsonSerializer.Serialize(scope, JsonOptionsConstants.Default)}','active',now(),now()
+                FROM scfd.content_sources WHERE key = '{source}'
+                """);
+        await ExecuteAsync($$"""
+            UPDATE scfd.pipelines SET target_key = 'houses_sale', plan = '{"key":"houses_sale"}' WHERE id = '{{Id(9)}}';
+            INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status,frozen)
+            SELECT id,id,'capture','manual',now(),now(),'running','{}' FROM scfd.pipelines;
+            INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,target,state,due_at,not_before,created_at)
+            SELECT gen_random_uuid(),v.pipeline::uuid,v.pipeline::uuid,'www.olx.uz',v.step,v.target,v.state,now(),now(),now()
+            FROM (VALUES ('{{Id(0)}}','enumerate','{{rent + sorted}}','queued'),('{{Id(0)}}','enumerate','{{rent + sorted}}&page=2','running'),
+                ('{{Id(0)}}','enumerate','{{rent + sorted}}&page=3','done'),('{{Id(0)}}','detail','https://www.olx.uz/d/obyavlenie/flat-IDAb12.html','queued'),
+                ('{{Id(1)}}','enumerate','{{houses + bare}}','queued'),('{{Id(4)}}','enumerate','{{rooms + sorted}}&search%5Bfilter_float_price%3Ato%5D=1000','queued'),
+                ('{{Id(10)}}','enumerate','{{rent + sorted}}','queued')) AS v(pipeline,step,target,state)
+            """);
+        var standing = await ScalarAsync<string>(rows);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(104));
+
+        foreach (var (row, (_, scope, moved)) in pipelines.Index())
+        {
+            var stored = JsonSerializer.Deserialize<PipelineScope>(await ScalarAsync<string>($"SELECT scope::text FROM scfd.pipelines WHERE id = '{Id(row)}'"), JsonOptionsConstants.Default)!;
+            stored.Should().BeEquivalentTo(scope with { Url = moved }, $"row {row} starts there");
+            (await ScalarAsync<string>($"SELECT scope_key FROM scfd.pipelines WHERE id = '{Id(row)}'")).Should().Be(RegistrationRules.CanonicalScopeKey(stored).ScopeKey, $"row {row} keeps a canonical key");
+        }
+        (await ScalarAsync<string>("SELECT string_agg(target_key, ',') FROM scfd.pipelines")).Should().Be("houses_sale", "a declared pipeline keeps its key");
+        (await ScalarAsync<string[]>("SELECT array_agg(w.state || ' ' || w.target ORDER BY w.pipeline_id, w.step DESC, w.target COLLATE \"C\") FROM scfd.work_item w")).Should().Equal(
+            "queued " + rent, "running " + rent + "?page=2", "done " + rent + sorted + "&page=3", "queued https://www.olx.uz/d/obyavlenie/flat-IDAb12.html",
+            "queued " + houses,
+            "queued " + rooms + sorted + "&search%5Bfilter_float_price%3Ato%5D=1000", "queued " + rent + sorted);
+
+        var (moves, written) = (await ScalarAsync<string>(records), await ScalarAsync<string>(versions));
+        (await ScalarAsync<long>("SELECT count(*) FROM scfd.start_address_rewrites")).Should().Be(3);
+        await ExecuteAsync(MigrationSql("105-olx-start-addresses", "Apply"));
+        (await ScalarAsync<string>(records)).Should().Be(moves);
+        (await ScalarAsync<string>(versions)).Should().Be(written, "a second apply changes nothing");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 104, CancellationToken.None)).Should().Equal(Migrations.Skip(104).Reverse());
+        (await ScalarAsync<string>(rows)).Should().Be(standing);
+        await ExecuteAsync(MigrationSql("105-olx-start-addresses", "Rollback"));
+        (await ScalarAsync<string>(rows)).Should().Be(standing, "a second rollback changes nothing");
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(104));
+        // One former address is taken and another pipeline starts elsewhere by now: neither goes back.
+        await ExecuteAsync($"""
+            UPDATE scfd.pipelines SET scope_key = '{RegistrationRules.CanonicalScopeKey(new() { Url = rent + sorted }).ScopeKey}' WHERE id = '{Id(7)}';
+            UPDATE scfd.pipelines SET scope_key = '*', scope = '{"{}"}' WHERE id = '{Id(9)}';
+            """);
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: 104, CancellationToken.None));
+        (await ScalarAsync<string>($"SELECT scope ->> 'url' FROM scfd.pipelines WHERE id = '{Id(0)}'")).Should().Be(rent, "its former address is taken");
+        (await ScalarAsync<string>($"SELECT scope_key FROM scfd.pipelines WHERE id = '{Id(9)}'")).Should().Be("*", "it starts elsewhere since");
+        (await ScalarAsync<string>($"SELECT scope ->> 'url' FROM scfd.pipelines WHERE id = '{Id(2)}'")).Should().Be(cars + bare);
     }
 
     /// <summary>Matches the two columns 092 drops.</summary>

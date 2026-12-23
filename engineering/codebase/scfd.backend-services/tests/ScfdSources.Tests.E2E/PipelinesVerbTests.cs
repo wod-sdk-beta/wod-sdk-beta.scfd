@@ -154,7 +154,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
             pipelineId = Value(await registry.DeclarePipelineAsync(new()
             {
                 ContentSourceId = olx.Id, Name = "Own search",
-                Scope = new() { Url = "https://www.olx.uz/nedvizhimost/kvartiry/samarkand/?search%5Border%5D=created_at:desc" },
+                Scope = new() { Url = "https://www.olx.uz/nedvizhimost/kvartiry/samarkand/" },
             })).Id;
         }
 

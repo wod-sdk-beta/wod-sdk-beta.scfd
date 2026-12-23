@@ -25,10 +25,13 @@ public sealed class SaleReader(ISourceCollectionBroker<OlxGetAllRequest> olx)
 ```
 
 - A catalog is read by an external category (OLX.uz's own, `OlxExternalCategoryType`) or an internal one
-  (`OlxInternalCategoryType`, which walks the routes of every OLX category it covers), set as the enum member itself, newest
-  first, with an optional region slug, or by a saved URL, which carries its own filters. A retired external reads the routes
+  (`OlxInternalCategoryType`, which walks the routes of every OLX category it covers), set as the enum member itself, with an
+  optional region slug, or by a saved URL, which carries its own filters. A retired external reads the routes
   of its live successors (`CurrentOf`); one with no live successor reads nothing and fails as a request with no catalog route. `Query` is refused. A deal is an internal category, such as
   `RealEstateApartmentsRental`.
+- A category is read at its plain address, which OLX lists by refresh time, newest first, with promoted ads between.
+- OLX's `robots.txt` (read 2026-12-23) disallows a query that holds `search[`, `reason=` or `ad_reason`. A saved URL with such a
+  filter is sent as it is, and the fetch refuses it by the live file: the read fails `Forbidden` with `RobotsDisallowed`.
 - An ad is read by URL only: an OLX ad id alone names no page, so a request by id fails validation. A gone ad fails
   `NotFound`.
 - Only a real-estate ad is placed in an external category, from the category path its page publishes, and in the internal

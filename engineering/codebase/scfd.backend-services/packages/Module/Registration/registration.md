@@ -62,6 +62,8 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   checked as if enabled. `ValidateSchedules` checks schedulable kinds, one row per kind, the spec each mode needs, a
   known zone and a first slot for every row that is not manual; `ValidateFirstSlot` refuses a row the scheduler could
   compute no slot for, such as a cron that never names a time inside its daily window, or a date that never occurs.
+- An adapter's own rules (`IContentSourcePipelineValidator`) are checked on a declaration and on an update that changes the scope
+  or a limit, so a stored scope its adapter no longer takes can still be renamed or turned off.
 - `MergeLimits` replaces each stored limit with the stated one, and a stated maximum of pages must be 1 to
   `PipelineConstants.MaxPagesOnUpdate`; `CanonicalScopeKey` is `*` for the whole source, else the normalized URL and the
   parameters sorted by name, query-encoded; `NormalizeScopeUrl` lowercases the scheme and host, drops the default port

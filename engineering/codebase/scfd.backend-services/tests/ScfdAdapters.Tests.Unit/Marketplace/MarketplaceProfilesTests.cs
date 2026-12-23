@@ -66,7 +66,7 @@ public sealed class MarketplaceProfilesTests
     }
 
     [Fact]
-    public void Searches_ShouldBePublicOlxCatalogUrlsReadNewestFirst()
+    public void Searches_ShouldBePublicOlxCatalogUrlsWithNoQuery()
     {
         var reader = new OlxCaptureReader();
         foreach (MarketplaceSearch search in MarketplaceProfiles.All.SelectMany(profile => profile.Searches))
@@ -78,7 +78,7 @@ public sealed class MarketplaceProfilesTests
                 continue;
 
             reader.IsAllowed(url).Should().BeTrue(search.Key);
-            Uri.UnescapeDataString(url.Query).Should().Be("?search[order]=created_at:desc", search.Key);
+            url.Query.Should().BeEmpty(search.Key);
         }
     }
 

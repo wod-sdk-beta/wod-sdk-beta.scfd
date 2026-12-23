@@ -14,7 +14,7 @@ namespace ScfdAdapters.Tests.Unit;
 public sealed class ActiveSourceSectionsTests
 {
     [Fact]
-    public void Sections_ShouldReadTheirCategoryRouteNewestFirst_WhenTheSourceIsOlx()
+    public void Sections_ShouldReadTheirCategoryRouteInTashkent_WhenTheSourceIsOlx()
     {
         (string Section, OlxExternalCategoryType Category)[] expected =
         [
@@ -30,7 +30,7 @@ public sealed class ActiveSourceSectionsTests
         var sections = new OlxSourceAdapter().Sections(ContentSource("www.olx.uz"));
 
         sections.Select(section => (section.Key!, section.Url)).Should().Equal(expected.Select(item => (item.Section,
-            "https://www.olx.uz" + EnumRoutes<OlxExternalCategoryType>.Routes[item.Category] + "tashkent/?search%5Border%5D=created_at%3Adesc")));
+            "https://www.olx.uz" + EnumRoutes<OlxExternalCategoryType>.Routes[item.Category] + "tashkent/")));
     }
 
     [Fact]

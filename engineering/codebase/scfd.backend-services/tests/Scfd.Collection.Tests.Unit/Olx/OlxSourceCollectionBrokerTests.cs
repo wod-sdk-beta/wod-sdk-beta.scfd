@@ -25,9 +25,9 @@ public sealed class OlxSourceCollectionBrokerTests
         broker = new OlxSourceCollectionBroker(new StaticPageCollector(pages), new OlxCaptureReader());
 
     [Theory]
-    [InlineData("tashkent", "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/?search%5Border%5D=created_at%3Adesc")]
-    [InlineData(null, "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/?search%5Border%5D=created_at%3Adesc")]
-    public async Task GetAll_ShouldReadTheCategoryNewestFirst(string? region, string route)
+    [InlineData("tashkent", "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/tashkent/")]
+    [InlineData(null, "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/")]
+    public async Task GetAll_ShouldReadTheCategorysPlainAddress(string? region, string route)
     {
         var page = Value(await broker.GetAllAsync(new OlxGetAllRequest { ExternalCategory = OlxExternalCategoryType.RealEstateApartmentsSale, Region = region }));
 
@@ -108,7 +108,7 @@ public sealed class OlxSourceCollectionBrokerTests
             "zemlja/arenda", "zemlja/prodazha", "kommercheskie-pomeshcheniya/arenda", "kommercheskie-pomeshcheniya/prodazha",
             "garazhi-stoyanki/arenda", "garazhi-stoyanki/prodazha",
             "posutochno_pochasovo/hostel", "posutochno_pochasovo/oteli", "posutochno_pochasovo/sanatorii",
-        }.Select(route => new Uri($"https://www.olx.uz/nedvizhimost/{route}/?search%5Border%5D=created_at%3Adesc")).ToList();
+        }.Select(route => new Uri($"https://www.olx.uz/nedvizhimost/{route}/")).ToList();
         foreach (var route in routes)
             pages.Page(route, OlxPages.Catalog);
         var request = new OlxGetAllRequest { InternalCategory = OlxInternalCategoryType.RealEstate };
@@ -151,7 +151,7 @@ public sealed class OlxSourceCollectionBrokerTests
 
             current.Should().NotBeEmpty(member.ToString());
             fetched.Requests.Should().ContainSingle(member.ToString()).Which.Uri.AbsoluteUri.Should().Be(
-                "https://www.olx.uz" + EnumRoutes<OlxExternalCategoryType>.Routes[current[0]] + "?search%5Border%5D=created_at%3Adesc");
+                "https://www.olx.uz" + EnumRoutes<OlxExternalCategoryType>.Routes[current[0]]);
             if (result is Result<SourceCollectionPage>.Failure failure)
                 failure.Error.Type.Should().NotBe(AppErrorType.Validation, member.ToString());
         }
@@ -168,7 +168,7 @@ public sealed class OlxSourceCollectionBrokerTests
             var result = await olx.GetAllAsync(new OlxGetAllRequest { InternalCategory = member });
 
             fetched.Requests.Should().ContainSingle(member.ToString()).Which.Uri.AbsoluteUri.Should().Be(
-                "https://www.olx.uz" + EnumRouteMap<OlxExternalCategoryType, OlxInternalCategoryType>.RoutesOf(member)[0] + "?search%5Border%5D=created_at%3Adesc");
+                "https://www.olx.uz" + EnumRouteMap<OlxExternalCategoryType, OlxInternalCategoryType>.RoutesOf(member)[0]);
             if (result is Result<SourceCollectionPage>.Failure failure)
                 failure.Error.Type.Should().NotBe(AppErrorType.Validation, member.ToString());
         }
