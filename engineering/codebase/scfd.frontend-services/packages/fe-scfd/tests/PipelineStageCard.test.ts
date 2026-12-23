@@ -51,6 +51,9 @@ function show(
     can: () => can,
     canOperate: ref(false),
     client: shallowRef({ startRun, pipelineStages: { save } }),
+    pending: ref(false),
+    writeStage: (write: (api: unknown, signal: AbortSignal) => unknown) =>
+      write(session.client.value, new AbortController().signal),
     navigation: shallowRef({
       href: (place: ConsolePlace) => {
         places.push(place);

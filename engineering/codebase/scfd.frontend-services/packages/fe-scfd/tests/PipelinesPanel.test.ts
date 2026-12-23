@@ -151,12 +151,15 @@ describe('stage chips', () => {
       isEnabled: true,
       nextDueAtUtc: '2026-11-30T10:00:00Z',
     } as PipelineModel['schedules'][number];
+    const loaded = { contentSourceId: 'afisha', isAvailable: true, status: 'idle', sections: [] };
     const { wrapper } = show(
       [pipelineOf('busy', { schedules: [next] }), pipelineOf('idle')],
       [
         runOf('busy', { type: 'postFollowUpCapture', status: 'running', finishedAtUtc: undefined }),
         runOf('idle', { status: 'completed' }),
       ],
+      {},
+      loaded as unknown as ContentSourceOverviewModel,
     );
     expect(wrapper.findAll('thead th').map((header) => header.text())).toEqual([
       'Section and pipelines',
@@ -274,9 +277,14 @@ describe('a source this host has not loaded', () => {
     );
     for (const id of ['p1', 'p2']) expect(rowOf(wrapper, id).text()).toContain('not available');
     expect(rowOf(wrapper, 'p1').get('[data-pipeline-state]').attributes('data-pipeline-state')).toBe('paused');
-    expect(rowOf(wrapper, 'p2').text()).not.toContain('next');
+    expect(rowOf(wrapper, 'p2').find('[data-next-stage]').exists()).toBe(false);
     expect(filterNamed(wrapper, 'all').text()).toContain('2');
     expect(filterNamed(wrapper, 'active').text()).toContain('0');
     expect(filterNamed(wrapper, 'attention').text()).toContain('0');
+  });
+
+  it('shows no next run while the overview is unread, as it may turn out to be one of these', () => {
+    const { wrapper } = show([pipelineOf('p1', { schedules: [stored] as never })]);
+    expect(rowOf(wrapper, 'p1').find('[data-next-stage]').exists()).toBe(false);
   });
 });

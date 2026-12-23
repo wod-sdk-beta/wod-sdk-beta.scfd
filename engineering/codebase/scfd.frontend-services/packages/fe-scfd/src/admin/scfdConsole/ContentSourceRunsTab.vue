@@ -48,9 +48,11 @@ import {
 
 import { runCountParts, runKindWords, RunTones, WorkInitials, WorkLabels, type RunCountPart } from './PipelineActivity';
 
+import { contentSourceStateLabel } from './ContentSourcePresentation';
 import { ageOf, dateTimeOf, runProblem, statusWords, tookWords, utcDayOf } from './ContentSourceWords';
 import { CoarseHitArea, Size, Tone, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
+import { timed } from './ConsoleRead';
 
 import { ContentSourceTab } from './ContentSourceTab';
 
@@ -69,19 +71,24 @@ const filter = ref<string>(RunsFilter.All);
 bindTextFilterAddress({ filter: { state: filter, unset: RunsFilter.All } });
 /** The day's `[from, to)` bounds, by the time a run finished. */
 const dayRange = computed(() => activityDayRangeOf(props.day));
-/** Drops the day from the address; the chosen chip stays. */
-function clearDay() {
+/** Opens the runs of every day under `chip`; All needs no filter in the address. */
+function showEveryDay(chip: string) {
   session.navigation.value?.go({
     kind: PlaceKind.Source,
     id: props.source.contentSourceId,
     tab: ContentSourceTab.Runs,
-    ...(filter.value === RunsFilter.All ? {} : { filter: filter.value }),
+    ...(chip === RunsFilter.All ? {} : { filter: chip }),
   });
+}
+/** Drops the day from the address; the chosen chip stays. */
+function clearDay() {
+  showEveryDay(filter.value);
 }
 /** Clears the chip back to All and the day with it. */
 function clearAll() {
-  filter.value = RunsFilter.All;
-  if (dayRange.value) clearDay();
+  // With a day set the address resets the chip too: writing the chip here would cancel the move that drops the day.
+  if (dayRange.value) showEveryDay(RunsFilter.All);
+  else filter.value = RunsFilter.All;
 }
 const expanded = ref<string>();
 const table = useTemplateRef<HTMLTableElement>('table');
@@ -114,7 +121,7 @@ const loader = useLoadMore<RunModel, string, ContentSourceRunCounts>({
     const result = await session.client.value!.listContentSourceRuns!(
       props.source.contentSourceId,
       { ...selection.value, ...(cursor ? { pageToken: cursor } : {}), pageSize: limit },
-      signal,
+      timed(signal),
     );
     if (!result.ok) return result;
     return {
@@ -194,6 +201,9 @@ const filterModel = computed({
 });
 /** What a run found: its state while waiting or working, else its counts, failed items and why it stopped. */
 function foundOf(run: RunModel): RunCountPart[] {
+  // A run an unavailable source left behind neither waits for its turn nor reads.
+  if (!props.source.isAvailable && (run.status === RunStatus.Queued || run.status === RunStatus.Running))
+    return [{ text: contentSourceStateLabel(props.source).toLowerCase() }];
   if (run.status === RunStatus.Queued) return [{ text: 'waiting to start' }];
   if (run.status === RunStatus.Running) return [{ text: 'reading the source' }];
   if (run.status === RunStatus.Paused) return [{ text: 'waiting for the provider' }];

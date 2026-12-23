@@ -377,20 +377,27 @@ const readingTip = computed<TipLine[]>(() =>
 async function startCollecting() {
   phase.value = RunPhase.Starting;
   refusal.value = '';
+  let isUnanswered = false;
   const started = await session.collectNow(props.source.contentSourceId, {
     quiet: true,
     onFailure: (reason) => (refusal.value = reason),
+    onUnanswered: () => (isUnanswered = true),
   });
-  if (phase.value === RunPhase.Starting) phase.value = started ? RunPhase.Idle : RunPhase.Failed;
+  // An unanswered start may be queued, so the control claims no failure; the console's notice says it is unknown.
+  if (phase.value === RunPhase.Starting) phase.value = started || isUnanswered ? RunPhase.Idle : RunPhase.Failed;
 }
 
 async function stopCollecting() {
   clearTimeout(stopFailedTimer);
   phase.value = RunPhase.Stopping;
-  const stopped = await session.stopContentSourceRuns(props.source.contentSourceId, { quiet: true });
+  let isUnanswered = false;
+  const stopped = await session.stopContentSourceRuns(props.source.contentSourceId, {
+    quiet: true,
+    onUnanswered: () => (isUnanswered = true),
+  });
   if (phase.value !== RunPhase.Stopping) return;
   if (stopped && running.value) return;
-  if (stopped || !running.value) {
+  if (stopped || isUnanswered || !running.value) {
     phase.value = RunPhase.Idle;
     return;
   }

@@ -30,6 +30,8 @@ describe('stage settings', () => {
     session = {
       client: shallowRef({ pipelineStages: { save: vi.fn(async () => ({ ok: false, failure })) } }),
       canOperate: ref(true),
+      writeStage: (write: (api: unknown, signal: AbortSignal) => unknown) =>
+        write(session.client.value, new AbortController().signal),
     } as unknown as ScfdConsole;
     const wrapper = mount(PipelineStageSettings, {
       props: { pipelineId: 'pipeline-1', stage },

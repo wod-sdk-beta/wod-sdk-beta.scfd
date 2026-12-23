@@ -90,8 +90,9 @@ const pipelines = computed(() => {
             !!pipeline.autoOff),
         autoOff: pipeline.autoOff ? { ...autoOffWords(pipeline.autoOff), runId: pipeline.autoOff.runId } : undefined,
         state: pipeline.status === PipelineStatus.Active ? undefined : pipeline.status,
+        // A stored due time promises a run only once the overview says this host can run the source.
         next:
-          !unavailable && pipeline.status === PipelineStatus.Active
+          overview?.isAvailable && pipeline.status === PipelineStatus.Active
             ? nextAutomaticSchedule(pipeline.schedules)
             : undefined,
       };

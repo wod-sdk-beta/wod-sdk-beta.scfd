@@ -72,6 +72,7 @@ function deferred() {
 
 function mountHeader({
   shown = {} as Partial<ContentSourceOverviewModel>,
+  shownPipelines = pipelines as unknown[],
   operator = true,
   runs = [] as RunModel[],
   collectNow = vi.fn<(id: string, options?: ActionOptions) => Promise<boolean>>(async () => true),
@@ -83,7 +84,7 @@ function mountHeader({
     can: () => true,
     publisherOf: () => ({ id: 'group-1', name: 'Afisha' }),
     overviews: ref([]),
-    pipelines: ref(pipelines),
+    pipelines: ref(shownPipelines),
     runs: ref(runs),
     capabilities: ref({}),
     client: ref(undefined),
@@ -177,7 +178,7 @@ describe('the last collection', () => {
     expect(look(control)).toEqual({ state: 'running', side: 'end', track: 'on', knob: 'stop', icon: true });
     expect(control.get('[data-knob-words]').text()).toBe('running');
     await control.trigger('click');
-    expect(session.stopContentSourceRuns).toHaveBeenCalledWith('source-1', { quiet: true });
+    expect(session.stopContentSourceRuns).toHaveBeenCalledWith('source-1', expect.objectContaining({ quiet: true }));
   });
 });
 
@@ -188,7 +189,7 @@ describe('a paused collection', () => {
     expect(look(control)).toMatchObject({ state: 'running', side: 'end', knob: 'stop' });
     expect(control.get('[data-knob-words]').text()).toBe('paused');
     await control.trigger('click');
-    expect(session.stopContentSourceRuns).toHaveBeenCalledWith('source-1', { quiet: true });
+    expect(session.stopContentSourceRuns).toHaveBeenCalledWith('source-1', expect.objectContaining({ quiet: true }));
     expect(session.collectNow).not.toHaveBeenCalled();
   });
 
@@ -375,6 +376,26 @@ describe('the run control', () => {
     expect(collectNow).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['start', [] as unknown[]],
+    ['stop', [run('run-2', 'running')]],
+  ])('claims no failure for a %s that got no answer, which may have landed', async (action, runs) => {
+    const unanswered = vi.fn(async (_id: string, options?: ActionOptions) => {
+      options?.onUnanswered?.();
+      return false;
+    });
+    const { wrapper } = mountHeader(
+      action === 'start'
+        ? { collectNow: unanswered }
+        : { runs: runs as ReturnType<typeof run>[], stopContentSourceRuns: unanswered },
+    );
+    await runControl(wrapper).trigger('click');
+    await flushPromises();
+    expect(unanswered).toHaveBeenCalledOnce();
+    expect(look(runControl(wrapper)).state).not.toBe('failed');
+    expect(wrapper.get('[data-source-strip] [aria-live="polite"]').text()).toBe('');
+  });
+
   it('shows the message the server refused the start with, not a general failure', async () => {
     const refusal = 'This host has not loaded the package of the source.';
     const collectNow = vi.fn(async (_id: string, options?: { onFailure?: (reason: string) => void }) => {
@@ -393,18 +414,27 @@ describe('the run control', () => {
 
   it('reads an unavailable source as not available, with the reason and no run action', () => {
     const reason = 'This host has not loaded the package that reads this source. Collected posts stay readable.';
+    // The section's stored stage schedule keeps its due time, as the pipelines read gives it.
+    const schedule = {
+      type: 'postPreviewCapture',
+      modeType: 'interval',
+      isEnabled: true,
+      nextDueAtUtc: '2026-11-10T14:00:00Z',
+    };
     const { wrapper } = mountHeader({
       shown: {
         isAvailable: false,
         sections: [{ pipelineId: 'pipeline-1', name: 'Fashion', isCollecting: false, isPaused: false }],
         nextPostFollowUpCaptureAt: undefined,
       } as unknown as Partial<ContentSourceOverviewModel>,
+      shownPipelines: [{ ...pipelines[0], schedules: [schedule] }],
     });
     expect(wrapper.get('[data-source-state]').text()).toBe('Website · Not available');
     const why = wrapper.findAllComponents(Tooltip).find((tooltip) => tooltip.find('[data-source-state]').exists());
     expect(why?.props('content')).toBe(reason);
     expect(runControl(wrapper).attributes('data-state')).toBe('disabled');
     expect(tooltipOf(wrapper, runControl(wrapper))).toBe(reason);
+    expect(wrapper.find('[data-timing]').exists()).toBe(false);
     expect(wrapper.find('button[aria-label="Collect now"]').attributes('disabled')).toBeDefined();
   });
 
@@ -435,7 +465,7 @@ describe('the run control', () => {
     const stopContentSourceRuns = vi.fn(() => stop.promise);
     const { wrapper, session } = mountHeader({ runs: [run('run-2', 'running')], stopContentSourceRuns });
     await runControl(wrapper).trigger('click');
-    expect(stopContentSourceRuns).toHaveBeenCalledWith('source-1', { quiet: true });
+    expect(stopContentSourceRuns).toHaveBeenCalledWith('source-1', expect.objectContaining({ quiet: true }));
     expect(look(runControl(wrapper))).toMatchObject({ state: 'stopping', side: 'end', knob: 'stop' });
     expect(runControl(wrapper).find('[data-knob-spinner]').exists()).toBe(true);
     expect(runControl(wrapper).attributes('aria-label')).toBe('Stop the collection');
@@ -456,7 +486,7 @@ describe('the run control', () => {
     const { wrapper } = mountHeader({ runs: [run('run-2', 'running')], stopContentSourceRuns });
     await runControl(wrapper).trigger('click');
     await flushPromises();
-    expect(stopContentSourceRuns).toHaveBeenCalledWith('source-1', { quiet: true });
+    expect(stopContentSourceRuns).toHaveBeenCalledWith('source-1', expect.objectContaining({ quiet: true }));
     expect(look(runControl(wrapper))).toEqual({
       state: 'failed',
       side: 'end',

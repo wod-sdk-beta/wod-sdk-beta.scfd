@@ -6,10 +6,18 @@ import { ReadState } from './ReadState';
 /** How long a read may take before it fails as timed out (milliseconds). @internal */
 const ReadTimeoutMs = 15_000;
 
+/** How long a write may take before its result counts as unknown (milliseconds). @internal */
+const WriteTimeoutMs = 60_000;
+
 /** The signal a read takes: cancelled with `signal`, or timed out, so a hung read always ends. */
 export function timed(signal?: AbortSignal): AbortSignal {
   const timeout = AbortSignal.timeout(ReadTimeoutMs);
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+/** The deadline one write runs under, longer than a read's, so a hung write always ends. */
+export function writeDeadline(): AbortSignal {
+  return AbortSignal.timeout(WriteTimeoutMs);
 }
 
 /** Whether a read has a value to show: its latest, or the last good one. */

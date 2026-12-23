@@ -5,6 +5,7 @@ import { defineComponent, h, type Component } from 'vue';
 import type { ScfdConsole } from '../src/admin';
 import AvailableContentSources from '../src/admin/scfdConsole/AvailableContentSources.vue';
 import ContentSourcePipelinesTab from '../src/admin/scfdConsole/ContentSourcePipelinesTab.vue';
+import ContentSourceRunsTab from '../src/admin/scfdConsole/ContentSourceRunsTab.vue';
 import ContentSourcesGallery from '../src/admin/scfdConsole/ContentSourcesGallery.vue';
 import HomePanel from '../src/admin/scfdConsole/HomePanel.vue';
 import PipelineDiscoveries from '../src/admin/scfdConsole/PipelineDiscoveries.vue';
@@ -320,6 +321,134 @@ describe('a second edit of a stage', () => {
   });
 });
 
+describe('a schedule written after a stage change', () => {
+  /** A pipeline with a follow-up stage the stage card turns off, on a source tab; `read` answers the pipelines. */
+  async function openStage(read: (n: number, answer: () => Response) => Response | Promise<Response>) {
+    let stage = { batchSize: 20, isDisabled: false };
+    const followUp = () => ({ ...captureOf({ every: 'PT1H' }), id: 'f', type: 'postFollowUpCapture', stage });
+    const api = serve({
+      'GET /api/pipelines': (_init, n) =>
+        read(n, () => ok([pipelineOf('p1', { schedules: [captureOf({ every: 'PT6H' }), followUp()] })])),
+      'GET /api/pipelines/p1/stages': () =>
+        ok([{ type: 'postFollowUpCapture', isAvailable: true, schedule: followUp(), options: stage, runs: [] }]),
+      'PUT /api/pipelines/p1/stages': (init) => {
+        stage = (JSON.parse(String(init!.body)) as { stage: typeof stage }).stage;
+        return ok(true);
+      },
+      'PUT /api/pipelines/p1': () => ok(pipelineOf('p1')),
+    });
+    const source = { ...overview, sections: [{ pipelineId: 'p1', name: 'p1', isPaused: false }] };
+    const { wrapper, session } = await open(api, ContentSourcePipelinesTab, { source });
+    const turnOff = async () => {
+      await wrapper
+        .findAll('button')
+        .find((item) => item.text() === 'Disable')!
+        .trigger('click');
+      await settle();
+    };
+    /** The follow-up stage as the first schedule write sent it back. */
+    const sentStage = () =>
+      api
+        .schedulesSent()
+        .filter(Boolean)[0]
+        ?.find((row) => row.type === 'postFollowUpCapture')?.stage;
+    return { api, session, turnOff, sentStage };
+  }
+
+  it('waits until the pool has read the change, and sends it back', async () => {
+    let release!: () => void;
+    const { session, turnOff, sentStage } = await openStage((n, answer) =>
+      n === 2 ? new Promise<Response>((resolve) => (release = () => resolve(answer()))) : answer(),
+    );
+    await turnOff();
+    expect(session.pending.value).toBe(true);
+    expect(await session.saveSectionSchedule('p1', { everyHours: 1 })).toBe(false);
+
+    release();
+    await settle();
+    expect(session.pending.value).toBe(false);
+    expect(await session.saveSectionSchedule('p1', { everyHours: 1 })).toBe(true);
+    expect(sentStage()).toMatchObject({ isDisabled: true });
+  });
+
+  it('writes no schedule back while the pipelines could not be read since the change', async () => {
+    let down = false;
+    const { api, session, turnOff, sentStage } = await openStage((_n, answer) => (down ? failed() : answer()));
+    down = true;
+    await turnOff();
+    expect(await session.saveSectionSchedule('p1', { everyHours: 1 })).toBe(false);
+    expect(await session.setPipelineCollecting('p1', false)).toBe(false);
+    expect(await session.savePipelineLimits('p1', { maxPages: 2 })).toBe(false);
+    expect(api.count('PUT /api/pipelines/p1')).toBe(0);
+    expect(session.failure.value).toContain('could not be read since a stage changed');
+
+    down = false;
+    await session.refresh();
+    await settle();
+    expect(await session.saveSectionSchedule('p1', { everyHours: 1 })).toBe(true);
+    expect(sentStage()).toMatchObject({ isDisabled: true });
+  });
+});
+
+describe('a write that never answers', () => {
+  it('ends later than a read would, reads again, and says the result is unknown, not that it failed', async () => {
+    const clocks: { ms: number; clock: AbortController }[] = [];
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const clock = new AbortController();
+      clocks.push({ ms, clock });
+      return clock.signal;
+    });
+    const section = { pipelineId: 'p1', name: 'p1', isCollecting: true, isPaused: false };
+    const api = serve({
+      'GET /api/content-sources/overview': () => ok([{ ...overview, sections: [section] }]),
+      'POST /api/runs': hang,
+    });
+    const { session } = await open(api);
+    const readMs = Math.max(...clocks.map((item) => item.ms));
+    const reads = api.count('GET /api/pipelines');
+    const onFailure = vi.fn();
+    const onUnanswered = vi.fn();
+    const started = session.collectNow(Source, { quiet: true, onFailure, onUnanswered });
+    await settle();
+    expect(session.pending.value).toBe(true);
+
+    const write = clocks.at(-1)!;
+    expect(write.ms).toBeGreaterThan(readMs);
+    write.clock.abort(new DOMException('Timed out', 'TimeoutError'));
+    expect(await started).toBe(false);
+    expect(session.pending.value).toBe(false);
+    expect(api.count('GET /api/pipelines')).toBe(reads + 1);
+    expect(onUnanswered).toHaveBeenCalledOnce();
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(session.failure.value).toContain('the result is unknown');
+  });
+});
+
+describe('a runs retry', () => {
+  it('lands nothing once a newer refresh has started', async () => {
+    const runs: object[] = [];
+    let release!: () => void;
+    const api = serve({
+      'GET /api/runs': (_init, n) => {
+        const now = ok([...runs]);
+        return n === 2 ? new Promise<Response>((resolve) => (release = () => resolve(now))) : now;
+      },
+      'POST /api/runs': () => {
+        runs.push(runOf('r1', { status: 'queued', finishedAtUtc: undefined }));
+        return ok(runs[0]);
+      },
+    });
+    const { session } = await open(api);
+    const retried = session.retryRuns(['p1']);
+    await settle();
+    expect(await session.startRun('p1')).toBe(true);
+    release();
+    await retried;
+    await settle();
+    expect(session.runsOf('p1').map((run) => run.id)).toEqual(['r1']);
+  });
+});
+
 describe('subscriptions without a section', () => {
   it('reach the Subscribers page and the Home count', async () => {
     const routes = {
@@ -412,6 +541,16 @@ describe('a read that never answers', () => {
     await retry(wrapper);
     expect(api.count(key)).toBe(2);
     expect(session.catalogState.value).toBe('ready');
+  });
+
+  it('ends a source’s runs read on its Runs tab', async () => {
+    const timeOut = readClock();
+    const key = `GET /api/content-sources/${Source}/runs`;
+    const api = serve({ [key]: hang });
+    const { wrapper } = await open(api, ContentSourceRunsTab, { source: overview });
+    expect(api.count(key)).toBe(1);
+    await timeOut();
+    expect(wrapper.text()).toContain('Could not load runs');
   });
 
   it('lets the refresh button on Available ask again while the first read hangs', async () => {

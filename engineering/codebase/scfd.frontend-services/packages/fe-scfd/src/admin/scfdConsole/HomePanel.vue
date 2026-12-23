@@ -5,6 +5,7 @@ import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import {
   type ContentSourceHealthModel,
   type ContentSourceOverviewModel,
+  type RunModel,
   RunStatus,
   ContentSourceOverviewState,
   ContentSourceStatus,
@@ -60,15 +61,21 @@ const runsState = computed(() =>
 
 /** The sources this host cannot run, by id. */
 const unavailable = computed(
-  () => new Set(overviews.value.filter((source) => !source.isAvailable).map((source) => source.contentSourceId)),
-);
-/** The runs that are waiting or working; an unavailable source's runs never move. */
-const activeRuns = computed(
   () =>
-    runs.value.filter(
-      (run) => isActiveRun(run) && !unavailable.value.has(session.pipelineOf(run.pipelineId)?.contentSourceId ?? ''),
-    ).length,
+    new Map(overviews.value.filter((source) => !source.isAvailable).map((source) => [source.contentSourceId, source])),
 );
+/** A run's source, only when this host cannot run it. */
+function unavailableSourceOf(run: RunModel) {
+  return unavailable.value.get(session.pipelineOf(run.pipelineId)?.contentSourceId ?? '');
+}
+/** The runs that are waiting or working; an unavailable source's runs never move. */
+const activeRuns = computed(() => runs.value.filter((run) => isActiveRun(run) && !unavailableSourceOf(run)).length);
+/** A latest run's line: its counts, or what holds a queued one. */
+function foundWords(run: RunModel) {
+  if (run.status !== RunStatus.Queued) return runCounts(run, true);
+  const source = unavailableSourceOf(run);
+  return source ? contentSourceStateLabel(source).toLowerCase() : 'waiting to start';
+}
 const failedRuns = computed(() => runs.value.filter(isFailedRun).length);
 const attention = computed(() =>
   overviews.value.filter((source) => contentSourceRunState(source) === ContentSourceOverviewState.NeedsAttention),
@@ -219,7 +226,7 @@ const subscribersLink = computed(() => {
               </ConsoleLink>
               <span class="text-xs text-muted-foreground">{{ whenOf(run.finishedAtUtc ?? run.queuedAtUtc) }}</span>
               <span class="basis-full text-sm text-muted-foreground">
-                {{ run.status === RunStatus.Queued ? 'waiting to start' : runCounts(run, true) }}
+                {{ foundWords(run) }}
               </span>
             </li>
           </ul>

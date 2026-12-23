@@ -151,11 +151,10 @@ function workLabel(kind: WorkType) {
   return kind === WorkType.Capture && isInstagram.value ? 'Capture' : WorkLabels[kind];
 }
 
+/** Keeps a queued run in view and reads the stages again; the session's write already read the pool. */
 function stageUpdated(run?: RunModel) {
   if (run) submitted.value = run;
   void refresh();
-  // Settings writes a pipeline's schedules back whole, the stages' too, so the pool reads the change as well.
-  void session.refresh();
 }
 
 async function togglePipeline() {

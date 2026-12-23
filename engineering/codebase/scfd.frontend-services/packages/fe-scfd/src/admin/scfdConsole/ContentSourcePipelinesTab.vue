@@ -48,10 +48,9 @@ const { client, stages, state, isRefreshing, refresh } = usePipelineStages(pipel
 /** The stage cards in stage order (PPC, PFC, PCP), three across when the tab is wide enough. */
 const orderedStages = computed(() => inStageOrder(stages.value));
 
+/** Reads the stages again; the session's write already read the pool. */
 function stageUpdated() {
   void refresh();
-  // Settings writes a pipeline's schedules back whole, the stages' too, so the pool reads the change as well.
-  void session.refresh();
 }
 </script>
 

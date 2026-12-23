@@ -945,34 +945,46 @@ describe('Sources gallery', () => {
     expect(wrapper.find('li[aria-label="Afisha Telegram"]').exists()).toBe(true);
   });
 
-  it('keeps a source this host has not loaded in All and in search, and out of every state count', async () => {
-    const api = createScfdClient({ fetch: fixtureFetch() });
-    vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
-      ResultExtensions.ok([
-        { ...collected, isAvailable: false, status: 'needsAttention' },
-        idle,
-      ] as unknown as ContentSourceOverviewModel[]),
-    );
-    const wrapper = mountConsole({
-      options: { client: api },
-      panels: () => h(ContentSourcesGallery, { view: 'rows' }),
-    });
-    await flushPromises();
-    const chips = () =>
-      wrapper
-        .get('[aria-label="Filter by state"]')
-        .findAll('button')
-        .map((chip) => chip.text());
+  it.each([
+    ['rows', 'li'],
+    ['cards', 'article'],
+  ] as const)(
+    'keeps a source this host has not loaded in All and in search, and out of every state count, as %s',
+    async (view, element) => {
+      const api = createScfdClient({ fetch: fixtureFetch() });
+      vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
+        ResultExtensions.ok([
+          {
+            ...collected,
+            isAvailable: false,
+            status: 'needsAttention',
+            // A run the source left queued: its last success stands in for it.
+            lastPostFollowUpCapture: { ...collected.lastPostFollowUpCapture, runId: 'run-2', status: 'queued' },
+          },
+          idle,
+        ] as unknown as ContentSourceOverviewModel[]),
+      );
+      const wrapper = mountConsole({
+        options: { client: api },
+        panels: () => h(ContentSourcesGallery, { view }),
+      });
+      await flushPromises();
+      const chips = () =>
+        wrapper
+          .get('[aria-label="Filter by state"]')
+          .findAll('button')
+          .map((chip) => chip.text());
 
-    expect(chips()).toEqual(['All 2', 'Running 0', 'Needs attention 0', 'Idle 0', 'Manual or disabled 1']);
-    const row = wrapper.get('li[aria-label="Afisha.uz"]');
-    expect(row.get('[data-source-unavailable]').text()).toContain('not available');
-    expect(row.text()).toContain('This host has not loaded the package that reads this source.');
-    expect(row.get('[data-pill="last-collection"]').text()).toContain('4 new');
-    await wrapper.get('input[type="search"]').setValue('afisha.uz');
-    await flushPromises();
-    expect(wrapper.find('li[aria-label="Afisha.uz"]').exists()).toBe(true);
-  });
+      expect(chips()).toEqual(['All 2', 'Running 0', 'Needs attention 0', 'Idle 0', 'Manual or disabled 1']);
+      const shown = wrapper.get(`${element}[aria-label="Afisha.uz"]`);
+      expect(shown.get('[data-source-unavailable]').text()).toContain('not available');
+      expect(shown.text()).toContain('This host has not loaded the package that reads this source.');
+      expect(shown.get('[data-pill="last-collection"]').text()).toContain('4 new');
+      await wrapper.get('input[type="search"]').setValue('afisha.uz');
+      await flushPromises();
+      expect(wrapper.find(`${element}[aria-label="Afisha.uz"]`).exists()).toBe(true);
+    },
+  );
 });
 
 describe('source review behavior', () => {
@@ -1244,6 +1256,22 @@ describe('a source', () => {
     await vi.waitFor(() =>
       expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe('Post Preview Capture'),
     );
+  });
+
+  it('reads a queued or running run of a source this host has not loaded as not available', async () => {
+    const api = createScfdClient({
+      fetch: fetchWithRuns([runOf('run-queued', 'queued'), runOf('run-running', 'running')]),
+    });
+    vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
+      ResultExtensions.ok([{ ...collected, isAvailable: false }] as unknown as ContentSourceOverviewModel[]),
+    );
+    const wrapper = mountConsole({
+      options: { client: api },
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: 'runs' }),
+    });
+    await flushPromises();
+    const found = wrapper.findAll('table[aria-label="Runs"] [data-run-found]').map((cell) => cell.text());
+    expect(found).toEqual(['not available', 'not available']);
   });
 
   it('turns a section on by creating its collection from the section URL, never a typed one', async () => {
@@ -1768,6 +1796,28 @@ describe('post page and cards', () => {
 });
 
 describe('access and home', () => {
+  it.each([
+    { isOperator: true, list: 'Allowed' },
+    { isOperator: false, list: 'Not allowed' },
+  ])(
+    'lists running and changing collections by the account’s role, not the scopes: %j',
+    async ({ isOperator, list }) => {
+      const wrapper = mountConsole({
+        options: {
+          client: createScfdClient({ fetch: fixtureFetch() }),
+          isOperator,
+          permissions: ['pipelines:read', 'pipelines:run', 'pipelines:manage'],
+        },
+        panels: () => h(AccessPanel),
+      });
+      await flushPromises();
+      const words = wrapper.get(`[aria-label="${list}"]`).text();
+      expect(words).toContain('Start and cancel collections');
+      expect(words).toContain('Change which sections are collected and how often');
+      expect(wrapper.text()).not.toContain('only what your permissions allow');
+    },
+  );
+
   it('names the session’s permissions in words, never scope names', async () => {
     const wrapper = mountConsole({
       options: {

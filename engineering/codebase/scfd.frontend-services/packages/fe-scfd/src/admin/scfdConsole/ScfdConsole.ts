@@ -31,6 +31,7 @@ import {
   ContentSourceStatus,
   WorkType,
   ContentSourceReadinessType,
+  ScfdScopeConstants,
 } from '../../contracts';
 import type { PipelineStageKind } from '../../contracts/PipelineStagesModel';
 import { createScfdClient, type ScfdClient } from '../../kit';
@@ -41,13 +42,24 @@ import { isActiveRun } from './ConsoleFormat';
 import { ContentSourceTab } from './ContentSourceTab';
 import { PipelineTab } from './PipelineTab';
 import { createConsolePool } from './ConsolePool';
-import { timed } from './ConsoleRead';
+import { timed, writeDeadline } from './ConsoleRead';
 import { CheckChoice } from './CheckChoice';
 import { PlaceKind } from './PlaceKind';
 import { HttpStatus } from './HttpStatus';
+import { ReadState } from './ReadState';
 
 /** The failure code of a request the caller cancelled. @internal */
 const CancelledCode = 'cancelled';
+
+/** The failure of a write that got no answer, which may have landed. @internal */
+const UnansweredWrite = ApiFailureFactory.create('timeout', undefined, {
+  detail: 'No answer came back, so the result is unknown. Check what is on screen before trying again.',
+});
+
+/** Why no schedule is written back while a stage change is unread. @internal */
+const UnreadStageChange = ApiFailureFactory.create('transport', undefined, {
+  detail: 'The pipelines could not be read since a stage changed. Try again once they load.',
+});
 
 /** The slashes at either end of a path. @internal */
 const EdgeSlashes = /^\/+|\/+$/g;
@@ -72,6 +84,8 @@ export interface ActionOptions {
   readonly quiet?: boolean;
   /** Receives why the server refused the action, for a caller that shows it inline. */
   readonly onFailure?: (reason: string) => void;
+  /** The action got no answer and may have landed: the console says so itself, and `onFailure` is not called. */
+  readonly onUnanswered?: () => void;
 }
 
 /** Names a place in the console, so a panel can link to it without knowing the host app's routes. */
@@ -140,9 +154,9 @@ export interface ScfdConsoleOptions {
   readonly connectionManaged?: boolean;
   /** Where an opted-in local tab keeps its key between reloads. */
   readonly connectionStorage?: Storage;
-  /** The signed-in scopes; omitted, every action shows and the server decides. */
+  /** The signed-in scopes; omitted, scopes hide no action and the server decides. */
   readonly permissions?: readonly string[];
-  /** Whether the signed-in account operates SCFD; a tenant changes only what its scopes allow. */
+  /** Whether the account operates SCFD; a tenant runs, pauses and edits no pipeline, whatever its scopes. */
   readonly isOperator?: boolean;
   /** Whether this server runs a capture worker; `false` explains why queued runs wait. */
   readonly localWorkerEnabled?: boolean;
@@ -174,6 +188,8 @@ export interface SubscriptionDraft {
 
 /** The time zone a new schedule keeps when the console creates it. @internal */
 const DefaultTimeZone = 'Asia/Tashkent';
+/** The scopes that run and change pipelines, which the server allows an operator alone. @internal */
+const OperatorScopes: readonly string[] = [ScfdScopeConstants.pipelinesRun, ScfdScopeConstants.pipelinesManage];
 /** A section turned on collects every six hours until an operator changes it. @internal */
 const DefaultCaptureEvery = 'PT6H';
 /** The intervals a check for changes runs at. @internal */
@@ -214,6 +230,9 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   const notice = ref<string | null>(null);
   const focusedPipelineId = ref('');
 
+  /** Set by a stage write and cleared by a later pipelines read: until then the pool may hold its old schedule. */
+  const isStageUnread = ref(false);
+
   let connectedApiKey = '';
   let action: AbortController | null = null;
   let refreshFailed = false;
@@ -228,6 +247,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       // A failing refresh reports once, until one succeeds.
       if (error && !refreshFailed) report(error, 'Could not refresh the workspace.');
       refreshFailed = error !== undefined;
+      if (pool.pipelines.state.value === ReadState.Ready) isStageUnread.value = false;
       reportWatchedRuns();
     },
   });
@@ -249,8 +269,9 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     () => catalog.value.filter((entry) => entry.status !== CatalogContentSourceState.On).length,
   );
 
-  /** Whether the session holds a scope; without a permission list the server decides. */
+  /** Whether the session may act under a scope; without a permission list the server decides. */
   function can(scope: string) {
+    if (!canOperate.value && OperatorScopes.includes(scope)) return false;
     return options.permissions === undefined || options.permissions.includes(scope);
   }
 
@@ -479,15 +500,18 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     connecting.value = false;
     pending.value = false;
     watchedRuns.clear();
+    isStageUnread.value = false;
   }
 
-  /** Runs one explicit mutation, never twice on repeat clicks; resolves `true` on success; `quiet` sends no notice. */
-  async function mutate<T>(
+  /**
+   * Runs one write, never two at once, and ends once the pool read it back; `answered` hears the answer before that.
+   * A write past its deadline answers as unanswered. Resolves nothing when another write runs or the connection closed.
+   */
+  async function write<T>(
     operation: (api: ScfdClient, signal: AbortSignal) => Promise<Result<T, ApiFailure>>,
-    success: string | (() => string | undefined),
-    { quiet = false, onFailure }: ActionOptions = {},
-  ): Promise<boolean> {
-    if (!client.value || pending.value) return false;
+    answered: (result: Result<T, ApiFailure>, isUnanswered: boolean) => void,
+  ): Promise<Result<T, ApiFailure> | undefined> {
+    if (!client.value || pending.value) return undefined;
     const api = client.value;
     const controller = new AbortController();
     action?.abort();
@@ -496,26 +520,56 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     failure.value = null;
     notice.value = null;
     try {
-      const result = await operation(api, controller.signal);
-      if (controller.signal.aborted) return false;
-      if (!result.ok) {
-        onFailure?.(failureText(result.failure));
-        if (!quiet) report(result.failure);
-        // A multi-request action or a lost response may already have changed server state.
-        await pool.refresh();
-        return false;
+      const deadline = writeDeadline();
+      const answer = await operation(api, AbortSignal.any([controller.signal, deadline]));
+      if (controller.signal.aborted) return undefined;
+      const isUnanswered = !answer.ok && deadline.aborted;
+      const result = isUnanswered ? ResultExtensions.fail(UnansweredWrite) : answer;
+      answered(result, isUnanswered);
+      // The next edit is built from the pool; a multi-request action or a lost answer may also have changed the server.
+      await pool.refresh();
+      return result;
+    } finally {
+      if (!controller.signal.aborted) pending.value = false;
+    }
+  }
+
+  /** Runs one explicit mutation, never twice on repeat clicks; resolves `true` on success; `quiet` sends no notice. */
+  async function mutate<T>(
+    operation: (api: ScfdClient, signal: AbortSignal) => Promise<Result<T, ApiFailure>>,
+    success: string | (() => string | undefined),
+    { quiet = false, onFailure, onUnanswered }: ActionOptions = {},
+  ): Promise<boolean> {
+    const result = await write(operation, (answer, isUnanswered) => {
+      if (!answer.ok) {
+        // No answer is no refusal: the console says it even for a quiet caller, which must not show a failed action.
+        if (isUnanswered) onUnanswered?.();
+        else onFailure?.(failureText(answer.failure));
+        if (!quiet || isUnanswered) report(answer.failure);
+        return;
       }
       const said = typeof success === 'function' ? success() : success;
       if (quiet || !said) {
         // The caller shows the change inline.
       } else if (options.feedback) options.feedback.notify({ tone: NoticeTone.Success, title: said });
       else notice.value = said;
-      // The next edit is built from the pool, so the action ends only once the change was read back.
-      await pool.refresh();
-      return true;
-    } finally {
-      if (!controller.signal.aborted) pending.value = false;
-    }
+    });
+    return result?.ok === true;
+  }
+
+  /** Writes a stage's settings or run for a panel that shows the outcome inline; no answer carries the pipeline. */
+  function writeStage<T>(operation: (api: ScfdClient, signal: AbortSignal) => Promise<Result<T, ApiFailure>>) {
+    return write(operation, () => {
+      isStageUnread.value = true;
+    });
+  }
+
+  /** Whether schedules may be written back: that would undo an unread stage change, so it is read again instead. */
+  function canWriteSchedules() {
+    if (!isStageUnread.value) return true;
+    report(UnreadStageChange);
+    void pool.refresh();
+    return false;
   }
 
   function registerTenant(name: string) {
@@ -570,6 +624,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   }
 
   function savePipeline(id: string, update: PipelineUpdate) {
+    if (!canWriteSchedules()) return Promise.resolve(false);
     return mutate(async (api, signal) => keep(await api.updatePipeline(id, update, signal), signal), 'Section saved.');
   }
 
@@ -641,7 +696,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   function withSchedule(rows: ReturnType<typeof scheduleRows>, type: WorkType, isEnabled: boolean, every?: string) {
     const current = rows.find((row) => row.type === type);
     if (!every) return rows.map((row) => (row === current ? { ...row, isEnabled } : row));
-    // The server refuses an interval that carries a cron expression or a longest interval.
+    // The server refuses an interval that carries a cron expression; a longest interval belongs to an adaptive one.
     const interval = {
       type,
       modeType: ScheduleModeType.Interval,
@@ -693,7 +748,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   /** Turns an existing section's collecting on — its capture enabled, the section resumed — or off. */
   function setPipelineCollecting(pipelineId: string, on: boolean, label = sectionLabel(pipelineId)) {
     const existing = pipelineOf(pipelineId);
-    if (!existing) return Promise.resolve(false);
+    if (!existing || !canWriteSchedules()) return Promise.resolve(false);
     const capture = existing.schedules.find((row) => row.type === WorkType.Capture);
     const hasRhythm = capture !== undefined && capture.modeType !== ScheduleModeType.Manual;
     const rows = withSchedule(
@@ -715,7 +770,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
   /** Changes how often a section is collected and checked, and where it stops. */
   function saveSectionSchedule(pipelineId: string, scheduleUpdate: SectionScheduleUpdate) {
     const pipeline = pipelineOf(pipelineId);
-    if (!pipeline) return Promise.resolve(false);
+    if (!pipeline || !canWriteSchedules()) return Promise.resolve(false);
     let rows = scheduleRows(pipeline);
     if (scheduleUpdate.everyHours !== undefined) {
       const capture = rows.find((row) => row.type === WorkType.Capture);
@@ -970,6 +1025,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     setSectionCollecting,
     setPipelineCollecting,
     saveSectionSchedule,
+    writeStage,
     collectNow,
     stopContentSourceRuns,
     setCatalogContentSourceTurnedOn,

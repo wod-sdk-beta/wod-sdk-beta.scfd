@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 
-/// <summary>Accesses content publishers. Deregistration keeps the row and its identity.</summary>
+/// <summary>Accesses content publishers. A row stays, with its identity, when its package is not loaded.</summary>
 /// <remarks>Writes only through <c>UpsertRangeAsync</c>.</remarks>
 internal interface IContentPublisherRepository : IReadRepository<ContentPublisherEntity, Guid>,
     IUpsertRangeRepository<ContentPublisherEntity, Guid>

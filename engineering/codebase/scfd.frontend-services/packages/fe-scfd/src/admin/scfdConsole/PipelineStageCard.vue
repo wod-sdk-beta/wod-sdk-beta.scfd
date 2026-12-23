@@ -60,7 +60,7 @@ const submitted = shallowRef<RunModel>();
 const executing = computed(() => activeRun(props.stage.runs) ?? submitted.value);
 const latest = computed(() => executing.value ?? props.stage.runs[0]);
 const sending = ref(false);
-const busy = computed(() => sending.value || props.isRefreshing);
+const busy = computed(() => sending.value || props.isRefreshing || session.pending.value);
 const message = ref('');
 const batchHint = useId();
 const schedule = computed(() => props.stage.schedule);
@@ -145,8 +145,7 @@ function restoreEmptyBatch() {
 }
 
 async function saveOptions(changes: Partial<PipelineStageOptions>) {
-  const api = session.client.value?.pipelineStages;
-  if (!api || !canEdit.value || busy.value) return false;
+  if (!session.client.value?.pipelineStages || !canEdit.value || busy.value) return false;
   const fallback = {
     type: props.stage.type,
     modeType: 'manual' as const,
@@ -162,12 +161,10 @@ async function saveOptions(changes: Partial<PipelineStageOptions>) {
   sending.value = true;
   message.value = '';
   try {
-    const result = await api.save(props.pipelineId, {
-      ...setting,
-      stage: { ...options, ...changes },
-    });
-    if (result.ok) return true;
-    message.value = failureText(result.failure) || 'Stage could not be updated.';
+    const body = { ...setting, stage: { ...options, ...changes } };
+    const result = await session.writeStage((api, signal) => api.pipelineStages!.save(props.pipelineId, body, signal));
+    if (result?.ok) return true;
+    if (result) message.value = failureText(result.failure) || 'Stage could not be updated.';
     return false;
   } finally {
     sending.value = false;
@@ -191,16 +188,15 @@ async function toggleStage() {
 }
 
 async function run() {
-  const api = session.client.value;
-  if (!api || props.unavailableReason || !enabled.value || busy.value || executing.value) return;
+  if (!session.client.value || props.unavailableReason || !enabled.value || busy.value || executing.value) return;
   sending.value = true;
   message.value = '';
   try {
-    const result = await api.startRun(props.pipelineId, props.stage.type);
-    if (result.ok) {
+    const result = await session.writeStage((api, signal) => api.startRun(props.pipelineId, props.stage.type, signal));
+    if (result?.ok) {
       submitted.value = activeRun([result.value]);
       emit('updated', result.value);
-    } else message.value = failureText(result.failure) || 'The stage could not be queued.';
+    } else if (result) message.value = failureText(result.failure) || 'The stage could not be queued.';
   } finally {
     sending.value = false;
   }

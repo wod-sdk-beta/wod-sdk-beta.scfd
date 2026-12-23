@@ -373,10 +373,7 @@ function images(...urls: string[]) {
   return { media: urls.map((url) => ({ type: MediaType.Image, url })) };
 }
 
-/**
- * Creates an isolated, synthetic service for UI development. Its transport never reaches the network.
- * `failingReads` names the reads that answer 503, by the last name in their path: `pipelines`, `runs`, `overview`.
- */
+/** An offline synthetic service; `failingReads` names reads that answer 503, by the last name in their path. */
 export function createDemoScfdClient(failingReads: readonly string[] = []): ScfdClient {
   const now = () => new Date().toISOString();
   let sequence = 40;

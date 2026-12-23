@@ -97,18 +97,20 @@ async function mountStage(
 }
 
 const editor = ['Schedule for Post Content Processing', 'Disable post content processing stage'] as const;
+const runNow = '[aria-label="Run post content processing now"]';
 const read = 'pipelines:read';
+const run = 'pipelines:run';
 const manage = 'pipelines:manage';
+const operator = { isOperator: true, permissions: [read, run, manage] } as const;
+const tenant = { isOperator: false, permissions: [read, run, manage] } as const;
 
 describe('stage editor access', () => {
-  it.each([
-    ['an operator with pipelines:manage', { isOperator: true, permissions: [read, manage] }],
-    ['a tenant with pipelines:manage', { isOperator: false, permissions: [read, manage] }],
-  ] as const)('enables the editor for %s, and saving goes to the stage route', async (_who, caller) => {
-    const { wrapper, puts } = await mountStage(caller);
+  it('offers an operator Run now and the editor, and saving goes to the stage route', async () => {
+    const { wrapper, puts } = await mountStage(operator);
 
     for (const label of editor) expect(wrapper.find(`[aria-label="${label}"]`).exists(), label).toBe(true);
     expect(wrapper.find('input[aria-label="Batch size for Post Content Processing"]').exists()).toBe(true);
+    expect(wrapper.find(runNow).exists()).toBe(true);
 
     await wrapper.get('[aria-label="Disable post content processing stage"]').trigger('click');
     await flushPromises();
@@ -121,11 +123,13 @@ describe('stage editor access', () => {
       { isOperator: true, permissions: [read, 'sources:manage'] },
     ],
     ['a tenant without pipelines:manage', { isOperator: false, permissions: [read] }],
-  ] as const)('disables the editor for %s, as the server refuses it', async (_who, caller) => {
+    ['a tenant holding pipelines:run and pipelines:manage', tenant],
+  ] as const)('shows %s the stage with no control, as the server refuses its writes', async (_who, caller) => {
     const { wrapper, puts } = await mountStage(caller);
 
     for (const label of editor) expect(wrapper.find(`[aria-label="${label}"]`).exists(), label).toBe(false);
     expect(wrapper.find('input[aria-label="Batch size for Post Content Processing"]').exists()).toBe(false);
+    expect(wrapper.find(runNow).exists()).toBe(false);
     expect(wrapper.text()).toContain('10 posts per run');
     expect(puts).toEqual([]);
   });
@@ -158,9 +162,6 @@ describe('stage requests settings', () => {
     },
     runs: [],
   };
-  const operator = { isOperator: true, permissions: [read, manage] } as const;
-  const tenant = { isOperator: false, permissions: [read, manage] } as const;
-
   async function openSettings(
     wrapper: ReturnType<typeof mount>,
     kind: 'Post Preview Capture' | 'Post FollowUp Capture',
@@ -207,23 +208,15 @@ describe('stage requests settings', () => {
   });
 
   it.each([
-    ['postFollowUpCapture', 'Post FollowUp Capture', { batchSize: 50, gapMs: 250, parallel: 4 }],
-    ['postPreviewCapture', 'Post Preview Capture', { batchSize: 5, walkType: 'full', gapMs: 100 }],
+    ['postFollowUpCapture', 'Post FollowUp Capture', ['250 ms apart', '4 at once', 'Every 15 s']],
+    ['postPreviewCapture', 'Post Preview Capture', ['Whole catalog each run', '100 ms apart', 'Every 5 min']],
   ] as const)(
-    'keeps the %s walk, gap and parallel fetches read-only for a tenant, and its save keeps them',
-    async (kind, label, expected) => {
-      const { wrapper, puts, bodies } = await mountStage(tenant, [postFollowUpCapture, postPreviewCapture], kind);
-      const dialog = await openSettings(wrapper, label);
-      const fields = dialog.findAll('input[type="number"][step="1"]');
-      expect(fields.length).toBeGreaterThan(0);
-      for (const field of fields) expect(field.attributes('disabled'), kind).toBeDefined();
-      expect(dialog.text()).toContain('Only an operator sets the gap and the parallel fetches');
+    'shows a tenant the %s walk, gap and parallel fetches, with no way to edit them',
+    async (kind, label, facts) => {
+      const { wrapper } = await mountStage(tenant, [postFollowUpCapture, postPreviewCapture], kind);
 
-      await dialog.get('form').trigger('submit');
-      await flushPromises();
-
-      expect(puts).toEqual(['/api/pipelines/pipeline-1/stages']);
-      expect(bodies[0]!.stage).toEqual(expected);
+      for (const fact of facts) expect(wrapper.text(), kind).toContain(fact);
+      expect(wrapper.find(`[aria-label="Schedule for ${label}"]`).exists()).toBe(false);
     },
   );
 
@@ -239,9 +232,9 @@ describe('stage requests settings', () => {
     expect(bodies[0]!.stage).toEqual({ batchSize: 5, walkType: 'full', gapMs: 100 });
   });
 
-  it('keeps the gap and the parallel fetches when a tenant changes the batch from the card', async () => {
+  it('keeps the gap and the parallel fetches when an operator changes the batch from the card', async () => {
     const { wrapper, bodies } = await mountStage(
-      tenant,
+      operator,
       [postFollowUpCapture, postPreviewCapture],
       'postFollowUpCapture',
     );

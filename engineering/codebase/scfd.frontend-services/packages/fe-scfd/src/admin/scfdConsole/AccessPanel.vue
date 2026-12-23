@@ -35,7 +35,7 @@ const denied = computed(() => PermissionWords.filter((item) => !can(item.scope))
             ? 'The server checks every action against what this connection may do.'
             : isOperator
               ? 'You operate SCFD: the shared pool is yours to change.'
-              : 'You belong to a subscriber: you read the shared pool and change only what your permissions allow.'
+              : 'You belong to a subscriber: operators run and change collections; your permissions cover the rest.'
         }}
       </p>
       <h3 class="mt-5 text-sm font-semibold">You can</h3>

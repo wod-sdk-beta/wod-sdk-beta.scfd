@@ -31,6 +31,10 @@ implementation. Content publishers and display names are the registry's (`Regist
 | `Sources.IContentSourceOverviewBroker` → `ContentSourceOverviewModel` (sections, last Post FollowUp Capture, 14-day series, health), `ContentSourcePostModel`, `ContentSourceProcessedPostModel`, `Posts.PostRevisionModel` | sources and pipelines through `IRegistrationBroker`; reads `scfd.runs`, `scfd.post_links`, `scfd.captures`, `scfd.posts`, `scfd.post_revisions`, `scfd.subscriptions`, `scfd.host_state`, `scfd.host_lane`, `scfd.post_tags`, `scfd.post_extractions`, `scfd.taxonomy_nodes`; the AI module's `IInferencesBroker` when the host composes it |
 
 - The overview reads the lanes' tables for all registered sources.
+- A source this host has not loaded (`isAvailable: false`) passes through `ContentSourceAvailabilityRules` after the
+  rules below: it is `idle`, with no next run, no collecting section and no manual kind. Its summary keeps each
+  stage the settings and adapter allow, though the stage list reports it unavailable, with no `nextDueAt` and never
+  `isOverdue`.
 - `state`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `collecting` while a
   run of the source is queued or running; else `needsAttention` when the host has failed 3 or more times in a row (host
   or lane), the last collection or processing run failed, or a section stage needs attention

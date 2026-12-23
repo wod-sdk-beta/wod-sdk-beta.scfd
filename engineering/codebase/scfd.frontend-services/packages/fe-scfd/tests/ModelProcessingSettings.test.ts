@@ -44,6 +44,8 @@ beforeEach(() => {
     canOperate: ref(true),
     can: (scope: string) => scope === 'sources:manage' && hasContentSourceScope.value,
     pending: ref(false),
+    writeStage: (write: (api: unknown, signal: AbortSignal) => unknown) =>
+      write(session.client.value, new AbortController().signal),
     publisherOf: () => undefined,
     capabilities: shallowRef({}),
     capabilityErrors: shallowRef({}),
@@ -113,6 +115,7 @@ describe('stage model processing settings', () => {
           promptVersion: 2,
         },
       }),
+      expect.any(AbortSignal),
     );
   });
 
@@ -146,6 +149,7 @@ describe('stage model processing settings', () => {
     expect(saveStage).toHaveBeenCalledExactlyOnceWith(
       'olx-rentals',
       expect.objectContaining({ stage: { batchSize: 30, processor: 'saved-reading@1' } }),
+      expect.any(AbortSignal),
     );
   });
 });

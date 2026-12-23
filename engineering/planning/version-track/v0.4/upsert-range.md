@@ -169,11 +169,11 @@ including its operator switches, category routes, timestamps, settings, pipeline
 An empty host succeeds with no Files calls or sync writes and no runnable pipelines. Archive and cleanup
 belong to a [separate backlog item](../../backlog.md#sources).
 
-The current [integration test][sync-tests] requires the opposite. In a PostgreSQL 19 probe, loading OLX and
+The [integration test][sync-tests] of that time required the opposite. In a PostgreSQL 19 probe, loading OLX and
 Afisha and then only OLX retired Afisha's publisher and source. Reversing the test and removing OLX
 retired its publisher and source too. Reintroducing OLX restored both. The complete contents of all
-917 OLX category rows and the OLX settings row stayed identical across those boots. Replace the retirement
-assertions. Reappearance must reuse the IDs and manual settings.
+917 OLX category rows and the OLX settings row stayed identical across those boots. The retirement
+assertions are gone: a row stays when its package is not loaded, and a returning package reuses its IDs.
 
 **A second writer after sync.** A separate PostgreSQL 19 probe stamped OLX settings with `test.olx` and
 left its catalog switch absent. On an Afisha-only host with no catalog offering that key, sync left the

@@ -144,8 +144,10 @@ Defer to `wod-ws/conventions/development/frontend/`.
   `DataRegion`, which has its own failed state and Retry.
 - A source whose package this host has not loaded (`isAvailable: false`) reads **Not available**, with "This host has not
   loaded the package that reads this source. Collected posts stay readable." (`ContentSourcePresentation`). It counts as
-  neither running nor needing attention. Its posts, runs and settings stay readable and its pipelines and settings
-  editable, but nothing of it runs: every run control is disabled beside that reason.
+  neither running nor needing attention. Its posts, runs and settings stay readable and an operator can still edit its
+  pipelines and settings, but nothing of it runs: every run control shown is disabled beside that reason. A run it left
+  queued or running reads "not available" in place of waiting or reading, and no next run shows. `PipelinesPanel` also
+  shows none until the overview has been read.
 - `HomePanel` shows `—` for a figure until its read answers and when the read failed. A failed read says so on its own
   card.
 - Each source `HomePanel` lists as needing attention says why: its last collection, linked to the run when it stopped
@@ -180,8 +182,9 @@ Defer to `wod-ws/conventions/development/frontend/`.
   a kind without initials keeps its lowercase words either way, and a legacy full collection is `collection`. Headings
   and sentences keep the full pipeline name.
 - A Post FollowUp Capture stage runs as often as every 15 seconds, so its interval is set in seconds; every other kind
-  sets minutes, at least 5. The gap between requests and the parallel fetches pace a host every tenant shares, so only
-  an operator edits them and a tenant's save sends the stored ones, never dropping them (`PipelineStageSettings`).
+  sets minutes, at least 5.
+- Running, stopping, pausing and editing a pipeline is the operator's: on a tenant session `can` refuses `pipelines:run`
+  and `pipelines:manage` whatever the scopes, so every panel shows a tenant the same facts with no control.
 - `AvailableContentSources` (Collect › Available) lists the registered sources this instance has not turned on -- never
   turned on, or turned off -- under Events and Listings, as cards or rows, with search and **Turn on** on each. It reads
   the instance's catalog when it opens and again after every switch, never on the workspace refresh. The host owns the
@@ -423,6 +426,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - A change the server refuses is shown on the control, announced, and never as a notice: a refused start turns the run control red,
   "couldn't start", until the next press tries again; a refused stop keeps the knob at the end, red with an alert,
   "couldn't stop", for 4 seconds. Only a started run that later fails is reported, by the session.
+- A start or stop that got no answer is no refusal: the control claims no failure, and the session says in a notice that
+  the result is unknown (§ Console session).
 - A source that is off reads "source off" as its last collection and "off" on the run control, whose knob is dimmed with
   its fast-forward; the run control is disabled unless a run still goes on. Without permission to run the source, the
   control still shows the next run.
@@ -621,9 +626,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - `ConsolePool` holds everything the console reads of the open workspace and keeps on screen, apart from the session's
   actions: one slot per list, each with its own state, so a list shows as soon as it arrives. Every read ends within 15
   seconds, as failed when it hangs.
-- `refresh()` always reads afresh and cancels the refresh under way, so an answer from before a change never lands after
-  it, and it resolves once the fresh lists are on screen. The timer leaves a refresh under way alone. A pipeline a write
-  answers with is kept at once, so the next edit builds on it even when the read after it fails.
+- `refresh()` always reads afresh and cancels the refresh and the runs retry under way, so no answer from before a
+  change lands after it, and it resolves once the fresh lists are on screen. The timer leaves a refresh under way alone.
+  A pipeline a write answers with is kept at once, so the next edit builds on it even when the read after it fails.
 - `ScfdConnectPanel` is the signed-out screen's card: Identity sign-in, the embedding app's message, or an API key form
   for a console that owns its connection. It shows while the session connects, too; a managed connection that failed
   for a reason other than access offers **Retry**.
@@ -631,6 +636,10 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   the refresh that shows it.
   `quiet` sends no success or failure notice, so the caller shows the outcome inline; a `success` function words the
   notice from the answer and sends none when it returns nothing.
+- A write ends within 60 seconds. One with no answer by then may have landed: the console says its result is unknown,
+  even for a `quiet` caller, which hears `onUnanswered` rather than `onFailure`, and the pool is read back.
+- Stage settings and stage runs write through `writeStage`, so `pending` lasts until the pool read them back: Settings
+  writes a pipeline's schedules back whole. While no pipelines read has landed since, no schedule is written back.
 - `setCatalogContentSourceTurnedOn` turns a catalog entry on or off for the instance: a `new` entry is set up first, so a
   failure keeps the entry as it was; `name` words the notice when the catalog is not loaded.
 - `stopContentSourceRuns` cancels each active run of a source's sections, one after another, as one action --

@@ -57,8 +57,6 @@ const name = computed(() => WorkLabels[props.stage.type]);
 /** The interval unit: seconds for Post FollowUp Capture, minutes for every other kind. */
 const inSeconds = computed(() => props.stage.type === PipelineStageKind.PostFollowUpCapture);
 const everyMinimum = computed(() => minimumInterval(props.stage.type) / (inSeconds.value ? 1 : 60));
-/** Only an operator edits the gap and the parallel fetches, which pace a host every tenant shares. */
-const canSetPacing = computed(() => session.canOperate.value);
 const Walks = (['resume', 'full', 'new'] as const).map((value) => ({ value, label: walkWords(value) }));
 const Repeats = [
   { value: 'daily', label: 'Daily' },
@@ -170,15 +168,9 @@ function intervalValue(count: number, previous?: string) {
     : `PT${count}${inSeconds.value ? 'S' : 'M'}`;
 }
 
-/** What a save sends for the stage's requests: an operator's gap and parallel fetches, else the stored ones. */
+/** What a save sends for the stage's requests: the gap and the parallel fetches, or why one is refused. */
 function pacingOf(fields: ReturnType<typeof fieldsOf>): Pick<PipelineStageOptions, 'gapMs' | 'parallel'> | string {
   const stored = props.stage.options;
-  if (!canSetPacing.value) {
-    return {
-      ...(stored.gapMs !== undefined ? { gapMs: stored.gapMs } : {}),
-      ...(stored.parallel !== undefined ? { parallel: stored.parallel } : {}),
-    };
-  }
   const gap = fields.gapMs === '' ? undefined : Number(fields.gapMs);
   if (gap !== undefined && (!Number.isInteger(gap) || gap < 0 || gap > MaxGapMs))
     return `Enter a whole gap from 0 to ${MaxGapMs} ms, or leave it empty for the host pace.`;
@@ -192,8 +184,7 @@ function pacingOf(fields: ReturnType<typeof fieldsOf>): Pick<PipelineStageOption
 }
 
 async function save() {
-  const api = session.client.value?.pipelineStages;
-  if (!api || busy.value) return;
+  if (!session.client.value?.pipelineStages || busy.value) return;
   const fields = draft.value;
   const previous = props.stage.schedule;
   const mode = fields.mode === SavedMode ? ScheduleModeType.Cron : fields.mode;
@@ -261,11 +252,13 @@ async function save() {
   error.value = '';
   busy.value = true;
   try {
-    const result = await api.save(props.pipelineId, setting);
-    if (result.ok) {
+    const result = await session.writeStage((api, signal) =>
+      api.pipelineStages!.save(props.pipelineId, setting, signal),
+    );
+    if (result?.ok) {
       open.value = false;
       emit('saved', stage.batchSize);
-    } else error.value = failureText(result.failure) || 'Stage settings could not be saved.';
+    } else if (result) error.value = failureText(result.failure) || 'Stage settings could not be saved.';
   } finally {
     busy.value = false;
   }
@@ -393,7 +386,7 @@ async function save() {
                 :max="MaxGapMs"
                 step="1"
                 placeholder="Host pace"
-                :disabled="!canSetPacing || busy"
+                :disabled="busy"
                 :class="inputClass"
               />
             </label>
@@ -405,16 +398,13 @@ async function save() {
                 min="1"
                 :max="MaxParallel"
                 step="1"
-                :disabled="!canSetPacing || busy"
+                :disabled="busy"
                 :class="inputClass"
               />
             </label>
             <p class="text-sm text-muted-foreground sm:col-span-2">
-              {{
-                canSetPacing
-                  ? 'An empty gap follows the host pace. A gap of its own replaces the host pace for this stage’s requests; robots delays and refusals still hold the host.'
-                  : 'Only an operator sets the gap and the parallel fetches, as they pace a host every tenant shares.'
-              }}
+              An empty gap follows the host pace. A gap of its own replaces the host pace for this stage’s requests;
+              robots delays and refusals still hold the host.
             </p>
           </fieldset>
           <fieldset

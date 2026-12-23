@@ -53,6 +53,8 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
   const capabilityErrors = shallowRef<Readonly<Record<string, string>>>({});
 
   let api: ScfdClient | null = null;
+  /** Cancels the retries under way once a newer refresh starts: their answers would be older than its own. */
+  let retries = new AbortController();
   /** Cancels what the open connection reads outside a refresh. */
   let connection = new AbortController();
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -68,6 +70,8 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
   const poolRead = createLatestRead(async (signal) => {
     const open = api;
     if (!open) return;
+    retries.abort();
+    retries = new AbortController();
     const reading = timed(signal);
     // Runs are listed per pipeline, so they wait for the pipelines, and no slower list holds them.
     const registryRead = Promise.all([
@@ -201,8 +205,8 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
     loadCatalog: () => catalogRead.join(),
     /** Reads the catalog afresh. */
     refreshCatalog: () => catalogRead.start(),
-    /** Reads only the named pipelines' runs again. */
-    retryRuns: (ids: readonly string[]) => loadRuns(connection.signal, ids),
+    /** Reads only the named pipelines' runs again, unless a newer refresh starts meanwhile. */
+    retryRuns: (ids: readonly string[]) => loadRuns(AbortSignal.any([connection.signal, retries.signal]), ids),
     /** Reads a source's adapter metadata again, keeping the last good description. */
     retryCapabilities(contentSourceId: string) {
       requestedCapabilities.delete(contentSourceId);

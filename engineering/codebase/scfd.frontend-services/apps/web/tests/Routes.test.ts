@@ -611,6 +611,17 @@ describe('filters in the address', () => {
     expect(pressed(reloaded.wrapper, 'Filter runs')[0]).toContain('Needs attention');
   });
 
+  it('clears the Runs chip and the day together', async () => {
+    const { router, wrapper } = await openAt(`${Afisha}/runs?filter=attention&day=2026-11-20`, 'Filter runs');
+    const clear = () => wrapper.find('button[aria-label="Clear filters"]');
+    await vi.waitFor(() => expect(clear().exists()).toBe(true));
+    await clear().trigger('click');
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(`${Afisha}/runs`));
+    await flushPromises();
+    expect(pressed(wrapper, 'Filter runs')[0]).toContain('All');
+    expect(wrapper.find('[data-activity-day]').exists()).toBe(false);
+  });
+
   it('does not carry the Runs chip to another source', async () => {
     const { router, wrapper } = await openAt(`${Afisha}/runs?filter=attention`, 'Filter runs');
     await router.push('/sources/00000000-0000-4000-8000-000000000210/runs');

@@ -633,6 +633,11 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
 | `GetContentSourceProcessedPostAsync(contentSourceId, postId)` | `ContentSourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `ContentSourceProcessedPostModel`, with every tag and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: `occurrences[i]` with its `certainty`, `prices[i]`, `registration.opens`/`.deadline` and `price` with their value, `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `pass`, `status`, `error`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`ContentSourceProcessedQueryRules.PostNotFound`) |
 | `ListPostRevisionsAsync(postId)` | `PostRevisionModel` newest first: `revision`, `at`, `updatedFields`; empty for a post from before `006` | `NotFound` post |
 
+- `isAvailable` is false for a source whose package this host has not loaded (`EligibleContentSources`). The rules
+  below then yield to `ContentSourceAvailabilityRules`: `state` is `idle`, there is no `nextPostFollowUpCaptureAt`, and
+  each section has `isCollecting: false` and no `nextDueAt`, `nextWorkType` or `postFollowUpCaptureType`; stored facts
+  stay. The summary still lists the stages the settings and the adapter allow, which `GET api/pipelines/{id}/stages`
+  reports as `isAvailable: false`; each has no `nextDueAt` and is never `isOverdue`.
 - For an active source with open/granted permission, operational `state` is `needsAttention` while the host is paused,
   even with a run queued behind the pause; else `collecting` while a run is queued or running; else `needsAttention`
   when the host has failed 3 or more times in a row, the last collection or processing run failed, or a section stage

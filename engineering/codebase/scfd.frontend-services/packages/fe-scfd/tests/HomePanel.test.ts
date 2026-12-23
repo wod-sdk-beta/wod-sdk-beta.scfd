@@ -227,6 +227,16 @@ describe('Home rows', () => {
     expect(wrapper.text()).toContain('Every available source is fine.');
   });
 
+  it('reads a queued run of a source this host has not loaded as not available, never as waiting', async () => {
+    const { wrapper } = await mountHome({
+      overviews: [{ ...troubled, isAvailable: false }],
+      runs: [runOf('run-left', 'queued')],
+    });
+    const left = wrapper.get('[data-run="run-left"]');
+    expect(left.text()).toContain('not available');
+    expect(left.text()).not.toContain('waiting to start');
+  });
+
   it('names a source that cannot be read', async () => {
     const { wrapper } = await mountHome({
       overviews: [

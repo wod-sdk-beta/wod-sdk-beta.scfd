@@ -88,6 +88,8 @@ function mountProfiles(
     surface?: 'settings' | 'pipelines';
     /** This host has not loaded the source's package: no reader, so no work types and no profile URL to require. */
     unloaded?: boolean;
+    /** The account's role; a case that names it also holds the run and manage scopes. */
+    isOperator?: boolean;
   } = {},
 ) {
   let pipelines = [...initial];
@@ -200,9 +202,10 @@ function mountProfiles(
         ScfdConsoleProvider,
         {
           client: createScfdClient({ fetch }),
-          isOperator: true,
+          isOperator: options.isOperator ?? true,
           refreshIntervalMs: 0,
           localWorkerEnabled: options.workerEnabled ?? true,
+          ...(options.isOperator !== undefined ? { permissions: ['pipelines:run', 'pipelines:manage'] } : {}),
           ...(options.canRun === false ? { permissions: ['pipelines:manage', 'sources:manage'] } : {}),
         },
         {
@@ -360,6 +363,24 @@ describe('stored source profiles', () => {
     await wrapper.get('[aria-label="Enable Saved publisher"]').trigger('click');
     await flushPromises();
     expect(writes).toEqual([{ path: '/api/pipelines/profile-1/pause', method: 'POST', body: { isPaused: false } }]);
+  });
+
+  it.each([
+    { isOperator: true, isOffered: true },
+    { isOperator: false, isOffered: false },
+  ])('offers the profile actions to an operator alone, whatever the scopes: %j', async ({ isOperator, isOffered }) => {
+    const { wrapper } = mountProfiles([{ ...existing, status: 'paused', schedules: [] }], {
+      isOperator,
+      surface: 'pipelines',
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Saved publisher');
+    expect(wrapper.find('[aria-label="Capture Saved publisher now"]').exists()).toBe(isOffered);
+    expect(wrapper.find('[aria-label="Enable Saved publisher"]').exists()).toBe(isOffered);
+    expect(wrapper.find('form').exists()).toBe(isOffered);
+    expect(wrapper.text().includes('Capture now runs once')).toBe(isOffered);
+    // Without the switch, a pill says what it showed.
+    expect(wrapper.find('[data-pipeline-state="paused"]').exists()).toBe(!isOffered);
   });
 
   it('says why in Settings for a source this host has not loaded, and keeps its saved section', async () => {

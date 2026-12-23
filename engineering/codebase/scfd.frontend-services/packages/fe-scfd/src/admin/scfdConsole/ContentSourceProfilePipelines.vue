@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
-import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { Card, InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import { SwitchInput } from '@wod-sdk-beta/fe/presentation/forms';
 import {
   type PipelineModel,
@@ -42,6 +42,7 @@ const pipelines = computed(() =>
   ),
 );
 const canManage = computed(() => session.canOperate.value && session.can('pipelines:manage'));
+const canRun = computed(() => session.can('pipelines:run'));
 const canCapture = computed(() => session.canCapture(props.source.contentSourceId));
 const capabilityError = computed(() => session.capabilityErrors.value[props.source.contentSourceId]);
 const loading = computed(() => !capabilityError.value && !session.capabilities.value[props.source.contentSourceId]);
@@ -55,7 +56,7 @@ function canCaptureProfile(pipeline: PipelineModel) {
   return (
     !pending.value &&
     !unavailableReason.value &&
-    session.can('pipelines:run') &&
+    canRun.value &&
     canCapture.value &&
     contentSourceState.value === ContentSourceStatus.Active &&
     pipeline.status === PipelineStatus.Active &&
@@ -114,7 +115,7 @@ function captureProfile(pipeline: PipelineModel) {
           </component>
           <div class="flex flex-wrap items-center gap-2 text-sm">
             <Button
-              v-if="session.can('pipelines:run')"
+              v-if="canRun"
               :variant="ButtonVariant.Outline"
               :is-disabled="!canCaptureProfile(pipeline)"
               :aria-label="`Capture ${pipeline.name || source.name} now`"
@@ -131,6 +132,12 @@ function captureProfile(pipeline: PipelineModel) {
                 @update:model-value="(on: boolean) => session.setPipelinePaused(pipeline.id, !on)"
               />
             </template>
+            <InertPill
+              v-else-if="pipeline.status !== PipelineStatus.Active"
+              v-bind="{ 'data-pipeline-state': pipeline.status }"
+            >
+              {{ pipeline.status }}
+            </InertPill>
           </div>
         </div>
         <ContentSourceProfileForm
@@ -139,7 +146,7 @@ function captureProfile(pipeline: PipelineModel) {
           :schema="schema"
           :pipeline="pipeline"
         />
-        <p v-if="!unavailableReason" class="text-xs text-muted-foreground">
+        <p v-if="canRun && !unavailableReason" class="text-xs text-muted-foreground">
           Capture now runs once using these saved limits.
         </p>
         <ConsoleLink
