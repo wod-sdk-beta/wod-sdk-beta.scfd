@@ -52,7 +52,9 @@ public sealed class PostgresServer
 
     private static async Task<PostgresServer> StartAsync()
     {
-        var container = new PostgreSqlBuilder().WithImage(Image).WithCommand("-c", "max_connections=300").Build();
+        // The server dies with the run, so it keeps no crash safety: a slow or full disk otherwise times the suites out.
+        var container = new PostgreSqlBuilder().WithImage(Image).WithCommand("-c", "max_connections=300", "-c", "fsync=off",
+            "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_wal_size=256MB").Build();
         await container.StartAsync();
 
         return new PostgresServer(container);
