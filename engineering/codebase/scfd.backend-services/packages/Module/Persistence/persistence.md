@@ -20,10 +20,10 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   fetch host lock. Take a host's lock through `LockFetchHostAsync` alone: its wait has no command timeout.
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
   snake_case text the schema's CHECK constraints name.
-- The context runs the be sdk's `AuditInterceptor`: an entity that is `IUpdatedTimeAuditable` (`ContentSourceSettingsEntity`,
-  `ContentPublisherEntity`) gets `updated_at` on every save, an insert included, and an `ICreatedTimeAuditable` one
-  (`ContentPublisherEntity`) gets `created_at` on insert. `ExecuteUpdate` and SQL skip it, so each sets `updated_at` itself,
-  and a SQL insert of a publisher states both times.
+- The context runs the be sdk's `AuditInterceptor`: an entity that is `IUpdatedTimeAuditable` gets `updated_at` on every
+  save, an insert included, and an `ICreatedTimeAuditable` one gets `created_at` on insert. The publisher, source,
+  settings and category entities are both. `ExecuteUpdate` and SQL skip it, so each sets `updated_at` itself, and a SQL
+  insert of one states both times.
 - Category bindings on the content packages contribute the mapped source keys and enum types. A host can also
   call `AddScfdContentSourceCategories<TExternal>(source)` to register a mapping directly. Without contributions
   EF omits the category hierarchy. Otherwise `ScfdDbContext` maps the abstract
@@ -39,8 +39,8 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 - `ScfdEnumMappings` maps the native enum types (054) on the module's data source and on EF; those columns take no
   converter.
 - A raw-SQL read shape that is not a table row (a join, a count, a computed column) lives in a `ReadProjections/`
-  folder beside the repository that reads it (`Posts/`, `Delivery/`, `Sources/`, `Subjects/`): an `internal sealed
-  record` of data only, named `{Shape}ReadProjection`. It maps no table, so the table above does not list it.
+  folder beside the repository that reads it (`Sources/ReadProjections/`): an `internal sealed record` of data only,
+  named `{Shape}ReadProjection`. It maps no table, so the table above does not list it.
 - A lane that reads and writes its tables in hand-written SQL still names its table rows entities: `Subjects/Entities/`
   holds `SubjectEntity` and `OccurrenceEntity` (keyed, with the created and updated time traits; the SQL stamps both
   columns, the reads fill them) and `SubjectEventEntity` (keyed only, append-only). EF maps none of them, so the table
@@ -55,8 +55,7 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 
 - `SnakeCaseEnum` reads leniently: the snake_case form, or in a row an older writer left the member's own name (`RateLimited`);
   text naming neither, comma-separated names included, and null text read as no value.
-- `ScfdDbContext` maps the registry tables, and each lane maps the tables it owns as it lands; `StoreJson` keeps a jsonb column
-  reading as its API model does.
+- `StoreJson` keeps a jsonb column reading as its API model does.
 - `VerifyScfdStoreAsync` checks the store without changing it; a deployed host calls it after the migration-level check.
 
 ## Content repositories
@@ -68,8 +67,9 @@ repositories add [`PostgresContentUpsertRepository`](Repositories/PostgresConten
 repository keeps its own create and update.
 
 - The publisher, source and category repositories write only through `UpsertRangeAsync`, which the
-  [startup sync](../ContentPackages/content-packages.md) alone calls. One call is one `NpgsqlBatch`: a conditional
-  `INSERT .. ON CONFLICT`, then a readback of every written key. It joins the caller's transaction, else opens its own.
+  [startup sync](../ContentPackages/content-packages.md) alone calls. One call checks the stored rows, then writes in one
+  `NpgsqlBatch`: a conditional `INSERT .. ON CONFLICT`, then a readback of every written key. It joins the caller's
+  transaction, else opens its own.
 - Pass detached proposals and refer to related rows by foreign key. Finish unrelated tracked changes first; a
   tracked row with a key of the range throws `InvalidOperationException`. The caller owns the transaction for a
   multi-repository operation.

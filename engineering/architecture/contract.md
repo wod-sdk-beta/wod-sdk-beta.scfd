@@ -1,10 +1,11 @@
 # wod-sdk-beta.scfd — Contract
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-24*
 
-> Everything in `packages/Abstractions`: the registry broker every form implements, and the seams the engine lanes and
-> source readers build against. Interfaces and models only — no DI, options or I/O. Rules:
-> wod-ws/conventions/development/capability-forms.md § Contract. The source host's own routes: § Source host.
+> `packages/Abstractions`, with the fetch and reader seams of `sources/Collection.Abstractions`: the registry broker every
+> form implements, and the seams the engine and source readers build against. Interfaces and models only — no DI, options
+> or I/O. Rules: wod-ws/conventions/development/capability-forms.md § Contract. The source host's own routes:
+> § Source host.
 
 ---
 
@@ -21,35 +22,40 @@
 | `RevokeApiKeyAsync(tenantId, keyId)` | the key, revoked; idempotent | `NotFound` when the tenant holds no such key |
 | `GetContentSourceAsync(id)` · `ListContentSourcesAsync()` | one · by key | `NotFound` |
 | `ListContentPublishersAsync()` | the pool's publishers, by name, each with its `key` | |
-| `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` | `NotFound` source · `Validation` denied source, schedules, step overrides, limits · `Conflict` same `(source, scope key)` |
+| `DeclarePipelineAsync(PipelineDeclaration)` | `PipelineModel` with its schedule rows; `active` | `NotFound` source · `Validation` name, scope, schedules, step overrides, limits, processing setup · `Conflict` same `(source, scope key)` |
 | `GetPipelineAsync(id)` · `ListPipelinesAsync()` | one · oldest first | `NotFound` |
 | `UpdatePipelineAsync(id, PipelineUpdate)` | replaces name, full scope and schedules; sets each limit `Limits` states and keeps the rest; retains IDs/history, lifecycle and queued plans; omitted kinds disabled | `NotFound` pipeline · `Validation` as declaration, `maxPages` outside 1–50 · `Conflict` duplicate scope, another scope for a declared target |
 
-- URL form: registration stores a source's URL as declared; the validator refuses any URL not already exact (every type: absolute http or https, no fragment, equal to its `AbsoluteUri`, at most `MaxUrlLength`; Telegram exactly `https://t.me/{channel}`, lowercase 4-32 `[a-z0-9_]`; Instagram exactly `https://www.instagram.com/{account}/`); the scope key is `*`
-  for the whole source, else the normalized URL (sorted query, no fragment) and the parameters sorted by name.
+- URL form: registration stores a source URL's `AbsoluteUri`. `ContentSourceValidator` takes an absolute http or https URL
+  with a host, no user name and no fragment, at most `MaxUrlLength`. The exact forms are checked by a package's own tests
+  (`content-source-spec`, below): the URL equals its `AbsoluteUri`, a website names a DNS host, and each platform has one
+  address shape (`https://t.me/{channel}`, lowercase, 4-32 of `[a-z0-9_]` starting with a letter;
+  `https://www.instagram.com/{account}/`). The scope key is `*` for the whole source, else the normalized URL (sorted query,
+  no fragment) and the parameters sorted by name, after `path:` for a path-restricted scope.
 - `PipelineModel.targetKey` is the key of the declared target the pipeline collects; null for a pipeline no plan declared.
   `ScheduleModel.turnedOffAtUtc` is when an operator turned the schedule off; null when no operator did. `PUT
   /api/pipelines/{id}/stages` sets it for every stage it saves off, `PUT /api/pipelines/{id}` only for a row that was on. No
   setup verb and no stage seed turns such a schedule on. `packages/Module/Registration/registration.md`.
-- Switches ship permissive (`modelProcessingModeType` `auto`, `robotsPolicyType` obey); a
-  ban or a takedown is one row's update.
+- A new source obeys robots and takes the configured model processing mode (below); a ban or a takedown is one row's
+  update.
 - No contract member, client call, route, verb or console form registers a source (removed 2026-12-06): only the startup sync
   writes publishers, sources and categories, from the content packages the host loads, through the repositories'
   `UpsertRangeAsync`. A source spec's `ContentPublisherKey` is required and the sync stores the source only under the
   publisher its package stored in the same sync (`PublisherNotStored` otherwise); a changed publisher, platform or URL on a stored key
   and an address another key holds fail the whole sync (`Conflict`). A content source names no check policy (decided 2026-12-09).
   Setup verbs and routes look the stored source up by key among the sources the host's last sync accepted. Tests seed
-  through the Testing package's `IContentSourceDeclarer` (below).
-- `ContentSourceModel` carries the source's `key`, `name` (required), `platformInstanceType`, `url` and `readMethod`; there is no family, handle, posture or authority. The unique keys are `key` and `(platformInstanceType, url)`. Link order has no authority rank: live first, newest, then id (2026-12-09).
-- Every source has a publisher: `ContentSourceModel.contentPublisherId` is always set and no update clears it. There is no placeholder
-  or site publisher derived from a URL: a package names its publisher
-  (`../development/source-catalog.md` § Every source has a publisher).
-- The gates the removed registration handler ran run in the package's own tests, not at run time: the Testing package's
+  through the Testing package's `IContentSourceDeclarer`.
+- `ContentSourceModel` carries the source's `key`, `name` (required), `platformInstanceType`, `url` and `readMethod`. The
+  unique keys are `key` and `(platformInstanceType, url)`. Link order is live first, newest, then id.
+- Every source has a publisher: `ContentSourceModel.contentPublisherId` is always set and no update clears it. A package
+  names its publisher (`../development/source-catalog.md` § Every source has a publisher).
+- The declaration gates run in the package's own tests, not at run time: the Testing package's
   `ContentSourceRegistrationChecks` holds `robots-ignore` (every declaration keeps `RobotsPolicyType` at Obey; no operator waives it),
   `capability-policy` (the shape of a capability policy), `model-processing-mode` and `content-source-spec`, and each failure names the
   source key and the rule: `The content source 'olx_uz_source' breaks the declaration rule 'robots-ignore': ...`. The sync's
   range validators and the database keep the key, URL, read method and retention class checks. A sync seeds a new source's
-  settings with `robotsPolicyType` obey, the standard retention class, an empty capability policy and the configured default mode.
+  settings with `robotsPolicyType` obey, the standard retention class, an empty capability policy and the mode of
+  `Scfd:ContentSources:DefaultModelProcessingMode` (`off` unless set).
 - `modelProcessingModeType` (`ModelProcessingModeType`, migration `016`): `off` sends nothing to a model; `manual` queues nothing on
   its own, but a re-run naming posts or listing sources, an eval item or a Post Content Processing stage started by hand may; `auto` also queues on
   every write and lets scheduled Post Content Processing stages run. `ContentSourceModel.isAiAllowed` stays on the wire, true unless the mode is
@@ -78,7 +84,7 @@
 | Form | Implementation | Wire |
 |---|---|---|
 | 1 | `ModuleRegistrationBroker` (Module) | in process, over the `scfd` registry tables |
-| 2/3 | `ApiRegistrationBroker` (Client) | `RegistrationRouteConstants` routes, `{ data }` envelope, key in `X-Api-Key`; 400 → `Validation`, 401, 403, 404, 409, else `ExternalUnavailable` |
+| 2/3 | `ApiRegistrationBroker` (Client) | `RegistrationRouteConstants` routes, `{ data }` envelope, key in `X-Api-Key`; 400 and 422 → `Validation`, 401, 403, 404, 409, else `ExternalUnavailable` |
 | fe | `createRegistryClient` (`fe-scfd/kit`) | the read routes: sources, pipelines |
 
 - Conformance: `RegistrationBrokerConformance` (`packages/Testing`) runs against the module, the client (in-process
@@ -95,10 +101,10 @@
 | `POST api/pipelines` | operator only | nothing (403), even with `pipelines:manage`; it still reads pipelines |
 | `PUT api/pipelines/{id}` (`limits` included) · `PUT api/pipelines/{id}/stages` · `POST api/pipelines/{id}/pause` | operator holding `pipelines:manage` | nothing (403) |
 | `POST api/runs` · `POST api/runs/{id}/cancel` | operator holding `pipelines:run` | nothing (403) |
-| `GET api/pipelines` | `pipelines:read` | the pool and its own tenant's; another tenant's is 404 |
+| `GET api/pipelines` | `pipelines:read` | every pipeline of the shared pool |
 | `PUT api/content-sources/{id}/reading` | `harvest:manage-sources`: `sources:manage` held by the operator | nothing (403), a browser session's `sources:manage` included |
-| `GET api/content-sources/overview` · `GET api/content-publishers` · `GET api/content-sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the pool and its own tenant's; another tenant's is 404 |
-| `GET api/content-sources/{id}/posts` · `POST api/content-sources/{id}/processed/query` · `GET api/content-sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the pool and its own tenant's; another tenant's is 404 |
+| `GET api/content-sources/overview` · `GET api/content-publishers` · `GET api/content-sources/{id}/summary` | `pipelines:read` (no `sources:read` exists) | the shared pool; an unknown source is 404 |
+| `GET api/content-sources/{id}/posts` · `POST api/content-sources/{id}/processed/query` · `GET api/content-sources/{id}/processed/{postId}` · `GET api/posts/{id}/revisions` | `posts:read` | sources and posts of the shared pool; an unknown one is 404 |
 | `GET api/subjects` · `api/subjects/{id}` · `api/subjects/{id}/posts` · `api/subjects/calendar` · `api/subjects/events` | `posts:read` (no `subjects:read` exists) | every subject of the pool|
 | `GET api/content-sources/available` | `posts:read` | available registered sources and their publishers |
 | `GET api/posts/{postId}` | `posts:read` | the canonical post and its links |
@@ -122,25 +128,25 @@
 
 ## Engine seams
 
-The lanes of v0.1 implement these in `packages/Module/{Lane}/`; the named source readers under `sources/` implement
-the step contract. Every type references the BCL and the kernel only.
+`packages/Module` and `sources/Collection` implement these; the named source readers under `sources/` implement the step
+contract.
 
 | Seam | Namespace | Implemented by | Called by |
 |---|---|---|---|
-| `ISourceAdapter` → `AdapterDescriptor` (`StepDescriptor`, plans per `WorkType`, optional `ContentSourceMediaHosts` for image domains beyond the source's own host) | `Steps` | Readers lane (generic adapters) · `sources/*` (named sources) | Engine |
+| `ISourceAdapter` → `AdapterDescriptor` (`StepDescriptor`, plans per `WorkType`, optional `ContentSourceMediaHosts` for image domains beyond the source's own host) | `Steps` | `Module/Readers` (generic adapters) · `sources/*` (named sources) | Engine |
 | `IContentSourceConfigurationProvider` → `ContentSourceConfigurationModel` | `Sources` | Optional adapter metadata: scope schema and local readiness | Authorized source-capabilities API and shared UI |
 | `IStepBroker.ExecuteAsync(StepItem, IStepContext)` → `StepResult` | `Steps` | the same adapters, one broker per step | Engine |
-| `IStepContext` (`ResolvedPlan`, `Observe(StepSignal)`) | `Steps` | Engine lane (iteration 3) | step brokers |
+| `IStepContext` (`ResolvedPlan`, `Observe(StepSignal)`) | `Steps` | `Module/Engine` | step brokers |
 | `StepRequirements` (`RenderNeedType`, `MinDelay`) | `Steps` | vocabulary | adapters, Engine |
-| outcomes: `FetchOutcomeType` · `LinkSignalType`, `LinkObservation` · `RunReasonType` | `Fetching` · `Readers` · `Runs` | vocabulary | adapters, Engine, Posts |
-| `IFetchClientFactory` — direct clients, one user agent, a run's cookie jar | `Capabilities.Fetching` | Fetching lane (iteration 2), inline in `Module/Capabilities/` over core `Http/Safety` | Engine |
-| `IFetchTransportFactory` → `IFetchTransportLease` | `Capabilities.Fetching` | direct default; explicit route/session providers in `sources/Integrations` | fetching policy handler, after permission/pause gates |
-| `IChallengeDetector` (`ChallengeProbe` → `ChallengeVerdict`: challenge, block or rate limit; `ChallengeType`) | `Capabilities.Challenges` | Fetching lane (generic) · adapters (their own) | step brokers |
-| `IBrowserRenderer` | `Capabilities.Rendering` | declared, unbound in v0.1; a step that needs it reports `capabilityUnavailable` | Engine |
-| `ICaptureReader` → `CaptureReadResult` (`Capture`, `DiscoveredUrl`) over `FetchedDocument` | `Readers` | Readers lane (iteration 4) | step brokers |
-| `IPostExtractor` → `PostEnvelope` (`wod.post.v1`) | `Extraction` | Extraction lane (iteration 5) | Engine |
-| `PostStatus` · `LinkStatus` · `LinkRoleType` | `Posts` | Posts lane (iteration 6) over its tables | Delivery, console |
-| `SubscriptionModel` · `DeliveryEvent` · `Enums.DeliveryEventType` · `CursorPage<T>` | `Delivery` | Delivery lane (iteration 7), which declares the subscription broker | consumers |
+| outcomes: `FetchOutcomeType` · `LinkSignalType`, `LinkObservation` · `RunReasonType` | `Collection.Fetching` · `Collection.Readers` · `Runs` | vocabulary | adapters, Engine, Posts |
+| `IFetchClientFactory` — direct clients, one user agent, an optional cookie jar | `Collection.Fetching` | `SourceFetchClientFactory` (`sources/Collection/Fetching`) | Engine |
+| `IFetchTransportFactory` → `IFetchTransportLease` | `Collection.Fetching` | direct default; explicit route/session providers in `sources/Integrations` | fetching policy handler, after permission/pause gates |
+| `IChallengeDetector` (`ChallengeProbe` → `ChallengeVerdict`: challenge, block or rate limit; `ChallengeType`) | `Collection.Challenges` | `sources/Collection` (generic) · adapters (their own) | step brokers |
+| `IBrowserRenderer` | `Collection.Rendering` | declared, unbound; a step that needs it reports `capabilityUnavailable` | Engine |
+| `ICaptureReader` → `CaptureReadResult` (`Capture`, `DiscoveredUrl`) over `FetchedDocument` | `Collection.Readers` | `Module/Readers` · `sources/*` | step brokers |
+| `IPostExtractor` → `PostEnvelope` (`wod.post.v1`) | `Extraction` | `Module/Extraction` (`RulesPostExtractor`) | Engine |
+| `PostStatus` · `LinkStatus` · `LinkRoleType` | `Posts` · `Collection.Readers` | `Module/Posts` over its tables | Delivery, console |
+| `SubscriptionModel` · `DeliveryEvent` · `Enums.DeliveryEventType` · `CursorPage<T>` | `Delivery` | `Module/Delivery`, behind `IDeliveryBroker` | consumers |
 
 - A challenge, a block or a rate limit is a `FetchOutcomeType` the run records, and the host backs off. The generic engine
   never automatically retries through another route or submits a challenge. The source host may explicitly configure
@@ -153,19 +159,21 @@ the step contract. Every type references the BCL and the kernel only.
   robots once. The direct factory remains the default.
 - The renderer serves pages that show their content only through JavaScript, never a challenge.
 - The schema in the SQL migrations is the shared seam between lanes: `001-baseline`, `002-drop-escalation` (no
-  ladder), `003-fetching`, `004-posts-delivery`, `005-subscription-filter`, `006-source-groups` (publisher groups, later `content_publishers`, display
-  names, the post revision log), through `011-taxonomy` (the IAB 3.1 category tree), `012-post-tags` (tagging answers
-  and the post work queue), `013-post-extractions` (Layer 2 answers and their queue kinds), `014-entities` (subjects,
-  occurrences, relations, keep-apart pairs, unsure flags and the `subject-resolve` queue kind) and `015-entity-events`
-  (the subject change feed). Each lane maps the tables its folder's lead doc names.
+  ladder), `003-fetching`, `004-posts-delivery`, `005-subscription-filter`, `006-source-groups` (publisher groups, later
+  `content_publishers`, display names, the post revision log), through `011-taxonomy` (the IAB 3.1 category tree),
+  `012-post-tags` (tagging answers and the post work queue), `013-post-extractions` (Layer 2 answers and their queue kinds),
+  `014-entities` (subjects, occurrences, relations, keep-apart pairs, unsure flags and the `subject-resolve` queue kind),
+  `015-entity-events` (the subject change feed) and the later ones `packages/Module/Migrations/migrations.md` lists. Each
+  lane maps the tables its folder's lead doc names.
 - `Capture.ContentProjection` drives the content hash; a capture row exists only when it changes.
 - Source readers can retain their versioned native field envelope in page metadata's `sourceFields`; extraction
   preserves it under `PostEnvelope.Extras["source"]`. Original publisher labels use `SourceTags`, independently
   of the shared-vocabulary `Tags`. Source snapshots and mapped values are inspectable without executing native HTML.
 - `Tags` also carries the Layer 1 `post-tags` answer, tier `SmallModel`, beside any mapped tags: `type:{subjectType}`
   (`event` · `listing` · `none`), `domain:{node}` for each IAB 3.1 node and its ancestors (`domain:style-fashion`,
-  `domain:style-fashion/womens-fashion`), `topic:{slug}` (open English topics), version `post-tags@{promptVersion}`,
-  score = the answer's confidence; `Extras["postTags"].titleEn` holds the English title. The taxonomy is IAB Tech Lab
+  `domain:style-fashion/womens-fashion`), `topic:{slug}` (open English topics), `timeframe:{timeframe}` when the answer
+  names one, version `post-tags@{promptVersion}`, score = the answer's confidence; `Extras["postTags"].titleEn` holds the
+  English title. The taxonomy is IAB Tech Lab
   Content Taxonomy 3.1 (CC BY 3.0) minus `Events`, `Genres` and `Sensitive Topics`; `development/post-tags.md`.
   `PostLinkModel.SourceFields` exposes each link's latest native snapshot independently of merged mapped fields.
 - `IFetchDestinationPolicy` optionally restricts a named source's initial and redirected page URLs before transport.
@@ -175,8 +183,8 @@ the step contract. Every type references the BCL and the kernel only.
   existing check behavior. Direct 404/410 and conditional 304 retain their transport evidence.
 - Explicit schema.org Product nodes map to `PostType.Listing`, listed prices, seller and place without event dates
   or ticket semantics; the common rule version is `rules@5`.
-- `IStepContext`: the engine builds one per claim; `Http` is a direct client under SCFD's user agent with the run's
-  anonymous cookie jar, which the caller does not dispose.
+- `IStepContext`: the engine builds one per claim; `Http` is a direct client under SCFD's user agent with no cookie jar,
+  which the caller does not dispose.
 - `IStepContext.AcquireRequestAsync` serves SDK or provider calls outside SCFD's already-paced HTTP client: it reserves one
   request under the resolved host's durable permission and pace; the overload with a minimum gap returns a retry delay
   while the gate is waiting.
@@ -189,9 +197,9 @@ the step contract. Every type references the BCL and the kernel only.
 - `StepRequirements.MinDelay` is the least gap between the step's requests to one host; null uses the host's own pacing,
   and the longer of the two wins. `RenderNeedType` marks pages that show their content only through JavaScript. The
   engine sets the pipeline's own pacing from the stage's gap and parallel fetches; null keeps the host's.
-- `ISourceAdapter`: a generic family reader serves every source of its family; a named-source broker serves its own
-  hosts. Named-source brokers live in a private repository, one package per source, reference only this contract and
-  core, and a host registers each in code.
+- `ISourceAdapter`: a generic family reader serves every source of its family; a named-source adapter serves its own
+  hosts. Named adapters live under `sources/`, one project per source, reference `packages/Abstractions` and never
+  `Scfd.Module`, and a host registers each in code.
 - `AdapterDescriptor.Plans`: each work kind's plan is the step keys it runs in order, such as capture → `enumerate`,
   `detail`, `contact`, `media`, `extract`.
 - Conformance: `SourceAdapterConformance` and `CaptureProcessorConformance` (`packages/Testing/Steps`) check an adapter,
@@ -204,9 +212,10 @@ the step contract. Every type references the BCL and the kernel only.
   no processor, so a processor's `CanServe` and configuration validation are not covered. `tests/Scfd.Tests.Unit/Steps`
   runs them over the deployed host's registrations, and `DeployedStepCoverageTests` fails when a registered adapter or
   processor has no case.
-- `ContentSourceMediaHosts`: a source that declares none copies only the images served from its own host. A declared set
-  copies a post's whole image list at a two-second gap unless the adapter narrows it; it widens where a copy may come
-  from and never relaxes the scheme, port, credential, public-address, redirect or size checks. Domains are registrable,
+- `ContentSourceMediaHosts`: a source that declares none copies only the images served from its own host, an Instagram
+  source only those on Meta's CDN hosts. A declared set copies up to 20 images of a post at a two-second gap unless the
+  adapter narrows it; it widens where a copy may come from and never relaxes the scheme, port, credential,
+  public-address, redirect or size checks. Domains are registrable,
   lower-case, no scheme, no leading dot, and match the host or any subdomain.
 
 ---
@@ -223,8 +232,8 @@ the step contract. Every type references the BCL and the kernel only.
   migrator opens a set's connections from the factory keyed by the set's name. `scfd.captures` is monthly-partitioned with a default partition;
   `scfd.ensure_capture_partitions(n)` creates months ahead. `MigrateScfdOnStartupAsync` and, daily, the capture scrub keep
   three ready.
-- `AddScfd`'s registrations are all keyed, so they sit beside a host's own database and migrator;
-  `MigrateScfdOnStartupAsync` runs before serving.
+- `AddScfd` keys its data source, connection factory and migration set `scfd`, so they sit beside a host's own database
+  and migrator; `MigrateScfdOnStartupAsync` runs before serving.
 - Stage kinds are stored as snake_case text in the type columns and as camelCase tokens in a frozen run; migration
   `035-stage-names` writes the tokens the same way.
 - The `011-taxonomy` seed holds 34 domains and their descendants, none of the three excluded tier-1 entries; every key is a
@@ -243,8 +252,7 @@ the step contract. Every type references the BCL and the kernel only.
   newest queued first over all, the run id breaking a tie. A read names at most 100 pipelines, a repeated id counted
   once (`Validation` above that). One unknown pipeline is `NotFound`, alone or among others, and the read answers no
   runs; a pipeline without runs adds none.
-- `ListAsync` takes no `before` cursor: `ListBeforeAsync` and the `before` parameter were removed; a source's run
-  history pages through `ListByContentSourceAsync`.
+- `ListAsync` takes no `before` cursor: a source's run history pages through `ListByContentSourceAsync`.
 - `ListByContentSourceAsync` (`GET api/content-sources/{id}/runs`) pages a source's runs across its pipelines by keyset, newest queued first
   (the run id breaks a tie). Optional `pipelineId`, `isAttentionNeeded`, `from` and `to`, `pageToken` and `pageSize`
   (default 30, clamped to 1–100). `from` and `to` are ISO-8601 instants (UTC `Z` or an offset, URL-encoded) of the
@@ -253,9 +261,9 @@ the step contract. Every type references the BCL and the kernel only.
   counts, plus the day's capture, check and refresh runs, which belong to no stage — and so drops active runs. `from`
   not before `to` is 400 `Validation`. `ContentSourceRunPage` carries `items`, `pageSize`, `nextPageToken` (absent on the last
   page), `totalCount` for the filters, the range included, and `counts` over the source's whole history (`all`,
-  `needsAttention`, and per pipeline). A changed token is 400 `PageTokenInvalid`; a source the caller cannot read is
-  404. `RunModel.isAttentionNeeded` is
-  `RunAttention.IsMatch`: failed, interrupted, or partial for a reason other than `pageLimit` / `itemLimit`.
+  `needsAttention`, and per pipeline). A changed token is 400 `PageTokenInvalid`; an unknown source is 404.
+  `RunModel.isAttentionNeeded` is `RunAttention.IsMatch`: failed, interrupted, or partial for a reason other than
+  `pageLimit` / `itemLimit`.
 - `RunModel.triggerType` (`scfd.runs.trigger_type`) names what queued a run: `manual` for `StartAsync` (a person's Post FollowUp Capture
   now), `schedule` when a schedule row fell due; `continuation`, `join`, `intake` and `link` are reserved. A reply from
   a service that predates the field reads as `manual`. The source overview's `lastPostFollowUpCapture` and each section's
@@ -323,15 +331,17 @@ the step contract. Every type references the BCL and the kernel only.
   `post.changed`, and that tag-only revision keeps its content hash, so it queues nothing
 - a done `post-tags` answer about the post's current title and text queues Layer 2 extraction in the same transaction
   when `IPostExtractionDemand` wants its (subject type, domain) pair; the answer is stored per post, content and use case
-  in `scfd.post_extractions` with verbatim evidence for every date, price and rental term, and is not part of the
-  post or its delivery events until the subject layer reads it, except that a done `extract-listing` answer reaches the
-  subscriptions that hold the post as `post.extracted` (§ Listing delivery); `development/extraction.md`
+  in `scfd.post_extractions` with verbatim evidence for every date, price and rental term. A done `extract-event` answer
+  about that content gives the post its `formatType`, an estimated date where none is stated and, when unset, the type
+  `event` (`packages/Module/PostExtraction/post-extraction.md`), a new revision when the post changes; a done
+  `extract-listing` answer reaches the subscriptions that hold the post as `post.extracted` (§ Listing delivery);
+  `development/extraction.md`
 - a post whose title and text come only from source sections that declare the tags they imply (OLX's rental catalogs, Joymee's and BirBir's apartment rentals)
   is tagged in code with the write, tier `Rules`, and queues no `post-tags` call: `development/post-tags.md`
 - a done extraction answer queues the post's subject resolution in the same transaction when `Scfd:Subjects:Enabled`
-  is set; resolution binds the post with a role (`announcement`, `update`, `report`, `mention`) to one event or listing
-  in `scfd.subject_relations`, keeps edition history in `scfd.subject_occurrences`, flags a weak or ambiguous match
-  instead of binding it, and never writes the post or a delivery event; § Subjects reads them;
+  is set; resolution binds the post with a role (`announcement`, `update`, `report`, `mention`, `unsure`) to one event or
+  listing in `scfd.subject_relations`, keeps edition history in `scfd.subject_occurrences`, flags a weak or ambiguous
+  match instead of binding it, and never writes the post or a delivery event; § Subjects reads them;
   `development/subjects.md`
 - delivery stores immutable revision snapshots; `wod.event.v1` selects the event projection while retaining post identity and provenance
 - a selector subscription follows tags and sources instead of one pipeline: § Subscription selectors
@@ -363,9 +373,10 @@ route requires `posts:read` and scopes search pages to that category and the cal
 
 ### Run feed
 
-- Channel: Postgres `scfd_run_changed`, notified by the `AFTER INSERT OR UPDATE` row trigger of `scfd.runs` (`084-run-change-notify`) with
-  `{ runId, pipelineId, contentSourceId, status }`; delivery waits for the commit. The module reads it through `IRunChangeFeed`, which is
-  Module-public and not part of this contract yet.
+- Channel: Postgres `scfd_run_changed`, notified by the `AFTER INSERT OR UPDATE` row trigger of `scfd.runs`
+  (`084-run-change-notify`, its payload as `090-content-source-rename` defines it) with
+  `{ runId, pipelineId, contentSourceId, status }`; delivery waits for the commit. The module reads it through
+  `IRunChangeFeed`, which is Module-public and not part of this contract yet.
 - Hub: SignalR `/hubs/scfd` on `Scfd.Api`, authenticated like `/api` (the console session cookie, or the API key in the `X-Api-Key`
   header, which a service client sets on the WebSocket; a key is never read from the URL query) and authorized by `pipelines:read`.
   A client calls nothing.
@@ -418,7 +429,7 @@ camelCase, enums as labels, nulls omitted (§ Wire):
 }
 ```
 
-- A request: `SubscriptionDeclaration` with `selector` and `name` (`pipelineId` is now optional: a channel needs it, a
+- A request: `SubscriptionDeclaration` with `selector` and `name` (`pipelineId` is optional: a channel needs it, a
   selector refuses it); a change: `SelectorUpdate { selector, windowSinceUtc?, updatedBy? }`.
 - A subscription reads back `name`, `selector` and `selectorVersion` (from 1, raised by each change).
 
@@ -486,7 +497,7 @@ MostSpecific(set): drop n when another m in set has m starting with n + "/"
   `post.unmatched`. The tags' own `post.changed` re-judges it.
 - A `wod.event.v1` selector needs `Base.Type == Event`, else `noMatch` (`no-schema`).
 - `excludeTimeframes` reads a `timeframe:` tag on the envelope; a post without one is never vetoed and never pending.
-  The tag comes from the Layer 1 overlay when it writes one; until then the clause has no effect.
+  The Layer 1 overlay writes the tag when a model's tags answer names a timeframe; a rule's answer writes none.
 - Clauses: `type:{type}` · `domain:{key}` · `topic:{term}` · `contentSources` for a match; `except:{key}` ·
   `exclude-domain:{key}` · `exclude-topic:{term}` · `exclude-timeframe:{value}` · `no-type:{type}` · `no-content-source` ·
   `no-schema` · `no-subject` for a `noMatch`; `untagged` · `unsure-type` for a `pending`.
@@ -541,14 +552,16 @@ the answer; the answer follows as `post.extracted` unless the post is unmatched.
   not swallowed by the item's unique index; a verdict that a pipeline's find turned uses
   `sha256("{postId:N}:{revision}:{type}:f{linkId:N}:{pipelineId:N}")`, the first new pipeline by id when the find has more;
   a listing answer's `post.extracted` uses
-  `sha256("{postId:N}:{revision}:post.extracted:ai{promptVersion}:{model}")` (§ Listing delivery).
+  `sha256("{postId:N}:{revision}:post.extracted:ai{promptVersion}:{model}")`, longer for a stored answer of an earlier
+  revision (§ Listing delivery).
 - Reasons: `ingest` (writes), `backfill` (new matches from subscribe, a change or an adopt), `resync` (an unmatch or
   re-match from a change or an adopt).
 
 ### Subscribing, changing and stopping
 
-- Every subscribe and preview takes the schema `wod.post.v1` or `wod.event.v1` (`SubscriptionSchemas`), spelled exactly so; any
-  other is a `Validation` failure. A subscription stored with another schema keeps reading as `wod.post.v1`.
+- Every subscribe and preview takes the schema `wod.post.v1`, `wod.event.v1` or none, which reads as `wod.post.v1`
+  (`SubscriptionSchemas`), spelled exactly so; any other is a `Validation` failure. A subscription stored with another
+  schema keeps reading as `wod.post.v1`.
 - `SubscribeAsync` with a `selector`: `name` required and free (`Conflict` when a non-archived subscription of the tenant
   holds it); `pipelineId` and `filterKey` refused; the selector is
   normalized and validated (limits, taxonomy keys, refs that exist). One selector subscription follows the pool: sources are refs to a publisher, a source or a section (what a pipeline found), judged per link; an empty include
@@ -579,8 +592,8 @@ Access is as for subscribing: an active tenant, else `NotFound`.
 
 - Counts by verdict (`matched`, `noMatch`, `pending`), `tagged` (posts with any `SmallModel` or `Rules` tag) and a row per source of
   each post's context link.
-- Per clause: for each subject term (`domain:{key}`, `topic:{term}`) `adds` counts matched posts that stop matching when
-  that term alone is removed; for each exclusion (`except:{key}`, `exclude-domain:{key}`, `exclude-topic:{term}`,
+- Per clause: for each subject term (`domain:{key}`, `topic:{term}`) `adds` counts matched posts that no other subject
+  term admits; for each exclusion (`except:{key}`, `exclude-domain:{key}`, `exclude-topic:{term}`,
   `exclude-timeframe:{value}`, `type`) `removes` counts posts that match once it alone is removed (for `type`:
   `subjectTypes` cleared).
 - `samples` (0-50): the newest matches, titles from `base.title` and `base.extras.postTags.titleEn`. `nearMisses`: up to
@@ -636,7 +649,7 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 | `SearchAsync(query?, year?, subjectType?, domain?, limit = 20)` | `SubjectSummaryModel` best first (newest first without a query): type, name, aliases, primary domain, status, cadence, `score`, `years` (each `SubjectYearSummaryModel`: real occurrences, posts, `isPredicted`), the predicted next start, counts of occurrences, posts and sources. A `year` keeps the subjects with an occurrence (predicted too) or a post in it, before the limit cuts | `Validation` query over 300, year outside 1900–2200, type, domain key, limit outside 1–100 |
 | `GetAsync(subjectId)` | `SubjectTimelineModel`: the subject, `requestedId` when merged, posts and sources, `years` each with its `OccurrenceModel`s (label, starts, ends, precisionLevel, certaintyType, `isPredicted`, status, `place`) and posts | `NotFound` subject |
 | `ListPostsAsync(subjectId, year?, role?, limit = 50, cursor?)` | `CursorPage<SubjectPostModel>` newest posted first: post id, role, updates, occurrence, `year`, title, link, source id and name, posted at, first seen, bound at | as `GetAsync` · `Validation` year outside 1900–2200, role, limit outside 1–200, a cursor of another subject |
-| `CalendarAsync(from, to, domain?, subjectType?)` | `SubjectCalendarEntryModel` earliest first: the event (id, type, name, domain, cadence), its `OccurrenceModel` and posts | `Validation` `to` before `from`, a window over 366 days, type, domain |
+| `CalendarAsync(from, to, domain?, subjectType?)` | `SubjectCalendarEntryModel` earliest first: the event (id, type, name, domain, cadence), its `OccurrenceModel` and posts | `Validation` `to` before `from`, `to` over 366 days after `from`, type, domain |
 | `PullEventsAsync(cursor?, limit = 100, subjectType?, domain?)` | `CursorPage<SubjectEvent>`: event id, `SubjectEventType` type, when, the subject's id, type, name, domain, status and cadence, the occurrence after and `previous` before, `updates`, `relatedSubjectId`, `replacesOccurrenceId`, the post that caused it | `Validation` limit outside 1–500 or a malformed cursor |
 
 - An occurrence is in every year it has a day in, so one from 28 December to 5 January counts in both years. The search's
@@ -672,12 +685,12 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
 
 | Member | Returns | Failures |
 |---|---|---|
-| `ListOverviewAsync()` | one `ContentSourceOverviewModel` per registered source, by name: operational `status`, persisted `contentSourceStatus`, `lastPostFollowUpCapture` with its work `type` and `lastSuccessfulPostFollowUpCapture` (both details runs only, below), `nextPostFollowUpCaptureAt`, `postCount`, `processedCount` (the source's non-merged posts with a tags answer of any status, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline, whose `posts` are those it found before any other pipeline of the source), `health` | |
+| `ListOverviewAsync()` | one `ContentSourceOverviewModel` per registered source that is turned on, by name: operational `status`, persisted `contentSourceStatus`, `lastPostFollowUpCapture` with its work `type` and `lastSuccessfulPostFollowUpCapture` (both details runs only, below), `nextPostFollowUpCaptureAt`, `postCount`, `processedCount` (the source's non-merged posts with a done tags answer, equal to the unfiltered processed `total`), `newPostsDaily` (14 UTC days, today last), `sections` (one per pipeline, whose `posts` are those it found before any other pipeline of the source), `health` | |
 | `GetSummaryAsync(contentSourceId)` | `ContentSourceSummaryModel`, the Overview tab's one read: `sections` (those with an available stage, in the overview's order, each with its `stages`), `attention` (below) and `days` (below) | `NotFound` source |
-| `ListContentSourcePostsAsync(contentSourceId, limit = 200)` | `ContentSourcePostModel` newest first: title, type, status, revision, first seen, last changed, the section that first captured it, stated start, URL, the first image's source URL (never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
+| `ListContentSourcePostsAsync(contentSourceId, limit = 200)` | `ContentSourcePostModel` newest first: title, type, status, revision, first seen, last changed, the section that first captured it, stated start, URL, its images (`imageUrl` is the first; a copied one is SCFD's asset route, else the source URL; never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
 | `QueryContentSourcePostsAsync(contentSourceId, query)` | `ContentSourcePostPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below); each item carries `goneAt` | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
-| `QueryContentSourceProcessedAsync(contentSourceId, query)` | `ContentSourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' subject type: every surviving post with a `post-tags` answer — the post's card fields (`type`, `status`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (subject type, domains with labels, topics, about, timeframe, English title, flags), the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
-| `GetContentSourceProcessedPostAsync(contentSourceId, postId)` | `ContentSourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `ContentSourceProcessedPostModel`, with every tag and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: `occurrences[i]` with its `certaintyType`, `prices[i]`, `registration.opens`/`.deadline` and `price` with their value, `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `passType`, `status`, `errorType`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`ContentSourceProcessedQueryRules.PostNotFound`) |
+| `QueryContentSourceProcessedAsync(contentSourceId, query)` | `ContentSourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' subject type: every surviving post with a done `post-tags` answer — the post's card fields (`type`, `status`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (subject type, domains with labels, topics, about, timeframe, English title, flags), the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
+| `GetContentSourceProcessedPostAsync(contentSourceId, postId)` | `ContentSourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `ContentSourceProcessedPostModel`, with every tag and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: for an event `name`, `place`, `formatType`, `accessType`, `status`, `occurrences[i]` with its `certaintyType`, `prices[i]`, `registration.opens`/`.deadline` with their value and `languages`; for a listing `price`, `space.level` and `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `passType`, `status`, `errorType`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`ContentSourceProcessedQueryRules.PostNotFound`) |
 | `ListPostRevisionsAsync(postId)` | `PostRevisionModel` newest first: `revision`, `at`, `updatedFields`; empty for a post from before `006` | `NotFound` post |
 
 - `isAvailable` is false for a source whose package this host has not loaded (`EligibleContentSources`). The rules
@@ -686,7 +699,7 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   stay. The summary still lists the stages the settings and the adapter allow, which `GET api/pipelines/{id}/stages`
   reports as `isAvailable: false`; each has no `nextDueAt` and is never `isOverdue`.
 - For an active source, operational `status` is `needsAttention` while the host is paused,
-  even with a run queued behind the pause; else `collecting` while a run is queued or running; else `needsAttention`
+  even with a run queued behind the pause; else `collecting` while a run is queued, running or paused; else `needsAttention`
   when the host has failed 3 or more times in a row, the last collection or processing run failed, or a section stage
   needs attention as the summary judges it (`ContentSourceSummaryRules.IsAttentionNeeded`): the stage's `lastRun` failed — the
   `stageFailed` item; a cancelled or interrupted run and an `isOverdue` stage do not count; else `healthy` when a
@@ -697,11 +710,11 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
 - A section's `isCollecting` requires a readable source, an active pipeline and an enabled, non-manual Capture,
   Post Preview Capture, Post FollowUp Capture or Post Content Processing schedule whose stage is not disabled. `nextDueAt` and `nextWorkType` identify the
   earliest such due schedule.
-- `lastPostFollowUpCapture` is the source's newest details run, a `capture` or a `postFollowUpCapture` (`ContentSourceCollectionSelection.DetailsKinds`),
-  whatever its outcome, and `lastPostFollowUpCapture.type` says which; `lastSuccessfulPostFollowUpCapture` is the newest of them that completed
-  or ended partial, even with 0 new posts. Only a details run covers the source's posts: a `postPreviewCapture` run pages
-  through the listing without the details and a `postContentProcessing` run works on stored posts, so neither moves the two fields,
-  while `status` still weighs them.
+- `lastPostFollowUpCapture` is the source's newest details run, a `capture` or a `postFollowUpCapture`
+  (`ContentSourceCollectionSelection.DetailsTypes`), whatever its outcome, and `lastPostFollowUpCapture.type` says which;
+  `lastSuccessfulPostFollowUpCapture` is the newest of them that completed or ended partial, even with 0 new posts. Only a
+  details run covers the source's posts: a `postPreviewCapture` run pages through the listing without the details and a
+  `postContentProcessing` run works on stored posts, so neither moves the two fields, while `status` still weighs them.
 - `sections[].postFollowUpCaptureType` selects the available manual action: enabled legacy Capture, then a configured,
   non-disabled Post FollowUp Capture, Post Preview Capture or Post Content Processing stage. Stage automation may be off while manual execution remains
   available. An unreadable source or inactive pipeline has no manual kind. Nullable type fields are omitted on the
@@ -710,14 +723,13 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   and on each revision rise, naming the top-level `base` fields that changed (never `extraction`, `fieldSources`,
   `flags`); `PostRevisionModel.UpdatedFields` is empty when only the post's state or provenance moved.
 - The processed read picks the tags answer a post's own resolve picks (the done answer about its current title and text,
-  else the newest done one, else the newest attempt) and the extraction about that answer's content; cost and latency
+  else the newest done one) and the extraction about that answer's content; cost and latency
   are the answer's attempt as the AI module's inference log holds it, read by the post revision it answered, and absent
   when the log holds no row for it: every internal host composes the log's read side whatever
   `Scfd:Processing:Ai:Enabled` says, and only a public host keeps none; the fake keeps no log. It carries no post text
-  beyond the title, and its summaries leave out the evidence quotes. The details read returns them (`evidence`): the
-  answer stores a quote only behind a date, a price, a registration date and a rental term, so no other field has one;
-  `inferenceId` is the stored `inference_id` of each answer, present with or without the inference log, absent in the
-  fake.
+  beyond the title, and its summaries leave out the evidence quotes. The details read returns them (`evidence`), for the
+  fields its row above names and no other; `inferenceId` is the stored `inference_id` of each answer, present with or
+  without the inference log, absent in the fake.
 - Summary (`GetSummaryAsync`, `ContentSourceSummaryRules`, shared by every form):
   - A stage is available as `GET api/pipelines/{id}/stages` reports it (readable source, active pipeline, adapter
     steps, a discovery catalog for Post Preview Capture), less a stage turned off (`stage.isDisabled`). Stages keep the console order
@@ -755,8 +767,8 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   `GET api/content-sources/{id}/processed/{postId}`,
   `GET api/posts/{id}/revisions`,
   and the registry's `GET api/content-publishers`.
-  The publisher list carries `logoFileId` when the publisher has a Files logo.
-  No route or broker member writes a publisher or a source: only the startup sync does, from the host's content packages,
+  The publisher list carries each publisher's `logoFileId`.
+  No route or broker member registers a publisher or a source: only the startup sync does, from the host's content packages,
   and every stored source names its publisher.
 
 | Form | Implementation | Registration |
@@ -813,7 +825,7 @@ wrapper, not SCFD. No relevance filter exists: relevance is a subscriber's call 
   Post FollowUp Capture section, or the publisher category where the adapter declares `publisherCategory`), `language`,
   `availability` (`live`, or `gone` when every verifiable link is gone; a suspect post is `live`). An unknown key is
   ignored and echoed in `ignored`; an unknown value matches nothing. Never a failure.
-- `sortType` (`ContentSourcePostSorts`), each newest first: `posted` (default) is the publisher's date, falling back to first
+- `sortType` (`ContentSourcePostSortType`), each newest first: `posted` (default) is the publisher's date, falling back to first
   collected; `collected` is first collected; `deleted` is when the post went gone (the latest `scfd.post_links.gone_at`
   of the source's links), then gone posts without a time, then live posts by `posted`. Dates without an offset use the
   adapter's time zone, with Asia/Tashkent as the default.
@@ -833,30 +845,31 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
 
 | Method | Route | Policy | Result |
 |---|---|---|---|
-| GET | `/api/ocharo/content-sources/presets` | operator `tenants:manage` | original preset keys, names, seeds |
+| GET | `/api/ocharo/content-sources/presets` | operator `tenants:manage` | default preset keys, names, seeds |
 | GET | `/api/ocharo/content-sources/registry` | operator `tenants:manage` | `{ format, reviewedOn, contentPublishers }`; a read neither provisions nor fetches |
-| POST | `/api/ocharo/content-sources/setup` | operator `tenants:manage` | `{ tenantId, contentSources: [{ contentSourceKey, seed, contentPublisherId, channelId, eventFamily?, contentSourceId, pipelineId, subscriptionId, subscriptionStatus, schedulesLeftOff }], selectorSubscriptionId?, selectorStatus?, selectorVersion? }` |
+| POST | `/api/ocharo/content-sources/setup` | operator `tenants:manage` | `{ tenantId, contentSources: [{ contentSourceKey, seed, contentPublisherId, channelId, eventFamily?, contentSourceId, pipelineId, subscriptionId, subscriptionStatus, schedulesLeftOff }], selectorSubscriptionId?, selectorStatus?, selectorVersion?, skipped }` |
 
 - For a source with a pipeline plan, both setups switch the planned pipelines and never create one: a target the sync has not
   stored answers `Conflict`. `shouldEnableSchedules` turns on what the plan declares, except a schedule with a `turnedOffAtUtc`
   (`schedulesLeftOff`). A subscription an operator suspended or archived stays as it is (`subscriptionStatus`,
-  `selectorStatus`) and is never replaced.
+  `selectorStatus`) and is never replaced. `skipped` names the catalog entries an operator turned off, which a setup that
+  names none leaves alone.
 - The registry (`sources/Module/Ocharo/ocharo-event-sources.json`, [review](../research/ocharo-source-registry.md))
   lists each publisher, its channels and each channel's collection mode: `reader` (installed reader), `provider`
   (installed opt-in integration; credentials and publisher access required), `planned`, `manual`, `reference`. Rank
   measures relevance, not readiness; only owned channels with an installed collector can be provisioned.
 - Setup takes `{ shouldEnableSchedules: false, shouldIncludeInstagram: false, contentPublisherIds?: string[], shouldSetSelector: false, shouldResetSelector: false }`;
   `shouldSetSelector` provisions the one `ocharo-events` selector subscription (`sources/Module/Ocharo/ocharo-selector.json`) and
-  keeps a client's edits, `shouldResetSelector` also writes the file's selector over it, and a reset without `shouldSetSelector` is refused. Without `contentPublisherIds` it keeps
-  the original five website scopes and, when asked, the registry's default Instagram routes; explicit IDs select every eligible
-  channel of those publishers. An unknown publisher, or one with no eligible channel, fails before any row is written.
-  CAEx is selectable explicitly and has no link-check schedule. Instagram accounts have separate publisher sources
-  and pipelines. Teplo Fest and Teplo Store belong to the Teplo Store publisher; their event-family metadata remains distinct.
-- Setup creates missing identities and keeps existing rows, cadences and keys. New Ocharo website captures run on their profile's cron cadence (default 01:00, 07:00, 13:00 and 19:00
-  Asia/Tashkent) when enabled; existing pipelines keep their rows, plus a daily link check for individual-link sources; Instagram schedules start disabled. Sources stay
-  AI-disabled and robots-obeying; differing existing
-  AI/robots settings need operator review. The host verb `ocharo setup|status`:
-  `engineering/deployment/deployment.md` § Provisioning Ocharo on a target.
+  keeps a client's edits, `shouldResetSelector` also writes the file's selector over it, and a reset without
+  `shouldSetSelector` is refused. Setup provisions only the routes the release registers
+  (`OcharoRegisteredSources.Current`: Afisha's websites), so `shouldIncludeInstagram` adds none. Without
+  `contentPublisherIds` it takes their default channels; explicit IDs select every registered channel of those publishers.
+  An unknown publisher, or one with no registered channel, fails before any row is written.
+- Setup creates missing identities and keeps existing rows, cadences and keys. New Ocharo website captures run on their
+  profile's cron cadence (default 01:00, 07:00, 13:00 and 19:00 Asia/Tashkent) when enabled; existing pipelines keep their
+  rows, plus a daily link check for individual-link sources; Instagram schedules start disabled. A pipeline setup declares
+  has AI off; a source that does not obey robots, or an Ocharo pipeline with AI on, answers `Conflict` for operator review.
+  The host verb `ocharo setup|status`: `engineering/deployment/deployment.md` § Provisioning Ocharo on a target.
 - Subscriptions request `wod.event.v1` with filter `ocharo-fashion-v1` and context `catalog=ocharo-fashion`,
   `contentPublisher`, `contentSourceChannel` and optional `eventFamily`. Existing subscriptions keep their IDs and context; the
   setup response maps them to publishers. Each observed event keeps its own source link; publishers never auto-merge
@@ -923,8 +936,10 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 
 ### Marketplace sources
 
-- `AddScfdListingContentSources` composes the OLX, Domtut new-build and Joymee readers, the `marketplace-listing-v1` delivery filter
-  and marketplace setup and imports. Listing posts skip the fashion-event filter. The filter passes a listing and asks to go
+- `AddScfdListingContentSources` composes the OLX reader and content package, the `marketplace-listing-v1` delivery filter
+  and marketplace setup and imports. Setup provisions only the sites the release registers
+  (`MarketplaceRegisteredSites.Current`: OLX), so what follows about Domtut, Joymee and BirBir describes readers and profile
+  searches that no setup creates. Listing posts skip the fashion-event filter. The filter passes a listing and asks to go
   without tag-only revisions: a `post.changed` whose revision differs from the one the subscription last received only in
   `tags`, `formatType`, `extras.postTags` and `extras.listingAi` is not delivered (a model's tags, a backfill's rule tags);
   a changed title, text, price, date, media or state still is, and so is another set of links, as a merge leaves it
@@ -936,13 +951,14 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 | Method | Route | Policy | Result |
 |---|---|---|---|
 | GET | `/api/marketplace/profiles` | operator `tenants:manage` | the reviewed profiles; a read neither provisions nor fetches |
-| POST | `/api/marketplace/{profile}/setup` | operator `tenants:manage` | `{ profile, tenantId, searches: [{ key, url, contentSourceId, pipelineId, subscriptionId, isImportOnly, canCapture, subscriptionStatus, schedulesLeftOff }], consumerKey? }` |
+| POST | `/api/marketplace/{profile}/setup` | operator `tenants:manage` | `{ profile, tenantId, searches: [{ key, url, contentSourceId, pipelineId, subscriptionId, isImportOnly, canCapture, subscriptionStatus, schedulesLeftOff }], consumerKey?, skipped }` |
 | GET | `/api/marketplace/{profile}/status` | operator `tenants:manage` | each search's pipeline with its schedules, its subscription and the active key count |
 | POST | `/api/marketplace/{profile}/searches/{search}/listings` | operator `tenants:manage` | imports one authorized rental into its tenant's subscription; `Conflict` while that subscription is not active |
 
-- Setup takes `{ shouldEnableSchedules: false, shouldIssueKey: false, shouldRotateKey: false }` and no model option: a new
-  collected source is stored `off` by the sync and a repeated setup keeps the mode a source holds; import-only sources stay `off`. The mode decides what
-  the AI passes do with Haven's ads (§ Listing delivery). One
+- Setup takes `{ shouldEnableSchedules: false, shouldIssueKey: false, shouldRotateKey: false }` and no model option: the
+  sync stores a new source in the instance's default mode (`off` unless set, § Registration), a repeated setup keeps the
+  mode a source holds and setup refuses an import-only source whose mode is not `off`. The mode decides what the AI passes
+  do with Haven's ads (§ Listing delivery). One
   pipeline and one `wod.post.v1` subscription per search, context `catalog` and `search`. The consumer's tenant key holds `events:read` only;
   `consumerKey.secret` is present only in the response that issued it. Haven's profile and target steps:
   `engineering/deployment/deployment.md` § Provisioning Haven on a target.
@@ -955,8 +971,7 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
   `/404`, which robots.txt disallows, stays inconclusive. `sources/Domtut/domtut.md`
 - Haven's `birbir-collection` uses a separate site pipeline and private subscription with the BirBir collector.
   Its source capabilities declare `sourceFieldsSchema`, the JSON Schema for the `birbir.ad.v1` listing envelope.
-  Setup uses the public site source with open permission; the BirBir collection profile uses
-  the open source path. [BirBir reader](../codebase/scfd.backend-services/sources/BirBir/birbir.md)
+  [BirBir reader](../codebase/scfd.backend-services/sources/BirBir/birbir.md)
 - Haven's `birbir-apartments-rent` and `domtut-apartments-rent` searches are restricted to imports. Setup reports
   `isImportOnly: true` and creates no schedules for them. Import requests carry `externalId`, `url` and `title`;
   `description`, `priceText`, `city`, `district`, `sellerName`, `publishedAt`, `attributes` and `imageUrls` are optional.
@@ -1054,10 +1069,11 @@ since changed raise nothing.
   `post.changed` for a `marketplace-listing-v1` subscription, whatever wrote them: a model-tagged source of the profile, or a
   `post-tags backfill` giving an OLX ad stored earlier its rule tags, raises the post's revision but nothing is delivered to Haven.
 - **Idempotency.** Delivery is at least once. The item id of an answer is
-  `sha256("{postId:N}:{revision}:post.extracted:ai{promptVersion}:{model}")`: one event per post revision, prompt version and
-  model, so a replay of the same answer writes nothing, and a re-run by another prompt version or model (a stronger model
-  re-running a flagged answer) arrives as a second `post.extracted` at the same revision. A consumer dedupes by `itemId` and
-  applies an answer by `(postId, listingAi.revision)`, the newest event winning; applying one twice changes nothing.
+  `sha256("{postId:N}:{revision}:post.extracted:ai{promptVersion}:{model}")`, with `:r{answerRevision}` after the model for a
+  stored answer about an earlier revision: one event per post revision, prompt version and model, so a replay of the same
+  answer writes nothing, and a re-run by another prompt version or model (a stronger model re-running a flagged answer)
+  arrives as a second `post.extracted` at the same revision. A consumer dedupes by `itemId` and applies an answer by
+  `(postId, listingAi.revision)`, the newest event winning; applying one twice changes nothing.
 - **When it runs.** Per source mode (`development/extraction.md` § When it runs): `auto` queues extraction on the write,
   `manual` only a named run, `off` never. The demand must want the pair: Haven's `listing` + `real-estate`.
 
@@ -1066,6 +1082,9 @@ since changed raise nothing.
 ## Wire
 
 - Enums travel as camelCase labels (`needsAttention`, `onDemand`); durations as ISO 8601 (`PT1H`); nulls are omitted.
+  A field with its own converter differs: event types (`post.new`) and key scopes (`pipelines:read`) spell their own names,
+  `passType` and `useCaseType` are kebab-case, `lastCheckRunType` snake_case, and `lastCheckOutcomeType` and
+  `lastChallengeType` PascalCase.
 - A capture whose `extras.listing` holds a number or comma-separated labels in an enum field answers 400 and stores
   nothing.
 - Dictionary keys are camelCased on write (`JsonOptionsConstants.Default`): step keys are lowercase by rule, but any

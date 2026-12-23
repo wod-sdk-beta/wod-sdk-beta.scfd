@@ -101,8 +101,8 @@ and 138 rental pages. The reader stops on the first page without a next link.
 ## Registration
 
 The marketplace declares `MarketplaceSite.Realting` (`realting_uz`, no check schedule), and the `listings` profile's
-Realting searches use it. `marketplace setup --profile listings` looks up the `realting.uz` source, as for HATA, among the sources the host's sync
-accepted; no API call creates or moves a source. Every source names a publisher
+Realting searches use it. `marketplace setup --profile listings` skips them, as it does HATA's, while Realting is not a
+registered site (`MarketplaceRegisteredSites`); no API call creates or moves a source. Every source names a publisher
 ([source catalog](../../../../development/source-catalog.md)).
 
 ## Reader notes

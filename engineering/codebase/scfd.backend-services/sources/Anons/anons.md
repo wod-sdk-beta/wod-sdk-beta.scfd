@@ -1,6 +1,6 @@
 # ScfdAdapters.Anons
 
-`AnonsSourceAdapter` declares the `anons-uz` source and `AnonsCaptureReader` reads
+`AnonsSourceAdapter` is the `anons-uz` adapter and `AnonsCaptureReader` reads
 ANONS.uz's public HTML. The package performs no network requests. Register both
 through SCFD's web broker, which owns robots policy, pacing, transport and
 access-failure reporting. Fetches and redirects stay on the reader's own routes (event pages, the locale home, events

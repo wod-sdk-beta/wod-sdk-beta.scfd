@@ -30,7 +30,7 @@ public sealed partial class PipelineAutoOff(
         .Select(outcome => $"'{SnakeCaseEnum<FetchOutcomeType>.ToText(outcome)}'"));
 
     /// <summary>Holds one run's verdict over a <c>scfd.runs</c> row aliased <c>r</c>: failed, reset or skip.</summary>
-    /// <remarks>Catalog pages alone reset no refused run; a follow-up that only found its items gone resets.</remarks>
+    /// <remarks>Saved listings reset a refused preview, catalog pages alone do not; a follow-up of gone items resets.</remarks>
     internal static readonly string Verdict =
         $"""
         CASE

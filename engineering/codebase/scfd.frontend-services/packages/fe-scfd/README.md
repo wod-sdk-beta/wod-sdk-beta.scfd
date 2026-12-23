@@ -21,8 +21,8 @@ screens a console composes.
   host's `FeedbackToastHost` to show command and refresh notices. The `ConsoleNotices` panel serves hosts that use
   inline feedback. The provider's optional `ScfdClient` works in every form. Without a client it offers an API-key
   connection held only in memory, and makes no authenticated requests until the user connects. The host app owns routes
-  and the frame; its `navigation` option resolves each `ConsolePlace` a panel links to, and its `router` (a Vue Router)
-  keeps the page filters in the address; without it they are written to the window's address.
+  and the frame; its `navigation` option resolves each `ConsolePlace` a panel links to, and that option's `router` (a Vue
+  Router) keeps the page filters in the address; without it they are written to the window's address.
 - **Identity** — a host can supply a managed cookie client, sign-in path, granted permissions and account slot.
   `RegistryClientOptions` forwards the frontend SDK's `scope`, `onUnauthorized` and `antiforgery` options to all
   three SCFD clients. The app composes the shared BFF strategy; the panels hold no client secret or OIDC token.

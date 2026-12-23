@@ -76,9 +76,9 @@ counts as `Updated` or `Unchanged` like any other. Nothing is retired or restore
 ## Failure
 
 `ContentPackageSyncError` is the one failure at the sync boundary: the stage (`Composition`, `Logos`, `Publishers`,
-`Sources`, `Categories`, `Settings` or `Commit`), the source and publisher key when known, the originating range's
-`RangeWriteFailureModel` list and, outside a range, the typed cause. Its type comes from the cause and its message
-names the stage only. It carries no metadata. A range input position maps back to its declared key through the
+`Sources`, `Categories`, `Settings`, `PipelinePlans` or `Commit`), the source and publisher key when known, the
+originating range's `RangeWriteFailureModel` list and, outside a range, the typed cause. Its type comes from the cause and
+its message names the stage only. It carries no metadata. A range input position maps back to its declared key through the
 range's ordered inputs. [Startup sync](../../../../../sources.md#startup-sync) lists the log event.
 
 ## Pipeline plans
@@ -138,7 +138,7 @@ host and published after the commit, says what this host may run. No stored colu
 A registry writes only its own records. A publisher, source or category the loaded declarations do not name stays
 exactly as stored and readable, with its timestamps, settings, operator switches, posts and history. Redeclaration
 under the same identity reuses the stored ID. A changed publisher, platform or URL on a held source key, a
-foreign parent or a name another key holds fails the whole sync and rolls it back; no source is left as stored
+foreign parent or a publisher name another key holds fails the whole sync and rolls it back; no source is left as stored
 while the rest commits. A source of another registry or a binding of another registry's source is rejected by
 the composition rules, even when its row is stored.
 

@@ -2,13 +2,13 @@
 
 `WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract` stages the
 [range upsert design](../../../../../../planning/version-track/v0.4/upsert-range.md).
-This draft defines the repository API. Existing repositories keep their current write paths.
+This draft defines the repository API.
 
 ## Results
 
 `IUpsertRangeRepository<TEntity, TStored>` exposes one `UpsertRangeAsync` method. Each repository selects
 the stored value in its contract. Use `TEntity` for the stored entity or its identifier type for the stored ID.
-SCFD's planned publisher, source and category repositories use only `Guid` for `TStored`.
+SCFD's publisher, source and category repositories use `Guid` for `TStored`.
 
 Each successful item carries the stored value and `Inserted`, `Updated` or `Unchanged`. A key match can
 return a different ID from the proposed insert ID. An unchanged row keeps its audit timestamps.

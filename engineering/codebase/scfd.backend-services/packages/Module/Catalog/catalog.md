@@ -6,15 +6,16 @@ records the choice, and an off source never schedules, captures, is processed by
 
 | Implements (Abstractions) | Over |
 |---|---|
-| `Sources.IContentSourceCatalog` (declared by `sources/Module`) · `IContentSourceCatalogRecords` → `PostgresContentSourceCatalogRepository` · `CatalogContentSourceModel` | `scfd.catalog_sources`, `scfd.content_source_settings.catalog_key` (migration `019-source-catalog`) |
+| `Sources.IContentSourceCatalog` (implemented by `sources/Module`) · `IContentSourceCatalogRecords` → `PostgresContentSourceCatalogRepository` · `CatalogContentSourceModel` | `scfd.catalog_sources`, `scfd.content_source_settings.catalog_key` (migration `019-source-catalog`) |
 
 - Table: `scfd.catalog_sources` (`key` pk, `is_turned_on`, `updated_at`, `updated_by`), one record per entry the instance decided
   on. No record and no stamped source is `new`; a stamped source with no record reads `on`. For the gate a source with no `catalog_key`, or an entry with no record, is on.
   `updated_by` is an Identity subject, `operator-key`, `setup`, `existing` or `unregistered`.
 - Gate fragment: `CatalogGate.ContentSourceOff` (alias `s`) / `Off(alias)` is `EXISTS(… is_turned_on = false for the source's
-  catalog_key)`; every gate reads it when it acts: `ScfdEngine` (candidates, claim), `RunPlanner.QueueAsync` and the resume in
-  `ModuleRunBroker` (`source-turned-off`), `SaveCaptureAsync`, `PostgresPostTagsRepository.AutoSql`/`ModeSql`, `DeliveryEventWriter.AppendOneAsync`
-  (`PostOff`: every link an off source) and the section reconcile. `ContentSourceModel.IsTurnedOn` carries it; the overview omits off sources.
+  catalog_key)`; every gate reads it when it acts: `ScfdEngine` (candidates, claim), `RunScheduler`, `RunPlanner.QueueAsync`
+  and the resume in `ModuleRunBroker` (`source-turned-off`), `SaveCaptureAsync`, `PostgresPostTagsRepository.AutoSql`/`ModeSql`,
+  `DeliveryEventWriter.AppendOneAsync` (`PostOff`: every link an off source), the delivery backfill, post search and the
+  section reconcile. `ContentSourceModel.IsTurnedOn` carries it; the overview omits off sources.
 - `ContentSourceCatalogBroker` lists entries (every registered `IContentSourceCatalog`'s, merged with the records and stamped sources;
   none registered, the list is empty) and switches one. An entry is `new` with no record and no source set up, `on` with a
   record that is on or with no record and a source set up, `off` with a record that is off.

@@ -371,8 +371,9 @@ rows intact and avoid a general checksum repair.
   (UUID v7); `content_source_id` keeps the old id as one unique foreign key to `scfd.content_sources (id)`, so a content
   source keeps one settings row.
   - Every `post_source_id` (`captures`, `discoveries`, `enumerations`, `pipelines`, `post_links`, `source_assets`)
-    becomes `content_source_id` and references `scfd.content_sources (id)`, values kept; `processing_runs.post_source_ids`
-    becomes `content_source_ids`. The types `post_source_status` and `post_source_read_method` become `content_source_*`.
+    becomes `content_source_id`, values kept, and all but `captures` reference `scfd.content_sources (id)`;
+    `processing_runs.post_source_ids` becomes `content_source_ids`. The types `post_source_status` and
+    `post_source_read_method` become `content_source_*`.
   - Constraint and index names follow, and `notify_run_changed` sends `contentSourceId`.
   - The stored JSON the code reads back, the documents 052 renamed (`subscriptions.selector` and `.context`,
     `subscription_selectors.selector`, `subscription_event.matched` and `.payload`, `runs.frozen`,
@@ -395,7 +396,7 @@ rows intact and avoid a general checksum repair.
     finding runs that read it unchanged;
   - every link of a source with one pipeline;
   - a link stored only without a run, for every pipeline of its source;
-  - `is_imported` is true where no capture of the link names a run.
+  - `is_imported` is true on the rows the last two fills add for a link no capture of which names a run.
   - Unknown stays empty: a second pipeline that found a link and left none of these. Its next run that finds the link adds the
     row. Rollback drops the table; a later Apply fills it again.
   - The foreign keys are added after the fill, so writers of `scfd.post_links` and `scfd.pipelines` wait only for their check,
@@ -439,8 +440,9 @@ rows intact and avoid a general checksum repair.
   own when the lane recovered since its last one (`../Engine/engine.md` § Discovery). Stored rows start unknown. Rollback drops both and keeps the counts.
 - `101-ai-queue-reads` adds `content_hash` and `prices_hash` to `scfd.post_revisions`: which revisions hold one text and one
   price (`../Tagging/tagging.md`, the cap on invalid answers). No stored value told it: `updated_fields` names a change, not
-  a value, and an answer row keeps its last revision only. A stored post's current text and prices are filled back to the
-  revision that brought each; an older revision keeps NULL and counts for no text.
+  a value, and an answer row keeps its last revision only. A stored post's current text is filled back to the revision that
+  brought it, and its current prices to the later of that revision and the one that brought them; an older revision keeps
+  NULL and counts for no text.
   - It rebuilds `scfd.ix_post_work_due` concurrently on (`kind`, `not_before`, `post_id`), the order a claim reads. Measured on
     100,000 due rows of two kinds queued at one instant: a claim of 10 took 55 ms before and 0.5 ms with the index and a query
     per kind; either alone changes nothing. A claim scans the table while the index builds.

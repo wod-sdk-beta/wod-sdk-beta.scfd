@@ -9,8 +9,8 @@ Code: `packages/Module/Reprocessing/` (lead doc `reprocessing.md`) and the spend
 
 ## Model processing per source
 
-A source's **Model processing** is a mode (`ModelProcessingModeType`, migration `016`), set in the source's package declaration (`ContentSourceRegistration`);
-a run's own choice is the pipeline's AI mode:
+A source's **Model processing** is a mode (`ModelProcessingModeType`, migration `016`) stored in its settings. Content package
+sync gives a new source `Scfd:ContentSources:DefaultModelProcessingMode` (default `off`):
 
 | Mode | Queues on its own | Re-runs naming posts or listing sources · eval items | Scheduled Post Content Processing stage · Post Content Processing stage started by hand |
 |---|---|---|---|
@@ -26,15 +26,15 @@ a run's own choice is the pipeline's AI mode:
   resolution that follows them does too.
 - The OLX `rental-terms@2` processor follows the same mode: `manual` keeps **Run now** and refuses a scheduled Process
   run, enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch.
-- Migration `016` maps the old switch: `isAiAllowed` `true` became `auto`, `false` became `off`; the column then
-  defaults to `off`, so a raw insert never starts sending posts to a model (the code always writes the mode). The wire keeps
-  `isAiAllowed` (true unless `off`); one that carries only `isAiAllowed` reads as `auto` or `off`, and `modelProcessingModeType`
-  wins when both are present; no request changes a stored mode. Only the mode is stored.
+- Migration `016` maps the old switch: `isAiAllowed` `true` became `auto`, `false` became `off`; the column has no default, so
+  every insert states a mode. The wire keeps `isAiAllowed` (true unless `off`); one that carries only `isAiAllowed` reads as
+  `auto` or `off`, and `modelProcessingModeType` wins when both are present; no verb or route changes a stored mode. Only the
+  mode is stored.
 
 ### Reading the mode from the host
 
 `sources processing --list` reads the mode on the deployed host through Wheelhouse Run, with no listener and no
-operator token, for any source of any tenant. A source's mode is its declaration's.
+operator token, for any source of any tenant.
 
 ```sh
 dotnet Scfd.Api.dll sources processing --list
@@ -43,8 +43,7 @@ dotnet Scfd.Api.dll sources processing --list --publisher "Afisha Uzbekistan"
 ```
 
 - A **source** is its id or `key` (`afisha_website`; case ignored); a **publisher** is a content publisher's name
-  (`Afisha Uzbekistan`, case ignored; quote a name with spaces). Both repeat and combine; a source named twice is set
-  once.
+  (`Afisha Uzbekistan`, case ignored; quote a name with spaces). Both repeat and combine; a source named twice is listed once.
 - `--list` prints `<id> <key> <mode>` for the sources selected, or for every source with no selector, and
   writes nothing.
 - Every selector resolves before anything prints: an unknown source or an unknown or empty publisher
@@ -74,10 +73,10 @@ dotnet Scfd.Api.dll sources processing --list --publisher "Afisha Uzbekistan"
 
 ## Re-runs
 
-A re-run queues posts through the passes' own work queue (`scfd.post_work`), so the workers, the retries and the
-source modes apply as to any queued post; the passes' own workers (`AddScfdPostTagsWorker`, `AddScfdPostExtractionWorker`,
-`AddScfdSubjectsWorker`) drain the rows. It needs shared AI (`Scfd:Processing:Ai:Enabled`); one that names
-`post-tags` needs `Scfd:Processing:Tags:Enabled` as well.
+A re-run queues posts through the passes' own work queue (`scfd.post_work`), so the workers, the retries and the source modes
+apply as to any queued post; the passes' own workers (`AddScfdPostTagsWorker`, `AddScfdPostExtractionWorker`,
+`AddScfdSubjectsWorker`) drain the rows. It needs shared AI (`Scfd:Processing:Ai:Enabled`); one that covers `post-tags`, as one
+naming no use case does, needs `Scfd:Processing:Tags:Enabled` as well.
 
 ```sh
 dotnet Scfd.Api.dll processing rerun --sources <id>,<id> --use-case post-tags --prompt-before 3 --dry-run
@@ -100,9 +99,9 @@ spend on model calls and rewrite stored answers that every tenant shares; a tena
 - **Filters**: `sinceUtc` (`--since`) keeps posts whose last change is that late; `promptBefore` (`--prompt-before`)
   keeps posts whose done answer for the current title and text came from an older prompt version; `useCases`
   (`--use-case a,b`) names `post-tags`, `extract-event`, `extract-listing` — none re-runs all three.
-- **Which posts**: current posts with a title or text; for extraction, posts whose done tags name the use case's subject
-  type, and, over listed or all sources, a pair the demand wants (`Scfd:Processing:Extraction:Wanted`) — named posts
-  extract whatever the demand. An extraction in the same run leaves out the posts it re-tags: theirs follows the tags.
+- **Which posts**: current posts with a title or text; for extraction, posts whose done tags name the use case's subject type,
+  and, over listed or all sources, a pair the demand wants (`extraction.md`) — named posts extract whatever the demand. An
+  extraction in the same run leaves out the posts it re-tags: theirs follows the tags.
 - **Modes**: named posts and listed sources are explicit operator choices and run under `manual`; only a run over all
   sources skips a `manual` source's posts (`manual`). A post with an `off` source is refused in every scope, and
   `refused` counts it. A row a worker holds is skipped (`inFlight`); a named post the
@@ -115,11 +114,11 @@ spend on model calls and rewrite stored answers that every tenant shares; a tena
 - **Answers**: a done answer for the same content is replaced in place (`scfd.post_tags` per post and content,
   `scfd.post_extractions` per post, content and use case); a failed or unavailable one never replaces it. The AI
   module's inference log keeps every answer (`KeepOutputs`), the history of each re-run.
-- **Downstream**: new tags raise a revision with `post.changed` (`post-tags.md`). When the tags
-  extraction reads (subject type, domains, about, timeframe, English title) changed and the demand wants the pair, or
-  the run asked for the tagged type's use case, extraction queues over its done answer, carrying the run. A done
-  extraction resolves the post's kind and estimated dates, then queues subject resolution (`subjects.md`) with the run.
-  `status` follows all three kinds until the queues hold nothing of the run (`done`).
+- **Downstream**: new tags raise a revision with `post.changed` (`post-tags.md`). When the tags extraction reads (subject type,
+  domains, about, timeframe, English title) changed and the demand wants the pair, or the run asked for the tagged type's use
+  case (over listed or all sources, only for a wanted pair), extraction queues over its done answer, carrying the run. A done
+  extraction resolves the post's kind and estimated dates, then queues subject resolution (`subjects.md`) with the run. `status`
+  follows all three kinds until the queues hold nothing of the run (`done`).
 - **Records**: `scfd.processing_runs` (`017`) keeps each run's scope, filters, who asked and its counts; never post
   text.
 
@@ -169,9 +168,10 @@ dotnet Scfd.Api.dll processing eval-set --set afisha-tags --use-case post-tags -
 
 ## Spend guard
 
-One Anthropic credit (about $200) pays every AI call this host makes — Ocharo's `post-tags` and `extract-event`, OLX's
-`extract-listing` and `rental-terms@2`, eval runs — so the host slows down, then stops, before the credit runs out. The
-guard sums the AI module's inference log over a window and compares it with a limit; it adds no table and no migration.
+One Anthropic credit (about $200) pays every AI call this host makes — Ocharo's `post-tags` and `extract-event`, event matching
+(`resolve-event-match`), OLX's `extract-listing` and `rental-terms@2`, eval runs — so the host slows down, then stops, before
+the credit runs out. The guard sums the AI module's inference log over a window and compares it with a limit; it adds no table
+and no migration.
 
 | Setting (`Scfd:Processing:Budget:`) | Default | Meaning |
 |---|---|---|
@@ -189,13 +189,13 @@ input tokens make 600,000 input tokens (about $0.06) soft and a second such call
 
 | State | When | Workers (`post-tags`, extraction) | Route list for a call | Operator single runs |
 |---|---|---|---|---|
-| `off` | no `LimitUsd`, or the host composes no inference log | as today | configured `Models` in order | as today |
+| `off` | no `LimitUsd`, or shared AI is off | as today | configured `Models` in order | as today |
 | `open` | spent under the soft threshold | as today | configured `Models` in order | as today |
 | `soft` | spent at or over the soft threshold | as today | only the last configured route (one route: unchanged) | last route |
 | `hard` | spent at or over the limit | claim nothing and return `0`: rows stay queued, leases untouched | no model call | refused with `Conflict` |
 
-- The guard needs no AI flag: it is `off` only without a `LimitUsd` or without an inference log, and every internal host
-  composes the log whatever the switch (§ Shared AI on the host).
+- The guard is `off` without a `LimitUsd`, and while shared AI is off: with no model runner nothing calls a model, and the
+  reading shows a spend of 0 (§ Shared AI on the host).
 - **Spent** is the cost of every use case and data scope in the window, evals included.
 - **A model without a price costs nothing**, so its calls never move the spend toward the limit. The reading's `unpricedCalls`
   counts the window's attempts on models with no price in effect, and the host logs one warning per such model and process: add
@@ -242,12 +242,10 @@ or could not read it) and `rows`: `{ useCase, model, attempts, costMicroUsd }` p
 
 ## Rollout
 
-1. Deploy: migrations `016-model-processing` and `017-processing-reruns`; every source keeps its old switch as `auto` or
-   `off`, and a source row inserted without a mode starts `off`.
-2. Set sources that should only run on demand to `manual`.
-3. After a prompt change, run `processing rerun … --prompt-before <new version> --dry-run`, read the counts and the
+1. Deploy: migrations `016-model-processing` and `017-processing-reruns`; every source keeps its old switch as `auto` or `off`.
+2. After a prompt change, run `processing rerun … --prompt-before <new version> --dry-run`, read the counts and the
    estimate, then run it without `--dry-run` and follow `processing status`.
-4. Build an eval set from stored posts, label its expected answers, and compare prompt versions with the AI API's eval
+3. Build an eval set from stored posts, label its expected answers, and compare prompt versions with the AI API's eval
    runs and report.
-5. Before a credit-funded rollout, set `Scfd:Processing:Budget:LimitUsd` (and `SinceUtc` for a one-off credit), then read
+4. Before a credit-funded rollout, set `Scfd:Processing:Budget:LimitUsd` (and `SinceUtc` for a one-off credit), then read
    `processing budget`: `open`, the limit and a zero spend.

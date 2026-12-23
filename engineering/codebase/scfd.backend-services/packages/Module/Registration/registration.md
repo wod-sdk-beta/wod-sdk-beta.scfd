@@ -21,14 +21,15 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   `updated_at`, in one statement without the scheduler lock: a processing run reads the mode again when it executes.
   Setup calls it when `modelProcessing` is asked, and a source without settings answers `NotFound`.
 
-- Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.pipelines` and `scfd.schedules`
-  (migration `001-baseline`). Reads only: `scfd.content_source_settings`, `scfd.content_publishers` (`006-source-groups`, renamed by `088`) and the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off catalog entry
-  reads as turned off.
+- Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.pipelines` and `scfd.schedules` (migration `001-baseline`), and a new
+  source's `scfd.content_source_settings` row (`ScfdContentPackageSyncHook`). Reads only: `scfd.content_publishers`
+  (`006-source-groups`, renamed by `088`) and the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off
+  catalog entry reads as turned off.
 - SQL it issues beside the context: `SELECT … FOR NO KEY UPDATE` on the pipeline it updates (a finished work item holds
   the row's key until it commits) and `FOR UPDATE` on the settings the section staging reads. A pipeline
   update always takes `pg_advisory_xact_lock(hashtextextended('scfd:scheduler',0))` (the scheduler's gate) first, so a
   cadence edit cannot race a frozen run.
-- Every write that can add a pipeline takes the posts lock before it reads or writes a pipeline row: a declaration, the plan
+- Every write that can add a pipeline takes the posts lock before it locks or writes a pipeline row: a declaration, the plan
   sync and the section staging. `NewPipelines.SaveAsync` saves the staged rows and gives each new pipeline its source's
   imported links (`Delivery/delivery.md`), in the same transaction.
 - An update with a check schedule also takes the posts lock, after the scheduler's and before the pipeline row, and a check
@@ -43,14 +44,14 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
     it states off or omits, and keeps a time that is set.
   - Auto-off, a declaration, the startup sync and the startup stage seeds never set it, so a planned row nobody touched has none.
   - The product setups read it as `ScheduleModel.TurnedOffAtUtc` and leave such a row off. A stage seed leaves the whole row as stored.
-- `RegistrationRules` holds the pure normalization and validation (no store access); `PipelineRules` ties a pipeline
-  to its source; `RegistrationMapper` maps rows to the contract's models; `ContentSourceSectionRegistration` registers an
-  adapter's sections as dormant pipelines when a source is created and backfills existing sources, only where the section
-  asks for one (`ShouldRegisterPassivePipeline`); OLX and Afisha declare a plan instead.
+- `RegistrationRules` holds the pure normalization and validation (no store access); `RegistrationMapper` maps rows to the
+  contract's models; `ContentSourceSectionRegistration` registers an adapter's sections as dormant pipelines when a source
+  is created and backfills existing sources, only where the section asks for one (`ShouldRegisterPassivePipeline`); OLX and
+  Afisha declare a plan instead.
 - The suite `RegistrationBrokerConformance` (`packages/Testing`) runs against this broker, the Client and the fake in
   `Scfd.Tests.Conformance`.
-- The in-host declaration is shared by the module and the fake and no broker contract carries it, so the client has no
-  conformance form.
+- The in-host publisher declaration rules are shared by the module and the fake and no broker contract carries the
+  declaration, so they have no client form.
 
 - `RegistrationRules`: each rule returns the error for the first problem it finds, or null; a source's address is not
   normalized and the registry stores the declared one.

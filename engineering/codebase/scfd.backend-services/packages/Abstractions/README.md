@@ -62,16 +62,20 @@ the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the sou
 - a late schedule is not attention; the console's header shows it
 - `ContentSourceOverviewModel.Status` weighs `ContentSourceSummaryRules.IsAttentionNeeded`, so the overview and the summary agree
 - `IContentSourceOverviewBroker` fails with `Validation` for a malformed request and `NotFound` for an unknown reference; the HTTP form adds `Unauthorized`, `Forbidden` and `ExternalUnavailable`
-- `ContentSourceRouteConstants.Runs` pages a source's runs across its pipelines by keyset, read with `pipelineId`, `needsAttention`, `pageToken` and `pageSize`
+- `ContentSourceRouteConstants.Runs` pages a source's runs across its pipelines by keyset, read with `pipelineId`,
+  `isAttentionNeeded`, `from`, `to`, `pageToken` and `pageSize`
 
 ### Post queries
 
 - `ContentSourcePostQuerySelection` is the filter engine both tabs share: search, any-of filters per key, facet counts that exclude their own selection, the three orders and a cursor bound to the normalized request
 - storage may hydrate the retained summaries with their media; a store whose summaries leave the event dates out times the hydrated items again
 - the processed `type` facet lists the post kinds, then `ContentSourceProcessedQuery`'s tags-only subject types
-- `ProcessedEvidenceModel.Field` is the field's JSON path as the flags name it: `occurrences[0]`, `prices[1]`, `registration.opens`, `registration.deadline`, `price` or `rentalTerms.deposit`
+- `ProcessedEvidenceModel.Field` is the field's JSON path as the flags name it: `occurrences[0]`, `prices[1]`,
+  `registration.opens`, `registration.deadline`, `price`, `rentalTerms.deposit`, `space.level`, `languages`, or an event's
+  `name`, `place`, `formatType`, `accessType` or `status`
 - `Value` is set for a field the extraction summary does not carry (registration dates, rental terms); none for an occurrence or a price
-- `CertaintyType` is `stated` or `estimated` for an occurrence, `present`, `absent` or `conflict` for a rental term; none for a price or a registration date
+- `CertaintyType` is `stated` or `estimated` for an occurrence, `present`, `absent` or `conflict` for a rental term,
+  `stated` for the languages; none for any other field
 - `ProcessedPassModel.InferenceId` is the AI module's inference id, the answer's run in the inference log; none for a form with no inference log
 - `Attempts` holds every attempt the inference log has for the pass over the post revision the answer is about, oldest first: failed calls and earlier re-runs beside the attempt whose id is `InferenceId`; eval calls are left out; empty for a rule's answer or without a log
 

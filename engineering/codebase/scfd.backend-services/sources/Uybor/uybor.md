@@ -20,8 +20,7 @@ least three seconds apart, as for Joymee.
 - **Keys.** `ExternalKey` is the listing ID. `Url` is the public ad page `https://uybor.uz/listings/{id}`. `OriginKey` is
   `uybor.uz:ad:{id}`. `PublishedAtUtc` is `createdAt`.
 
-Register `api.uybor.uz` as a site source with its group first, the same way as Joymee. `MarketplaceSite.Uybor` (key
-`uybor_uz`, no check schedule) is ready for a profile search, but no profile uses it yet.
+`MarketplaceSite.Uybor` (key `uybor_uz`, no check schedule) names the site; no profile searches it.
 
 ## Route: API catalog vs. ad page
 

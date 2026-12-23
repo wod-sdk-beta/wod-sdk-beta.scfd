@@ -30,8 +30,8 @@ Package publishing is paused (developer, 2026-12-11): `publish-packages.yml` run
   `packable-projects.sh` prints, `Directory.*.props`, `Directory.Build.targets`, `global.json` and
   `tools/InterfaceDocumentation`; a source reader change releases nothing.
 - `{be,fe}-build` versions, builds, tests, packs and checks with read-only rights and uploads the archive.
-  `{be,fe}-release` alone holds the tag-push and `packages: write` rights; it runs no build or install, pushes the tag, then
-  publishes exactly that archive.
+  `{be,fe}-release`, not the build job, holds the tag-push and `packages: write` rights; it runs no build or install, pushes
+  the tag, then publishes exactly that archive.
 - Registry: packages publish to GitHub Packages only while they are prototypes; nothing is mirrored to nuget.org.
 - Delete: `gh workflow run publish-packages.yml -f unlist=11.0.3-beta` (the family) or `-f unlist='<id>@<version> …'`;
   it publishes nothing and deletes the named versions from GitHub Packages (it has no unlist): a deleted version
@@ -41,4 +41,5 @@ Package publishing is paused (developer, 2026-12-11): `publish-packages.yml` run
   (`https://nuget.pkg.github.com/wod-sdk-beta/index.json`) with the workflow's `GITHUB_TOKEN`, so the push needs no
   policy or secret.
   Restores (the build jobs, the image) read the org secret `WOD_PACKAGES_TOKEN` through `NuGet.config` and `.npmrc`.
-  npm: the `fe-release` job pushes `@wod-sdk-beta/fe-scfd` to GitHub Packages the same way; `next-version.sh fe` reads the registry, so no tag.
+  npm: the `fe-release` job pushes `@wod-sdk-beta/fe-scfd` to GitHub Packages the same way; `next-version.sh fe` reads the
+  registry too, so arming needs no seed tag.

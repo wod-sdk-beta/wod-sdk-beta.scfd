@@ -5,21 +5,22 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
 
 | Implements | Over |
 |---|---|
-| link upsert by `(content_source_id, external_key)`, dedup tiers 0–2, `ResolvePost`, merge and undo (`move_link`), the link state machine and the post rollup | `Readers.Capture`, `Extraction.PostEnvelope`, `Steps.LinkObservation`; states `Posts.LinkStatus`, `Posts.PostStatus`, roles `Posts.LinkRoleType` |
+| link upsert by `(content_source_id, external_key)`, dedup tiers 0–2, `ResolveAsync`, merge and undo, the link state machine and the post rollup | `Readers.Capture`, `Extraction.PostEnvelope`, `Readers.LinkObservation`; states `Posts.LinkStatus`, `Posts.PostStatus`, roles `Readers.LinkRoleType` |
 
 - Owns: `scfd.posts`, `scfd.post_texts` (trigram GIN on `match_text`), `scfd.post_links`,
   `scfd.link_schedule`, `scfd.link_readings`, `scfd.link_events`, `scfd.link_check_log`, `scfd.captures`
   writes (monthly partitions; `CapturePartitions` keeps three months ahead), `scfd.post_revisions`
   writes.
-- Rules: a capture row only on a content-hash change; the post is derived from readings and the stored `post-tags`
-  answer (`Tagging/`), never patched; only a
-  completed run over a complete enumeration infers `suspect`; unverifiable links abstain.
+- Rules: a capture row only on a content-hash change; the post is derived from readings and the stored `post-tags` and
+  `extract-event` answers (`Tagging/`, `PostExtraction/`), and only an unchanged capture patches it in place, refreshing
+  `base.media`; no run infers `suspect` from a link missing in its enumeration; unverifiable links abstain.
 - Emits, in the same transaction: `post.new`, `post.changed`, `link.state` rows through the Delivery lane's log; a
   resolve queues `post-tags` for a title and text with no done answer (`scfd.post_work`), and a done tags answer
   queues the `extract-event` or `extract-listing` its demand wants (`PostExtraction/`).
 - a post whose title and text come only from sections that imply tags gets them in its first write (`ImpliedTagResolver`,
-  `Tagging/tagging.md`) and queues `extract-listing` directly; a done `extract-listing` answer about the current content raises
-  `post.extracted` on the subscriptions that hold the post (`WriteExtractionAsync`), with no revision of its own
+  `Tagging/tagging.md`) and queues `extract-listing` directly when the demand wants it; a done `extract-listing` answer
+  about the current content raises `post.extracted` on the subscriptions that hold the post (`WriteExtractionAsync`), with
+  no revision of its own
 - capture writes and subscription backfills share the posts lock, an advisory transaction lock; a content projection's
   SHA-256 controls capture creation, so replaying a completed write appends neither a capture nor an event
 - local capture bodies use `scfd.captures.body_inline` while Files is unbound; the retention policy determines
@@ -75,7 +76,7 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
   (`prices_hash`), so the cap on invalid answers finds every revision of a text that comes back
 - `updated_fields` comes from PostgreSQL's own jsonb comparison of the previous and the new `base`, so key order and
   spacing never count as a change; a revision already recorded stays as it is, but for `106-stored-member-names`, which
-  renames `kind` to `type` and `eventKind` to `formatType` in it
+  renames `kind` to `type` and `eventKind` to `formatType` in it and rehashes the prices whose names it changed
 - `ResolveAsync`: the stored `post-tags` answer overlays the resolved envelope on every resolve and, from a done
   `extract-event` answer about the same content, the event kind and an estimated start when the readers state none; a
   title or text with no done answer whose every source section implies tags gets them in code (`WriteImpliedTagsAsync`),
@@ -125,8 +126,8 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
 - a link's check capability is `full` when a pipeline of its source declares a check schedule and a check run can read
   the source: its adapter has a `check` plan and it is no import source (`StoredLinkChecks.CanCheck`); else `none`. A
   host without the source's adapter, such as a public one, trusts the schedule. A new link takes the capability as it is
-  saved; a check schedule added or turned on later (a pipeline declaration, an update, the plan's sync) gives it to the
-  source's stored links in the same transaction, under the posts lock
+  saved; a check schedule added or turned on later (a pipeline declaration, an update, a schedule change or turn-on, the
+  plan's sync) gives it to the source's stored links in the same transaction, under the posts lock
 - duplicate reference candidates (`ReadCandidatesAsync`) are the links with an equal projection hash or a similar text,
   best first; `ReadDuplicateCandidatesAsync` reads up to two posts a capture may be a copy of, unless kept apart;
   each rule (URL, declared origin, content, text) is a `UNION ALL` branch with its own index, since one `OR` reads the store
@@ -141,7 +142,7 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
 - `scfd.post_texts` holds a text per language the post still has: a resolve deletes a text whose link left the post or
   now reads in another language, so no new post matches a text the post no longer shows
 - `PostgresPostRepository` projects a post's base from the link its extras came from, else its first link;
-  `ReadSourceAvailabilityAsync` returns null for a missing source and false when its mode or the catalog turned it off
+  `ReadSourceAvailabilityAsync` returns null for a missing source and false when the catalog turned it off
 - the processing-evidence read (`PostgresPostProcessingReadRepository`) runs in one read-only snapshot, so the post, its
   links and their results show as of the same moment; it takes no posts lock and no row lock, so it neither waits
   for the post writes nor holds them up

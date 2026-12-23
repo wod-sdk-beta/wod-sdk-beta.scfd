@@ -22,10 +22,10 @@ Settings equality compares stored values. Hashing uses the row and source IDs. F
 None of these operations follows the navigation back to the source.
 See the [declaration and storage contract](../../../../../development/source-catalog.md#post-source-declaration-and-storage).
 
-The read side of the console's Sources area. `IContentSourceOverviewBroker` answers one overview per registered source,
-the posts one source shows, the posts the AI passes processed and a post's revisions; `AddScfdContentSources()` registers the PostgreSQL
-implementation. Content publishers and display names are the registry's (`Registration/`), the reading pace the engine's
-(`IRunBroker.SetReadingPaceAsync`).
+The read side of the console's Sources area. `IContentSourceOverviewBroker` answers one overview per registered source
+the instance keeps on, the posts one source shows, the posts the AI passes processed and a post's revisions;
+`AddScfdContentSources()` registers the PostgreSQL implementation. Content publishers and display names are the
+registry's (`Registration/`), the reading pace the engine's (`IRunBroker.SetReadingPaceAsync`).
 
 | Implements (Abstractions) | Over |
 |---|---|
@@ -36,17 +36,21 @@ implementation. Content publishers and display names are the registry's (`Regist
   rules below: it is `idle`, with no next run, no collecting section and no manual kind. Its summary keeps each
   stage the settings and adapter allow, though the stage list reports it unavailable, with no `nextDueAt` and never
   `isOverdue`.
-- `status`: `needsAttention` while the host is paused, even with a run queued behind the pause; else `collecting` while a
-  run of the source is queued or running; else `needsAttention` when the host has failed 3 or more times in a row (host
-  or lane), the last collection or processing run failed, or a section stage needs attention
-  (`ContentSourceSummaryRules.IsAttentionNeeded`: its newest finished run failed — the summary's `stageFailed` item; a late
-  schedule does not count); else `healthy` when a section collects; else `idle`
-  (`ContentSourceOverviewRules`). The stages come from the summary's own builder (`SectionStages`) over one `StageRunsAsync`
-  read of every listed readable source's pipelines, so the overview stays a fixed number of queries.
-- A section collects when its pipeline is `active` and has an enabled capture schedule; `captureEvery` and `checkEvery`
-  are the enabled rows' intervals, and `nextDueAt` the capture row's due time while the section collects.
-- `lastPostFollowUpCapture` is the newest capture run across the source's pipelines; a section's `lastRun` is its newest run of any
-  kind; `at` is `finished_at`, else `queued_at`; `reasonType` is the stored snake_case `completion_reason_type`.
+- `status`: a source whose own status is not `active` is `idle` when `paused` and `needsAttention` otherwise. An `active`
+  one is `needsAttention` while the host is paused, even with a run queued behind the pause; else `collecting` while a run
+  of the source is queued, running or paused; else `needsAttention` when the host has failed 3 or more times in a row
+  (host or lane), the last collection or processing run failed, or a section stage needs attention
+  (`ContentSourceSummaryRules.IsAttentionNeeded`: its newest finished run failed — the summary's `stageFailed` item; a
+  late schedule does not count); else `healthy` when a section collects; else `idle` (`ContentSourceOverviewRules`). The
+  stages come from the summary's own builder (`SectionStages`) over one `StageRunsAsync` read of every listed readable
+  source's pipelines, so the overview stays a fixed number of queries.
+- A section collects when its source is readable, its pipeline is `active` and a capture, preview, follow-up capture or
+  content processing schedule is enabled, not manual and not disabled. `captureEvery` and `checkEvery` are the enabled
+  capture and check rows' intervals; `nextDueAt` is the earliest due time of those collection schedules while the section
+  collects.
+- `lastPostFollowUpCapture` is the newest capture or follow-up capture run across the source's pipelines; a section's
+  `lastRun` is its newest run of any kind; `at` is `finished_at`, else `queued_at`; `reasonType` reads the stored
+  snake_case `completion_reason_type`.
 - `newPostsDaily` counts the source's links by `first_seen_at` over 14 UTC days, oldest first, today last.
 - Summary (`ModuleContentSourceOverviewBroker.Summary.cs`): one source's Overview tab, built by `ContentSourceSummaryRules`
   (Abstractions) over the stage availability and Post FollowUp Capture pending count `Engine/PipelineStages` shares. It reads in
@@ -61,31 +65,32 @@ implementation. Content publishers and display names are the registry's (`Regist
   import into a source with several pipelines counts under no section; with one pipeline it counts under that one.
 - The Posts and Processed lists still name a post's section by the run of its earliest capture from the source, so a post imported
   into a source with one pipeline counts under the section and is listed without one.
-- `imageUrl` is the source `url` of the first `image` in the post's `base.media`, omitted when there is none; a stored
-  copy (`fileRef`) is never used, since no step writes one onto the post; the `wod.event.v1` pull fills it on the wire
-  from the source-asset copy (`../Delivery/delivery.md`).
+- `imageUrl` is the first `image` in the post's `base.media`, omitted when there is none: the asset route of its
+  source-asset copy (`scfd.source_assets`) when a file is stored, else the source `url`. No step writes `fileRef` onto
+  the post; the `wod.event.v1` pull fills it on the wire from the same copy (`../Delivery/delivery.md`).
 - Health: the planner resolves the host from adapter `SourceUrl`/`HostKey`, falling back to the source URL's host;
   publisher identities on one provider share that host. The pace is `scfd.host_state.min_delay_ms`
   (2000 ms with no row); a pause shows only while it lasts, the later of the host's and its lanes'; `lastRefusal` is the
   newest run whose fetch outcome is a refusal or a challenge.
 - The pace is per host, so setting it for one source paces every source on that host.
-- Processed (`ModuleContentSourceOverviewBroker.Processed.cs`): one query over the source's surviving posts that have a
-  `scfd.post_tags` row — the done row about the current title-and-text hash (`PostTagsContent.SqlHash`), else the
-  newest done, else the newest — with its domains labelled from `scfd.taxonomy_nodes` and the `extract-event` or
-  `extract-listing` row of the tagged type about the same hash; no relevance verdict is read or shown. Filters and the
-  `(first_seen_at, id)` cursor follow `ContentSourceProcessedQueryRules`. The route `{provider}/{model}` splits into provider
-  and model; cost and latency come from one `IInferencesBroker.ListAsync` per post revision the page's answers name
-  (subject `scfd:post:{id}@{revision}`), matched by `inference_id`; without the AI module both stay empty.
-- Processed post (`ModuleContentSourceOverviewBroker.Processed.cs`, `.ProcessedEvidence.cs`): the same query narrowed to one post id
-  (`@only`), so a post another source holds or one with no tags row is not found. `EvidenceOf` reads the quotes from the
-  stored extraction answer: `occurrences[i]`, `prices[i]`, `registration.opens`/`.deadline` (event), `price` and
-  `rentalTerms.{deposit,minimumStay,advanceRent,utilities}` (listing); a quote that is empty (a repaired or dropped one)
-  is left out. Each pass's `inferenceId` is the row's stored `inference_id`.
+- Processed (`ModuleContentSourceOverviewBroker.Processed.cs`): the source's surviving posts that have a done
+  `scfd.post_tags` row — the one about the current title-and-text hash (`PostTagsContent.SqlHash`), else the newest —
+  with its domains labelled from `scfd.taxonomy_nodes` and the `extract-event` or `extract-listing` row of the tagged
+  type about the same hash; no relevance verdict is read or shown. Filters and the `(first_seen_at, id)` cursor follow
+  `ContentSourceProcessedQueryRules`. The route `{provider}/{model}` splits into provider and model; cost and latency come
+  from one `IInferencesBroker.ListAsync` per post revision the page's answers name (subject `scfd:post:{id}@{revision}`),
+  matched by `inference_id`; without the AI module both stay empty.
+- Processed post (`ModuleContentSourceOverviewBroker.Processed.cs`, `.ProcessedEvidence.cs`): the same read of one post
+  id, so a post another source holds or one with no done tags row is not found. `EvidenceOf` reads the quotes from the
+  stored extraction answer: `fieldEvidence`, `occurrences[i]`, `prices[i]`, `registration.opens`/`.deadline` and
+  `languages` (event); `price`, `space.level` and `rentalTerms.{deposit,minimumStay,advanceRent,utilities,commission}`
+  (listing). A quote that is empty (a repaired or dropped one) is left out. Each pass's `inferenceId` is the row's stored
+  `inference_id`.
 - The overview is one query per table for every source together, so it costs the same few round trips however many sources
   it holds; it reads the run, post and delivery tables whether or not the host registers their brokers.
 - The overview's state and the summary's sections share `SectionStages`, so a failed stage means the same in both;
   `StageRunsAsync` is one indexed lookup per pipeline, stage and state, in one query; `SectionCountsAsync` counts a
-  section's backlog (queued and failed) by the stage list's own count.
+  section's backlog (pending and failed) by the stage list's own count.
 - `LastPostFollowUpCapturesAsync` takes each source's newest run of the kinds across its pipelines, with `successful`
   the newest completed or partial one (`ContentSourceCollectionSelection.IsSuccessful`); `SummaryRunsAsync` reads the runs
   needing attention in the window by `RunAttention.IsMatch`, as the store repeats it, and the last successful details

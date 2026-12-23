@@ -25,9 +25,8 @@ the breadcrumbs in `var afterSsrData=`, and the server-rendered blocks marked wi
   the state carries the matching `ad_updated_at`. `PublishedAtUtc` stays null. The envelope keeps the change date as
   `updatedAtText` and `updatedAtUtc`.
 
-Register `tashkent.etagi.com` as a site source with its group first, the same way as Realt24.
-`MarketplaceSite.Etagi` (key `etagi_tashkent`, no check schedule) is ready for a profile search, but no profile
-uses it yet.
+`MarketplaceSite.Etagi` (key `etagi_tashkent`, no check schedule) names the site, and the Listings profile searches both
+catalogs; setup skips those searches while Etagi is not a registered site (`MarketplaceRegisteredSites`).
 
 ## Envelope `etagi.ad.v1` (parser `etagi-html@1`)
 

@@ -20,11 +20,10 @@ registry read runs through and the captures it returns. It references `WoD.Sdk.B
   provider. Registered, it is the same instance as the registry's keyed `ISourceCollectionBroker`.
 - a broker never saves: it returns what it read, and the caller stores it.
 - every read obeys the registry's `robots.txt` and pace; a challenge, block or rate limit is a failure, never solved.
-- `GetAllAsync`: supply a category of the registry or a URL on its host; leave deals empty to read every deal the category
-  offers; for another page, pass the previous response's cursor with the same request. A registry with categories takes
-  `SourceGetAllRequest<TExternal, TInternal>`, and a category is its enum member (`ExternalCategory` or
-  `InternalCategory`), never a string or a ref: a value read from the wire becomes a member at that edge
-  (`Enum.TryParse`, case-sensitive, defined members only).
+- `GetAllAsync`: supply a category of the registry or a URL on its host; for another page, pass the previous response's
+  cursor with the same request. A registry with categories takes `SourceGetAllRequest<TExternal, TInternal>`, and a
+  category is its enum member (`ExternalCategory` or `InternalCategory`), never a string or a ref: a value read from the
+  wire becomes a member at that edge (`Enum.TryParse`, case-sensitive, defined members only).
 - `GetByIdAsync` of a registry with categories returns `SourceCollectionItem<TExternal, TInternal>`, whose
   `ExternalCategory` and `InternalCategory` are the members the ad falls in; a registry without them returns the plain
   `SourceCollectionItem`.
@@ -43,7 +42,7 @@ outcome as `code` and a `SourceFailure` under `failure` in its metadata:
 | `FetchTimeout` | `ExternalUnavailable`; keeps its wait, and `IsDeferred` says the page was not asked for yet | `fetch_timeout` |
 | `RenderRequired`, `CapabilityUnavailable` | `ExternalUnavailable` | `render_required` |
 | every other outcome | `ExternalUnavailable` | the outcome |
-| a malformed request (`InvalidRequest`): both or neither of two exclusive fields, a category of another registry's enums, a value its enum does not define, a category with no live route, a deal the category does not have | `Validation`, no `SourceFailure` | `invalid_request` |
+| a malformed request (`InvalidRequest`): both or neither of two exclusive fields, a category of another registry's enums, a value its enum does not define, a category with no live route | `Validation`, no `SourceFailure` | `invalid_request` |
 
 ## Fetching
 

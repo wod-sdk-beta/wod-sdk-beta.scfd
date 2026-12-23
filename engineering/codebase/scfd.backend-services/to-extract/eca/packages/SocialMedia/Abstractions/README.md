@@ -7,20 +7,20 @@ under `ContentSources`, keyed by `PlatformInstanceType`. That contract stays ind
 ## Platforms
 
 Each platform is its own project beside this one, under `to-extract/eca/packages/SocialMedia/{Platform}/Abstractions/`. It owns the
-platform's constants and the regular expression compiled from its handle pattern (`{Kind}Pattern` is the string, `{Kind}Regex()` the
-compiled `Regex`), is not packable yet and references nothing (`CheckSocialMediaPlatformIsolation` in `Directory.Build.targets`).
-This project references all eight; a consumer that needs one platform's constants takes it through this project.
+platform's constants, is not packable yet and references only the Platforms contracts (`CheckSocialMediaPlatformIsolation` in
+`Directory.Build.targets`). This project references all eight; a consumer that needs one platform's constants takes it through
+this project.
 
 | Project | Namespace | Holds |
 |---|---|---|
 | `WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.Telegram.Constants` | `TelegramConstants` — `Host`, the host of a channel's address, preview page and message permalinks; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
 | `WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants` | `InstagramConstants` — `Host`, `ApexHost`, the hosts of an account's address; `CdnHostSuffix`, `FacebookCdnHostSuffix`, the host suffixes of the media CDNs its images come from; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia.X.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.X.Constants` | `XConstants` — `Host`, `UrlPrefix`, `HandlePattern`; `HandleRegex()` |; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia.Facebook.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.Facebook.Constants` | `FacebookConstants` — `Host`, `UrlPrefix`, `UsernamePattern`; `UsernameRegex()` |; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia.WhatsApp.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.WhatsApp.Constants` | `WhatsAppConstants` — `Host`, `UrlPrefix`, `ChannelIdPattern`; `ChannelIdRegex()` |; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Constants` | `YouTubeConstants` — `Host`, `UrlPrefix`, `HandlePattern`; `HandleRegex()` |; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia.Threads.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.Threads.Constants` | `ThreadsConstants` — `Host`, `UrlPrefix`, `HandlePattern`; `HandleRegex()` |; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia.TikTok.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.TikTok.Constants` | `TikTokConstants` — `Host`, `UrlPrefix`, `HandlePattern`; `HandleRegex()` |; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
+| `WoD.Sdk.Beta.Be.Eca.SocialMedia.X.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.X.Constants` | `XConstants` — `Host`; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
+| `WoD.Sdk.Beta.Be.Eca.SocialMedia.Facebook.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.Facebook.Constants` | `FacebookConstants` — `Host`; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
+| `WoD.Sdk.Beta.Be.Eca.SocialMedia.WhatsApp.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.WhatsApp.Constants` | `WhatsAppConstants` — `Host`; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
+| `WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Constants` | `YouTubeConstants` — `Host`; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
+| `WoD.Sdk.Beta.Be.Eca.SocialMedia.Threads.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.Threads.Constants` | `ThreadsConstants` — `Host`; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
+| `WoD.Sdk.Beta.Be.Eca.SocialMedia.TikTok.Abstractions.ToExtract` | `WoD.Sdk.Beta.Be.Eca.SocialMedia.TikTok.Constants` | `TikTokConstants` — `Host`; the address prefix, suffix and handle pattern live in `PlatformAddressShapes` in `Platforms.Abstractions` |
 
 A source's address is exactly its platform's: `https://t.me/{channel}`, `https://www.instagram.com/{account}/`, `https://x.com/{handle}`,
 `https://www.facebook.com/{username}`, `https://www.whatsapp.com/channel/{id}`, `https://www.youtube.com/@{handle}`,

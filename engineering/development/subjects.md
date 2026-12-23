@@ -32,7 +32,7 @@ SCFD verifies the candidate version and current extraction before binding. When 
 
 - Startup refuses inverted thresholds (`CandidateFloor` above `MinMatchConfidence`) and out-of-range windows.
 - `Scfd:Worker:Enabled=false` stops this worker with the engine's.
-- Reads and operator verbs work with the layer off; they find nothing until a resolution has run.
+- Reads and the operator verbs except `backfill` work with the layer off; they find nothing until a resolution has run.
 
 Register `resolve-event-match` as a versioned use case in the AI prompt registry and select its active version. Use
 `{{evidence}}` for the user template, and give the use case an output schema with a required `decision` (`link`, `create`
@@ -165,7 +165,7 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
 | `GET api/subjects?q=&year=&type=&domain=&limit=` | subjects by name or alias, best first (newest first without `q`), of one `year` when given (an occurrence or a post in it): id, type, name, aliases, primary domain, status, cadence, score, the years with an occurrence or a post (each with its real occurrences, posts and a predicted mark), the predicted next start, counts of occurrences, posts and sources |
 | `GET api/subjects/{id}` | the subject with its occurrences by year — dates, precision, certainty, status, place, predicted — and posts per year; a merged id reads as the subject it went into |
 | `GET api/subjects/{id}/posts?year=&role=&limit=&cursor=` | one page of the bound posts from every source, newest posted first: post id, role, updates, occurrence, year, title, link, source, posted date, first seen, bound at |
-| `GET api/subjects/calendar?from=&to=&domain=&type=` | the occurrences overlapping a window of up to 366 days, earliest first, predicted ones marked, each with its event |
+| `GET api/subjects/calendar?from=&to=&domain=&type=` | the occurrences overlapping a window whose last day is at most 366 days after its first, earliest first, predicted ones marked, each with its event |
 | `GET api/subjects/events?cursor=&limit=&type=&domain=` | one `{ data, next, hasMore }` page of the pool's change feed |
 
 - `ISubjectsBroker` is read-only over the subject layer's tables; `SubjectsBrokerConformance` runs against every form.
@@ -223,8 +223,9 @@ dotnet Scfd.Api.dll subjects calendar --from 2026-01-01 --to 2026-12-31 --domain
 dotnet Scfd.Api.dll subjects report
 ```
 
-- `resolve` prints the outcome per answer: `created`, `bound`, `left` (the tags name its type no more) or `unsure`, the subject, occurrence, role, updates,
-  confidence and, when unsure, the reason (`weak-match`, `ambiguous`, `no-name`). A dry run rolls every write back.
+- `resolve` prints the outcome per answer: `created`, `bound`, `left` (the tags name its type no more) or `unsure`, the
+  subject, occurrence, role, updates, confidence and, when unsure, the reason (`weak-match`, `ambiguous`, `no-name`,
+  `answer-unreadable`, `needs-event-review`, `mention-without-event`). A dry run rolls every write back.
 - `show` prints the subject, its occurrences by year (history included) and each relation's post id, role, source and,
   for a listing, its offer; a merged id reads as the subject it was merged into.
 - `search` matches name and alias similarity and returns each subject with the years it ran and its predicted next start.

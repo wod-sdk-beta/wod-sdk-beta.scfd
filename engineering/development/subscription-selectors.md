@@ -24,10 +24,9 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
   shows the mode, which each source's package declaration sets. Ocharo's selector follows every registry publisher
   the instance provisions (`followRegistry`), so each provisioned source needs it, not only the four its file lists.
 - `post-tags backfill` has queued the posts stored before tagging was on, and `post-tags report` shows the queue empty.
-- Extraction demand: each active selector adds an (subject type × domain include) pair beside
+- Extraction demand: each active selector adds its (subject type × domain include) pairs beside
   `Scfd__Processing__Extraction__Wanted__N__*`, wanted for every post of the pool, so no new setting
-  is needed and no other tenant's posts are extracted for it, nor the pool's unless it follows the pool. A change
-  queues the extractions for its new pairs (`extraction.md`).
+  is needed. A change queues the extractions for its new pairs (`extraction.md`).
 - The registration (`AddScfdSelectorDemand`) replaces `IPostExtractionDemand` with `SelectorPostExtractionDemand` whichever
   of it and `AddScfdPostExtraction` runs first, because the module's default is registered only when none is, and adds
   `SelectorExtractionHook`.
@@ -38,10 +37,10 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
   pairs at once.
 - `SelectorExtractionHook` refreshes `SelectorPostExtractionDemand` when that is the registered demand, then, when the host
   composes the module's extraction broker, asks it to queue the stored posts whose done tags match a wanted pair and have no
-  done answer: the posts since the change's window, or of any age for a new subscription, at most 1,000 at once, newest
-  first. When more match, a warning names the count left and the command that queues them,
-  `extract backfill [--since <date>] --limit <matching>`. A host without extraction leaves the hook idle; a refused backfill
-  is logged and never fails the selector write.
+  done answer: the posts since the change's window, or since the backfill date (any age without one) for a new
+  subscription, at most 1,000 at once, newest first. When more match, a warning names the count left and the command that
+  queues them, `extract backfill [--since <date>] --limit <matching>`. A host without extraction leaves the hook idle; a
+  refused backfill is logged and never fails the selector write.
 - The host composes the operations broker behind the `subscriptions` verb (diff, explain, adopt) and the selectors as a
   source of Layer 2 extraction demand beside `Scfd:Processing:Extraction:Wanted`; both are inert on a host without AI:
   the demand is read only by extraction, and the hook that queues a changed selector's extractions finds no extraction
@@ -75,7 +74,7 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
 
 | Verb | Does |
 |---|---|
-| `list [--tenant <slug>]` | one stderr row per subscription, `<id> <kind> <name\|-> <filterKey\|selector vN> <state>`; `{ subscriptions: [...] }` with tenant slug, kind, name, filter key, selector version, pipeline, schema, state |
+| `list [--tenant <slug>]` | one stderr row per subscription, `<id> <type> <name\|-> <filterKey\|selector vN> <status>`; `{ subscriptions: [...] }` with tenant slug, type, name, filter key, selector version, pipeline, schema, status |
 | `show --subscription <id\|name>` | the subscription as the broker reads it, selector included: `{ tenant, subscription }` |
 | `selector --subscription … [--set '<selector json>'] [--since <yyyy-mm-dd>] [--by <who>]` | without `--set` prints the stored selector and version; with it, changes the selector on the same cursor -> § Changing a selector |
 | `state --subscription … --state active\|suspended\|archived` | moves any subscription, a channel included; `active` and `suspended` swap, `archived` is final and a later `active` is refused |
@@ -86,7 +85,7 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
 
 - Every verdict is `SubscriptionSelectorMatcher.Evaluate` over the stored revision's own envelope, the function the delivery
   writer, the change window and the preview use. `preview`, `diff` and `explain` read in one repeatable-read transaction and
-  write nothing; `adopt` writes under the posts lock through the same `DeliveryEventWriter.AppendOneAsync` a selector
+  write nothing; `adopt` writes under the posts lock through the same `DeliveryEventWriter.AppendRangeAsync` a selector
   change uses.
 - `explain` is not found for a missing subscription or post, and refuses a subscription that is not
   a selector.
@@ -99,7 +98,7 @@ read the stored selector with `selector`, edit it and send it back.
 
 - The module normalizes and validates it: limits, taxonomy keys the active taxonomy holds, refs that exist.
   A selector that parses and fails these is refused (exit 1), nothing written.
-- A selector equal to the stored one keeps the version and writes nothing: `changed` is `false`.
+- A selector equal to the stored one keeps the version and writes nothing: `isUpdated` is `false`.
 - Otherwise the version rises and one window re-judges on the same cursor: every post the subscription has an event of,
   plus live and suspect posts it has none of, changed since `--since` (default 30 days back, at most 365). More than 10,000
   posts it does not hold are refused; the posts it holds never count. Held posts that no longer match arrive as
@@ -107,7 +106,7 @@ read the stored selector with `selector`, edit it and send it back.
   `post.new` (`backfill`).
 - Captures go on while the window is judged and wait only while the events are written; a subscribe with a backfill works
   the same way.
-- The window judges the tenant's copy of each post, as § Preview does.
+- The window judges stored posts of the one shared pool, as § Preview does.
 - stdout: `{ subscriptionId, name, selectorVersion, isUpdated, windowSinceUtc, considered, newMatches, unmatched, rematched, pending }`.
   `--by` (default `operator`) lands in the version's history row, `scfd.subscription_selectors.updated_by`.
 - An archived subscription keeps its selector: the change is refused.
@@ -115,8 +114,8 @@ read the stored selector with `selector`, edit it and send it back.
 ### Preview
 
 Counts what the saved selector would deliver over the pool's live and suspect posts that changed since `--since` (default 30
-days, at most 365; at most 5,000 posts, `truncated` past it), before or after a change. It reads the subscription's own
-tenant and judges each post as delivery does.
+days, at most 365; at most 5,000 posts, `isTruncated` past it), before or after a change. It refuses a subscription whose
+tenant is not active and judges each post of the shared pool as delivery does.
 
 - stdout: `{ subscription, selectorVersion, sinceUtc, considered, tagged, matched, noMatch, pending, isTruncated, contentSources, clauses, samples, nearMisses }`.
   `tagged` over `considered` is the coverage; `contentSources` counts per source of each post's context link, so a post no
@@ -153,8 +152,8 @@ Judges every post of the pool that changed since `--since` (default 7 days back,
   `--counts-only` lists none and excludes `--limit` and `--pending`.
 - A bad window or limit, an unregistered filter, a subscription that is not a selector and a window of more than 10,000
   posts are refused (validation); a missing subscription is not found. The window is bounded by `SelectorRules.MaxWindowDays`.
-- An item carries `postId`, `contentSource` (`{family}/{handle}` of the context link), `title` and `titleEn` (scrubbed and cut to
-  140 characters as in § Preview), `filter` (`yes` · `no` · `undecided`), `selector`
+- An item carries `postId`, `contentSource` (the source key of the context link), `title` and `titleEn` (scrubbed and cut to
+  140 characters as in § Preview), `filter` (`yes` · `no` · `undecided`), `selectorVerdictType`
   (`match` · `noMatch` · `pending`), the `clauses` behind it, `subjectType`, the most specific `domains`, `topics` and the
   `timeframe` of the Layer 1 answer. stderr lists the same disagreements without titles.
 - A fashion-event report with `timeframe: past` that the selector's `excludeTimeframes` holds back shows as `filterOnly`
@@ -172,8 +171,9 @@ adopter.
   A selector that changes while the adoption judges is a conflict and nothing is written. A malformed or mixed `--from` set is a validation failure, an adopter that is not active a conflict, a missing
   subscription not found.
 - A post the selector subscription has any record of is `alreadyHeld` and left as it is. Of the rest, the selector
-  judges the tenant's copy of the current revision (§ Preview): refused → `post.unmatched` (reason `resync`), so the consumer drops the post it never
-  learned from the selector; passes → `post.new` (`backfill`); pending → counted and given nothing until its tags arrive.
+  judges the current revision of the shared pool's post (§ Preview): refused → `post.unmatched` (reason `resync`), so the
+  consumer drops the post it never learned from the selector; passes → `post.new` (`backfill`); pending → counted and given
+  nothing until its tags arrive.
 - Item ids carry `:s{version}` (`contract.md` § Event additions). `--dry-run` counts what would be written and rolls back;
   a second run writes nothing (everything it wrote is `alreadyHeld`; pending posts are counted again).
 - stdout: `{ into, intoId, from, considered, alreadyHeld, unmatched, new, pending, isDryRun }`.

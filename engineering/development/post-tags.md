@@ -1,7 +1,8 @@
 # Post tags (Layer 1)
 
-The `post-tags` pass tags every post revision whose title or text changed: subject type, IAB domain and subdomain, open
-English topics, and routing fields. Done tags become a new post revision that subscriptions receive as `post.changed`.
+The `post-tags` pass tags each post revision whose title or text changed and whose sources allow it: subject type, IAB
+domain and subdomain, open English topics, and routing fields. A model's done tags become a new post revision that
+subscriptions receive as `post.changed`.
 Whether a post is relevant is each subscriber's call from the tags and its own filters; SCFD stores and delivers no
 relevance verdict (§ No relevance verdict).
 Design: wod-ws `ideas/scfd-entity-model.md` #4, #6, #9 and build plan step A; fields: `ideas/scfd-ai-layers.md` #6.
@@ -31,17 +32,18 @@ Tagging needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal audie
 ## Which posts skip it
 
 A source section may declare the tags every ad in it already carries (`ContentSourceSectionDefinition.ImpliedTags`: a subject
-type and one taxonomy node). OLX apartments, houses and daily rent declare `listing` with `real-estate/apartments`,
-`real-estate/houses` and `real-estate/real-estate-renting-and-leasing`; the Joymee and BirBir apartment rentals declare
+type and one taxonomy node). Every OLX section declares `listing` with `real-estate/apartments` (apartments for rent and sale),
+`real-estate/houses` (houses for rent and sale), `real-estate/real-estate-renting-and-leasing` (daily and commercial rent) or
+`real-estate/real-estate-buying-and-selling` (commercial sale). Realting declares its deal node the same way. The apartment
+sections of BirBir (collected rentals), Etagi, HATA, Immo (new-build complexes too), Joymee, Realt24, SalomUy and Uybor declare
 `listing` with `real-estate/apartments`; no other reader declares any.
 
 - The rule: every source supplying the post's title and text comes from such a section, all of them name the same subject
   type, and each node exists and is active in the taxonomy. A post that fails any part, a post of any other section and a
   post with one plain source among its suppliers keep the model path above, untouched.
-- What the post write does instead: it stores those tags in the same write (tier `Rules`, version `Rule`, no `titleEn`,
-  `timeframeType` `evergreen`, no model, no inference row) and queues no `post-tags` call.
-  There is no extra revision and no `post.changed`: `post.new` already carries the tags. A later
-  content change writes them again for the new text.
+- What the post write does instead: it stores those tags in the same write (tier `Rules`, version `section-implied@1`, no
+  `titleEn`, `timeframeType` `evergreen`, no model, no inference row) and queues no `post-tags` call. There is no extra revision
+  and no `post.changed`: `post.new` already carries the tags. A later content change writes them again for the new text.
 - It needs `Tags:Enabled`; with tagging off nothing is written. The source's mode does not gate the tags, only the
   extraction that follows (`extraction.md` § When it runs).
 - A `post-tags backfill`, or a re-run no operator named a post or source for, may still queue such a post; the worker
@@ -68,9 +70,9 @@ Prompt text lives in the shared AI database; keep drafts outside the repository.
   prompt cache holds it; `{{text}}` in `userTemplate`.
 - `{{title}}` and `{{text}}` are phone-scrubbed (§ Phone scrub); the text is cut after the scrub, so the cut and the window a
   quote must fall in agree.
-- An absent variable reads `unknown` or `none`, never empty. `{{dates}}` lists the post's stated dates, one `role: value[ – end]`
-  each; a date extraction estimated stays out, so no prompt reads a model's own estimate as the post's. `{{place}}` is where
-  the post is about, from its location mentions.
+- An absent variable reads `unknown`, `none` or, for `{{language}}`, `und`; an absent title or text is empty. `{{dates}}` lists
+  the post's stated dates, one `role: value[ – end]` each; a date extraction estimated stays out, so no prompt reads a model's
+  own estimate as the post's. `{{place}}` is where the post is about, from its location mentions.
 - `postedAt` is the publisher's own calendar date as `yyyy-MM-dd`; with no publisher date it reads `unknown; first seen yyyy-MM-dd`,
   the post's first capture, since the post was out by then and a model can still place its dates before or after it, else
   `unknown`. The prompt judges `timeframeType` against it.
@@ -89,14 +91,18 @@ printing only use case, version, content hash and ID. It refuses an existing inc
 ## Phone scrub
 
 Before any prompt is built, `PhoneScrub` replaces a phone number in the title and text with `[phone]`: for `post-tags`,
-`extract-event` and `extract-listing` alike (`PostTagsContent.Title` / `.Text`, shared with the extraction content), and in
-an OLX or Joymee ad's `{{attributes}}` lines. The extraction evidence check reads the same scrubbed text, so a quote can never hold
-a number the prompt did not.
+`extract-event` and `extract-listing` alike (`PostTagsContent.Title` / `.Text`, shared with the extraction content), and in an
+OLX, Joymee or HATA ad's `{{attributes}}` lines. The extraction evidence check reads the same scrubbed text, so a quote can
+never hold a number the prompt did not.
 
-- It takes a number with a `+` and 7 to 15 digits (a `+998` number is its first 12 digits); a run of 9 to 12 digits with at most
-  two separators (space, dot, hyphen, brackets) between digits (`90 123 45 67`, `998 90 123 45 67`, `8 (900) 123-45-67`), when it
-  has 9 digits and starts with an Uzbek operator or city code, 11 and starts with `7` or `8`, or 12 and starts with `998`; and any such run with a cue word
-  (`тел`, `tel`, `phone`, `call`, `whatsapp`, `звон`, `связ`, `номер`, `контакт`) up to 24 characters before it.
+- It takes a number with a `+` and 7 to 15 digits (a `+998` number is its first 12 digits), and a run of 9 to 12 digits
+  with at most two separators (space, dot, hyphen, brackets) between digits. A run goes when a cue word (`тел`, `tel`,
+  `phone`, `call`, `whatsapp`, `viber`, `telegram`, `звон`, `связ`, `aloqa`, `номер`, `контакт`, `wa`, `ws`) stands before
+  it, within 24 characters and with only spaces and punctuation between. With no cue word it stays when a currency or unit
+  follows. Else an unbroken run goes when it has 9 digits and starts with an Uzbek operator or city code, 11 and starts
+  with `7` or `8`, or 12 and starts with `998`; a grouped one (`90 123 45 67`, `8 (900) 123-45-67`) goes unless it is
+  grouped in thousands (an Uzbek number apart), reads as a date or as four-digit groups, ends in a single digit, starts
+  with more than four digits or has more than six groups.
 - A bare Uzbek mobile goes with no cue word: a 9-digit number whose first two digits are an operator code (20, 33, 50, 55,
   61, 62, 65, 66, 67, 69, 70 to 79, 88, 90, 91, 93, 94, 95, 97, 98, 99), plain or grouped (`901234567`, `90 123 45 67`,
   `(90) 123-45-67`, `901 234 567`, `90.123.45.67`), unless a currency or unit follows within 3 characters (`сум`, `so'm`,
@@ -104,10 +110,11 @@ a number the prompt did not.
 - It keeps prices (`1 500 000`, `1.200.000.000`, `500000000` and any bare price with six or more trailing zeros, `650 000 000 сум`,
   `150,000,000`), a run followed by a currency or unit, years, ranges, areas, floors (`3/9`), room
   counts (`2+1`), dates and times, and a lone number that follows a phone (`90 123 45 67 2 комнаты` keeps its `2`).
-- It covers phones only: not emails, handles or messenger links (the stored answers clip those, `extraction.md`
-  § Evidence). A 9-digit number outside the operator list, and one in a round-price shape (`650 000 000` with no unit),
-  stays unless a cue word precedes it.
-- It is a heuristic: a run that fits none of these stays, and the output check still removes a contact from a stored value.
+- It covers phones only: not emails, handles or messenger links (extraction drops a stored value holding one,
+  `extraction.md` § Evidence). A 9-digit number outside the operator list that is unbroken or grouped in thousands, and
+  one in a round-price shape (`650 000 000` with no unit), stays unless a cue word precedes it.
+- It is a heuristic: a run that fits none of these stays. The extraction check still drops a stored value that holds a
+  contact; the `post-tags` check does not.
 
 ## Verbs
 
@@ -120,10 +127,10 @@ a number the prompt did not.
 The `post-tags` and `extract` verbs register prompts per use case, run, backfill and report; a report carries no post
 text, and tests answer with a scripted caller, never a live model.
 
-Comparing the tags with a delivery filter is not a `post-tags` verb: `subscriptions diff --subscription <id|name> --against
-<filter key>` judges every post of the pool with the selector and with the named filter, counts where they
-differ and lists those posts for an operator review (`subscription-selectors.md` § Diff and § Shadow procedure). Cost and
-latency stay in `post-tags report`.
+Comparing the tags with a delivery filter is not a `post-tags` verb:
+`subscriptions diff --subscription <id|name> --against <filter key>` judges every post of its window (`--since`, the last 7 days
+by default) with the selector and with the named filter, counts where they differ and lists those posts for an operator review
+(`subscription-selectors.md` § Diff and § Shadow procedure). Cost and latency stay in `post-tags report`.
 
 Re-runs over named posts, listed sources or every source, with `--prompt-before`, `--since` and `--dry-run`, and eval sets
 from stored posts: the `processing` verb and `api/processing` routes (`ai-operations.md`).
@@ -132,9 +139,10 @@ from stored posts: the `processing` verb and `api/processing` routes (`ai-operat
 
 - `scfd.post_tags`, keyed by `(post_id, content_hash)`: prompt version and hash, inference id, model, the validated
   fields and flags, `status` `done` · `failed` · `unavailable`. A failed or unavailable answer never replaces a done one.
-- The post carries the newest done answer: tags tier `SmallModel` with keys `type:{subjectType}`, `domain:{node}` and
-  each ancestor node, `topic:{slug}`, `timeframe:{value}` (every value, `unsure` included); `extras.postTags.titleEn`. A subscription filter `tag:domain:style-fashion`
-  therefore matches a post tagged `style-fashion/womens-fashion`.
+- The post carries the newest done answer: tags tier `SmallModel` with keys `type:{subjectType}` (none for `unsure`),
+  `domain:{node}` and each ancestor node, `topic:{slug}`, `timeframe:{value}` (every value, `unsure` included);
+  `extras.postTags.titleEn`. A subscription filter `tag:domain:style-fashion` therefore matches a post tagged
+  `style-fashion/womens-fashion`.
 - `wod.event.v1` projects `extras.postTags.titleEn` as `titles` (`machine: true`, English), right after the source
   `title` and absent when the post has none, so a subscriber reads it beside the source title:
   `../architecture/contract.md` § Source host.
@@ -145,7 +153,7 @@ from stored posts: the `processing` verb and `api/processing` routes (`ai-operat
 - Unsure values and unknown nodes gather as flags; `report` counts them by proposed value for the prompt or taxonomy fix
   (scfd-entity-model #9).
 - A re-run's done answer replaces the done one for the same content in place; the inference log keeps both. That includes
-  a rule row (`## Which posts skip it`): the model's answer replaces it.
+  a rule row (`## Which posts skip it`) when the re-run names the post or its source: the model's answer replaces it.
 - Eval subjects: `scfd:post:{id}@{revision}` resolves to the same variables for the AI eval bench, for `post-tags` and
   both extraction use cases (`ai-operations.md` § Evals from stored posts).
 
@@ -154,19 +162,18 @@ from stored posts: the `processing` verb and `api/processing` routes (`ai-operat
 Decided 2026-11-30: SCFD writes no relevance verdict. Whether a post is relevant depends on the tags and filters each
 subscriber uses and changes with them, so it is the subscriber's call, made when it reads. The post-tags pass writes the
 tags and nothing that judges them; `wod.post.v1` and `wod.event.v1` carry no `classification`, and the processed views
-show the tags alone. Migration `037-drop-post-verdict` removed the stored verdicts.
+show the tags alone.
 
 - A selector subscription (`subscription-selectors.md`) decides delivery from the tags themselves (`type:`, `domain:`,
   `topic:`, `timeframe:`), and a post it cannot judge yet is pending.
 - A registered filter that wants the AI's view reads the tags too: `ocharo-relevance-v1` passes what `ocharo-fashion-v1`
-  passes plus a post the model tagged `type:event` and `domain:style-fashion` with a score of 0.5 or above; it once read
-  a relevance verdict the tags gave for the wanted pairs. `OcharoRelevanceFilterTests` keeps a table of tags as the
-  overlay writes them: the verdict the removed classification step gave for Ocharo's pair and whether the old filter
-  passed the post; it checks the filter still decides the same.
+  passes plus a post the model tagged `type:event` and `domain:style-fashion` with a score of 0.5 or above.
+  `OcharoRelevanceFilterTests` keeps a table of tags as the overlay writes them and checks which of them the filter passes.
   The Ocharo rule filters, `ocharo-fashion-v1` and `ocharo-relevance-v1`, retire once
   Ocharo's cutover to its selector is done (SL9). Until then `ocharo setup` still creates a per-pipeline subscription for
   `ocharo-fashion-v1`; `ocharo-relevance-v1` is registered but has no subscription.
 - The event kind (`runway`, `trade-fair`, …) is not a verdict and stays: the `formatType` of a done `extract-event` answer
   about the same title and text, written as the post's `formatType` and carried as `wod.event.v1`'s top-level `kind`
   (`extraction.md`). An extraction answer that changes it raises its own revision.
-- Tagging off (the default) writes no tags, and a selector subscription holds every post pending.
+- Tagging off (the default) writes no tags, and a selector subscription with a tag clause holds every untagged post
+  pending.

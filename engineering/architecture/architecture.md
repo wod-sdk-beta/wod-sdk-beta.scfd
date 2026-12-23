@@ -1,6 +1,6 @@
 # SCFD architecture
 
-*Last updated: 2026-12-10*
+*Last updated: 2026-12-24*
 
 One contract, two registrations, one deployed host that composes the module with the source readers, and the engine
 lanes inside the module.
@@ -9,7 +9,7 @@ lanes inside the module.
 
 ```
 product Domain / Application ──► Abstractions (contract: registry broker, step and capability seams, envelope)
-Abstractions ──► Domain (shared search business types)
+Abstractions ──► Domain (shared search business types) · sources/Collection.Abstractions (capability seams)
 product composition root ──► Module (Form 1)  or  Client (Forms 2/3)
 service/Scfd.Api ──► Hosting ──► Module ──► PostgreSQL (schema scfd, migration set scfd)
                            ──► sources/Module ──► Ocharo: Afisha, Anons, Caex, Craftfair, Uzexpocentre, Telegram
@@ -28,12 +28,13 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 | Project | Responsibility |
 |---|---|
 | `packages/Domain` | provider-free search ranking and date enums shared by the SDK and host |
-| `packages/Abstractions` | the contract — `IRegistrationBroker`, the step-broker and capability seams, captures, `wod.post.v1`, delivery types, the subject reads `ISubjectsBroker`; no DI, options or I/O |
-| `packages/Module` | Form 1: the store (own keyed Npgsql data source), the migration set and boot self-test, the registry broker, the API key store; folders `Persistence/` · `Store/` · `ApiKeys/` · `Migrations/` · `Registration/` · `ApiOperations/` · `Capabilities/` · `Engine/` · `Readers/` · `Extraction/` · `Posts/` · `Delivery/` · `Sources/` · `Catalog/` · `Search/` · `Tagging/` · `PostExtraction/` · `Subjects/` · `Reprocessing/` · `Budget/` |
+| `packages/Abstractions` | the contract — `IRegistrationBroker`, the step-broker seams, `wod.post.v1`, delivery types, the subject reads `ISubjectsBroker`; no DI, options or I/O |
+| `packages/Module` | Form 1: the store (own keyed Npgsql data source), the migration set and boot self-test, the registry broker, the API key store; folders `Persistence/` · `Store/` · `ApiKeys/` · `Migrations/` · `Registration/` · `ApiOperations/` · `Capabilities/` · `Engine/` · `Readers/` · `Extraction/` · `Posts/` · `Delivery/` · `Sources/` · `Catalog/` · `Search/` · `Tagging/` · `PostExtraction/` · `Subjects/` · `Reprocessing/` · `Budget/` · `ContentPackages/` · `ContentPublishers/` · `ContentSourceCategories/` · `Validators/` |
 | `packages/Client` | Forms 2/3 over the service's HTTP API, authenticated by a service token or an API key |
 | `packages/Hosting` | shared ASP.NET startup, access policies, wire models and HTTP controllers |
 | `packages/Testing` | registry, run, post, delivery and subject-read fakes and their shared conformance suites |
-| `sources/{Abstractions,Aggregates,Olx,Validation}` | the registry-neutral Sources packages for the publisher, source and category contract, entities, the OLX source and publisher validation |
+| `packages/SourceCollection.{Abstractions,Aggregates}` | the publisher and source models, their entities, repository interfaces and row validators |
+| `sources/Olx` | the OLX collection broker, capture reader, URL rules and categories, over the Collection packages |
 | `sources/{Collection.Abstractions,Collection,Collection.Testing}` | the Collection packages: the seams and captures, the fetching and collection brokers, the fakes and conformance suite |
 | `sources/{Source}` | one adapter and capture reader per named source (17; the list: `package-registry.md` § Source readers) over `Abstractions`, most with AngleSharp; a reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never through its own HttpClient |
 | `sources/Instagram` · `sources/Integrations` | opt-in Business Discovery client; proxy/IP lease, supplied-session and 2Captcha clients; disabled by default |
@@ -59,12 +60,14 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
   `post-tags` pass (`Tagging/`) calls the shared AI runner through the AI contract only, when the host composes the AI
   module, and writes its tags back through the post's resolve. Layer 2 extraction (`PostExtraction/`) calls it the
   same way for the (subject type, domain) pairs its demand gate wants and stores evidence-checked answers beside the
-  post, never in it. The subject layer (`Subjects/`) reads those answers with no model call and binds each post, with a
-  role, to one event (editions, cadence, a predicted next run) or one listing (offers across authors and sites).
+  post; a done event answer also gives the post its format type and an estimated date
+  (`packages/Module/PostExtraction/post-extraction.md`). The subject layer (`Subjects/`) reads those answers and binds
+  each post, with a role, to one event (editions, cadence, a predicted next run) or one listing (offers across authors
+  and sites), asking a model about an event's identity only where the host composes an `IEventMatchAdvisor`.
   Every subject change appends to the subject change feed (`scfd.subject_events`) in the same transaction;
   `ISubjectsBroker` reads subjects, their years, posts and calendar and pages that feed on the pull cursor's rules,
-  beside the post feed and apart from subscription delivery. Captures and
-  conditional-response replay bodies stay in PostgreSQL while Files integration is unbound.
+  beside the post feed and apart from subscription delivery. Captures and conditional-response replay bodies stay in
+  PostgreSQL; Files holds publisher logos and copied source images.
 - Hosting explicitly composes all engine lanes and opts into the worker. A library consumer can register the
   brokers without starting background work. `Scfd:Worker:Enabled=false` disables the service's worker.
 
@@ -80,8 +83,8 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
   reads that adapter's pages with its own reader alone: a page the reader cannot read gets no generic fallback. A
   reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never through its
   own HttpClient. No reader executes page scripts.
-- `Scfd:Sources:Audience` picks the composition: `internal` (default) adds the sources, provider settings and the
-  Ocharo routes; `public` hosts the generic engine and API only.
+- `Scfd:Sources:Audience` picks the composition: `internal` (default) adds the sources (Afisha and OLX in this release),
+  provider settings and the Ocharo and marketplace routes; `public` hosts the generic engine and API only.
 - `OcharoContentSourceProvisioner` is an explicit scoped operation: it creates or reuses a tenant,
   pipelines and filtered subscriptions over the sources the host's startup sync accepted, and refuses a source whose
   package the host does not load. Setup calls serialize within one process, so multiple replicas need one
@@ -109,8 +112,8 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 
 ## service/Scfd.RealEstate.Api
 
-- The host applies and checks the `ai` migration set as the owner's instance, never its own, so the schema has one owner
-  and either host may create it first on one database; the owner is `Scfd.Api`, the deployed host, whose `migrate` step
-  and every internal local boot apply the set.
+- With search AI on, the host applies and checks the `ai` migration set as the owner's instance, never its own, so the
+  schema has one owner and either host may create it first on one database; the owner is `Scfd.Api`, the deployed host,
+  whose `migrate` step and every internal local boot apply the set.
 - The owner instance is the SDK's default: `Migrations:OwnerInstance` when set, else `Scfd.Api@{DEPLOY_ENVIRONMENT}`,
   `@local` when not deployed.

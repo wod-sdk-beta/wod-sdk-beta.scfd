@@ -3,8 +3,8 @@
 The `sources` host verb (`ContentSourcesVerb`) supports offline upgrades, processing mode reports and catalog
 switches. The `processing` and `catalog` commands mirror `GET api/content-sources` and
 `GET|PUT api/content-sources/catalog` without an operator token. Package sync initializes each new source's
-processing mode from the host's `DefaultModelProcessingMode` and preserves existing source settings.
-Marketplace setup can change the mode. See `engineering/development/source-catalog.md` for the catalog gates.
+processing mode from the host's `DefaultModelProcessingMode` and preserves existing source settings. No verb or
+route changes a stored mode. See `engineering/development/source-catalog.md` for the catalog gates.
 
 ## Rules
 

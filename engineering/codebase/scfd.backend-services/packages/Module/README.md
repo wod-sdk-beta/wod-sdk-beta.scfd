@@ -1,9 +1,10 @@
 # WoD.Sdk.Beta.Be.Scfd.Module
 
 Form 1 of SCFD: the contract's brokers in the consumer's process, over the consumer's PostgreSQL database. The
-database must be UTF-8 and offer `pg_trgm`; boot refuses it otherwise. The module keeps its own Npgsql data source
-(keyed `scfd`) and its own migration set, so its history (`scfd_migration_history`, in `public`) and its
-tables (schema `scfd`, `Migrations/migrations.md` § Schema) sit beside the consumer's without touching them.
+database must be PostgreSQL 19 or newer, UTF-8, and offer `pg_trgm`; boot refuses it otherwise. The module keeps its
+own Npgsql data source (keyed `scfd`) and its own migration set, so its history (`scfd_migration_history`, in
+`public`) and its tables (schema `scfd`, `Migrations/migrations.md` § Schema) sit beside the consumer's without
+touching them.
 
 ```bash
 dotnet add package WoD.Sdk.Beta.Be.Scfd.Module --prerelease
@@ -23,6 +24,9 @@ services.AddScfdWorker(); // omit this line when another host processes the queu
 var app = builder.Build();
 await app.Services.MigrateScfdOnStartupAsync(); // create, check, migrate, check
 ```
+
+Boot also needs a bound `IFileUploadsBroker`, because declaring a publisher uploads its logo: a service host binds the
+Files client, a test host calls `AddFakeFiles()`.
 
 ## Content packages
 

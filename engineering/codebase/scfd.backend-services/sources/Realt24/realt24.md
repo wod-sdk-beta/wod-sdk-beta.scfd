@@ -21,8 +21,8 @@ policy with at least five seconds between them. The reader runs no page script. 
   The page shows a "qo'shildi" (added) date, kept as `postedAtText`. On both probed ads, that date agreed with both
   `publishedAt` and `createdAt` in Tashkent time, so the page does not show which one it uses.
 
-Register `realt24.uz` as a site source with its group first, the same way as HATA. `MarketplaceSite.Realt24` (key
-`realt24_uz`, no check schedule) is ready for a profile search, but no profile uses it yet.
+`MarketplaceSite.Realt24` (key `realt24_uz`, no check schedule) names the site, and the Listings profile searches both
+catalogs; setup skips those searches while Realt24 is not a registered site (`MarketplaceRegisteredSites`).
 
 ## Envelope `realt24.ad.v1` (parser `realt24-next@1`)
 

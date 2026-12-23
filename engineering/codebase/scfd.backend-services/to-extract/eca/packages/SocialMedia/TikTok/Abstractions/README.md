@@ -1,6 +1,8 @@
 # WoD.Sdk.Beta.Be.Eca.SocialMedia.TikTok.Abstractions.ToExtract
 
-The TikTok contracts for a content source: its address host, the exact form of an account's address and its handle pattern with the regular expression compiled from it. It references nothing. It is not packed yet: it is a project library, read by `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract`, until it is extracted.
+The TikTok contracts for a content source: its address host. It references only
+`WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract`, whose `PlatformAddressShapes` holds the address form and pattern. It is not
+packed yet: it is a project library, read by `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract`, until it is extracted.
 
 | Namespace | Holds |
 |---|---|

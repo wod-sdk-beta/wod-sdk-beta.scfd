@@ -1,6 +1,12 @@
 # WoD.Sdk.Beta.Be.Abstractions.ToExtract
 
-The enum display names, the append-only enum attributes, the enum retirement reader, the enum tree, map and route readers, the typed string key, the text cut, the UTC clock and failure streak contracts and the exception name bound for the core kernel package `WoD.Sdk.Beta.Be.Abstractions` (folders `src/Abstractions/Foundation/Naming/`, `src/Abstractions/Foundation/Enums/`, `src/Abstractions/Foundation/Identifiers/`, `src/Abstractions/Foundation/Text/`, `src/Abstractions/Foundation/Time/` and `src/Abstractions/Foundation/Logging/`). It references nothing: the kernel is BCL-only. It is not packed: it is a project library until the files move into the kernel; the name carries `.Pending` because the kernel package of the exact name already exists. Lead doc: [be.md](../../be.md).
+The enum display names, the append-only enum attributes, the enum retirement reader, the enum tree, map and route readers, the
+typed string key, the text cut, the UTC clock and failure streak contracts and the exception name bound for the core kernel
+package `WoD.Sdk.Beta.Be.Abstractions` (folders `src/Abstractions/Foundation/Naming/`, `src/Abstractions/Foundation/Enums/`,
+`src/Abstractions/Foundation/Identifiers/`, `src/Abstractions/Foundation/Text/`, `src/Abstractions/Foundation/Time/` and
+`src/Abstractions/Foundation/Logging/`). It references nothing: the kernel is BCL-only. It is not packed: it is a project
+library until the files move into the kernel; the name carries `.ToExtract` because the kernel package of the exact name already
+exists. Lead doc: [be.md](../../be.md).
 
 | Namespace | Holds |
 |---|---|

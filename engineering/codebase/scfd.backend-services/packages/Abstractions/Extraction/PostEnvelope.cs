@@ -55,7 +55,7 @@ public sealed record PostEnvelope
     /// <summary>Gets a snapshot of the post's counters.</summary>
     public PostEngagement? Engagement { get; init; }
 
-    /// <summary>Gets one namespace per source family, such as <c>telegram</c> or <c>schemaOrg</c>.</summary>
+    /// <summary>Gets one namespace per kind of extra reading, such as <c>listing</c> or <c>schemaOrg</c>.</summary>
     public IReadOnlyDictionary<string, JsonElement> Extras { get; init; } = new Dictionary<string, JsonElement>();
 
     /// <summary>Gets where each field came from, by field name.</summary>

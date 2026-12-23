@@ -57,9 +57,9 @@ and collects, on the namespace root `WoD.Sdk.Beta.Be.Scfd.Collection` (the contr
 - must name a category by its enum member: a registry's request (`SourceGetAllRequest<TExternal, TInternal>`) and item
   (`SourceCollectionItem<TExternal, TInternal>`) carry the members, never a string or a ref, and a broker resolves them
   through `SourceCollectionBroker.CategoryRoutes<TExternal, TInternal>(request)` (an external through `EnumRetirements.CurrentOf`, so a retired one reads its live
-  successors; an internal through `EnumRouteMap.RoutesOf`). A stored or wire value becomes a member once, at its edge, by
-  `Enum.TryParse` (case-sensitive, defined members only). Developer, 2026-12-13: the enum member is the in-code reference
-  to a category; the string ref model is gone.
+  successors; an internal through `EnumRouteMap.RoutesOf`). A stored value becomes a member once, at the store's edge, from its
+  snake_case name (`SnakeCaseEnum`); a JSON value from its member name (`JsonStringEnumConverter<T>`). Developer, 2026-12-13:
+  the enum member is the in-code reference to a category.
 
 ## Delivery family
 
@@ -107,14 +107,14 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
 | `EcaSeparationTests` | `B/to-extract/eca/tests/Eca.Tests.Architecture` | References from ECA to SCFD, forbidden contract dependencies, a public type outside the namespace root or a foreign friend assembly |
 | `CheckDeliveryFamilySeparation` | `B/Directory.Build.targets` | a `Scfd.Delivery.*` project or package reference on an SCFD engine project or package (the earlier families and its own are allowed); a foreign `InternalsVisibleTo`. The Collection check refuses the reverse |
 | `CollectionDependencyTests` | `B/tests/Scfd.Collection.Tests.Architecture` | a Collection assembly reference beyond `Eca.*`, `Scfd.Collection.*`, the kernel, core and the ASP.NET framework (any `Scfd.*` engine package); a Collection contract reference beyond `Eca.Abstractions`, the kernel and the runtime; the Collection family or the OLX source referencing an SCFD engine assembly or opening internals beyond `Scfd.Collection.Tests.*` |
-| `EntityNamingTests`, `MappedEntityNamingTests` | `B/tests/Scfd.Tests.Architecture` | Entity naming in the Module assembly and its EF model |
+| `EntityNamingTests`, `MappedEntityNamingTests` | `B/tests/Scfd.Tests.Architecture` | Entity naming in the Module and `Scfd.SourceCollection.Aggregates` assemblies and in the EF model |
 | `verify-release-packages.sh` | `engineering/scripts/` | A packed package depending on a `.ToExtract` package, or a source, Collection or Delivery package exceeding its allowed dependencies |
 
 ## Architecture tests
 
 - `EcaSeparationTests`: the type rules are NetArchTest; the assembly-reference and `InternalsVisibleTo` rules stay in
-  reflection, which NetArchTest cannot express. It checks every `WoD.Sdk.Beta.Be.Eca.*` assembly the tier
-  references, so a new library joins by reference.
+  reflection, which NetArchTest cannot express. It checks the ECA contract and domain assemblies, which `EcaAssemblies`
+  names by type, so a new library is added there.
 - The ECA contract has no SCFD, Collection or social media dependency. The Module architecture tests cover the store.
 - `Scfd.Collection.*` and the OLX source are SCFD's: the ECA tier references neither; their rules (no SCFD engine
   reference, internals open to the Collection tests only) are in `Scfd.Collection.Tests.Architecture`.
@@ -122,10 +122,9 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
   rule cannot see; the Collection assembly references the `Eca.*` and `Scfd.Collection.*` families, the kernel and core,
   the ASP.NET framework and the runtime, and nothing else; the Collection contract assembly references `Eca.Abstractions`,
   the kernel and the runtime, and nothing else.
-- `EnumNamingTests` (ECA, Collection and SCFD tiers): the checked assemblies are the `WoD.Sdk.Beta.Be.Scfd*` (ECA tier: `WoD.Sdk.Beta.Be.Eca*`)
-  ones in the tier's output folder, so a project the tier references joins by reference; the SCFD tier's list is the
-  production assemblies, the ECA tier's the ECA packages, the Collection tier's
-  `Scfd.Collection[.*]` and the OLX source (naming convention § Classification names).
+- `EnumNamingTests` (ECA and SCFD tiers) and `CollectionEnumNamingTests`: the SCFD tier reads every project in `packages`,
+  `sources`, `delivery` and `service`; the ECA tier the contract and domain `EcaAssemblies` names; the Collection tier the
+  `WoD.Sdk.Beta.Be.Scfd*` assemblies in its output folder (naming convention § Classification names).
 - `EntityNamingTests`: every `IEntity` type ends with `Entity`, singular (entity convention § Type name); add an
   assembly when another project starts holding entities.
 - `MappedEntityNamingTests`: the EF model is built from the provider options alone, as `AddScfd` configures them; the

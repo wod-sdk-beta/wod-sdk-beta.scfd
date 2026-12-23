@@ -8,11 +8,11 @@ this folder keeps SCFD's part: `PostgresFetchHostRepository` (the durable `IFetc
 
 | Implements (Abstractions) | Implementation |
 |---|---|
-| `Capabilities.Fetching.IFetchClientFactory` | direct clients over core `Http/Safety`; one honest, configurable user agent that names SCFD; a run-scoped anonymous cookie jar |
-| `Capabilities.Fetching.IPageFetcher` | typed page responses with the same direct policy, explicit outcomes and crash-safe conditional replay |
+| `Collection.Fetching.IFetchClientFactory` | direct clients over core `Http/Safety`; one honest, configurable user agent that names SCFD; a run-scoped anonymous cookie jar |
+| `Collection.Fetching.IPageFetcher` | typed page responses with the same direct policy, explicit outcomes and crash-safe conditional replay |
 | `Steps.IStepContext.AcquireRequestAsync` · `Steps.IContentSourceRequestLease` | provider SDK requests reserve the resolved host through the same durable host repository, retaining the SDK's own transport |
-| `Capabilities.Challenges.IChallengeDetector` | the generic detector: challenge, block or rate limit; adapters add their own |
-| `Capabilities.Rendering.IBrowserRenderer` | declared, unbound; a step that needs it reports `capabilityUnavailable` |
+| `Collection.Challenges.IChallengeDetector` | the generic detector: challenge, block or rate limit; adapters add their own |
+| `Collection.Rendering.IBrowserRenderer` | declared, unbound; a step that needs it reports `capabilityUnavailable` |
 
 - Owns: `scfd.host_state` (pacing, `Retry-After`, the robots cache), `scfd.host_lane` (each lane's pause,
   failures, last challenge and concurrency), `scfd.fetch_validators` (bounded public response validators and body).

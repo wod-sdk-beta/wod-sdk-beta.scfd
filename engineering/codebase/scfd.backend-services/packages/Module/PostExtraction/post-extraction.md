@@ -3,7 +3,8 @@
 Layer 2 extraction (wod-ws `ideas/scfd-entity-model.md` build plan step B): a post whose done `post-tags` answer
 matches a wanted (subject type, domain) pair gets its fields parsed into one canonical shape per subject type, with a
 verbatim quote behind every date, price and rental term. The subject layer (step C) reads the stored answers; the post
-takes only an `extract-event` answer's format, as its `formatType`, and an estimated date.
+takes only an `extract-event` answer's format, as its `formatType`, an estimated date and, when its type is unset, the
+type `event`.
 
 | Implements | Over |
 |---|---|
@@ -36,10 +37,11 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
 - Call: use case `extract-event` or `extract-listing`, versioned, `KeepOutputs` true, the code-owned schema
   (`PostExtractionDefinitions`, the listing types in `ListingAnswer.cs`); variables `title`, `text` (cut to
   `MaxTextChars`), `sourceCategory`, `language`, `dates`, `place`, `prices`, `postedAt`, and the tags `subjectType`,
-  `domains`, `about`, `timeframe`, `titleEn`; `extract-listing` adds `attributes`, `section` and `seller`
-  (`PostExtractionContent.VariablesFor`, `PostExtractionDefinitions.VariablesOf`): `attributes` (an OLX or Joymee ad's attribute lines)
-  and `seller` (the site's own account type) come from OLX and Joymee ads only and are empty for any other post, while `section` names the section's catalog
-  key, else the pipeline's name, for any source (`PostSections`). Routes
+  `domains`, `about`, `timeframe`, `titleEn`; `extract-event` adds `eventFormats`, and `extract-listing` adds `attributes`,
+  `section` and `seller` (`PostExtractionContent.VariablesFor`, `PostExtractionDefinitions.VariablesOf`): `attributes` (an
+  ad's attribute lines) comes from OLX, Joymee and Hata ads only and `seller` (the site's own account type) from OLX and
+  Joymee ads only, each empty for any other post, while `section` names the section's catalog key, else the pipeline's
+  name, for any source (`PostSections`). Routes
   come from `Scfd:Processing:Extraction:Models`, default `anthropic/claude-haiku-5-5`; `PromptVersions` pins a
   version per use case. `AddScfdPostExtraction` falls `Models` back to `PostExtractionConstants.DefaultModel`; a host that
   filters routes adds its own post-configuration after it. `PostSections` reads the catalog of the post's source adapter and
@@ -59,7 +61,7 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
   flag. The flags join the answer's `flags` and pass `PostExtractionValidation` like the model's.
   `post-tags` uses the same normalizer (`../Tagging/tagging.md`); `rental-terms@2` keeps its strict read.
 - Evidence: a quote must appear verbatim, on whole tokens, in the title or the part of the text the model read
-  (`RentalTermEvidence.Quoted`); a rental term may also quote an attribute line of an OLX ad (`ExtractionCorpus.TermSource`:
+  (`RentalTermEvidence.Quoted`); a rental term may also quote an ad's attribute line (`ExtractionCorpus.TermSource`:
   the visible title and text, a record separator (`U+001E`) no quote holds, then the attribute lines, so a quote never spans the two); a price's quote must also state its amount. A failing date, price or registration date
   is dropped, and a failing rental term turns `unknown` (`RentalTermEvidence.CheckTerms`, and
   `RentalTermEvidence.CheckListingTerms` for the listing's own types, `commission` included); each gets a flag. The rest
@@ -78,12 +80,12 @@ takes only an `extract-event` answer's format, as its `formatType`, and an estim
   whole value instead.
 - Outcomes: `done` stores the answer and clears the queue row; `failed` (refused, schemaInvalid, provider errors, an
   answer of the wrong shape: a wrong JSON type or a missing field) and `unavailable` (no runner, use case or prompt; a
-  provider without key) store the status, no answer, and retry after `RetryDelay` × attempts, capped at a day. A failure
-  never replaces a done answer. An answer of the wrong shape that the AI runner returns from its log is asked for anew in the same
-  attempt, one paid answer per route and wait. After `MaxInvalidAnswers` (3) invalid, empty or refused answers to one text under one
-  prompt version only the routes with none of them are asked; with none left the row settles and nothing asks again until the text, the price of a listing, the prompt version or
-  the model changes to one that has not had its answers, or an operator re-runs it
-  (`../Tagging/tagging.md`, the cap on invalid answers).
+  provider without key; a spent budget) store the status, no answer, and retry after `RetryDelay` × attempts, capped at a
+  day. A failure never replaces a done answer. An answer of the wrong shape that the AI runner returns from its log is asked
+  for anew in the same attempt, one paid answer per route and wait. After `MaxInvalidAnswers` (3) invalid, empty or refused
+  answers to one text under one prompt version only the routes with none of them are asked; with none left the row settles
+  and nothing asks again until the text, the price of a listing, the prompt version or the model changes to one that has not
+  had its answers, or an operator re-runs it (`../Tagging/tagging.md`, the cap on invalid answers).
 - Listing delivery: a done `extract-listing` answer about the current content also goes to the subscriptions that hold the
   post as `post.extracted` with `extras.listingAi` (`ListingAiExtras`: schema, prompt version, model, cost, revision, answer,
   flags), through the Posts lane's write; a failed or unavailable answer delivers nothing. `model` is `{provider}/{model}`; the event is named `:ai{promptVersion}:{model}`

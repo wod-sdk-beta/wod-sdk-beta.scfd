@@ -56,7 +56,7 @@ lanes' pauses and lifts a host's pause, from the deployed host with no operator 
 ## hosts
 
 - `pipelines hosts` writes nothing; it lists each host lane the work items use, with the lane's pause and its host's pause
-  and Retry-After (read from `host_state` in one read-only query)
+  and Retry-After (read from `host_state` in one read-only snapshot)
 - last line:
   `{"hosts":[{"host","lane","isPaused","pausedUntilUtc","consecutiveFailures","lastChallengeType","hostPausedUntilUtc","retryAfterUntilUtc","pauseReasonType","queued","running"}]}`
 - `isPaused` is true while the lane's pause is in the future, or the host's pause or Retry-After is and the lane holds work of a

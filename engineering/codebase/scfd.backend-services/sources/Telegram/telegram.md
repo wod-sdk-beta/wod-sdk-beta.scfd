@@ -1,8 +1,8 @@
 # ScfdAdapters.Telegram
 
-`TelegramSourceAdapter` declares the `telegram-preview` source and `TelegramPreviewCaptureReader` reads a public
+`TelegramSourceAdapter` is the `telegram-preview` adapter and `TelegramPreviewCaptureReader` reads a public
 channel's web preview, `https://t.me/s/{username}`. The reader fetches nothing and runs no script; the package performs no network requests: register both through
-SCFD's web broker (`AddScfdWebBroker`, in `sources/Module`), which owns robots policy, pacing, transport and
+SCFD's web broker (`AddScfdWebBroker`, in `packages/Module`), which owns robots policy, pacing, transport and
 access-failure reporting. No login, session, bot or proxy is involved.
 
 ## Sources

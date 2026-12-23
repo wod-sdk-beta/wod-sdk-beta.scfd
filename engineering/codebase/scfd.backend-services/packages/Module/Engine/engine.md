@@ -5,7 +5,7 @@ calls the adapter's brokers.
 
 | Implements (Abstractions) | How |
 |---|---|
-| `Steps.IStepContext` | one per claim: the resolved plan, a direct client with the run's cookie jar, the renderer when bound, `Observe` into the host gate |
+| `Steps.IStepContext` | one per claim: the resolved plan, a direct client with no cookie jar, the renderer when bound, `Observe` into the host gate |
 | the caller side of `Steps.ISourceAdapter` · `IStepBroker` | plans from `AdapterDescriptor`, layered adapter → source → pipeline → step, frozen into `runs.frozen` |
 | `Runs.*` vocabulary | statuses, triggers, reasons, item states, priorities |
 
@@ -51,10 +51,11 @@ calls the adapter's brokers.
   a task in its own scope; it claims again when a claim ends or the poll interval passes
 - a run's stage settings are frozen with it: `walkType`, `gapMs` and `parallel` read from `frozen.stage`, and a run that sets a gap
   or parallel fetches freezes `pace` into its work items' plan, which the fetch lane reads (`Capabilities/capabilities.md`)
-- a Post Preview Capture run's walk: `resume` reads from its cursor under the pipeline's page, item and request budgets; `full` and `new`
-  clear the cursor rows, start at the entry page and drop the pipeline's request budget (the byte and time budgets and the
-  engine's own request ceiling still apply), so a `full` run ends `exhausted` at the last page; `new` also stops paging at the
-  first catalog page that saved no new listing (`pending` for the first time, or reset to `pending` by a changed fingerprint)
+- a Post Preview Capture run's walk: `resume` reads from its cursor under the pipeline's request, byte and time budgets, with
+  no page or item budget; `full` and `new` clear the cursor rows, start at the entry page and drop the pipeline's request
+  budget (the byte and time budgets and the engine's own request ceiling still apply), so a `full` run ends `exhausted` at
+  the last page; `new` also stops paging at the first catalog page that saved no new listing (`pending` for the first time,
+  or reset to `pending` by a changed fingerprint)
 - a Post FollowUp Capture run takes at most its `BatchSize` pending listings (1–500); the pipeline's item limit and request budget
   cut none of them, since one listing's page can hold several captures
 - a scheduled Post FollowUp Capture slot with no pending item queues no run and still advances `next_due_at`; a manual Post FollowUp Capture records `no_items`
@@ -98,10 +99,12 @@ calls the adapter's brokers.
   `failed` verdicts of `PipelineAutoOff.Verdict` (`skip` for `completed no_items`, cancelled and still-active runs, and a `partial`
   run with nothing saved and no failed step; `reset` for anything saved, any other `completed` run, and a run with a result as
   `FinishAsync` means it. A follow-up run that a limit ended after it only found ads gone resets too, since no step of it
-  failed; one refused after a gone ad ends `failed` and counts. Catalog pages alone do not reset a preview run a refusal
-  ended: a host that refuses every detail and a reader that reads none both count) among runs queued at or after `failures_since`; completion only reports its run's verdict, and the check runs after its commit (`AfterFailedRunAsync`, under the
-  scheduler lock) or, for a run that failed at queue time, in the scheduler's own transaction; turning a row back on clears the
-  record and sets `failures_since`; a row whose stage is disabled collects nothing, so it stays as it was saved
+  failed; one refused after a gone ad ends `failed` and counts. A preview run that saved listings resets the count, refused
+  or not; catalog pages that saved none do not reset one a refusal ended. A capture run's catalog pages are no result: a
+  host that refuses every detail and a reader that reads none both count) among runs queued at or after `failures_since`;
+  completion only reports its run's verdict, and the check runs after its commit (`AfterFailedRunAsync`, under the scheduler
+  lock) or, for a run that failed at queue time, in the scheduler's own transaction; turning a row back on clears the record
+  and sets `failures_since`; a row whose stage is disabled collects nothing, so it stays as it was saved
 - a page result's follow-up targets are admitted in groups: details with no link yet, listings and other
   targets, known details not read within the run's schedule interval (6 h with none), known details read since; each
   group keeps page order except the stale one, which goes least recently read first -- a page-limited run reaches new
@@ -202,7 +205,8 @@ calls the adapter's brokers.
   text; a failed step or worker tick adds the stack trace and the types inside it (`EngineExceptions.TraceOf`), again without text
 - a loop that fails on each pass (worker ticks, the listener, the broadcaster, the asset worker, source pipelines) writes the
   first failure of a streak, each new failure name and one line a minute (`FailureStreak`), then one recovery line with the count
-- one claim runs inside one log scope holding `RunId` and `WorkItemId`; its events name them too, as the console sink shows no scope
+- one claim runs inside one log scope holding `RunId` and `WorkItemId`; not every event repeats both in its message, and the
+  console sink shows no scope
 - the worker waits `PollInterval` or until a running claim ends, whichever comes first: a run's own completion locks its run row
   and the claim query skips locked rows, so a full wait would leave the slots idle; a finished claim is dropped first so
   `Task.WhenAny` cannot return at once; with no parallel run only the shared slot works; a failed scheduler tick rolls back only
@@ -259,8 +263,9 @@ calls the adapter's brokers.
 
 ## Run feed
 
-- `084-run-change-notify` adds a row trigger on `scfd.runs` (`AFTER INSERT OR UPDATE`) that calls `pg_notify('scfd_run_changed', …)` with
-  `runId`, `pipelineId`, `contentSourceId` and `status`. It changes no data, and Postgres delivers the notification only when the writing
+- `084-run-change-notify` adds a row trigger on `scfd.runs` (`AFTER INSERT OR UPDATE`) whose function, as
+  `090-content-source-rename` defines it, calls `pg_notify('scfd_run_changed', …)` with `runId`, `pipelineId`,
+  `contentSourceId` and `status`. The trigger changes no data, and Postgres delivers the notification only when the writing
   transaction commits, so a rollback sends nothing. Run counters live on the same row, so progress rides on the same channel.
 - `IRunChangeFeed.SubscribeAsync` (Module-public, not in the contract) streams `RunChange` (`RunId`, `PipelineId`, `ContentSourceId`,
   `Status` as `RunStatus`, `IsResync`). It subscribes at the call, not at the first read, into a bounded buffer of

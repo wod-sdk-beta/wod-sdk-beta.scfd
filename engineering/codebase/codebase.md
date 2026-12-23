@@ -15,20 +15,20 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `WoD.Sdk.Beta.Be.Scfd.Collection.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
   2/3), `Hosting` (shared startup and controllers) and `Testing` (fake + conformance suite). `Directory.Build.props`
   makes them packable by path; the core pin in `Directory.Packages.props` is their floor.
-- `Module`: `Persistence/` (the context and the registry rows), `Store/` (the boot self-test), `Registration/` (the
-  broker and its rules), `ApiKeys/` (the key store core's scheme reads), and the lane folders `Capabilities/`,
-  `Engine/`, `Readers/`, `Extraction/`, `Posts/`, `Delivery/`, `Sources/` (the console's read side), `Tagging/` (the
-  Layer 1 `post-tags` pass over the shared AI contract and the IAB 3.1 taxonomy), `PostExtraction/` (Layer 2
-  `extract-event` and `extract-listing`, the demand gate and the evidence check `rental-terms@2` shares), `Subjects/`
-  (the subject layer: events with occurrences, cadence and prediction, listings with offers, relations, unsure flags,
-  merge and split; the reads `ISubjectsBroker` and the subject change feed), `Reprocessing/` (operator re-runs of the AI
-  passes, their status and eval sets from stored posts), `Budget/` (the AI spend guard over the inference log),
-  `Catalog/` (which registered sources the instance turns on), `Search/` (post search and the SCFD reads) and
-  `ApiOperations/` (the mediator handlers behind the HTTP API), each with its lead doc (`Store/` and `ApiKeys/` are
-  named in `Persistence/persistence.md`, which also says a lane's raw-SQL read shapes sit in its `ReadProjections/`
-  folder beside the repository, and that `Subjects/Entities/` holds the subject, occurrence and subject event
-  entities, which EF does not map). `Client/Subjects/`,
-  `Hosting/Subjects/` and `Testing/Subjects/` hold the subject reads' HTTP form, routes, fake and conformance suite.
+- `Module`: `Persistence/` (the context and the registry rows), `Store/` (the boot self-test), `Registration/` (the broker and
+  its rules), `ApiKeys/` (the key store core's scheme reads), and the lane folders `Capabilities/`, `Engine/`, `Readers/`,
+  `Extraction/`, `Posts/`, `Delivery/`, `ContentPackages/`, `ContentPublishers/` and `ContentSourceCategories/` (the startup
+  sync), `Sources/` (source and settings rows, their sync, what a host may run, and the console's read side), `Tagging/` (the
+  Layer 1 `post-tags` pass over the shared AI contract and the IAB 3.1 taxonomy), `PostExtraction/` (Layer 2 `extract-event` and
+  `extract-listing`, the demand gate and the evidence check `rental-terms@2` shares), `Subjects/` (the subject layer: events
+  with occurrences, cadence and prediction, listings with offers, relations, unsure flags, merge and split; the reads
+  `ISubjectsBroker` and the subject change feed), `Reprocessing/` (operator re-runs of the AI passes, their status and eval sets
+  from stored posts), `Budget/` (the AI spend guard over the inference log), `Catalog/` (which registered sources the instance
+  turns on), `Search/` (post search and the SCFD reads) and `ApiOperations/` (the mediator handlers behind the HTTP API), each
+  with its lead doc (`Store/` and `ApiKeys/` are named in `Persistence/persistence.md`, which also says a lane's raw-SQL read
+  shapes sit in its `ReadProjections/` folder beside the repository, and that `Subjects/Entities/` holds the subject, occurrence
+  and subject event entities, which EF does not map). `Client/Subjects/`, `Hosting/Subjects/` and `Testing/Subjects/` hold the
+  subject reads' HTTP form, routes, fake and conformance suite.
 - [ECA](scfd.backend-services/to-extract/eca/eca.md) supplies `Domain`, `Abstractions`, `Testing` and the social media
   contracts. [SourceCollection.Abstractions](scfd.backend-services/packages/SourceCollection.Abstractions/README.md)
   exposes public read models. [SourceCollection.Aggregates](scfd.backend-services/packages/SourceCollection.Aggregates/README.md)
@@ -110,7 +110,7 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
     feed's head up to thirty.
   - Keep `Delivery/PostDeliveryCollection` serialized. A deliberately open transaction affects even separate databases
     on the same server.
-- `tests/Shared/ModuleSourceDeclarer.cs`: `ContentSourceDeclarations.Declarer(registry)` reaches a registry's test seeding
+- `tests/Shared/ContentSourceDeclarations.cs`: `ContentSourceDeclarations.Declarer(registry)` reaches a registry's test seeding
   the way the test kit's suites do.
   - The fake seeds for itself (`IContentSourceDeclarer`); `ModuleSourceDeclarer` writes the module's store through the
     repositories' `UpsertRangeAsync` and the settings repository, and makes the source eligible on its host.

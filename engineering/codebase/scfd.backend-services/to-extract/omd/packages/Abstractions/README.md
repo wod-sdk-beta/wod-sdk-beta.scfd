@@ -1,6 +1,10 @@
 # WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract
 
-The OMD contracts: organizations and the brands they carry. It references `WoD.Sdk.Beta.Be.Abstractions`, `WoD.Sdk.Beta.Be.Files.Abstractions` and `WoD.Sdk.Beta.Be.Countries.Abstractions.ToExtract`, and the project `WoD.Sdk.Beta.Be.Abstractions.ToExtract` (the staged core kernel piece, bound for `WoD.Sdk.Beta.Be.Abstractions`, that holds the typed string key pieces `IStringKey<TSelf>`, `StringKeys.IsValid<TKey>` and `StringKeyJsonConverter<TKey>`; one way, the kernel never references OMD). It is not packed yet: it is a project library, read by SCFD, until it is extracted. Lead doc: [omd.md](../../omd.md).
+The OMD contracts: organizations and the brands they carry. It references `WoD.Sdk.Beta.Be.Abstractions` and
+`WoD.Sdk.Beta.Be.Files.Abstractions`, and the project `WoD.Sdk.Beta.Be.Abstractions.ToExtract` (the staged core kernel piece,
+bound for `WoD.Sdk.Beta.Be.Abstractions`, that holds the typed string key pieces `IStringKey<TSelf>`, `StringKeys.IsValid<TKey>`
+and `StringKeyJsonConverter<TKey>`; one way, the kernel never references OMD). It is not packed yet: it is a project library,
+read by SCFD, until it is extracted. Lead doc: [omd.md](../../omd.md).
 
 | Namespace | Holds |
 |---|---|

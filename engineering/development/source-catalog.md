@@ -1,6 +1,6 @@
 # Source catalog
 
-*Last updated: 2026-12-17*
+*Last updated: 2026-12-24*
 
 Each SCFD instance chooses which registered sources it ever uses. The image ships every registered source (the Ocharo
 registry, the marketplace sites); the instance's own database records which of them are turned on. The console's
@@ -22,22 +22,20 @@ no longer registers it and the catalogs no longer offer it. Nothing is deleted: 
 
 | Catalog | Registered set | Lives in |
 |---|---|---|
-| Ocharo | publisher `afisha`, channel type `Web` | `OcharoRegisteredSources.Current` (`sources/Module/Ocharo/`), read through `OcharoContentSourceRegistry.RegisteredRoutes` |
+| Ocharo | publisher `afisha`, channel type `Other` (websites) | `OcharoRegisteredSources.Current` (`sources/Module/Ocharo/`), read through `OcharoContentSourceRegistry.RegisteredRoutes` |
 | Marketplace | site `olx_uz` | `MarketplaceRegisteredSites.Current` (`sources/Module/Marketplace/`) |
 
 - Each catalog (entries, find, set-up) and each provisioner (setup) reads only its registered set. `OcharoContentSourceRegistry.Routes`
   and `MarketplaceProfiles` keep declaring every route and site, so the registry data checks and the reader, pipeline and
   registry-rule tests still cover them all.
-- Before the v0.4 sync cutover, adding a broker in `AddOcharoEventContentSources` or `AddScfdListingContentSources`
-  and including its publisher and channel type or site key in the registered set brings a reader back.
-- At [cutover](../planning/version-track/v0.4/upsert-range.md#sources-without-a-package), include its registry
-  package in the same change. Verify the stored source key and immutable fields on a database copy first.
-  Only source IDs accepted by the committed sync can run on this host.
+- A reader comes back with its broker in `AddOcharoEventContentSources` or `AddScfdListingContentSources`, its publisher
+  and channel type or site key in the registered set, and its content package. Verify the stored source key and immutable
+  fields on a database copy first. Only source IDs accepted by the committed sync can run on this host.
 - A host that composes another set registers an `OcharoRegisteredSources` or `MarketplaceRegisteredSites` singleton, as the host
   tests do; the deployed host registers none and gets `Current`. The registration extensions perform no I/O.
-- Before cutover, boot can insert an `off` record for a previously stamped key a catalog omits.
-  After cutover, omission only excludes that source from this host's eligible set. Keep its stored rows and
-  shared switch intact. See [registration and counts](../planning/version-track/v0.4/upsert-range.md#registration-and-counts).
+- Boot records `off` for a stamped key with no record that no catalog offers, on a source the sync accepted
+  ([§ Defaults](#defaults)). A source the sync did not accept is outside this host's eligible set; its stored rows and
+  shared switch stay.
 
 ## Entries
 
@@ -50,8 +48,9 @@ Only Afisha (`ocharo.afisha`, its web channels) and OLX (`marketplace.olx_uz`) a
 
 - An entry is the unit the console and the developer name: a publisher (Afisha, ANONS) or a site (OLX, BirBir). Its
   channels or searches turn on and off with it; a channel's own choice stays with its pipeline (sections, pause).
-- A registry wave adds entries by editing the data file; a new entry starts `new` on every instance, so a wave never
-  starts collecting anywhere by itself.
+- A registry wave adds entries by editing the data file and the registered set. A new entry reads `new` until a source of
+  it is stamped: where the entry's tenant exists, boot stamps a source the sync accepted and records the entry `on`. A new
+  source's schedules start off, so a wave never starts collecting anywhere by itself.
 - A publisher with no collectible channel (`planned`, `reference`, `manual`) is no entry, since nothing of it could run; a
   publisher or channel that is not registered is no entry or channel either.
 - An Ocharo entry's sources land in the shared pool, as `ocharo setup` puts them, one per host (an
@@ -144,15 +143,14 @@ may update a source's name and read method. A changed publisher, platform or URL
 [fails the whole sync](../planning/version-track/v0.4/upsert-range.md#one-failure-at-the-sync-boundary) and stops
 startup. A stored row never says whether this host may collect from it: the sources the sync accepted do.
 
-An import-only marketplace site is a `Web` source registered with `Permission.Restricted`. The permission stays as it is
-until the permission pass (developer, 2026-12-09: "we'll get to permissions and we may change them").
+An import-only marketplace site is an `Other` source whose address is `https://{host}/import`.
 
 A page that carries JSON-LD is declared as `ReadMethod.Page`. The generic readers choose by the fetched document and the
 source's read method, and the JSON-LD reader runs before the page reader, so a `Page` source reads JSON-LD when a page
 carries it.
 
-The Marketplace setup looks up each site's web source at `https://{site host}/` with the site's read method (`Api`
-for Joymee and Uybor, `Page` for the others); an import-only site's source is `Permission.Restricted`. The Ocharo
+The Marketplace setup looks up each site's `Other` source at `https://{site host}/` with the site's read method (`Api`
+for Joymee and Uybor, `Page` for the others), an import-only site's at `https://{site host}/import`. The Ocharo
 setup looks up each profile's source: a web source read by `Sitemap` for the `generic-site` profile and by `Page` for a named
 reader, a Telegram source at `https://t.me/{name}` read by `Page` and an Instagram source at
 `https://www.instagram.com/{name}/` read by `Api`. `Render` has no specification because the reader finds a JavaScript-only
@@ -231,18 +229,19 @@ static SVG originals by URL so consumers can display them as images at any size.
 
 | State | Record | Sources page | Available | Runs, captures, AI, delivery |
 |---|---|---|---|---|
-| `new` | none, and no source set up | — | listed | nothing exists to run |
+| `new` | none, and no source set up | — | listed | none; a planned pipeline's schedules are off |
 | `on` | `is_turned_on = true`, or none with a source set up | listed | — | as the source's own settings say |
 | `off` | `is_turned_on = false` | hidden | listed, `Turned off {date}` | none |
 
 ## Record
 
-Migration `019-source-catalog` (expand-only, lock-safe, as the migration lint requires):
+Migration `019-source-catalog` (expand-only, lock-safe, as the migration lint requires) adds the record. Its names in the
+migrated schema:
 
 - `scfd.catalog_sources`: `key text primary key`, `is_turned_on boolean not null`, `updated_at timestamptz not null`,
-  `updated_by text not null` (an Identity subject, `operator-key`, `setup`, `existing` or `unregistered`)
-- `scfd.content_source_settings.catalog_key text null`, indexed
-- the rollback drops both
+  `updated_by text not null` (an Identity subject, `operator-key`, `setup`, `existing`, `unregistered` or `migration 088`)
+- `scfd.content_source_settings.catalog_key varchar(200) null`, indexed
+- 019's rollback drops both
 
 The record belongs to the instance, not to a tenant: Haven's instance and Ocharo's `harvest-dev` each keep
 their own in their own database, and both list every registered entry.
@@ -259,7 +258,7 @@ it, and every gate reads it when it acts, not when the work was queued.
 | Capture | the work claim (`ScfdEngine.ClaimAsync`) | leaves its queued work queued and unclaimed |
 | Capture writes and imports | `ModulePostBroker.SaveCaptureAsync` | refused |
 | AI: tags, extraction, subjects, re-runs, the Post Content Processing stage | the model-processing fragments (`PostgresPostTagsRepository.AutoSql`, `ModeSql`), re-checked at claim | reads as `off`: queues nothing, and drops queued work at claim as mode `off` does; `processing rerun` restores it |
-| Image copies | the source-asset worker (`PostgresContentSourceAssetRepository`) | leaves its queued copies queued and unfetched |
+| Image copies and favicons | the source-asset worker (`PostgresContentSourceAssetRepository`) | gets no favicon queued or claimed; a copy whose post every linking source is off stays queued and unfetched |
 | Delivery | the event writes and the selector scope | writes no event for a post whose every link is an off source |
 | Section staging at boot | `ReconcileScfdContentSourceSectionsAsync` | is skipped |
 
@@ -272,13 +271,13 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 ## Defaults
 
-- Before the v0.4 sync cutover, each catalog stamps `catalog_key` on the sources it set up, matched by key or by type and
-  URL, and writes `on` (`updated_by` `existing`) for each stamped key with no record. An existing
+- At boot, after the sync, each catalog whose tenant exists (`ocharo`, or a marketplace profile's) stamps `catalog_key` on
+  the accepted sources it finds for its entries ([§ Stored source lookup](#stored-source-lookup)).
+- A stamped key of an accepted source that no catalog offers gets an `off` record (`updated_by` `unregistered`) when it has
+  none. Every other stamped key of an accepted source gets `on` (`updated_by` `existing`) when it has no record. An existing
   record never changes, and a rerun changes nothing.
-- Before cutover, a stamped key missing from every catalog gets an `off` record (`updated_by` `unregistered`)
-  when it has none. Existing records stay unchanged.
-- After cutover, limit stamping, switch defaults, section creation and stage seeding to committed source IDs.
-  Skip these steps for an empty set. Never change shared switches because a host omits a package.
+- Stamping, switch defaults, section creation and stage seeding take only the source IDs the sync accepted, and do nothing
+  for an empty set. A host that omits a package changes no shared switch.
 - On `harvest-dev`, Afisha, ANONS, CAEx, Uzexpocentre and Haven's listing sites stayed on until 2026-12-09; since then only
   Afisha and OLX are offered, and the stamped keys of the others read `off`.
 - A fresh instance starts with every entry `new`.
@@ -338,7 +337,6 @@ it, and every gate reads it when it acts, not when the work was queued.
 
 - Two publishers claiming one host would share one source row and the first publisher's key; the registry has none
   (each Instagram account and each Telegram channel is its own source).
-- A source's favicon copy still fetches while it is off: one request per host, outside the posts.
 - The catalog has no `packages/Client` broker: the console reads it over HTTP, and no product embeds it yet.
 
 ## Stored source lookup

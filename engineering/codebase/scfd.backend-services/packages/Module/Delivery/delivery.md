@@ -38,7 +38,7 @@
   `Context`. Null accepts all posts; unknown keys fail subscription validation
 - capture and backfill snapshots apply the filter; absent or throwing filters withhold new snapshots while raw
   posts and captures remain available. Stored filter keys survive restarts. A throwing filter's warning (key and
-  exception) logs at most once per key per minute across every owner, since the owners are scoped
+  exception type) logs at most once per key per minute across every owner, since the owners are scoped
 - known posts retain lifecycle events after a filter stops matching; new post identities always require a match
 - a write that brings a post back (a check or a capture that finds it again, a merge with a live post, an undone merge)
   sends `post.new` to a matching subscription that never saw the post. The post's status before and after the write says
@@ -86,9 +86,10 @@
   of it is not `post.unmatched`), inside its section and passing its filter, and to a selector subscription
   that follows it, with `extras.listingAi` on the delivered post (`contract.md` § Listing delivery). The item id adds
   `:ai{promptVersion}:{model}`, so a replay of the same answer is a no-op and another prompt version or model is its own
-  event; the reason is `ingest`. A subscription that gets a stored post for the first time in a write receives the stored
-  answer about its current title and text after it (`AppendStoredAnswerAsync`). When that answer read an earlier revision its
-  item id also adds `:r{revision}`, so the next answer about the present one is not taken for a repeat. The stored post never holds the extras, and no revision is raised. An absent, throwing or failing
+  event; the reason is `ingest`. A channel subscription that a live write gives a stored post for the first time receives
+  the stored answer about its current title and text after it (`AppendStoredAnswerAsync`). When that answer read an
+  earlier revision its item id also adds `:r{revision}`, so the next answer about the present one is not taken for a
+  repeat. The stored post never holds the extras, and no revision is raised. An absent, throwing or failing
   filter sends nothing, so an answer never raises `post.unmatched` on a channel. A selector judges the post without the
   answer. When its log lacks the post as it is (never seen, unmatched but matching now, or held and refused now), that
   event goes first and plain, and `post.extracted` follows unless the post is unmatched: no other event holds an answer
@@ -101,8 +102,8 @@
 
 Several pipelines may read one source (Haven's three OLX searches, Afisha's two channels), so a link's source does not say
 whose post it is. `scfd.post_link_pipelines` holds one row per link and pipeline that found it; `PostgresLinkPipelineRepository`
-is its only SQL, and every write holds the posts lock. A row locks its pipeline's row, so a write to several pipelines
-goes in the order of their ids.
+is its only writer, and delivery, backfill and overview reads join it directly. Every write holds the posts lock. A row
+locks its pipeline's row, so a write to several pipelines goes in the order of their ids.
 
 | Writer | Records |
 |---|---|
@@ -124,14 +125,17 @@ goes in the order of their ids.
   `ingest`, for a live or suspect post their subscriptions never saw, then the post's stored listing answer. A capture that also changes the post does the same
   through `AppendAsync`, so each subscription gets one event of the write. It also judges the post again for the selectors
   that name one of those pipelines: a verdict that turned goes out at the unchanged revision, an equal one writes nothing.
-- For a channel the section still decides after the membership: `HasUrl` of the pipeline's scope holds for at least one live
-  link of the post, whoever found that link (`DeliveryEventWriter.IsWithinSection`, for a live write and a backfill alike).
+- For a channel the section still decides after the membership: a scope restricted to a path holds when `HasUrl` accepts
+  at least one link of the pipeline's source that is not retired, whoever found that link
+  (`DeliveryEventWriter.IsWithinSection`, for a live write and a backfill alike).
 - A selector's pipeline ref reads the rows alone, per link and without the section
   (`PostgresSelectorRepository.ReadSectionsAsync`): one query for all selectors of a write, none when no selector names a
   pipeline. Preview, diff, explain, adopt and a selector change read them the same way.
-- Migration 093 filled the stored links from captures, discoveries and checks. A pipeline that found a link and left none of
-  these has no row until its next run finds the link; its subscribers keep every post they hold, and a new subscriber
-  gets the post then.
+- Migration 093 filled the stored links from captures, discoveries and checks, gave every link of a single-pipeline
+  source to that pipeline, and gave a link that had no row and no capture naming a run to every pipeline of its source.
+  On a source with several pipelines, a pipeline that found a link and left no capture, discovery or check of it has no
+  row, when another pipeline is recorded for the link or a capture of it names a run, until its next run finds the link;
+  its subscribers keep every post they hold, and a new subscriber gets the post then.
 
 ### Selector subscriptions
 
@@ -147,7 +151,7 @@ selectors.
 - Subscribe: a declaration with `selector` needs a free `name` (unique per tenant among non-archived subscriptions) and
   refuses `pipelineId` and `filterKey`; the selector is normalized, then validated by `PostgresSelectorRepository.ValidateAsync`
   (`SelectorRules.Validate`, then every domain, `except` and `excludeDomains` key an active taxonomy node, and every ref
-  a stored group, source or pipeline). Backfill `Live` or `Since` appends `post.new` (`backfill`) for each live or
+  a stored publisher, source or pipeline). Backfill `Live` or `Since` appends `post.new` (`backfill`) for each live or
   suspect match, judged before the posts lock, and version 1 enters `scfd.subscription_selectors`.
 - Change: `SetSelectorAsync` writes nothing for an equal selector, and otherwise raises the version and re-judges one
   window on the same cursor: every post the log has an event of, plus live and suspect posts it has none of, changed since

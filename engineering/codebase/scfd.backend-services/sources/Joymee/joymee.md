@@ -33,7 +33,9 @@ envelope for listing work.
 - `tests/ScfdAdapters.Tests.Unit` covers the reader against fixtures (`Sources/Joymee`); they do not show that live
   collection works.
 
-Marketplace profiles `joymee-apartments-rent` (Haven and Listings) use it (`sources/Module/Marketplace/MarketplaceProfiles.cs`).
+The `joymee-apartments-rent` search of the Haven and Listings profiles names it
+(`sources/Module/Marketplace/MarketplaceProfiles.cs`); setup skips it while Joymee is not a registered site
+(`MarketplaceRegisteredSites`).
 
 ## Reader notes
 

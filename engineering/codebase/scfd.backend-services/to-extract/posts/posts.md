@@ -10,7 +10,7 @@
 |---|---|---|---|
 | `IPost` | anything published publicly | the post | none yet |
 
-- references Parties and Platforms
+- references OMD and Platforms
 - not packed: it ships as a package once its contracts settle
 - the model behind it: [real-world model](../../../../architecture/real-world-model/real-world-model.md)
 

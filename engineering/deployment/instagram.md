@@ -1,5 +1,10 @@
 # Instagram test integration
 
+The shipped host does not run this collector. `Scfd.Api` never calls `AddScfdInstagram()` and registers no Instagram source,
+so it reads no `Scfd:Instagram` setting and `ocharo setup` adds no Instagram route
+([Ocharo provisioning](deployment.md#provisioning-ocharo-on-a-target)). This page describes a host that composes the collector
+and registers its accounts.
+
 Use only the test Meta account in local experiments or Wheelhouse target `harvest-dev`. Production needs a separate
 account and token. Do not place tokens in source control, frontend bundles, URLs or logs.
 
@@ -24,18 +29,16 @@ this SCFD database. Business Discovery's provider limit also depends on app usag
 Separate deployments that use the same Meta app need a divided budget or a shared collection worker because their
 databases hold separate request gates. [Meta Graph API rate limits](https://developers.facebook.com/docs/graph-api/overview/rate-limiting/)
 
-The previous `Enabled`, `AllowedUsernames`, `PageSize`, `MaximumPages`, `MaximumResponseBytes` and `Timeout` host
-settings no longer control collection. Remove them from old target/local settings. Collection policy is persisted
-through the normal SCFD registry; fixed provider transport safety bounds are code defaults.
+Collection policy is persisted through the normal SCFD registry; fixed provider transport safety bounds are code defaults.
 
 ## Profiles and limits in tables
 
-The host's startup sync stores one source per Instagram account from its content packages (`ocharo setup`, below, looks it up; no API call creates a source)
-with `type=instagram`, `url=https://www.instagram.com/teplofest/`, `readMethod=api` and `modelProcessing=off`, and no check schedule. Each source
-names its code-declared publisher; the registry declares the publisher name and account URL. Teplo Fest (`teplofest`)
-and Teplo Store (`teplostore_2022`) are distinct sources under the Teplo Store publisher, using the same Instagram adapter
-and Meta connection. A source's Pipelines view manages only its declared publisher profile. Its ordinary pipeline
-row uses `POST /api/pipelines`, for example (replace the identifiers):
+Such a host's startup sync stores one source per Instagram account from its content packages (`ocharo setup`, below, looks it
+up; no API call creates a source) with `type=instagram`, `url=https://www.instagram.com/teplofest/`, `readMethod=api` and
+`modelProcessing=off`, and no check schedule. Each source names its code-declared publisher; the registry declares the publisher
+name and account URL. Teplo Fest (`teplofest`) and Teplo Store (`teplostore_2022`) are distinct sources under the Teplo Store
+publisher, using the same Instagram adapter and Meta connection. A source's Pipelines view manages only its declared publisher
+profile. Its ordinary pipeline row uses `POST /api/pipelines`, for example (replace the identifiers):
 
 ```json
 {
@@ -45,7 +48,7 @@ row uses `POST /api/pipelines`, for example (replace the identifiers):
   "limits": { "maxItems": 1 },
   "schedules": [],
   "isPinned": true,
-  "ai": "off"
+  "aiModeType": "off"
 }
 ```
 
@@ -58,12 +61,10 @@ counts recent provider records examined, including unchanged or malformed record
 new posts. API pagination is internal: requests shrink to the remaining budget and stop without an extra request.
 Existing page-based settings retain their effective post budget until explicitly saved as `maxItems`.
 
-A source exists only when code declares it with its publisher, through `ocharo setup` (see Hourly Ocharo collection
-below); the API cannot create one. The console then manages that account's pipeline. The source-level
-grant lets authorized tenant managers save the matching publisher pipeline and run it with the configured
-Meta connection. The stored tenant field `IsPlatformCredentialsAllowed` is not currently enforced by the provider
-runtime and does not restrict this grant. Follow-up: define and enforce a common provider-credential policy before
-using that field as a tenant access boundary.
+A source exists only when a content package declares it with its publisher; the API cannot create one. `ocharo setup` (see
+Hourly Ocharo collection below) then adds its pipeline, and the console manages it. Saving a pipeline and queueing its run
+are operator-only. No runtime check reads the stored tenant field `IsPlatformCredentialsAllowed`. Follow-up: define and
+enforce a common provider-credential policy before using that field as a tenant access boundary.
 
 ## Bounded acceptance
 
@@ -119,7 +120,7 @@ does not claim the older feed was exhausted. Schedules remained disabled.
 
 ## Local console
 
-The deployed image currently serves the API. Run the existing console in real HTTP mode against the chosen local
+The image serves the console on the API's origin. For console work, run it in real HTTP mode against the chosen local
 API, with a separate database/ports for experiments. Use its normal API-key connection or Identity sign-in. Never
 put the Meta token into the browser console connection; that token belongs only to the server's provider client.
 
@@ -139,28 +140,26 @@ Current ownership and remaining acceptance (2026-11-18):
 The collector's supported scope is professional publishers through Business Discovery. Private/personal accounts,
 stories, hashtags, video-file archiving and automated Meta account/token onboarding are not part of this slice.
 
-The Instagram collector ships in `v0.2.12`: provider client, SCFD broker/registry, saved profile controls, bounded
+The Instagram collector has a provider client, SCFD broker/registry, saved profile controls, bounded
 cursor paging, post/media metadata storage and deduplication. Local acceptance captured a real professional publisher's
-post and repeated the capture without creating a duplicate. DevQA runs the released collector; that deployment
-does not itself prove a configured Meta connection or a scheduled Instagram run.
+post and repeated the capture without creating a duplicate.
 
 Each Instagram account has its own declared source and collection pipeline. Provider transport, credentials and
 host pacing are shared. Collection identity and subscriber interests are independent: a consumer may request one
 Instagram-wide feed across publisher sources, then receive only events matching its interests after AI analysis.
-Separate subscriptions per publisher are not a product requirement. The current pull contract still follows one pipeline;
-initial source-wide replay does not make it follow future captures from other pipelines. Shared delivery must
-apply the subscription's declared scope consistently to both paths.
+Separate subscriptions per publisher are not a product requirement. A channel subscription follows one pipeline; a selector
+subscription reads the whole pool, across pipelines.
 
-An Instagram source's Pipelines tab shows **Capture** and **Process**. Capture pages through the publisher's posts and
-saves the details returned with each page. Use **Capture now** to collect within the saved post limit. Process shows the
-source's model-processing mode and links to posts with completed tags. The engine supports `kind=capture` schedules
-through ordinary pipeline updates.
+An Instagram source's Pipelines tab shows **Capture** and **Post Content Processing**. Capture pages through the publisher's
+posts and saves the details returned with each page. Use **Capture now** to collect within the saved post limit. The
+processing card shows the source's model-processing mode and links to its processed posts. The engine supports `capture`
+schedules through ordinary pipeline updates.
 
 The shared Ocharo work precedes further Instagram acceptance:
 
 1. Finish the subscription scope spanning pipelines (`S09` in the [backlog](../planning/backlog.md)).
-2. Connect AI tags and extraction results to filtered consumer delivery (`S14`–`S17`). Capture currently emits
-   delivery before AI, while processing results remain separate; stored results alone do not complete this flow.
+2. Connect AI tags and extraction results to filtered consumer delivery (`S14`–`S17`). Capture emits delivery
+   before AI, and a later tagging or extraction result emits its own delivery event.
 3. Verify accepted, rejected and unresolved cases through Events/Desk, including repeat delivery and restart.
 
 After that lane closes, configure the approved test connection privately on `harvest-dev`, register the chosen
@@ -179,5 +178,5 @@ cross-feed prioritization and small background batches. Event-date extraction an
 Instagram channels, assigns each an hourly capture in Asia/Tashkent, and adds the publishers to Ocharo's current
 selector. Each capture checks up to 50 recent posts. Existing lower post limits and selector filters still apply.
 
-On DevQA use `--instagram-manual` for the same publishers. The pipelines support named
-capture and processing runs with their schedules off. Local captures and prompt evaluations use the test Meta connection.
+`--instagram-manual` provisions the same publishers with their schedules off; the pipelines still take named capture and
+processing runs. Local captures and prompt evaluations use the test Meta connection.

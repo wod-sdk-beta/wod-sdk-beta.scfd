@@ -21,7 +21,7 @@ public interface IStepContext
     /// <summary>Gets the pipeline's run limits, frozen when the run was queued.</summary>
     PipelineLimits Limits => new();
 
-    /// <summary>Gets a direct client with the run's anonymous cookie jar; the caller does not dispose it.</summary>
+    /// <summary>Gets a direct client that keeps no cookies; the caller does not dispose it.</summary>
     HttpClient Http { get; }
 
     /// <summary>Gets the renderer, when the step needs one and a renderer is bound.</summary>

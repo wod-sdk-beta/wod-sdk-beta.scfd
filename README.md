@@ -19,7 +19,8 @@ See [Source inventory](engineering/sources.md) for named website readers, publis
 
 ## Artifacts
 
-Package publishing is paused (developer, 2026-12-11): the publish workflow runs only by hand, so no push or tag publishes these.
+Package publishing is paused (developer, 2026-12-11): the publish workflow runs only by hand, so no push or tag publishes a
+package.
 
 | Artifact | Registry | Line · tag | Install |
 |---|---|---|---|
@@ -29,13 +30,13 @@ Package publishing is paused (developer, 2026-12-11): the publish workflow runs 
 | `WoD.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over HTTP | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Client --prerelease` |
 | `WoD.Sdk.Beta.Be.Scfd.Testing` — fake and conformance suite | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Testing --prerelease` |
 | `WoD.Sdk.Beta.Be.Scfd.Hosting` — shared HTTP hosting, machine access and database startup | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Hosting --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Sources.Abstractions` — the Sources contract (publishers, sources, categories), free of any registry | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Sources.Abstractions --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Sources.Aggregates` — the Sources entities, over the Sources contract | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Sources.Aggregates --prerelease` |
+| `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions` — publisher and source models, source status and collection policies | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions --prerelease` |
+| `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates` — entities, repository contracts and validators for publishers, sources, settings and categories | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates --prerelease` |
+| `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` — OLX Uzbekistan: collection broker, capture reader, URL rules and category tree | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Sources.Olx --prerelease` |
 | `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` — the Collection contract: broker, reader, fetch, challenge and render seams | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions --prerelease` |
 | `WoD.Sdk.Beta.Be.Scfd.Collection` — paced, robots-aware fetching | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Collection --prerelease` |
 | `WoD.Sdk.Beta.Be.Scfd.Collection.Testing` — Collection fakes and conformance suite | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Collection.Testing --prerelease` |
 | `WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions` — post query constants: the page limits and the overview window | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions --prerelease` |
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract` — content source types and read methods, and each platform's host, address shape and handle pattern, bound for the social media repo | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract --prerelease` |
 | `@wod-sdk-beta/fe-scfd` — contract mirror, registry client, admin panels | npm | `0.0.z` · `fe-v*` | `pnpm add @wod-sdk-beta/fe-scfd` |
 | `harvest` service image — engine, API and source readers | GHCR | `X.Y.Z` · `v*` | `ghcr.io/wod-sdk-beta/wod-sdk-beta.scfd/harvest`, deployed by Wheelhouse |
 
@@ -47,6 +48,7 @@ Package publishing is paused (developer, 2026-12-11): the publish workflow runs 
 ```csharp
 // Form 1 — in process, over the product's own PostgreSQL (UTF-8, pg_trgm); boot creates, checks and migrates it
 services.AddScfd().Configure(options => options.ConnectionString = "...");
+services.AddFilesClient(options => { /* BaseAddress, and ApiKey or Identity */ }); // publisher logos; boot requires it
 services.AddScfdFetching();
 services.AddScfdReaders();
 services.AddScfdExtraction();
@@ -92,7 +94,8 @@ saved scope schema under the source's tenant visibility rules; only display-safe
 Pipelines store a starting URL with search filters, query overrides and per-kind cadence. Interval, cron, adaptive
 and manual modes support IANA timezones and optional active-hour windows. Disabled schedules stay manual-only.
 `PUT api/pipelines/{id}` replaces the name, complete scope and schedule list and keeps the pipeline's identity,
-lifecycle, limits, step overrides, schedule IDs and run history; queued runs keep their frozen scope.
+lifecycle, step overrides, schedule IDs and run history, and its limits unless the body sends new ones; queued runs
+keep their frozen scope.
 
 Ocharo's sources are provisioned explicitly: `POST /api/ocharo/content-sources/setup` or the host verb
 `ocharo setup --publisher <id>` creates or reuses the tenant, pipelines and filtered `wod.event.v1`
@@ -104,7 +107,8 @@ subscriptions over the sources the host's startup sync stored, schedules off unl
 product/                 ← the capability: spec, state, features, flows, brand (no code)
 engineering/             ← the how: architecture (contract, package registry), planning, deployment, research, scripts
 └── codebase/
-    ├── scfd.backend-services/       ← packages/ (NuGet) · sources/ (Sources family NuGet; readers, image only) · service/ · tests/ · tools/
+    ├── scfd.backend-services/       ← packages/ · delivery/ (NuGet) · sources/ (Sources, Collection NuGet; readers, image only)
+    │                                  to-extract/ (packages bound for other repos) · service/ · tests/ · tools/
     └── scfd.frontend-services/      ← packages/fe-scfd (npm) · standalone demo
 ```
 
@@ -112,11 +116,12 @@ engineering/             ← the how: architecture (contract, package registry),
 
 ```bash
 # Detached local stack: PostgreSQL and Scfd.Api on http://127.0.0.1:8397. First copy .env.example to .env
-# beside it and fill the database password and an operator key (hv_ + 32 letters and digits).
+# beside it and fill the database password, an operator key (hv_ + 32 letters and digits) and SCFD_FILES_URL, the
+# Files service compose does not start without.
 cd engineering/deployment && docker compose up -d --build --wait
 
 # Source host from an IDE shell (the https launch profile sets LOCAL_SETTINGS=true, so appsettings.Local.json applies:
-# DatabaseSettings:ConnectionString and Scfd:Operator:ApiKey); https://localhost:8400
+# DatabaseSettings:ConnectionString, Scfd:Operator:ApiKey and Scfd:Assets:Files:BaseAddress); https://localhost:8400
 cd engineering/codebase/scfd.backend-services && dotnet run --project service/Scfd.Api --launch-profile https
 ```
 
@@ -130,7 +135,7 @@ cd engineering/codebase/scfd.backend-services && dotnet run --project service/Sc
 # integration, ScfdSources E2E); the database tiers run postgres:19-alpine in Testcontainers (Docker).
 cd engineering/codebase/scfd.backend-services && dotnet test Scfd.BackendServices.slnx
 
-# OLX live-check tool: offline tests
+# Tool scripts (the OLX live check and the backend test runner): offline tests
 cd engineering/codebase/scfd.backend-services && python3 -m unittest discover -s tools/tests
 
 # Frontend: lint, tests (builds fe-scfd first), production build, packed-consumer check

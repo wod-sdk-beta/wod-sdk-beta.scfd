@@ -32,8 +32,8 @@ API results sit under hashed keys, so the reader finds each one by its shape, ne
 - **Publication time.** The site states none; it shows only a relative "updated" label (`вчера`). `PublishedAtUtc` is
   null, and every capture carries the warning `publication_time_unresolved`.
 
-Register `immo.uz` as a site source with its group first, the same way as Realt24. `MarketplaceSite.Immo` (key
-`immo_uz`, no check schedule) is ready for a profile search, but no profile uses it yet.
+`MarketplaceSite.Immo` (key `immo_uz`, no check schedule) names the site, and the Listings profile searches its apartment
+and complex catalogs; setup skips those searches while Immo is not a registered site (`MarketplaceRegisteredSites`).
 
 ## Envelope `immo.ad.v1` (parser `immo-nuxt@1`)
 

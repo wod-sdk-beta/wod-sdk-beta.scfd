@@ -22,7 +22,7 @@ source discovery and full post reads.
 - Each hit carries its rank and closeness on a 0–1 scale. Closeness is comparable within a mode and query.
   `method` records the ranking algorithm, retrieval modes, models used, AI batch count and `sortType`.
 - Each duplicate group contributes one result: a browse keeps whichever duplicate it matches, the newer one when both
-  match, and a duplicate shares the rental's publisher. Source filters apply to citation links and field provenance.
+  match. Source filters apply to citation links and field provenance.
   Removed posts and unavailable evidence are excluded.
 
 ## Query shape
@@ -48,7 +48,7 @@ source discovery and full post reads.
 
 | Operation | Request | Access and purpose |
 | --- | --- | --- |
-| `GetAllContentSources` | `GET /api/content-sources/available` on SCFD | `posts:read`. Returns the filter IDs in `data.sources` and `data.groups`. |
+| `GetAllContentSources` | `GET /api/content-sources/available` on SCFD | `posts:read`. Returns the filter IDs in `data.contentSources` and `data.contentPublishers`. |
 | `GetPostById` | `GET /api/posts/<postId>` | `posts:read`. Returns the canonical post and its links. |
 | Category search | `GET /api/apartments/search`, `GET /api/houses/search`, and the other routes below | `posts:read`. Starts a listing search or reads a numbered page. |
 
@@ -63,10 +63,10 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
   corresponding use when the ad has no explicit use. An extraction marking an ad invalid excludes it. Listings
   with no evidenced type stay out of category search.
 
-- Source discovery includes eligible registered sources with no posts and only groups represented by those
-  sources. Catalog-off, retired and denied sources are omitted. Each source also reports its availability and model processing setting.
+- Source discovery includes eligible registered sources with no posts and only publishers represented by those
+  sources. Catalog-off and retired sources are omitted. Each source also reports its availability and model processing setting.
 - `includeContentSourceIds` and `includeContentPublisherIds` intersect when both are supplied. For example,
-  include the Afisha group and the Afisha Instagram source to search that channel alone.
+  include the Afisha publisher and the Afisha Instagram source to search that channel alone.
   Repeat the query parameter to send more than one ID. `excludeContentSourceIds` and `excludeContentPublisherIds` remove matching sources.
   An ID in both include and exclude lists for its dimension is a validation error.
 - A new search can use `tag` and one `dateFilter`. Send `dateFilter.type`, `dateFilter.start` and `dateFilter.end` in
@@ -109,7 +109,8 @@ The two registrations accept independent URLs and credentials in the same applic
 
 ## Local configuration
 
-Start the project from the backend solution with the existing SCFD connection and access settings. For example:
+Start the project from the backend solution with the existing SCFD connection, access and Files (`Scfd:Assets:Files`)
+settings. For example:
 
 ```sh
 ASPNETCORE_ENVIRONMENT=Development dotnet run --project service/Scfd.RealEstate.Api --no-launch-profile -- --urls http://127.0.0.1:18453

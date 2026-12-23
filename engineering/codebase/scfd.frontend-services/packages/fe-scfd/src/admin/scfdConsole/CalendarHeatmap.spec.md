@@ -5,7 +5,7 @@ developer approves how it looks (`wod-ws/conventions/development/dev-cycle.md` Â
 component go, and the console imports the SDK grid again.
 
 Source: [CalendarHeatmap.vue](CalendarHeatmap.vue). Copied from `HeatmapCalendarGrid` at `fe-v0.0.77`
-(`src/presentation/display/heatmapCalendarGrid/`), the version `fe-scfd` pins. Everything that spec states holds
+(`src/presentation/display/heatmapCalendarGrid/`). Everything that spec states holds
 here unless a section below changes it: the layout, the cells and fills, today and the chosen ring, the roving tab
 stop, the keys, the tooltip's placement and flipping, touch hit areas and accessibility.
 

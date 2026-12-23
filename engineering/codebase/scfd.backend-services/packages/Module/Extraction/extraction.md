@@ -6,7 +6,8 @@ Deterministic and rule tiers implement `IPostExtractor` without model or provide
 |---|---|
 | `Extraction.IPostExtractor` | `Extraction.PostEnvelope` (`wod.post.v1`) for every capture, plus the `wod.event.v1` mapping from `extras.schemaOrg` |
 
-- Tiers run D → R → E → S → L; E, S and L stay off in v0.1 (`ExtractionRequest.Ai`, `IsAiAllowed`, budget).
+- Tiers run D → R → E → S → L; `RulesPostExtractor` runs D and R alone, whatever the request says about a model
+  (`ExtractionRequest.AiModeType`, `IsAiAllowed`, `IsAiWithinBudget`).
 - Normalization `norm@1`; dates keep their precision; prices as published, never zero for unknown.
 - Contact numbers are stored as plain text, normalized (phone to E.164), and matched directly for dedup.
 - Writes: `scfd.link_readings.fields` and `tier_map` for the Posts lane to resolve.
@@ -37,14 +38,15 @@ prices and contacts. Every filled field records its parser or rule in `FieldSour
 - local Uzbek numbers gain `+998` only for an Uzbek source and a recognized local prefix; international numbers
   require a country code. Contacts remain normalized plain text
 - the contact rule (`e164-and-email@3`; `rules@5` is unchanged, the golden pages carry it) reads the title, the text, the
-  reader's `contacts` metadata (`tel:` and `mailto:` links), the resolved author name (schema.org seller, metadata
-  `author` or publisher) and every string value of the reader's listing attributes (`sourceFields.fields.attributes`;
+  reader's `contacts` metadata (`tel:` and `mailto:` links), the resolved author name (schema.org organizer or seller,
+  metadata `author` or publisher) and every string value of the reader's listing attributes (`sourceFields.fields.attributes`;
   objects and arrays are walked, other values ignored); the author name and each attribute value go in on their own
   line, so two of them never join into one number. `Author`, `Title` and `Text` keep what they hold. The listing prompt never renders the author name or the
   contacts, and `PhoneScrub` still scrubs the title and text it renders
-- `EventSchemaMapper.Map` returns null for a post that is not an event; the payload keeps nulls, so an absent value reads as an explicit
-  null, and lists the schema, `title`, `titles`, description, dates with certainty, `deadlines`, organizer, place, offers, source
-  structure, `kind` and the `mapping` stamp that names the versions which produced it
+- `EventSchemaMapper.Map` returns null for a post that is not an event; the payload keeps nulls, so an absent value reads
+  as an explicit null, and lists the schema, `title`, `titles`, description, dates with certainty, `deadlines`, `postedAt`,
+  organizer, place, offers, contacts, source tags, links, media, language, source structure, `kind` and the `mapping` stamp
+  that names the versions which produced it
 - `ListingFieldMaps` holds the host's `IListingFieldMap` maps keyed by source-fields schema: a host collects every source adapter that
   implements it and every map registered on its own, a later map for the same schema wins, and a post whose schema no map names has
   no listing facts, attribute lines or seller; a post's map is the one its `source` extra's string `schema` names, provided its
@@ -107,8 +109,9 @@ about the site around an ad, so it decides only when the words do not.
   known only by the `o'` or `g'` it opens with is Uzbek beside another Uzbek word: `o'clock` and `O'Reilly` open so too.
 - Result: the most words; a tie goes to the page's locale. `isMixed`: two languages with 3 known words each. `script` is
   that of the language's words; without words, the one most letters are in.
-- `confidence`: 1 when the page agrees, 0.8 without it, 0.5 for a tie, 0.4 without words: the page's locale, else `ru`
-  for a mostly Cyrillic text, else `und`. An English page claims nothing about a mostly Cyrillic text.
+- `confidence`: 1 when the page agrees, 0.8 without it, 0.5 for a tie, 0.4 without words, which takes the page's locale,
+  else `ru` for a mostly Cyrillic text; else the code is `und`, with no confidence. An English page claims nothing about a
+  mostly Cyrillic text.
 - `fieldSources.language` is deterministic only when the page's locale gave the code, else the rules'.
 - Stored posts are not re-read: an unchanged capture writes no reading, so a post keeps its language until its content
   changes or another capture joins it. Tags and extractions hash the title and text only: a new language queues neither.
@@ -116,6 +119,6 @@ about the site around an ad, so it decides only when the words do not.
 ## Boundaries
 
 Text-date rules cover ISO dates and `DD.MM.YYYY`, without inventing a year. Relative dates, natural-language month
-phrases, ambiguous local phone numbers, subject resolution and broader language classification remain consumer or
-future extraction work. The event mapper preserves missing fields; it does not imply validation against a
-consumer-provided JSON Schema, whose registration is beyond this slice.
+phrases, ambiguous local phone numbers and broader language classification remain consumer or future extraction work.
+The event mapper preserves missing fields; it does not imply validation against a consumer-provided JSON Schema, whose
+registration is beyond this slice.

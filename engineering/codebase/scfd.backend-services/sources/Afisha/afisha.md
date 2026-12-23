@@ -23,7 +23,10 @@ It references SCFD's contract project in this repository and ships inside the se
 
 ## Declaration
 
-`AfishaContentPackage.Declaration` declares Afisha as data: the organization, brand and publisher `afisha` ("Afisha Uzbekistan") and one source `afisha_website` (name `Afisha`, `https://www.afisha.uz/`, platform `Other`, read method `Page`) that both of Afisha's channels use, with the logo embedded (`Declarations/afisha.svg`). `AddAfishaContentPackage` registers it as one `ContentPackageDeclaration` of the set a consumer resolves; a second call adds nothing.
+`AfishaContentPackage.Declaration` declares Afisha as data: the organization, brand and publisher `afisha` ("Afisha Uzbekistan")
+and one source `afisha_website` (name `Afisha`, `https://www.afisha.uz/`, platform `Other`, read method `Page`) that both of
+Afisha's reader channels use, with the logo embedded (`Declarations/afisha.svg`). `AddAfishaContentPackage` registers it as one
+`ContentPackageDeclaration` of the set a consumer resolves; a second call adds nothing.
 
 ## Pipeline plan
 

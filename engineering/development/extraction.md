@@ -1,10 +1,11 @@
 # Extraction (Layer 2)
 
 Layer 2 extraction parses a tagged post's fields into one canonical shape per subject type: `extract-event` for events,
-`extract-listing` for listings. It runs only for the (subject type, domain) pairs a subscriber wants, keeps a verbatim
-quote behind every date, price and rental term, and stores each answer beside the post. The post takes two things from
-an `extract-event` answer: its format as the post's `formatType` (`wod.event.v1`'s top-level `kind`), and an estimated
-date when the post states none.
+`extract-listing` for listings. On its own it runs only for the (subject type, domain) pairs a subscriber wants, keeps a
+verbatim quote behind every date, price and rental term, and stores each answer beside the post. The post takes three
+things from an `extract-event` answer: its format as the post's `formatType` (`wod.event.v1`'s top-level `kind`), an
+estimated date when the post states none, and the `event` post type when it has none and the answer announces, updates
+or reports a named, dated event.
 The subject layer (build plan step C) turns the answers into event and listing subjects.
 Design: wod-ws `ideas/scfd-entity-model.md` #3.1, #4, #9 and build plan step B; tags: `post-tags.md`.
 Code: `packages/Module/PostExtraction/` (lead doc `post-extraction.md`).
@@ -37,23 +38,22 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
 
 - After tagging: a done `post-tags` answer about the post's current title and text queues the use case of its subject
   type, in the same transaction, when a wanted pair matches and that content has no done answer.
-- Section-implied (the listing route): when every source supplying the post's title and text comes from a section that
-  declares implied tags (`ContentSourceSectionDefinition.ImpliedTags`: OLX apartments, houses and daily rent declare `listing`
-  with `real-estate/apartments`, `real-estate/houses` and `real-estate/real-estate-renting-and-leasing`, and the Joymee and
-  BirBir apartment rentals declare `listing` with `real-estate/apartments`), the post write
-  stores those tags itself (tier `Rules`, version `Rule`, classifier `rule:section-implied@1`, no `titleEn`) and queues
-  no `post-tags` call (`post-tags.md` § Which posts skip it). It then queues the use case of the subject type, in the same
-  transaction, when a wanted pair matches (`Wanted:1` is Haven's `listing` + `real-estate`) and the source mode allows it:
-  `auto` queues on write, `manual` only a named re-run or `run --post`, `off` nothing. The tags land in the write that
-  stores the post, so there is no extra revision. A stored tag naming a taxonomy node that is missing or inactive is
-  never written; the post then takes the model path. Posts of any other section keep the rule above, untouched.
+- Section-implied (the listing route): when every source supplying the post's title and text comes from a section that declares
+  implied tags (`ContentSourceSectionDefinition.ImpliedTags`; `post-tags.md` § Which posts skip it lists them), the post write
+  stores those tags itself (tier `Rules`, version `section-implied@1`, row `prompt_hash` `rule:section-implied@1`, no `titleEn`)
+  and queues no `post-tags` call. It then queues the use case of the subject type, in the same transaction, when a wanted pair
+  matches (`Wanted:1` is Haven's `listing` + `real-estate`) and the source mode allows it: `auto` queues on write, `manual` only
+  a named re-run or `run --post`, `off` nothing. The tags land in the write that stores the post, so there is no extra revision.
+  A stored tag naming a taxonomy node that is missing or inactive is never written; the post then takes the model path. Posts of
+  any other section keep the rule above, untouched.
 - On a content change: a new title or text queues tagging first; once its tags are done, extraction queues for the new
   content. The tag-only revision keeps its content hash and queues nothing.
 - On a new wanted pair: `extract backfill` queues stored posts whose current tags match a pair wanted in their
-  pool; a created or changed selector backfills the pool.
+  pool; a created or changed selector backfills the newest 1,000 such posts of its window.
 - On a re-run (`ai-operations.md`): a re-run of `extract-event` or `extract-listing` queues over the done answer; a
-  re-run of `post-tags` queues extraction when the tags extraction reads changed and the demand wants the pair, or when
-  the run asked for the tagged type's use case. The done answer for the same content is replaced in place.
+  re-run of `post-tags` queues extraction when the demand wants the pair and the content has no done answer, the tags
+  extraction reads changed, or the run asked for the tagged type's use case; a run that named posts and asked for that use
+  case needs no wanted pair. The done answer for the same content is replaced in place.
 - A seller number a post holds in its author name, contacts, source fields, title or text never reaches the model:
   contacts and the author name are stored as plain text, but no listing prompt renders them.
 - A phone a seller published in the display name, the listing attributes or a `tel:` link reaches the post's contacts
@@ -68,26 +68,29 @@ Prompt text lives in the shared AI database; keep drafts outside the repository.
 
 - Variables, both use cases: `{{title}}`, `{{text}}`, `{{sourceCategory}}`, `{{language}}`, `{{dates}}`, `{{place}}`,
   `{{prices}}`, `{{postedAt}}`, and the post's tags `{{subjectType}}`, `{{domains}}` (nodes, primary first), `{{about}}`,
-  `{{timeframe}}`, `{{titleEn}}`. Any other placeholder is refused; `{{text}}` belongs in `userTemplate`.
+  `{{timeframe}}`, `{{titleEn}}`. `extract-event` also takes `{{eventFormats}}` (each `formatType` value and its
+  definition). Any other placeholder is refused; `{{text}}` belongs in `userTemplate`.
 - `extract-listing` only: `{{attributes}}`, `{{section}}`, `{{seller}}` (an `extract-event` prompt naming one is refused).
-  `{{attributes}}` and `{{seller}}` come from OLX (`olx.ad.v1`, `olx.md`) and Joymee (`joymee.ad.v1`) ads only;
-  `{{section}}` serves every source. They render:
+  `{{attributes}}` comes from OLX (`olx.ad.v1`, `olx.md`), Joymee (`joymee.ad.v1`) and HATA (`hata.ad.v1`) ads only,
+  `{{seller}}` from OLX and Joymee ads only; `{{section}}` serves every source. They render:
   - `{{attributes}}`: the ad's attribute lines as `label: value`, a badge such as `Бизнес` (no value, or a value that
-    repeats the label) as the label alone, in the stored order, at most 40 lines of 200 characters, phones scrubbed.
+    repeats the label) as the label alone, in the stored order, at most 40 lines, each label and value cut at 200
+    characters, phones scrubbed.
   - `{{section}}`: for any source, the section key (for example `apartments-rent` or `commercial-sale`) when the pipeline's
     scope address is one of the adapter's sections (`IContentSourceSectionCatalog`), else the pipeline's name.
   - `{{seller}}`: the site's own account type. OLX: `business` or `private` from the ad's own flag, else its `Бизнес` /
     `Частное лицо` (`Biznes` / `Jismoniy shaxs`) badge, else `unknown`. Joymee: `owner` for `advertiserType` 1, `agent`
     for 2, else `unknown`; its attributes are never scanned for a badge and its seller name never reaches the prompt.
-  A post that is neither an OLX nor a Joymee ad (an Afisha one among them) renders `{{attributes}}` and `{{seller}}` empty, and
+  A post from any other source (an Afisha one among them) renders `{{attributes}}` and `{{seller}}` empty, and
   `{{section}}` still names its section or pipeline. Eval subjects resolve all three the same way.
 - Every prompt's `{{title}}` and `{{text}}` (and the attribute lines) carry no phone: a number becomes `[phone]` before
   the prompt is built (`post-tags.md` § Phone scrub). A name or a contact is never an input; the answer has no field for one.
 - `{{postedAt}}` renders as for tagging (`post-tags.md`): an unknown publication date reads the post's first capture.
 - The prompt asks for quotes copied exactly from the title, the text or the attribute lines: the check is verbatim, on
   whole tokens, and on the same scrubbed text.
-- Quote the calendar date for each stated event occurrence. Minute precision needs a contiguous quote that also
-  contains the time. If those cues cannot fit in one exact quote of up to 300 characters, ask for day precision.
+- Quote the calendar date for each stated event occurrence. For minute precision, ask for a contiguous quote that also
+  contains the time (the check reads only the date). If those cues cannot fit in one exact quote of up to 300 characters,
+  ask for day precision.
 
 ```sh
 dotnet Scfd.Api.dll extract prompt --use-case event --file /private/path/extract-event-draft.json --by operator
@@ -105,8 +108,8 @@ and the subject tables name `extract-listing`, and earlier versions of the promp
 
 The schemas are code-owned (`PostExtractionDefinitions.EventSchema`, `.ListingSchema`), generated from the answer
 records: fields required unless said here, no extra properties, the agreed enums and, for a listing, the terms of
-`rental-terms@2`. Event `languages` and `fieldEvidence` may be omitted. Unknown enum picks use `unsure` and carry a flag
-(scfd-entity-model #9).
+`rental-terms@2` plus `commission`. Event `languages` and `fieldEvidence` may be omitted. Unknown enum picks use `unsure` and
+carry a flag (scfd-entity-model #9).
 
 `OutputSchemaLimitsTests` holds each code-owned answer schema to 16 union members (`anyOf`, a type array), 24 optional
 ones and no optional one before a required one: past these Claude 5.5 and earlier refuse the call or can lose a member.
@@ -118,7 +121,7 @@ readable. Register an updated event prompt through the command above to start as
 |---|---|
 | `name` | `{en, original}`: the canonical name without year or ordinal, in English and as the source writes it |
 | `editionLabel` | the year or ordinal as written (`2026`, `9th`) |
-| `occurrences` | `[{starts, ends, precisionLevel, certaintyType: stated · estimated, evidence}]`, ISO dates at `year` · `month` · `day` · `hour` · `minute` |
+| `occurrences` | `[{starts, ends, precisionLevel, certaintyType: stated · estimated, evidence}]`, ISO dates at `year` · `month` · `day` · `hour` · `minute` · `second` |
 | `place` · `organizer` | `{venue, city, country}` · the organizer's name |
 | `languages` | optional `[{code, evidence}]` for the event itself, stored in the extraction's JSON answer |
 | `fieldEvidence` | optional `{name, place, formatType, accessType, status}`, a quote for each; an empty one is no quote and is stored as `null` |
@@ -128,7 +131,7 @@ readable. Register an updated event prompt through the command above to start as
 | `participation` | `exhibitor` · `visitor` · `contestant` · `speaker` · `unsure` |
 | `status` | `scheduled` · `cancelled` · `postponed` · `held` · `unsure` |
 | `relation` | `{roleType, changes, status}` (below) |
-| `fashion` | only for a primary domain under `style-fashion`: `segments` (`apparel` · `textile` · `accessories` · `jewelry` · `footwear` · `handmade` · `beauty`), `garmentCategories` (English slugs), `exhibitorProfile`, `audienceType` (`trade` · `consumer` · `mixed` · `unknown`) |
+| `fashion` | only for a primary domain under `style-fashion`: `segments` (`apparel` · `textile` · `accessories` · `jewelry` · `footwear` · `handmade` · `beauty` · `unsure`), `garmentCategories` (English slugs), `exhibitorProfile`, `audienceType` (`trade` · `consumer` · `mixed` · `unknown` · `unsure`) |
 
 | `extract-listing` field | Holds |
 |---|---|
@@ -149,46 +152,46 @@ readable. Register an updated event prompt through the command above to start as
 | `urgent` | whether the ad presses for a quick deal |
 
 - The answer may omit `space`, `price.basisType`, an unknown number or `building` of `item`, and an unknown part of
-  `location`; an omitted one is stored as `null`. Other fields with nothing to say use `null`, an empty list or `false`. There is
-  no field for a name, a phone or any contact: a contact field is an unknown property and the normalizer removes it
-  with a flag. `item.areaM2` has `living` and `kitchen` at or under `total`; `floor` is at or under `floors`; a number
-  that breaks the first is dropped with a flag, one that breaks the second is kept with a flag.
-- The shape follows the prompt drafts' `schema-v2.json`, with the unit and building facts nested in `item`. Version 1's
-  `item.brand`, `model` and `year` and its `service` offer type are gone, and `author.type` has no `business`.
+  `location`; an omitted `space` or `price.basisType` stays out of the stored answer, the others are stored as `null`.
+  Other fields with nothing to say use `null`, an empty list or `false`. There is no field for a name, a phone or any
+  contact: a contact field is an unknown property and the normalizer removes it with a flag. `item.areaM2` has `living`
+  and `kitchen` at or under `total`; `floor` is at or under `floors`; a number that breaks the first is dropped with a
+  flag, one that breaks the second is kept with a flag.
+- The shape follows the prompt drafts' `schema-v2.json`, with the unit and building facts nested in `item`.
 - Any `unsure` pick, in a field, a list or a claim's currency, adds a flag; a rental term whose claim the version-2
   checks cannot back (an `hour` or `unsure` duration unit, an `unsure` billing) becomes `unknown` with a flag; an `unsure` or absent currency reads as no currency, which only a quote that names none can back.
 
-- `relation.roleType`: `announcement` · `update` · `report` · `mention` (#3.1). `changes` applies to an `update` only:
-  `dates` · `place` · `price` · `program` · `registration` · `deadline` · `results` · `status`, and `status` names the new
-  one: `cancelled` · `postponed` · `sold-out` · `withdrawn`. Whether a later ad is the same author's update is the
+- `relation.roleType`: `announcement` · `update` · `report` · `mention` · `unsure` (#3.1). `changes` applies to an `update`
+  only: `dates` · `place` · `price` · `program` · `registration` · `deadline` · `results` · `status` · `unsure`, and `status`
+  names the new one: `cancelled` · `postponed` · `sold-out` · `withdrawn`. Whether a later ad is the same author's update is the
   subject layer's call; the model reads the post alone.
 - `flags`: `[{field, reason, proposed}]`, the model's own plus the check's.
-- Normalizing (`AnswerNormalizer`, before the strict read; both passes run with `AiRunRequest.CheckEnums` false, so the
-  AI runner checks the answer's shape and types but leaves every out-of-list value, top-level ones such as `formatType`
-  included, to this repair): a value outside its enum becomes the enum's `unsure` member,
-  else its `unknown` one, else `null` for a nullable field (`relation.status`, `invalidReasonType`), plus a flag
-  `{field: <json path>, reason: "value outside the list", proposed: <the value, 40 characters>}` -- a required enum with
-  none of these, a wrong JSON type and a missing field still reject the answer (`failed`, `answerInvalid`). In a list
-  (`participation`, `fashion.segments`, `exhibitorProfile`, `relation.changes`, `apartmentAmenities`, `nearbyAmenities`,
-  `acceptedTenants`, `excludedTenants`) an item outside the enum is dropped, with
-  the flag at `field[index]`, and duplicates go. Case, `-`, `_` and spaces do not matter (`trade fair` reads as
-  `trade-fair`), without a flag. An unknown property is removed with a flag `reason: "unknown field"`, no value kept (a
-  `phone` or `contacts` an `extract-listing` answer invents goes this way).
-  A contact in a rejected value is never kept as `proposed`. The flags ride in the answer's own `flags`, so the checks
-  below carry them like the model's; `post-tags` answers take the same repair.
+- Normalizing (`AnswerNormalizer`, before the strict read; both passes run with `AiRunRequest.CheckEnums` false, so the AI
+  runner checks the answer's shape and types but leaves every out-of-list value, top-level ones such as `formatType` included,
+  to this repair): a value outside its enum becomes the enum's `unsure` member, else its `unknown` one, else `null` for a
+  nullable field (such as `relation.status`, `invalidReasonType` and the picks of `space`), plus a flag
+  `{field: <json path>, reason: "value outside the list", proposed: <the value, 40 characters>}` -- a required enum with none of
+  these, a wrong JSON type and a missing required field still reject the answer (`failed`, `answerInvalid`); a minimum-stay
+  claim without a positive numeric `count` only turns that term `unknown`, with a flag. In a list (`participation`,
+  `fashion.segments`, `exhibitorProfile`, `relation.changes`, `apartmentAmenities`, `nearbyAmenities`, `acceptedTenants`,
+  `excludedTenants`) an item outside the enum is dropped, with the flag at `field[index]`, and duplicates go. Case, `-`, `_` and
+  spaces do not matter (`trade fair` reads as `trade-fair`), without a flag. An unknown property is removed with a flag
+  `reason: "unknown field"`, no value kept (a `phone` or `contacts` an `extract-listing` answer invents goes this way). A
+  contact in a rejected value is never kept as `proposed`. The flags ride in the answer's own `flags`, so the checks below carry
+  them like the model's; `post-tags` answers take the same repair.
 - A strict read beside a schema, and each lenient stored read with a fallback, takes the one-name enum value and refuses
   the comma-combined one on the path it already had for an unreadable value.
 
 ## Evidence
 
 - A quote must appear verbatim, starting and ending on token boundaries, in the title or the part of the text the model
-  read — the check `rental-terms@2` uses (`RentalTermEvidence.Quoted`). A quote of an occurrence, price or registration
-  date may also come from the rendered `prices`, `dates` or `place` the prompt received (`ExtractionCorpus`), so a value
-  the source holds only in its structured fields can be stored. A render is one source: a quote never spans two, and
-  one that reads `none` or `unknown` is no source. The `dates` render leaves out an estimated date, so an estimate never
-  backs a quote. A rental term may also quote an attribute line of an OLX ad, as the prompt rendered it (`label: value`,
-  `ExtractionCorpus.TermSource`): the lines are one more source after the title and text, and a quote never spans the
-  two, so `Комиссионные: Нет` backs an `absent` commission.
+  read — the check `rental-terms@2` uses (`RentalTermEvidence.IsQuoted`). A quote of an occurrence, price, registration date,
+  language, summary field or landmark may also come from a render of the post's structured fields: `prices`, `dates`, `place` or
+  the attribute lines (`ExtractionCorpus`), so a value the source holds only there can be stored. A render is one source: a
+  quote never spans two, and one that reads `none` or `unknown` is no source. The `dates` render leaves out an estimated date,
+  so an estimate never backs a quote. A rental term may also quote an attribute line, as the prompt renders it (`label: value`,
+  `ExtractionCorpus.TermSource`): the lines are one more source after the title and text, and a quote never spans the two, so
+  `Комиссионные: Нет` backs an `absent` commission.
 - A price's quote must also state its amount (`RentalTermEvidence.HasStatedAmount`). The price rules' own reader reads it
   (`packages/Module/Extraction/extraction.md` § Text prices), currency or not: `50.000 сум` states 50 000, `1 млн 500 тыс`
   1 500 000, `500 тыс` 500 000 and never 500, and `5-7 млн` both of its bounds. A word that only starts like a scale word
@@ -197,18 +200,19 @@ readable. Register an updated event prompt through the command above to start as
 - A stated date's quote must state the date (`RentalTermEvidence.HasStatedDate`): its year (precision `year`); its month,
   as a name in Uzbek, Russian or English or in a numeric date (`month`); or its day and month together (`day` and finer).
   - A day belongs to its own month: `31 декабря - 2 января` states two dates, not 31 January. It stands before the month
-    name or after it (`Dec 5`, `December 5th`, `dekabrning 5-kuni`), or in a numeric date, day first (`05.12`).
+    name or after it (`Dec 5`, `December 5th`, `dekabrning 5-kuni`), or in a numeric date, day first (`05.12`; month
+    first where only that reads, as in `12/25/2026`).
   - Every day of a list is stated (`12, 13, 14.12.2026`, `12-, 13-, 14-dekabr`); of a range, only its two ends.
   - A year beside the date must match. A joined pair shares one year: `31 декабря - 2 января 2027` starts in 2026.
-  - A month without a day backs any day of it, but only when the quote names no day at all. Outside English, a number after
-    a month name that a word follows counts something else (`в декабре 3 показа`).
+  - A month without a day backs any day of it, but only when the quote names no day at all. Outside English, a number after a
+    month name that a word follows counts something else (`в декабре 3 показа`), unless the word names a day (`5-kuni`).
   - Without any month the quote's bare numbers are its days (`17 числа`). Clock times, grouped thousands, money, scaled
     numbers, percents and phone numbers name no day.
-  - Nor does a number that belongs to a floor, a rating, an area or a version (`4/9 этаж`, `Рейтинг 4.9`), to an address
-    or a room (`дом 12, 15 декабря`), to a count (`Dec 12 artists`), or `24/7`. A place's number stays a day when the month
-    follows it (`Модный дом 12 декабря`). Of two numbers parted by a comma, the one after a capitalized word is a house
-    (`Навои 12, 15 декабря`), unless the word names a day, a month or a show, or the second number is the day after it
-    (`Фестиваль 14, 15 декабря`).
+  - Nor does a number that belongs to a floor, a rating, an area or a version (`4/9 этаж`, `Рейтинг 4.9`), to an address or a
+    room (`дом 12, 15 декабря`), to a count (`Dec 12 artists`), or `24/7`. A place's number stays a day when the month follows
+    it (`Модный дом 12 декабря`). Of two numbers parted by a comma, the one after a capitalized word is a house
+    (`Навои 12, 15 декабря`), unless the word is a preposition or names a day, a month or a show, or the second number is the
+    day after it (`Фестиваль 14, 15 декабря`).
   - A month without a day does not back the very number the quote gives to something else (`декабрь 12 мастеров` is not the
     12th). `may` after `you`, `we` or the like is a verb.
   - It reads no weekday, relative phrase or spelled-out number. A range passes on its start or its end.
@@ -216,34 +220,34 @@ readable. Register an updated event prompt through the command above to start as
     exist, and a date equal to a value of the post's `dates` render, which the source states itself (a prompt may tell the
     model to quote the title for such a date).
 - A failing occurrence, price or registration date is dropped; a failing rental term becomes `unknown` with no claims
-  (`RentalTermEvidence.CheckTerms`, the same per-term rules as version 2). Each gets a flag; the rest of the answer stays.
-  The date check adds the flag reason `the quote does not state the date`, with the date as `proposed`.
+  (`RentalTermEvidence.CheckListingTerms`, the same per-term rules as version 2). Each gets a flag; the rest of the answer
+  stays. The date check adds the flag reason `the quote does not state the date`, with the date as `proposed`.
 - Layer 2 reads a conventional unit (`у.е.`, `у. е.`, `y.e.`, `уе`) in a deposit or advance claim as USD, so a claim of USD
   passes and a claim of no or another currency does not. `rental-terms@2` (`RentalTermEvidence.Parse`) keeps its pinned
   rule that a USD claim for `500 у.е.` is rejected (`RentalTermsV2Tests`).
 - The checks take time in proportion to the quote and its clause (`HostileTextTests`): a run of blanks counts as two at
   most, a list of days is read once from its month leftwards, and a value looks only at the nearest label on each side,
   up to 300 characters away.
-- The utilities cue reads `kommunal`, `komunal`, `kamunal`, `коммунал…` and `комунал…`.
-- The `commission` term takes the checks of the other terms (`RentalTermEvidence.CheckListingTerms` maps the listing's
-  types onto them): the quote holds a commission cue (`комиссия`, `komissiya`, `commission`, `vositachilik haqi`); a
-  percent claim states that percent beside the cue; an amount or rent-multiple claim states it; a claim without a value
-  says only that one is charged (`есть`, `bor`); an `absent` claim's quote negates the cue (`Комиссионные: Нет`,
-  `без комиссии`, `0%`).
+- The utilities cue reads `kommunal`, `komunal`, `kamunal`, `коммунал…`, `комунал…`, `квартплат…` and `utility` / `utilities`.
+- The `commission` term takes the checks of the other terms (`RentalTermEvidence.CheckListingTerms` maps the listing's types
+  onto them): the quote holds a commission cue (`комиссия`, `komissiya`, `commission`, `vositachilik haqi` or a broker's fee
+  such as `услуги риелтора`); a percent claim states that percent beside the cue; an amount or rent-multiple claim states it; a
+  claim without a value says only that one is charged (`есть`, `bor`); an `absent` claim's quote negates the cue
+  (`Комиссионные: Нет`, `без комиссии`, `0%`).
 - The check runs on the text the prompt held: a phone the scrub replaced is `[phone]` in the corpus too, so a quote
-  holding a number never matches (`post-tags.md` § Phone scrub).
-- Free text is clipped, and a phone, email, handle or messenger link in it is removed with a `contacts` flag, so a stored
-  row holds no post text beyond its quotes.
+  holding a phone number never matches (`post-tags.md` § Phone scrub).
+- Free text is clipped, and a value holding a phone, email, handle or messenger link is dropped whole with a `contacts`
+  flag; `categoryPath` and the model's own flags are only clipped.
 
 ## Envelope and listing field maps
 
-- `PostEnvelope` (`wod.post.v1`): every field but the schema is nullable or empty; a missing value is null, never a
-  default. Text stays in the source language; nothing is translated or generated. A product breaks the fields down its
-  own way.
-- `PostEnvelope.Extras` holds one namespace per source family: `telegram`, `schemaOrg`, `openGraph`, `listing`,
-  `social`, `feed`.
-- `ExtractionRequest`: the model ceiling is the lowest gate of the pipeline switch, the source's `isAiAllowed`, the host
-  signal and the budget; deterministic and rule tiers are never gated.
+- `PostEnvelope` (`wod.post.v1`): every field but the schema and the `extraction` stamp is nullable or empty; a missing
+  value is null, never a default. Text stays in the source language; the one translation is the tagging pass's
+  `extras.postTags.titleEn`. A product breaks the fields down its own way.
+- `PostEnvelope.Extras` holds one namespace per source or pass: `source`, `schemaOrg`, `openGraph`, `feed`, `event`,
+  `listing`, `postTags`.
+- `ExtractionRequest` carries the model gates: the pipeline switch, the source's `isAiAllowed` and the budget. The engine
+  passes all three closed, so a capture is read by the deterministic and rule tiers only.
 - `DateCertaintyType.Estimated` is the model's reading of the post, such as from a weekday or "next month".
 - `PostDate.Status`: for a `DateRoleType.Deadline`, whether the call it closes is open, closed or unknown, as the source
   states it.
@@ -267,16 +271,16 @@ readable. Register an updated event prompt through the command above to start as
     for US dollars; a trailing dot is ignored.
   - `AliasKey` also maps `ё` to `е` and every apostrophe to `'`.
 - `ListingProjection.HasCombinedOrNumericEnumValue`: `Read` returns no projection for a number or comma-separated names
-  in an enum field, and the console's post page fails on a number, so a writer rejects the listing rather than stores it.
+  in an enum field, so a writer rejects the listing rather than stores it.
 
 ## Verbs
 
 | Verb | Does |
 |---|---|
 | `extract prompt --use-case <event\|listing> --file <draft \| -> [--by <actor>]` | registers a prompt version |
-| `extract run --post <id> [--dry-run]` | extracts one tagged post now with its subject type's use case, whatever the demand, and prints the checked answer; a dry run calls the model and stores nothing; it fails when the post is missing, its sources do not allow AI, its current title and text have no done tags naming an event or a listing, or no AI runner is composed |
+| `extract run --post <id> [--dry-run]` | extracts one tagged post now with its subject type's use case, whatever the demand, and prints the checked answer; a dry run calls the model and stores nothing; it fails when the post is missing, its sources do not allow AI, its current title and text have no done tags naming an event or a listing, no AI runner is composed, or the AI budget is spent |
 | `extract backfill [--since <date>] [--limit N]` | queues stored posts whose current tags match a wanted pair and have no done answer (default limit 1000) |
-| `extract report [--since <date>]` | one JSON line per use case: answers by status and relation role, flags by proposed value, queue depth, attempts, cost and p95 latency from the inference log; no post text |
+| `extract report [--since <date>]` | one JSON line with, per use case: answers by status and relation role, flags by proposed value, queue depth, attempts, cost and p95 latency from the inference log; no post text |
 
 Re-runs with `--prompt-before`, `--since` and `--dry-run`, and eval sets from stored posts: the `processing` verb and
 `api/processing` routes (`ai-operations.md`).
@@ -287,9 +291,9 @@ Re-runs with `--prompt-before`, `--since` and `--dry-run`, and eval sets from st
   id, model, `role`, `answer` (the validated shape above), `flags`, `status` `done` · `failed` · `unavailable`, `error`,
   `attempts`, `created_at`, `updated_at`. A failed or unavailable answer keeps no answer and never replaces a done one.
 - A done `extract-event` answer about the post's current title and text resolves the post again in its own
-  transaction: when the kind or an estimated date changes the post, that is a new revision with `post.changed`. A
-  listing answer, or one that changes nothing, writes no revision. Step C reads the done rows for the current content
-  hash.
+  transaction: when the kind, the post type or an estimated date changes the post, that is a new revision with
+  `post.changed`. A listing answer, or one that changes nothing, writes no revision. Step C reads the done rows for the
+  current content hash.
 - A done `extract-listing` answer about the post's current content is delivered: `post.extracted` on every active
   subscription that holds the post, with `extras.listingAi` (`contract.md` § Listing delivery). A pipeline that finds the
   post later gets the stored answer after its `post.new`. The stored post never holds it, and a failed or unavailable

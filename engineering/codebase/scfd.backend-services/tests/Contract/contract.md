@@ -1,7 +1,7 @@
 # Contract/
 
 Golden pages of SCFD's pull wire. `wod.event.v1/` holds `GET api/subscriptions/{id}/events` answers exactly as
-`Scfd.Api` serves them, one case per file, plus `subscription.json` (the subscription's own `GET`) and
+`Scfd.Api` serves them, one page per file, plus `subscription.json` (the subscription's own `GET`) and
 `manifest.json` (`sha256` and case names per file). Events replays them to pin the wire it reads.
 
 - Writer and check: `Scfd.Tests.E2E/Contract/EventContractPagesTests` runs the real host over a fresh database;
@@ -9,11 +9,11 @@ Golden pages of SCFD's pull wire. `wod.event.v1/` holds `GET api/subscriptions/{
 - Regenerate, only for a deliberate wire change:
   `SCFD_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~EventContractPagesTests`,
   run from `scfd.backend-services/`
-- The subscription is Ocharo's: `wod.event.v1`, filter `ocharo-fashion-v1`, context `catalog=ocharo-fashion`, as
-  `ocharo setup` provisions it; `subscription.json` carries the `filterKey` Events requires. Every post on a page
-  passes the filter, and a concert saved before `01` shows a rejected post never appears.
-- Pages chain: each pull sends the previous page's `next`; `04-empty` returns the cursor it was sent. No `02` exists;
-  S17's `10-estimated` is `11-estimated`, since `10-unmatched` took the number first.
+- The subscription is Ocharo's: `wod.event.v1`, filter `ocharo-fashion-v1`, context `catalog=ocharo-fashion`;
+  `ocharo setup` also sets `contentPublisher`, `contentSourceChannel` and, for some channels, `eventFamily`.
+  `subscription.json` carries the `filterKey` Events requires. Every post on a page has passed the filter, and a concert
+  saved before `01` shows a rejected post never appears.
+- Pages chain: each pull sends the previous page's `next`; `04-empty` returns the cursor it was sent. No `02` exists.
 - Stable values: a fixed clock (`2026-11-10T09:00Z`, one minute per write), set through `CreateHost(startAt:)` before the
   host starts, since a jump from the fake clock's 2000 start replays every periodic timer tick of a started host
   (the run feed's 500 ms window is 1.7 billion ticks); every Guid becomes
@@ -29,11 +29,10 @@ Golden pages of SCFD's pull wire. `wod.event.v1/` holds `GET api/subscriptions/{
   `post.unmatched` at revision 2 carrying that revision. `11-estimated` is an undated show through the AI passes,
   answered by the scripted caller: `post.new` without `starts`, the tags' revision (no `kind` yet), the `extract-event`
   revision with `starts.certaintyType=estimated` at month precision (kind `runway`, the answer's format), and a later
-  capture stating the day as `starts.certaintyType=stated`. Every `starts` and `ends` carries `certaintyType` since S17.
+  capture stating the day as `starts.certaintyType=stated`. Every `starts` and `ends` carries `certaintyType`.
 - `06-event-kind` carries the top-level `kind`: four posts whose kind the test sets, `runway` twice and none twice, each
-  title passing the filter; case 11 has the `extract-event` pass write one. It replaced `06-classification` on 2026-11-30, when the relevance verdict
-  left SCFD: no page carries `classification`, and a tags-only revision has `kind: null` where it had the subject type
-  (`11`, `12`). Events reads the record's own `kind` and its filter, never a verdict.
+  title passing the filter; case 11 has the `extract-event` pass write one. No page carries `classification`, and a
+  tags-only revision has `kind: null` (`11`, `12`). Events reads the record's own `kind` and its filter, never a verdict.
 - `07-afisha-place` plays an afisha place before and after the city fix, through the real `RulesPostExtractor`.
 - `09-deadline`: the extractor types the reader namespace's closed application deadline, and the event carries it in
   `deadlines` beside the untouched `craftfair` namespace; `CraftfairCaptureReader` writes the event span, the call's
@@ -45,8 +44,8 @@ Golden pages of SCFD's pull wire. `wod.event.v1/` holds `GET api/subscriptions/{
 - `13-image-copied` is a `post.new` whose post carries two images, the first already copied into Files: `media[0].fileRef` is
   the copy's file id and `media[1].fileRef` stays `null`; each `url` stays the source link. Every other page's media shows
   `fileRef: null`, since no copy exists for it.
-- The host runs with the shared AI module on and Ocharo's wanted pair, tagging off; only case 11 runs the passes, for
-  its one post, so no other case carries an answer.
+- The host runs with the shared AI module on and Ocharo's wanted pair, tagging off; only cases 11 and 12 run a pass, each
+  for its one post (11 the tags and `extract-event` passes, 12 the tags pass), so no other case carries an answer.
 - Events copies `wod.event.v1/` unchanged and records the tag and commit it copied from (§ Copying the pages).
 
 ## Copying the pages
@@ -145,7 +144,8 @@ to the folder). The existing channel files keep their bytes; Events copies the f
 
 - Writer and check: `Scfd.Tests.E2E/Contract/SelectorContractPagesTests`, run beside the channel pages by
   `SCFD_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~ContractPages`, from
-  `scfd.backend-services/`; it runs the real host over its own fresh database and writes only this folder.
+  `scfd.backend-services/`; it runs the real host over its own fresh database and writes only this folder. The filter also
+  matches `ConsoleContractPagesTests`, which rewrites `fe-scfd`'s `tests/fixtures/api` under the same switch.
 - The subscription: `ocharo-events`, schema `wod.event.v1`, context `catalog=ocharo-fashion`, selector `subjectTypes [event]`,
   `domains [style-fashion]`, one include ref to the content publisher with context `{"defaultKind":"exhibition"}`;
   one publisher, one source. It is live from now on and matches `ocharo setup --selector` in the clauses

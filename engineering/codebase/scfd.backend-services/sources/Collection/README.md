@@ -56,9 +56,10 @@ through `SourceFetchHandler`, which sends nothing that has not taken the host's 
 - **Robots.** One answer per origin (scheme, host, port), the redirect a read has reached included, so the next fetch
   goes on from that hop: in the host's durable state on a shared route, in `RouteRobotsCache` (memory, by host and
   route key) on a fixed exit (`IFetchTransportLease.IsRobotsCachedByRoute`), and for one fetch on a private route or
-  with credentials. An answer lasts `RobotsCacheDuration` plus one gap. An origin without an answer is read before
-  its page: not read never means allowed. A `401` or `403` disallows everything and pauses; a `5xx` pauses. A redirect
-  is followed within the host and its route, and one that leaves them ends the read and is forgotten.
+  with credentials. An answer lasts `RobotsCacheDuration` plus one gap, a `401` or `403` answer `RefusalBackoff` and a
+  `5xx` answer five minutes. An origin without an answer is read before its page: not read never means allowed. A `401`
+  or `403` disallows everything and pauses; a `5xx` pauses. A redirect is followed within the host and its route, and
+  one that leaves them ends the read and is forgotten.
 - **Retry-After.** Counts on every answer. On a refusal or an error it is the least the pause lasts; on a redirect or any
   `robots.txt` answer it holds back the host's next request: within the fetch's deadline as its next start, beyond it
   as a pause.

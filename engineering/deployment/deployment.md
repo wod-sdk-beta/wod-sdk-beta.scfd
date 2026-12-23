@@ -1,6 +1,6 @@
 # SCFD deployment
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-24*
 
 One image, one host: `Scfd.Api` runs the capture and delivery API, the worker and the source readers, and
 serves the console on the same origin. Wheelhouse deploys it as product `harvest`, service `harvest` (`deploy.yml`);
@@ -845,7 +845,7 @@ unset key keeps the module's default, and its `ConnectionString` is always SCFD'
 | Key | Default | Range | Means |
 |---|---|---|---|
 | `Scfd:Worker:Enabled` | `true` | | whether this host runs the engine, the AI workers and the source media worker |
-| `Scfd:Worker:LeaseDuration` | `00:03:00` | at least 10 s | a claim's lifetime; a dead worker's claims are reclaimed after it |
+| `Scfd:Worker:LeaseDuration` | `00:03:00` | at least 10 s and at least `Scfd:Fetch:Timeout` + 5 s | a claim's lifetime; a dead worker's claims are reclaimed after it |
 | `Scfd:Worker:PollInterval` | `00:00:02` | positive | the wait between idle queue scans |
 | `Scfd:Worker:MaxItems` · `MaxRequests` · `MaxBytes` · `MaxDuration` | `2000` · `5000` · `100000000` · `01:00:00` | positive | a run's default limits where the pipeline sets none |
 | `Scfd:Worker:RefusalBackoff` | `00:15:00` | positive | the first host pause after a refusal; it doubles per failure in a row, up to 64 times |
@@ -853,7 +853,7 @@ unset key keeps the module's default, and its `ConnectionString` is always SCFD'
 | `Scfd:Worker:AutoOffAfter` | `10` | 0–1000 | failed runs in a row that turn a pipeline's schedules off; `0` never |
 | `Scfd:Fetch:UserAgent` | `SCFD/0.1` | names SCFD | the user agent every source request sends |
 | `Scfd:Fetch:MinimumDelay` | `00:00:02` | 2–30 s | the least gap between two requests to one host |
-| `Scfd:Fetch:Timeout` | `00:01:00` | up to 10 min | a fetch's deadline, robots and pacing waits included; a start half of it or more away is not waited for, and the item stays queued |
+| `Scfd:Fetch:Timeout` | `00:01:00` | up to 10 min and at most `Scfd:Worker:LeaseDuration` - 5 s | a fetch's deadline, robots and pacing waits included; a start half of it or more away is not waited for, and the item stays queued |
 | `Scfd:Fetch:MaximumResponseBytes` | `5242880` | 1 KiB–100 MiB | the largest decoded response |
 | `Scfd:Fetch:MaximumRedirects` | `5` | 0–10 | same-host redirects followed |
 | `Scfd:Fetch:RobotsCacheDuration` | `1.00:00:00` | positive | how long a fetched `robots.txt` is reused, plus one gap of the host |

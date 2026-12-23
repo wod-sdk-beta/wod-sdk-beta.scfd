@@ -10,4 +10,5 @@ floor, location, published date, and gallery photos. The reader reconciles the d
 by photo ID and preserves gallery order. The source's displayed posting date has day precision.
 
 The reader requests the public pages through SCFD's existing fetcher, with a five-second minimum gap and robots rules.
-Turning on the Marketplace catalog entry provisions its pipeline with schedules disabled.
+While SalomUy is not a registered site (`MarketplaceRegisteredSites`), the Marketplace catalog has no entry for it and
+setup skips its search.

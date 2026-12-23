@@ -26,7 +26,7 @@ names (developer, 2026-11-29).
   (`ContentSourceCategoryConstants.RoutePattern`), `EnumRoutes<TExternal>.Pattern` reads it (null when the enum declares none), and
   nothing at run time checks a route against it or compiles it; the registry's tests do, through the test kits. The coverage -- the leaf that owns each routed
   external and the route-subtree coverage -- lives in the kernel reader `EnumRouteMap<TExternal, TInternal>` (`TargetOf`, `SourcesOf`,
-  `RoutesOf`; developer, 2026-12-13); the registry is ECA's thin façade over the readers, naming things external and internal.
+  `RoutesOf`; developer, 2026-12-13).
 - must not keep an SCFD-wide category tree: a consumer selects by the internal categories of each content source it
   includes; search and subscription across content sources improve later (developer, 2026-12-09).
 - must keep an internal category abstract: one subject, cut at a level-2 grain, never one per registry section
@@ -85,7 +85,7 @@ declares its own enums, with the attributes on the members.
 |---|---|---|
 | Attributes | `to-extract/be/packages/Abstractions/Foundation/Enums/` | the generic attributes of `WoD.Sdk.Beta.Be.Foundation.Enums` (`to-extract/be/`): `EnumRouteAttribute(route)` on an external member, `EnumRoutePatternAttribute(pattern)` on the external enum (the format its routes follow), `ParentAttribute(parent)` on an internal member that has a parent, `MapsFromAttribute(params sources)` on an internal leaf, and on an external member `RetiredAttribute` (dropped, nothing replaces it) or `RetiredByAttribute(successor)` (retired, a member replaces it; repeatable), on an external enum marked `AppendOnlyAttribute` |
 | Lookups | `to-extract/be/packages/Abstractions/Foundation/Enums/` | the kernel's static readers, each read lazily once per enum: `EnumRoutes<TExternal>` (`RouteOf`, `TryFindDeepest`, the routes and their nesting), `EnumTree<TInternal>` (`ParentOf`, `ChildrenOf`), `EnumMap<TExternal, TInternal>` (the direct map), `EnumRetirements<TExternal>` (`IsRetired`, `SuccessorsOf`, `CurrentOf`) and `EnumRouteMap<TExternal, TInternal>` (the route-subtree coverage: `SourcesOf`, `RoutesOf`, `CurrentTargetOf`); ECA adds no lookup type |
-| Route format | `to-extract/eca/packages/Abstractions/ContentSourceCategories/Constants/` | `ContentSourceCategoryConstants.RoutePattern` (`^/([a-z0-9_-]+/)+$`), the pattern string every external enum declares as its `[EnumRoutePattern]`; no compiled regex |
+| Route format | `to-extract/eca/packages/Abstractions/ContentSourceCategories/Constants/` | `ContentSourceCategoryConstants.RoutePattern` (`^/([a-z0-9_-]+/)+\z`), the pattern string every external enum declares as its `[EnumRoutePattern]`; no compiled regex |
 | Declaration rules | `to-extract/eca/packages/Testing/ContentSourceCategories/` (ECA's values) and `to-extract/be/packages/Testing/` (the rules) | `ContentSourceCategoryConformance<TExternal, TInternal>`, which every registration's tests inherit, and the checks it calls: the rules below |
 | Per registry | `sources/{Registry}/` | the enums `{Registry}ExternalCategoryType` and `{Registry}InternalCategoryType` with their attributes; no lookup class: a file calls the kernel readers of the two enums directly |
 
@@ -98,7 +98,7 @@ declares its own enums, with the attributes on the members.
     `EnumDisplayNames<TEnum>` (`WoD.Sdk.Beta.Be.Foundation.Naming`, staged in `to-extract/be/` for the core kernel). Every external
     member carries both; how a member is named, summarised and displayed: [ECA Abstractions README § External enum](../codebase/scfd.backend-services/to-extract/eca/packages/Abstractions/README.md#external-enum).
   - internal members — `[EnumDisplayName(...)]` on every member (a top category and a leaf alike), the English name a person reads;
-    `[Parent(...)]` on every member but a vertical; `[MapsFrom(...)]` on every leaf,
+    `[Parent(...)]` on every member but a top category; `[MapsFrom(...)]` on every leaf,
     the external members it merges in the order written, each covering its whole route subtree. A leaf's parent is a vertical,
     never another leaf's: the tree has two levels.
   - no holder class and no `using` alias (developer, 2026-12-14): a file calls the kernel readers on the two enums,
@@ -152,8 +152,8 @@ declares its own enums, with the attributes on the members.
   16. no two members of either enum share a value (`MemberValueDistinct`, generic `EnumMemberChecks.ValuesDistinct`); no two members of either enum share a snake_case name, the key
       a store writes (`MemberSnakeCaseNameDistinct`, generic `EnumMemberChecks.SnakeCaseNamesDistinct`): a stored row names a member.
 - must keep a registry's own unit test for what the kernel readers give on its data, never for the readers or the rules above:
-  `OlxCategoriesTests` asserts it (`EnumRouteMap.RoutesOf(RealEstateApartments)` is four routes; `CurrentTargetOf` of a child of a mapped external is
-  that external's leaf) and the attributes' counts.
+  `OlxCategoriesTests` asserts it (`EnumRouteMap.RoutesOf(RealEstate)` is 17 routes, apartments first; `CurrentTargetOf` of a
+  child of a mapped external is that external's leaf) and the attributes' counts.
 - must key a source's category rows by its content source key, `ContentSourceKey`: a snake_case
   key that starts with the publisher key and `_` (`olx_uz_website`), never a registry name such as `olx-uz`.
 - must name an internal member by its English path in PascalCase (`RealEstateApartmentsRental`) and never rename one once
@@ -182,9 +182,9 @@ declares its own enums, with the attributes on the members.
 - `EnumRouteMap.SourcesOf(internal)` lists the externals the category and its descendants map: its own, then each child's in member
   order; each covers its whole route subtree. `EnumRouteMap.RoutesOf` lists their routes as declared.
 - `EnumRouteMap.CurrentTargetOf(external)` is the internal leaf that maps the external, else the leaf of its
-  nearest mapped route ancestor; null when neither maps it or the external has no route. An external two internals map belongs
-  to the first in member order. A retired external answers by its own coverage first, else by the leaf of the first member of
-  its `EnumRetirements.CurrentOf` that has one; `EnumRouteMap.TargetOf` is the own coverage alone.
+  nearest mapped route ancestor; null when none maps it. An external two internals map belongs to the first in member order. A
+  retired external answers by its own coverage first, else by the first leaf along its successor chains, retired successors
+  included; `EnumRouteMap.TargetOf` is the own coverage alone.
 - `EnumRoutes.Routes`, `EnumTree.Parents`, `EnumMap.Sources` and `EnumRetirements.Successors` are `FrozenDictionary` maps and `Retired` a `FrozenSet`, frozen on first use; they expose the declarations as read (enumeration order is not the member order): a member without a
   route has no `Routes` entry, a top category no `Parents` entry, a `Sources` or `Successors` list is as written, duplicates kept, `Retired` holds the members carrying `[Retired]` and `Successors` those carrying `[RetiredBy]`.
 - the maps cache the attribute reads on purpose, never reflection per call (developer, 2026-12-13): with 200 routes, 10,000 listing

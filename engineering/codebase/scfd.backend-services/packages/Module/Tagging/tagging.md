@@ -62,7 +62,8 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
   timeframe, English title) before and after, and queues extraction forced, with the run, when it changed and the demand
   wants the pair, or when the run asked for the tagged type's use case (over sources, for a pair the demand wants) (`ModulePostBroker.QueueRerunExtractionAsync`).
 - Section-implied tags: when every source supplying the title and text comes from a section that declares
-  `ContentSourceSectionDefinition.ImpliedTags` (OLX apartments, houses and daily rent, and the Joymee and BirBir apartment rentals), the post's resolve writes the rule tags in
+  `ContentSourceSectionDefinition.ImpliedTags` (the OLX sections and the listing sections of BirBir, Etagi, Hata, Immo,
+  Joymee, Realt24, Realting, SalomUy and Uybor), the post's resolve writes the rule tags in
   the same write (`ModulePostBroker.WriteImpliedTagsAsync` over `ImpliedTagResolver`): a `scfd.post_tags` row with
   `prompt_hash` `rule:section-implied@1`, no model and no inference, read back as tier `Rules`, version `Rule`
   (`StoredPostTags.Rule`), and queues no `post-tags` call. No extra revision. A worker that claims a
@@ -86,10 +87,10 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
   `PostTagsDefinition.Parse` runs the PostExtraction lane's `AnswerNormalizer`: an enum value the schema lacks becomes
   `unsure` with a flag, an unknown property is removed with a flag, a wrong JSON type still fails the answer.
 - Outcomes: `done` stores the answer and resolves the post again; `failed` (refused, schemaInvalid, provider errors)
-  and `unavailable` (no runner, use case or prompt; a provider without key) store the status, write no tags and retry
-  after `RetryDelay` × attempts, capped at a day (`PostgresPostWorkRepository.RetryDelayAfter`). The AI runner answers a
-  repeated input from its log, so an answer from there that the parse refuses (`answerInvalid`) is asked for anew in the
-  same attempt, on its own route: one paid answer per route and wait (`ModelRoutes`), up to the cap above. The run's
+  and `unavailable` (no runner, use case or prompt; a provider without key; a spent budget) store the status, write no tags
+  and retry after `RetryDelay` × attempts, capped at a day (`PostgresPostWorkRepository.RetryDelayAfter`). The AI runner
+  answers a repeated input from its log, so an answer from there that the parse refuses (`answerInvalid`) is asked for anew
+  in the same attempt, on its own route: one paid answer per route and wait (`ModelRoutes`), up to the cap above. The run's
   `CostMicroUsd` is the sum of every route the wait paid.
 - Write-back: the post's resolve overlays the stored answer on every resolve — `base` is derived from the readings each time,
   so a later capture keeps the tags until a new answer replaces them — tags tier `SmallModel`, keys `type:{subjectType}`

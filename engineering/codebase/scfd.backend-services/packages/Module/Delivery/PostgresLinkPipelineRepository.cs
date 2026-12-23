@@ -9,7 +9,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <param name="PipelineId">The pipeline that found it.</param>
 internal readonly record struct LinkPipeline(Guid LinkId, Guid PipelineId);
 
-/// <summary>Holds the SQL over <c>scfd.post_link_pipelines</c>: the pipelines that found each link.</summary>
+/// <summary>Writes <c>scfd.post_link_pipelines</c>: the pipelines that found each link.</summary>
 /// <remarks>Described in <c>packages/Module/Delivery/delivery.md</c>; every write holds the posts lock.</remarks>
 internal static class PostgresLinkPipelineRepository
 {

@@ -17,9 +17,11 @@ Generic readers parse fetched bytes without I/O. Named-source brokers reuse the 
 `detail`, and `check` step brokers. A host separately registers `IPageFetcher`; built-in steps never fetch through an
 unpaced `HttpClient`.
 
-- site capture starts at `scope.url`, or `https://{host}/sitemap.xml` (the host of the source URL); other capture starts at `scope.url`, or the host root
+- site capture starts at `scope.url`, or `https://{host}/sitemap.xml` (the host of the source URL); other capture starts
+  at `scope.url`, or the source URL
 - child sitemap entries remain enumeration work; URL-set entries become same-host detail work
-- every fetch outcome reaches the engine; only direct 404/410 responses emit strong negative evidence
+- every fetch outcome reaches the engine; strong negative evidence comes only from a direct 404/410, or from a named
+  reader that reads the page as removed
 - `cf-mitigated: challenge` reports a challenge to the engine and triggers the existing host pause
 - cached 304 bodies are reparsed, so a crash after the HTTP validator was saved cannot lose a capture
 - an empty JavaScript shell returns `renderRequired`; rendering remains an optional, unbound capability

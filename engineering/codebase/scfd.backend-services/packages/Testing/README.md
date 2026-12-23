@@ -28,8 +28,9 @@ The SCFD test kit:
   not call a processor, so a processor's `CanServe` and configuration validation stay unchecked. No network, no store;
   a case a subclass must skip is overridden with `[Fact(Skip = "reason")]`.
 
-The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Testing.Sources` and `Testing.Subjects` namespaces. A fake post broker's
-`RegisterRun` method supplies a run reference when a consumer tests run-attributed ingest.
+The fakes live in the `Testing.Registration`, `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Testing.Sources` and
+`Testing.Subjects` namespaces. A fake post broker's `RegisterRun` method supplies a run reference when a consumer tests
+run-attributed ingest.
 
 ## Declarations and seeds
 
@@ -37,8 +38,9 @@ The fakes live in the `Testing.Posts`, `Testing.Delivery`, `Testing.Runs`, `Test
   implementation reaches its own store — the module's tests write through the repositories' `UpsertRangeAsync` and make
   the source eligible on their host, the client's tests do the same through the in-process service host, and
   `FakeRegistrationBroker` implements it. Production writes them only in the startup sync.
-- `DeclareContentPublisherAsync` returns the holder of a taken key, answers `Conflict` for a new key under a name any key holds
-  in any case, and answers `Validation` for a blank or long name, a missing or malformed key or a long description.
+- `DeclareContentPublisherAsync` returns the holder of a taken key and answers `Conflict` for a new key under a name any key
+  holds in any case. Over the module's store it answers `Validation` for a blank or long name or description and a missing or
+  malformed key; `FakeRegistrationBroker` checks none of these.
 - `DeclareContentSourceAsync` answers `Validation` for an unknown retention class, `NotFound` for a publisher no code
   declared and `Conflict` for a taken address, or for a held key with another platform, address or publisher.
 - `ContentSourceKeys.PublisherKey` keeps lowercase letters and digits joined by single underscores, cut to the key limit,

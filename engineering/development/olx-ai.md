@@ -51,8 +51,8 @@ before a model call.
 
 ## First operator trial
 
-1. In OLX **Settings**, set **Model processing** to **Automatic**, or **Manual** to allow only Process runs started
-   by hand (`ai-operations.md`).
+1. In OLX **Settings**, check that **Model processing** reads **Automatic**, or **Manual** to allow only Process runs started
+   by hand. The console shows the mode and does not change it (`ai-operations.md` § Model processing per source).
 2. On the intended section's Post Content Processing stage, select **Rental terms with evidence**, the configured
    `provider/model` route and the saved positive prompt version.
 3. Keep scheduling on demand and start with a small batch of saved captures. **Run now** starts processing in place.
@@ -61,12 +61,11 @@ before a model call.
 5. Review a labeled Russian/Uzbek sample before enabling unattended processing. Record accuracy, rejected outputs,
    tokens, priced cost and latency; `isPriced=false` means no price was configured, not a free call.
 
-Changing the source's mode affects queued work when the worker starts processing it: `off` refuses every run, and
-`manual` refuses a scheduled run, enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch,
-while **Run now** still processes. An already started
-processing operation may finish; opting out does not cancel a request already in progress. Successful results are
-keyed by capture, processor, model route and prompt version. The same successful configuration is skipped; a new
-capture or prompt pin is eligible. A new capture whose description is unchanged (same SHA-256) reuses the link's
+The worker reads the source's mode when it starts a queued item: `off` refuses every run, and `manual` refuses a scheduled run,
+enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch, while **Run now** still
+processes. An already started processing operation may finish; opting out does not cancel a request already in progress.
+Successful results are keyed by capture, processor, model route and prompt version. The same successful configuration is
+skipped; a new capture or prompt pin is eligible. A new capture whose description is unchanged (same SHA-256) reuses the link's
 earlier done answer without a model call.
 
 The shared SDK handles bounded provider retries within one execution. Once a version-2 model execution fails or
