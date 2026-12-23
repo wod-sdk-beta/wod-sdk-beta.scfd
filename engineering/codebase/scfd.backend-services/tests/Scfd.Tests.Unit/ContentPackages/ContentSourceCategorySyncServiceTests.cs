@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
@@ -88,6 +89,16 @@ public sealed class ContentSourceCategorySyncServiceTests
     }
 
     [Fact]
+    public async Task SyncAsync_ShouldGiveEachNewRowAnIdOfTheClocksTime()
+    {
+        Applied(await Sync().SyncAsync([Binding()], Accepted()));
+
+        // A version 7 id leads with its Unix time in milliseconds, twelve hex digits.
+        store.Rows.Select(row => Convert.ToInt64(row.Id.ToString("N")[..12], 16))
+            .Should().Equal(SyncSamples.Now.ToUnixTimeMilliseconds(), SyncSamples.Now.ToUnixTimeMilliseconds());
+    }
+
+    [Fact]
     public async Task SyncAsync_ShouldCountAndStoreTheRoute_WhenItChanged_KeepingTheRowId()
     {
         var stale = new ContentSourceCategoryEntity<SyncCategoryType>(source, SyncCategoryType.Fruit) { Route = "/old-fruit/" };
@@ -150,7 +161,7 @@ public sealed class ContentSourceCategorySyncServiceTests
         store.Writes.Should().Be(0);
     }
 
-    private ContentSourceCategorySyncService Sync() => new(store, new FakeTimeProvider(SyncSamples.Now));
+    private ContentSourceCategorySyncService Sync() => new(store, new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
 
     private static ContentSourceCategoryBinding Binding() => ContentSourceCategoryBinding.Of<SyncCategoryType>(Key);
 

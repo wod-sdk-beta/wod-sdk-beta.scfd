@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Data.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
@@ -28,7 +29,7 @@ using WrittenRange = (
 internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
     ScfdDbContext context,
     IValidator<TEntity> validator,
-    TimeProvider clock,
+    IUtcClock clock,
     ILogger logger)
     : PostgresContentRepository<TEntity>(context), IUpsertRangeRepository<TEntity, Guid>
     where TEntity : class, IEntityWithId<Guid>
@@ -238,8 +239,7 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
         NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
-        var now = clock.GetUtcNow();
-        now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
+        var now = clock.UtcNow;
 
         // Error barriers stay off: a failed write skips the readback and fails the transaction.
         await using var batch = new NpgsqlBatch(transaction.Connection, transaction);

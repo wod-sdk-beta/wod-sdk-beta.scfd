@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>WoD.Sdk.Beta.Be</RootNamespace>
-    <Description>Key validation and PostgreSQL range execution for the backend SDK.</Description>
+    <Description>Key validation, PostgreSQL range execution and the UTC clock for the backend SDK.</Description>
   </PropertyGroup>
 
   <ItemGroup>

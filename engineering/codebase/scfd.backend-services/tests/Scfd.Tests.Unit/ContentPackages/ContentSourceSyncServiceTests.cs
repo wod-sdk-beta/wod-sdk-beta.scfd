@@ -5,6 +5,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
@@ -251,7 +252,7 @@ public sealed class ContentSourceSyncServiceTests
         store.Rows.Should().ContainSingle().Which.Should().BeSameAs(gone);
     }
 
-    private ContentSourceSyncService Sync() => new(store, new FakeTimeProvider(SyncSamples.Now));
+    private ContentSourceSyncService Sync() => new(store, new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
 
     private Dictionary<OrganizationKey, Guid> Publishers() => new() { [Market] = acceptedPublisherId };
 
@@ -272,7 +273,7 @@ public sealed class ContentSourceSyncServiceTests
     {
         Id = Guid.Empty, Key = new ContentSourceKey(key), ContentPublisherId = publisherId, ContentPublisherKey = publisherKey,
         Name = name, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri(url),
-        ReadMethod = ContentSourceReadMethod.Page, CreatedAt = SyncSamples.Now, UpdatedAt = SyncSamples.Now,
+        ReadMethod = ContentSourceReadMethod.Page,
     };
 
     private static ContentSourceSyncOutcome Applied(Result<ContentSourceSyncOutcome> result) =>

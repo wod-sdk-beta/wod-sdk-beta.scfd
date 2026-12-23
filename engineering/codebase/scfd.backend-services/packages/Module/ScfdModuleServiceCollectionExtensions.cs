@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Audit;
 using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Observability.HealthChecks;
@@ -42,6 +43,7 @@ public static class ScfdModuleServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddUtcClock();
         services.AddKeyedSingleton(ScfdModuleConstants.ServiceKey, (provider, _) =>
             ScfdEnumMappings.CreateDataSource(provider.GetRequiredService<IOptions<ScfdModuleOptions>>().Value.ConnectionString));
         // Keyed by the set's own name, so the migration set opens its connections here, never on the host's database.

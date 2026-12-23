@@ -79,8 +79,9 @@ holds the steps and counts. The host runs them after the store migration and ver
 - Events: `2102` `Information` reports the insert and update counts of each vector. `2103` `Error` reports a failed
   sync with the `Phase` (the failed stage), the source and publisher key when known, the `ErrorType` and at most ten
   failures as position, kind, type and field codes; it carries no error text and no value. `2104` `Error` reports a commit
-  whose acknowledgement was lost; reconcile the stored rows by key before the next start. `2101`, the repositories'
-  per-range `Debug` summary, shares the `2100` range.
+  whose acknowledgement was lost; reconcile the stored rows by key before the next start. `2105` `Error` reports any
+  other sync that threw, by the exception's type and never its message. `2101`, the repositories' per-range `Debug`
+  summary, shares the `2100` range.
 
 ## Planned Haven additions
 

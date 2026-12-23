@@ -3,6 +3,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
@@ -22,7 +23,7 @@ using MemberKey = (ContentSourceKey ContentSourceKey, string ExternalKey);
 internal sealed class PostgresContentSourceCategoryRepository(
     ScfdDbContext context,
     IValidator<ContentSourceCategoryEntity> validator,
-    TimeProvider clock,
+    IUtcClock clock,
     ILogger<PostgresContentSourceCategoryRepository> logger)
     : PostgresContentUpsertRepository<ContentSourceCategoryEntity, MemberKey>(context, validator, clock, logger),
         IContentSourceCategoryRepository

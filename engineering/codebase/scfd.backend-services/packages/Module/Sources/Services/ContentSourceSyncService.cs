@@ -1,5 +1,6 @@
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
@@ -12,7 +13,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 
 /// <summary>Provides the sync of the declared content sources into the store, by key.</summary>
-internal sealed class ContentSourceSyncService(IContentSourceRepository sources, TimeProvider clock) : IContentSourceSyncService
+internal sealed class ContentSourceSyncService(IContentSourceRepository sources, IUtcClock clock) : IContentSourceSyncService
 {
     /// <inheritdoc />
     public async Task<Result<ContentSourceSyncOutcome>> SyncAsync(
@@ -23,7 +24,7 @@ internal sealed class ContentSourceSyncService(IContentSourceRepository sources,
         ArgumentNullException.ThrowIfNull(specs);
         ArgumentNullException.ThrowIfNull(publisherIds);
 
-        var now = clock.GetUtcNow();
+        var now = clock.UtcNow;
         List<ContentSourceEntity> inputs = new(specs.Count);
         foreach (var spec in specs)
         {
@@ -45,8 +46,6 @@ internal sealed class ContentSourceSyncService(IContentSourceRepository sources,
                 PlatformInstanceType = spec.PlatformInstanceType,
                 Url = spec.Url,
                 ReadMethod = spec.ReadMethod,
-                CreatedAt = now,
-                UpdatedAt = now,
             });
         }
 

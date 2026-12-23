@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
@@ -19,7 +20,7 @@ internal sealed class ContentPublisherSyncService(
     IContentPublisherRepository publishers,
     IFileStoreBroker files,
     IFileUploadsBroker uploads,
-    TimeProvider clock) : IContentPublisherSyncService
+    IUtcClock clock) : IContentPublisherSyncService
 {
     /// <summary>The error metadata key that names the type of the exception behind a failure.</summary>
     internal const string ExceptionTypeKey = "cause";
@@ -67,7 +68,7 @@ internal sealed class ContentPublisherSyncService(
         ArgumentNullException.ThrowIfNull(specs);
         ArgumentNullException.ThrowIfNull(logoFileIds);
 
-        var now = clock.GetUtcNow();
+        var now = clock.UtcNow;
         ContentPublisherEntity[] inputs =
         [
             .. specs.Select(spec => new ContentPublisherEntity
@@ -79,8 +80,6 @@ internal sealed class ContentPublisherSyncService(
                 LogoFileId = logoFileIds.TryGetValue(spec.Key, out var logo)
                     ? logo
                     : throw new ArgumentException($"Upload the logo of content publisher {spec.Key.Value} first.", nameof(logoFileIds)),
-                CreatedAt = now,
-                UpdatedAt = now,
             }),
         ];
         if ((await ContentRangeOutcomes.UpsertRangeAsync(publishers, inputs, ContentPackageSyncStageType.Publishers,

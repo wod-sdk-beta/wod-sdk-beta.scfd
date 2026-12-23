@@ -3,6 +3,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
@@ -15,7 +16,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Services;
 
 /// <summary>Provides the sync of each bound source's external category members into the store.</summary>
-internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRepository categories, TimeProvider clock)
+internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRepository categories, IUtcClock clock)
     : IContentSourceCategorySyncService
 {
     private static readonly MethodInfo InputsOfBinding =
@@ -30,7 +31,7 @@ internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRep
         ArgumentNullException.ThrowIfNull(bindings);
         ArgumentNullException.ThrowIfNull(sources);
 
-        var now = clock.GetUtcNow();
+        var now = clock.UtcNow;
         List<ContentSourceCategoryEntity> inputs = [];
         foreach (var binding in bindings)
         {
@@ -58,6 +59,6 @@ internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRep
     [
         .. Enum.GetValues<TExternal>().Distinct()
             .Where(member => EnumRoutes<TExternal>.RouteOf(member) is not null)
-            .Select(member => new ContentSourceCategoryEntity<TExternal>(source, member) { CreatedAt = now, UpdatedAt = now }),
+            .Select(member => new ContentSourceCategoryEntity<TExternal>(source, member) { Id = Guid.CreateVersion7(now) }),
     ];
 }

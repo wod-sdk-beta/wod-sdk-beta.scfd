@@ -1,6 +1,6 @@
 # Backend SDK additions
 
-`WoD.Sdk.Beta.Be.ToExtract` stages three additions to Core. It has no SCFD, ECA, Dapper or EF dependency.
+`WoD.Sdk.Beta.Be.ToExtract` stages four additions to Core. It has no SCFD, ECA, Dapper or EF dependency.
 
 ## Key validation
 
@@ -8,6 +8,13 @@
 `WoD.Sdk.Beta.Be.Foundation.Validation.Formats` and call `MustBeKey(maxLength, pattern)` on a FluentValidation
 string rule. The key type supplies its length limit and pattern. The rule applies `NotEmpty`, `MaximumLength`
 and `Matches` in that order.
+
+## UTC clock
+
+`UtcClock` belongs in Core's `src/Foundation/Time/`. It implements the kernel's `IUtcClock` over a `TimeProvider`.
+`UtcNow` is at offset zero and cut down, never rounded, to whole microseconds, so a time stored in a `timestamptz`
+reads back equal. `AddUtcClock()` registers it once, over the registered `TimeProvider` or the system one, and keeps
+an earlier `IUtcClock`. A test drives it through a fake `TimeProvider`.
 
 ## PostgreSQL range writes
 

@@ -5,6 +5,8 @@ using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Declarations;
 
@@ -113,6 +115,25 @@ public sealed class ContentPackageSyncLoggingTests
     }
 
     [Fact]
+    public async Task Sync_ShouldLogOneErrorEventWithTheExceptionsTypeAndNoMessage_AndRethrow_WhenTheSyncThrows()
+    {
+        var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, configure: services =>
+            services.AddSingleton<IContentPackageSyncHook>(new ThrowingHook()));
+
+        var sync = () => host.SyncAsync();
+
+        await sync.Should().ThrowAsync<InvalidOperationException>().WithMessage("planted-marker-7f3a");
+        var logged = host.Parts.Events.Events.Where(item => item.Level >= LogLevel.Error).Should().ContainSingle().Subject;
+        logged.Id.Should().Be(2105);
+        logged.Properties["ExceptionType"].Should().Be(nameof(InvalidOperationException));
+        logged.Message.Should().NotContain("planted-marker-7f3a");
+        logged.Exception.Should().BeNull();
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().BeEmpty();
+        host.Eligible.Ids.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Sync_ShouldLogTheCompositionCodes_WhenTheDeclarationsBreakARule()
     {
         var connectionString = await SyncHost.CreateDatabaseAsync();
@@ -144,5 +165,12 @@ public sealed class ContentPackageSyncLoggingTests
         logged.Properties["FailureCount"].Should().Be(12);
         logged.Properties["Failures"]!.ToString()!.Split(';').Should().HaveCount(10);
         logged.Properties["ContentPublisherKey"].Should().Be("market_00");
+    }
+
+    /// <summary>Throws after every write, as a broken hook does.</summary>
+    private sealed class ThrowingHook : IContentPackageSyncHook
+    {
+        public Task<Result> OnAppliedAsync(ContentPackageSyncSummary summary, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("planted-marker-7f3a");
     }
 }

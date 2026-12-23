@@ -3,6 +3,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Configurations;
@@ -21,7 +22,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 internal sealed class PostgresContentSourceRepository(
     ScfdDbContext context,
     IValidator<ContentSourceEntity> validator,
-    TimeProvider clock,
+    IUtcClock clock,
     ILogger<PostgresContentSourceRepository> logger)
     : PostgresContentUpsertRepository<ContentSourceEntity, ContentSourceKey>(context, validator, clock, logger),
         IContentSourceRepository

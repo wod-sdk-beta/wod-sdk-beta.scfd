@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Ranges;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
@@ -384,7 +385,7 @@ public sealed class ContentUpsertRangeValidatorTests
 
     /// <summary>Holds no context, so a refused policy must not reach the store.</summary>
     private static PostgresContentPublisherRepository Repository() =>
-        new(null!, Publishers, TimeProvider.System, NullLogger<PostgresContentPublisherRepository>.Instance);
+        new(null!, Publishers, new UtcClock(TimeProvider.System), NullLogger<PostgresContentPublisherRepository>.Instance);
 
     private static RangeValidation Validate(
         IReadOnlyList<ContentPublisherEntity> rows, IValidator<ContentPublisherEntity> validator,

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
@@ -22,7 +23,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 internal sealed class PostgresContentPublisherRepository(
     ScfdDbContext context,
     IValidator<ContentPublisherEntity> validator,
-    TimeProvider clock,
+    IUtcClock clock,
     ILogger<PostgresContentPublisherRepository> logger)
     : PostgresContentUpsertRepository<ContentPublisherEntity, OrganizationKey>(context, validator, clock, logger),
         IContentPublisherRepository

@@ -19,8 +19,9 @@ The host registers its complete package set (for example, `AddOlxContentPackage(
 and `IFileUploadsBroker`. After migration or store verification, the host calls
 `SyncScfdContentPackagesAsync(cancellationToken)` before catalog reconciliation. This public extension creates
 a scope, calls `IContentPackageSyncService.SyncAsync`, logs the one outcome and returns
-`Result<ContentPackageSyncSummary>`. A failed result is returned, never thrown; an exception, cancellation included,
-propagates. Startup requires the failure to stop the host, and nothing retries it.
+`Result<ContentPackageSyncSummary>`. A failed result is returned, never thrown. An exception is logged once, by its
+type alone, and propagates; a cancelled start logs nothing. Startup requires either to stop the host, and nothing
+retries it.
 
 [ContentPackageSyncService](Services/ContentPackageSyncService.cs) takes one snapshot of the registered
 declarations, distinct by reference, and runs these steps in order:
@@ -51,7 +52,8 @@ declarations, distinct by reference, and runs these steps in order:
 9. After the commit the accepted source ids are published to `EligibleContentSources` and the summary is returned.
    A failure or an exception anywhere publishes nothing and reports no counts.
 
-A proposal's candidate id is a fresh version 7 UUID. A candidate id already stored under another key is not mapped:
+A proposal's candidate id is a version 7 UUID of the clock's time. The repository stamps the row's times as it
+writes. A candidate id already stored under another key is not mapped:
 the primary key violation propagates as an exception.
 
 ## Counts

@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
@@ -199,7 +200,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     {
         var scope = files.CreateScope();
         return new(store, scope.ServiceProvider.GetRequiredService<IFileStoreBroker>(),
-            scope.ServiceProvider.GetRequiredService<IFileUploadsBroker>(), new FakeTimeProvider(SyncSamples.Now));
+            scope.ServiceProvider.GetRequiredService<IFileUploadsBroker>(), new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
     }
 
     private ContentPublisherEntity Stored(string key, Guid? logoFileId = null)
@@ -217,7 +218,7 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     private static ContentPublisherEntity Expected(string key, string name, IReadOnlyDictionary<OrganizationKey, Guid> logos) => new()
     {
         Id = Guid.Empty, Key = new OrganizationKey(key), Name = name, Description = $"The {key} market.",
-        LogoFileId = logos[new OrganizationKey(key)], CreatedAt = SyncSamples.Now, UpdatedAt = SyncSamples.Now,
+        LogoFileId = logos[new OrganizationKey(key)],
     };
 
     private static Dictionary<OrganizationKey, Guid> Logos(params string[] keys) =>

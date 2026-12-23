@@ -105,6 +105,7 @@ internal sealed class ContentPackageSyncService(
         {
             // A lost acknowledgement leaves the commit unproven either way; the outcome is logged, never retried.
             logger.CommitOutcomeUnknown(exception.GetType().Name);
+            exception.Data[ContentPackageSyncLogExtensions.ReportedKey] = true;
             throw;
         }
 

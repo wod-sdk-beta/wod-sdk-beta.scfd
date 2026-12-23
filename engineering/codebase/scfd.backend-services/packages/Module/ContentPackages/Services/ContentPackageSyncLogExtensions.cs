@@ -11,6 +11,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
 /// <remarks>Described in <c>engineering/sources.md</c>.</remarks>
 internal static partial class ContentPackageSyncLogExtensions
 {
+    /// <summary>The exception data key that marks a thrown failure as already logged.</summary>
+    public const string ReportedKey = "scfd.content-package-sync.reported";
+
     private const int MaxLoggedFailures = 10;
 
     /// <summary>Logs the failure that stopped a sync, as its stage, its keys, its type and capped failure codes.</summary>
@@ -70,6 +73,12 @@ internal static partial class ContentPackageSyncLogExtensions
     [LoggerMessage(EventId = 2104, Level = LogLevel.Error, Message = "Content package sync commit ended with {ExceptionType}; "
         + "its outcome is unknown, so reconcile the stored rows by key before running the sync again")]
     public static partial void CommitOutcomeUnknown(this ILogger logger, string exceptionType);
+
+    /// <summary>Logs a sync that threw, by the exception's type alone.</summary>
+    /// <param name="logger">The sync boundary's logger.</param>
+    /// <param name="exceptionType">The type of the thrown exception; its message never reaches the event.</param>
+    [LoggerMessage(EventId = 2105, Level = LogLevel.Error, Message = "Content package sync threw {ExceptionType}")]
+    public static partial void SyncThrew(this ILogger logger, string exceptionType);
 
     [LoggerMessage(EventId = 2103, Level = LogLevel.Error, Message = "Content package sync failed in phase {Phase} with "
         + "{ErrorType} for content source {ContentSourceKey} and content publisher {ContentPublisherKey}; nothing was committed; "
