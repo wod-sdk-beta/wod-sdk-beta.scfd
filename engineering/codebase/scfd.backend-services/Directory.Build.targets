@@ -98,6 +98,110 @@
   </Target>
 
   <!--
+    The SCFD packages' layers (engineering/architecture/package-registry.md): Domain, the contract over it, then Module
+    and Client over the contract, Hosting over Module and the test kit over the contract. Each target lists the direct
+    references its package takes, so any other one fails the build; a reference that belongs is added here.
+  -->
+  <Target Name="CheckScfdDomainReferences"
+          BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Domain'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'"
+           Text="$(MSBuildProjectName) is BCL-only and references no project. Found %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'"
+           Text="$(MSBuildProjectName) is BCL-only and references no package. Found %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
+           Text="$(MSBuildProjectName) cannot reference a host framework. Found %(FrameworkReference.Identity)." />
+  </Target>
+
+  <Target Name="CheckScfdContractReferences"
+          BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Abstractions'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Domain'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract'"
+           Text="$(MSBuildProjectName) can reference only the Domain and the other contracts. Found %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Abstractions'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Ai.Abstractions'"
+           Text="$(MSBuildProjectName) can reference only the SDK kernel and the AI contract. Found %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
+           Text="$(MSBuildProjectName) cannot reference a host framework. Found %(FrameworkReference.Identity)." />
+  </Target>
+
+  <Target Name="CheckScfdModuleReferences"
+          BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Module'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Abstractions'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Collection'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract'"
+           Text="$(MSBuildProjectName) can reference only its contracts, stored model and Collection. Found %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Identity.Auth'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Ai.Abstractions'
+                      And '%(PackageReference.Identity)' != 'AngleSharp'
+                      And '%(PackageReference.Identity)' != 'Cronos'"
+           Text="$(MSBuildProjectName) cannot reference the package %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'
+                      And '%(FrameworkReference.Identity)' != 'Microsoft.AspNetCore.App'"
+           Text="$(MSBuildProjectName) cannot reference the framework %(FrameworkReference.Identity)." />
+  </Target>
+
+  <Target Name="CheckScfdClientReferences"
+          BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Client'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Abstractions'"
+           Text="$(MSBuildProjectName) can reference only the SCFD contract. Found %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Identity.Auth'"
+           Text="$(MSBuildProjectName) cannot reference the package %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'
+                      And '%(FrameworkReference.Identity)' != 'Microsoft.AspNetCore.App'"
+           Text="$(MSBuildProjectName) cannot reference the framework %(FrameworkReference.Identity)." />
+  </Target>
+
+  <Target Name="CheckScfdTestingReferences"
+          BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Testing'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Abstractions'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Testing.ToExtract'"
+           Text="$(MSBuildProjectName) can reference only the SCFD contract and the ECA test kit. Found %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Testing'"
+           Text="$(MSBuildProjectName) cannot reference the package %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'
+                      And '%(FrameworkReference.Identity)' != 'Microsoft.AspNetCore.App'"
+           Text="$(MSBuildProjectName) cannot reference the framework %(FrameworkReference.Identity)." />
+  </Target>
+
+  <Target Name="CheckScfdHostingReferences"
+          BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Hosting'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Module'"
+           Text="$(MSBuildProjectName) can reference only the SCFD module. Found %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Identity.Auth'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Identity.Client'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Files.Client'"
+           Text="$(MSBuildProjectName) cannot reference the package %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'
+                      And '%(FrameworkReference.Identity)' != 'Microsoft.AspNetCore.App'"
+           Text="$(MSBuildProjectName) cannot reference the framework %(FrameworkReference.Identity)." />
+  </Target>
+
+  <!--
     The to-extract rules (wod-ws conventions/development/repo/structure/domain-structure.md § To extract), checked
     before any reference resolves: a package under to-extract/{target}/ references the SDK and its own target's
     packages only - no SCFD project, no SCFD package. SCFD references it, never the other way. Register each new

@@ -55,8 +55,7 @@ def run_suite(project, results, configuration="Debug"):
         counters = root.find("{*}ResultSummary/{*}Counters")
         if summary is None or counters is None:
             raise ValueError("incomplete TRX")
-        passed, failed, skipped, total = (int(counters.attrib[key])
-                                          for key in ("passed", "failed", "notExecuted", "total"))
+        passed, failed, total = (int(counters.attrib[key]) for key in ("passed", "failed", "total"))
         errors = any(int(counters.get(key, "0")) for key in ("error", "timeout", "aborted", "passedButRunAborted"))
     except (OSError, ET.ParseError, KeyError, ValueError):
         report(f"- `{project.stem}` failed after {elapsed:.1f}s (exit {result.returncode}, missing or invalid TRX)")
@@ -64,10 +63,11 @@ def run_suite(project, results, configuration="Debug"):
 
     records = root.findall("{*}Results/{*}UnitTestResult")
     outcomes = Counter(record.get("outcome") for record in records)
+    # The TRX counters leave a skipped test out of notExecuted, so only its result says it was skipped.
+    skipped = outcomes["NotExecuted"]
     completed = (summary.get("outcome") == "Completed" and not errors
-                 and len(records) == total == passed + failed + skipped
-                 and outcomes["Passed"] == passed and outcomes["NotExecuted"] == skipped)
-    ok = result.returncode == 0 and completed and passed > 0 and failed == 0
+                 and len(records) == total == passed + failed + skipped and outcomes["Passed"] == passed)
+    ok = result.returncode == 0 and completed and passed > 0 and failed == 0 and skipped == 0
     report(f"- `{project.stem}` {'passed' if ok else 'failed'} in {elapsed:.1f}s "
            f"({passed} passed, {failed} failed, {skipped} skipped, exit {result.returncode}"
            f"{'' if completed else ', run incomplete or failed'})")
@@ -75,6 +75,8 @@ def run_suite(project, results, configuration="Debug"):
         failures = {test_name(test) for test in records if test.get("outcome") not in ("Passed", "NotExecuted")}
         for name in sorted(failures):
             report(f"  - Failed `{name}`")
+        for name in sorted({test_name(test) for test in records if test.get("outcome") == "NotExecuted"}):
+            report(f"  - Skipped `{name}`")
     if records:
         slowest = max(records, key=lambda test: test.get("duration", ""))
         duration = slowest.get("duration", "")

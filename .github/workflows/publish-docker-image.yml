@@ -41,6 +41,7 @@ jobs:
       commit: ${{ inputs.commit }}
       # Each job builds once. Unit also compiles the remaining projects in the solution.
       # Keep deploy.yml in the test inputs because HostFilteringTests reads it from the checkout.
+      # The release verifier reads the project files and package pins, so they are inputs of the release scripts too.
       backends: |
         [{"name": "Backend unit", "dir": "engineering/codebase/scfd.backend-services",
           "dotnet": "engineering/codebase/scfd.backend-services/global.json",
@@ -78,7 +79,9 @@ jobs:
                   "bash engineering/scripts/test-lanes-instagram.sh",
                   "command -v shellcheck >/dev/null || sudo apt-get install --yes --no-install-recommends shellcheck",
                   "shellcheck engineering/scripts/*.sh"],
-          "paths": ["engineering/scripts/**"]}]
+          "paths": ["engineering/scripts/**",
+                    "engineering/codebase/scfd.backend-services/**/*.csproj",
+                    "engineering/codebase/scfd.backend-services/Directory.*.props"]}]
       # Independent frontend package and standalone demo checks.
       frontends: |
         [{"name": "Frontend", "dir": "engineering/codebase/scfd.frontend-services",

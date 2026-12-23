@@ -52,7 +52,7 @@ public sealed class ServiceFixture : IAsyncLifetime
         }
         else
         {
-            var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("conformance_service");
+            var connectionString = await ScfdTestDatabase.CreateMigratedAsync("conformance_service");
             host = new WebApiTestHost<Program>
             {
                 ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>

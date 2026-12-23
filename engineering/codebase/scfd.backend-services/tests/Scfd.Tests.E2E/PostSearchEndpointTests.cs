@@ -20,6 +20,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Client;
 using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Search;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -830,6 +831,43 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         caller.Requests.Should().HaveCount(17);
     }
 
+    [Theory]
+    [InlineData(0, 1, false, "The model budget is exhausted.")]
+    [InlineData(1, 40, false, "The model did not return valid scores for every search batch.")]
+    [InlineData(1, 1, true, "The model returned no valid grounded answer.")]
+    public async Task AiSearch_ShouldMakeNoFurtherModelCall_OnceTheBudgetIsHard(int paidCalls, int posts, bool wantsAnswer,
+        string refusal)
+    {
+        string database = (await PostgresServer.SharedAsync()).NewDatabase("search_budget");
+        // Forty posts are two ranking batches; one post is a single batch and then the answer.
+        var caller = new ScriptedAiModelCaller
+        {
+            Respond = call => call.User.StartsWith("Question:", StringComparison.Ordinal)
+                ? ScriptedAiModelCaller.Answer("""{"claims":[{"text":"A claim.","citations":[1]}]}""")
+                : ScoreBatch(call),
+        };
+        await using var host = ScfdApiFixture.CreateHost(database, new Dictionary<string, string?>
+        {
+            ["Scfd:Processing:Ai:Enabled"] = "true",
+            ["Scfd:Search:AnswersEnabled"] = "true",
+        }, services => services.AddSingleton<IAiModelCaller>(caller)
+            .AddSingleton<IProcessingBudget>(new HardAfter(caller, paidCalls)));
+        using var admin = host.CreateClient();
+        admin.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
+        using var scope = host.Services.CreateScope();
+        var source = await RegisterAsync(scope.ServiceProvider);
+        await SeedSearchMatchesAsync(database, source, posts);
+        await PostSearchPrompt.EnsureAsync(scope.ServiceProvider.GetRequiredService<IPromptsBroker>(),
+            PostTagsConstants.DefaultModel, CancellationToken.None);
+        var request = Request(source, "catalog result") with { ModeType = PostSearchModeType.Ai, ShouldIncludeAnswer = wantsAnswer };
+
+        using var response = await SearchAsync(admin, request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await response.Content.ReadAsStringAsync()).Should().Contain(refusal);
+        caller.Requests.Should().HaveCount(paidCalls);
+    }
+
     private static AiCallResult ScoreBatch(AiCallRequest request)
     {
         const string marker = "Candidates (JSON):\n";
@@ -959,4 +997,15 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     }
 
     private sealed record SearchContentSource(Guid TenantId, Guid ContentSourceId, string Url);
+
+    /// <summary>Reads the budget as spent once the model has been called <paramref name="paidCalls"/> times.</summary>
+    private sealed class HardAfter(ScriptedAiModelCaller caller, int paidCalls) : IProcessingBudget
+    {
+        /// <inheritdoc />
+        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default) => Task.FromResult(new BudgetReading
+        {
+            Status = caller.Requests.Count >= paidCalls ? BudgetStatus.Hard : BudgetStatus.Open,
+            WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 0, ReadAtUtc = DateTimeOffset.UnixEpoch,
+        });
+    }
 }

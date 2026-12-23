@@ -121,6 +121,7 @@ jobs:
           python3 tools/run-backend-tests.py --prebuilt Release --unit
           to-extract/be/tests/Be.Data.Tests.Integration
           tests/Scfd.Tests.Integration tests/Scfd.Tests.Migrations tests/Scfd.Tests.Conformance
+          tests/ScfdAdapters.Tests.Integration tests/Scfd.Tests.E2E tests/ScfdSources.Tests.E2E
 
       - name: Pack
         env:

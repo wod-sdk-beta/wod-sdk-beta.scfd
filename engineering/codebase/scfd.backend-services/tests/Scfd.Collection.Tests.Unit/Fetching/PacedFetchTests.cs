@@ -55,10 +55,7 @@ public sealed class PacedFetchTests
     public async Task Paced_ShouldRaiseItsGapToARobotsCrawlDelay()
     {
         var host = Create();
-        host.Hosts.State.RobotsBody = "User-agent: *\nCrawl-delay: 5\nAllow: /";
-        host.Hosts.State.RobotsOrigin = "https://example.com";
-        host.Hosts.State.RobotsStatus = 200;
-        host.Hosts.State.RobotsCachedAt = host.Clock.Now;
+        CacheRobots(host, "User-agent: *\nCrawl-delay: 5\nAllow: /");
         host.Transport.Responses.Enqueue(FetchTestHost.Response());
 
         var result = await host.Fetcher.FetchAsync(Request(Gap) with { RobotsPolicyType = RobotsPolicyType.Obey });
@@ -67,6 +64,43 @@ public sealed class PacedFetchTests
         (host.Hosts.State.NextAllowedAt - host.Clock.Now).Should().Be(TimeSpan.FromSeconds(5));
         host.Hosts.State.CrawlDelaySeconds.Should().Be(5);
         host.Transport.Requests.Select(item => item.Uri.AbsolutePath).Should().Equal("/event");
+    }
+
+    [Fact]
+    public async Task Paced_ShouldNotSend_WhenRobotsDisallowThePath()
+    {
+        var host = Create();
+        CacheRobots(host, "User-agent: *\nDisallow: /event");
+        host.Transport.Responses.Enqueue(FetchTestHost.Response());
+
+        var result = await host.Fetcher.FetchAsync(Request(Gap) with { RobotsPolicyType = RobotsPolicyType.Obey });
+
+        result.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed);
+        host.Transport.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Unpaced_ShouldRaiseItsFirstGapToARobotsCrawlDelay()
+    {
+        var host = Create();
+        CacheRobots(host, "User-agent: *\nCrawl-delay: 5\nAllow: /");
+        host.Transport.Responses.Enqueue(FetchTestHost.Response());
+
+        await host.Fetcher.FetchAsync(Request() with { RobotsPolicyType = RobotsPolicyType.Obey });
+
+        (host.Hosts.State.NextAllowedAt - host.Clock.Now).Should().Be(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task Unpaced_ShouldKeepTheHostsOwnMinimum_WhenItIsTheLongestGap()
+    {
+        var host = Create();
+        host.Hosts.State.MinimumDelayMilliseconds = 7000;
+        host.Transport.Responses.Enqueue(FetchTestHost.Response());
+
+        await host.Fetcher.FetchAsync(Request());
+
+        (host.Hosts.State.NextAllowedAt - host.Clock.Now).Should().Be(TimeSpan.FromSeconds(7));
     }
 
     [Theory]
@@ -376,6 +410,15 @@ public sealed class PacedFetchTests
         host.Hosts.State.MinimumDelayMilliseconds = 2000;
         host.Hosts.State.AdaptiveDelayMilliseconds = 2000;
         return host;
+    }
+
+    /// <summary>Caches a robots reply for the request's origin, so the fetch reads no <c>robots.txt</c>.</summary>
+    private static void CacheRobots(FetchTestHost host, string body)
+    {
+        host.Hosts.State.RobotsBody = body;
+        host.Hosts.State.RobotsOrigin = "https://example.com";
+        host.Hosts.State.RobotsStatus = 200;
+        host.Hosts.State.RobotsCachedAt = host.Clock.Now;
     }
 
     private static FetchRequest Request(TimeSpan? gap = null, RequestPace? pace = null) => new()

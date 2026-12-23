@@ -52,7 +52,7 @@ jobs:
       - name: Test against the newest be sdk
         env:
           NEWEST: ${{ steps.core.outputs.newest }}
-        run: dotnet test Scfd.BackendServices.slnx -p:BackendSdkVersion="$NEWEST"
+        run: dotnet test Scfd.BackendServices.slnx -p:BackendSdkVersion="$NEWEST" --blame-hang-timeout 5m
 
       - name: Record the tested pair
         if: always()
@@ -105,6 +105,7 @@ jobs:
 
       - run: pnpm lint
       - run: pnpm test
+        timeout-minutes: 10
       - run: pnpm build
 
       - name: Record the tested pair

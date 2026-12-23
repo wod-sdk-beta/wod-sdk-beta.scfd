@@ -77,9 +77,10 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
 - From `scfd.backend-services/`, run `python3 tools/run-backend-tests.py tests/Scfd.Tests.E2E tests/ScfdSources.Tests.E2E`
   to reproduce the hosts job. Keep `engineering/deployment/deploy.yml` in the checkout for host filtering.
 - The [runner](scfd.backend-services/tools/run-backend-tests.py) restores and builds once per job. It runs each selected
-  project with `--no-build` and a five-minute hang timeout, then fails the job if any suite failed, aborted,
-  passed no tests or produced an incomplete report. Each invocation has its own directory under `TestResults/`.
-  GitHub summaries show timings, totals and failed method names. Raw TRX files and hang dumps stay on the runner.
+  project with `--no-build` and a five-minute hang timeout, then fails the job if any suite failed, skipped a test,
+  aborted, passed no tests or produced an incomplete report. Each invocation has its own directory under `TestResults/`.
+  GitHub summaries show timings, totals and the failed and skipped method names. TRX files and hang dumps stay
+  on the runner.
 
 ### Shared helpers and database tiers
 

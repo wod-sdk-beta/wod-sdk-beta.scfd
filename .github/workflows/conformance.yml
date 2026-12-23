@@ -1,8 +1,12 @@
 # The contract's conformance suite against the released image: pulls the image, starts it beside a throwaway
-# PostgreSQL (the platform image) with a one-run operator key, and runs the Client side of Scfd.Tests.Conformance
-# against it (CONFORMANCE_BASE_URL, CONFORMANCE_API_KEY). Runs after each
-# image publish on main, nightly and on dispatch. It cannot block a publish; the descriptor's verify dev check is the
-# promotion gate.
+# PostgreSQL (the platform image) and the Files service it uploads publisher logos to, with one-run keys, and runs the
+# Client side of Scfd.Tests.Conformance against it (CONFORMANCE_BASE_URL, CONFORMANCE_API_KEY). It proves little: a
+# case that declares a source skips, since no route declares one, and the job fails when more than MAX_SKIPPED do.
+# Runs after each image publish on main, nightly and on dispatch. It cannot block a publish; the descriptor's verify
+# dev check is the promotion gate.
+#
+# Needs one grant made outside this file: the package ghcr.io/wod-sdk-beta/wod-sdk-beta.files/fss must let this
+# repository read it (package settings > Manage Actions access, role Read). Without it the Files pull is denied.
 name: conformance
 
 on:
@@ -39,6 +43,10 @@ jobs:
     timeout-minutes: 20
     env:
       TAG: ${{ inputs.tag || 'latest' }}
+      # The Files release checked with this job; a newer one is a deliberate bump.
+      FILES_IMAGE: ghcr.io/wod-sdk-beta/wod-sdk-beta.files/fss:0.1.29
+      # The cases that skip against an image, of 64; a rise means the job proves less than it did.
+      MAX_SKIPPED: 45
       # The suite's dotnet test restores WoD.* from GitHub Packages (NuGet.config).
       WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
     steps:
@@ -55,14 +63,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
-      # Development mode skips the HTTPS redirect a production host applies behind its ingress. The operator key is
-      # minted for this run only: hv_ plus 32 hex digits.
+      # Development mode skips the HTTPS redirect a production host applies behind its ingress. Every key is minted for
+      # this run only; the operator key is hv_ plus 32 hex digits. Of the settings deploy.yml marks required, service
+      # access is off: the suite calls with the operator key, which a host that takes service tokens refuses.
       - name: Start the released image
         run: |
           set -euo pipefail
           image="ghcr.io/${GITHUB_REPOSITORY,,}/harvest:$TAG"
           key="hv_$(openssl rand -hex 16)"
+          files_key="files_$(openssl rand -hex 16)"
           echo "::add-mask::$key"
+          echo "::add-mask::$files_key"
           echo "CONFORMANCE_API_KEY=$key" >> "$GITHUB_ENV"
           docker network create scfd-conformance
           docker run --detach --name scfd-db --network scfd-conformance \
@@ -76,10 +87,35 @@ jobs:
             sleep 2
           done
           [ "$ready" = true ] || { echo "::error::postgres:19-alpine never accepted connections"; exit 1; }
+          # Files creates its own database on the same server and keeps the logos in a throwaway volume.
+          docker run --detach --name files --network scfd-conformance --publish 127.0.0.1:8081:8080 \
+            --env ASPNETCORE_ENVIRONMENT=Development --env DatabaseSettings__Provider=Postgres \
+            --env DB_CONNECTION="Host=scfd-db;Database=files;Username=harvest;Password=conformance" \
+            --env Storage__Root=/data/blobs \
+            --env Files__Delivery__BaseUrl=http://files:8080 \
+            --env Files__Delivery__SigningKey="$(openssl rand -hex 32)" \
+            --env Files__Auth__ApiKeys__0__Id=scfd --env Files__Auth__ApiKeys__0__TenantId=scfd \
+            --env Files__Auth__ApiKeys__0__Sha256="$(printf %s "$files_key" | sha256sum | cut -d' ' -f1)" \
+            --env Files__Auth__ApiKeys__0__Scopes__0=files.read --env Files__Auth__ApiKeys__0__Scopes__1=files.write \
+            --volume files-data:/data "$FILES_IMAGE"
+          ready=false
+          for _ in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8081/health >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          [ "$ready" = true ] || { echo "::error::$FILES_IMAGE never reported healthy"; exit 1; }
+          # The worker stays off: the suite needs no run, and a nightly job reads no live source.
           docker run --detach --name scfd --network scfd-conformance --publish 127.0.0.1:8080:8080 \
             --env ASPNETCORE_ENVIRONMENT=Development \
             --env DB_CONNECTION="Host=scfd-db;Database=harvest;Username=harvest;Password=conformance" \
-            --env Scfd__Operator__ApiKey="$key" "$image"
+            --env Scfd__Operator__ApiKey="$key" \
+            --env Scfd__ServiceAccess__Enabled=false \
+            --env Scfd__Worker__Enabled=false \
+            --env Scfd__Assets__Files__BaseAddress=http://files:8080 \
+            --env Scfd__Assets__Files__ApiKey="$files_key" "$image"
           for _ in $(seq 1 30); do
             curl --fail --silent http://127.0.0.1:8080/health >/dev/null && exit 0
             sleep 2
@@ -88,8 +124,10 @@ jobs:
           exit 1
 
       # The Client suites whose fixtures reach the service over HTTP only: registration, reads, the pull feed, selector
-      # delivery and the subscription preview. The Run, Subjects and SourceOverview fixtures seed rows over a direct
-      # database connection, so they cannot run against the image. A filter that matches no test fails the run.
+      # delivery and the subscription preview. A case that declares a source skips (ImageRunSkipException), so only
+      # registration cases that need none and one selector case run: every read, pull feed and preview case skips. The
+      # Run, Subjects and SourceOverview fixtures seed rows over a direct database connection and are left out. A
+      # filter that matches no test fails the run.
       - name: Run the conformance suite against the image
         env:
           CONFORMANCE_BASE_URL: http://127.0.0.1:8080
@@ -98,11 +136,18 @@ jobs:
           suites=(ClientRegistrationConformanceTests ClientScfdReadConformanceTests ClientPostDeliveryConformanceTests
             ClientSelectorDeliveryConformanceTests ClientSubscriptionPreviewConformanceTests)
           filter=$(printf 'FullyQualifiedName~%s|' "${suites[@]}")
+          results="$RUNNER_TEMP/conformance"
           dotnet test engineering/codebase/scfd.backend-services/tests/Scfd.Tests.Conformance \
-            --filter "${filter%|}" -- RunConfiguration.TreatNoTestsAsError=true
+            --filter "${filter%|}" --results-directory "$results" --logger "trx;LogFileName=conformance.trx" \
+            -- RunConfiguration.TreatNoTestsAsError=true
+          [ -s "$results/conformance.trx" ] || { echo "::error::the run wrote no results"; exit 1; }
+          skipped=$({ grep -o 'outcome="NotExecuted"' "$results/conformance.trx" || true; } | wc -l)
+          echo "Cases skipped against the image: $skipped, at most $MAX_SKIPPED" >> "$GITHUB_STEP_SUMMARY"
+          [ "$skipped" -le "$MAX_SKIPPED" ] || { echo "::error::$skipped cases skipped, at most $MAX_SKIPPED may"; exit 1; }
 
       - name: Service and database logs
         if: failure()
         run: |
           docker logs scfd || true
+          docker logs files || true
           docker logs scfd-db || true

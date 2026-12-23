@@ -18,8 +18,12 @@
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
   </ItemGroup>
 
+  <!-- Every SCFD project, so the enum naming rule reads each assembly; a new one joins by its folder. -->
   <ItemGroup>
-    <ProjectReference Include="..\..\packages\Module\WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
+    <ProjectReference Include="..\..\packages\*\*.csproj" />
+    <ProjectReference Include="..\..\sources\*\*.csproj" />
+    <ProjectReference Include="..\..\delivery\*\*.csproj" />
+    <ProjectReference Include="..\..\service\*\*.csproj" />
   </ItemGroup>
 
   <ItemGroup>

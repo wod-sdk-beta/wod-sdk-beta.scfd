@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import posixpath
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +11,32 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location("runner", Path(__file__).parents[1] / "run-backend-tests.py")
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
+
+
+WORKFLOWS = runner.ROOT.parents[2] / ".github" / "workflows"
+# The test projects no publish workflow runs, each with its reason.
+UNGATED = {
+    "tests/Shared/Scfd.Tests.Shared.csproj": "support code the test tiers share; it holds no test",
+}
+
+
+def runner_arguments(workflow):
+    """Collect the arguments of every run-backend-tests.py command in a workflow file, comments aside."""
+    lines = workflow.read_text(encoding="utf-8").splitlines()
+    arguments = set()
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith("#") or "run-backend-tests.py" not in line:
+            continue
+        command, quote, _ = line.partition("run-backend-tests.py")[2].partition('"')
+        words = command.split()
+        # An unquoted command in a block continues over the lines that open with a flag or a folder.
+        for following in () if quote else lines[index + 1:]:
+            more = following.split()
+            if not more or not (more[0].startswith("--") or (runner.ROOT / more[0]).is_dir()):
+                break
+            words += more
+        arguments.update(word.rstrip("/") for word in words)
+    return arguments
 
 
 class BackendRunnerTests(unittest.TestCase):
@@ -38,18 +65,28 @@ class BackendRunnerTests(unittest.TestCase):
         self.trx.write_text(f"""<TestRun xmlns="urn:trx">
             <Results>{results}</Results>
             <ResultSummary outcome="{outcome}">
-              <Counters passed="{passed}" failed="{failed}" notExecuted="{skipped}" aborted="{aborted}" total="{total}"/>
+              <Counters passed="{passed}" failed="{failed}" notExecuted="0" aborted="{aborted}" total="{total}"/>
             </ResultSummary>
         </TestRun>""", encoding="utf-8")
 
     def test_completed_run_requires_a_successful_process_and_at_least_one_pass(self):
-        self.write_trx(skipped=1, total=2)
+        self.write_trx()
         self.assertTrue(self.run_suite())
         self.assertFalse(self.run_suite(exit_code=1))
         self.write_trx(passed=0, total=0)
         self.assertFalse(self.run_suite())
         self.write_trx(passed=0, skipped=1)
         self.assertFalse(self.run_suite())
+
+    def test_a_skipped_test_fails_the_gate_and_is_named(self):
+        self.write_trx(total=2, results="""
+            <UnitTestResult testName="Sources.Passes" outcome="Passed"/>
+            <UnitTestResult testName="Sources.Waits(value: 1)" outcome="NotExecuted"/>""")
+        self.assertFalse(self.run_suite())
+        output = str(self.report.call_args_list)
+        self.assertIn("1 skipped", output)
+        self.assertIn("Skipped `Sources.Waits`", output)
+        self.assertNotIn("incomplete", output)
 
     def test_incomplete_run_with_all_reported_tests_green_still_fails(self):
         for settings in ({"outcome": "Aborted"}, {"aborted": 1}, {"total": 2}, {"results": ""},
@@ -74,7 +111,18 @@ class BackendRunnerTests(unittest.TestCase):
         self.assertIn("Failed `Sources.Test`", output)
         self.assertNotIn("secret", output)
 
-    def test_both_unit_gates_include_range_data_and_every_unit_and_architecture_project(self):
+    def test_both_publish_workflows_run_every_test_project(self):
+        projects = {path.relative_to(runner.ROOT).as_posix() for path in runner.ROOT.rglob("*.Tests.*.csproj")}
+        self.assertLessEqual(set(UNGATED), projects, "an exception names a project that is gone")
+        units = {path.relative_to(runner.ROOT).as_posix() for path in runner.unit_projects(runner.SOLUTION)}
+        missed = []
+        for workflow in ("publish-docker-image.yml", "publish-packages.yml"):
+            arguments = runner_arguments(WORKFLOWS / workflow)
+            missed += [f"{workflow}: {project}" for project in sorted(projects - set(UNGATED))
+                       if not (project in units and "--unit" in arguments or posixpath.dirname(project) in arguments)]
+        self.assertEqual(missed, [])
+
+    def test_unit_selection_includes_range_data_and_every_unit_and_architecture_project(self):
         selected = runner.unit_projects(runner.SOLUTION)
         self.assertIn("Be.Data.Tests.Unit", {project.stem for project in selected})
         expected = [project for folder in (runner.ROOT / "tests", runner.ROOT / "to-extract")
