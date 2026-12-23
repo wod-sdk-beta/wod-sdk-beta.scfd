@@ -11,6 +11,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 /// <summary>Holds the SQL of a post link's observation (checks, schedule, state, events) and its evidence.</summary>
 internal static class PostgresLinkRepository
 {
+    /// <summary>Holds the wait before a link is checked again, and the first wait after a failed check.</summary>
+    private static readonly TimeSpan CheckInterval = TimeSpan.FromHours(6);
+
+    /// <summary>Holds the longest wait after failed checks in a row.</summary>
+    private static readonly TimeSpan MaxFailedCheckWait = TimeSpan.FromHours(48);
+
     /// <summary>Reads whether the link can be checked: it is live, checkable and its source is active.</summary>
     internal static async Task<bool> IsCheckableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
@@ -35,10 +41,18 @@ internal static class PostgresLinkRepository
         Convert.ToInt32(await connection.ScalarAsync(transaction, """
             UPDATE scfd.link_schedule SET last_checked_at=@now,check_count=check_count+1,
                 consecutive_missing=CASE WHEN @present THEN 0 ELSE consecutive_missing+1 END,last_outcome=@outcome,
-                last_seen_at=CASE WHEN @present THEN @now ELSE last_seen_at END,next_check_at=@next,is_due=true
+                last_seen_at=CASE WHEN @present THEN @now ELSE last_seen_at END,fail_count=0,next_check_at=@next,is_due=true
             WHERE link_id=@link RETURNING consecutive_missing
             """, ct, ("now", now), ("present", signal == LinkSignalType.Present),
-            ("outcome", signal.ToString()), ("next", now.AddHours(6)), ("link", linkId)));
+            ("outcome", signal.ToString()), ("next", now + CheckInterval), ("link", linkId)));
+
+    /// <summary>Moves the next check of a link that could not be read on, longer for each failure in a row.</summary>
+    internal static Task<int> RecordFailedCheckAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now,
+        CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            UPDATE scfd.link_schedule SET fail_count=fail_count+1,
+                next_check_at=@now+LEAST(@most,@first*power(2::double precision,LEAST(fail_count,10))) WHERE link_id=@link
+            """, ct, ("now", now), ("first", CheckInterval), ("most", MaxFailedCheckWait), ("link", linkId));
 
     /// <summary>Moves the link to a state and writes the state event.</summary>
     internal static Task<int> SetStateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, LinkStatus from, LinkStatus next,

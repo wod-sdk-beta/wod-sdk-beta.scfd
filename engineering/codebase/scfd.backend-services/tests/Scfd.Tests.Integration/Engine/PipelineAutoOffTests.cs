@@ -156,6 +156,24 @@ public sealed class PipelineAutoOffTests
     }
 
     [Fact]
+    public async Task ACaptureRunWhoseDetailsAllFail_ShouldCount_WhenOnlyItsCatalogPageFinished()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(schedules: [Interval(WorkType.Capture)]);
+        Fixtures(host);
+        host.Fetcher.Set("https://mstar.uz/events/1", (_, _) => Task.FromResult(new FetchResponse
+        {
+            OutcomeType = FetchOutcomeType.UnexpectedContent, ResourceUsage = new() { Requests = 1 },
+        }));
+
+        var unread = await RunAsync(host, registration.PipelineId);
+
+        unread.Captured.Should().Be(0);
+        unread.Failed.Should().BePositive();
+        (await StateAsync(host, registration.PipelineId)).Failures.Should().Be(1, "a reader that reads no detail must not run on for ever");
+    }
+
+    [Fact]
     public async Task APipelinesOwnCount_ShouldWinOverTheHostsAndZeroShouldNeverTurnItOff()
     {
         await using var host = await EngineHost.StartAsync();

@@ -5,6 +5,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -58,8 +59,10 @@ internal sealed class WorkCompletion(
                 return false;
         }
 
-        RunReasonType? limit = await LimitAsync(connection, transaction, claim, now, ct, resumableCapture);
+        RunReasonType? limit = await LimitAsync(connection, transaction, claim, now, ct);
         bool withinLimits = limit is null;
+        bool ok = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone;
+        bool refused = IsRefusal(result.OutcomeType);
         int captured = 0;
         int created = 0;
         int unchanged = 0;
@@ -96,20 +99,28 @@ internal sealed class WorkCompletion(
         if (result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Unrecognized
             && result.CompletionReasonType is RunReasonType.ItemLimit or RunReasonType.PageLimit)
             limit ??= result.CompletionReasonType;
-        if (result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone)
+        if (ok)
             foreach (LinkObservation observation in result.Links)
             {
                 if (result.Captures.Count > 0 && !savedKeys.Contains(observation.ExternalKey))
                     continue;
-                if (result.OutcomeType == FetchOutcomeType.Gone && (claim.Item.Payload is null || claim.Frozen.Type == WorkType.PostFollowUpCapture))
+                // A page found gone is evidence on the link the store holds for it, and on nothing when it holds none.
+                string? key = result.OutcomeType == FetchOutcomeType.Gone
+                    ? await StoredKeyAsync(connection, transaction, claim.Item, observation.ExternalKey, ct) : observation.ExternalKey;
+                if (key is null)
                     continue;
 
                 Result<PostModel> observed = await posts.ObserveLinkAsync(claim.Item.ContentSourceId,
-                    observation, claim.Item.RunId, ct);
+                    observation with { ExternalKey = key }, claim.Item.RunId, ct);
 
                 if (observed is Result<PostModel>.Failure failure)
                     throw new StoreRefusalException(failure.Error.Message);
             }
+
+        // A link that could not be read moves on in the queue, so the links behind it are reached.
+        if (!ok && claim.Frozen.Type is WorkType.Check or WorkType.Refresh
+            && PostgresDiscoveryRepository.PayloadId(claim.Item, "linkId") is { } unread)
+            await PostgresLinkRepository.RecordFailedCheckAsync(connection, transaction, unread, now, ct);
 
         int discovered = 0;
         int savedResults = 0;
@@ -124,7 +135,9 @@ internal sealed class WorkCompletion(
             if (processingOutput is not null && savedResults > 0)
                 captured++;
         }
-        else if (claim.Frozen.Type == WorkType.PostPreviewCapture && limit is null && result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone)
+        // The cursor keeps a page the host refused or the network lost; any other answer finishes the page.
+        else if (claim.Frozen.Type == WorkType.PostPreviewCapture && limit is null
+            && !refused && result.OutcomeType is not (FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout))
         {
             var (found, isPageLimit) = await PostgresDiscoveryRepository.CompleteCatalogAsync(connection, transaction, claim.Frozen,
                 claim.Item, result.Next, now, ct);
@@ -169,8 +182,6 @@ internal sealed class WorkCompletion(
                     ct, ("id", claim.Item.RunId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.PageLimit)));
         }
 
-        bool ok = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone;
-        bool refused = IsRefusal(result.OutcomeType);
         if (resumableCapture)
             now = clock.GetUtcNow();
         bool rateLimitedCapture = resumableCapture && result.OutcomeType == FetchOutcomeType.RateLimited;
@@ -216,7 +227,7 @@ internal sealed class WorkCompletion(
             """, ct, ("id", claim.Item.WorkItemId), ("run", claim.Item.RunId), ("now", now),
             ("state", deferred ? "queued" : ok ? "done" : refused ? "blocked" : "failed"),
             ("outcome", SnakeCaseEnum<FetchOutcomeType>.ToText(result.OutcomeType)), ("deferred", deferred), ("resume", resumeAt),
-            ("message", result.Message), ("captured", captured), ("created", created), ("unchanged", unchanged), ("discovered", discovered),
+            ("message", StoredText.Clean(result.Message)), ("captured", captured), ("created", created), ("unchanged", unchanged), ("discovered", discovered),
             ("retry", result.RetryAfter is { } retry ? now + retry : null), ("http", httpStatus is { } status ? (short)status : null),
             ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("network", claim.Frozen.Type != WorkType.PostContentProcessing),
             ("attempt", claim.Item.Attempt+1), ("operations", trace.Snapshot()),
@@ -240,7 +251,7 @@ internal sealed class WorkCompletion(
             "SELECT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))", ("run", claim.Item.RunId)))
         {
             if (await pending.ExecuteScalarAsync(ct) is true)
-                limit ??= await LimitAsync(connection, transaction, claim, now, ct, resumableCapture);
+                limit ??= await LimitAsync(connection, transaction, claim, now, ct);
         }
 
         // The verdict comes with the terminal write, so only the transaction that finished the run judges it.
@@ -251,7 +262,7 @@ internal sealed class WorkCompletion(
                 """
                 UPDATE scfd.work_item SET state='blocked',finished_at=@now,last_error=@message,lease_owner=NULL,lease_until=NULL
                   WHERE run_id=@run AND state IN ('queued','running')
-                """, ct, ("run", claim.Item.RunId), ("now", now), ("message", result.Message ?? "Run limit reached."));
+                """, ct, ("run", claim.Item.RunId), ("now", now), ("message", StoredText.Clean(result.Message) ?? "Run limit reached."));
             await using NpgsqlCommand finish = connection.Command(transaction,
                 $"""
                 UPDATE scfd.runs r SET status='partial',finished_at=@now,completion_reason_type=@reason,
@@ -269,41 +280,42 @@ internal sealed class WorkCompletion(
             verdict = null;
         }
         else
-        {
-            await using NpgsqlCommand finish = connection.Command(transaction,
-                $"""
-                UPDATE scfd.runs r SET status=CASE WHEN completion_reason_type IS NOT NULL THEN 'partial'
-                    WHEN failed=0 THEN 'completed' WHEN captured+unchanged>0 THEN 'partial' ELSE 'failed' END,
-                  completion_reason_type=coalesce(completion_reason_type,CASE WHEN failed=0 THEN @exhausted ELSE @detailFailures END),finished_at=@now
-                WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))
-                RETURNING {PipelineAutoOff.Verdict}
-                """, ("run", claim.Item.RunId), ("now", now), ("exhausted", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.Exhausted)),
-                ("detailFailures", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.DetailFailures)));
-            verdict = await finish.ExecuteScalarAsync(ct) as string;
-        }
+            verdict = await PostgresRunRepository.FinishAsync(connection, transaction, claim.Item.RunId, now, ct);
         await transaction.CommitAsync(ct);
 
         return verdict == "failed";
     }
 
+    /// <summary>Reads the external key of the link the store holds for an item, or null when it holds none.</summary>
+    /// <remarks>A catalog may name an item by another key than its page does; the listing then knows its link.</remarks>
+    private static async Task<string?> StoredKeyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, string key,
+        CancellationToken ct) =>
+        await connection.ScalarAsync(transaction, """
+            SELECT external_key FROM scfd.post_links
+            WHERE content_source_id=@source
+              AND (external_key=@key OR id=(SELECT link_id FROM scfd.discoveries WHERE id=@discovery::uuid))
+            ORDER BY external_key=@key LIMIT 1
+            """, ct, ("source", item.ContentSourceId), ("key", StoredText.Clean(key)),
+            ("discovery", PostgresDiscoveryRepository.PayloadId(item, "discoveryId"))) as string;
+
+    /// <summary>Returns the limit the run has reached, or null while it may work on.</summary>
+    /// <remarks>Time counts while a claim works, at most a lease each, never while the host is waited for.</remarks>
     private async Task<RunReasonType?> LimitAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         WorkClaim claim,
         DateTimeOffset now,
-        CancellationToken ct,
-        bool resumableCapture)
+        CancellationToken ct)
     {
         await using NpgsqlCommand command = connection.Command(transaction,
             """
-            SELECT captured+unchanged,requests,bytes,
-              CASE WHEN @resumable THEN COALESCE((
-                SELECT sum(GREATEST(interval '0',LEAST(COALESCE(a.finished_at,@now),
-                  CASE WHEN a.outcome='interrupted' THEN a.started_at+@lease ELSE @now END)-a.started_at))
-                FROM scfd.step_attempts a WHERE a.run_id=r.id
-              ),interval '0') ELSE @now-coalesce(started_at,queued_at) END
+            SELECT captured+unchanged,requests,bytes,COALESCE((
+                SELECT sum(upper(span)-lower(span)) FROM (
+                  SELECT unnest(range_agg(tstzrange(a.started_at,
+                    GREATEST(a.started_at,LEAST(COALESCE(a.finished_at,@now),a.started_at+@lease))))) AS span
+                  FROM scfd.step_attempts a WHERE a.run_id=r.id) worked),interval '0')
             FROM scfd.runs r WHERE id=@id
-            """, ("id", claim.Item.RunId), ("now", now), ("resumable", resumableCapture), ("lease", options.Value.LeaseDuration));
+            """, ("id", claim.Item.RunId), ("now", now), ("lease", options.Value.LeaseDuration));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);
         PipelineLimits limits = claim.Frozen.Pipeline.Limits;

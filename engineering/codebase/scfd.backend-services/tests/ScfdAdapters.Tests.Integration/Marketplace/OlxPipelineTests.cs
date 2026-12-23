@@ -102,6 +102,7 @@ public sealed class OlxPipelineTests
         Value(await runs.GetAsync(unknown)).Failed.Should().Be(2);
         Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.Single().CheckCount == 1);
 
+        clock.Advance(TimeSpan.FromHours(7));
         fetcher.State = "inactive";
         Guid firstMissing = Value(await runs.StartAsync(pipeline, WorkType.Check)).Id;
         await Drain(engine, clock);

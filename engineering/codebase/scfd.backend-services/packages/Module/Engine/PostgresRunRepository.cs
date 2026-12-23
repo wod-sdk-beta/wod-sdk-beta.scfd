@@ -135,6 +135,20 @@ internal static class PostgresRunRepository
             "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.content_source_id=@source", ct,
             ("run", runId), ("source", contentSourceId)) is not null;
 
+    /// <summary>Finishes a run that has no work left; returns its auto-off verdict, or null while work is left.</summary>
+    internal static async Task<string?> FinishAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, DateTimeOffset now,
+        CancellationToken ct) =>
+        await connection.ScalarAsync(transaction,
+            $"""
+            UPDATE scfd.runs r SET status=CASE WHEN completion_reason_type IS NOT NULL THEN 'partial'
+                WHEN failed=0 THEN 'completed' WHEN {RunSqlConstants.HasFinishedWork} THEN 'partial' ELSE 'failed' END,
+              completion_reason_type=coalesce(completion_reason_type,CASE WHEN failed=0 THEN @exhausted ELSE @detailFailures END),
+              started_at=coalesce(started_at,@now),finished_at=@now
+            WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))
+            RETURNING {PipelineAutoOff.Verdict}
+            """, ct, ("run", runId), ("now", now), ("exhausted", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.Exhausted)),
+            ("detailFailures", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.DetailFailures))) as string;
+
     /// <summary>Cancels an unfinished run, blocks its queued and running work and closes its open attempts.</summary>
     internal static async Task CancelAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, DateTimeOffset now,
         CancellationToken ct) =>

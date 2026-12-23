@@ -91,8 +91,8 @@ internal sealed class RunScheduler(
             catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 await transaction.RollbackAsync(CandidateSavepoint, cancellationToken);
-                logger.LogWarning(error, "The {ScheduleKind} schedule {ScheduleId} could not queue its run; it is tried again after {RetryAfter}",
-                    KindName(kind), id, FailedScheduleRetry);
+                logger.LogWarning("The {ScheduleKind} schedule {ScheduleId} could not queue its run ({Error}); it is tried again after {RetryAfter}",
+                    KindName(kind), id, EngineExceptions.NameOf(error), FailedScheduleRetry);
                 // The row's next slot moves on, so it stops sorting first and the rows behind it are reached.
                 await connection.ExecuteAsync(transaction,
                     "UPDATE scfd.schedules SET next_due_at=@next WHERE id=@id", cancellationToken, ("id", id), ("next", now + FailedScheduleRetry));
@@ -122,20 +122,19 @@ internal sealed class RunScheduler(
         }
         catch (Exception error) when (error is ArgumentException or Cronos.CronFormatException or TimeZoneNotFoundException)
         {
-            logger.LogWarning(error, "Disabling invalid {ScheduleKind} schedule {ScheduleId}", KindName(schedule.Type), id);
+            logger.LogWarning("Disabling invalid {ScheduleKind} schedule {ScheduleId} ({Error})", KindName(schedule.Type), id,
+                EngineExceptions.NameOf(error));
             await connection.ExecuteAsync(transaction,
                 "UPDATE scfd.schedules SET is_enabled=false WHERE id=@id", cancellationToken, ("id", id));
             return false;
         }
 
-        bool inserted = false;
         var outcome = new RunPlanner.QueueOutcome();
         if (due <= now)
         {
             // A slot that finds its pipeline's run still active queues nothing: the slot passes, the stamp stays.
-            Result<Guid> result = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services,
+            await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services,
                 schedule.Type, now, id, due, loaded, cancellationToken, outcome);
-            inserted = result is Result<Guid>.Success;
         }
         await connection.ExecuteAsync(transaction,
             "UPDATE scfd.schedules SET next_due_at=@next,last_queued_at=CASE WHEN @ran THEN @now ELSE last_queued_at END WHERE id=@id",
@@ -144,7 +143,7 @@ internal sealed class RunScheduler(
         if (outcome.HasFailed && await autoOff.TurnOffIfDueAsync(connection, transaction, pipelineId, now, cancellationToken))
             turnedOff.Add(pipelineId);
 
-        return inserted;
+        return outcome.IsCreated;
     }
 
     /// <summary>Names a schedule kind in log text: a stage by its full name, any other by its stored name.</summary>

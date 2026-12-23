@@ -433,7 +433,7 @@ public sealed class InstagramPipelineTests
         var run = await fixture.CaptureAsync();
 
         run.Requests.Should().Be(2);
-        run.Status.Should().Be(hasEmptySecondPage ? RunStatus.Failed : RunStatus.Partial);
+        run.Status.Should().Be(RunStatus.Partial, "the second page was read, so the run is neither completed nor failed");
         run.CompletionReasonType.Should().Be(hasEmptySecondPage ? RunReasonType.DetailFailures : RunReasonType.ItemLimit);
         run.Captured.Should().Be(hasEmptySecondPage ? 0 : 1);
         fixture.Http.Calls.Should().HaveCount(2);

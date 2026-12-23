@@ -40,6 +40,9 @@ internal sealed partial class ModulePostBroker(
     {
         if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null)
             return Invalid<CaptureSaveResult>("A capture and an envelope with its extraction stamp are required.");
+
+        (capture, envelope) = (StoredText.Clean(capture), StoredText.Clean(envelope));
+
         if (string.IsNullOrWhiteSpace(capture.ExternalKey) || !IsWebUrl(capture.Url) || !IsWebUrl(capture.RequestUrl) || !IsWebUrl(capture.FinalUrl) || !Enum.IsDefined(capture.RoleType))
             return Invalid<CaptureSaveResult>("A capture requires a source-local key and absolute HTTP(S) URLs.");
         if (capture.CapturedAtUtc.Offset != TimeSpan.Zero)

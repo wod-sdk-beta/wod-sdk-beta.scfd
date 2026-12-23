@@ -1,3 +1,4 @@
+using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
@@ -176,6 +177,8 @@ public sealed class GenericStepBroker : IStepBroker
                 {
                     StepKey = target.IsListing ? "enumerate" : "detail",
                     Target = target.Url,
+                    // The detail step proves its page's identity by the same key a check does.
+                    Payload = !target.IsListing && target.ExternalKey is { } key ? JsonSerializer.SerializeToElement(new { externalKey = key }) : null,
                     Discovery = target.IsListing ? null : target,
                 }).ToList();
 

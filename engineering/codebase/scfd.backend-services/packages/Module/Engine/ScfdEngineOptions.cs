@@ -15,7 +15,7 @@ public sealed class ScfdEngineOptions
     public int MaxRequests { get; set; } = 5000;
     /// <summary>Gets or sets the default maximum byte count for a run.</summary>
     public long MaxBytes { get; set; } = 100_000_000;
-    /// <summary>Gets or sets the default maximum runtime.</summary>
+    /// <summary>Gets or sets the default time a run may work, not counting its waits for the host.</summary>
     public TimeSpan MaxDuration { get; set; } = TimeSpan.FromHours(1);
     /// <summary>Gets or sets the initial host pause following a refusal.</summary>
     public TimeSpan RefusalBackoff { get; set; } = TimeSpan.FromMinutes(15);

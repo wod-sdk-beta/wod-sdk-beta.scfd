@@ -15,7 +15,7 @@ public enum RunStatus
     /// <summary>A limit, a block or failures ended it early.</summary>
     Partial,
 
-    /// <summary>It captured nothing and failed.</summary>
+    /// <summary>It failed without finishing a work item.</summary>
     Failed,
 
     /// <summary>A person cancelled it.</summary>

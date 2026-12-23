@@ -15,7 +15,7 @@ internal sealed class StepTrace(
 {
     private readonly List<RunOperationModel> operations = [];
 
-    internal string Snapshot() => StoreJson.Write(operations);
+    internal string Snapshot() => StoredText.CleanJson(StoreJson.Write(operations));
 
     internal async Task<int> BeginAsync(string key)
     {
@@ -70,7 +70,8 @@ internal sealed class StepTrace(
         }
         catch (NpgsqlException error)
         {
-            logger.LogWarning(error, "Could not publish operation progress for work item {WorkItemId}", item.WorkItemId);
+            logger.LogWarning("Could not publish operation progress for work item {WorkItemId} ({Error})", item.WorkItemId,
+                EngineExceptions.NameOf(error));
         }
     }
 
@@ -80,6 +81,6 @@ internal sealed class StepTrace(
         JsonException { LineNumber: long line, BytePositionInLine: long offset } => new(StepOperationStatus.Failed,
             Message: $"Invalid JSON at line {line + 1}, byte {offset}."),
         JsonException => new(StepOperationStatus.Failed, Message: "The JSON did not match the expected shape."),
-        _ => new(StepOperationStatus.Failed, Message: error.GetType().Name),
+        _ => new(StepOperationStatus.Failed, Message: EngineExceptions.NameOf(error)),
     };
 }

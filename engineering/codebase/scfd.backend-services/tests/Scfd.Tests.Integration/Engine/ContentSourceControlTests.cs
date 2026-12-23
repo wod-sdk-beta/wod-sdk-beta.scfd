@@ -51,6 +51,9 @@ public sealed class ContentSourceControlTests
         EngineHost.Data(await ContentSourceRunControls.SetAsync(host.Services, pipeline.ContentSourceId, isPaused: false)).Status.Should().Be(ContentSourceStatus.Active);
         EngineHost.Data(await runs.StartAsync(pipeline.Id)).Id.Should().Be(queued.Id);
         EngineHost.Data(await registry.GetPipelineAsync(other.Id)).Should().BeEquivalentTo(other);
+        (await engine.QueueDueAsync()).Should().Be(0, "the run queued before the pause is still active");
+        await host.DrainAsync();
+        host.Clock.Advance(TimeSpan.FromHours(1));
         (await engine.QueueDueAsync()).Should().Be(1);
     }
 

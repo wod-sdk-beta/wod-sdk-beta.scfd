@@ -161,19 +161,20 @@ internal static class RunPlanner
             ("outcome", available ? null : "capability_unavailable"), ("reason", available ? null : "source_outcome"),
             ("message", available ? null : kind == WorkType.PostPreviewCapture && catalog is null
                 ? "This pipeline has no published discovery catalog." : "No registered adapter offers this work kind."));
+        if (inserted == 0)
+        {
+            // The slot already had its run, which has ended: it is returned as it stands and gets no more work.
+            await using NpgsqlCommand taken = connection.Command(transaction,
+                "SELECT id FROM scfd.runs WHERE pipeline_id=@pipeline AND type=@kind AND scheduled_for=@slot",
+                ("pipeline", pipeline.Id), ("kind", SnakeCaseEnum<WorkType>.ToText(kind)), ("slot", scheduledFor ?? now));
+
+            return Result<Guid>.Ok((Guid)(await taken.ExecuteScalarAsync(ct))!);
+        }
         if (outcome is not null)
         {
-            outcome.IsCreated = inserted == 1;
-            outcome.HasFailed = inserted == 1 && !available;
+            outcome.IsCreated = true;
+            outcome.HasFailed = !available;
         }
-
-        await using (NpgsqlCommand actual = connection.Command(transaction,
-            "SELECT id FROM scfd.runs WHERE pipeline_id=@pipeline AND type=@kind AND scheduled_for=@slot",
-            ("pipeline", pipeline.Id), ("kind", SnakeCaseEnum<WorkType>.ToText(kind)), ("slot", scheduledFor ?? now)))
-        {
-            runId = (Guid)(await actual.ExecuteScalarAsync(ct))!;
-        }
-
         if (!available)
             return Result<Guid>.Ok(runId);
 
@@ -193,12 +194,17 @@ internal static class RunPlanner
         else if (kind is WorkType.Check or WorkType.Refresh)
         {
             var links = new List<(Guid Id, string Url, string ExternalKey)>();
+            // Several pipelines of one source share its links: a link another active one's run still holds is left to it.
             await using (NpgsqlCommand known = connection.Command(transaction,
                 """
                 SELECT l.id,l.url,l.external_key FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
                 WHERE l.content_source_id=@source AND l.retired_at IS NULL
                   AND (@refresh OR s.next_check_at IS NULL OR s.next_check_at<=@now)
                   AND l.check_capability <> 'none'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id JOIN scfd.pipelines p ON p.id=w.pipeline_id
+                    WHERE w.state IN ('queued','running') AND r.type IN ('check','refresh')
+                      AND p.status='active' AND p.content_source_id=@source AND w.payload->>'linkId'=l.id::text)
                 ORDER BY s.next_check_at NULLS FIRST,l.id LIMIT @limit
                 """, ("source", source.Id), ("refresh", kind == WorkType.Refresh),
                 ("now", now), ("limit", pipeline.Limits.MaxProbes ?? pipeline.Limits.MaxItems ?? 2000)))
@@ -344,7 +350,7 @@ internal static class RunPlanner
             """, ct, ("id", Guid.CreateVersion7(now)), ("run", runId),
             ("pipeline", frozen.Pipeline.Id), ("host", plan.HostKey), ("step", step.Key), ("lane", lane),
             ("plan", StoreJson.Write(plan)), ("target", address),
-            ("payload", target.Payload?.GetRawText()), ("priority", (short)(target.PriorityLevel ?? WorkPriorityLevel.Fresh)), ("now", now));
+            ("payload", StoredText.CleanJson(target.Payload)), ("priority", (short)(target.PriorityLevel ?? WorkPriorityLevel.Fresh)), ("now", now));
 
         return added == 0 ? EnqueueResultType.Skipped : EnqueueResultType.Enqueued;
     }

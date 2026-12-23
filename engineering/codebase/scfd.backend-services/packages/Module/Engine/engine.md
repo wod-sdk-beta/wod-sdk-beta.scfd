@@ -70,8 +70,14 @@ calls the adapter's brokers.
 - cancellation fences running claims; a late result cannot overwrite cancellation or a replacement owner's result
 - a refusal pauses its lane and normally terminates the run as partial
 - an opt-in serial capture keeps the same work item and cursor on a rate limit for up to three resumptions per page
-- a resumable capture counts processing attempts toward its duration budget and actual requests toward its request budget.
-  Its run audit records the retry boundary, and cancellation still blocks the queued page
+- a resumable capture's run audit records the retry boundary, and cancellation still blocks the queued page
+- the duration budget counts the time in which at least one of the run's claims worked, at most a lease per claim; waiting for a
+  busy lane or a paused host does not count
+- so no run lives for ever: the page and item limits admit finitely many items, each is claimed at most `MaxAttemptsPerItem` times for
+  one lease, a host's pause ends (after 64 x `RefusalBackoff` at most, or its Retry-After), and a lane claims its items oldest first
+  (no adapter sets a priority), so a newer run never overtakes an older one
+- a run with no work left is `completed` when no item failed, `partial` when at least one finished, `failed` when none did
+  (`PostgresRunRepository.FinishAsync`); a limit or a refusal ends it `partial`
 - a lane's pause doubles with each refusal in a row (`RefusalBackoff` × 2^n, n capped at 6); a successful network step on
   the lane resets the count, so the next refusal backs off from the first step
 - `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` verb) is the one write that lowers a pause: under the scheduler
@@ -80,8 +86,9 @@ calls the adapter's brokers.
 - `PipelineAutoOff` turns a pipeline's capture, check, refresh, Post Preview Capture and Post FollowUp Capture schedules off after `AutoOffAfter` failed
   runs in a row (a pipeline's `auto_off_after` wins; 0 never): the count is read from `scfd.runs`, never stored, as the leading
   `failed` verdicts of `PipelineAutoOff.Verdict` (`skip` for `completed no_items`, cancelled and still-active runs, and a `partial`
-  run with nothing saved and no failed step; `reset` for anything saved or any other `completed` run) among runs queued at or after
-  `failures_since`; completion only reports its run's verdict, and the check runs after its commit (`AfterFailedRunAsync`, under the
+  run with nothing saved and no failed step; `reset` for anything saved, any other `completed` run, and a run that finished an item.
+  Catalog pages alone do not reset a capture or preview run a refusal ended, or a capture run whose details all failed: a host that
+  refuses every detail and a reader that reads none both count) among runs queued at or after `failures_since`; completion only reports its run's verdict, and the check runs after its commit (`AfterFailedRunAsync`, under the
   scheduler lock) or, for a run that failed at queue time, in the scheduler's own transaction; turning a row back on clears the
   record and sets `failures_since`
 - a page result's follow-up targets are admitted in groups: details the container has no link for, listings and other
@@ -91,6 +98,12 @@ calls the adapter's brokers.
 - a schedule's `last_queued_at` moves only when its slot inserted a run; a slot that finds the pipeline's run still
   active passes without a stamp
 - known-link checks use their next-check time and preserve each link's external identity, including JSON-LD fragment IDs
+- the pipelines of a source share its links: a check or refresh leaves out a link that another active pipeline's queued or running
+  check item holds; a paused pipeline's item holds nothing back
+- a check that could not read its link moves the link's next check on by 6 h, doubled for each failure in a row (`link_schedule.fail_count`)
+  up to 48 h, and is no check: `check_count`, the missing count and the run's `unchanged` stay; an observation resets the count
+- a page found gone is evidence on the link the source holds for it, whatever kind of run read it: the link of the listing it was
+  read for, else the one with its external key; without such a link nothing is recorded
 - `ContentSourceRunPagesTests` fixture: five runs share each queue time, so ties fall within a pipeline as well as across them;
   every seventh run failed, every eleventh stopped partway, at its page limit (no attention) or its request budget (attention)
 - `StageTuningTests` fixtures: one shared pool holds one source per site and its ads
@@ -104,7 +117,8 @@ calls the adapter's brokers.
 
 - each due schedule row works under its own savepoint: a row that throws rolls back alone, is logged and tried again after
   `FailedScheduleRetry` (`PipelineConstants.MinInterval`); a bad cron or time zone disables the row (`ScheduleCron` throws
-  `Cronos.CronFormatException`); a pipeline turned off this tick queues nothing more
+  `Cronos.CronFormatException`); a pipeline turned off this tick queues nothing more; a tick counts only the runs it created
+- a slot that already had its run returns that run as it stands: an ended run gets no more work
 - a scheduled slot with nothing due queues no run and passes without a stamp, so a 15 s cadence does not fill a pipeline's run
   lists with `no_items` runs; a manual run records `no_items`; a scheduled Post Content Processing slot with no reading to
   process passes the same way
@@ -121,11 +135,16 @@ calls the adapter's brokers.
 
 - a claim fails, in its own transaction, an item already claimed `MaxAttemptsPerItem` (5) times, gated rate-limit resumes aside, or
   whose frozen run or plan no longer reads, then claims the next due item (at most 20 failures per call); the stored message
-  names the exception's type and JSON path only, as its text may quote the post
+  names the exception's type and JSON path only, as its text may quote the post. Its target is released as after a failed read: a
+  catalog page is finished, a discovery counts a failed attempt, a link's next check moves on
 - an operator-paused source holds its runs that have not started; a run that already started finishes its work
 - completion locks the run before its claim, as cancellation does; a cancelled or expired result writes nothing
-- a refusal by the post store rolls the completion back; a fresh owner-fenced completion fails the item with the store's message
-  and finishes the run as usual, so the claim does not wait out its lease
+- a refusal by the post store, or data PostgreSQL rejects (SQLSTATE class 22 or 23), rolls the completion back; a fresh owner-fenced
+  completion fails the item with the store's message or the SQLSTATE and finishes the run as usual, so the claim does not wait out its
+  lease; any other store error keeps the lease, and the item is claimed again
+- `StoredText` removes U+0000, which PostgreSQL stores in neither text nor jsonb, where captures, listings, payloads, processing
+  results and messages enter the store, so no source handles it
+- the engine's logs name an exception by its type, with the SQLSTATE of a PostgreSQL error (`EngineExceptions.NameOf`), never by its text
 - the worker waits `PollInterval` or until a running claim ends, whichever comes first: a run's own completion locks its run row
   and the claim query skips locked rows, so a full wait would leave the slots idle; a finished claim is dropped first so
   `Task.WhenAny` cannot return at once; with no parallel run only the shared slot works; a failed scheduler tick rolls back only
@@ -146,8 +165,15 @@ calls the adapter's brokers.
 - a parked discovery is due again only when its fingerprint changes; it keeps its attempt count, so one more failure parks it
   again; a capture or a gone finding resets the count; a listing that changed meanwhile goes back to pending, due now, with its
   count, since the fetch read an older revision
+- a host that refuses (challenge, waiting room, block, rate limit) says nothing about the listing: it keeps its state and count and is
+  due again at once, behind the others already due, or after the host's Retry-After; a page that robots rules, a restriction or a login
+  keeps out of reach counts as a failure
+- a listing found gone is read again once `GoneDetailRetry` (24 h) has passed and a catalog still lists it; sightings before that
+  change nothing, and each new gone finding starts the wait again
 - the fingerprint changes on a new URL, a later source modification time, or other native fields; a listing is new when first saved
-  `pending` or put back to `pending` by a changed fingerprint, never when already pending, captured, failed or gone and unchanged
+  `pending` or put back to `pending` by a changed fingerprint or the wait after a gone finding, never otherwise
+- a catalog page is finished when it is read, found gone or answers something that cannot be read; a refusal or a network failure keeps
+  it, so the next run starts there
 - a Post Preview Capture run seeds the cursor's unfinished pages, or the entry page when none is left; with restart it clears
   every cursor row of the pipeline first, as a full or new walk does on every run; a page result's listings go first, so a walk that
   stops at a page with nothing new knows it before it queues the next page

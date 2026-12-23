@@ -21,6 +21,9 @@ internal static class PostgresDiscoveryRepository
     /// <summary>Holds the maximum retry delay after a failed detail fetch.</summary>
     internal static readonly TimeSpan MaxDetailRetry = TimeSpan.FromHours(24);
 
+    /// <summary>Holds how long a listing found gone waits before a catalog that still lists it wakes it.</summary>
+    internal static readonly TimeSpan GoneDetailRetry = TimeSpan.FromHours(24);
+
     // The waits after failures 1 to DetailAttemptLimit - 1, by stored attempt count + 1; declared after its waits.
     private static readonly TimeSpan[] DetailRetries = [.. Enumerable.Range(1, DetailAttemptLimit - 1).Select(DetailRetryAfter)];
 
@@ -28,6 +31,10 @@ internal static class PostgresDiscoveryRepository
     private const string ListingChanged = "(saved.url<>excluded.url"
         + " OR excluded.source_modified_at>COALESCE(saved.source_modified_at,'-infinity')"
         + " OR (excluded.native_fields IS NOT NULL AND saved.native_fields IS DISTINCT FROM excluded.native_fields))";
+
+    // A catalog observation that puts a saved listing back to pending: a changed one, or a gone one past its wait.
+    private const string ListingWakes = "(" + ListingChanged
+        + " OR (saved.detail_state='gone' AND saved.next_detail_at<=excluded.next_detail_at))";
 
     /// <summary>Returns the wait after a discovery's <paramref name="attempt"/>th failed detail fetch.</summary>
     internal static TimeSpan DetailRetryAfter(int attempt)
@@ -78,9 +85,7 @@ internal static class PostgresDiscoveryRepository
         NpgsqlTransaction transaction, FrozenRun frozen, StepItem item, IReadOnlyList<StepTarget> next,
         DateTimeOffset now, CancellationToken ct)
     {
-        await connection.ExecuteAsync(transaction, """
-            UPDATE scfd.catalog_pages SET completed_at=@now WHERE pipeline_id=@pipeline AND target_key=@key
-            """, ct, ("pipeline", item.PipelineId), ("key", Key(item.Target)), ("now", now));
+        await CompletePageAsync(connection, transaction, item, now, ct);
         int found = 0;
         bool isPageLimit = false;
         bool anyNew = false;
@@ -117,7 +122,7 @@ internal static class PostgresDiscoveryRepository
                 INSERT INTO scfd.catalog_pages(pipeline_id,target_key,target,payload,entry_url,queued_at)
                 VALUES(@pipeline,@key,@target,@payload::jsonb,@entry,@now) ON CONFLICT DO NOTHING
                 """, ct, ("pipeline", item.PipelineId), ("key", Key(address)), ("target", address),
-                ("payload", target.Payload?.GetRawText()), ("entry", frozen.CatalogEntry), ("now", now));
+                ("payload", StoredText.CleanJson(target.Payload)), ("entry", frozen.CatalogEntry), ("now", now));
             if (added > 0)
                 isPageLimit |= await RunPlanner.EnqueueAsync(connection, transaction, frozen, item.RunId,
                     target with { Target = address }, now, ct) == RunPlanner.EnqueueResultType.PageLimit;
@@ -126,12 +131,19 @@ internal static class PostgresDiscoveryRepository
         return (found, isPageLimit);
     }
 
-    /// <summary>Saves one listing; true when it is new or its fingerprint changed.</summary>
+    /// <summary>Marks a catalog page as read; the next run starts at the entry page when none is left.</summary>
+    internal static Task<int> CompletePageAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, DateTimeOffset now,
+        CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, """
+            UPDATE scfd.catalog_pages SET completed_at=@now WHERE pipeline_id=@pipeline AND target_key=@key
+            """, ct, ("pipeline", item.PipelineId), ("key", Key(item.Target)), ("now", now));
+
+    /// <summary>Saves one listing; true when it is new or goes back to pending.</summary>
     private static async Task<bool> StoreListingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
         StepTarget target, string address, DateTimeOffset now, CancellationToken ct)
     {
         var observation = target.Discovery;
-        string externalKey = observation?.ExternalKey is { Length: > 0 and <= 500 } id ? id : "url:" + Key(address);
+        string externalKey = StoredText.Clean(observation?.ExternalKey) is { Length: > 0 and <= 500 } id ? id : "url:" + Key(address);
         await using var command = connection.Command(transaction, $$"""
             WITH known AS (
                 SELECT id FROM scfd.post_links
@@ -155,9 +167,8 @@ internal static class PostgresDiscoveryRepository
                         native_fields=COALESCE(excluded.native_fields,saved.native_fields),
                         last_seen_at=excluded.last_seen_at,
                         revision=saved.revision+CASE WHEN {{ListingChanged}} THEN 1 ELSE 0 END,
-                        detail_state=CASE WHEN {{ListingChanged}} THEN 'pending' ELSE saved.detail_state END,
-                        next_detail_at=CASE WHEN saved.detail_state IN ('captured','gone')
-                            OR (saved.next_detail_at='infinity' AND {{ListingChanged}})
+                        detail_state=CASE WHEN {{ListingWakes}} THEN 'pending' ELSE saved.detail_state END,
+                        next_detail_at=CASE WHEN {{ListingWakes}} AND (saved.detail_state IN ('captured','gone') OR saved.next_detail_at='infinity')
                             THEN excluded.next_detail_at ELSE saved.next_detail_at END
                 RETURNING id,detail_state
             ), scoped AS (
@@ -169,8 +180,8 @@ internal static class PostgresDiscoveryRepository
                AND NOT EXISTS(SELECT 1 FROM prior WHERE detail_state='pending')
             """, ("id", Guid.CreateVersion7(now)), ("source", item.ContentSourceId),
             ("pipeline", item.PipelineId), ("external", externalKey), ("url", address), ("catalog", item.Target), ("now", now),
-            ("title", observation?.Title), ("published", observation?.PublishedAtUtc?.ToUniversalTime()),
-            ("modified", observation?.LastModifiedUtc?.ToUniversalTime()), ("native", observation?.NativeFields?.GetRawText()));
+            ("title", StoredText.Clean(observation?.Title)), ("published", observation?.PublishedAtUtc?.ToUniversalTime()),
+            ("modified", observation?.LastModifiedUtc?.ToUniversalTime()), ("native", StoredText.CleanJson(observation?.NativeFields)));
 
         return await command.ExecuteScalarAsync(ct) is true;
     }
@@ -225,36 +236,44 @@ internal static class PostgresDiscoveryRepository
     }
 
     /// <summary>Records a detail fetch: a failure counts an attempt, a capture or a gone finding resets.</summary>
+    /// <remarks>A host that refuses answers for itself, so the listing keeps its state and count.</remarks>
     internal static Task<int> CompleteDetailAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
         FetchOutcomeType outcome, Guid? link, DateTimeOffset now, DateTimeOffset? retry, CancellationToken ct)
     {
-        if (item.Payload is not { } payload
-            || !payload.TryGetProperty("discoveryId", out var discovered) || !discovered.TryGetGuid(out var id))
+        if (PayloadId(item, "discoveryId") is not { } id)
             return Task.FromResult(0);
 
-        long revision = payload.GetProperty("revision").GetInt64();
-        string state = outcome switch
+        long revision = item.Payload!.Value.GetProperty("revision").GetInt64();
+        string? state = outcome switch
         {
             FetchOutcomeType.Ok => "captured",
             FetchOutcomeType.Gone => "gone",
+            FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited => null,
             _ => "failed",
         };
+        // A refused listing is due again behind every other one that is due now.
+        DateTimeOffset next = outcome == FetchOutcomeType.Gone ? now + GoneDetailRetry : retry ?? now;
         return connection.ExecuteAsync(transaction, """
             UPDATE scfd.discoveries
-            SET detail_state=CASE WHEN revision=@revision THEN @state ELSE 'pending' END,
+            SET detail_state=CASE WHEN revision=@revision THEN COALESCE(@state::text,detail_state) ELSE 'pending' END,
                 link_id=COALESCE(@link,link_id),
-                detail_attempts=CASE WHEN revision<>@revision THEN detail_attempts
+                detail_attempts=CASE WHEN revision<>@revision OR @state::text IS NULL THEN detail_attempts
                     WHEN @state='failed' THEN detail_attempts+1 ELSE 0 END,
                 next_detail_at=CASE WHEN revision<>@revision THEN @now
-                    WHEN @state<>'failed' THEN @next
+                    WHEN @state IS DISTINCT FROM 'failed' THEN @next
                     WHEN detail_attempts+1>=@limit THEN 'infinity'::timestamptz
                     ELSE GREATEST(@retry::timestamptz,@now+(@retries::interval[])[detail_attempts+1]) END,
                 reserved_run_id=NULL
             WHERE id=@id AND content_source_id=@source AND reserved_run_id=@run
-            """, ct, ("state", state), ("link", link), ("next", retry ?? now.AddMinutes(5)), ("retry", retry), ("now", now),
+            """, ct, ("state", state), ("link", link), ("next", next), ("retry", retry), ("now", now),
             ("limit", DetailAttemptLimit), ("retries", DetailRetries), ("revision", revision),
             ("id", id), ("source", item.ContentSourceId), ("run", item.RunId));
     }
+
+    /// <summary>Reads an identifier the planner put into an item's payload, or null when it holds none.</summary>
+    internal static Guid? PayloadId(StepItem item, string name) =>
+        item.Payload is { ValueKind: JsonValueKind.Object } payload && payload.TryGetProperty(name, out var value) && value.TryGetGuid(out var id)
+            ? id : null;
 
     internal static string Address(string url) =>
         new Uri(url).GetComponents(UriComponents.AbsoluteUri & ~UriComponents.Fragment, UriFormat.UriEscaped);

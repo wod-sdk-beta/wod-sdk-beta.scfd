@@ -110,7 +110,7 @@ internal sealed class WorkExecutor(
         }
         catch (Exception error)
         {
-            logger.LogError(error, "SCFD step {Step} failed in run {RunId}", claim.Item.StepKey, claim.Item.RunId);
+            logger.LogError("SCFD step {Step} failed in run {RunId} ({Error})", claim.Item.StepKey, claim.Item.RunId, EngineExceptions.NameOf(error));
             result = new StepResult { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The step could not read its content. See the host log." };
         }
 
@@ -142,13 +142,12 @@ internal sealed class WorkExecutor(
         }
         catch (Exception error)
         {
-            logger.LogWarning(error, "Saved capture processing failed for work item {WorkItemId} in run {RunId}",
-                claim.Item.WorkItemId, claim.Item.RunId);
-            // The stored message names the exception's type only: its text may quote the post.
+            logger.LogWarning("Saved capture processing failed for work item {WorkItemId} in run {RunId} ({Error})",
+                claim.Item.WorkItemId, claim.Item.RunId, EngineExceptions.NameOf(error));
             processed = new(new StepResult
                 {
                     OutcomeType = FetchOutcomeType.UnexpectedContent,
-                    Message = $"The processing result could not be read ({error.GetType().Name}).",
+                    Message = $"The processing result could not be read ({EngineExceptions.NameOf(error)}).",
                 },
                 CanRetry: CaptureProcessors.Resolve(services, claim.Frozen.Stage)?.IsAiRequired is not true);
         }
@@ -175,16 +174,19 @@ internal sealed class WorkExecutor(
             return await completion.CompleteAsync(claim, result, readings, processingOutput, httpStatus, trace, index, ct, retryProcessing,
                 resumableCapture);
         }
-        catch (WorkCompletion.StoreRefusalException refusal) when (!ct.IsCancellationRequested)
+        catch (Exception error) when (!ct.IsCancellationRequested
+            && (error is WorkCompletion.StoreRefusalException || EngineExceptions.IsRejectedData(error)))
         {
-            // The refused completion rolled back; a fresh fenced one fails the item with the store's message.
-            logger.LogWarning(refusal, "The post store refused a result of work item {WorkItemId} in run {RunId}",
-                claim.Item.WorkItemId, claim.Item.RunId);
+            // The refused completion rolled back; a fresh fenced one fails the item, since the same data is refused again.
+            string message = error is WorkCompletion.StoreRefusalException ? error.Message
+                : $"The store rejected the data ({EngineExceptions.NameOf(error)}).";
+            logger.LogWarning("The store refused a result of work item {WorkItemId} in run {RunId} ({Error})",
+                claim.Item.WorkItemId, claim.Item.RunId, EngineExceptions.NameOf(error));
             if (index is int refusedOperation)
-                trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: refusal.Message));
+                trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: message));
             StepResult refused = result with
             {
-                OutcomeType = FetchOutcomeType.UnexpectedContent, Message = refusal.Message, ChallengeType = null, Captures = [], Next = [],
+                OutcomeType = FetchOutcomeType.UnexpectedContent, Message = message, ChallengeType = null, Captures = [], Next = [],
                 Links = [], IsEnumerationComplete = false, CompletionReasonType = null, RetryAfter = null,
             };
 

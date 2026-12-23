@@ -78,7 +78,7 @@ internal sealed class PostgresRunChangeFeed(
             }
             catch (Exception error)
             {
-                logger.LogWarning(error, "SCFD run change listener lost its connection; reconnecting");
+                logger.LogWarning("SCFD run change listener lost its connection ({Error}); reconnecting", EngineExceptions.NameOf(error));
             }
 
             isLost = true;
@@ -118,7 +118,7 @@ internal sealed class PostgresRunChangeFeed(
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            logger.LogWarning(error, "SCFD run change notification ignored; its payload is not a run change");
+            logger.LogWarning("SCFD run change notification ignored ({Error}); its payload is not a run change", EngineExceptions.NameOf(error));
         }
     }
 

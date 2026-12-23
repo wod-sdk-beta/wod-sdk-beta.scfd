@@ -25,7 +25,12 @@ public sealed class PipelineAutoOff(
     /// <summary>Holds the work kinds that count and turn off, as the SQL list the verb's five kinds spell.</summary>
     internal const string Kinds = "'capture','check','refresh','post_preview_capture','post_follow_up_capture'";
 
+    /// <summary>Holds the outcomes that end a run because the host refused it, as an SQL list.</summary>
+    private static readonly string Refusals = string.Join(',', Enum.GetValues<FetchOutcomeType>().Where(WorkCompletion.IsRefusal)
+        .Select(outcome => $"'{SnakeCaseEnum<FetchOutcomeType>.ToText(outcome)}'"));
+
     /// <summary>Holds one run's verdict over a <c>scfd.runs</c> row aliased <c>r</c>: failed, reset or skip.</summary>
+    /// <remarks>Catalog pages alone never reset a run the host refused, or a capture run whose details all failed.</remarks>
     internal static readonly string Verdict =
         $"""
         CASE
@@ -34,6 +39,8 @@ public sealed class PipelineAutoOff(
             OR (r.status = 'completed' AND r.completion_reason_type = '{SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.NoItems)}') THEN 'skip'
           WHEN r.status = 'completed'
             OR r.captured + r.unchanged + CASE WHEN r.type = 'post_preview_capture' THEN r.discovered ELSE 0 END > 0 THEN 'reset'
+          WHEN r.type IN ('capture','post_preview_capture') AND r.fetch_outcome_type IN ({Refusals}) THEN 'failed'
+          WHEN r.type <> 'capture' AND {RunSqlConstants.HasFinishedWork} THEN 'reset'
           WHEN r.status = 'failed' OR r.failed > 0 THEN 'failed'
           ELSE 'skip'
         END

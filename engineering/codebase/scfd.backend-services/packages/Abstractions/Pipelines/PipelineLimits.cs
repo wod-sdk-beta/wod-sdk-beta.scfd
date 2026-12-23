@@ -18,7 +18,7 @@ public sealed record PipelineLimits
     /// <summary>Gets the most bytes a sweep reads.</summary>
     public long? MaxBytes { get; init; }
 
-    /// <summary>Gets the longest a sweep runs.</summary>
+    /// <summary>Gets the longest a sweep works; waiting for a busy lane or a paused host does not count.</summary>
     public TimeSpan? MaxDuration { get; init; }
 
     /// <summary>Gets the most existence probes a check run makes.</summary>

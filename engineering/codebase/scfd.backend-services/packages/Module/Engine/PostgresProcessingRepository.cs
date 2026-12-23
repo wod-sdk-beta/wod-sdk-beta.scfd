@@ -158,7 +158,7 @@ internal static class PostgresProcessingRepository
                 processed_at=CASE WHEN @result::jsonb IS NULL THEN NULL ELSE @now END,
                 next_ready_at=CASE WHEN @retryable THEN @retry ELSE 'infinity'::timestamptz END
             WHERE capture_id=@capture AND processor=@processor AND run_id=@run AND result IS NULL
-            """, ct, ("result", output?.GetRawText()), ("now", now), ("retry", now.AddMinutes(5)), ("retryable", canRetry),
+            """, ct, ("result", StoredText.CleanJson(output)), ("now", now), ("retry", now.AddMinutes(5)), ("retryable", canRetry),
             ("capture", capture), ("processor", CaptureProcessors.ResultKey(frozen.Stage)), ("run", item.RunId));
     }
 
