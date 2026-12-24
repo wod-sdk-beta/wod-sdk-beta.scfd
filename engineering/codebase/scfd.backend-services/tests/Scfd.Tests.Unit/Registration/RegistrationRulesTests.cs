@@ -76,7 +76,7 @@ public sealed class RegistrationRulesTests
             new ScheduleDeclaration { Type = WorkType.Refresh, ModeType = ScheduleModeType.Cron, Cron = "0 3 * * 1", TimeZone = "UTC" },
             new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Adaptive, Every = TimeSpan.FromHours(1), MaxEvery = TimeSpan.FromDays(1) },
             new ScheduleDeclaration { Type = WorkType.Metrics, ModeType = ScheduleModeType.Manual },
-        ]).Should().BeNull();
+        ], Now).Should().BeNull();
     }
 
     [Theory]
@@ -89,17 +89,17 @@ public sealed class RegistrationRulesTests
         var check = capture with { Type = WorkType.Check };
         var process = staged with { Type = WorkType.PostContentProcessing };
 
-        RegistrationRules.ValidateSchedules([capture, staged, check, process])?.Message
+        RegistrationRules.ValidateSchedules([capture, staged, check, process], Now)?.Message
             .Should().Be("A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.");
-        RegistrationRules.ValidateSchedules([capture, staged with { IsEnabled = false }, check, process]).Should().BeNull();
-        RegistrationRules.ValidateSchedules([capture with { IsEnabled = false }, staged, check, process]).Should().BeNull();
+        RegistrationRules.ValidateSchedules([capture, staged with { IsEnabled = false }, check, process], Now).Should().BeNull();
+        RegistrationRules.ValidateSchedules([capture with { IsEnabled = false }, staged, check, process], Now).Should().BeNull();
     }
 
     [Fact]
     public void ValidateSchedules_ShouldFail_WhenAnIntervalCarriesACron()
     {
         RegistrationRules.ValidateSchedules(
-            [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1), Cron = "* * * * *" }])
+            [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1), Cron = "* * * * *" }], Now)
             .Should().NotBeNull();
     }
 
@@ -107,7 +107,7 @@ public sealed class RegistrationRulesTests
     public void ValidateSchedules_ShouldFail_WhenTheWindowOpensAndClosesTogether()
     {
         RegistrationRules.ValidateSchedules(
-            [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Manual, Window = new ScheduleWindow { Start = new TimeOnly(2, 0), End = new TimeOnly(2, 0) } }])
+            [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Manual, Window = new ScheduleWindow { Start = new TimeOnly(2, 0), End = new TimeOnly(2, 0) } }], Now)
             .Should().NotBeNull();
     }
 
@@ -169,7 +169,7 @@ public sealed class RegistrationRulesTests
     {
         var error = RegistrationRules.ValidateSchedules(
             [new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual,
-                Stage = new() { BatchSize = 1, CatalogUrl = "https://catalog.example.test/alternate" } }]);
+                Stage = new() { BatchSize = 1, CatalogUrl = "https://catalog.example.test/alternate" } }], Now);
 
         (error?.Message).Should().Be("Discovery entry points come from the content source catalog.");
     }
@@ -181,10 +181,10 @@ public sealed class RegistrationRulesTests
     {
         var schedule = new ScheduleDeclaration { Type = kind, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = cap } };
 
-        RegistrationRules.ValidateSchedules([schedule]).Should().BeNull();
+        RegistrationRules.ValidateSchedules([schedule], Now).Should().BeNull();
         foreach (int batch in new[] { 0, cap + 1 })
         {
-            var error = RegistrationRules.ValidateSchedules([schedule with { Stage = new() { BatchSize = batch } }]);
+            var error = RegistrationRules.ValidateSchedules([schedule with { Stage = new() { BatchSize = batch } }], Now);
             (error?.Message).Should().Be($"The {(kind == WorkType.PostFollowUpCapture ? "Post FollowUp Capture" : "Post Content Processing")} batch size must be 1–{cap}.");
         }
     }
@@ -196,10 +196,10 @@ public sealed class RegistrationRulesTests
         PipelineConstants.MaxItemsCap.Should().Be(2000);
         var postFollowUpCapture = new ScheduleDeclaration { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 500 } };
 
-        RegistrationRules.ValidateSchedules([postFollowUpCapture]).Should().BeNull();
-        (RegistrationRules.ValidateSchedules([postFollowUpCapture with { Stage = new() { BatchSize = 501 } }])?.Message)
+        RegistrationRules.ValidateSchedules([postFollowUpCapture], Now).Should().BeNull();
+        (RegistrationRules.ValidateSchedules([postFollowUpCapture with { Stage = new() { BatchSize = 501 } }], Now)?.Message)
             .Should().Be("The Post FollowUp Capture batch size must be 1–500.");
-        RegistrationRules.ValidateSchedules([postFollowUpCapture with { Type = WorkType.PostContentProcessing, Stage = new() { BatchSize = 2000 } }]).Should().BeNull();
+        RegistrationRules.ValidateSchedules([postFollowUpCapture with { Type = WorkType.PostContentProcessing, Stage = new() { BatchSize = 2000 } }], Now).Should().BeNull();
     }
 
     [Theory]
@@ -214,7 +214,7 @@ public sealed class RegistrationRulesTests
         {
             var schedule = new ScheduleDeclaration { Type = kind, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 5, GapMs = gapMs } };
 
-            var error = RegistrationRules.ValidateSchedules([schedule]);
+            var error = RegistrationRules.ValidateSchedules([schedule], Now);
             if (valid)
                 error.Should().BeNull(kind.ToString());
             else
@@ -232,7 +232,7 @@ public sealed class RegistrationRulesTests
     {
         var schedule = new ScheduleDeclaration { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 5, Parallel = parallel } };
 
-        var error = RegistrationRules.ValidateSchedules([schedule]);
+        var error = RegistrationRules.ValidateSchedules([schedule], Now);
         if (valid)
             error.Should().BeNull();
         else
@@ -258,7 +258,7 @@ public sealed class RegistrationRulesTests
         };
         var schedule = new ScheduleDeclaration { Type = kind, ModeType = ScheduleModeType.Manual, Stage = options };
 
-        (RegistrationRules.ValidateSchedules([schedule])?.Message).Should().Be("These stage settings do not apply to this work kind.");
+        (RegistrationRules.ValidateSchedules([schedule], Now)?.Message).Should().Be("These stage settings do not apply to this work kind.");
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public sealed class RegistrationRulesTests
     {
         foreach (var walk in Enum.GetValues<DiscoveryWalkType>())
             RegistrationRules.ValidateSchedules(
-                [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 1, WalkType = walk } }])
+                [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 1, WalkType = walk } }], Now)
                 .Should().BeNull(walk.ToString());
     }
 
@@ -281,11 +281,11 @@ public sealed class RegistrationRulesTests
             Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture ? new() { BatchSize = 5 } : null,
         };
 
-        RegistrationRules.ValidateSchedules([Row(WorkType.PostFollowUpCapture, 15)]).Should().BeNull();
-        RegistrationRules.ValidateSchedules([Row(WorkType.PostFollowUpCapture, 14)]).Should().NotBeNull();
+        RegistrationRules.ValidateSchedules([Row(WorkType.PostFollowUpCapture, 15)], Now).Should().BeNull();
+        RegistrationRules.ValidateSchedules([Row(WorkType.PostFollowUpCapture, 14)], Now).Should().NotBeNull();
         foreach (var kind in new[] { WorkType.Capture, WorkType.PostPreviewCapture, WorkType.Check, WorkType.Refresh })
-            RegistrationRules.ValidateSchedules([Row(kind, 15)]).Should().NotBeNull(kind.ToString());
-        RegistrationRules.ValidateSchedules([Row(WorkType.PostPreviewCapture, 300)]).Should().BeNull();
+            RegistrationRules.ValidateSchedules([Row(kind, 15)], Now).Should().NotBeNull(kind.ToString());
+        RegistrationRules.ValidateSchedules([Row(WorkType.PostPreviewCapture, 300)], Now).Should().BeNull();
     }
 
     [Fact]
@@ -297,10 +297,10 @@ public sealed class RegistrationRulesTests
             Stage = kind is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture ? new() { BatchSize = 5 } : null,
         };
 
-        (RegistrationRules.ValidateSchedules([Interval(WorkType.PostFollowUpCapture, 14)])?.Message)
+        (RegistrationRules.ValidateSchedules([Interval(WorkType.PostFollowUpCapture, 14)], Now)?.Message)
             .Should().Be("A Post FollowUp Capture interval schedule runs every 15 seconds or more.");
         foreach (var kind in new[] { WorkType.Capture, WorkType.PostPreviewCapture })
-            (RegistrationRules.ValidateSchedules([Interval(kind, 15)])?.Message)
+            (RegistrationRules.ValidateSchedules([Interval(kind, 15)], Now)?.Message)
                 .Should().Be("An interval schedule runs every 5 minutes or more.", kind.ToString());
         PipelineConstants.MinIntervalFor(WorkType.PostFollowUpCapture).Should().Be(TimeSpan.FromSeconds(15));
         PipelineConstants.MinIntervalFor(WorkType.Capture).Should().Be(PipelineConstants.MinInterval);
@@ -317,7 +317,7 @@ public sealed class RegistrationRulesTests
             Stage = new() { BatchSize = batchSize },
         };
 
-        RegistrationRules.ValidateSchedules([schedule]).Should().BeNull();
+        RegistrationRules.ValidateSchedules([schedule], Now).Should().BeNull();
     }
 
     [Theory]
@@ -342,9 +342,9 @@ public sealed class RegistrationRulesTests
         };
         var schedule = new ScheduleDeclaration { Type = kind, ModeType = ScheduleModeType.Manual, Stage = options };
 
-        var error = RegistrationRules.ValidateSchedules([schedule], _ => true);
+        var error = RegistrationRules.ValidateSchedules([schedule], Now, _ => true);
         (error?.Message).Should().Be("These stage settings do not apply to this work kind.");
-        RegistrationRules.ValidateSchedules([schedule with { Type = WorkType.PostContentProcessing }], _ => true).Should().BeNull();
+        RegistrationRules.ValidateSchedules([schedule with { Type = WorkType.PostContentProcessing }], Now, _ => true).Should().BeNull();
     }
 
     [Theory]
@@ -361,7 +361,7 @@ public sealed class RegistrationRulesTests
             Stage = new() { BatchSize = 1, Processor = processor, Model = model },
         };
 
-        var error = RegistrationRules.ValidateSchedules([schedule], key => key == "fixture-processor@1");
+        var error = RegistrationRules.ValidateSchedules([schedule], Now, key => key == "fixture-processor@1");
         (error?.Message).Should().Be(expected);
     }
 

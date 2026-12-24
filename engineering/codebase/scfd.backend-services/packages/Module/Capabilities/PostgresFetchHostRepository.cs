@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
@@ -18,7 +19,7 @@ internal interface IStoreHostLease
 /// <summary>Uses a session advisory lock so only one worker connects to a host at a time.</summary>
 internal sealed class PostgresFetchHostRepository(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    TimeProvider clock) : IFetchHostRepository
+    IUtcClock clock) : IFetchHostRepository
 {
     /// <inheritdoc />
     public async Task<IFetchHostLease> AcquireAsync(string host, CancellationToken cancellationToken)
@@ -32,7 +33,7 @@ internal sealed class PostgresFetchHostRepository(
             await using (var command = new NpgsqlCommand("INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES ($1,$2,$2) ON CONFLICT DO NOTHING", connection))
             {
                 command.Parameters.AddWithValue(host);
-                command.Parameters.AddWithValue(clock.GetUtcNow());
+                command.Parameters.AddWithValue(clock.UtcNow);
                 await command.ExecuteNonQueryAsync(cancellationToken);
             }
 

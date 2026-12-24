@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
@@ -11,7 +12,7 @@ namespace Scfd.Collection.Tests.Unit.Collection;
 
 public sealed class TypedSourceCollectionBrokerTests
 {
-    private readonly FakePageFetcher pages = new FakePageFetcher().Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")}");
+    private readonly FakePageFetcher pages = new FakePageFetcher(SystemUtcClock.Instance).Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")}");
 
     [Fact]
     public async Task AddSourceCollectionBroker_ShouldResolveTheTypedInterfaceToTheKeyedInstance()

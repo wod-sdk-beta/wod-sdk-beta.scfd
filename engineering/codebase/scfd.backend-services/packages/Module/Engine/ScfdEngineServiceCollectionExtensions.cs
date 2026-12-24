@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -14,6 +15,7 @@ public static class ScfdEngineServiceCollectionExtensions
     /// <summary>Registers durable execution services; this starts no background work.</summary>
     public static OptionsBuilder<ScfdEngineOptions> AddScfdEngine(this IServiceCollection services)
     {
+        services.AddUtcClock();
         services.TryAddScoped<IRunBroker, ModuleRunBroker>();
         services.TryAddScoped<RunScheduler>();
         services.TryAddScoped<WorkClaimer>();

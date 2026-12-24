@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
@@ -20,6 +21,7 @@ public static class ScfdIntegrationServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         OptionsBuilder<ScfdIntegrationOptions> options = services.AddOptions<ScfdIntegrationOptions>()
             .PostConfigure(settings => settings.LoadProxyProfiles())
             .Validate(settings => settings.HasValidProxyConfiguration(),

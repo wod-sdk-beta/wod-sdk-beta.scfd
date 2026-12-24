@@ -2,6 +2,7 @@ using System.Text;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -39,7 +40,7 @@ public abstract class SubjectsBrokerConformance
     protected abstract ISubjectsBroker Subjects { get; }
 
     /// <summary>Gets the implementation's clock.</summary>
-    protected abstract TimeProvider Clock { get; }
+    protected abstract IUtcClock Clock { get; }
 
     /// <summary>Writes a subject into the store as resolution would, with its creation events.</summary>
     /// <param name="seed">The subject, its occurrences and its bound posts.</param>
@@ -85,7 +86,7 @@ public abstract class SubjectsBrokerConformance
         // Older than every other subject and the only one of 2019, so a limit cut before the year filter loses it.
         var old = new SubjectSeed
         {
-            Name = $"Silk Road Expo {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.GetUtcNow().AddDays(-30),
+            Name = $"Silk Road Expo {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.UtcNow.AddDays(-30),
             Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(2019, 6, 1), OccurrenceStatus.Held, null)],
         };
         await SeedAsync(old);
@@ -113,15 +114,15 @@ public abstract class SubjectsBrokerConformance
         var occurrence = Guid.NewGuid();
         var fair = new SubjectSeed
         {
-            Name = $"New Year Fair {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.GetUtcNow(),
+            Name = $"New Year Fair {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.UtcNow,
             Occurrences = [Occurrence(occurrence, new DateOnly(2017, 12, 28), OccurrenceStatus.Held, null) with { Ends = new DateOnly(2018, 1, 5) }],
-            Relations = [Relation(opens, occurrence, SubjectRoleType.Announcement, Clock.GetUtcNow())],
+            Relations = [Relation(opens, occurrence, SubjectRoleType.Announcement, Clock.UtcNow)],
         };
         await SeedAsync(fair);
         // A fair with no post, so only its dates can keep it in a year's search.
         var unposted = new SubjectSeed
         {
-            Name = $"Unposted New Year Fair {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.GetUtcNow(),
+            Name = $"Unposted New Year Fair {run}", PrimaryDomain = CraftDomain, SeenAtUtc = Clock.UtcNow,
             Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(2017, 12, 28), OccurrenceStatus.Held, null) with { Ends = new DateOnly(2018, 1, 5) }],
         };
         await SeedAsync(unposted);
@@ -303,7 +304,7 @@ public abstract class SubjectsBrokerConformance
         var historyB = await PostAsync(contentSourceB, "history", "How Tashkent's fashion week began", "2023-10");
         var teaserA = await PostAsync(contentSourceA, "teaser", "A fashion week for Tashkent?", "2022-05-01");
         var fairA = await PostAsync(contentSourceA, "fair-2025", "Samarkand craft fair in May", "2025-04-01");
-        var now = Clock.GetUtcNow();
+        var now = Clock.UtcNow;
         var occurrences = new Dictionary<int, Guid> { [2023] = Guid.NewGuid(), [2024] = Guid.NewGuid(), [2025] = Guid.NewGuid(), [2026] = Guid.NewGuid() };
         var place = new OccurrencePlaceModel { Venue = "Uzexpocentre", City = "Tashkent", Country = "Uzbekistan" };
         var visa = new SubjectSeed
@@ -350,7 +351,7 @@ public abstract class SubjectsBrokerConformance
         string url = $"https://{source.Url.IdnHost}/{key}";
         var capture = new Capture
         {
-            ExternalKey = key, Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime(),
+            ExternalKey = key, Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = Clock.UtcNow,
             Body = Encoding.UTF8.GetBytes(title), ContentProjection = title, ContentType = "text/html", HttpStatus = 200,
         };
         var envelope = new PostEnvelope
@@ -368,7 +369,7 @@ public abstract class SubjectsBrokerConformance
     /// <summary>Seeds a bare marker subject and reads the change feed until its head is found.</summary>
     private async Task<string?> FeedHeadAsync()
     {
-        var marker = new SubjectSeed { Name = $"Feed marker {run}", SeenAtUtc = Clock.GetUtcNow() };
+        var marker = new SubjectSeed { Name = $"Feed marker {run}", SeenAtUtc = Clock.UtcNow };
         await SeedAsync(marker);
 
         var elapsed = System.Diagnostics.Stopwatch.StartNew();

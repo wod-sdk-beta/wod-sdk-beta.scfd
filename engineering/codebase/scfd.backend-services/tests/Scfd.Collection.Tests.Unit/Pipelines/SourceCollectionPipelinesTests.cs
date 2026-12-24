@@ -5,8 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Scfd.Collection.Tests.Unit.Collection;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
@@ -19,7 +21,7 @@ namespace Scfd.Collection.Tests.Unit.Pipelines;
 public sealed class SourceCollectionPipelinesTests
 {
     private const string Name = "test-ads";
-    private readonly FakePageFetcher pages = new FakePageFetcher()
+    private readonly FakePageFetcher pages = new FakePageFetcher(SystemUtcClock.Instance)
         .Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")} One\nitem {TestRegistry.Ad("2")} Two\nnext https://www.test.uz/catalog?page=2")
         .Page(new Uri("https://www.test.uz/catalog?page=2"), $"item {TestRegistry.Ad("3")} Three")
         .Page(TestRegistry.Ad("1"), "ad 1")
@@ -194,7 +196,8 @@ public sealed class SourceCollectionPipelinesTests
     public async Task HostedService_ShouldRunThePipelineAgain_WhenARunTimesOut()
     {
         var pipelines = new TimingOutPipelines();
-        using var service = new SourceCollectionPipelineService(pipelines, new HourlyOptions(), new FastClock());
+        var time = new FastClock();
+        using var service = new SourceCollectionPipelineService(pipelines, new HourlyOptions(), new UtcClock(time), time);
 
         await service.StartAsync(CancellationToken.None);
         await pipelines.SecondRun.WaitAsync(TimeSpan.FromSeconds(5));
@@ -205,7 +208,7 @@ public sealed class SourceCollectionPipelinesTests
     public async Task HostedService_ShouldStopCleanly_WhenARunFailsOnTheHostsStop()
     {
         var pipelines = new FailingOnStopPipelines();
-        using var service = new SourceCollectionPipelineService(pipelines, new HourlyOptions(), TimeProvider.System);
+        using var service = new SourceCollectionPipelineService(pipelines, new HourlyOptions(), SystemUtcClock.Instance, TimeProvider.System);
         await service.StartAsync(CancellationToken.None);
         await pipelines.Running.WaitAsync(TimeSpan.FromSeconds(5));
 

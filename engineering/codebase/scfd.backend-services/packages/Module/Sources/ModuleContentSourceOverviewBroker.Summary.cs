@@ -30,7 +30,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker
         // Pipelines list oldest first, the overview's section order.
         var pipelines = listed.Where(pipeline => pipeline.ContentSourceId == source.Id).ToList();
         Guid[] ids = [.. pipelines.Select(pipeline => pipeline.Id)];
-        var now = time.GetUtcNow();
+        var now = clock.UtcNow;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var stageRuns = await PostgresContentSourceOverviewReadRepository.StageRunsAsync(connection, ids, cancellationToken);

@@ -15,7 +15,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 internal sealed partial class ProcessingBudget(
     IOptions<ProcessingBudgetOptions> options,
     IServiceScopeFactory scopes,
-    TimeProvider time,
+    IUtcClock clock,
     ILogger<ProcessingBudget> logger) : IProcessingBudget
 {
     private readonly SemaphoreSlim refresh = new(1, 1);
@@ -25,19 +25,19 @@ internal sealed partial class ProcessingBudget(
     // The models this process already warned about; touched under the refresh lock only.
     private readonly HashSet<string> warned = new(StringComparer.Ordinal);
     // Touched under the refresh lock only.
-    private readonly FailureStreak readFailures = new(new UtcClock(time));
+    private readonly FailureStreak readFailures = new(clock);
 
     /// <inheritdoc />
     public async Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default)
     {
-        if (held is { } hit && time.GetUtcNow() < hit.ExpiresAtUtc)
+        if (held is { } hit && clock.UtcNow < hit.ExpiresAtUtc)
             return hit.Reading;
 
         await refresh.WaitAsync(cancellationToken);
 
         try
         {
-            var now = time.GetUtcNow();
+            var now = clock.UtcNow;
 
             if (held is { } fresh && now < fresh.ExpiresAtUtc)
                 return fresh.Reading;

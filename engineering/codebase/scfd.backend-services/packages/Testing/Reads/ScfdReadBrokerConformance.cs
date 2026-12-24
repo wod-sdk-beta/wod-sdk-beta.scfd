@@ -1,6 +1,7 @@
 using System.Text;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Reads;
@@ -31,7 +32,7 @@ public abstract class ScfdReadBrokerConformance
     protected abstract IScfdReadBroker Broker { get; }
 
     /// <summary>Gets the implementation's clock.</summary>
-    protected abstract TimeProvider Clock { get; }
+    protected abstract IUtcClock Clock { get; }
 
     /// <summary>Files a source under a catalog entry and turns the entry off.</summary>
     /// <param name="source">The source the entry covers.</param>
@@ -56,7 +57,7 @@ public abstract class ScfdReadBrokerConformance
         selected.Name.Should().Be(source.Name);
         directory.ContentPublishers.Should().ContainSingle().Which.Should().Be(new PostSearchPublisher(publisher.Id, publisher.Name));
 
-        var firstPost = await SaveAsync(source, "opening", "Gallery opening", Clock.GetUtcNow());
+        var firstPost = await SaveAsync(source, "opening", "Gallery opening", Clock.UtcNow);
         var post = (await Broker.GetPostById(firstPost)).ValueOrThrow();
 
         post.Id.Should().Be(firstPost);
@@ -76,7 +77,7 @@ public abstract class ScfdReadBrokerConformance
         string text = $"Local prints from the city museum for {slug}.";
         var capture = new Capture
         {
-            ExternalKey = url, Url = url, FinalUrl = url, RequestUrl = url, CapturedAtUtc = Clock.GetUtcNow(), PublishedAtUtc = published,
+            ExternalKey = url, Url = url, FinalUrl = url, RequestUrl = url, CapturedAtUtc = Clock.UtcNow, PublishedAtUtc = published,
             HttpStatus = 200, ContentProjection = text, Body = Encoding.UTF8.GetBytes(text),
         };
         var post = new PostEnvelope

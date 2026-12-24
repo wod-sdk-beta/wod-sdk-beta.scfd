@@ -27,14 +27,15 @@ internal sealed partial class ContentSourceAssetWorker(
     EligibleContentSources eligible,
     IPageFetcher fetcher,
     IFileUploadsBroker uploads,
-    TimeProvider clock,
+    IUtcClock clock,
+    TimeProvider timeProvider,
     ContentSourceAssetWorkerOptions options,
     ILogger<ContentSourceAssetWorker> logger,
     IOptions<ScfdEngineOptions>? engine = null) : BackgroundService
 {
     // The icons still to ask for of a favicon whose host named a wait, by asset: its next claim goes on from them.
     private readonly Dictionary<Guid, Uri[]> iconsLeft = [];
-    private readonly FailureStreak _passFailures = new(new UtcClock(clock));
+    private readonly FailureStreak _passFailures = new(clock);
     private DateTimeOffset scanAt = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -54,7 +55,7 @@ internal sealed partial class ContentSourceAssetWorker(
                 if (_passFailures.End() is { } recovery)
                     LogPassRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds);
                 if (!isCopied)
-                    await Task.Delay(options.IdleDelay, clock, stoppingToken);
+                    await Task.Delay(options.IdleDelay, timeProvider, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -69,7 +70,7 @@ internal sealed partial class ContentSourceAssetWorker(
                     LogPassFailed(exceptionType, _passFailures.FailureCount, delayMs);
                 }
 
-                await Task.Delay(options.FailureDelay, clock, stoppingToken);
+                await Task.Delay(options.FailureDelay, timeProvider, stoppingToken);
             }
         }
     }
@@ -82,10 +83,10 @@ internal sealed partial class ContentSourceAssetWorker(
         if (loaded.Count == 0)
             return false;
 
-        if (clock.GetUtcNow() >= scanAt)
+        if (clock.UtcNow >= scanAt)
         {
             await repository.QueueMissingAsync(await mediaRules.ListAsync(ct), loaded, ct);
-            scanAt = clock.GetUtcNow() + options.ScanInterval;
+            scanAt = clock.UtcNow + options.ScanInterval;
         }
         if (await repository.ClaimAsync(await mediaRules.ListAsync(ct), loaded, ct) is not { } asset)
             return false;

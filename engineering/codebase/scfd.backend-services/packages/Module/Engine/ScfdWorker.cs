@@ -12,11 +12,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 internal sealed partial class ScfdWorker(
     IServiceScopeFactory scopes,
     IOptions<ScfdEngineOptions> options,
-    TimeProvider clock,
+    IUtcClock clock,
+    TimeProvider timeProvider,
     ILogger<ScfdWorker> logger) : BackgroundService
 {
-    private readonly FailureStreak _schedulerFailures = new(new UtcClock(clock));
-    private readonly FailureStreak _claimFailures = new(new UtcClock(clock));
+    private readonly FailureStreak _schedulerFailures = new(clock);
+    private readonly FailureStreak _claimFailures = new(clock);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -111,7 +112,7 @@ internal sealed partial class ScfdWorker(
     private async Task WaitAsync(Task? shared, List<Task> parallel, CancellationToken stoppingToken)
     {
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        Task poll = Task.Delay(options.Value.PollInterval, clock, cancel.Token);
+        Task poll = Task.Delay(options.Value.PollInterval, timeProvider, cancel.Token);
 
         try
         {

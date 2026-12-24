@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using System.Security.Cryptography;
 using System.Text;
@@ -65,7 +66,7 @@ public abstract class SelectorDeliveryConformance
     /// <summary>Gets the delivery implementation under test.</summary>
     protected abstract IDeliveryBroker Delivery { get; }
     /// <summary>Gets the implementation's clock.</summary>
-    protected abstract TimeProvider Clock { get; }
+    protected abstract IUtcClock Clock { get; }
     /// <summary>Gets whether the implementation keeps the caller's <see cref="SelectorUpdate.UpdatedBy"/>.</summary>
     protected virtual bool IsKeepingTheGivenUpdatedBy => true;
 
@@ -229,7 +230,7 @@ public abstract class SelectorDeliveryConformance
         change.IsUpdated.Should().BeTrue();
         change.Subscription.SelectorVersion.Should().Be(2);
         change.Subscription.Selector.Should().BeEquivalentTo(Sports);
-        change.WindowSinceUtc.Should().BeCloseTo(Clock.GetUtcNow().AddDays(-SelectorRules.DefaultWindowDays), TimeSpan.FromMinutes(5));
+        change.WindowSinceUtc.Should().BeCloseTo(Clock.UtcNow.AddDays(-SelectorRules.DefaultWindowDays), TimeSpan.FromMinutes(5));
         change.Considered.Should().BeGreaterThanOrEqualTo(3, "the window holds this case's three posts and any post another case left in the shared pool");
         (change.NewMatches, change.Unmatched, change.Rematched, change.Pending).Should().Be((1, 1, 0, 1));
 
@@ -341,7 +342,7 @@ public abstract class SelectorDeliveryConformance
         var context = await ContextAsync();
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
         var channel = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline }));
-        var now = Clock.GetUtcNow();
+        var now = Clock.UtcNow;
 
         await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = now.AddDays(-SelectorRules.MaxWindowDays - 1) }, AppErrorType.Validation);
         await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = now.AddHours(1) }, AppErrorType.Validation);
@@ -520,7 +521,7 @@ public abstract class SelectorDeliveryConformance
         var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
         Value(await Posts.ObserveLinkAsync(context.ContentSource, new LinkObservation
         {
-            ExternalKey = "gone-text", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", ObservedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(1),
+            ExternalKey = "gone-text", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", ObservedAtUtc = Clock.UtcNow.AddMinutes(1),
         })).Status.Should().Be(PostStatus.Gone);
 
         (await SaveAsync(context, "gone-text", FashionTags, revision: 1)).Post.Status.Should().Be(PostStatus.Gone, "its last text was read before the absence");
@@ -572,7 +573,7 @@ public abstract class SelectorDeliveryConformance
         var capture = new Capture
         {
             ExternalKey = key, Url = $"https://fixture.example/{context.Unique}/{key}", RequestUrl = $"https://fixture.example/{context.Unique}/{key}", FinalUrl = $"https://fixture.example/{context.Unique}/{key}",
-            CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddSeconds(revision), Body = Encoding.UTF8.GetBytes(projection), ContentProjection = projection,
+            CapturedAtUtc = Clock.UtcNow.AddSeconds(revision), Body = Encoding.UTF8.GetBytes(projection), ContentProjection = projection,
             ContentType = "text/html", HttpStatus = 200, OriginKey = origin,
         };
 

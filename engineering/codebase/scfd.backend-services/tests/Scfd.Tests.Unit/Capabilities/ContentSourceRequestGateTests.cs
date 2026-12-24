@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
@@ -7,6 +8,8 @@ namespace Scfd.Tests.Unit.Capabilities;
 public sealed class ContentSourceRequestGateTests
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 17, 0, 0, 0, TimeSpan.Zero);
+    private static readonly FixedClock Time = new();
+    private static readonly UtcClock Clock = new(Time);
 
     [Theory]
     [InlineData(2000, 5000, 5000)]
@@ -16,7 +19,7 @@ public sealed class ContentSourceRequestGateTests
         var repository = new RecordingFetchHostRepository();
         repository.Lease.State.MinimumDelayMilliseconds = hostDelay;
 
-        await using var reservation = await ContentSourceRequestGate.AcquireAsync(repository, "shared.example", new FixedClock(), default,
+        await using var reservation = await ContentSourceRequestGate.AcquireAsync(repository, "shared.example", Clock, Time, default,
             TimeSpan.FromMilliseconds(stepDelay));
 
         reservation.OutcomeType.Should().Be(FetchOutcomeType.Ok);
@@ -32,7 +35,7 @@ public sealed class ContentSourceRequestGateTests
         repository.Lease.State.PausedUntil = Now.AddSeconds(-1);
         repository.Lease.State.PauseReason = "login_required";
 
-        await using var reservation = await ContentSourceRequestGate.AcquireAsync(repository, "www.instagram.com", new FixedClock(), default);
+        await using var reservation = await ContentSourceRequestGate.AcquireAsync(repository, "www.instagram.com", Clock, Time, default);
 
         reservation.OutcomeType.Should().Be(FetchOutcomeType.Ok);
         repository.Host.Should().Be("www.instagram.com");
@@ -55,7 +58,7 @@ public sealed class ContentSourceRequestGateTests
         repository.Lease.State.RetryAfterUntil = Now.AddMinutes(2);
         repository.Lease.State.PauseReason = "rate_limited";
 
-        await using var reservation = await ContentSourceRequestGate.AcquireAsync(repository, "shared.example", new FixedClock(), default);
+        await using var reservation = await ContentSourceRequestGate.AcquireAsync(repository, "shared.example", Clock, Time, default);
 
         reservation.OutcomeType.Should().Be(FetchOutcomeType.RateLimited);
         reservation.RetryAfter.Should().Be(TimeSpan.FromMinutes(2));
@@ -70,7 +73,7 @@ public sealed class ContentSourceRequestGateTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        Func<Task> acquire = async () => await ContentSourceRequestGate.AcquireAsync(repository, "shared.example", new FixedClock(), cancellation.Token);
+        Func<Task> acquire = async () => await ContentSourceRequestGate.AcquireAsync(repository, "shared.example", Clock, Time, cancellation.Token);
 
         await acquire.Should().ThrowAsync<OperationCanceledException>();
         repository.Lease.IsDisposed.Should().BeTrue();
@@ -87,7 +90,7 @@ public sealed class ContentSourceRequestGateTests
         repository.Lease.State.MinimumDelayMilliseconds = 5000;
         var clock = new MovableClock();
 
-        await using var reservation = await ContentSourceRequestGate.AcquireAsync(repository, "shared.example", clock, default);
+        await using var reservation = await ContentSourceRequestGate.AcquireAsync(repository, "shared.example", new UtcClock(clock), clock, default);
 
         repository.Lease.State.NextAllowedAt.Should().Be(Now.AddSeconds(5));
 

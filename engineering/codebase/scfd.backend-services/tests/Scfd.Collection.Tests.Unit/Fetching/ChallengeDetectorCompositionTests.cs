@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
@@ -20,7 +21,7 @@ public sealed class ChallengeDetectorCompositionTests
 
         verdict!.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
         verdict.DetectorKey.Should().Be("test-host");
-        new GenericChallengeDetector(TimeProvider.System).Detect(Probe(200, Denied)).Should().BeNull();
+        new GenericChallengeDetector(SystemUtcClock.Instance).Detect(Probe(200, Denied)).Should().BeNull();
     }
 
     [Fact]

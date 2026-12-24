@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -14,6 +15,7 @@ public static class ScfdSubscriptionSelectorsServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         services.TryAddScoped<ISubscriptionOperationsBroker, SubscriptionOperationsBroker>();
         return services;
     }
@@ -26,6 +28,7 @@ public static class ScfdSubscriptionSelectorsServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         services.AddOptions();
         services.Replace(ServiceDescriptor.Singleton<IPostExtractionDemand, SelectorPostExtractionDemand>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISelectorUpdateHook, SelectorExtractionHook>());

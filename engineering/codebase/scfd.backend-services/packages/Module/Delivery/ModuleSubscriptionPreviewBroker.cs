@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
@@ -12,12 +13,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <remarks>Described in <c>engineering/development/subscription-selectors.md</c>.</remarks>
 internal sealed class ModuleSubscriptionPreviewBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    TimeProvider time) : ISubscriptionPreviewBroker
+    IUtcClock clock) : ISubscriptionPreviewBroker
 {
     /// <inheritdoc />
     public async Task<Result<SubscriptionPreviewModel>> PreviewAsync(SubscriptionPreviewRequest request, CancellationToken cancellationToken = default)
     {
-        if (SubscriptionPreviewRules.Read(request, time.GetUtcNow(), out var selector, out var since) is { } problem) return Invalid(problem);
+        if (SubscriptionPreviewRules.Read(request, clock.UtcNow, out var selector, out var since) is { } problem) return Invalid(problem);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);

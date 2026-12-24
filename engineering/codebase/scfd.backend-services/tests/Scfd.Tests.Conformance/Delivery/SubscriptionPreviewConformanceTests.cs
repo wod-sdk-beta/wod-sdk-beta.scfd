@@ -1,6 +1,7 @@
 using Scfd.Tests.Shared;
 using Scfd.Tests.Conformance.Posts;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -24,7 +25,7 @@ public sealed class ModuleSubscriptionPreviewConformanceTests : SubscriptionPrev
     protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override ISubscriptionPreviewBroker Preview => scope.ServiceProvider.GetRequiredService<ISubscriptionPreviewBroker>();
-    protected override TimeProvider Clock => fixture.Clock;
+    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
     public void Dispose() => scope.Dispose();
 }
@@ -36,21 +37,21 @@ public sealed class ClientSubscriptionPreviewConformanceTests(PostClientFixture 
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override ISubscriptionPreviewBroker Preview => fixture.Services.GetRequiredService<ISubscriptionPreviewBroker>();
-    protected override TimeProvider Clock => fixture.Clock;
+    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
 }
 
 /// <summary>Runs the same rules over the test kit's in-memory consumer fakes.</summary>
 public sealed class FakeSubscriptionPreviewConformanceTests : SubscriptionPreviewConformance
 {
-    private static readonly FakeRegistrationBroker Registration = new(TimeProvider.System);
-    private static readonly FakePostBroker PostStore = new(Registration);
-    private static readonly FakeSubscriptionPreviewBroker PreviewStore = new(PostStore, Registration);
+    private static readonly FakeRegistrationBroker Registration = new(SystemUtcClock.Instance);
+    private static readonly FakePostBroker PostStore = new(Registration, SystemUtcClock.Instance);
+    private static readonly FakeSubscriptionPreviewBroker PreviewStore = new(PostStore, Registration, SystemUtcClock.Instance);
     protected override IRegistrationBroker Registry => Registration;
     protected override IContentSourceDeclarer Declarer => Registration;
     protected override IPostBroker Posts => PostStore;
     protected override ISubscriptionPreviewBroker Preview => PreviewStore;
-    protected override TimeProvider Clock => TimeProvider.System;
+    protected override IUtcClock Clock => SystemUtcClock.Instance;
     protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type)
     {
         var run = Guid.CreateVersion7();

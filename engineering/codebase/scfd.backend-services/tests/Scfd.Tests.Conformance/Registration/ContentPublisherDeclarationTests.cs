@@ -102,7 +102,7 @@ public sealed class ModuleContentPublisherDeclarationTests : ContentPublisherDec
 /// <summary>The same rules over the test kit's fake, which the provisioners' unit tests declare through.</summary>
 public sealed class FakeContentPublisherDeclarationTests : ContentPublisherDeclarationRules
 {
-    private readonly FakeRegistrationBroker registry = new(TimeProvider.System);
+    private readonly FakeRegistrationBroker registry = new(SystemUtcClock.Instance);
 
     protected override IRegistrationBroker Broker => registry;
 

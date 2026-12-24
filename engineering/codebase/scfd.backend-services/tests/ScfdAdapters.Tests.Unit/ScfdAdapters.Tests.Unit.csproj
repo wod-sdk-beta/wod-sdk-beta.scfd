@@ -22,6 +22,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- One shared test file alone: this tier does not reference tests/Shared. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\SystemUtcClock.cs" Link="SystemUtcClock.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="Ocharo/Fixtures/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

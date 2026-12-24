@@ -1,5 +1,6 @@
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
@@ -20,7 +21,7 @@ public sealed class ModuleRegistrationConformanceTests : RegistrationBrokerConfo
     protected override IRegistrationBroker Broker => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
     protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
 
-    protected override TimeProvider Clock => fixture.Clock;
+    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
 
     public void Dispose() => scope.Dispose();
 }
@@ -32,16 +33,16 @@ public sealed class ClientRegistrationConformanceTests(ServiceFixture fixture)
     protected override IRegistrationBroker Broker => fixture.Services.GetRequiredService<IRegistrationBroker>();
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
 
-    protected override TimeProvider Clock => fixture.Clock;
+    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
 }
 
 /// <summary>The test kit's fake keeps the contract too, so a consumer's tests can rely on it.</summary>
 public sealed class FakeRegistrationConformanceTests : RegistrationBrokerConformance
 {
-    private static readonly FakeRegistrationBroker Shared = new(TimeProvider.System);
+    private static readonly FakeRegistrationBroker Shared = new(SystemUtcClock.Instance);
 
     protected override IRegistrationBroker Broker => Shared;
     protected override IContentSourceDeclarer Declarer => Shared;
 
-    protected override TimeProvider Clock => TimeProvider.System;
+    protected override IUtcClock Clock => SystemUtcClock.Instance;
 }

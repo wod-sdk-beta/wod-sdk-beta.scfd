@@ -14,6 +14,8 @@ public sealed class PipelinePlanRulesTests
 {
     private const string Host = "https://market.example/";
 
+    private static readonly DateTimeOffset Now = new(2026, 10, 27, 9, 0, 0, TimeSpan.Zero);
+
     private static readonly ContentPackageDeclaration[] Packages =
     [
         SyncSamples.Package([SyncSamples.Publisher("market")], [SyncSamples.Source("market_site", "market", Host)],
@@ -48,15 +50,15 @@ public sealed class PipelinePlanRulesTests
     [Fact]
     public void Validate_ShouldAcceptThePlans_WhateverOrderTheyAreRegisteredIn()
     {
-        PipelinePlanRules.Validate([], Packages).Should().BeNull();
-        PipelinePlanRules.Validate([Market, Poster], Packages).Should().BeNull();
-        PipelinePlanRules.Validate([Poster, Market], Packages).Should().BeNull();
+        PipelinePlanRules.Validate([], Packages, Now).Should().BeNull();
+        PipelinePlanRules.Validate([Market, Poster], Packages, Now).Should().BeNull();
+        PipelinePlanRules.Validate([Poster, Market], Packages, Now).Should().BeNull();
     }
 
     [Fact]
     public void Validate_ShouldCountOnePlanOnce_WhenTheSameInstanceIsRegisteredTwice()
     {
-        PipelinePlanRules.Validate([Market, Poster, Market], Packages).Should().BeNull();
+        PipelinePlanRules.Validate([Market, Poster, Market], Packages, Now).Should().BeNull();
     }
 
     [Theory]
@@ -267,11 +269,11 @@ public sealed class PipelinePlanRulesTests
         new() { ContentSourceKey = new ContentSourceKey(source), Targets = targets };
 
     private static IEnumerable<string> Codes(PipelineTargetSpec target) =>
-        PipelinePlanRules.Validate([Plan("market_site", target)], Packages)?.Failures.Select(field => field.Code) ?? [];
+        PipelinePlanRules.Validate([Plan("market_site", target)], Packages, Now)?.Failures.Select(field => field.Code) ?? [];
 
     private static IReadOnlyList<FieldError> Fields(IReadOnlyList<PipelinePlanDeclaration> plans)
     {
-        var error = PipelinePlanRules.Validate(plans, Packages);
+        var error = PipelinePlanRules.Validate(plans, Packages, Now);
         error.Should().NotBeNull();
 
         return error!.Failures;

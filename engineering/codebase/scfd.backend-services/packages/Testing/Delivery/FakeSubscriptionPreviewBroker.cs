@@ -1,6 +1,7 @@
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -18,13 +19,13 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
 
     private readonly FakePostBroker posts;
     private readonly IRegistrationBroker registry;
-    private readonly TimeProvider time;
+    private readonly IUtcClock clock;
     private readonly FakeLinkFinders finders;
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
-    public FakeSubscriptionPreviewBroker(FakePostBroker posts, IRegistrationBroker registry, TimeProvider? clock = null)
+    public FakeSubscriptionPreviewBroker(FakePostBroker posts, IRegistrationBroker registry, IUtcClock clock)
     {
-        this.posts = posts; this.registry = registry; time = clock ?? TimeProvider.System;
+        this.posts = posts; this.registry = registry; this.clock = clock;
         finders = new FakeLinkFinders(posts);
         posts.Captured += (_, _, _, foundBy, runId, linkId) => finders.Record(linkId!.Value, runId, foundBy);
     }
@@ -33,7 +34,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     public async Task<Result<SubscriptionPreviewModel>> PreviewAsync(SubscriptionPreviewRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (SubscriptionPreviewRules.Read(request, time.GetUtcNow(), out var selector, out var since) is { } problem) return Invalid(problem);
+        if (SubscriptionPreviewRules.Read(request, clock.UtcNow, out var selector, out var since) is { } problem) return Invalid(problem);
 
         if (await registry.GetTenantAsync(request.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
             return Missing("Active tenant not found.");

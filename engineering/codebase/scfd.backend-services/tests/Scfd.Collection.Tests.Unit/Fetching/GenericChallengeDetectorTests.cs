@@ -1,4 +1,6 @@
 using AwesomeAssertions;
+using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
 using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
@@ -19,7 +21,7 @@ public sealed class GenericChallengeDetectorTests
     public void Detect_ShouldClassifyRefusals(int status, string body, FetchOutcomeType outcome, ChallengeType? kind)
     {
         var clock = new FetchTestHost.TestClock();
-        var verdict = new GenericChallengeDetector(clock).Detect(Probe(status, body));
+        var verdict = new GenericChallengeDetector(new UtcClock(clock)).Detect(Probe(status, body));
         verdict!.OutcomeType.Should().Be(outcome);
         verdict.Type.Should().Be(kind);
     }
@@ -27,7 +29,7 @@ public sealed class GenericChallengeDetectorTests
     [Fact]
     public void Detect_ShouldLeaveAnEmbeddedContactFormReadable_WhenThePageHasAWidget()
     {
-        new GenericChallengeDetector(TimeProvider.System).Detect(Probe(200,
+        new GenericChallengeDetector(SystemUtcClock.Instance).Detect(Probe(200,
             "<html><h1>Concert on Friday</h1><form><div class='g-recaptcha'></div></form></html>")).Should().BeNull();
     }
 
@@ -35,7 +37,7 @@ public sealed class GenericChallengeDetectorTests
     public void Detect_ShouldReadHttpDateRetryAfter_WhenUnavailable()
     {
         var clock = new FetchTestHost.TestClock();
-        var verdict = new GenericChallengeDetector(clock).Detect(Probe(503, "busy") with
+        var verdict = new GenericChallengeDetector(new UtcClock(clock)).Detect(Probe(503, "busy") with
         {
             Headers = [new("Retry-After", clock.Now.AddMinutes(10).ToString("r"))]
         });

@@ -3,6 +3,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -32,7 +33,7 @@ public abstract class PostDeliveryBrokerConformance
     /// <summary>Gets the delivery implementation under test.</summary>
     protected abstract IDeliveryBroker Delivery { get; }
     /// <summary>Gets the implementation's clock.</summary>
-    protected abstract TimeProvider Clock { get; }
+    protected abstract IUtcClock Clock { get; }
 
     /// <summary>Gets what a role that is no member is refused as; a client that cannot write one never sends it.</summary>
     protected virtual AppErrorType UnknownRoleRefusal => AppErrorType.Validation;
@@ -399,7 +400,7 @@ public abstract class PostDeliveryBrokerConformance
 
         stale.IsUpdated.Should().BeFalse(); stale.Post.Status.Should().Be(PostStatus.Gone);
 
-        var newer = capture with { CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(1) };
+        var newer = capture with { CapturedAtUtc = Clock.UtcNow.AddMinutes(1) };
         var relisted = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, newer, Envelope("Relisted")));
 
         relisted.Post.Id.Should().Be(saved.Post.Id); relisted.IsUpdated.Should().BeFalse();
@@ -528,7 +529,7 @@ public abstract class PostDeliveryBrokerConformance
         var context = await ContextAsync();
         var capture = Capture("ahead");
         Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Ahead")));
-        LinkObservation Ahead(double minutes) => Gone(capture, minutes: 0) with { ObservedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(minutes) };
+        LinkObservation Ahead(double minutes) => Gone(capture, minutes: 0) with { ObservedAtUtc = Clock.UtcNow.AddMinutes(minutes) };
 
         var refused = Error(await Posts.ObserveLinkAsync(context.ContentSource, Ahead(minutes: 6)));
 
@@ -568,7 +569,7 @@ public abstract class PostDeliveryBrokerConformance
 
         late.IsUpdated.Should().BeTrue();
         late.Post.Base.Title.Should().Be("Price 450");
-        late.Post.Links[0].LastSeenAtUtc.Should().Be(Stored(capture.CapturedAtUtc.AddMinutes(10)));
+        late.Post.Links[0].LastSeenAtUtc.Should().Be(capture.CapturedAtUtc.AddMinutes(10).ToMicroseconds());
     }
 
     /// <summary>A gone post takes the last text read before its page disappeared and stays gone.</summary>
@@ -587,7 +588,7 @@ public abstract class PostDeliveryBrokerConformance
 
         late.Post.Base.Title.Should().Be("Price 450");
         late.Post.Status.Should().Be(PostStatus.Suspect);
-        late.Post.Links[0].LastSeenAtUtc.Should().Be(Stored(last.CapturedAtUtc));
+        late.Post.Links[0].LastSeenAtUtc.Should().Be(last.CapturedAtUtc.ToMicroseconds());
         replayed.IsUpdated.Should().BeFalse(); replayed.Post.Revision.Should().Be(late.Post.Revision);
         Value(await Posts.ObserveLinkAsync(context.ContentSource, missing with { ObservedAtUtc = missing.ObservedAtUtc!.Value.AddMinutes(5) }))
             .Status.Should().Be(PostStatus.Gone, "the earlier read does not restart the count of absences");
@@ -1214,7 +1215,7 @@ public abstract class PostDeliveryBrokerConformance
     private Capture Capture(string key) => new()
     {
         ExternalKey = key, Url = $"https://fixture.example/{run}/{key}", RequestUrl = $"https://fixture.example/{run}/{key}", FinalUrl = $"https://fixture.example/{run}/{key}",
-        CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(-30), Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
+        CapturedAtUtc = Clock.UtcNow.AddMinutes(-30), Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
     };
     private static Capture Later(Capture capture, string content) => capture with { ContentProjection = content, CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1) };
     private static LinkObservation Missing(Capture capture) => new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
@@ -1228,7 +1229,6 @@ public abstract class PostDeliveryBrokerConformance
         ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410,
         ObservedAtUtc = capture.CapturedAtUtc.AddMinutes(minutes),
     };
-    private static DateTimeOffset Stored(DateTimeOffset value) => value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMicrosecond));
     private static PostEnvelope Envelope(string title) => new() { Title = title, Text = title, Type = PostType.Event,
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" } };
     private static SubscriptionDeclaration Declaration(Context context) => new()

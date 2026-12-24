@@ -13,7 +13,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 internal sealed partial class SourceCollectionPipelineService(
     ISourceCollectionPipelines pipelines,
     IOptionsMonitor<SourceCollectionPipelineOptions> options,
-    TimeProvider clock,
+    IUtcClock clock,
+    TimeProvider timeProvider,
     ILogger<SourceCollectionPipelineService>? logger = null) : BackgroundService
 {
     private readonly ILogger log = logger ?? NullLogger<SourceCollectionPipelineService>.Instance;
@@ -32,9 +33,9 @@ internal sealed partial class SourceCollectionPipelineService(
 
     private async Task RunEveryAsync(string name, TimeSpan interval, CancellationToken stoppingToken)
     {
-        var failures = new FailureStreak(new UtcClock(clock));
+        var failures = new FailureStreak(clock);
         long delayMs = (long)interval.TotalMilliseconds;
-        using var timer = new PeriodicTimer(interval, clock);
+        using var timer = new PeriodicTimer(interval, timeProvider);
         do
         {
             try

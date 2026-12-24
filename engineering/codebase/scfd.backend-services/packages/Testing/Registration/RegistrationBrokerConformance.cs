@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
@@ -32,7 +33,7 @@ public abstract class RegistrationBrokerConformance
     protected abstract IContentSourceDeclarer Declarer { get; }
 
     /// <summary>Gets the clock the implementation stamps rows with.</summary>
-    protected abstract TimeProvider Clock { get; }
+    protected abstract IUtcClock Clock { get; }
 
     /// <summary>A tenant registers under its trimmed, lowercased slug and reads back.</summary>
     [Fact]
@@ -46,7 +47,7 @@ public abstract class RegistrationBrokerConformance
         tenant.Name.Should().Be("Events");
         tenant.Status.Should().Be(TenantStatus.Active);
         tenant.IsPlatformCredentialsAllowed.Should().BeFalse();
-        tenant.CreatedAtUtc.Should().BeCloseTo(Clock.GetUtcNow(), TimeSpan.FromMinutes(1));
+        tenant.CreatedAtUtc.Should().BeCloseTo(Clock.UtcNow, TimeSpan.FromMinutes(1));
         Value(await Broker.GetTenantAsync(tenant.Id)).Should().BeEquivalentTo(tenant);
         Value(await Broker.ListTenantsAsync()).Should().ContainEquivalentOf(tenant);
     }
@@ -88,7 +89,7 @@ public abstract class RegistrationBrokerConformance
     public async Task IssueApiKey_ShouldReturnTheSecretOnceAndKeepTheMetadata_WhenTheScopesAreTenantScopes()
     {
         var tenant = await TenantAsync();
-        var expires = Clock.GetUtcNow().AddDays(30);
+        var expires = Clock.UtcNow.AddDays(30);
 
         var issued = Value(await Broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue
         {
@@ -138,7 +139,7 @@ public abstract class RegistrationBrokerConformance
         {
             Name = "key",
             Scopes = [ScfdScopeConstants.PostsRead],
-            ExpiresAtUtc = Clock.GetUtcNow().AddMinutes(-1),
+            ExpiresAtUtc = Clock.UtcNow.AddMinutes(-1),
         });
 
         Error(result).Type.Should().Be(AppErrorType.Validation);

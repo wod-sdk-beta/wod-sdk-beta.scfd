@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Text;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -24,7 +25,7 @@ internal sealed partial class PostReprocessingBroker(
     IOptions<PostExtractionOptions> extractionOptions,
     IProcessingBudget budget,
     IServiceProvider services,
-    TimeProvider time) : IPostReprocessingBroker
+    IUtcClock clock) : IPostReprocessingBroker
 {
     private const int CostSample = 500;
     private static readonly TimeSpan CostWindow = TimeSpan.FromDays(30);
@@ -48,9 +49,7 @@ internal sealed partial class PostReprocessingBroker(
         var scope = new RerunScope(request.PostIds.Count > 0 ? [.. request.PostIds.Distinct()] : null,
             request.ContentSourceIds.Count > 0 ? [.. request.ContentSourceIds.Distinct()] : null, request.SinceUtc?.ToUniversalTime(), request.PromptBefore);
         var wanted = await extraction.WantedAsync(cancellationToken);
-        // The store keeps microseconds, so the answer is cut to them: a later read of the run returns the same instant.
-        var now = time.GetUtcNow();
-        now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
+        var now = clock.UtcNow;
         var runId = Guid.CreateVersion7(now);
         var counts = new SortedDictionary<string, PostRerunCounts>(StringComparer.Ordinal);
 
@@ -90,7 +89,7 @@ internal sealed partial class PostReprocessingBroker(
         if (await PostgresReprocessingRepository.ReadRunAsync(dataSource, runId, cancellationToken) is not { } run)
             return Result<PostRerunStatusModel>.Fail(AppErrorFactory.NotFound("The re-run was not found."));
 
-        var remaining = await PostgresReprocessingRepository.ProgressAsync(dataSource, runId, time.GetUtcNow(), cancellationToken);
+        var remaining = await PostgresReprocessingRepository.ProgressAsync(dataSource, runId, clock.UtcNow, cancellationToken);
 
         return Result<PostRerunStatusModel>.Ok(new PostRerunStatusModel
         {

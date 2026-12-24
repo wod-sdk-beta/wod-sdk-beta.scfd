@@ -12,6 +12,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 internal sealed partial class RunChangeBroadcaster(
     IRunChangeFeed feed,
     IHubContext<ScfdHub, IScfdHubClient> hub,
+    IUtcClock clock,
     TimeProvider timeProvider,
     ILogger<RunChangeBroadcaster> logger) : BackgroundService
 {
@@ -20,8 +21,8 @@ internal sealed partial class RunChangeBroadcaster(
 
     private static readonly TimeSpan RestartDelay = TimeSpan.FromSeconds(5);
 
-    private readonly FailureStreak _cycleFailures = new(new UtcClock(timeProvider));
-    private readonly FailureStreak _readerFailures = new(new UtcClock(timeProvider));
+    private readonly FailureStreak _cycleFailures = new(clock);
+    private readonly FailureStreak _readerFailures = new(clock);
     private readonly Lock gate = new();
     // The runs whose change already went out in the open window; a further change of theirs waits in pending.
     private readonly HashSet<Guid> sent = [];

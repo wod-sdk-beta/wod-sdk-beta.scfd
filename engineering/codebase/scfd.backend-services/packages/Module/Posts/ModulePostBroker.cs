@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -28,7 +29,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 /// <summary>Integrates immutable captures and resolved posts over the module's keyed PostgreSQL store.</summary>
 internal sealed partial class ModulePostBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    TimeProvider time,
+    IUtcClock clock,
     IEnumerable<IDeliveryPostFilter> filters,
     PostTagsGate tagging,
     PostExtractionGate extraction,
@@ -38,7 +39,7 @@ internal sealed partial class ModulePostBroker(
     IEnumerable<ISourceAdapter> adapters,
     ILogger<ModulePostBroker> logger) : IPostBroker
 {
-    private readonly DeliveryPostFilters postFilters = new(filters, logger, time);
+    private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
 
     /// <inheritdoc />
     public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
@@ -69,8 +70,8 @@ internal sealed partial class ModulePostBroker(
         if (runId is { } run && !await PostgresRunRepository.IsRunOfContentSourceAsync(connection, transaction, run, contentSourceId, cancellationToken))
             return Invalid<CaptureSaveResult>("The capture's run must belong to its source.");
 
-        var now = Now();
-        capture = capture with { CapturedAtUtc = ToMicroseconds(capture.CapturedAtUtc) };
+        var now = clock.UtcNow;
+        capture = capture with { CapturedAtUtc = capture.CapturedAtUtc.ToMicroseconds() };
         var contentHash = SHA256.HashData(Encoding.UTF8.GetBytes(capture.ContentProjection));
         var link = await PostgresLinkRepository.FindByExternalKeyAsync(connection, transaction, contentSourceId, capture.ExternalKey, cancellationToken);
         var isNewPost = false;
@@ -145,11 +146,6 @@ internal sealed partial class ModulePostBroker(
 
         return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = unchanged, LinkId = link.Id, CaptureId = null, IsUpdated = false });
     }
-
-    private DateTimeOffset Now() => ToMicroseconds(time.GetUtcNow());
-
-    /// <summary>Cuts a time to the microseconds PostgreSQL keeps, so it compares equal to its stored self.</summary>
-    private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMicrosecond));
 
     private static bool IsWebUrl(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
     private static string NormalizeUrl(string value) => new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;

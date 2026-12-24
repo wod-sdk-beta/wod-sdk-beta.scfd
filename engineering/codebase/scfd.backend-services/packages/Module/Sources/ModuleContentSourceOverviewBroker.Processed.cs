@@ -37,7 +37,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker
             return Result<ContentSourceProcessedPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         var adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source)) as IContentSourceConfigurationProvider;
-        var started = ContentSourceProcessedQuerySelection.Start(source, query, time.GetUtcNow(), pipelines, adapter);
+        var started = ContentSourceProcessedQuerySelection.Start(source, query, clock.UtcNow, pipelines, adapter);
 
         if (started is Result<ContentSourceProcessedQuerySelection>.Failure { Error: var error })
             return Result<ContentSourceProcessedPage>.Fail(error);

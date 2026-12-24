@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -22,13 +23,13 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <summary>Serves pull subscriptions over a durable cursor: pipeline channels and tag selectors.</summary>
 internal sealed partial class ModuleDeliveryBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    TimeProvider time,
+    IUtcClock clock,
     IEnumerable<IDeliveryPostFilter> filters,
     IEnumerable<ISelectorUpdateHook> hooks,
     ListingFieldMaps listingMaps,
     ILogger<ModuleDeliveryBroker> logger) : IDeliveryBroker
 {
-    private readonly DeliveryPostFilters postFilters = new(filters, logger, time);
+    private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
 
     /// <inheritdoc />
     public async Task<Result<SubscriptionModel>> SubscribeAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken = default)
@@ -59,7 +60,7 @@ internal sealed partial class ModuleDeliveryBroker(
         // The posts lock is held, so of two equal requests sent at once the second finds the first one's row.
         if (await ChannelRefusalAsync(connection, transaction, declaration, cancellationToken) is { } refusal) return refusal;
 
-        var now = Now();
+        var now = clock.UtcNow;
         var id = Guid.CreateVersion7(now);
         await PostgresSubscriptionRepository.InsertChannelAsync(connection, transaction, id, declaration, now, cancellationToken);
         if (declaration.BackfillModeType != BackfillModeType.None)
@@ -144,7 +145,7 @@ internal sealed partial class ModuleDeliveryBroker(
         if (await PostgresSelectorRepository.ValidateAsync(connection, null, selector, cancellationToken) is { } problem)
             return Invalid<SelectorUpdateModel>(problem);
 
-        var asked = Now();
+        var asked = clock.UtcNow;
         var window = update.WindowSinceUtc?.ToUniversalTime() ?? asked.AddDays(-SelectorRules.DefaultWindowDays);
 
         if (window > asked) return Invalid<SelectorUpdateModel>("The window's lower bound cannot be in the future.");
@@ -179,7 +180,7 @@ internal sealed partial class ModuleDeliveryBroker(
         if (WindowProblem(candidates) is { } grown) return Invalid<SelectorUpdateModel>(grown);
 
         await judge.JudgeAsync(transaction, candidates, cancellationToken);
-        var now = Now();
+        var now = clock.UtcNow;
         var next = version + 1;
         await PostgresSubscriptionRepository.UpdateSelectorAsync(connection, transaction, subscriptionId, json, next, cancellationToken);
         int considered = 0, pending = 0;
@@ -268,7 +269,7 @@ internal sealed partial class ModuleDeliveryBroker(
 
         if (await SelectorRefusalAsync(connection, transaction, declaration, selector, cancellationToken) is { } refusal) return refusal;
 
-        var now = Now();
+        var now = clock.UtcNow;
         var id = Guid.CreateVersion7(now);
         var json = StoreJson.Write(selector);
 
@@ -376,19 +377,12 @@ internal sealed partial class ModuleDeliveryBroker(
     {
         if (!Enum.IsDefined(declaration.BackfillModeType) || (declaration.BackfillModeType == BackfillModeType.Since) != declaration.BackfillSinceUtc.HasValue)
             return "A since-backfill requires its lower bound; other modes do not accept one.";
-        if (declaration.BackfillSinceUtc > time.GetUtcNow())
+        if (declaration.BackfillSinceUtc > clock.UtcNow)
             return "The backfill lower bound cannot be in the future.";
         if (declaration.Context.Count > 64 || declaration.Context.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Key.Length > 256 || pair.Value is null || pair.Value.Length > 4096))
             return "Subscription context exceeds its size limits.";
 
         return SubscriptionSchemas.Problem(declaration.Schema);
-    }
-
-    /// <summary>Returns the clock's now, cut to the microsecond PostgreSQL keeps.</summary>
-    private DateTimeOffset Now()
-    {
-        var now = time.GetUtcNow();
-        return now.AddTicks(-(now.Ticks % 10));
     }
 
     private static string EncodeCursor(Guid subscriptionId, ulong transactionId, long rowId) =>

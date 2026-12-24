@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
@@ -8,7 +9,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Resolves a subscription's filter without allowing unavailable or failed filters to admit posts.</summary>
 /// <remarks>A filter that throws decides nothing; the warning logs at most once per key per minute.</remarks>
-internal sealed partial class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filters, ILogger logger, TimeProvider time)
+internal sealed partial class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filters, ILogger logger, IUtcClock clock)
 {
     private static readonly long FailureLogInterval = TimeSpan.FromMinutes(1).Ticks;
 
@@ -42,7 +43,7 @@ internal sealed partial class DeliveryPostFilters(IEnumerable<IDeliveryPostFilte
     {
         if (!logger.IsEnabled(LogLevel.Warning)) return;
 
-        long now = time.GetUtcNow().UtcTicks;
+        long now = clock.UtcNow.UtcTicks;
 
         while (true)
         {

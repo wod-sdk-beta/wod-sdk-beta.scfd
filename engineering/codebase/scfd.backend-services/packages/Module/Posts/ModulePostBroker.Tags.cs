@@ -48,7 +48,7 @@ internal sealed partial class ModulePostBroker
             return new(false, null);
         }
 
-        var now = Now();
+        var now = clock.UtcNow;
         bool done = record.Status == ExtractionStatus.Done && record.Tags is not null;
         string? before = done && record.Claim?.RunId is not null
             ? await PostgresPostTagsRepository.ReadExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct) : null;
@@ -117,7 +117,7 @@ internal sealed partial class ModulePostBroker
             return false;
         }
 
-        var now = Now();
+        var now = clock.UtcNow;
         if (await ResolveAsync(connection, transaction, postId, now, true, ct, onlyIfChanged: true) is { } before)
             await DeliveryEventWriter.AppendAsync(connection, transaction,
                 (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, ct))!, before, DeliveryEventType.PostChanged, null, null, now, postFilters, [], ct);

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
@@ -11,6 +12,7 @@ public static class ScfdContentSourceCatalogServiceCollectionExtensions
     /// <param name="services">The service collection.</param>
     public static IServiceCollection AddScfdContentSourceCatalog(this IServiceCollection services)
     {
+        services.AddUtcClock();
         services.TryAddScoped<PostgresContentSourceCatalogRepository>();
         services.TryAddScoped<IContentSourceCatalogRecords>(provider => provider.GetRequiredService<PostgresContentSourceCatalogRepository>());
         services.TryAddScoped<ContentSourceCatalogBroker>();

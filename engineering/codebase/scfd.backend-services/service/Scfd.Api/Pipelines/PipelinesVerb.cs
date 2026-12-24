@@ -10,6 +10,7 @@ using Scfd.Api.Pipelines.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -171,7 +172,7 @@ public static partial class PipelinesVerb
     /// <summary>Lists every queued, running and paused run, oldest first, in one read-only query.</summary>
     private static async Task<object> ActiveAsync(IServiceProvider services, TextWriter error, CancellationToken ct)
     {
-        var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        var now = services.GetRequiredService<IUtcClock>().UtcNow;
         var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
         var rows = await PostgresPipelineReportRepository.ReadActiveAsync(dataSource, ct);
 
@@ -196,7 +197,7 @@ public static partial class PipelinesVerb
     /// <summary>Lists each host lane with its pause and its host's pause and Retry-After.</summary>
     private static async Task<object> HostsAsync(IRunBroker runs, IServiceProvider services, TextWriter error, CancellationToken ct)
     {
-        var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        var now = services.GetRequiredService<IUtcClock>().UtcNow;
         var lanes = new Dictionary<(string Host, string Lane), HostHealthModel>();
         foreach (var lane in Value(await runs.HostsAsync(ct)))
             lanes[(lane.HostKey, lane.Lane)] = lane;
@@ -500,7 +501,7 @@ public static partial class PipelinesVerb
     /// <summary>Reads the pipeline's runs of the last 24 hours in one read-only query.</summary>
     private static async Task<object> ReadLast24hAsync(IServiceProvider services, Guid pipelineId, CancellationToken ct)
     {
-        var since = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow().UtcDateTime.AddHours(-24);
+        var since = services.GetRequiredService<IUtcClock>().UtcNow.UtcDateTime.AddHours(-24);
         var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
         var kinds = await PostgresPipelineReportRepository.ReadLast24hAsync(dataSource, pipelineId, since, ct);
 

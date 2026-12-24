@@ -11,6 +11,7 @@ using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -29,7 +30,7 @@ internal sealed partial class PostExtractionBroker(
     IOptions<PostExtractionOptions> options,
     IProcessingBudget budget,
     IServiceProvider services,
-    TimeProvider time,
+    IUtcClock clock,
     ILogger<PostExtractionBroker> logger) : IPostExtractionBroker
 {
     private const int MaxBackfill = 100_000;
@@ -77,13 +78,13 @@ internal sealed partial class PostExtractionBroker(
         var wanted = await gate.WantedAsync(cancellationToken);
 
         return Result<int>.Ok(await PostgresPostExtractionRepository.BackfillAsync(dataSource, wanted, request.SinceUtc?.ToUniversalTime(),
-            request.Limit, time.GetUtcNow(), cancellationToken));
+            request.Limit, clock.UtcNow, cancellationToken));
     }
 
     /// <inheritdoc />
     public async Task<Result<PostExtractionReportModel>> ReportAsync(DateTimeOffset? sinceUtc = null, CancellationToken cancellationToken = default)
     {
-        var now = time.GetUtcNow();
+        var now = clock.UtcNow;
         var since = (sinceUtc ?? now.AddDays(-7)).ToUniversalTime();
 
         if (since >= now)
@@ -128,7 +129,7 @@ internal sealed partial class PostExtractionBroker(
 
         var settings = options.Value;
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{RandomNumberGenerator.GetHexString(32, lowercase: true)}";
-        var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, PostExtractionConstants.UseCases, owner, time.GetUtcNow(),
+        var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, PostExtractionConstants.UseCases, owner, clock.UtcNow,
             settings.LeaseDuration, settings.BatchSize, cancellationToken);
 
         if (claims.Count == 0)
@@ -171,7 +172,7 @@ internal sealed partial class PostExtractionBroker(
                 // The type and SQLSTATE only: a store error's own text may quote the post.
                 LogExtractionFailed(claim.Kind, claim.PostId, ExceptionNames.NameOf(error));
                 await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
-                    time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
+                    clock.UtcNow + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
                     cancellationToken);
             }
         }
@@ -187,7 +188,7 @@ internal sealed partial class PostExtractionBroker(
 
     /// <summary>Extends a claim's lease by a whole one; false when the row is no longer this worker's.</summary>
     private Task<bool> RenewAsync(PostWorkClaim claim, CancellationToken ct) =>
-        PostgresPostWorkRepository.RenewAsync(dataSource, claim, time.GetUtcNow() + options.Value.LeaseDuration, ct);
+        PostgresPostWorkRepository.RenewAsync(dataSource, claim, clock.UtcNow + options.Value.LeaseDuration, ct);
 
     private static bool IsReadable(string useCase, string output) => useCase == PostExtractionConstants.EventUseCase
         ? PostExtractionDefinitions.Parse<ExtractEventAnswer>(output) is not null
@@ -216,7 +217,7 @@ internal sealed partial class PostExtractionBroker(
         int attempts = claim?.Attempts ?? 1;
         bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await OpenRoutesAsync(subject, claim, ct) is null;
         var retry = isLast ? (DateTimeOffset?)null
-            : time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(attempts, options.Value.RetryDelay);
+            : clock.UtcNow + PostgresPostWorkRepository.RetryDelayAfter(attempts, options.Value.RetryDelay);
         var revised = await posts.WriteExtractionAsync(new PostExtractionRecord(post.Id, hash, useCase, post.Revision,
             call.Status, call.Reason, model.PromptVersion, final?.PromptHash, model.InferenceId, model.Model, call.Answer, attempts, retry, claim,
             model.CostMicroUsd), ct);

@@ -1,3 +1,5 @@
+using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -517,7 +519,7 @@ public sealed class GenericStepBrokerTests
         public HttpClient Http => throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
         public IBrowserRenderer? Browser => null;
         public IChallengeDetector Challenges => throw new InvalidOperationException();
-        public TimeProvider Clock => TimeProvider.System;
+        public IUtcClock Clock => SystemUtcClock.Instance;
         public void Observe(StepSignal signal) => Signals.Add(signal);
     }
 }

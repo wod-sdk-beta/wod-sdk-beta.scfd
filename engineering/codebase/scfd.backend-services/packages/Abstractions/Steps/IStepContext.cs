@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -31,7 +32,7 @@ public interface IStepContext
     IChallengeDetector Challenges { get; }
 
     /// <summary>Gets the clock captures are stamped with.</summary>
-    TimeProvider Clock { get; }
+    IUtcClock Clock { get; }
 
     /// <summary>Tells whether a page destination belongs to the run's selected section.</summary>
     bool IsDestinationAllowed(Uri destination) => true;

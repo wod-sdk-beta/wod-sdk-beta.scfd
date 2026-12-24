@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Mediator.Result;
@@ -75,7 +76,7 @@ public sealed class TenantRouteGuardTests
 
     private static async Task<World> WorldAsync()
     {
-        var registry = new FakeRegistrationBroker();
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var tenant = Value(await registry.RegisterTenantAsync(new() { Slug = "guard", Name = "Guard" }));
 
         return new(registry, new Caller(IsOperator: false, tenant.Id), new Caller(IsOperator: true, TenantId: null));

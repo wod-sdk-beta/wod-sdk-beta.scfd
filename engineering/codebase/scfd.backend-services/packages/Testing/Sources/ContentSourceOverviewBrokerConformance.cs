@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using System.Text;
@@ -42,7 +43,7 @@ public abstract class ContentSourceOverviewBrokerConformance
     /// <summary>Gets the overview implementation under test.</summary>
     protected abstract IContentSourceOverviewBroker Overview { get; }
     /// <summary>Gets the implementation's clock.</summary>
-    protected abstract TimeProvider Clock { get; }
+    protected abstract IUtcClock Clock { get; }
 
     /// <summary>Writes a post's AI answers into the implementation's store, as the passes would.</summary>
     /// <param name="seed">The answers.</param>
@@ -176,7 +177,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         var completed = Value(await Runs.StartAsync(pipeline.Id));
         OnRunStarted(completed, context.ContentSource.Id);
 
-        if (!await FinishRunAsync(completed, RunStatus.Completed, Clock.GetUtcNow().AddHours(-2)))
+        if (!await FinishRunAsync(completed, RunStatus.Completed, Clock.UtcNow.AddHours(-2)))
             return;
 
         var done = Single(await Overview.ListOverviewAsync());
@@ -200,13 +201,13 @@ public abstract class ContentSourceOverviewBrokerConformance
         var capture = Value(await Runs.StartAsync(pipeline.Id));
         OnRunStarted(capture, context.ContentSource.Id);
 
-        if (!await FinishRunAsync(capture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-3)))
+        if (!await FinishRunAsync(capture, RunStatus.Completed, Clock.UtcNow.AddHours(-3)))
             return;
 
         var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
         var process = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing));
-        await FinishRunAsync(postPreviewCapture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
-        await FinishRunAsync(process, RunStatus.Completed, Clock.GetUtcNow().AddHours(-1));
+        await FinishRunAsync(postPreviewCapture, RunStatus.Completed, Clock.UtcNow.AddHours(-2));
+        await FinishRunAsync(process, RunStatus.Completed, Clock.UtcNow.AddHours(-1));
 
         var overview = Single(await Overview.ListOverviewAsync());
 
@@ -224,11 +225,11 @@ public abstract class ContentSourceOverviewBrokerConformance
         var capture = Value(await Runs.StartAsync(pipeline.Id));
         OnRunStarted(capture, context.ContentSource.Id);
 
-        if (!await FinishRunAsync(capture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-2)))
+        if (!await FinishRunAsync(capture, RunStatus.Completed, Clock.UtcNow.AddHours(-2)))
             return;
 
         var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
-        await FinishRunAsync(postFollowUpCapture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-1));
+        await FinishRunAsync(postFollowUpCapture, RunStatus.Completed, Clock.UtcNow.AddHours(-1));
 
         var overview = Single(await Overview.ListOverviewAsync());
 
@@ -244,7 +245,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
         var run = Value(await Runs.StartAsync(pipeline.Id));
-        var until = Clock.GetUtcNow().AddHours(1);
+        var until = Clock.UtcNow.AddHours(1);
 
         if (!await PauseHostAsync(context.ContentSource, until))
             return;
@@ -265,18 +266,18 @@ public abstract class ContentSourceOverviewBrokerConformance
         var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
         OnRunStarted(postFollowUpCapture, context.ContentSource.Id);
 
-        if (!await FinishRunAsync(postFollowUpCapture, RunStatus.Failed, Clock.GetUtcNow().AddHours(-4)))
+        if (!await FinishRunAsync(postFollowUpCapture, RunStatus.Failed, Clock.UtcNow.AddHours(-4)))
             return;
 
-        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-3));
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)), RunStatus.Completed, Clock.UtcNow.AddHours(-3));
         var failed = Single(await Overview.ListOverviewAsync());
 
         failed.Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention, "the Post FollowUp Capture stage's newest finished run failed");
         Value(await Overview.GetSummaryAsync(context.ContentSource.Id)).Attention.Should().Contain(item => item.Type == ContentSourceAttentionType.StageFailed
             && item.SeverityLevel == ContentSourceAttentionSeverityLevel.Danger && item.StageType == WorkType.PostFollowUpCapture);
 
-        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture)), RunStatus.Completed, Clock.GetUtcNow().AddHours(-2));
-        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture)), RunStatus.Cancelled, Clock.GetUtcNow().AddHours(-1));
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture)), RunStatus.Completed, Clock.UtcNow.AddHours(-2));
+        await FinishRunAsync(Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture)), RunStatus.Cancelled, Clock.UtcNow.AddHours(-1));
 
         Single(await Overview.ListOverviewAsync()).Status.Should()
             .Be(ContentSourceCollectionStatus.Healthy, "the Post FollowUp Capture stage succeeded since, and a cancelled discovery resolves itself");
@@ -289,12 +290,12 @@ public abstract class ContentSourceOverviewBrokerConformance
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
 
-        if (!await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, Clock.GetUtcNow().AddMinutes(-30)))
+        if (!await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, Clock.UtcNow.AddMinutes(-30)))
             return;
 
         Single(await Overview.ListOverviewAsync()).Status.Should().Be(ContentSourceCollectionStatus.Healthy);
 
-        await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, Clock.GetUtcNow().AddHours(-2));
+        await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, Clock.UtcNow.AddHours(-2));
 
         Single(await Overview.ListOverviewAsync()).Status.Should()
             .Be(ContentSourceCollectionStatus.Healthy, "a late schedule shows in the header, not as attention");
@@ -443,7 +444,7 @@ public abstract class ContentSourceOverviewBrokerConformance
     public async Task QueryContentSourceProcessed_ShouldListTaggedPostsWithTheirTagsAndExtraction()
     {
         var context = await ContextAsync();
-        var at = Clock.GetUtcNow();
+        var at = Clock.UtcNow;
         var pipeline = await PipelineAsync(context);
         var run = await CancelledRunAsync(context, pipeline);
         var runway = await SavePostAsync(context, "runway", "Tashkent Fashion Week", run.Id, envelope => envelope with
@@ -560,7 +561,7 @@ public abstract class ContentSourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var other = await ContentSourceAsync("c-" + Unique() + ".example");
-        var at = Clock.GetUtcNow();
+        var at = Clock.UtcNow;
         var tagged = await SavePostAsync(context, "tagged", "Tagged exhibition");
         var failed = await SavePostAsync(context, "failed", "Tags failed");
         await SavePostAsync(context, "untagged", "Not tagged yet");
@@ -592,7 +593,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         for (var index = 0; index < 3; index++)
         {
             var id = await SavePostAsync(context, $"page-{index}", $"Exhibition {index}");
-            await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = id, Domains = ["style-fashion"], AnsweredAtUtc = Clock.GetUtcNow() });
+            await SeedAnswersAsync(new ProcessedAnswerSeed { PostId = id, Domains = ["style-fashion"], AnsweredAtUtc = Clock.UtcNow });
             ids.Add(id);
         }
 
@@ -625,7 +626,7 @@ public abstract class ContentSourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var other = await ContentSourceAsync("e-" + Unique() + ".example");
-        var at = Clock.GetUtcNow();
+        var at = Clock.UtcNow;
         var runway = await SavePostAsync(context, "details-runway", "Tashkent Fashion Week");
         var flat = await SavePostAsync(context, "details-flat", "2 xonali kvartira ijaraga");
         var essay = await SavePostAsync(context, "details-essay", "Notes on autumn fabrics");
@@ -837,7 +838,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         var pipeline = await StagedPipelineAsync(context);
         var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
         OnRunStarted(postFollowUpCapture, context.ContentSource.Id);
-        var failedAt = Clock.GetUtcNow().AddHours(-1);
+        var failedAt = Clock.UtcNow.AddHours(-1);
 
         if (!await FinishRunAsync(postFollowUpCapture, RunStatus.Failed, failedAt))
             return;
@@ -871,7 +872,7 @@ public abstract class ContentSourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
-        var late = Clock.GetUtcNow().AddMinutes(-30);
+        var late = Clock.UtcNow.AddMinutes(-30);
 
         if (!await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, late))
             return;
@@ -883,7 +884,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         stage.IsOverdue.Should().BeFalse();
         due.Attention.Should().BeEmpty();
 
-        var overdueAt = Clock.GetUtcNow().AddHours(-2);
+        var overdueAt = Clock.UtcNow.AddHours(-2);
         await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, overdueAt);
         var overdue = Value(await Overview.GetSummaryAsync(context.ContentSource.Id));
 
@@ -923,11 +924,11 @@ public abstract class ContentSourceOverviewBrokerConformance
         var postFollowUpCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
         OnRunStarted(postFollowUpCapture, context.ContentSource.Id);
 
-        if (!await FinishRunAsync(postFollowUpCapture, RunStatus.Completed, Clock.GetUtcNow().AddHours(-3)))
+        if (!await FinishRunAsync(postFollowUpCapture, RunStatus.Completed, Clock.UtcNow.AddHours(-3)))
             return;
 
         var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
-        var refusedAt = Clock.GetUtcNow().AddHours(-1);
+        var refusedAt = Clock.UtcNow.AddHours(-1);
 
         if (!await RefuseRunAsync(postPreviewCapture, FetchOutcomeType.Challenge, refusedAt))
             return;
@@ -940,7 +941,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         refusal.At.Should().BeCloseTo(refusedAt, TimeSpan.FromMilliseconds(1));
 
         var later = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
-        await FinishRunAsync(later, RunStatus.Completed, Clock.GetUtcNow().AddMinutes(-30));
+        await FinishRunAsync(later, RunStatus.Completed, Clock.UtcNow.AddMinutes(-30));
         var recovered = Value(await Overview.GetSummaryAsync(context.ContentSource.Id));
 
         recovered.Attention.Should().NotContain(item => item.Type == ContentSourceAttentionType.Refusal);
@@ -954,7 +955,7 @@ public abstract class ContentSourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
         var pipeline = await StagedPipelineAsync(context);
-        var today = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime);
+        var today = DateOnly.FromDateTime(Clock.UtcNow.UtcDateTime);
         var day = today.AddDays(-2);
         var noon = new DateTimeOffset(day.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero);
         var postPreviewCapture = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
@@ -990,7 +991,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         var context = await ContextAsync();
         var listing = await PipelineAsync(context);
         var staged = await StagedPipelineAsync(context);
-        var due = Clock.GetUtcNow().AddHours(2);
+        var due = Clock.UtcNow.AddHours(2);
         (await SetNextDueAsync(listing, WorkType.Capture, due)).Should().BeTrue();
         (await SetNextDueAsync(staged, WorkType.PostFollowUpCapture, due)).Should().BeTrue();
         var postId = await SavePostAsync(context, "one", "One");
@@ -1026,7 +1027,7 @@ public abstract class ContentSourceOverviewBrokerConformance
 
         Single(await Overview.ListOverviewAsync()).Should().BeEquivalentTo(collecting);
 
-        if (!await FinishRunAsync(run, RunStatus.Failed, Clock.GetUtcNow().AddHours(-1)))
+        if (!await FinishRunAsync(run, RunStatus.Failed, Clock.UtcNow.AddHours(-1)))
             return;
 
         Single(await Overview.ListOverviewAsync()).Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention);
@@ -1046,7 +1047,7 @@ public abstract class ContentSourceOverviewBrokerConformance
         var context = await ContextAsync();
         var pipeline = await PipelineAsync(context);
         await SetAvailableAsync(context.ContentSource, false);
-        (await PauseHostAsync(context.ContentSource, Clock.GetUtcNow().AddHours(1))).Should().BeTrue();
+        (await PauseHostAsync(context.ContentSource, Clock.UtcNow.AddHours(1))).Should().BeTrue();
 
         Value(await Runs.SetPausedAsync(pipeline.Id, true));
         var unloaded = Single(await Overview.ListOverviewAsync());
@@ -1075,9 +1076,9 @@ public abstract class ContentSourceOverviewBrokerConformance
         var pipeline = await StagedPipelineAsync(context);
         var failed = Value(await Runs.StartAsync(pipeline.Id, WorkType.PostFollowUpCapture));
         OnRunStarted(failed, context.ContentSource.Id);
-        (await FinishRunAsync(failed, RunStatus.Failed, Clock.GetUtcNow().AddHours(-1))).Should().BeTrue();
+        (await FinishRunAsync(failed, RunStatus.Failed, Clock.UtcNow.AddHours(-1))).Should().BeTrue();
         (await SeedDetailsBacklogAsync(pipeline, pending: 3, failed: 2)).Should().BeTrue();
-        (await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, Clock.GetUtcNow().AddHours(-2))).Should().BeTrue();
+        (await SetNextDueAsync(pipeline, WorkType.PostFollowUpCapture, Clock.UtcNow.AddHours(-2))).Should().BeTrue();
         Value(await Runs.StartAsync(pipeline.Id, WorkType.PostPreviewCapture));
         var loaded = Value(await Overview.GetSummaryAsync(context.ContentSource.Id));
         loaded.Sections.Single().Stages[1].Should().Match<ContentSourceStageSummaryModel>(stage => stage.NextDueAt != null && stage.IsOverdue);
@@ -1164,7 +1165,7 @@ public abstract class ContentSourceOverviewBrokerConformance
     private Capture Capture(Context context, string key) => new()
     {
         ExternalKey = key, Url = $"https://{context.ContentSource.Url.IdnHost}/{key}", RequestUrl = $"https://{context.ContentSource.Url.IdnHost}/{key}",
-        FinalUrl = $"https://{context.ContentSource.Url.IdnHost}/{key}", CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime(),
+        FinalUrl = $"https://{context.ContentSource.Url.IdnHost}/{key}", CapturedAtUtc = Clock.UtcNow,
         Body = Encoding.UTF8.GetBytes(key), ContentProjection = key, ContentType = "text/html", HttpStatus = 200,
     };
 

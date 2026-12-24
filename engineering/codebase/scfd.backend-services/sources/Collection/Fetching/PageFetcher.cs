@@ -1,9 +1,10 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Turns guarded HTTP responses into the engine's fetch outcomes.</summary>
-internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider clock) : IPageFetcher
+internal sealed class PageFetcher(IFetchClientFactory factory, IUtcClock clock) : IPageFetcher
 {
     /// <inheritdoc />
     public async Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default)
@@ -41,7 +42,7 @@ internal sealed class PageFetcher(IFetchClientFactory factory, TimeProvider cloc
                         .SelectMany(header => header.Value.Select(value => new KeyValuePair<string, string>(header.Key, value))).ToArray(),
                     Body = body,
                     IsBodyPrefix = SourceFetchMetadata.IsBodyPrefix(response),
-                    FetchedAtUtc = clock.GetUtcNow()
+                    FetchedAtUtc = clock.UtcNow
                 }
             };
         }

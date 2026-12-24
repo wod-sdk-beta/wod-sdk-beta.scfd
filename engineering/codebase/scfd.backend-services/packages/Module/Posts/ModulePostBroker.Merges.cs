@@ -27,7 +27,7 @@ internal sealed partial class ModulePostBroker
         if (await PostgresPostDuplicateRepository.HasOpenMergeAsync(connection, transaction, [survivorId, loserId], cancellationToken))
             return Conflict<PostMergeModel>("Undo the existing merge before changing either post's membership again.");
 
-        var now = Now();
+        var now = clock.UtcNow;
         var mergeId = Guid.CreateVersion7(now);
         var loserBefore = await PostRevisionLog.ReadAsync(connection, transaction, loserId, cancellationToken);
         await PostgresPostDuplicateRepository.MergeAsync(connection, transaction, mergeId, survivorId, loserId, now, cancellationToken);
@@ -61,7 +61,7 @@ internal sealed partial class ModulePostBroker
             return Result<PostMergeModel>.Ok(new PostMergeModel { Id = mergeId, SurvivorId = survivorId, LoserId = loserId, IsUndone = true });
         }
 
-        var now = Now();
+        var now = clock.UtcNow;
         var merged = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken))!;
         await PostgresPostDuplicateRepository.UnmergeAsync(connection, transaction, mergeId, survivorId, loserId, links, now, cancellationToken);
         await ResolveAsync(connection, transaction, survivorId, now, true, cancellationToken);

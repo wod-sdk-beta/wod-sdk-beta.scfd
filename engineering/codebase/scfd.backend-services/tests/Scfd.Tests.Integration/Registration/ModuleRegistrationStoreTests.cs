@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Integration.Delivery;
@@ -148,7 +149,7 @@ public sealed class ModuleRegistrationStoreTests
 
         host.Clock.Advance(TimeSpan.FromHours(1));
         var repository = new PostgresContentSourceCatalogRepository(
-            host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), host.Clock);
+            host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), new UtcClock(host.Clock));
         await repository.StampAsync("test.afisha", [source.Id]);
         (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
 

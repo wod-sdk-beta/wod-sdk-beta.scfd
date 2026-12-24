@@ -104,6 +104,7 @@ public static class ScfdModuleServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         services.AddScoped<IApiKeyRepository, ModuleApiKeyRepository>();
         return services;
     }

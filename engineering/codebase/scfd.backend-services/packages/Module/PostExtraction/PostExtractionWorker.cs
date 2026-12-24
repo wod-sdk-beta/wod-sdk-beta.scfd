@@ -13,10 +13,11 @@ internal sealed partial class PostExtractionWorker(
     IServiceScopeFactory scopes,
     IOptions<PostExtractionOptions> options,
     IOptions<ScfdEngineOptions> engine,
-    TimeProvider clock,
+    IUtcClock clock,
+    TimeProvider timeProvider,
     ILogger<PostExtractionWorker> logger) : BackgroundService
 {
-    private readonly FailureStreak _tickFailures = new(new UtcClock(clock));
+    private readonly FailureStreak _tickFailures = new(clock);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -58,7 +59,7 @@ internal sealed partial class PostExtractionWorker(
             }
 
             if (claimed == 0)
-                await Task.Delay(options.Value.PollInterval, clock, stoppingToken);
+                await Task.Delay(options.Value.PollInterval, timeProvider, stoppingToken);
         }
     }
 

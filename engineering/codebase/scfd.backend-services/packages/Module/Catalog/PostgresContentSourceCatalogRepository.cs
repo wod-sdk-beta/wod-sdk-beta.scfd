@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
@@ -16,7 +17,7 @@ public sealed record CatalogRecord(string Key, bool IsTurnedOn, DateTimeOffset U
 /// <remarks>A switch takes the scheduler's advisory lock, so it cannot race a queued run.</remarks>
 /// <param name="dataSource">The module's keyed data source.</param>
 /// <param name="clock">The clock the records are stamped with.</param>
-public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource, TimeProvider clock)
+public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource, IUtcClock clock)
     : IContentSourceCatalogRecords
 {
     /// <summary>Reads every record by entry key.</summary>
@@ -68,7 +69,7 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_at,updated_by) VALUES(@key,@on,@now,@by)
             ON CONFLICT(key) DO UPDATE SET is_turned_on=EXCLUDED.is_turned_on,updated_at=EXCLUDED.updated_at,updated_by=EXCLUDED.updated_by
             WHERE scfd.catalog_sources.is_turned_on IS DISTINCT FROM EXCLUDED.is_turned_on
-            """, cancellationToken, ("key", key), ("on", isTurnedOn), ("now", clock.GetUtcNow()), ("by", updatedBy));
+            """, cancellationToken, ("key", key), ("on", isTurnedOn), ("now", clock.UtcNow), ("by", updatedBy));
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -83,7 +84,7 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await connection.ExecuteAsync(null, "UPDATE scfd.content_source_settings SET catalog_key=@key,updated_at=@now WHERE content_source_id=ANY(@ids) AND catalog_key IS NULL",
-            cancellationToken, ("key", key), ("ids", contentSourceIds.ToArray()), ("now", clock.GetUtcNow()));
+            cancellationToken, ("key", key), ("ids", contentSourceIds.ToArray()), ("now", clock.UtcNow));
     }
 
     /// <summary>The <c>updated_by</c> of the <c>off</c> record written for a key no catalog offers.</summary>
@@ -105,7 +106,7 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
             SELECT DISTINCT s.catalog_key,false,@now,@by FROM scfd.content_source_settings s
             WHERE s.catalog_key IS NOT NULL AND NOT s.catalog_key=ANY(@offered) AND s.content_source_id=ANY(@accepted)
             ON CONFLICT(key) DO NOTHING
-            """, cancellationToken, ("now", clock.GetUtcNow()), ("by", UpdatedByUnregistered), ("offered", offeredKeys.ToArray()),
+            """, cancellationToken, ("now", clock.UtcNow), ("by", UpdatedByUnregistered), ("offered", offeredKeys.ToArray()),
             ("accepted", acceptedContentSourceIds.ToArray()));
         await transaction.CommitAsync(cancellationToken);
 
@@ -125,7 +126,7 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
             SELECT DISTINCT s.catalog_key,true,@now,@by FROM scfd.content_source_settings s
             WHERE s.catalog_key IS NOT NULL AND s.content_source_id=ANY(@accepted)
             ON CONFLICT(key) DO NOTHING
-            """, cancellationToken, ("now", clock.GetUtcNow()), ("by", ContentSourceCatalogConstants.UpdatedByExisting),
+            """, cancellationToken, ("now", clock.UtcNow), ("by", ContentSourceCatalogConstants.UpdatedByExisting),
             ("accepted", acceptedContentSourceIds.ToArray()));
     }
 
@@ -150,12 +151,12 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
         await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, cancellationToken);
         if (contentSourceIds.Count > 0)
             await connection.ExecuteAsync(transaction, "UPDATE scfd.content_source_settings SET catalog_key=@key,updated_at=@now WHERE content_source_id=ANY(@ids) AND catalog_key IS NULL",
-                cancellationToken, ("key", entryKey), ("ids", contentSourceIds.ToArray()), ("now", clock.GetUtcNow()));
+                cancellationToken, ("key", entryKey), ("ids", contentSourceIds.ToArray()), ("now", clock.UtcNow));
         await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_at,updated_by) VALUES(@key,true,@now,@by)
             ON CONFLICT(key) DO UPDATE SET is_turned_on=true,updated_at=EXCLUDED.updated_at,updated_by=EXCLUDED.updated_by
             WHERE @override AND NOT scfd.catalog_sources.is_turned_on
-            """, cancellationToken, ("key", entryKey), ("now", clock.GetUtcNow()), ("by", ContentSourceCatalogConstants.UpdatedBySetup), ("override", overrideOff));
+            """, cancellationToken, ("key", entryKey), ("now", clock.UtcNow), ("by", ContentSourceCatalogConstants.UpdatedBySetup), ("override", overrideOff));
         await transaction.CommitAsync(cancellationToken);
     }
 }

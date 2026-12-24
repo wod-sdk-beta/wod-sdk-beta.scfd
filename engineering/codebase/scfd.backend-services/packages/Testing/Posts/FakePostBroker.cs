@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -16,9 +17,8 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 
 /// <summary>Implements the post contract in memory for consumer tests; no database or transport is involved.</summary>
-public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? clock = null) : IPostBroker
+public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock) : IPostBroker
 {
-    private readonly TimeProvider time = clock ?? TimeProvider.System;
     private readonly Dictionary<Guid, PostModel> posts = [];
     private readonly Dictionary<Guid, LinkEntry> links = [];
     private readonly Dictionary<Guid, (PostMergeModel Merge, Guid[] Links)> merges = [];
@@ -63,8 +63,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         {
             if (!IsValidRun(runId, contentSourceId)) return Invalid<CaptureSaveResult>("The run must belong to its source.");
 
-            var now = time.GetUtcNow();
-            capture = capture with { CapturedAtUtc = ToMicroseconds(capture.CapturedAtUtc) };
+            var now = clock.UtcNow;
+            capture = capture with { CapturedAtUtc = capture.CapturedAtUtc.ToMicroseconds() };
             var entry = links.Values.SingleOrDefault(link => link.ContentSourceId == contentSourceId && link.Key == capture.ExternalKey);
             var isNew = entry is null;
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(capture.ContentProjection)));
@@ -130,7 +130,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(observation.ExternalKey) || !Enum.IsDefined(observation.SignalType) || !Reasons.Contains(observation.Reason)
             || (observation.ObservedAtUtc is { } stated && stated.Offset != TimeSpan.Zero)) return Invalid<PostModel>("Invalid observation.");
-        if (PostEvidenceRules.IsAhead(observation.ObservedAtUtc, time.GetUtcNow()))
+        if (PostEvidenceRules.IsAhead(observation.ObservedAtUtc, clock.UtcNow))
             return Invalid<PostModel>(PostEvidenceRules.AheadMessage(nameof(LinkObservation.ObservedAtUtc)));
 
         var contentSourceResult = await registry.GetContentSourceAsync(contentSourceId, cancellationToken);
@@ -145,9 +145,9 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
                 return Result<PostModel>.Ok(Read(entry.PostId));
             if (runId is { } run && !observed.Add((entry.Id, run))) return Result<PostModel>.Ok(Read(entry.PostId));
 
-            var now = ToMicroseconds(time.GetUtcNow());
+            var now = clock.UtcNow;
             var newest = entry.EvidenceAt;
-            var observedAt = observation.ObservedAtUtc is { } read ? ToMicroseconds(read) : newest > now ? newest.Value : now;
+            var observedAt = observation.ObservedAtUtc is { } read ? read.ToMicroseconds() : newest > now ? newest.Value : now;
             var isNewer = observation.ObservedAtUtc is null || newest is null || observedAt > newest;
             var isSavedRead = observedAt == newest && observation.SignalType == LinkSignalType.Present && entry.Status is LinkStatus.Live or LinkStatus.Relisted;
             if (!isNewer && !isSavedRead) return Result<PostModel>.Ok(Read(entry.PostId));
@@ -173,7 +173,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             if (entry.Status != next)
             {
                 var before = posts[entry.PostId].Status;
-                entry.Status = next; entry.StateSince = time.GetUtcNow(); Resolve(entry.PostId, true);
+                entry.Status = next; entry.StateSince = clock.UtcNow; Resolve(entry.PostId, true);
                 Updated?.Invoke(Read(entry.PostId), before, DeliveryEventType.LinkState, runId, entry.Id);
             }
 
@@ -216,10 +216,10 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
             var ids = links.Values.Where(link => link.PostId == loserId).Select(link => link.Id).ToArray();
             foreach (var id in ids) links[id].PostId = survivorId;
             keptApart.Remove(Pair(survivorId, loserId));
-            posts[loserId] = loser with { MergedInto = survivorId, Revision = loser.Revision + 1, LastUpdatedAtUtc = time.GetUtcNow() };
+            posts[loserId] = loser with { MergedInto = survivorId, Revision = loser.Revision + 1, LastUpdatedAtUtc = clock.UtcNow };
             Record(loserId, loser.Base);
             Resolve(survivorId, true);
-            var merge = new PostMergeModel { Id = Guid.CreateVersion7(time.GetUtcNow()), SurvivorId = survivorId, LoserId = loserId, IsUndone = false };
+            var merge = new PostMergeModel { Id = Guid.CreateVersion7(clock.UtcNow), SurvivorId = survivorId, LoserId = loserId, IsUndone = false };
             merges.Add(merge.Id, (merge, ids));
             Updated?.Invoke(Read(loserId), loser.Status, DeliveryEventType.PostMerged, null, null);
             Updated?.Invoke(Read(survivorId), survivor.Status, DeliveryEventType.PostChanged, null, null);
@@ -319,7 +319,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
 
         list.Add(new PostRevisionModel
         {
-            Revision = post.Revision, At = time.GetUtcNow(),
+            Revision = post.Revision, At = clock.UtcNow,
             UpdatedFields = before is null ? [PostRevisionConstants.Created] : UpdatedFields(before, post.Base),
         });
     }
@@ -361,7 +361,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
         posts[postId] = posts[postId] with
         {
             Base = JsonSerializer.Deserialize<PostEnvelope>(JsonSerializer.Serialize(fields), TestWireJson.Options)!, FieldSources = provenance,
-            Revision = posts[postId].Revision + (bump ? 1 : 0), LastUpdatedAtUtc = time.GetUtcNow(),
+            Revision = posts[postId].Revision + (bump ? 1 : 0), LastUpdatedAtUtc = clock.UtcNow,
             Status = checkable.Length == 0 || checkable.Any(row => row.Status is LinkStatus.Live or LinkStatus.Relisted) ? PostStatus.Live
                 : checkable.Any(row => row.Status == LinkStatus.Suspect) ? PostStatus.Suspect : PostStatus.Gone,
         };
@@ -428,7 +428,6 @@ public sealed class FakePostBroker(IRegistrationBroker registry, TimeProvider? c
     private static string NormalizeUrl(string value) => new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;
     private static string LanguageOf(PostEnvelope envelope) => envelope.Language?.Code ?? "und";
     private static (Guid, Guid) Pair(Guid first, Guid second) => first.CompareTo(second) < 0 ? (first, second) : (second, first);
-    private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMicrosecond));
     private bool IsValidRun(Guid? runId, Guid contentSourceId) => runId is null || runs.TryGetValue(runId.Value, out var run) && run.ContentSource == contentSourceId;
     private static bool IsWeb(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));

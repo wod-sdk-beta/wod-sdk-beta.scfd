@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
@@ -459,7 +460,7 @@ public sealed class OlxCaptureReaderTests
         using var provider = services.BuildServiceProvider();
         ChallengeProbe probe = Probe("<html><head><title>Access denied</title></head></html>");
 
-        new GenericChallengeDetector(TimeProvider.System).Detect(probe).Should().BeNull();
+        new GenericChallengeDetector(SystemUtcClock.Instance).Detect(probe).Should().BeNull();
         ChallengeVerdict? verdict = provider.GetRequiredService<IChallengeDetector>().Detect(probe);
         verdict!.OutcomeType.Should().Be(FetchOutcomeType.Challenge);
         verdict.DetectorKey.Should().Be("olx_uz_website");

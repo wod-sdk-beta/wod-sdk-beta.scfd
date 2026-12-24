@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
@@ -23,7 +24,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Integrates the registry over the module's store: validates, normalizes and writes its tables.</summary>
 /// <remarks>Duplicates are checked before the insert for a readable error; the unique indexes catch the race.</remarks>
-internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider time, IContentPublisherRepository publishers,
+internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock, IContentPublisherRepository publishers,
     IContentSourceSettingsRepository settings, IServiceProviderIsKeyedService keyedServices, IServiceProvider services,
     IEnumerable<ISourceAdapter> adapters)
     : IRegistrationBroker
@@ -79,7 +80,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         if (await db.Tenants.AnyAsync(row => row.Slug == slug, cancellationToken))
             return Result<TenantModel>.Fail(RegistrationErrors.TenantSlugTaken(slug!));
 
-        var now = Now();
+        var now = clock.UtcNow;
         var row = new TenantEntity
         {
             Id = Guid.CreateVersion7(now),
@@ -114,7 +115,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         if (!await db.Tenants.AnyAsync(row => row.Id == tenantId, cancellationToken))
             return Result<IssuedApiKeyModel>.Fail(RegistrationErrors.TenantNotFound(tenantId));
 
-        var now = Now();
+        var now = clock.UtcNow;
 
         if (RegistrationRules.ValidateApiKeyIssue(issue, now) is { } error)
             return Result<IssuedApiKeyModel>.Fail(error);
@@ -129,7 +130,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Hash = secret.Hash,
             Scopes = [.. issue.Scopes.Distinct(StringComparer.Ordinal)],
             CreatedAt = now,
-            ExpiresAt = issue.ExpiresAtUtc is { } expires ? ToMicroseconds(expires.ToUniversalTime()) : null,
+            ExpiresAt = issue.ExpiresAtUtc is { } expires ? expires.ToUniversalTime().ToMicroseconds() : null,
         };
         db.ApiKeys.Add(row);
         await db.SaveChangesAsync(cancellationToken);
@@ -167,7 +168,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (row.RevokedAt is null)
         {
-            row.RevokedAt = Now();
+            row.RevokedAt = clock.UtcNow;
             await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -225,7 +226,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
 
         if (source is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.ContentSourceNotFound(declaration.ContentSourceId));
-        if (RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } pipelineError)
+        if (RegistrationRules.ValidatePipeline(declaration, clock.UtcNow, key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } pipelineError)
             return Result<PipelineModel>.Fail(pipelineError);
         if (await ValidateProcessSchedulesAsync(source, declaration.Schedules, [], cancellationToken) is { } processingError)
             return Result<PipelineModel>.Fail(processingError);
@@ -242,7 +243,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
                 cancellationToken))
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey!));
 
-        var now = Now();
+        var now = clock.UtcNow;
         var pipeline = new PipelineEntity
         {
             Id = Guid.CreateVersion7(now),
@@ -324,7 +325,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             Name = update.Name, Scope = update.Scope, Schedules = update.Schedules,
         };
 
-        if (RegistrationRules.ValidatePipeline(declaration, key => CaptureProcessors.IsRegistered(keyedServices, key),
+        if (RegistrationRules.ValidatePipeline(declaration, clock.UtcNow, key => CaptureProcessors.IsRegistered(keyedServices, key),
                 disabledStages) is { } error)
             return Result<PipelineModel>.Fail(error);
         if (await ValidateProcessSchedulesAsync(source, update.Schedules,
@@ -369,8 +370,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
             {
                 row = new ScheduleEntity
                 {
-                    Id = Guid.CreateVersion7(Now()), PipelineId = pipelineId,
-                    Type = spec.Type, ModeType = spec.ModeType, TimeZone = spec.TimeZone, IsEnabled = spec.IsEnabled, CreatedAt = Now(),
+                    Id = Guid.CreateVersion7(clock.UtcNow), PipelineId = pipelineId,
+                    Type = spec.Type, ModeType = spec.ModeType, TimeZone = spec.TimeZone, IsEnabled = spec.IsEnabled, CreatedAt = clock.UtcNow,
                 };
                 schedules.Add(row);
                 db.Schedules.Add(row);
@@ -405,7 +406,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
         }
         if (isTurnedOn)
         {
-            pipeline.FailuresSince = Now();
+            pipeline.FailuresSince = clock.UtcNow;
             pipeline.AutoOffAt = null;
             pipeline.AutoOffRunId = null;
             pipeline.AutoOffFailures = null;
@@ -455,15 +456,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, TimeProvider ti
     /// <summary>Turns a row on or off as an operator does; a row that was on remembers when it went off.</summary>
     private void Switch(ScheduleEntity row, bool isEnabled)
     {
-        row.TurnedOffAt = isEnabled ? null : row.IsEnabled ? Now() : row.TurnedOffAt;
+        row.TurnedOffAt = isEnabled ? null : row.IsEnabled ? clock.UtcNow : row.TurnedOffAt;
         row.IsEnabled = isEnabled;
     }
-
-    /// <summary>Reads the clock at PostgreSQL's microsecond precision, so a written row reads back unchanged.</summary>
-    private DateTimeOffset Now() => ToMicroseconds(time.GetUtcNow());
-
-    /// <summary>Drops the ticks below a microsecond, which timestamptz does not keep.</summary>
-    private static DateTimeOffset ToMicroseconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % 10));
 
     /// <summary>Saves the pending rows; a raced unique violation maps to <paramref name="conflict"/>.</summary>
     private async Task<Result<T>> SaveAsync<T>(Func<T> model, Func<AppError> conflict, CancellationToken cancellationToken) where T : notnull

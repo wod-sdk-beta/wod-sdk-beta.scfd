@@ -1,6 +1,7 @@
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
@@ -19,7 +20,7 @@ public sealed record MarketplaceListingImport(
 
 /// <summary>Saves a submitted listing in a provisioned marketplace subscription without fetching its URL.</summary>
 public sealed class MarketplaceListingImporter(
-    MarketplaceProvisioner provisioner, IRegistrationBroker registry, IPostBroker posts, ListingFieldMaps listingMaps, TimeProvider time)
+    MarketplaceProvisioner provisioner, IRegistrationBroker registry, IPostBroker posts, ListingFieldMaps listingMaps, IUtcClock clock)
 {
     /// <summary>Validates and stores a rental under its original marketplace identity.</summary>
     /// <param name="profile">The tenant profile that owns the import subscription.</param>
@@ -101,7 +102,7 @@ public sealed class MarketplaceListingImporter(
         var capture = new Capture
         {
             ExternalKey = externalId, Url = canonical, RequestUrl = canonical, FinalUrl = canonical,
-            OriginKey = $"{search.Site.Host}:ad:{externalId}", CapturedAtUtc = time.GetUtcNow(), PublishedAtUtc = published,
+            OriginKey = $"{search.Site.Host}:ad:{externalId}", CapturedAtUtc = clock.UtcNow, PublishedAtUtc = published,
             Body = ReadOnlyMemory<byte>.Empty,
             ContentProjection = JsonSerializer.Serialize(new { canonical, source }),
         };

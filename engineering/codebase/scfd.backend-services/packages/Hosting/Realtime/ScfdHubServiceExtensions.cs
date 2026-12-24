@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Realtime.SignalR;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -24,6 +25,7 @@ public static class ScfdHubServiceExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         services.AddConventionalSignalR();
         services.AddScfdRunChangeFeed().BindConfiguration(RunFeedSection).ValidateOnStart();
         services.AddHostedService<RunChangeBroadcaster>();

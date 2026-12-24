@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
@@ -15,7 +16,7 @@ public sealed class ConfiguredFetchTransportFactory(
     AccountSessionPool sessions,
     IProxyHttpClientFactory proxies,
     OutboundProxyBroker broker,
-    TimeProvider clock) : IFetchTransportFactory, IAsyncDisposable
+    IUtcClock clock) : IFetchTransportFactory, IAsyncDisposable
 {
     private readonly SharedProxyClients shared = new();
 

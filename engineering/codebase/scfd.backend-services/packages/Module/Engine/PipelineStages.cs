@@ -4,6 +4,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
@@ -24,7 +25,7 @@ public sealed class PipelineStages(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IEnumerable<ISourceAdapter> adapters,
     IEnumerable<IStepBroker> brokers,
-    TimeProvider clock, IServiceProvider services, IServiceProviderIsKeyedService keyedServices)
+    IUtcClock clock, IServiceProvider services, IServiceProviderIsKeyedService keyedServices)
 {
     private static readonly WorkType[] Types = [.. PipelineStageKinds.All];
 
@@ -175,7 +176,7 @@ public sealed class PipelineStages(
         // A startup seed never touches a pipeline whose schedules were turned off automatically.
         if (seedOnly && pipeline.AutoOff is not null)
             return Result<bool>.Ok(false);
-        if (RegistrationRules.ValidateSchedules([schedule], key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } invalid)
+        if (RegistrationRules.ValidateSchedules([schedule], clock.UtcNow, key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } invalid)
             return Result<bool>.Fail(invalid);
 
         await using var connection = await database.OpenConnectionAsync(ct);
@@ -232,7 +233,7 @@ public sealed class PipelineStages(
                     return Invalid("This pipeline has no published discovery catalog.");
             }
         }
-        var now = clock.GetUtcNow();
+        var now = clock.UtcNow;
         bool tracksLiveness = !seedOnly && schedule.Type is WorkType.PostPreviewCapture or WorkType.PostFollowUpCapture;
         bool wasLive = tracksLiveness && await IsLiveAsync(connection, transaction, pipeline.Id, kind, ct);
         int changed = await connection.ExecuteAsync(transaction, """

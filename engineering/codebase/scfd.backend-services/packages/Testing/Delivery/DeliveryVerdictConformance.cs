@@ -4,6 +4,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
@@ -34,7 +35,7 @@ public abstract class DeliveryVerdictConformance
     /// <summary>Gets the delivery implementation under test; it holds the suites' tag-quiet filter.</summary>
     protected abstract IDeliveryBroker Delivery { get; }
     /// <summary>Gets the implementation's clock.</summary>
-    protected abstract TimeProvider Clock { get; }
+    protected abstract IUtcClock Clock { get; }
     /// <summary>Stores a finished run of a pipeline, as a worker leaves it, and returns its id.</summary>
     /// <param name="contentSourceId">The pipeline's source.</param>
     /// <param name="pipelineId">The pipeline.</param>
@@ -318,7 +319,7 @@ public abstract class DeliveryVerdictConformance
 
     private Capture Capture(string key) => new()
     {
-        ExternalKey = key, Url = Address(key), RequestUrl = Address(key), FinalUrl = Address(key), CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime().AddMinutes(-30),
+        ExternalKey = key, Url = Address(key), RequestUrl = Address(key), FinalUrl = Address(key), CapturedAtUtc = Clock.UtcNow.AddMinutes(-30),
         Body = Encoding.UTF8.GetBytes(key), ContentProjection = $"{key} {unique}", ContentType = "text/html", HttpStatus = 200,
     };
 

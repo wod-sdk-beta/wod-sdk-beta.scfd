@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -16,14 +17,13 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Runs;
 
 /// <summary>Provides deterministic queue controls for consumers, with no worker and no network requests.</summary>
 /// <param name="registry">The same registry fake the consumer uses.</param>
-/// <param name="time">The clock that timestamps transitions; the system clock when omitted.</param>
-public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider? time = null) : IRunBroker
+/// <param name="clock">The clock that timestamps transitions.</param>
+public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clock) : IRunBroker
 {
     private readonly Lock gate = new();
     private readonly Dictionary<Guid, RunModel> runs = [];
     private readonly Dictionary<Guid, string> hosts = [];
     private readonly Dictionary<string, int> paces = new(StringComparer.Ordinal);
-    private TimeProvider Clock => time ?? TimeProvider.System;
 
     /// <inheritdoc />
     public async Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default)
@@ -54,7 +54,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
             if (existing is not null)
                 return Result<RunModel>.Ok(existing);
 
-            var now = Clock.GetUtcNow();
+            var now = clock.UtcNow;
             var sameSlot = runs.Values.FirstOrDefault(run => run.PipelineId == pipelineId && run.Type == kind && run.QueuedAtUtc == now);
 
             if (sameSlot is not null)
@@ -180,7 +180,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, TimeProvider?
                 return Task.FromResult(Missing());
 
             if (run.Status is RunStatus.Queued or RunStatus.Running or RunStatus.Paused)
-                runs[runId] = run = run with { Status = RunStatus.Cancelled, FinishedAtUtc = Clock.GetUtcNow(), CompletionReasonType = RunReasonType.Cancelled };
+                runs[runId] = run = run with { Status = RunStatus.Cancelled, FinishedAtUtc = clock.UtcNow, CompletionReasonType = RunReasonType.Cancelled };
 
             return Task.FromResult(Result<RunModel>.Ok(run));
         }

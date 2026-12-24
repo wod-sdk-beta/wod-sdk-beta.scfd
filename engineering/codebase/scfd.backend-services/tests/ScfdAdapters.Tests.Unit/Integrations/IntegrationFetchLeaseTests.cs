@@ -1,5 +1,6 @@
 using System.Net;
 using AwesomeAssertions;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 using WoD.Sdk.Beta.Be.Http.Safety;
@@ -29,7 +30,7 @@ public sealed class IntegrationFetchLeaseTests
         };
         OutboundProxyLease proxy = await broker.AcquireAsync(profile, destination, "test");
         var lease = new IntegrationFetchLease(new HttpClient(new FailingDisposalHandler()), destination,
-            cookies, true, "test", account, proxy, TimeProvider.System);
+            cookies, true, "test", account, proxy, SystemUtcClock.Instance);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => lease.DisposeAsync().AsTask());
         accounts.Should().Be(1);

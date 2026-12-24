@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
@@ -19,6 +20,7 @@ public static class ScfdFetchingServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         services.TryAddSingleton<IFetchHostRepository, PostgresFetchHostRepository>();
         var builder = services.AddSourceCollection(options => options.UserAgent = DefaultUserAgent).Fetch;
         if (configure is not null)

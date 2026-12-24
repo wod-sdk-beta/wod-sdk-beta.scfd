@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Ai.Evals;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -18,6 +19,7 @@ public static class ScfdPostTagsServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         services.AddScfdPosts();
         services.AddScfdProcessingBudget();
         services.TryAddScoped<IPostTagsBroker, PostTagsBroker>();
@@ -43,6 +45,7 @@ public static class ScfdPostTagsServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         services.AddHostedService<PostTagsWorker>();
         return services;
     }

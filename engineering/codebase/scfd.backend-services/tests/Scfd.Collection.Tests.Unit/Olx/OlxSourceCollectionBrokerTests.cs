@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -15,7 +16,7 @@ namespace Scfd.Collection.Tests.Unit.Olx;
 
 public sealed class OlxSourceCollectionBrokerTests
 {
-    private readonly FakePageFetcher pages = new FakePageFetcher()
+    private readonly FakePageFetcher pages = new FakePageFetcher(SystemUtcClock.Instance)
         .Page(OlxPages.SaleInTashkent, OlxPages.Catalog)
         .Page(OlxPages.Sale, OlxPages.Catalog);
 
@@ -143,7 +144,7 @@ public sealed class OlxSourceCollectionBrokerTests
     {
         foreach (var member in Enum.GetValues<OlxExternalCategoryType>())
         {
-            var fetched = new FakePageFetcher();
+            var fetched = new FakePageFetcher(SystemUtcClock.Instance);
             var olx = new OlxSourceCollectionBroker(new StaticPageCollector(fetched), new OlxCaptureReader());
             var current = EnumRetirements<OlxExternalCategoryType>.CurrentOf(member);
 
@@ -162,7 +163,7 @@ public sealed class OlxSourceCollectionBrokerTests
     {
         foreach (var member in Enum.GetValues<OlxInternalCategoryType>())
         {
-            var fetched = new FakePageFetcher();
+            var fetched = new FakePageFetcher(SystemUtcClock.Instance);
             var olx = new OlxSourceCollectionBroker(new StaticPageCollector(fetched), new OlxCaptureReader());
 
             var result = await olx.GetAllAsync(new OlxGetAllRequest { InternalCategory = member });

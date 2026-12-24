@@ -4,7 +4,7 @@ The test kit of the Collection family: fakes over the fetch and render seams, an
 `ISourceCollectionBroker` passes. No network, no browser, no store.
 
 ```csharp
-var pages = new FakePageFetcher()
+var pages = new FakePageFetcher(clock)
     .Page(new Uri("https://www.example.uz/catalog/"), catalogHtml)
     .Page(new Uri("https://www.example.uz/ad/1"), adHtml);
 
@@ -15,6 +15,7 @@ public sealed class ExampleBrokerConformance : SourceCollectionBrokerConformance
 ```
 
 - `FakePageFetcher` answers each registered URL with its page, an unknown URL with a `404`, and records each request.
+  It stamps each document with the `IUtcClock` it takes.
 - `FakeBrowserRenderer` answers each registered URL with its rendered HTML, or every render with one failure.
 - `SourceCollectionBrokerConformance` checks the key, the request validation, a catalog page, an ad, and the mapping of
   `Gone`, `RobotsDisallowed`, `RateLimited` and `HttpError` to the kernel's error types and to a typed `SourceFailure`

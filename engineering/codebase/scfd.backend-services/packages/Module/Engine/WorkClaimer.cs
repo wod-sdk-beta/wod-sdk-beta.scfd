@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -24,7 +25,7 @@ internal sealed partial class WorkClaimer(
     IOptions<SourceFetchOptions> fetching,
     PipelineAutoOff autoOff,
     EligibleContentSources eligible,
-    TimeProvider clock,
+    IUtcClock clock,
     ILogger<WorkClaimer> logger)
 {
     /// <summary>Holds the maximum number of counted claims per work item.</summary>
@@ -112,7 +113,7 @@ internal sealed partial class WorkClaimer(
     /// <summary>Claims the first due item of a pool, or fails it when it cannot run; tells which happened.</summary>
     private async Task<(WorkClaim? Claim, bool HasFailedOne)> TryClaimAsync(ClaimPoolType pool, Guid[] loaded, CancellationToken ct)
     {
-        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset now = clock.UtcNow;
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         (Guid[] runs, string[] lanes) = await ReadOpenAsync(connection, transaction, pool, loaded, now, fetching.Value.MaximumStartWait, ct);

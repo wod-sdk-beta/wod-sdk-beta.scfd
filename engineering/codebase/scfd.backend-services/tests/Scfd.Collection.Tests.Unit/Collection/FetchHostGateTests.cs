@@ -1,5 +1,6 @@
 using System.Net;
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -12,7 +13,7 @@ public sealed class FetchHostGateTests
     private readonly GateHost host = new();
     private readonly FakeBrowserRenderer renderer = new();
 
-    private RenderedPageCollector Collector => new(host.Gate, renderer, host.Clock);
+    private RenderedPageCollector Collector => new(host.Gate, renderer, new UtcClock(host.Clock));
 
     private static PageCollectionRequest Request(Uri url) => new() { Url = url, Readers = [new LineReader()] };
 

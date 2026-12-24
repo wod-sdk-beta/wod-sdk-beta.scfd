@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
@@ -24,7 +25,7 @@ internal sealed class ModuleRunBroker(
     IRegistrationBroker registry,
     IEnumerable<ISourceAdapter> adapters,
     EligibleContentSources eligible,
-    TimeProvider clock, IServiceProvider services) : IRunBroker
+    IUtcClock clock, IServiceProvider services) : IRunBroker
 {
     /// <inheritdoc />
     public async Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default)
@@ -44,7 +45,7 @@ internal sealed class ModuleRunBroker(
             return Result<RunModel>.Fail(RegistrationErrors.ContentSourceNotFound(pipeline.ContentSourceId));
 
         Result<Guid> queued = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services, kind,
-            clock.GetUtcNow(), null, null, eligible.Ids, cancellationToken);
+            clock.UtcNow, null, null, eligible.Ids, cancellationToken);
 
         if (queued is Result<Guid>.Failure failure)
             return Result<RunModel>.Fail(failure.Error);
@@ -135,7 +136,7 @@ internal sealed class ModuleRunBroker(
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostgresRunRepository.CancelAsync(connection, transaction, runId, clock.GetUtcNow(), cancellationToken);
+        await PostgresRunRepository.CancelAsync(connection, transaction, runId, clock.UtcNow, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         // Given back first: the read opens a connection of its own.
         await connection.CloseAsync();
@@ -153,7 +154,7 @@ internal sealed class ModuleRunBroker(
             return Result<PipelineModel>.Fail(ContentSourceCatalogConstants.TurnedOff());
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        int changed = await PostgresPipelineRepository.SetPausedAsync(connection, pipelineId, isPaused, clock.GetUtcNow(), cancellationToken);
+        int changed = await PostgresPipelineRepository.SetPausedAsync(connection, pipelineId, isPaused, clock.UtcNow, cancellationToken);
 
         if (changed == 0)
             return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source status."));
@@ -187,7 +188,7 @@ internal sealed class ModuleRunBroker(
             return Result<ContentSourceHealthModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        var now = clock.GetUtcNow();
+        var now = clock.UtcNow;
         await PostgresHostRepository.SetMinDelayAsync(connection, address.HostKey, minDelayMs, now, cancellationToken);
         var hosts = await PostgresContentSourceOverviewReadRepository.ReadHostsAsync(connection, [address.HostKey], cancellationToken);
         var refusals = await PostgresContentSourceOverviewReadRepository.ReadRefusalsAsync(connection, [source.Id], cancellationToken);

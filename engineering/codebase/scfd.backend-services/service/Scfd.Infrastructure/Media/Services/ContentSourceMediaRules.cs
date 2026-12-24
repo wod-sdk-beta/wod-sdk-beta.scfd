@@ -1,6 +1,7 @@
 using Scfd.Domain.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -9,7 +10,7 @@ namespace Scfd.Infrastructure.Media.Services;
 
 /// <summary>Resolves the image hosts each active web source's adapter declares.</summary>
 /// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Private source media.</remarks>
-internal sealed class ContentSourceMediaRules(IServiceScopeFactory scopes, IEnumerable<ISourceAdapter> adapters, TimeProvider clock)
+internal sealed class ContentSourceMediaRules(IServiceScopeFactory scopes, IEnumerable<ISourceAdapter> adapters, IUtcClock clock)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
     private readonly SemaphoreSlim gate = new(1, 1);
@@ -25,18 +26,18 @@ internal sealed class ContentSourceMediaRules(IServiceScopeFactory scopes, IEnum
 
     private async Task<IReadOnlyDictionary<Guid, ContentSourceMediaRule>> LoadAsync(CancellationToken ct)
     {
-        if (clock.GetUtcNow() < expiresAt)
+        if (clock.UtcNow < expiresAt)
             return rules;
 
         await gate.WaitAsync(ct);
 
         try
         {
-            if (clock.GetUtcNow() < expiresAt)
+            if (clock.UtcNow < expiresAt)
                 return rules;
 
             rules = await ResolveAsync(ct);
-            expiresAt = clock.GetUtcNow() + Lifetime;
+            expiresAt = clock.UtcNow + Lifetime;
             return rules;
         }
         finally

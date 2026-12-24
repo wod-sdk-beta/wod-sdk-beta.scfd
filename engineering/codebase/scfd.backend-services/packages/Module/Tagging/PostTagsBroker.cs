@@ -11,6 +11,7 @@ using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
@@ -27,7 +28,7 @@ internal sealed partial class PostTagsBroker(
     IOptions<PostTagsOptions> options,
     IProcessingBudget budget,
     IServiceProvider services,
-    TimeProvider time,
+    IUtcClock clock,
     ILogger<PostTagsBroker> logger) : IPostTagsBroker
 {
     private const int MaxBackfill = 100_000;
@@ -63,13 +64,13 @@ internal sealed partial class PostTagsBroker(
             return Result<int>.Fail(AppErrorFactory.Validation($"The limit must be between 1 and {MaxBackfill}."));
 
         return Result<int>.Ok(await PostgresPostTagsRepository.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit,
-            request.ContentSourceId, time.GetUtcNow(), cancellationToken));
+            request.ContentSourceId, clock.UtcNow, cancellationToken));
     }
 
     /// <inheritdoc />
     public async Task<Result<PostTagsReportModel>> ReportAsync(DateTimeOffset? sinceUtc = null, CancellationToken cancellationToken = default)
     {
-        var now = time.GetUtcNow();
+        var now = clock.UtcNow;
         var since = (sinceUtc ?? now.AddDays(-7)).ToUniversalTime();
 
         if (since >= now)
@@ -117,7 +118,7 @@ internal sealed partial class PostTagsBroker(
 
         var settings = options.Value;
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{RandomNumberGenerator.GetHexString(32, lowercase: true)}";
-        var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, [PostTagsConstants.WorkKind], owner, time.GetUtcNow(),
+        var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, [PostTagsConstants.WorkKind], owner, clock.UtcNow,
             settings.LeaseDuration, settings.BatchSize, cancellationToken);
         foreach (var claim in claims)
         {
@@ -156,7 +157,7 @@ internal sealed partial class PostTagsBroker(
                 // The type and SQLSTATE only: a store error's own text may quote the post.
                 LogTaggingFailed(claim.PostId, ExceptionNames.NameOf(error));
                 await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
-                    time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
+                    clock.UtcNow + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
                     cancellationToken);
             }
         }
@@ -176,7 +177,7 @@ internal sealed partial class PostTagsBroker(
 
     /// <summary>Extends a claim's lease by a whole one; false when the row is no longer this worker's.</summary>
     private Task<bool> RenewAsync(PostWorkClaim claim, CancellationToken ct) =>
-        PostgresPostWorkRepository.RenewAsync(dataSource, claim, time.GetUtcNow() + options.Value.LeaseDuration, ct);
+        PostgresPostWorkRepository.RenewAsync(dataSource, claim, clock.UtcNow + options.Value.LeaseDuration, ct);
 
     private static bool IsReadable(string output) => PostTagsDefinition.Parse(output) is not null;
 
@@ -202,7 +203,7 @@ internal sealed partial class PostTagsBroker(
 
         bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await OpenRoutesAsync(subject, claim, ct) is null;
         var retry = isLast ? (DateTimeOffset?)null
-            : time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim?.Attempts ?? 1, options.Value.RetryDelay);
+            : clock.UtcNow + PostgresPostWorkRepository.RetryDelayAfter(claim?.Attempts ?? 1, options.Value.RetryDelay);
         var write = await posts.WriteTagsAsync(new PostTagsRecord(post.Id, hash, post.Revision, call.Status, call.Reason,
             model.PromptVersion, call.Run is { Attempts.Count: > 0 } hashed ? hashed.Final.PromptHash : null, model.InferenceId, model.Model,
             call.Tags, retry, claim), ct);

@@ -1,11 +1,12 @@
 using System.Net;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 
 /// <summary>Leases existing HTTPS account sessions to one in-process fetch at a time.</summary>
-public sealed class AccountSessionPool(IOptions<ScfdIntegrationOptions> options, TimeProvider clock)
+public sealed class AccountSessionPool(IOptions<ScfdIntegrationOptions> options, IUtcClock clock)
 {
     private readonly Lock gate = new();
     private readonly Dictionary<string, Entry> sessions = new(StringComparer.Ordinal);
@@ -25,7 +26,7 @@ public sealed class AccountSessionPool(IOptions<ScfdIntegrationOptions> options,
 
             List<AccountSessionOptions> candidates = options.Value.Sessions
                 .Where(session => allowedIds.Contains(session.Id, StringComparer.Ordinal)
-                    && session.ExpiresAtUtc > clock.GetUtcNow()
+                    && session.ExpiresAtUtc > clock.UtcNow
                     && IntegrationValidation.TryOrigin(session.Origin, out Uri configured, true)
                     && IntegrationValidation.IsSameOrigin(configured, origin))
                 .OrderBy(session => session.Id, StringComparer.Ordinal).ToList();

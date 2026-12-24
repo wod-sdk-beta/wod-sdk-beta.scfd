@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -194,7 +195,7 @@ public sealed class ScfdWorkerTests
 
     private static ScfdWorker NewWorker(IServiceScopeFactory scopes, FakeTimeProvider clock, int parallelSlots) => new(scopes,
         Options.Create(new ScfdEngineOptions { Enabled = true, PollInterval = Poll, ParallelSlots = parallelSlots }),
-        clock, NullLogger<ScfdWorker>.Instance);
+        new UtcClock(clock), clock, NullLogger<ScfdWorker>.Instance);
 
     private static ScheduleDeclaration PostPreviewCaptureSchedule() => new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() };
 

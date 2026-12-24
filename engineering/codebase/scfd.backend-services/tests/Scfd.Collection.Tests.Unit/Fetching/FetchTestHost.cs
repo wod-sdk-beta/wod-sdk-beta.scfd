@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
@@ -21,7 +22,7 @@ internal sealed class FetchTestHost
     internal SourceFetchOptions Options { get; } = new() { MinimumDelay = TimeSpan.Zero };
     internal IPageFetcher Fetcher => new PageFetcher(new SourceFetchClientFactory(
         TransportFactory ?? new TestTransportFactory(Transport, CanStopBodyEarly), Hosts, Microsoft.Extensions.Options.Options.Create(Options),
-        Challenges ?? new GenericChallengeDetector(Clock), Clock, RouteRobots), Clock);
+        Challenges ?? new GenericChallengeDetector(new UtcClock(Clock)), new UtcClock(Clock), Clock, RouteRobots), new UtcClock(Clock));
 
     internal static HttpResponseMessage Response(HttpStatusCode status = HttpStatusCode.OK, string body = "content", string type = "text/html") =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, type) };

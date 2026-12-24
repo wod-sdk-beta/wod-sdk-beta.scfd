@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -47,7 +48,7 @@ public sealed class FailureLogTests
         if (table != "step_attempts")
             await host.ExecuteAsync($"ALTER TABLE scfd.{table} RENAME TO {table}_gone");
         using var worker = new ScfdWorker(host.Services.GetRequiredService<IServiceScopeFactory>(), Options.Create(new ScfdEngineOptions()),
-            host.Clock, host.Services.GetRequiredService<ILogger<ScfdWorker>>());
+            new UtcClock(host.Clock), host.Clock, host.Services.GetRequiredService<ILogger<ScfdWorker>>());
 
         await worker.StartAsync(CancellationToken.None);
         for (int check = 0; check < 400 && !logs.Text.Contains(line, StringComparison.Ordinal); check++)

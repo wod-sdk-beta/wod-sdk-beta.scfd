@@ -4,6 +4,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
@@ -19,7 +20,7 @@ public sealed class PostgresFetchHostRepositoryTests
     {
         await using var host = await ModuleHost.StartAsync();
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        var firstRepository = new PostgresFetchHostRepository(source, host.Clock);
+        var firstRepository = new PostgresFetchHostRepository(source, new UtcClock(host.Clock));
         var due = host.Clock.GetUtcNow().AddMinutes(30);
         await using (var first = await firstRepository.AcquireAsync("example.com", CancellationToken.None))
         {
@@ -32,7 +33,7 @@ public sealed class PostgresFetchHostRepositoryTests
             await first.SaveValidatorsAsync("https://example.com/event", new("\"v1\"", host.Clock.GetUtcNow(), Encoding.UTF8.GetBytes("event"), "text/html; charset=utf-8"), CancellationToken.None);
         }
 
-        await using var second = await new PostgresFetchHostRepository(source, host.Clock).AcquireAsync("example.com", CancellationToken.None);
+        await using var second = await new PostgresFetchHostRepository(source, new UtcClock(host.Clock)).AcquireAsync("example.com", CancellationToken.None);
 
         second.State.NextAllowedAt.Should().Be(due);
         second.State.PausedUntil.Should().Be(due);
@@ -50,7 +51,7 @@ public sealed class PostgresFetchHostRepositoryTests
     {
         await using var host = await ModuleHost.StartAsync();
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        var repository = new PostgresFetchHostRepository(source, host.Clock);
+        var repository = new PostgresFetchHostRepository(source, new UtcClock(host.Clock));
         await using (var first = await repository.AcquireAsync("example.com", CancellationToken.None))
         {
             using var cancellation = new CancellationTokenSource();
@@ -71,8 +72,8 @@ public sealed class PostgresFetchHostRepositoryTests
         await using var host = await ModuleHost.StartAsync();
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
         await using var impatient = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(host.ConnectionString) { CommandTimeout = 1 });
-        var holder = await new PostgresFetchHostRepository(source, host.Clock).AcquireAsync("example.com", CancellationToken.None);
-        var waiting = new PostgresFetchHostRepository(impatient, host.Clock).AcquireAsync("example.com", CancellationToken.None);
+        var holder = await new PostgresFetchHostRepository(source, new UtcClock(host.Clock)).AcquireAsync("example.com", CancellationToken.None);
+        var waiting = new PostgresFetchHostRepository(impatient, new UtcClock(host.Clock)).AcquireAsync("example.com", CancellationToken.None);
 
         var ended = await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(2.5)));
         await holder.DisposeAsync();
@@ -87,7 +88,7 @@ public sealed class PostgresFetchHostRepositoryTests
     {
         await using var host = await ModuleHost.StartAsync();
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        var repository = new PostgresFetchHostRepository(source, host.Clock);
+        var repository = new PostgresFetchHostRepository(source, new UtcClock(host.Clock));
         // A session outside the pool: it first holds the host table, then asks for the host's lock.
         await using var outside = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(host.ConnectionString) { Pooling = false }.ConnectionString);
         await outside.OpenAsync();
@@ -116,7 +117,7 @@ public sealed class PostgresFetchHostRepositoryTests
     {
         await using var host = await ModuleHost.StartAsync();
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        var repository = new PostgresFetchHostRepository(source, host.Clock);
+        var repository = new PostgresFetchHostRepository(source, new UtcClock(host.Clock));
         await using (var first = await repository.AcquireAsync("example.com", CancellationToken.None))
         {
             first.State.Robots["https://example.com"] = new(200, "User-agent: *\nDisallow: /private\0", host.Clock.GetUtcNow(), null, 0);
@@ -134,7 +135,7 @@ public sealed class PostgresFetchHostRepositoryTests
         await using var host = await ModuleHost.StartAsync();
         var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
         var clock = new WaitClock(host.Clock.GetUtcNow());
-        var repository = new PostgresFetchHostRepository(source, clock);
+        var repository = new PostgresFetchHostRepository(source, new UtcClock(clock));
         var gap = TimeSpan.FromMilliseconds(400);
         var starts = new List<DateTimeOffset>();
         var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

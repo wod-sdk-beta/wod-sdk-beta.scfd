@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -23,20 +24,20 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 {
     private readonly FakePostBroker posts;
     private readonly IRegistrationBroker registry;
-    private readonly TimeProvider time;
+    private readonly IUtcClock clock;
     private readonly Dictionary<string, IDeliveryPostFilter> postFilters;
     private readonly Dictionary<Guid, Entry> subscriptions = [];
     private readonly FakeLinkFinders finders;
     private readonly Dictionary<Guid, PostModel> known;
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
-    public FakeDeliveryBroker(FakePostBroker posts, IRegistrationBroker registry, TimeProvider? clock = null)
+    public FakeDeliveryBroker(FakePostBroker posts, IRegistrationBroker registry, IUtcClock clock)
         : this(posts, registry, clock, null) { }
 
     /// <summary>Creates a fake with the host's optional subscription filters.</summary>
-    public FakeDeliveryBroker(FakePostBroker posts, IRegistrationBroker registry, TimeProvider? clock, IEnumerable<IDeliveryPostFilter>? filters)
+    public FakeDeliveryBroker(FakePostBroker posts, IRegistrationBroker registry, IUtcClock clock, IEnumerable<IDeliveryPostFilter>? filters)
     {
-        this.posts = posts; this.registry = registry; time = clock ?? TimeProvider.System;
+        this.posts = posts; this.registry = registry; this.clock = clock;
         postFilters = (filters ?? []).ToDictionary(filter => filter.Key, StringComparer.Ordinal);
         finders = new FakeLinkFinders(posts);
 
@@ -67,7 +68,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             if (subscriptions.Values.Any(entry => IsSameChannel(entry.Subscription, declaration)))
                 return Conflict<SubscriptionModel>("The tenant already has this subscription: the same pipeline, schema, filter and context.");
 
-            var now = time.GetUtcNow();
+            var now = clock.UtcNow;
             var subscription = new SubscriptionModel
             {
                 Id = Guid.CreateVersion7(now), TenantId = declaration.TenantId, PipelineId = pipelineId, Type = SubscriptionType.Channel,
@@ -148,7 +149,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
             if (entry.Subscription.Status == SubscriptionStatus.Archived) return Conflict<SelectorUpdateModel>("An archived subscription cannot change its selector.");
 
-            var now = time.GetUtcNow();
+            var now = clock.UtcNow;
             var window = update.WindowSinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
 
             if (window > now) return Invalid<SelectorUpdateModel>("The window's lower bound cannot be in the future.");
@@ -243,7 +244,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             if (IsNameTaken(declaration.TenantId, declaration.Name!))
                 return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
 
-            var now = time.GetUtcNow();
+            var now = clock.UtcNow;
             var subscription = new SubscriptionModel
             {
                 Id = Guid.CreateVersion7(now), TenantId = declaration.TenantId, Type = SubscriptionType.Selector, PipelineId = null, Name = declaration.Name,
@@ -407,7 +408,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
         entry.Events.Add(new DeliveryEvent
         {
-            EventId = Guid.CreateVersion7(time.GetUtcNow()), ItemId = itemId, SubscriptionId = entry.Subscription.Id, PipelineId = entry.Subscription.PipelineId, Type = type, OccurredAtUtc = time.GetUtcNow(),
+            EventId = Guid.CreateVersion7(clock.UtcNow), ItemId = itemId, SubscriptionId = entry.Subscription.Id, PipelineId = entry.Subscription.PipelineId, Type = type, OccurredAtUtc = clock.UtcNow,
             PostId = post.Id, Revision = post.Revision, LinkId = linkId, RunId = runId, Reason = reason, Context = entry.Subscription.Context,
             Data = JsonSerializer.SerializeToElement(post, TestWireJson.Options),
         });
@@ -420,10 +421,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
         if (entry.Events.Any(item => item.ItemId == itemId && item.Type == type)) return false;
 
-        var eventId = Guid.CreateVersion7(time.GetUtcNow());
+        var eventId = Guid.CreateVersion7(clock.UtcNow);
         entry.Events.Add(new DeliveryEvent
         {
-            EventId = eventId, ItemId = itemId, SubscriptionId = entry.Subscription.Id, Type = type, OccurredAtUtc = time.GetUtcNow(),
+            EventId = eventId, ItemId = itemId, SubscriptionId = entry.Subscription.Id, Type = type, OccurredAtUtc = clock.UtcNow,
             PostId = post.Id, Revision = post.Revision, LinkId = linkId, RunId = runId, Reason = reason, Context = entry.Subscription.Context,
             Match = new SubscriptionMatch { SelectorVersion = version, VerdictType = evaluation.VerdictType, Clauses = evaluation.Clauses },
             Data = JsonSerializer.SerializeToElement(post, TestWireJson.Options),
@@ -458,7 +459,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
     private bool IsMalformed(SubscriptionDeclaration declaration) =>
         !Enum.IsDefined(declaration.BackfillModeType) || (declaration.BackfillModeType == BackfillModeType.Since) != declaration.BackfillSinceUtc.HasValue
-        || declaration.BackfillSinceUtc > time.GetUtcNow() || SubscriptionSchemas.Problem(declaration.Schema) is not null
+        || declaration.BackfillSinceUtc > clock.UtcNow || SubscriptionSchemas.Problem(declaration.Schema) is not null
         || declaration.Context.Count > 64 || declaration.Context.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Key.Length > 256 || pair.Value is null || pair.Value.Length > 4096);
 
     private static bool IsSameChannel(SubscriptionModel held, SubscriptionDeclaration declaration) =>

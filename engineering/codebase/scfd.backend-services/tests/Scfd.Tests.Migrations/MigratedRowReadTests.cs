@@ -93,7 +93,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var subjects = scope.ServiceProvider.GetRequiredService<ISubjectsBroker>();
         var search = new PostgresPostSearchRepository(database, scope.ServiceProvider.GetRequiredService<ListingFieldMaps>(),
             NullLogger<PostgresPostSearchRepository>.Instance);
-        var catalog = new PostgresContentSourceCatalogRepository(database, TimeProvider.System);
+        var catalog = new PostgresContentSourceCatalogRepository(database, SystemUtcClock.Instance);
         var images = new PostgresContentSourceImagePolicyRepository(database);
 
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();

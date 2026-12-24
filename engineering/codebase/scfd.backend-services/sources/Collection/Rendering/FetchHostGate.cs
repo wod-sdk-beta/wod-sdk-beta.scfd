@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -14,7 +15,8 @@ internal sealed class FetchHostGate(
     IFetchHostRepository hosts,
     IOptions<SourceFetchOptions> options,
     IChallengeDetector challenges,
-    TimeProvider clock,
+    IUtcClock clock,
+    TimeProvider timeProvider,
     RouteRobotsCache robotsByRoute) : IFetchHostGate
 {
     /// <inheritdoc />
@@ -26,7 +28,7 @@ internal sealed class FetchHostGate(
 
         FetchedDocument? answered = null;
         var routes = new ReadRoutes(transports, request.Uri, async (uri, token) => answered = await read(uri, token));
-        var fetcher = new PageFetcher(new SourceFetchClientFactory(routes, hosts, options, challenges, clock, robotsByRoute), clock);
+        var fetcher = new PageFetcher(new SourceFetchClientFactory(routes, hosts, options, challenges, clock, timeProvider, robotsByRoute), clock);
         var response = await fetcher.FetchAsync(request with { Cookies = null, ShouldCacheResponse = false, HtmlPrefixPolicy = null }, cancellationToken);
 
         if (answered is null || response.Document is not { } document)

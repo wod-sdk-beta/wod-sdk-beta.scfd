@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -25,7 +26,8 @@ internal sealed partial class WorkExecutor(
     IServiceProvider services,
     IOptions<ScfdEngineOptions> options,
     PipelineAutoOff autoOff,
-    TimeProvider clock,
+    IUtcClock clock,
+    TimeProvider timeProvider,
     ILogger<WorkExecutor> logger)
 {
     /// <summary>Runs one claim: the step, the extraction, the fenced result write and the auto-off check.</summary>
@@ -48,7 +50,7 @@ internal sealed partial class WorkExecutor(
 
         using HttpClient http = clients.CreateClient();
         var context = new EngineStepContext(claim.Plan, claim.Frozen.ContentSource, http, challenges, clock,
-            renderers.FirstOrDefault(), claim.Frozen.Pipeline.Scope, trace)
+            timeProvider, renderers.FirstOrDefault(), claim.Frozen.Pipeline.Scope, trace)
         {
             Limits = claim.Frozen.Pipeline.Limits, Adapter = claim.Frozen.Adapter,
             HostRequests = services.GetService<IFetchHostRepository>(),

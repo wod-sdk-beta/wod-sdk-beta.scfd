@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines;
 
@@ -73,6 +74,7 @@ public static class SourceCollectionBuilderExtensions
             name, options => SourceCollectionPipelineOptions.Bind(provider.GetService<IConfiguration>()?.GetSection(section), options)));
 
         services.TryAddSingleton(TimeProvider.System);
+        services.AddUtcClock();
         services.TryAddSingleton<ISourceCollectionCheckpointRepository, InMemorySourceCollectionCheckpointRepository>();
         services.TryAddSingleton<ISourceCollectionPipelines, SourceCollectionPipelines>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, SourceCollectionPipelineService>());

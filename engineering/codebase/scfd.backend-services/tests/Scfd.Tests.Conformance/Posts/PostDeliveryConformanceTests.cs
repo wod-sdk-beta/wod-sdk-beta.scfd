@@ -4,6 +4,7 @@ using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -32,7 +33,7 @@ public sealed class ModulePostDeliveryConformanceTests : PostDeliveryBrokerConfo
     protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
-    protected override TimeProvider Clock => fixture.Clock;
+    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
     protected override Task AnswerTagsAsync(Guid postId) => PostStoreSteps.AnswerTagsAsync(scope.ServiceProvider, postId);
     public void Dispose() => scope.Dispose();
@@ -47,7 +48,7 @@ public sealed class ClientPostDeliveryConformanceTests(PostClientFixture fixture
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => fixture.Services.GetRequiredService<IDeliveryBroker>();
-    protected override TimeProvider Clock => fixture.Clock;
+    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
     protected override async Task AnswerTagsAsync(Guid postId)
     {
@@ -59,14 +60,14 @@ public sealed class ClientPostDeliveryConformanceTests(PostClientFixture fixture
 /// <summary>Runs the same rules over the test kit's in-memory consumer fakes.</summary>
 public sealed class FakePostDeliveryConformanceTests : PostDeliveryBrokerConformance
 {
-    private static readonly FakeRegistrationBroker Registration = new(TimeProvider.System);
-    private static readonly FakePostBroker PostStore = new(Registration);
-    private static readonly FakeDeliveryBroker DeliveryStore = new(PostStore, Registration, null, [PostDeliveryBrokerConformance.TagQuietFilter]);
+    private static readonly FakeRegistrationBroker Registration = new(SystemUtcClock.Instance);
+    private static readonly FakePostBroker PostStore = new(Registration, SystemUtcClock.Instance);
+    private static readonly FakeDeliveryBroker DeliveryStore = new(PostStore, Registration, SystemUtcClock.Instance, [PostDeliveryBrokerConformance.TagQuietFilter]);
     protected override IRegistrationBroker Registry => Registration;
     protected override IContentSourceDeclarer Declarer => Registration;
     protected override IPostBroker Posts => PostStore;
     protected override IDeliveryBroker Delivery => DeliveryStore;
-    protected override TimeProvider Clock => TimeProvider.System;
+    protected override IUtcClock Clock => SystemUtcClock.Instance;
     protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type)
     {
         var run = Guid.CreateVersion7();
@@ -85,9 +86,9 @@ public sealed class FakePostDeliveryConformanceTests : PostDeliveryBrokerConform
 /// <summary>Takes the steps no contract call offers in a PostgreSQL store: a finished run and a tag answer.</summary>
 internal static class PostStoreSteps
 {
-    internal static async Task<Guid> AddRunAsync(string connectionString, Guid pipelineId, WorkType type, TimeProvider clock)
+    internal static async Task<Guid> AddRunAsync(string connectionString, Guid pipelineId, WorkType type, IUtcClock clock)
     {
-        var now = clock.GetUtcNow().ToUniversalTime();
+        var now = clock.UtcNow;
         var run = new RunModel { Id = Guid.CreateVersion7(now), PipelineId = pipelineId, Type = type, Status = RunStatus.Completed, QueuedAtUtc = now, StartedAtUtc = now, FinishedAtUtc = now };
         await RunSeedWriter.WriteAsync(connectionString, [run]);
 

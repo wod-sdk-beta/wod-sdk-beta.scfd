@@ -5,6 +5,7 @@ using Scfd.Collection.Tests.Unit.Fetching;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
@@ -139,7 +140,7 @@ internal sealed class GateHost
     }
 
     internal IFetchHostGate Gate => new FetchHostGate(new Routes(Transport), Hosts, Options.Create(new SourceFetchOptions { MinimumDelay = TimeSpan.Zero }),
-        new GenericChallengeDetector(Clock), Clock, new RouteRobotsCache());
+        new GenericChallengeDetector(new UtcClock(Clock)), new UtcClock(Clock), Clock, new RouteRobotsCache());
 
     internal int PageRequests => Transport.Requests.Count(request => request.Uri.AbsolutePath != "/robots.txt");
 

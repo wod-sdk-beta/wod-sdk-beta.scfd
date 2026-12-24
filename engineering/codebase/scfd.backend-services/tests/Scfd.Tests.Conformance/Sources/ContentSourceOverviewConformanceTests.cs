@@ -2,6 +2,7 @@ using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
@@ -37,7 +38,7 @@ public sealed class ModuleContentSourceOverviewConformanceTests : ContentSourceO
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     protected override IContentSourceOverviewBroker Overview => scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>();
-    protected override TimeProvider Clock => fixture.Clock;
+    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed) => ProcessedAnswerSeedWriter.WriteAsync(fixture.ConnectionString, seed);
     protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable) =>
         HostPackage.SetAsync(fixture.Services, source.Id, isAvailable);
@@ -65,7 +66,7 @@ public sealed class ClientContentSourceOverviewConformanceTests(ContentSourceCli
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => fixture.Services.GetRequiredService<IDeliveryBroker>();
     protected override IContentSourceOverviewBroker Overview => fixture.Services.GetRequiredService<IContentSourceOverviewBroker>();
-    protected override TimeProvider Clock => fixture.Clock;
+    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed) => ProcessedAnswerSeedWriter.WriteAsync(fixture.ConnectionString, seed);
     protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable) =>
         HostPackage.SetAsync(fixture.HostServices, source.Id, isAvailable);
@@ -86,7 +87,7 @@ public sealed class ClientContentSourceOverviewConformanceTests(ContentSourceCli
 /// <summary>Runs the same reads over the test kit's fakes.</summary>
 public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOverviewBrokerConformance
 {
-    private readonly FakeRegistrationBroker registry = new(TimeProvider.System);
+    private readonly FakeRegistrationBroker registry = new(SystemUtcClock.Instance);
     private readonly FakeRunBroker runs;
     private readonly FakePostBroker posts;
     private readonly FakeDeliveryBroker delivery;
@@ -94,10 +95,10 @@ public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOve
 
     public FakeContentSourceOverviewConformanceTests()
     {
-        runs = new FakeRunBroker(registry);
-        posts = new FakePostBroker(registry);
-        delivery = new FakeDeliveryBroker(posts, registry);
-        overview = new FakeContentSourceOverviewBroker(registry, runs, posts, delivery);
+        runs = new FakeRunBroker(registry, SystemUtcClock.Instance);
+        posts = new FakePostBroker(registry, SystemUtcClock.Instance);
+        delivery = new FakeDeliveryBroker(posts, registry, SystemUtcClock.Instance);
+        overview = new FakeContentSourceOverviewBroker(registry, runs, posts, delivery, SystemUtcClock.Instance);
     }
 
     protected override IRegistrationBroker Registry => registry;
@@ -106,7 +107,7 @@ public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOve
     protected override IPostBroker Posts => posts;
     protected override IDeliveryBroker Delivery => delivery;
     protected override IContentSourceOverviewBroker Overview => overview;
-    protected override TimeProvider Clock => TimeProvider.System;
+    protected override IUtcClock Clock => SystemUtcClock.Instance;
 
     protected override void OnRunStarted(RunModel run, Guid contentSourceId) => posts.RegisterRun(run.Id, contentSourceId, run.PipelineId);
 

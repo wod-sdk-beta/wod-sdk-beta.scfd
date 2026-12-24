@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
@@ -15,9 +16,9 @@ internal sealed class LinkSightingWriter(
     IEnumerable<IDeliveryPostFilter> filters,
     ListingFieldMaps listingMaps,
     ILogger<LinkSightingWriter> logger,
-    TimeProvider time)
+    IUtcClock clock)
 {
-    private readonly DeliveryPostFilters postFilters = new(filters, logger, time);
+    private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
 
     /// <summary>Records the known links among the details a results page lists for the run's pipeline.</summary>
     internal async Task RecordListedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen, StepItem item,

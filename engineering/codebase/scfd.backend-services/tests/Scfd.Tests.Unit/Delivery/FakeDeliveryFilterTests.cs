@@ -3,6 +3,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -160,7 +161,8 @@ public sealed class FakeDeliveryFilterTests
     private static async Task<Context> CreateAsync(params IDeliveryPostFilter[] filters)
     {
         var clock = new Clock();
-        var registry = new FakeRegistrationBroker(clock);
+        var utc = new UtcClock(clock);
+        var registry = new FakeRegistrationBroker(utc);
         var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
         var source = Value(await registry.DeclareContentSourceAsync(new ContentSourceRegistration
         {
@@ -171,8 +173,8 @@ public sealed class FakeDeliveryFilterTests
             ContentSourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }, new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
         }));
-        var posts = new FakePostBroker(registry, clock);
-        return new Context(tenant.Id, source.Id, pipeline.Id, clock, posts, new FakeDeliveryBroker(posts, registry, clock, filters));
+        var posts = new FakePostBroker(registry, utc);
+        return new Context(tenant.Id, source.Id, pipeline.Id, clock, posts, new FakeDeliveryBroker(posts, registry, utc, filters));
     }
 
     private static Task<Result<CaptureSaveResult>> SaveAsync(Context host, string key, string title) =>

@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
@@ -11,7 +12,7 @@ namespace Scfd.Collection.Tests.Unit.Collection;
 
 public sealed class SourceCollectionBrokerTests
 {
-    private readonly FakePageFetcher pages = new();
+    private readonly FakePageFetcher pages = new(SystemUtcClock.Instance);
 
     private TestStaticBroker Broker => new(new StaticPageCollector(pages));
 

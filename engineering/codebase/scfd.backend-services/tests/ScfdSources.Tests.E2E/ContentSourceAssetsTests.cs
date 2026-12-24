@@ -28,6 +28,7 @@ using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
@@ -668,7 +669,7 @@ public sealed partial class ContentSourceAssetsTests
         var shop = await fixture.ContentSourceAsync("site", "shop.example.test", "ownFetch");
         var clock = fixture.Clock;
         var rules = new ContentSourceMediaRules(fixture.Host.Services.GetRequiredService<IServiceScopeFactory>(),
-            fixture.Host.Services.GetServices<ISourceAdapter>(), clock);
+            fixture.Host.Services.GetServices<ISourceAdapter>(), new UtcClock(clock));
 
         var found = await rules.ListAsync(default);
 
@@ -749,7 +750,7 @@ public sealed partial class ContentSourceAssetsTests
 
         public ContentSourceAssetWorker Worker() => new(Host.Services.GetRequiredService<IContentSourceAssetRepository>(),
             Host.Services.GetRequiredService<IContentSourceImagePolicyRepository>(), Host.Services.GetRequiredService<ContentSourceMediaRules>(),
-            Eligible, Fetcher, Files, Clock, new ContentSourceAssetWorkerOptions(), NullLogger<ContentSourceAssetWorker>.Instance);
+            Eligible, Fetcher, Files, new UtcClock(Clock), Clock, new ContentSourceAssetWorkerOptions(), NullLogger<ContentSourceAssetWorker>.Instance);
 
         public async Task<Lane> ContentSourceAsync(string family, string handle, string posture)
         {

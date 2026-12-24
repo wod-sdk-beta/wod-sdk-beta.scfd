@@ -20,7 +20,7 @@ internal sealed partial class ModulePostBroker
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await connection.LockPostsAsync(transaction, ct);
-        var now = Now();
+        var now = clock.UtcNow;
         await PostgresPostExtractionRepository.WriteAsync(connection, transaction, record, now, extraction.IsResolvingSubjects, ct);
         int? revised = null;
         if (record is { Status: ExtractionStatus.Done, Answer: not null, UseCase: PostExtractionConstants.EventUseCase }

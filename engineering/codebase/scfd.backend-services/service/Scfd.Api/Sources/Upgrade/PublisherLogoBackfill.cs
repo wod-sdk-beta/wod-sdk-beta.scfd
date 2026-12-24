@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Declarations;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
@@ -27,7 +28,7 @@ internal static class PublisherLogoBackfill
             if (publishers.Count > 0)
             {
                 stage = "connecting to Files";
-                var clock = scopedServices.GetService<TimeProvider>() ?? TimeProvider.System;
+                var clock = scopedServices.GetRequiredService<IUtcClock>();
                 var files = scopedServices.GetService<IFileStoreBroker>()
                     ?? throw new UpgradeRefusal("The Files store is not configured.");
                 foreach (var publisher in publishers)
@@ -130,7 +131,7 @@ internal static class PublisherLogoBackfill
         return missing;
     }
 
-    private static async Task VerifyAsync(IFileStoreBroker files, FileId id, string? expectedHash, TimeProvider clock,
+    private static async Task VerifyAsync(IFileStoreBroker files, FileId id, string? expectedHash, IUtcClock clock,
         CancellationToken ct)
     {
         if (id.Value == Guid.Empty)
@@ -138,7 +139,7 @@ internal static class PublisherLogoBackfill
         if (await files.GetAsync(id, ct) is not Result<FileModel>.Success { Value: var file })
             throw new UpgradeRefusal("The logo is missing or inaccessible in Files.");
         if (file.Id != id || file.Visibility != FileVisibility.Public || file.State != FileState.Ready
-            || file.DeletedAtUtc.HasValue || file.ExpiresAtUtc <= clock.GetUtcNow() || file.Size <= 0
+            || file.DeletedAtUtc.HasValue || file.ExpiresAtUtc <= clock.UtcNow || file.Size <= 0
             || !file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
             throw new UpgradeRefusal("The logo must be a ready, public image in Files.");
         if (await files.OpenReadAsync(id, cancellationToken: ct) is not Result<FileContent>.Success { Value: var read })

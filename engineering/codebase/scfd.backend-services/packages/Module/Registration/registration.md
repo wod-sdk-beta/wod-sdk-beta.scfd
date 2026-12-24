@@ -59,7 +59,7 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   policies; the publisher is held by the source range (`PublisherNotStored`), and the retention class is left to the store's
   retention policies: the sync fails when it seeds an unseeded class.
 - Pipeline rules: `ValidatePipeline` checks the display name, `ValidateSchedules`, `ValidateStepOverrides` and
-  `ValidateLimits`; a schedule's first slot is computed from `now`, the system clock when null, and a disabled row is
+  `ValidateLimits`; a schedule's first slot is computed from `now`, which the caller reads from its clock, and a disabled row is
   checked as if enabled. `ValidateSchedules` checks schedulable kinds, one row per kind, the spec each mode needs, a
   known zone and a first slot for every row that is not manual; `ValidateFirstSlot` refuses a row the scheduler could
   compute no slot for, such as a cron that never names a time inside its daily window, or a date that never occurs.

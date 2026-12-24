@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
@@ -12,7 +13,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Provides the narrow writes of a stored pipeline's schedules, under the scheduler's lock.</summary>
-internal sealed class PipelineScheduleService(ScfdDbContext db, IEnumerable<ISourceAdapter> adapters, TimeProvider clock) : IPipelineScheduleService
+internal sealed class PipelineScheduleService(ScfdDbContext db, IEnumerable<ISourceAdapter> adapters, IUtcClock clock) : IPipelineScheduleService
 {
     /// <inheritdoc />
     public async Task<Result> TurnOnAsync(Guid pipelineId, IReadOnlyList<ScheduleDeclaration> schedules, CancellationToken cancellationToken = default)
@@ -26,7 +27,7 @@ internal sealed class PipelineScheduleService(ScfdDbContext db, IEnumerable<ISou
         if (turnedOn.Count == 0)
             return Result.Ok();
 
-        var now = clock.GetUtcNow();
+        var now = clock.UtcNow;
         var types = turnedOn.Select(row => row.Type).ToArray();
         await db.Schedules.Where(row => row.PipelineId == pipelineId && types.Contains(row.Type)).ExecuteUpdateAsync(setters => setters
             .SetProperty(row => row.IsEnabled, true)
@@ -54,13 +55,13 @@ internal sealed class PipelineScheduleService(ScfdDbContext db, IEnumerable<ISou
         var current = stored?.ToDeclaration();
         var asked = change(current ?? new ScheduleDeclaration { Type = type, ModeType = ScheduleModeType.Interval });
 
-        if (RegistrationRules.ValidateSchedules([asked]) is { } invalid)
+        if (RegistrationRules.ValidateSchedules([asked], clock.UtcNow) is { } invalid)
             return Result.Fail(invalid);
         if (type == WorkType.Capture && IsLive(asked) && ScheduleSwitchRules.IsStaged(pipeline))
             return Result.Fail(RegistrationErrors.Invalid(RegistrationRules.SchedulePathConflict));
 
         asked = asked with { Cron = asked.Cron?.Trim() };
-        var now = clock.GetUtcNow();
+        var now = clock.UtcNow;
         if (stored is null)
         {
             db.Schedules.Add(NewRow(pipelineId, asked, now));

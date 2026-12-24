@@ -1,10 +1,11 @@
 using System.Globalization;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Recognizes generic refusals and interstitials without attempting to clear them.</summary>
-public sealed class GenericChallengeDetector(TimeProvider clock) : IChallengeDetector
+public sealed class GenericChallengeDetector(IUtcClock clock) : IChallengeDetector
 {
     /// <inheritdoc />
     public string Key => "generic";
@@ -14,7 +15,7 @@ public sealed class GenericChallengeDetector(TimeProvider clock) : IChallengeDet
     {
         ArgumentNullException.ThrowIfNull(probe);
 
-        var retryAfter = ParseRetryAfter(probe.Headers, clock.GetUtcNow());
+        var retryAfter = ParseRetryAfter(probe.Headers, clock.UtcNow);
 
         if (probe.StatusCode == 429 || probe.StatusCode == 503 && retryAfter is not null)
             return Verdict(FetchOutcomeType.RateLimited, "http_throttled", retryAfter: retryAfter);

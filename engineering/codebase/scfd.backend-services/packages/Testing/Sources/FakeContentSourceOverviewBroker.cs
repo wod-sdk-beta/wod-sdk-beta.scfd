@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -24,21 +25,19 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Sources;
 /// <param name="runs">The run fake that holds the runs and reading paces.</param>
 /// <param name="posts">The post fake that holds the links and revisions.</param>
 /// <param name="delivery">The delivery broker whose active subscriptions count as subscribers.</param>
-/// <param name="time">The clock that decides today; the system clock when omitted.</param>
+/// <param name="clock">The clock that decides today.</param>
 public sealed class FakeContentSourceOverviewBroker(
     FakeRegistrationBroker registry,
     FakeRunBroker runs,
     FakePostBroker posts,
-    IDeliveryBroker? delivery = null,
-    TimeProvider? time = null) : IContentSourceOverviewBroker
+    IDeliveryBroker? delivery,
+    IUtcClock clock) : IContentSourceOverviewBroker
 {
     private readonly Dictionary<Guid, ProcessedAnswerSeed> answers = [];
     private readonly Dictionary<string, DateTimeOffset> pauses = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> failures = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, (long Pending, long Failed)> backlogs = [];
     private readonly HashSet<Guid> unavailable = [];
-
-    private TimeProvider Clock => time ?? TimeProvider.System;
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<ContentSourceOverviewModel>>> ListOverviewAsync(CancellationToken cancellationToken = default)
@@ -47,7 +46,7 @@ public sealed class FakeContentSourceOverviewBroker(
         var sources = ((Result<IReadOnlyList<ContentSourceModel>>.Success)await registry.ListContentSourcesAsync(cancellationToken)).Value;
         var pipelines = ((Result<IReadOnlyList<PipelineModel>>.Success)await registry.ListPipelinesAsync(cancellationToken)).Value;
 
-        var now = Clock.GetUtcNow();
+        var now = clock.UtcNow;
         var subscriptions = delivery is not null
             && await delivery.ListSubscriptionsAsync(null, cancellationToken) is Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var all }
             ? all.Where(subscription => subscription.Status == SubscriptionStatus.Active).ToList()
@@ -124,7 +123,7 @@ public sealed class FakeContentSourceOverviewBroker(
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourceSummaryModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
-        var now = Clock.GetUtcNow();
+        var now = clock.UtcNow;
         var own = pipelines.Where(pipeline => pipeline.ContentSourceId == source.Id).OrderBy(pipeline => pipeline.CreatedAtUtc).ThenBy(pipeline => pipeline.Id).ToList();
         var ids = own.Select(pipeline => pipeline.Id).ToHashSet();
         var contentSourceRuns = runs.Snapshot().Where(run => ids.Contains(run.PipelineId))
@@ -190,7 +189,7 @@ public sealed class FakeContentSourceOverviewBroker(
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourcePostPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
-        return ContentSourcePostQuerySelection.Start(source, query, Clock.GetUtcNow(), pipelines)
+        return ContentSourcePostQuerySelection.Start(source, query, clock.UtcNow, pipelines)
             .Match(selection =>
             {
                 foreach (var post in ContentSourcePosts(source))
@@ -213,7 +212,7 @@ public sealed class FakeContentSourceOverviewBroker(
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourceProcessedPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
-        var started = ContentSourceProcessedQuerySelection.Start(source, query, Clock.GetUtcNow(), pipelines);
+        var started = ContentSourceProcessedQuerySelection.Start(source, query, clock.UtcNow, pipelines);
         if (started is Result<ContentSourceProcessedQuerySelection>.Failure { Error: var error })
             return Result<ContentSourceProcessedPage>.Fail(error);
 

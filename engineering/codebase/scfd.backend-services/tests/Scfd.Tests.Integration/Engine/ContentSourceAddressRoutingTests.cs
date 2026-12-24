@@ -235,7 +235,7 @@ public sealed class ContentSourceAddressRoutingTests
                 return new() { OutcomeType = lease.OutcomeType, RetryAfter = lease.RetryAfter };
 
             Calls.Add((context.ContentSource.Url.AbsolutePath.Trim('/'), item.Target, context.Plan.HostKey));
-            RequestTimes.Add(context.Clock.GetUtcNow());
+            RequestTimes.Add(context.Clock.UtcNow);
             AllowedDestinations.Add(context.IsDestinationAllowed(new Uri(item.Target)));
             await lease.CompleteAsync(FetchOutcomeType.Ok, cancellationToken);
 

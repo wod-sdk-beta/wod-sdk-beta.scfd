@@ -3,6 +3,7 @@ using Scfd.Tests.Conformance.Posts;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -53,7 +54,7 @@ public sealed class ModuleSelectorDeliveryConformanceTests : SelectorDeliveryCon
     protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
-    protected override TimeProvider Clock => fixture.Clock;
+    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     public void Dispose() => scope.Dispose();
 }
 
@@ -64,7 +65,7 @@ public sealed class ClientSelectorDeliveryConformanceTests(PostClientFixture fix
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => fixture.Services.GetRequiredService<IDeliveryBroker>();
-    protected override TimeProvider Clock => fixture.Clock;
+    protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     // The route stamps UpdatedBy with the calling key ("operator" or "tenant:{id}"), so a caller's name never arrives.
     protected override bool IsKeepingTheGivenUpdatedBy => false;
 }
@@ -72,12 +73,12 @@ public sealed class ClientSelectorDeliveryConformanceTests(PostClientFixture fix
 /// <summary>Runs the same rules over the test kit's in-memory consumer fakes.</summary>
 public sealed class FakeSelectorDeliveryConformanceTests : SelectorDeliveryConformance
 {
-    private static readonly FakeRegistrationBroker Registration = new(TimeProvider.System);
-    private static readonly FakePostBroker PostStore = new(Registration);
-    private static readonly FakeDeliveryBroker DeliveryStore = new(PostStore, Registration);
+    private static readonly FakeRegistrationBroker Registration = new(SystemUtcClock.Instance);
+    private static readonly FakePostBroker PostStore = new(Registration, SystemUtcClock.Instance);
+    private static readonly FakeDeliveryBroker DeliveryStore = new(PostStore, Registration, SystemUtcClock.Instance);
     protected override IRegistrationBroker Registry => Registration;
     protected override IContentSourceDeclarer Declarer => Registration;
     protected override IPostBroker Posts => PostStore;
     protected override IDeliveryBroker Delivery => DeliveryStore;
-    protected override TimeProvider Clock => TimeProvider.System;
+    protected override IUtcClock Clock => SystemUtcClock.Instance;
 }

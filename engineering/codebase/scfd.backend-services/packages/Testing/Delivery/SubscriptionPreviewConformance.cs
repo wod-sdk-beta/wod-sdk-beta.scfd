@@ -3,6 +3,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -40,7 +41,7 @@ public abstract class SubscriptionPreviewConformance
     /// <summary>Gets the preview implementation under test.</summary>
     protected abstract ISubscriptionPreviewBroker Preview { get; }
     /// <summary>Gets the implementation's clock.</summary>
-    protected abstract TimeProvider Clock { get; }
+    protected abstract IUtcClock Clock { get; }
 
     /// <summary>Stores a finished run of a pipeline, as a worker leaves it, and returns its id.</summary>
     /// <param name="contentSourceId">The pipeline's source.</param>
@@ -67,7 +68,7 @@ public abstract class SubscriptionPreviewConformance
 
         var preview = Value(await Preview.PreviewAsync(Request(context, Fashion)));
 
-        preview.SinceUtc.Should().BeCloseTo(Clock.GetUtcNow().AddDays(-SelectorRules.DefaultWindowDays), TimeSpan.FromMinutes(5));
+        preview.SinceUtc.Should().BeCloseTo(Clock.UtcNow.AddDays(-SelectorRules.DefaultWindowDays), TimeSpan.FromMinutes(5));
         (preview.Considered, preview.Tagged, preview.Matched, preview.NoMatch, preview.Pending).Should().Be((6, 5, 2, 3, 1));
         preview.IsTruncated.Should().BeFalse();
         preview.ContentSources.Should().Equal(
@@ -111,7 +112,7 @@ public abstract class SubscriptionPreviewConformance
     public async Task Preview_ShouldRefuseUnknownTenantsAndBadWindows()
     {
         var context = await ContextAsync();
-        var now = Clock.GetUtcNow();
+        var now = Clock.UtcNow;
 
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { TenantId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { SinceUtc = now.AddDays(-SelectorRules.MaxWindowDays).AddMinutes(-10) })).Type.Should().Be(AppErrorType.Validation);
@@ -212,7 +213,7 @@ public abstract class SubscriptionPreviewConformance
         var capture = new Capture
         {
             ExternalKey = key, Url = $"https://fixture.example/{key}", RequestUrl = $"https://fixture.example/{key}", FinalUrl = $"https://fixture.example/{key}",
-            CapturedAtUtc = Clock.GetUtcNow().ToUniversalTime(), Body = Encoding.UTF8.GetBytes($"{title} {key}"), ContentProjection = $"{title} {key}",
+            CapturedAtUtc = Clock.UtcNow, Body = Encoding.UTF8.GetBytes($"{title} {key}"), ContentProjection = $"{title} {key}",
             ContentType = "text/html", HttpStatus = 200,
         };
         var saved = Value(await Posts.SaveCaptureAsync(source, runId, capture, new PostEnvelope

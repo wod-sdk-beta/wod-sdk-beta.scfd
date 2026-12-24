@@ -14,15 +14,16 @@ internal sealed partial class CaptureScrubWorker(
     IServiceScopeFactory scopes,
     IOptions<ScfdEngineOptions> engine,
     CapturePartitions partitions,
-    TimeProvider clock,
+    IUtcClock clock,
+    TimeProvider timeProvider,
     ILogger<CaptureScrubWorker> logger) : BackgroundService
 {
     private const int Batch = 500;
     private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
     private static readonly TimeSpan PartitionInterval = TimeSpan.FromDays(1);
 
-    private readonly FailureStreak _scrubFailures = new(new UtcClock(clock));
-    private readonly FailureStreak _partitionFailures = new(new UtcClock(clock));
+    private readonly FailureStreak _scrubFailures = new(clock);
+    private readonly FailureStreak _partitionFailures = new(clock);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -43,7 +44,7 @@ internal sealed partial class CaptureScrubWorker(
 
                 do
                 {
-                    batch = await CaptureScrub.RunAsync(dataSource, clock.GetUtcNow(), Batch, stoppingToken);
+                    batch = await CaptureScrub.RunAsync(dataSource, clock.UtcNow, Batch, stoppingToken);
                     scrubbed += batch;
                 }
                 while (batch == Batch);
@@ -67,10 +68,10 @@ internal sealed partial class CaptureScrubWorker(
                 }
             }
 
-            if (clock.GetUtcNow() >= partitionsDue && await TryEnsurePartitionsAsync(stoppingToken))
-                partitionsDue = clock.GetUtcNow() + PartitionInterval;
+            if (clock.UtcNow >= partitionsDue && await TryEnsurePartitionsAsync(stoppingToken))
+                partitionsDue = clock.UtcNow + PartitionInterval;
 
-            await Task.Delay(Interval, clock, stoppingToken);
+            await Task.Delay(Interval, timeProvider, stoppingToken);
         }
     }
 

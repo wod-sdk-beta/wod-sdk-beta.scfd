@@ -40,6 +40,11 @@
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
   </ItemGroup>
 
+  <!-- One shared test file alone: tests/Shared needs the engine, which this tier may not reference. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\SystemUtcClock.cs" Link="SystemUtcClock.cs" />
+  </ItemGroup>
+
   <!-- The snapshot files ContentSourceCategoryConformance reads from the output directory. -->
   <ItemGroup>
     <None Update="**/Snapshots/*.txt" CopyToOutputDirectory="PreserveNewest" />

@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Security.Cryptography;
 using System.Text;
@@ -23,8 +24,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 /// <summary>Integrates an in-memory stand-in for SCFD's registry.</summary>
 /// <remarks>Only the module judges whether a cron parses and falls due, and whether a processor can run.</remarks>
-/// <param name="time">The clock rows are stamped with; the system clock when omitted.</param>
-public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : IRegistrationBroker, IContentSourceDeclarer
+/// <param name="clock">The clock rows are stamped with.</param>
+public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroker, IContentSourceDeclarer
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -38,8 +39,6 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     private readonly List<ContentPublisherDto> publishers = [];
     private readonly List<PipelineModel> pipelines = [];
     private readonly HashSet<Guid> unloaded = [];
-
-    private TimeProvider Clock => time ?? TimeProvider.System;
 
     /// <summary>Gets every issued secret by key identifier, in place of a consumer's secret store.</summary>
     public IDictionary<Guid, string> IssuedSecrets { get; } = new Dictionary<Guid, string>();
@@ -59,7 +58,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (tenants.Any(tenant => tenant.Slug == slug))
                 return Fail<TenantModel>(RegistrationErrors.TenantSlugTaken(slug));
 
-            var now = Clock.GetUtcNow();
+            var now = clock.UtcNow;
             var tenant = new TenantModel
             {
                 Id = Guid.CreateVersion7(now),
@@ -98,7 +97,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (tenants.All(tenant => tenant.Id != tenantId))
                 return Fail<IssuedApiKeyModel>(RegistrationErrors.TenantNotFound(tenantId));
 
-            var now = Clock.GetUtcNow();
+            var now = clock.UtcNow;
 
             if (Name(issue.Name, ApiKeyConstants.MaxNameLength) is not { } name)
                 return Fail<IssuedApiKeyModel>(RegistrationErrors.Invalid("The key name is malformed."));
@@ -158,7 +157,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 return Fail<ApiKeyModel>(RegistrationErrors.ApiKeyNotFound(keyId));
 
             if (keys[index].Key.Status == ApiKeyStatus.Active)
-                keys[index] = (keys[index].Key with { Status = ApiKeyStatus.Revoked, RevokedAtUtc = Clock.GetUtcNow() }, keys[index].Hash);
+                keys[index] = (keys[index].Key with { Status = ApiKeyStatus.Revoked, RevokedAtUtc = clock.UtcNow }, keys[index].Hash);
 
             return Ok(keys[index].Key);
         }
@@ -185,7 +184,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (sources.Any(source => source.PlatformInstanceType == platformInstanceType && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
                 return Fail<ContentSourceModel>(RegistrationErrors.ContentSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri));
 
-            var now = Clock.GetUtcNow();
+            var now = clock.UtcNow;
             var source = new ContentSourceModel
             {
                 Id = Guid.CreateVersion7(now),
@@ -237,7 +236,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         var status = registration.IsPaused ? ContentSourceStatus.Paused : ContentSourceStatus.Active;
 
         if (source.Status is ContentSourceStatus.Active or ContentSourceStatus.Paused && source.Status != status)
-            source = source with { Status = status, StateSinceUtc = Clock.GetUtcNow() };
+            source = source with { Status = status, StateSinceUtc = clock.UtcNow };
         source = source with { ModelProcessingModeType = registration.ModelProcessingModeType };
         sources[held] = source;
 
@@ -257,7 +256,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                     ? Ok(existing)
                     : Fail<ContentPublisherDto>(RegistrationErrors.ContentPublisherNameTaken(spec.Name, existing.Key, spec.Key.Value));
 
-            var now = Clock.GetUtcNow();
+            var now = clock.UtcNow;
             var publisher = new ContentPublisherDto
             {
                 Id = Guid.CreateVersion7(now),
@@ -310,7 +309,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
             if (pipelines.Any(pipeline => pipeline.ContentSourceId == declaration.ContentSourceId && pipeline.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
 
-            var now = Clock.GetUtcNow();
+            var now = clock.UtcNow;
             var pipeline = new PipelineModel
             {
                 Id = Guid.CreateVersion7(now),
@@ -394,7 +393,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
                 var previous = schedules.GetValueOrDefault(spec.Type);
                 schedules[spec.Type] = new ScheduleModel
                 {
-                    Id = previous?.Id ?? Guid.CreateVersion7(Clock.GetUtcNow()),
+                    Id = previous?.Id ?? Guid.CreateVersion7(clock.UtcNow),
                     Type = spec.Type, ModeType = spec.ModeType, Every = spec.Every, MaxEvery = spec.MaxEvery,
                     Cron = spec.Cron?.Trim(), TimeZone = spec.TimeZone, Window = spec.Window, IsEnabled = spec.IsEnabled,
                     Stage = spec.Stage is { } options ? PipelineScheduleRules.KeepSwitch(options, previous?.Stage) : previous?.Stage,
@@ -437,7 +436,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
         lock (gate)
         {
             var source = sources.Single(candidate => candidate.Key == plan.ContentSourceKey.Value);
-            var now = Clock.GetUtcNow();
+            var now = clock.UtcNow;
             foreach (var target in plan.Targets.Where(target => !pipelines.Any(row => row.ContentSourceId == source.Id && row.TargetKey == target.Key)))
                 pipelines.Add(new PipelineModel
                 {
@@ -514,7 +513,7 @@ public sealed partial class FakeRegistrationBroker(TimeProvider? time = null) : 
     }
 
     private DateTimeOffset? TurnedOffAt(ScheduleModel? previous, bool isEnabled) =>
-        isEnabled ? null : previous is { IsEnabled: true } ? Clock.GetUtcNow() : previous?.TurnedOffAtUtc;
+        isEnabled ? null : previous is { IsEnabled: true } ? clock.UtcNow : previous?.TurnedOffAtUtc;
 
     private static Task<Result<T>> Ok<T>(T value) where T : notnull => Task.FromResult(Result<T>.Ok(value));
 

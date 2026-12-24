@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
 using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
@@ -13,7 +14,8 @@ internal sealed class EngineStepContext(
     ContentSourceModel source,
     HttpClient http,
     IChallengeDetector challenges,
-    TimeProvider clock,
+    IUtcClock clock,
+    TimeProvider timeProvider,
     IBrowserRenderer? browser,
     PipelineScope scope,
     StepTrace trace) : IStepContext
@@ -33,7 +35,7 @@ internal sealed class EngineStepContext(
     /// <inheritdoc />
     public IChallengeDetector Challenges { get; } = challenges;
     /// <inheritdoc />
-    public TimeProvider Clock { get; } = clock;
+    public IUtcClock Clock { get; } = clock;
     /// <inheritdoc />
     public IBrowserRenderer? Browser { get; } = browser;
     internal List<StepSignal> Signals { get; } = [];
@@ -55,7 +57,7 @@ internal sealed class EngineStepContext(
     {
         var lease = await ContentSourceRequestGate.AcquireAsync(
             HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),
-            Plan.HostKey, Clock, ct, minimumDelay, queueAtHostPace);
+            Plan.HostKey, Clock, timeProvider, ct, minimumDelay, queueAtHostPace);
         trace.LeaseConnection = (lease as IStoreHostLease)?.Connection;
 
         return lease;

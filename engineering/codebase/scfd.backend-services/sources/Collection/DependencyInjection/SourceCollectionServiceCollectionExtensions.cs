@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Http.Safety;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
@@ -30,6 +31,7 @@ public static class SourceCollectionServiceCollectionExtensions
 
         services.AddSingleton<SourceCollectionMarker>();
         services.TryAddSingleton(TimeProvider.System);
+        services.AddUtcClock();
         fetch.Validate(options => IsUserAgent(options.UserAgent), "Source fetch UserAgent must be a valid HTTP user agent that names its product.")
             .Validate(options => options.MinimumDelay >= TimeSpan.FromSeconds(2) && options.MinimumDelay <= TimeSpan.FromSeconds(30), "Source fetch MinimumDelay must be between two and thirty seconds.")
             .Validate(options => options.Timeout > TimeSpan.Zero && options.Timeout <= TimeSpan.FromMinutes(10), "Source fetch Timeout must be positive and at most ten minutes.")

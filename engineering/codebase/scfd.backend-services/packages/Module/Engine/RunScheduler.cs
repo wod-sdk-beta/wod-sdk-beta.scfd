@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
@@ -22,7 +23,7 @@ internal sealed partial class RunScheduler(
     IServiceProvider services,
     PipelineAutoOff autoOff,
     EligibleContentSources eligible,
-    TimeProvider clock,
+    IUtcClock clock,
     ILogger<RunScheduler> logger)
 {
     private const string CandidateSavepoint = "scfd_schedule_candidate";
@@ -39,7 +40,7 @@ internal sealed partial class RunScheduler(
         if (loaded.Count == 0)
             return 0;
 
-        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset now = clock.UtcNow;
         // The context owns the transaction, so what the registry reads under the lock uses the lock's connection.
         await using IDbContextTransaction owned = await db.Database.BeginTransactionAsync(cancellationToken);
         var transaction = (NpgsqlTransaction)owned.GetDbTransaction();

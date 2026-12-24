@@ -3,6 +3,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Locks.Extensions;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
@@ -29,6 +30,7 @@ internal sealed class ContentPackageSyncService(
     ScfdDbContext db,
     IEnumerable<IContentPackageSyncHook> hooks,
     EligibleContentSources eligible,
+    IUtcClock clock,
     ILogger<ContentPackageSyncService> logger) : IContentPackageSyncService
 {
     /// <inheritdoc />
@@ -37,7 +39,7 @@ internal sealed class ContentPackageSyncService(
         // One snapshot serves every step, so no step flattens the declarations again.
         IReadOnlyList<ContentPackageDeclaration> snapshot = [.. declarations];
         IReadOnlyList<PipelinePlanDeclaration> plans = [.. pipelinePlans];
-        if ((ContentPackageCompositionRules.Validate(snapshot) ?? PipelinePlanRules.Validate(plans, snapshot)) is { } invalid)
+        if ((ContentPackageCompositionRules.Validate(snapshot) ?? PipelinePlanRules.Validate(plans, snapshot, clock.UtcNow)) is { } invalid)
             return Result<ContentPackageSyncSummary>.Fail(
                 ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.Composition, invalid, null, null));
 

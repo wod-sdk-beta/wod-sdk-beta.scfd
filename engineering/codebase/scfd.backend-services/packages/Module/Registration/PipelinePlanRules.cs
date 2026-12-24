@@ -18,8 +18,10 @@ internal static partial class PipelinePlanRules
     /// <summary>Checks each plan against its source's package and each target against its plan.</summary>
     /// <param name="plans">The registered plans; one instance listed twice counts once.</param>
     /// <param name="packages">The loaded packages, which already passed their own composition rules.</param>
+    /// <param name="now">The time a cadence's first run is computed from.</param>
     /// <returns>Every broken rule in registration order, or <see langword="null"/> when the set is valid.</returns>
-    public static ValidationError? Validate(IReadOnlyList<PipelinePlanDeclaration> plans, IReadOnlyList<ContentPackageDeclaration> packages)
+    public static ValidationError? Validate(IReadOnlyList<PipelinePlanDeclaration> plans, IReadOnlyList<ContentPackageDeclaration> packages,
+        DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(plans);
         ArgumentNullException.ThrowIfNull(packages);
@@ -37,7 +39,7 @@ internal static partial class PipelinePlanRules
                 Error("DuplicatePlan", nameof(PipelinePlanDeclaration.ContentSourceKey),
                     $"{group.Count()} pipeline plans name content source {group.Key}. Declare one plan for each source.")),
             .. distinct.SelectMany(plan => PlanErrors(plan, sources.GetValueOrDefault(plan.ContentSourceKey),
-                categories.GetValueOrDefault(plan.ContentSourceKey))),
+                categories.GetValueOrDefault(plan.ContentSourceKey), now)),
         ];
 
         return errors.Length == 0 ? null : ValidationError.From(errors);
@@ -66,7 +68,8 @@ internal static partial class PipelinePlanRules
     private static IEnumerable<PipelinePlanDeclaration> Distinct(IReadOnlyList<PipelinePlanDeclaration> plans) =>
         plans.Distinct<PipelinePlanDeclaration>(ReferenceEqualityComparer.Instance);
 
-    private static IEnumerable<FieldError> PlanErrors(PipelinePlanDeclaration plan, ContentSourceSpec? source, Type? categoryType)
+    private static IEnumerable<FieldError> PlanErrors(PipelinePlanDeclaration plan, ContentSourceSpec? source, Type? categoryType,
+        DateTimeOffset now)
     {
         if (source is null)
             yield return Error("ForeignSource", nameof(PipelinePlanDeclaration.ContentSourceKey),
@@ -83,12 +86,12 @@ internal static partial class PipelinePlanRules
                 $"Targets {Keys(group)} of {plan.ContentSourceKey} start from the same URL. Declare one target for it.");
 
         foreach (var target in plan.Targets)
-            foreach (var (code, property, problem) in TargetProblems(target, source, categoryType))
+            foreach (var (code, property, problem) in TargetProblems(target, source, categoryType, now))
                 yield return Error(code, property, $"Target {target.Key} of {plan.ContentSourceKey}: {problem}");
     }
 
     private static IEnumerable<(string Code, string Property, string Problem)> TargetProblems(
-        PipelineTargetSpec target, ContentSourceSpec? source, Type? categoryType)
+        PipelineTargetSpec target, ContentSourceSpec? source, Type? categoryType, DateTimeOffset now)
     {
         if (target.Key.Length > MaxTargetKeyLength || !TargetKeyRegex().IsMatch(target.Key))
             yield return ("InvalidTargetKey", nameof(PipelineTargetSpec.Key),
@@ -119,7 +122,7 @@ internal static partial class PipelinePlanRules
         var collecting = target.Operations.ToLookup(operation => PipelineAutoOff.IsCollecting(operation.Type));
         foreach (var operation in collecting[false])
             yield return ("ForeignOperation", nameof(PipelineOperationSpec.Type), $"{operation.Type} is no collecting work kind.");
-        if (RegistrationRules.ValidateSchedules([.. collecting[true].Select(ToSchedule)]) is { } scheduleError)
+        if (RegistrationRules.ValidateSchedules([.. collecting[true].Select(ToSchedule)], now) is { } scheduleError)
             yield return ("InvalidCadence", nameof(PipelineTargetSpec.Operations), scheduleError.Message);
     }
 

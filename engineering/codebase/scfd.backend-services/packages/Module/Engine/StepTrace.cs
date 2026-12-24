@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -12,7 +13,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Records the operations of a single claim as it works.</summary>
 internal sealed partial class StepTrace(
-    NpgsqlDataSource database, StepItem item, string leaseOwner, TimeProvider clock, ILogger logger, CancellationToken workerToken)
+    NpgsqlDataSource database, StepItem item, string leaseOwner, IUtcClock clock, ILogger logger, CancellationToken workerToken)
     : ICaptureProcessTrace
 {
     private readonly List<RunOperationModel> operations = [];
@@ -25,14 +26,14 @@ internal sealed partial class StepTrace(
     internal async Task<int> BeginAsync(string key)
     {
         int index = operations.Count;
-        operations.Add(new(key, clock.GetUtcNow()));
+        operations.Add(new(key, clock.UtcNow));
         await PublishAsync();
 
         return index;
     }
 
     internal void End(int index, StepOperationResult result)
-        => operations[index] = operations[index] with { FinishedAtUtc = clock.GetUtcNow(), Result = result };
+        => operations[index] = operations[index] with { FinishedAtUtc = clock.UtcNow, Result = result };
 
     /// <inheritdoc />
     Task<T> ICaptureProcessTrace.RunOperationAsync<T>(string key, Func<Task<T>> execute,
@@ -72,7 +73,7 @@ internal sealed partial class StepTrace(
                 WHERE a.work_item_id=@item AND a.attempt=@attempt AND a.finished_at IS NULL
                   AND w.id=a.work_item_id AND w.lease_owner=@owner AND w.lease_until>@now
                 """, workerToken, ("operations", Snapshot()), ("item", item.WorkItemId), ("attempt", item.Attempt + 1),
-                ("owner", leaseOwner), ("now", clock.GetUtcNow()));
+                ("owner", leaseOwner), ("now", clock.UtcNow));
         }
         catch (NpgsqlException error)
         {

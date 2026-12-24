@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -109,7 +110,7 @@ public sealed class ContentSourceCatalogDeliveryTests
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        await DeliveryEventWriter.AppendAsync(connection, transaction, post, post.Status, type, null, null, host.Clock.GetUtcNow().AddMinutes(1), new DeliveryPostFilters([], NullLogger.Instance, host.Clock),
+        await DeliveryEventWriter.AppendAsync(connection, transaction, post, post.Status, type, null, null, host.Clock.GetUtcNow().AddMinutes(1), new DeliveryPostFilters([], NullLogger.Instance, new UtcClock(host.Clock)),
             [], CancellationToken.None);
         await transaction.CommitAsync();
     }

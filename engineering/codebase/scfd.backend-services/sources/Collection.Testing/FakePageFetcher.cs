@@ -1,4 +1,5 @@
 using System.Text;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
@@ -6,10 +7,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Testing;
 
 /// <summary>Answers fetches from registered pages in memory; an unknown URL is a <c>404</c>.</summary>
 /// <remarks>It honours the destination policy and records every request; it applies no robots and no pace.</remarks>
-/// <param name="clock">The clock documents are stamped with; the system clock by default.</param>
-public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
+/// <param name="clock">The clock documents are stamped with.</param>
+public sealed class FakePageFetcher(IUtcClock clock) : IPageFetcher
 {
-    private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private readonly Lock gate = new();
     private readonly Dictionary<string, (int Status, string Body, string ContentType)> pages = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (FetchOutcomeType Outcome, TimeSpan? RetryAfter)> refusals = new(StringComparer.Ordinal);
@@ -109,6 +109,6 @@ public sealed class FakePageFetcher(TimeProvider? clock = null) : IPageFetcher
     private FetchedDocument Document(Uri url, int status, string body, string contentType) => new()
     {
         RequestUrl = url, FinalUrl = url, StatusCode = status, ContentType = contentType, Charset = "utf-8",
-        Body = Encoding.UTF8.GetBytes(body), FetchedAtUtc = clock.GetUtcNow(),
+        Body = Encoding.UTF8.GetBytes(body), FetchedAtUtc = clock.UtcNow,
     };
 }

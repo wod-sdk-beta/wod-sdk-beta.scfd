@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 
@@ -15,6 +16,7 @@ public static class ScfdProcessingBudgetServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         bool first = !services.Any(descriptor => descriptor.ServiceType == typeof(IProcessingBudget));
         services.TryAddSingleton<IProcessingBudget, ProcessingBudget>();
         var builder = services.AddOptions<ProcessingBudgetOptions>();

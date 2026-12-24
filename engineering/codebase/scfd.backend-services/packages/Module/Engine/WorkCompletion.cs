@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -22,7 +23,7 @@ internal sealed class WorkCompletion(
     IPostBroker posts,
     IOptions<ScfdEngineOptions> options,
     LinkSightingWriter sightings,
-    TimeProvider clock)
+    IUtcClock clock)
 {
     private const int MaxRateLimitResumesPerItem = 3;
 
@@ -37,7 +38,7 @@ internal sealed class WorkCompletion(
         int? storeOperation,
         CancellationToken ct, bool retryProcessing, bool resumableCapture)
     {
-        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset now = clock.UtcNow;
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         // Lock the run before its claim, as cancellation does; a cancelled or expired result writes nothing.
@@ -134,7 +135,7 @@ internal sealed class WorkCompletion(
             await PostgresDiscoveryRepository.CompleteDetailAsync(connection, transaction, claim.Item, result.OutcomeType, detailLink,
                 now, result.RetryAfter is { } detailWait ? now + detailWait : null, ct);
             // After the capture's own time, so the pipeline whose run captured the listing stays its first.
-            await sightings.RecordDetailAsync(connection, transaction, claim.Item, clock.GetUtcNow(), ct);
+            await sightings.RecordDetailAsync(connection, transaction, claim.Item, clock.UtcNow, ct);
         }
 
         // The cursor keeps a page the host refused or the network lost; any other answer finishes the page.
@@ -198,7 +199,7 @@ internal sealed class WorkCompletion(
         }
 
         if (resumableCapture)
-            now = clock.GetUtcNow();
+            now = clock.UtcNow;
         bool rateLimitedCapture = resumableCapture && result.OutcomeType == FetchOutcomeType.RateLimited;
         bool gatedByExistingCooldown = rateLimitedCapture && result.ResourceUsage.Requests == 0 && result.RetryAfter is not null;
         if (refused && !gatedByExistingCooldown)

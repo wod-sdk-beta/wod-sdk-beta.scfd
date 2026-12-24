@@ -14,12 +14,13 @@ internal sealed partial class SubjectWorker(
     IServiceScopeFactory scopes,
     IOptionsMonitor<SubjectOptions> options,
     IOptions<ScfdEngineOptions> engine,
-    TimeProvider clock,
+    IUtcClock clock,
+    TimeProvider timeProvider,
     ILogger<SubjectWorker> logger) : BackgroundService
 {
     private const string EnabledSettingKey = $"{SubjectConstants.SectionName}:{nameof(SubjectOptions.Enabled)}";
 
-    private readonly FailureStreak _tickFailures = new(new UtcClock(clock));
+    private readonly FailureStreak _tickFailures = new(clock);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -38,7 +39,7 @@ internal sealed partial class SubjectWorker(
         DateOnly? rolled = null;
         while (!stoppingToken.IsCancellationRequested)
         {
-            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+            var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
             if (rolled != today)
             {
                 rolled = today;
@@ -47,7 +48,7 @@ internal sealed partial class SubjectWorker(
                     await using var rollScope = scopes.CreateAsyncScope();
                     int moved = await SubjectBroker.RollPredictionsAsync(
                         rollScope.ServiceProvider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
-                        options.CurrentValue, clock.GetUtcNow(), stoppingToken);
+                        options.CurrentValue, clock.UtcNow, stoppingToken);
                     if (moved > 0)
                         LogPredictionsRolled(moved, today);
                 }
@@ -85,7 +86,7 @@ internal sealed partial class SubjectWorker(
             }
 
             if (claimed == 0)
-                await Task.Delay(options.CurrentValue.PollInterval, clock, stoppingToken);
+                await Task.Delay(options.CurrentValue.PollInterval, timeProvider, stoppingToken);
         }
     }
 

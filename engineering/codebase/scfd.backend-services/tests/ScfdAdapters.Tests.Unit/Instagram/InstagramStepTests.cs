@@ -1,5 +1,7 @@
 using System.Text.Json;
 using AwesomeAssertions;
+using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -296,7 +298,7 @@ public sealed class InstagramStepTests
         public HttpClient Http => throw new NotSupportedException();
         public IBrowserRenderer? Browser => null;
         public IChallengeDetector Challenges => throw new NotSupportedException();
-        public TimeProvider Clock => TimeProvider.System;
+        public IUtcClock Clock => SystemUtcClock.Instance;
         public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
         {
             var lease = new RequestLease { OutcomeType = RequestOutcomeType, RetryAfter = RequestRetryAfter };

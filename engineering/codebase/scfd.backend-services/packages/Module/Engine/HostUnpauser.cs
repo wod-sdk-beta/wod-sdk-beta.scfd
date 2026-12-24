@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -10,7 +11,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Lifts a host's pause as the operator, under the host's fetch lock and the scheduler lock.</summary>
 internal sealed partial class HostUnpauser(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
-    TimeProvider clock,
+    IUtcClock clock,
     ILogger<HostUnpauser> logger)
 {
     /// <summary>Lifts a host's pause as the operator: the one write that undoes a refusal's lane backoff.</summary>
@@ -23,7 +24,7 @@ internal sealed partial class HostUnpauser(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hostKey);
 
-        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset now = clock.UtcNow;
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         // The host's fetch lock first, so waiting on a fetch in flight holds no scheduler lock; the scheduler's second.

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -22,7 +23,7 @@ public sealed class CaptureScrubWorkerTests
         var dataSource = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
         string last = await host.ScalarAsync<string>(LastPartition);
         using var worker = new CaptureScrubWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
-            Options.Create(new ScfdEngineOptions()), host.Services.GetRequiredService<CapturePartitions>(), host.Clock,
+            Options.Create(new ScfdEngineOptions()), host.Services.GetRequiredService<CapturePartitions>(), new UtcClock(host.Clock), host.Clock,
             NullLogger<CaptureScrubWorker>.Instance);
 
         await DropAsync();

@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
@@ -71,7 +72,7 @@ public sealed class DeclaredContentSourceGateTests
     [Fact]
     public async Task Ocharo_setup_fails_naming_the_key_when_its_source_is_not_stored()
     {
-        var registry = new FakeRegistrationBroker();
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var spec = OcharoSpecs(includeInstagram: false, ["afisha"]).First();
 
         var failure = Error(await new SyncedSources(registry).Ocharo(OcharoDelivery(registry)).EnsureAsync(contentPublisherIds: ["afisha"]));
@@ -84,7 +85,7 @@ public sealed class DeclaredContentSourceGateTests
     [Fact]
     public async Task Ocharo_setup_fails_naming_the_key_when_its_source_is_stored_but_this_host_did_not_accept_it()
     {
-        var registry = new FakeRegistrationBroker();
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var synced = new SyncedSources(registry);
         await synced.SyncOcharoAsync(OcharoRegisteredSources.Current);
         synced.Eligible.Publish([]);
@@ -103,7 +104,7 @@ public sealed class DeclaredContentSourceGateTests
     [Fact]
     public async Task Marketplace_setup_fails_naming_the_key_when_its_source_is_not_stored()
     {
-        var registry = new FakeRegistrationBroker();
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         string key = MarketplaceProvisioner.SpecOf(MarketplaceProfiles.Haven.Searches[0].Site).Key.Value;
 
         var failure = Error(await new SyncedSources(registry).Marketplace(MarketplaceDelivery(registry), registered: EverySource.Marketplace)
@@ -117,7 +118,7 @@ public sealed class DeclaredContentSourceGateTests
     [Fact]
     public async Task Marketplace_setup_fails_naming_the_key_when_its_source_is_stored_but_this_host_did_not_accept_it()
     {
-        var registry = new FakeRegistrationBroker();
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var synced = new SyncedSources(registry);
         await synced.SyncMarketplaceAsync(EverySource.Marketplace);
         synced.Eligible.Publish([]);
@@ -135,7 +136,7 @@ public sealed class DeclaredContentSourceGateTests
     [Fact]
     public async Task Setup_looks_a_source_up_by_its_key_and_never_by_its_address()
     {
-        var registry = new FakeRegistrationBroker();
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var synced = new SyncedSources(registry);
         var spec = OcharoSpecs(includeInstagram: false, ["afisha"]).First();
         var publisher = await registry.PublisherKeyAsync("afisha");
@@ -176,10 +177,10 @@ public sealed class DeclaredContentSourceGateTests
         ContentSourceRegistrationChecks.DeclarationsValid(specs.Select(spec => new ContentSourceRegistration { Spec = spec })).Should().BeEmpty();
 
     private static FakeDeliveryBroker OcharoDelivery(FakeRegistrationBroker registry) =>
-        new(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
+        new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
 
     private static FakeDeliveryBroker MarketplaceDelivery(FakeRegistrationBroker registry) =>
-        new(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]);
+        new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new MarketplaceListingFilter()]);
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
         ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);

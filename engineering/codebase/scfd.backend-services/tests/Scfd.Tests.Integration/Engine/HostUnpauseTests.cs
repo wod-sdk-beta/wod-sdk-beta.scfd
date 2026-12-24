@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Module;
@@ -111,9 +112,9 @@ public sealed class HostUnpauseTests
             ("now", host.Clock.GetUtcNow()), ("until", until));
         await using var impatient = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(host.ConnectionString) { CommandTimeout = 1 });
         var hosts = new PostgresFetchHostRepository(
-            host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), host.Clock);
+            host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), new UtcClock(host.Clock));
         var fetching = await hosts.AcquireAsync("mstar.uz", CancellationToken.None);
-        var lifting = new HostUnpauser(impatient, host.Clock, NullLogger<HostUnpauser>.Instance).UnpauseHostAsync("mstar.uz");
+        var lifting = new HostUnpauser(impatient, new UtcClock(host.Clock), NullLogger<HostUnpauser>.Instance).UnpauseHostAsync("mstar.uz");
 
         var ended = await Task.WhenAny(lifting, Task.Delay(TimeSpan.FromSeconds(2.5)));
         await fetching.DisposeAsync();

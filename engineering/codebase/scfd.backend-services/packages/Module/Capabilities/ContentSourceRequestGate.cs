@@ -1,4 +1,5 @@
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
@@ -7,8 +8,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 /// <summary>Reuses the HTTP host repository for provider SDK calls without replacing their transport.</summary>
 internal static class ContentSourceRequestGate
 {
-    internal static async Task<IContentSourceRequestLease> AcquireAsync(IFetchHostRepository hosts, string host, TimeProvider clock,
-        CancellationToken cancellationToken, TimeSpan? minimumDelay = null, bool queueAtHostPace = false)
+    internal static async Task<IContentSourceRequestLease> AcquireAsync(IFetchHostRepository hosts, string host, IUtcClock clock,
+        TimeProvider timeProvider, CancellationToken cancellationToken, TimeSpan? minimumDelay = null, bool queueAtHostPace = false)
     {
         var lease = await hosts.AcquireAsync(host, cancellationToken);
 
@@ -16,7 +17,7 @@ internal static class ContentSourceRequestGate
         {
             var state = lease.State;
 
-            var now = clock.GetUtcNow();
+            var now = clock.UtcNow;
             var until = new[] { state.PausedUntil, state.RetryAfterUntil }.Max();
 
             if (until > now)
@@ -33,13 +34,13 @@ internal static class ContentSourceRequestGate
                 return new RequestLease(lease, clock, TimeSpan.Zero, FetchOutcomeType.RateLimited, wait);
 
             if (wait > TimeSpan.Zero)
-                await Task.Delay(wait, clock, cancellationToken);
+                await Task.Delay(wait, timeProvider, cancellationToken);
             var gap = TimeSpan.FromMilliseconds(Math.Max(state.MinimumDelayMilliseconds, state.AdaptiveDelayMilliseconds));
             if (state.CrawlDelaySeconds is { } crawl && TimeSpan.FromSeconds(crawl) > gap)
                 gap = TimeSpan.FromSeconds(crawl);
             if (minimumDelay is { } required && required > gap)
                 gap = required;
-            state.NextAllowedAt = clock.GetUtcNow() + gap;
+            state.NextAllowedAt = clock.UtcNow + gap;
             await lease.SaveAsync(cancellationToken);
 
             return new RequestLease(lease, clock, gap, FetchOutcomeType.Ok, null);
@@ -51,7 +52,7 @@ internal static class ContentSourceRequestGate
         }
     }
 
-    private sealed class RequestLease(IFetchHostLease lease, TimeProvider clock, TimeSpan gap, FetchOutcomeType outcome,
+    private sealed class RequestLease(IFetchHostLease lease, IUtcClock clock, TimeSpan gap, FetchOutcomeType outcome,
         TimeSpan? retryAfter) : IContentSourceRequestLease, IStoreHostLease
     {
         /// <inheritdoc />
@@ -78,7 +79,7 @@ internal static class ContentSourceRequestGate
                 lease.State.PausedUntil = null;
                 lease.State.RetryAfterUntil = null;
             }
-            var now = clock.GetUtcNow();
+            var now = clock.UtcNow;
             if (cooldown is { } delay && delay > TimeSpan.Zero)
             {
                 var until = now + delay;

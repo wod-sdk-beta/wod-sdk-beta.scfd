@@ -12,6 +12,8 @@ namespace ScfdAdapters.Tests.Unit.Declarations;
 
 public sealed class PipelinePlanDeclarationTests
 {
+    private static readonly DateTimeOffset Now = new(2026, 10, 27, 9, 0, 0, TimeSpan.Zero);
+
     public static TheoryData<PipelinePlanDeclaration, ContentPackageDeclaration> Plans => new()
     {
         { OlxPipelinePlan.Declaration, OlxContentPackage.Declaration },
@@ -22,7 +24,7 @@ public sealed class PipelinePlanDeclarationTests
     [MemberData(nameof(Plans))]
     public void Declaration_ShouldPassThePlanRules_AgainstItsOwnPackage(PipelinePlanDeclaration plan, ContentPackageDeclaration package)
     {
-        PipelinePlanRules.Validate([plan], [package]).Should().BeNull();
+        PipelinePlanRules.Validate([plan], [package], Now).Should().BeNull();
     }
 
     [Fact]
@@ -30,8 +32,8 @@ public sealed class PipelinePlanDeclarationTests
     {
         ContentPackageDeclaration[] packages = [OlxContentPackage.Declaration, AfishaContentPackage.Declaration];
 
-        PipelinePlanRules.Validate([OlxPipelinePlan.Declaration, AfishaPipelinePlan.Declaration], packages).Should().BeNull();
-        PipelinePlanRules.Validate([AfishaPipelinePlan.Declaration, OlxPipelinePlan.Declaration], packages).Should().BeNull();
+        PipelinePlanRules.Validate([OlxPipelinePlan.Declaration, AfishaPipelinePlan.Declaration], packages, Now).Should().BeNull();
+        PipelinePlanRules.Validate([AfishaPipelinePlan.Declaration, OlxPipelinePlan.Declaration], packages, Now).Should().BeNull();
     }
 
     [Fact]

@@ -15,12 +15,13 @@ internal sealed partial class PostTagsWorker(
     PostTagsGate gate,
     IOptions<PostTagsOptions> options,
     IOptions<ScfdEngineOptions> engine,
-    TimeProvider clock,
+    IUtcClock clock,
+    TimeProvider timeProvider,
     ILogger<PostTagsWorker> logger) : BackgroundService
 {
     private const string EnabledSettingKey = $"{PostTagsConstants.SectionName}:{nameof(PostTagsOptions.Enabled)}";
 
-    private readonly FailureStreak _tickFailures = new(new UtcClock(clock));
+    private readonly FailureStreak _tickFailures = new(clock);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -68,7 +69,7 @@ internal sealed partial class PostTagsWorker(
             }
 
             if (claimed == 0)
-                await Task.Delay(options.Value.PollInterval, clock, stoppingToken);
+                await Task.Delay(options.Value.PollInterval, timeProvider, stoppingToken);
         }
     }
 

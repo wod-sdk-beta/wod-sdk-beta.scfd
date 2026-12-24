@@ -1,6 +1,7 @@
 using System.Net;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
@@ -145,7 +146,7 @@ public sealed class SharedProxyClientTests
         var host = FixedOlx(profile: false);
         host.Options.OlxProxy!.Server = "https://proxy.example.test:443/with/a/path";
         var real = new ConfiguredFetchTransportFactory(host.Http, Options.Create(host.Options), host.Sessions,
-            new GuardedProxyClientFactory(new LoopbackResolver()), new OutboundProxyBroker(host.Http, host.Clock), host.Clock);
+            new GuardedProxyClientFactory(new LoopbackResolver()), new OutboundProxyBroker(host.Http, host.Clock), new UtcClock(host.Clock));
 
         await Assert.ThrowsAsync<FetchTransportUnavailableException>(async () => await real.AcquireAsync(Www));
         await Assert.ThrowsAsync<FetchTransportUnavailableException>(async () => await real.AcquireAsync(Www));
@@ -233,7 +234,7 @@ public sealed class SharedProxyClientTests
         }
         // The handler is bound to its lease; a non-public resolver makes the address check stop the request.
         var routes = new ConfiguredFetchTransportFactory(host.Http, Options.Create(host.Options), host.Sessions,
-            new GuardedProxyClientFactory(new LoopbackResolver()), new OutboundProxyBroker(host.Http, host.Clock), host.Clock);
+            new GuardedProxyClientFactory(new LoopbackResolver()), new OutboundProxyBroker(host.Http, host.Clock), new UtcClock(host.Clock));
         var clients = new List<HttpClient>();
 
         for (int fetch = 0; fetch < 3; fetch++)

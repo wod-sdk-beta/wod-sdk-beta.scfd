@@ -2,6 +2,7 @@ using System.Text.Json;
 using Scfd.Api.Configurations;
 using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -184,7 +185,7 @@ public static class MarketplaceSetupVerb
             lines.Add(line);
             await error.WriteLineAsync($"{line} (pipeline {pipeline.Id}, subscription {search.SubscriptionId})");
         }
-        var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        var now = services.GetRequiredService<IUtcClock>().UtcNow;
         IReadOnlyList<HostHealthModel> health = await runs.HostsAsync(ct) is Result<IReadOnlyList<HostHealthModel>>.Success { Value: var known }
             ? known : [];
         var hosts = health.Select(host => $"{host.HostKey}/{host.Lane}"

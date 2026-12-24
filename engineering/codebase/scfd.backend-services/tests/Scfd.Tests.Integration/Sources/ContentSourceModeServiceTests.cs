@@ -10,6 +10,7 @@ using Scfd.Tests.Integration.Repositories;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
@@ -115,7 +116,7 @@ public sealed class ContentSourceModeServiceTests
         await StoreSettingsAsync(host, RepositoryRows.Settings(source));
         // The stamp commits on the catalog's own connection and takes no scheduler lock.
         var catalog = new PostgresContentSourceCatalogRepository(
-            host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), host.Clock);
+            host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), new UtcClock(host.Clock));
         rival.Then = () => catalog.StampAsync("test.mode", [source.Id]);
         rival.Statements.Clear();
 

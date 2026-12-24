@@ -61,21 +61,21 @@ internal static partial class RegistrationRules
     }
 
     /// <summary>Validates a pipeline's display name, schedules, step overrides and limits.</summary>
-    public static AppError? ValidatePipeline(PipelineDeclaration declaration, Func<string, bool>? hasProcessor = null,
-        IReadOnlySet<WorkType>? disabledStages = null, DateTimeOffset? now = null)
+    public static AppError? ValidatePipeline(PipelineDeclaration declaration, DateTimeOffset now, Func<string, bool>? hasProcessor = null,
+        IReadOnlySet<WorkType>? disabledStages = null)
     {
         if (declaration.Name is { } name && NormalizeName(name, PipelineConstants.MaxNameLength).Error is { } nameError)
             return nameError;
 
-        return ValidateSchedules(declaration.Schedules, hasProcessor, disabledStages, now)
+        return ValidateSchedules(declaration.Schedules, now, hasProcessor, disabledStages)
             ?? ValidateStepOverrides(declaration.Steps) ?? ValidateLimits(declaration.Limits);
     }
 
     /// <summary>Validates schedule rows: kinds, one row per kind, mode specs, a known zone and a first slot.</summary>
-    public static AppError? ValidateSchedules(IReadOnlyList<ScheduleDeclaration> schedules,
-        Func<string, bool>? hasProcessor = null, IReadOnlySet<WorkType>? disabledStages = null, DateTimeOffset? now = null) =>
+    public static AppError? ValidateSchedules(IReadOnlyList<ScheduleDeclaration> schedules, DateTimeOffset now,
+        Func<string, bool>? hasProcessor = null, IReadOnlySet<WorkType>? disabledStages = null) =>
         PipelineScheduleRules.Validate(schedules, hasProcessor ?? (_ => false), ScheduleCron.CanParse,
-            schedule => ValidateFirstSlot(schedule, now ?? TimeProvider.System.GetUtcNow()), disabledStages);
+            schedule => ValidateFirstSlot(schedule, now), disabledStages);
 
     /// <summary>Validates step overrides: keys and lanes, non-negative caps.</summary>
     public static AppError? ValidateStepOverrides(IReadOnlyDictionary<string, StepOverride> steps)

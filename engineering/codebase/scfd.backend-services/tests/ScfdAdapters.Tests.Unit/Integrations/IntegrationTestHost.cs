@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Time.Testing;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Captcha;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
@@ -21,8 +22,8 @@ internal sealed class IntegrationTestHost
 
     internal IntegrationTestHost()
     {
-        Sessions = new(Microsoft.Extensions.Options.Options.Create(Options), Clock);
-        Routes = new(Http, Microsoft.Extensions.Options.Options.Create(Options), Sessions, Proxies, new OutboundProxyBroker(Http, Clock), Clock);
+        Sessions = new(Microsoft.Extensions.Options.Options.Create(Options), new UtcClock(Clock));
+        Routes = new(Http, Microsoft.Extensions.Options.Options.Create(Options), Sessions, Proxies, new OutboundProxyBroker(Http, Clock), new UtcClock(Clock));
         Captcha = new(Http, Microsoft.Extensions.Options.Options.Create(Options), Clock);
     }
 

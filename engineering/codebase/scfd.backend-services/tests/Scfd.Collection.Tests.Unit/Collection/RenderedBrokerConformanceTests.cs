@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Testing;
@@ -12,7 +13,7 @@ public sealed class RenderedBrokerConformanceTests : SourceCollectionBrokerConfo
         .Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")}")
         .Page(TestRegistry.Ad("1"), "ad 1");
 
-    public RenderedBrokerConformanceTests() => Broker = new TestRenderedBroker(new RenderedPageCollector(host.Gate, renderer, host.Clock));
+    public RenderedBrokerConformanceTests() => Broker = new TestRenderedBroker(new RenderedPageCollector(host.Gate, renderer, new UtcClock(host.Clock)));
 
     protected override ISourceCollectionBroker Broker { get; }
 

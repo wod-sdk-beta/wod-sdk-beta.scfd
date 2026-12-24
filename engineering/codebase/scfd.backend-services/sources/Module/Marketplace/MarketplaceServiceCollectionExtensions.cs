@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -23,6 +24,7 @@ public static class MarketplaceServiceCollectionExtensions
     /// <remarks>Register a <see cref="MarketplaceRegisteredSites"/> singleton to compose another set.</remarks>
     public static IServiceCollection AddScfdListingContentSources(this IServiceCollection services)
     {
+        services.AddUtcClock();
         services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
         services.AddOlxContentPackage();
         services.AddSingleton(OlxPipelinePlan.Declaration);

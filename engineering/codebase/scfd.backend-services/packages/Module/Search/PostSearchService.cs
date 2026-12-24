@@ -1,6 +1,7 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Paging.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Domain.Pagination.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
@@ -9,7 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
-internal sealed partial class PostSearchService(PostgresPostSearchRepository repository, PostSearchAi ai, TimeProvider time,
+internal sealed partial class PostSearchService(PostgresPostSearchRepository repository, PostSearchAi ai, IUtcClock clock,
     IRegistrationBroker registry) : IPostSearchService
 {
     private static readonly string InvalidPagination = FormattableString.Invariant(
@@ -55,7 +56,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
         PostSearchResult? page = null;
 
         if (requestHash is not null && await repository.FindReusableSnapshotAsync(
-                requestHash, tenantId, time.GetUtcNow(), cancellationToken) is { } saved)
+                requestHash, tenantId, clock.UtcNow, cancellationToken) is { } saved)
         {
             var cachedPage = await PageAsync(saved, query.Pagination, cancellationToken);
 
@@ -71,7 +72,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
                 return Result<PostSearchResult>.Fail(failure);
 
             var ranked = ((Result<SearchRanking>.Success)ranking).Value;
-            var now = time.GetUtcNow();
+            var now = clock.UtcNow;
             var snapshot = new SearchSnapshot(Guid.CreateVersion7(now), criteria,
                 ranked.Method with { SortType = PostSearchDates.SortBy(criteria) }, now + SnapshotLifetime, pageSize,
                 ranked.IsLimited, ranked.Matches.Count);
@@ -105,7 +106,7 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
             return Result<PostSearchResult>.Fail(AppErrorFactory.Validation(
                 "Read a saved search with its search ID, page token and optional page size."));
 
-        var saved = await repository.ReadSnapshotAsync(query.SearchId, tenantId, time.GetUtcNow(), cancellationToken);
+        var saved = await repository.ReadSnapshotAsync(query.SearchId, tenantId, clock.UtcNow, cancellationToken);
 
         if (saved is null || saved.Criteria.RealEstate?.Type != query.ListingType)
             return Result<PostSearchResult>.Fail(AppErrorFactory.Validation("The search ID is invalid or expired for this scope."));

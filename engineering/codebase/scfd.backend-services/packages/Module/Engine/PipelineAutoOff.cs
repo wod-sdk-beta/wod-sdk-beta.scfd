@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -16,7 +17,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 public sealed partial class PipelineAutoOff(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IOptions<ScfdEngineOptions> options,
-    TimeProvider clock,
+    IUtcClock clock,
     ILogger<PipelineAutoOff> logger)
 {
     /// <summary>Holds the maximum allowed threshold for consecutive failed runs.</summary>
@@ -146,7 +147,7 @@ public sealed partial class PipelineAutoOff(
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         // The scheduler's gate comes first, as in the stage save and the pipeline update.
         await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, ct);
-        await TurnOffIfDueAsync(connection, transaction, pipelineId, clock.GetUtcNow(), ct);
+        await TurnOffIfDueAsync(connection, transaction, pipelineId, clock.UtcNow, ct);
         await transaction.CommitAsync(ct);
     }
 

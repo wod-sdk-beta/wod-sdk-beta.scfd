@@ -37,11 +37,11 @@ public sealed class ClientRunConformanceTests(RunClientFixture fixture) : RunBro
 
 public sealed class FakeRunConformanceTests : RunBrokerConformance
 {
-    private readonly FakeRegistrationBroker registry = new();
+    private readonly FakeRegistrationBroker registry = new(SystemUtcClock.Instance);
     private FakeRunBroker? runs;
     protected override IRegistrationBroker Registry => registry;
     protected override IContentSourceDeclarer Declarer => registry;
-    protected override IRunBroker Runs => runs ??= new FakeRunBroker(registry);
+    protected override IRunBroker Runs => runs ??= new FakeRunBroker(registry, SystemUtcClock.Instance);
 
     protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs)
     {

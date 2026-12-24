@@ -1,10 +1,10 @@
 # WoD.Sdk.Beta.Be.Scfd.Testing
 
-The SCFD test kit:
+The SCFD test kit. A fake that stamps time takes the `IUtcClock` it stamps with:
 
 - `FakeRegistrationBroker` — an in-memory `IRegistrationBroker` for a consumer's unit tests; it passes the conformance
   suite, and `IssuedSecrets` keeps every key it minted.
-- `RegistrationBrokerConformance` — the registry's suite: derive a test class, supply the broker and its clock, and every
+- `RegistrationBrokerConformance` — the registry's suite: derive a test class, supply the broker and its `IUtcClock`, and every
   rule of the contract runs against that implementation. Cases make their own tenants and sources, so a shared store is
   fine; the one pool is reused when it exists.
 - `FakePostBroker` and `FakeDeliveryBroker` — captures, provenance, merges and pull delivery over the same registry fake.

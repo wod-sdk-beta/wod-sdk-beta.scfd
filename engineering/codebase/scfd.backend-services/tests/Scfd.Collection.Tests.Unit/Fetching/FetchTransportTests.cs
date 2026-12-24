@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
@@ -224,8 +225,8 @@ public sealed class FetchTransportTests
     {
         var (host, factory) = Create();
         factory.IsPrivate = true; factory.IsCachingRobots = true;
-        using var client = new HttpClient(new SourceFetchHandler(factory, host.Hosts, host.Options, new GenericChallengeDetector(host.Clock),
-            host.Clock, null, host.RouteRobots));
+        using var client = new HttpClient(new SourceFetchHandler(factory, host.Hosts, host.Options, new GenericChallengeDetector(new UtcClock(host.Clock)),
+            new UtcClock(host.Clock), host.Clock, null, host.RouteRobots));
         for (int read = 0; read < 2; read++)
         {
             host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "User-agent: *\nAllow: /", type: "text/plain"));

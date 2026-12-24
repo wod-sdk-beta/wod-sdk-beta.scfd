@@ -4,7 +4,7 @@
     Test support, not a test tier: the Testcontainers PostgreSQL server, the declaration and run control helpers and the
     contract normalizer the database tiers share (Scfd.Tests.Integration, .Migrations, .Conformance, .E2E, ScfdAdapters.Tests.Integration,
     ScfdSources.Tests.E2E). Each tier references this project instead of linking its files. It needs Docker only when
-    a tier starts the server.
+    a tier starts the server. A unit tier does not reference it and links SystemUtcClock.cs alone.
   -->
   <ItemGroup>
     <PackageReference Include="WoD.Sdk.Beta.Be.Testing" />

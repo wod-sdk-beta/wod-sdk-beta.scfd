@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -53,7 +54,7 @@ public sealed class PipelinePageSizeTests
     [Fact]
     public async Task Fake_registry_matches_page_size_persistence_merge_and_refusal()
     {
-        var registry = new FakeRegistrationBroker();
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var tenant = Value(await registry.RegisterTenantAsync(new() { Slug = "page-size", Name = "Page size" }));
         var source = Value(await registry.DeclareContentSourceAsync(new()
         {

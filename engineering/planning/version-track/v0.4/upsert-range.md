@@ -789,7 +789,7 @@ Use a clean scoped context with no pending or tracked rows for the affected keys
 Throw `InvalidOperationException` on pending changes before the first command, as the current update path does.
 Never clear unrelated tracked work. [SaveChanges interceptors](https://learn.microsoft.com/en-us/ef/core/logging-events-diagnostics/interceptors#savechanges-interception)
 apply when EF saves tracked changes, including batched updates. A direct `NpgsqlBatch` bypasses that call.
-The repository samples `TimeProvider.GetUtcNow()` once per logical range and binds the same value in every command.
+The repository samples `IUtcClock.UtcNow` once per logical range and binds the same value in every command.
 Set both timestamps on insert, preserve `CreatedAt` on update and advance `UpdatedAt` only on an owned change.
 On a no-op preserve both. Return database values at stored precision, without mutating the input objects.
 

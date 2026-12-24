@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
@@ -15,6 +16,7 @@ public static class RunChangeFeedServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         if (!services.Any(descriptor => descriptor.ServiceType == typeof(IRunChangeFeed)))
         {
             services.TryAddSingleton<PostgresRunChangeFeed>();

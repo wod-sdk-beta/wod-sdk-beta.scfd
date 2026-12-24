@@ -4,6 +4,7 @@ using Scfd.Infrastructure.Media.BackgroundServices;
 using Scfd.Persistence.Media.Repositories;
 using Scfd.Application.Media.Repositories;
 using WoD.Sdk.Beta.Be.Foundation.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.DependencyInjection;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations;
@@ -71,6 +72,7 @@ public static partial class HostConfiguration
         if (string.IsNullOrWhiteSpace(configuration["BaseAddress"]))
             return builder;
 
+        builder.Services.AddUtcClock();
         builder.Services.AddSingleton<ContentSourceMediaRules>();
         builder.Services.AddValidatedOptions<ContentSourceAssetWorkerOptions>(null, rules => rules
             .ValidateSetting(nameof(ContentSourceAssetWorkerOptions.ScanInterval), "range", options => options.ScanInterval > TimeSpan.Zero, "must be greater than zero")

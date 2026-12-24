@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -23,7 +24,7 @@ internal sealed partial class ModulePostBroker
             return Invalid<PostModel>("The observation requires a source-local key, a supported reason and a valid signal.");
         if (observation.ObservedAtUtc is { } stated && stated.Offset != TimeSpan.Zero)
             return Invalid<PostModel>("ObservedAtUtc must use UTC.");
-        if (PostEvidenceRules.IsAhead(observation.ObservedAtUtc, time.GetUtcNow()))
+        if (PostEvidenceRules.IsAhead(observation.ObservedAtUtc, clock.UtcNow))
             return Invalid<PostModel>(PostEvidenceRules.AheadMessage(nameof(LinkObservation.ObservedAtUtc)));
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -35,7 +36,7 @@ internal sealed partial class ModulePostBroker
         if (runId is { } run && !await PostgresRunRepository.IsRunOfContentSourceAsync(connection, transaction, run, contentSourceId, cancellationToken))
             return Invalid<PostModel>("The observation's run must belong to its source.");
 
-        var now = Now();
+        var now = clock.UtcNow;
         var checkable = await PostgresLinkRepository.IsCheckableAsync(connection, transaction, link.Id, cancellationToken);
 
         if (!checkable && observation.SignalType != LinkSignalType.Present)
@@ -48,7 +49,7 @@ internal sealed partial class ModulePostBroker
 
         var newest = link.EvidenceAtUtc;
         // Evidence without a time of its own is the newest there is, even when another host's clock runs ahead.
-        var observedAt = observation.ObservedAtUtc is { } read ? ToMicroseconds(read) : newest > now ? newest.Value : now;
+        var observedAt = observation.ObservedAtUtc is { } read ? read.ToMicroseconds() : newest > now ? newest.Value : now;
         var isNewer = observation.ObservedAtUtc is null || newest is null || observedAt > newest;
         // The sighting of a read already saved is a check of the link; it moves no state a second time.
         var isSavedRead = observedAt == newest && observation.SignalType == LinkSignalType.Present && link.Status is LinkStatus.Live or LinkStatus.Relisted;

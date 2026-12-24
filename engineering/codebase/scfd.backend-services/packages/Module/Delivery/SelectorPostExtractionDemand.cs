@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -12,7 +13,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 public sealed class SelectorPostExtractionDemand(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IOptionsMonitor<PostExtractionOptions> options,
-    TimeProvider time) : IPostExtractionDemand
+    IUtcClock clock) : IPostExtractionDemand
 {
     private static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(10);
 
@@ -48,7 +49,7 @@ public sealed class SelectorPostExtractionDemand(
 
         lock (gate)
         {
-            if (snapshot is { } cached && time.GetUtcNow() < cached.ExpiresAt)
+            if (snapshot is { } cached && clock.UtcNow < cached.ExpiresAt)
                 return cached.Pairs;
 
             seen = generation;
@@ -69,7 +70,7 @@ public sealed class SelectorPostExtractionDemand(
         {
             // A change that landed while the read ran leaves the cache empty: this answer may predate it.
             if (generation == seen)
-                snapshot = new Snapshot(read, time.GetUtcNow().Add(CacheFor));
+                snapshot = new Snapshot(read, clock.UtcNow.Add(CacheFor));
         }
 
         return read;

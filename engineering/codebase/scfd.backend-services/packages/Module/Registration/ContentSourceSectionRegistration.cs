@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
@@ -11,7 +12,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Registers the adapter's sections as dormant pipelines on creation and backfills existing sources.</summary>
-internal sealed class ContentSourceSectionRegistration(ScfdDbContext db, IEnumerable<ISourceAdapter> adapters, TimeProvider clock)
+internal sealed class ContentSourceSectionRegistration(ScfdDbContext db, IEnumerable<ISourceAdapter> adapters, IUtcClock clock)
 {
     /// <summary>Creates the missing passive sections of the sources this host's sync accepted.</summary>
     /// <param name="acceptedContentSourceIds">The ids of the sources the sync accepted.</param>
@@ -59,7 +60,7 @@ internal sealed class ContentSourceSectionRegistration(ScfdDbContext db, IEnumer
             .Select(row => row.Scope).ToListAsync(ct);
         var urls = scopes.Select(json => StoreJson.Read(json, new PipelineScope()).Url)
             .Where(url => url is not null).Select(url => url!.TrimEnd('/')).ToHashSet(StringComparer.Ordinal);
-        DateTimeOffset now = clock.GetUtcNow();
+        DateTimeOffset now = clock.UtcNow;
         foreach (ContentSourceSectionDefinition section in sections)
         {
             if (!Uri.TryCreate(section.Url, UriKind.Absolute, out Uri? url) || url.Scheme != Uri.UriSchemeHttps

@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
@@ -38,7 +39,7 @@ public sealed class ContentPackageSyncServiceTests
         var publishers = new CountingPublisherSync();
         // No store and no later vector: a composition failure reaches neither.
         var sync = new ContentPackageSyncService([package], [], publishers, null!, null!, null!, null!, [], new EligibleContentSources(),
-            NullLogger<ContentPackageSyncService>.Instance);
+            SystemUtcClock.Instance, NullLogger<ContentPackageSyncService>.Instance);
 
         var result = await sync.SyncAsync();
 

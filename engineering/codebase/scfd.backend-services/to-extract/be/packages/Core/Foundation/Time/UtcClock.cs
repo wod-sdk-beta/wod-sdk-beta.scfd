@@ -5,15 +5,7 @@ namespace WoD.Sdk.Beta.Be.Foundation.Time;
 public sealed class UtcClock(TimeProvider timeProvider) : IUtcClock
 {
     /// <inheritdoc />
-    public DateTimeOffset UtcNow
-    {
-        get
-        {
-            var now = timeProvider.GetUtcNow().ToUniversalTime();
-
-            return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
-        }
-    }
+    public DateTimeOffset UtcNow => timeProvider.GetUtcNow().ToUniversalTime().ToMicroseconds();
 
     /// <inheritdoc />
     public long GetTimestamp() => timeProvider.GetTimestamp();

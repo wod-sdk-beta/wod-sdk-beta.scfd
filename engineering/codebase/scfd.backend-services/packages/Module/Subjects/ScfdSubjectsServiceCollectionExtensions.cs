@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
 
@@ -27,6 +28,7 @@ public static class ScfdSubjectsServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         services.AddScfdProcessingBudget();
         services.TryAddSingleton<SubjectGate>();
         services.TryAddScoped<ISubjectBroker, SubjectBroker>();
@@ -55,6 +57,7 @@ public static class ScfdSubjectsServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddUtcClock();
         services.AddHostedService<SubjectWorker>();
         return services;
     }

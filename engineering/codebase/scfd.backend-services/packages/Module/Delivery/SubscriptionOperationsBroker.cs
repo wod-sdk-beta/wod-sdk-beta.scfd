@@ -6,6 +6,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Text;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -22,7 +23,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <remarks>Described in <c>engineering/development/subscription-selectors.md</c>.</remarks>
 internal sealed class SubscriptionOperationsBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    TimeProvider time,
+    IUtcClock clock,
     IEnumerable<IDeliveryPostFilter> filters,
     ListingFieldMaps listingMaps,
     ILogger<SubscriptionOperationsBroker> logger) : ISubscriptionOperationsBroker
@@ -34,7 +35,7 @@ internal sealed class SubscriptionOperationsBroker(
     private static readonly IReadOnlyDictionary<string, string> NoContext = new Dictionary<string, string>();
     private static readonly PostEnvelope AdmissionEnvelope = new() { Extraction = new ExtractionStamp { NormVersion = "operations", RulesVersion = "operations" } };
 
-    private readonly DeliveryPostFilters postFilters = new(filters, logger, time);
+    private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
 
     /// <inheritdoc />
     public async Task<Result<SelectorDiffModel>> DiffAsync(SelectorDiffRequest request, CancellationToken cancellationToken = default)
@@ -44,7 +45,7 @@ internal sealed class SubscriptionOperationsBroker(
             return Invalid<SelectorDiffModel>("The requested post filter is not registered or its key is invalid.");
         if (request.Limit is < 1 or > MaxDiffItems) return Invalid<SelectorDiffModel>($"The limit must be between 1 and {MaxDiffItems}.");
 
-        var now = time.GetUtcNow();
+        var now = clock.UtcNow;
         var since = request.SinceUtc?.ToUniversalTime() ?? now.AddDays(-DefaultDiffDays);
 
         if (since > now) return Invalid<SelectorDiffModel>("The diff window cannot start in the future.");
@@ -195,7 +196,7 @@ internal sealed class SubscriptionOperationsBroker(
 
         var candidates = await PostgresSubscriptionRepository.ReadAdoptionCandidatesAsync(connection, transaction, into.Id, from, cancellationToken);
         await judge.JudgeAsync(transaction, [.. candidates.Where(candidate => !candidate.WasSeen)], cancellationToken);
-        var now = Now();
+        var now = clock.UtcNow;
         int considered = 0, alreadyHeld = 0, pending = 0;
         var outcomes = new List<SelectorOutcome>();
         foreach (var candidate in candidates)
@@ -258,12 +259,6 @@ internal sealed class SubscriptionOperationsBroker(
         if (string.IsNullOrWhiteSpace(title)) return null;
 
         return TextExtensions.Cut(PostExtractionValidation.Scrub(title.Trim()), MaxTitleLength);
-    }
-
-    private DateTimeOffset Now()
-    {
-        var now = time.GetUtcNow();
-        return now.AddTicks(-(now.Ticks % 10));
     }
 
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));

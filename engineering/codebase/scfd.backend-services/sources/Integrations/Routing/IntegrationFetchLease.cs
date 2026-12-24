@@ -1,4 +1,5 @@
 using System.Net;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 using WoD.Sdk.Beta.Be.Http.Safety;
@@ -15,7 +16,7 @@ internal sealed class IntegrationFetchLease(
     string routeKey,
     AccountSessionLease? account,
     OutboundProxyLease? proxy,
-    TimeProvider clock,
+    IUtcClock clock,
     bool ownsClient = true,
     bool isRobotsCachedByRoute = false,
     bool canStopBodyEarly = false) : IFetchTransportLease
@@ -38,7 +39,7 @@ internal sealed class IntegrationFetchLease(
     public bool IsAllowed(Uri destination)
     {
         return Volatile.Read(ref disposed) == 0 && IntegrationValidation.IsSameOrigin(origin, destination)
-            && (account is null || account.ExpiresAtUtc > clock.GetUtcNow())
+            && (account is null || account.ExpiresAtUtc > clock.UtcNow)
             && (proxy is null || proxy.IsActive);
     }
 

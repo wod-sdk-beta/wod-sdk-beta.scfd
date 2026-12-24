@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Proxy;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
@@ -30,7 +31,7 @@ public sealed class ConfiguredFetchTransportTests
             host.Options.OlxProxy = new ProxyConnectionOptions { Server = "https://proxy.example.test:443" };
 
         await using var factory = new ConfiguredFetchTransportFactory(host.Http, Microsoft.Extensions.Options.Options.Create(host.Options),
-            host.Sessions, new GuardedProxyClientFactory(new NoNetworkResolver()), new OutboundProxyBroker(host.Http, host.Clock), host.Clock);
+            host.Sessions, new GuardedProxyClientFactory(new NoNetworkResolver()), new OutboundProxyBroker(host.Http, host.Clock), new UtcClock(host.Clock));
         var catalog = new Uri("https://www.olx.uz/nedvizhimost/");
         await using var full = await factory.AcquireAsync(catalog);
         await using var prefix = await factory.AcquireAsync(catalog, runCookies: null, allowPrefix: true, cancellationToken: default);

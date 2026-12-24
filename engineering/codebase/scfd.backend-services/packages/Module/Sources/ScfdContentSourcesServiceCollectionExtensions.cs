@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -11,6 +12,7 @@ public static class ScfdContentSourcesServiceCollectionExtensions
     /// <summary>Adds <see cref="IContentSourceOverviewBroker"/> and the source catalog to an SCFD module.</summary>
     public static IServiceCollection AddScfdContentSources(this IServiceCollection services)
     {
+        services.AddUtcClock();
         services.TryAddScoped<IContentSourceOverviewBroker, ModuleContentSourceOverviewBroker>();
         services.AddScfdContentSourceCatalog();
         return services;

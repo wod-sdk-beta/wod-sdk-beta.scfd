@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
@@ -138,8 +139,8 @@ public sealed class ContentSourceCatalogTests
     [Fact]
     public async Task Setup_ShouldSkipNothingAndStampNothing_WithoutTheInstancesCatalogRecords()
     {
-        var registry = new FakeRegistrationBroker();
-        var delivery = new FakeDeliveryBroker(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
+        var delivery = new FakeDeliveryBroker(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
 
         var setup = Value(await (await SyncedSources.OcharoAsync(registry, delivery)).EnsureAsync());
 
@@ -149,33 +150,33 @@ public sealed class ContentSourceCatalogTests
 
     private static OcharoContentSourceCatalog Ocharo()
     {
-        var registry = new FakeRegistrationBroker();
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         return new(registry, new SyncedSources(registry).Ocharo(Delivery(registry), new FakeRecords()));
     }
 
     private static MarketplaceContentSourceCatalog Marketplace()
     {
-        var registry = new FakeRegistrationBroker();
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         return new(registry, new SyncedSources(registry).Marketplace(MarketplaceDelivery(registry), new FakeRecords()));
     }
 
     private static Task<OcharoContentSourceProvisioner> ProvisionerAsync(FakeRecords records)
     {
-        var registry = new FakeRegistrationBroker();
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         return SyncedSources.OcharoAsync(registry, Delivery(registry), records);
     }
 
     private static Task<MarketplaceProvisioner> MarketplaceProvisionerAsync(FakeRecords records)
     {
-        var registry = new FakeRegistrationBroker();
+        var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         return SyncedSources.MarketplaceAsync(registry, MarketplaceDelivery(registry), records);
     }
 
     private static FakeDeliveryBroker Delivery(FakeRegistrationBroker registry) =>
-        new(new FakePostBroker(registry), registry, null, [new OcharoFashionFilter()]);
+        new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
 
     private static FakeDeliveryBroker MarketplaceDelivery(FakeRegistrationBroker registry) =>
-        new(new FakePostBroker(registry), registry, null, [new MarketplaceListingFilter()]);
+        new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new MarketplaceListingFilter()]);
 
     private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
         : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);

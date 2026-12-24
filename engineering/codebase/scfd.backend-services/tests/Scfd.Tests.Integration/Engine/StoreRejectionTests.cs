@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Scfd.Tests.Integration.Posts;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -192,7 +193,7 @@ public sealed class StoreRejectionTests
         using (var scope = host.Services.CreateScope())
             EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline, WorkType.PostFollowUpCapture));
         using var worker = new ScfdWorker(host.Services.GetRequiredService<IServiceScopeFactory>(), Options.Create(new ScfdEngineOptions()),
-            host.Clock, host.Services.GetRequiredService<ILogger<ScfdWorker>>());
+            new UtcClock(host.Clock), host.Clock, host.Services.GetRequiredService<ILogger<ScfdWorker>>());
 
         await worker.StartAsync(CancellationToken.None);
         for (int check = 0; check < 400 && !logs.Text.Contains("queue tick failed", StringComparison.Ordinal); check++)

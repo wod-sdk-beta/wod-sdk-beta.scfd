@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 namespace Scfd.Collection.Tests.Unit.Fetching;
@@ -23,7 +24,7 @@ internal sealed class FetchSimulation
     internal SourceFetchOptions Options { get; } = new();
 
     internal IPageFetcher Fetcher => new PageFetcher(new SourceFetchClientFactory(Transport, Hosts,
-        Microsoft.Extensions.Options.Options.Create(Options), new GenericChallengeDetector(Clock), Clock, new RouteRobotsCache()), Clock);
+        Microsoft.Extensions.Options.Options.Create(Options), new GenericChallengeDetector(new UtcClock(Clock)), new UtcClock(Clock), Clock, new RouteRobotsCache()), new UtcClock(Clock));
 
     /// <summary>Starts an actor; the clock waits for it whenever it runs.</summary>
     internal Task Start(Func<Task> actor)

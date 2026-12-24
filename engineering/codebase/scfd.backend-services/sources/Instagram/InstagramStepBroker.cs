@@ -85,7 +85,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
 
         JsonElement[] media = [.. result.Media.Take(remaining)];
         scanned += media.Length;
-        Capture[] captures = [.. media.Select(record => InstagramCaptureReader.Read(record, username, profile, context.Clock.GetUtcNow()))
+        Capture[] captures = [.. media.Select(record => InstagramCaptureReader.Read(record, username, profile, context.Clock.UtcNow))
             .OfType<Capture>().Select(capture => capture with
             {
                 RequestUrl = result.RequestUrl ?? profile, FinalUrl = result.RequestUrl ?? profile, HttpStatus = result.HttpStatus,

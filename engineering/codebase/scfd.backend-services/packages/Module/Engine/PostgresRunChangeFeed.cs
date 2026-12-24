@@ -18,13 +18,14 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 internal sealed partial class PostgresRunChangeFeed(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IOptions<ScfdRunChangeFeedOptions> options,
+    IUtcClock clock,
     TimeProvider timeProvider,
     ILogger<PostgresRunChangeFeed> logger) : BackgroundService, IRunChangeFeed
 {
     /// <summary>Holds the channel the <c>084</c> trigger notifies.</summary>
     internal const string ChannelName = "scfd_run_changed";
 
-    private readonly FailureStreak _listenerFailures = new(new UtcClock(timeProvider));
+    private readonly FailureStreak _listenerFailures = new(clock);
     private readonly ConcurrentDictionary<Subscriber, byte> subscribers = new();
     private readonly TaskCompletionSource listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

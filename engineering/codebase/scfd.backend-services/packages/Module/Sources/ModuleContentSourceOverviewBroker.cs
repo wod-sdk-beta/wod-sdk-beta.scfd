@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
@@ -25,7 +26,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 internal sealed partial class ModuleContentSourceOverviewBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IRegistrationBroker registry,
-    TimeProvider time,
+    IUtcClock clock,
     IEnumerable<ISourceAdapter> adapters,
     ListingFieldMaps listingMaps,
     EligibleContentSources eligible,
@@ -45,7 +46,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
 
         // The overview lists the sources the instance keeps on; an off source still answers its own reads, so Available can open its page.
         var sources = listed.Where(source => source.IsTurnedOn).ToList();
-        var now = time.GetUtcNow();
+        var now = clock.UtcNow;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var lastRuns = await PostgresContentSourceOverviewReadRepository.LastRunsAsync(connection, cancellationToken);
@@ -147,7 +148,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
             return Result<ContentSourcePostPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
         var adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source)) as IContentSourceConfigurationProvider;
-        var started = ContentSourcePostQuerySelection.Start(source, query, time.GetUtcNow(), pipelines, adapter);
+        var started = ContentSourcePostQuerySelection.Start(source, query, clock.UtcNow, pipelines, adapter);
 
         if (started is Result<ContentSourcePostQuerySelection>.Failure { Error: var error })
             return Result<ContentSourcePostPage>.Fail(error);

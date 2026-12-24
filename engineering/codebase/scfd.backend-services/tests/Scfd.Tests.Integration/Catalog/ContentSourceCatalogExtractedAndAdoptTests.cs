@@ -5,6 +5,7 @@ using Scfd.Tests.Integration.Posts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -92,7 +93,7 @@ public sealed class ContentSourceCatalogExtractedAndAdoptTests
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await DeliveryEventWriter.AppendExtractedAsync(connection, transaction, post, "extraction", extras.RootElement.Clone(), suffix,
-            host.Clock.GetUtcNow().AddMinutes(1), new DeliveryPostFilters([], NullLogger.Instance, host.Clock), CancellationToken.None);
+            host.Clock.GetUtcNow().AddMinutes(1), new DeliveryPostFilters([], NullLogger.Instance, new UtcClock(host.Clock)), CancellationToken.None);
         await transaction.CommitAsync();
     }
 

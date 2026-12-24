@@ -8,6 +8,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -22,7 +23,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 internal sealed partial class SubjectBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IOptionsMonitor<SubjectOptions> options,
-    TimeProvider time,
+    IUtcClock clock,
+    TimeProvider timeProvider,
     ILogger<SubjectBroker> logger,
     IProcessingBudget budget,
     IServiceProvider services) : ISubjectBroker
@@ -37,7 +39,8 @@ internal sealed partial class SubjectBroker(
     public async Task<Result<SubjectResolveModel>> ResolveAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default)
     {
         var advice = dryRun || advisor is null ? null
-            : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, options.CurrentValue, time, logger, postId, null, cancellationToken);
+            : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, options.CurrentValue, clock, timeProvider, logger, postId, null,
+                cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         var outcome = await ResolveAsync(connection, transaction, postId, null, cancellationToken, advice);
@@ -60,7 +63,7 @@ internal sealed partial class SubjectBroker(
         if (!options.CurrentValue.Enabled)
             return Result<int>.Fail(AppErrorFactory.Conflict($"Enable {SubjectConstants.SectionName}:Enabled so the worker resolves what a backfill queues."));
 
-        return Result<int>.Ok(await PostgresSubjectRepository.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit, time.GetUtcNow(),
+        return Result<int>.Ok(await PostgresSubjectRepository.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit, clock.UtcNow,
             cancellationToken));
     }
 
@@ -139,7 +142,7 @@ internal sealed partial class SubjectBroker(
         if (await PostgresSubjectRepository.WasKeptApartAsync(connection, transaction, from.Id, into.Id, cancellationToken))
             return Result<SubjectMergeModel>.Fail(AppErrorFactory.Conflict("The subjects are kept apart."));
 
-        var now = time.GetUtcNow();
+        var now = clock.UtcNow;
         var settings = options.CurrentValue;
         var resolver = new SubjectResolver(connection, transaction, settings, now);
         var fromRows = await PostgresSubjectRepository.ReadOccurrencesAsync(connection, transaction, from.Id, cancellationToken);
@@ -220,7 +223,7 @@ internal sealed partial class SubjectBroker(
         if (pair is not Result<(SubjectEntity, SubjectEntity)>.Success { Value: var (left, right) })
             return Result<SubjectKeepApartModel>.Fail(((Result<(SubjectEntity, SubjectEntity)>.Failure)pair).Error);
 
-        var now = time.GetUtcNow();
+        var now = clock.UtcNow;
         int created = await PostgresSubjectRepository.KeepApartAsync(connection, transaction, leftId, rightId, now, cancellationToken);
         var low = await PostgresSubjectRepository.LowerOfAsync(connection, transaction, leftId, rightId, cancellationToken);
         if (created > 0)
@@ -245,15 +248,15 @@ internal sealed partial class SubjectBroker(
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{RandomNumberGenerator.GetHexString(32, lowercase: true)}";
         // A model call may take most of a lease, so an advised host claims one row at a time.
         int batch = advisor is null ? settings.BatchSize : 1;
-        var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, [SubjectConstants.WorkKind], owner, time.GetUtcNow(),
+        var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, [SubjectConstants.WorkKind], owner, clock.UtcNow,
             settings.LeaseDuration, batch, cancellationToken);
         foreach (var claim in claims)
         {
             try
             {
                 var advice = advisor is null ? null
-                    : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, settings, time, logger, claim.PostId, claim.ContentHash,
-                        cancellationToken);
+                    : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, settings, clock, timeProvider, logger, claim.PostId,
+                        claim.ContentHash, cancellationToken);
                 await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
                 await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
                 var result = await ResolveAsync(connection, transaction, claim.PostId, claim.ContentHash, cancellationToken, advice);
@@ -267,7 +270,7 @@ internal sealed partial class SubjectBroker(
                 // The type and SQLSTATE only: a store error's own text may quote the post.
                 LogResolutionFailed(claim.PostId, ExceptionNames.NameOf(error));
                 await PostgresPostWorkRepository.SettleAsync(dataSource, claim,
-                    time.GetUtcNow() + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
+                    clock.UtcNow + PostgresPostWorkRepository.RetryDelayAfter(claim.Attempts, settings.RetryDelay), error.GetType().Name,
                     cancellationToken);
             }
         }
@@ -329,7 +332,7 @@ internal sealed partial class SubjectBroker(
             return Result<SubjectResolveModel>.Fail(AppErrorFactory.Conflict("The post's content moved on since it was queued."));
 
         var tags = await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, postId, post.ContentHash, ct);
-        var resolver = new SubjectResolver(connection, transaction, options.CurrentValue, time.GetUtcNow());
+        var resolver = new SubjectResolver(connection, transaction, options.CurrentValue, clock.UtcNow);
         var outcomes = new List<SubjectResolveOutcome>();
         var ruledOut = tags is null ? [] : PostExtractionConstants.RuledOutBy(tags.SubjectType);
         foreach (string useCase in ruledOut)

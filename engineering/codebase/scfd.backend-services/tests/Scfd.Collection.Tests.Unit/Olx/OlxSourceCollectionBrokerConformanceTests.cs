@@ -1,3 +1,4 @@
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
@@ -8,7 +9,7 @@ namespace Scfd.Collection.Tests.Unit.Olx;
 /// <summary>Runs the broker conformance suite over OLX's broker, its real reader and the fake fetcher.</summary>
 public sealed class OlxSourceCollectionBrokerConformanceTests : SourceCollectionBrokerConformance
 {
-    private readonly FakePageFetcher pages = new FakePageFetcher()
+    private readonly FakePageFetcher pages = new FakePageFetcher(SystemUtcClock.Instance)
         .Page(OlxPages.SaleInTashkent, OlxPages.Catalog)
         .Page(OlxPages.Ad, OlxPages.AdPage());
 

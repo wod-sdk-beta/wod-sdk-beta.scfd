@@ -1,5 +1,6 @@
 using System.Text;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 
@@ -8,11 +9,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 /// <param name="gate">The host gate a render passes like a fetch.</param>
 /// <param name="renderer">The browser renderer.</param>
 /// <param name="clock">The clock the rendered document is stamped with.</param>
-public sealed class RenderedPageCollector(IFetchHostGate gate, IBrowserRenderer renderer, TimeProvider clock)
+public sealed class RenderedPageCollector(IFetchHostGate gate, IBrowserRenderer renderer, IUtcClock clock)
 {
     private readonly IFetchHostGate gate = gate ?? throw new ArgumentNullException(nameof(gate));
     private readonly IBrowserRenderer renderer = renderer ?? throw new ArgumentNullException(nameof(renderer));
-    private readonly TimeProvider clock = clock ?? throw new ArgumentNullException(nameof(clock));
+    private readonly IUtcClock clock = clock ?? throw new ArgumentNullException(nameof(clock));
 
     /// <summary>Reads one page.</summary>
     /// <remarks>Supply an absolute HTTP or HTTPS page URL without user credentials.</remarks>
@@ -45,7 +46,7 @@ public sealed class RenderedPageCollector(IFetchHostGate gate, IBrowserRenderer 
         {
             RequestUrl = url, FinalUrl = rendered.Value.FinalUrl, StatusCode = rendered.Value.StatusCode,
             ContentType = "text/html", Charset = "utf-8", Body = Encoding.UTF8.GetBytes(rendered.Value.Html),
-            FetchedAtUtc = clock.GetUtcNow(),
+            FetchedAtUtc = clock.UtcNow,
         };
     }
 }

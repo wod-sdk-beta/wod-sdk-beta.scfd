@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -21,7 +22,7 @@ public sealed class DeliveryPostFiltersTests
         string key = $"throwing-{Guid.NewGuid():N}";
         var clock = new ManualClock();
         var logger = new FakeLogger();
-        var filters = new DeliveryPostFilters([new ThrowingFilter(key)], logger, clock);
+        var filters = new DeliveryPostFilters([new ThrowingFilter(key)], logger, new UtcClock(clock));
 
         filters.IsPassing(key, Envelope).Should().BeNull("a filter that throws decides nothing");
         filters.IsMatch(key, Envelope).Should().BeFalse("an undecided post is not admitted");
@@ -37,7 +38,7 @@ public sealed class DeliveryPostFiltersTests
         warning.Message.Should().NotContain("fixture failure");
 
         var otherOwner = new FakeLogger();
-        new DeliveryPostFilters([new ThrowingFilter(key)], otherOwner, clock).IsPassing(key, Envelope).Should().BeNull();
+        new DeliveryPostFilters([new ThrowingFilter(key)], otherOwner, new UtcClock(clock)).IsPassing(key, Envelope).Should().BeNull();
         otherOwner.Collector.GetSnapshot().Should().BeEmpty("another owner within the same minute shares the key's throttle");
 
         clock.Advance(TimeSpan.FromSeconds(1));
@@ -50,7 +51,7 @@ public sealed class DeliveryPostFiltersTests
     {
         string key = $"deciding-{Guid.NewGuid():N}";
         var logger = new FakeLogger();
-        var filters = new DeliveryPostFilters([new DecidingFilter(key)], logger, new ManualClock());
+        var filters = new DeliveryPostFilters([new DecidingFilter(key)], logger, new UtcClock(new ManualClock()));
 
         filters.IsPassing(key, Envelope).Should().BeTrue();
         filters.IsPassing(null, Envelope).Should().BeTrue();

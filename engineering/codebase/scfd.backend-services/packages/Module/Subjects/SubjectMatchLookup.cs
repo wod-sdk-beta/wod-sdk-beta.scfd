@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -22,13 +23,14 @@ internal static class SubjectMatchLookup
     /// <param name="advisor">The advisor.</param>
     /// <param name="budget">The spend guard.</param>
     /// <param name="options">The subject options the resolver scores with.</param>
-    /// <param name="time">The clock.</param>
+    /// <param name="clock">The clock the host answer is judged at.</param>
+    /// <param name="timeProvider">The provider that times out the model call.</param>
     /// <param name="logger">The caller's logger.</param>
     /// <param name="postId">The post.</param>
     /// <param name="expectedHash">The content a queued row holds; none when an operator named the post.</param>
     /// <param name="ct">The token that cancels the call.</param>
     internal static async Task<EventMatchSuggestion?> AdviseAsync(NpgsqlDataSource dataSource, IEventMatchAdvisor advisor, IProcessingBudget budget,
-        SubjectOptions options, TimeProvider time, ILogger logger, Guid postId, byte[]? expectedHash, CancellationToken ct)
+        SubjectOptions options, IUtcClock clock, TimeProvider timeProvider, ILogger logger, Guid postId, byte[]? expectedHash, CancellationToken ct)
     {
         if (await budget.ReadAsync(ct) is { Status: BudgetStatus.Hard })
             return null;
@@ -60,7 +62,7 @@ internal static class SubjectMatchLookup
             if (mode != ModelProcessingModeType.Auto && (expectedHash is not null || mode != ModelProcessingModeType.Manual))
                 return null;
 
-            if (await CanResolveAloneAsync(connection, options, time.GetUtcNow(), post, extract, tags?.Domains ?? [], ct))
+            if (await CanResolveAloneAsync(connection, options, clock.UtcNow, post, extract, tags?.Domains ?? [], ct))
                 return null;
 
             answer = saved;
@@ -83,7 +85,7 @@ internal static class SubjectMatchLookup
         EventMatchModel[] returned = [];
         bool used = false;
         // Past the claim's lease another host asks and pays for the same post, so the rest of it stays for the write.
-        using var timeout = new CancellationTokenSource(options.LeaseDuration * MaxLeaseShare, time);
+        using var timeout = new CancellationTokenSource(options.LeaseDuration * MaxLeaseShare, timeProvider);
         using var limited = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
 
         try
