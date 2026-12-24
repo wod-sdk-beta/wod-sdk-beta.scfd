@@ -106,16 +106,21 @@ internal sealed partial class WorkClaimer(
         // An item ended here is no longer claimable, so each pass reaches the item behind it.
         for (int ended = 0; ended < MaxEndedClaimsPerCall; ended++)
         {
-            (WorkClaim? claim, bool hasEndedOne) = await TryClaimAsync(pool, loaded, ct);
-            if (!hasEndedOne)
+            (WorkClaim? claim, StepItem? endedOne, string? verdict) = await TryClaimAsync(pool, loaded, ct);
+            if (endedOne is null)
                 return claim;
+
+            // After the commit, as a run's own completion does, and with the claim's connection given back.
+            if (verdict == "failed")
+                await autoOff.AfterFailedRunAsync(endedOne.PipelineId, ct);
         }
 
         return null;
     }
 
-    /// <summary>Claims the first due item of a pool, or ends it without a claim; tells which happened.</summary>
-    private async Task<(WorkClaim? Claim, bool HasEndedOne)> TryClaimAsync(ClaimPoolType pool, Guid[] loaded, CancellationToken ct)
+    /// <summary>Claims the first due item of a pool, or ends it without a claim.</summary>
+    /// <returns>The claim, or the ended item with the verdict of the run it finished; none when nothing is due.</returns>
+    private async Task<(WorkClaim? Claim, StepItem? EndedOne, string? Verdict)> TryClaimAsync(ClaimPoolType pool, Guid[] loaded, CancellationToken ct)
     {
         DateTimeOffset now = clock.UtcNow;
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
@@ -123,7 +128,7 @@ internal sealed partial class WorkClaimer(
         (Guid[] runs, string[] lanes) = await ReadOpenAsync(connection, transaction, pool, loaded, now, fetching.Value.MaximumStartWait, ct);
 
         if (runs.Length == 0 || lanes.Length == 0)
-            return (null, false);
+            return (null, null, null);
 
         // Without a sort the plan takes the queue in claim order from ix_work_item_open and stops at the first item that fits.
         await using NpgsqlCommand command = connection.Command(transaction,
@@ -139,7 +144,7 @@ internal sealed partial class WorkClaimer(
         await using (NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct))
         {
             if (!await reader.ReadAsync(ct))
-                return (null, false);
+                return (null, null, null);
 
             type = SnakeCaseEnum<WorkType>.ReadStored(reader.GetString(12));
             item = new StepItem
@@ -178,12 +183,7 @@ internal sealed partial class WorkClaimer(
                 await ReleaseTargetAsync(connection, item, type, now, ct);
             }
 
-            // After the commit, as a run's own completion does, and with this claim's connection given back.
-            await connection.CloseAsync();
-            if (verdict == "failed")
-                await autoOff.AfterFailedRunAsync(item.PipelineId, ct);
-
-            return (null, true);
+            return (null, item, verdict);
         }
 
         await connection.ExecuteAsync(transaction,
@@ -200,7 +200,7 @@ internal sealed partial class WorkClaimer(
             ("run", claim.Item.RunId), ("now", now), ("step", claim.Item.StepKey), ("attempt", claim.Item.Attempt+1));
         await transaction.CommitAsync(ct);
 
-        return (claim, false);
+        return (claim, null, null);
     }
 
     /// <summary>Reads the runs of a pool that can work now and the open lanes with unfinished work.</summary>

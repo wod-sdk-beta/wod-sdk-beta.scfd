@@ -27,7 +27,8 @@ public sealed class RandomWriteEngineTests
     {
         var reached = await PlayAsync(firstSeed: 1001, seeds: 4, steps: 20, world => world.WriteTogetherAsync());
 
-        reached.Should().Contain(Reached);
+        // Which of the writes come first decides whether a lane is still paused at the end; the test above reaches that.
+        reached.Should().Contain(Reached.Except(["a paused lane"]));
     }
 
     /// <summary>Plays each seed in a world of its own, up to four at once; returns what all of them reached.</summary>

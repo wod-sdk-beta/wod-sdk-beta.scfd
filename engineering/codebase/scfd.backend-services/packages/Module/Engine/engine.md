@@ -137,6 +137,8 @@ calls the adapter's brokers.
 ## Scheduling
 
 - a transaction that holds an advisory lock opens no second connection, since its waiters can empty the pool (`PoolOfOneTests`)
+- a write gives its connection back by leaving the scope that opened it, never by `CloseAsync`: a transaction disposed after
+  the close rolls back the transaction of whoever took the connection next (`ConnectionScopeTests`)
 - lock order, for a transaction that takes more than one of them: the scheduler lock, the posts lock, the pipeline rows by id. The
   engine locks a row `FOR NO KEY UPDATE`, which waits for no foreign-key lock. An import, a finished item and any other insert that
   names a pipeline holds one until its commit, and so does a run that ends, on its pipeline and its schedule row. So a tick, which

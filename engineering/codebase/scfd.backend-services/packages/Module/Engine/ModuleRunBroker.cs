@@ -134,12 +134,13 @@ internal sealed class ModuleRunBroker(
     /// <inheritdoc />
     public async Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default)
     {
-        await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostgresRunRepository.CancelAsync(connection, transaction, runId, clock.UtcNow, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        // Given back first: the read opens a connection of its own.
-        await connection.CloseAsync();
+        // Given back before the read, which opens a connection of its own.
+        await using (NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken))
+        await using (NpgsqlTransaction transaction = await connection.BeginTransactionAsync(cancellationToken))
+        {
+            await PostgresRunRepository.CancelAsync(connection, transaction, runId, clock.UtcNow, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         return await GetAsync(runId, cancellationToken);
     }
@@ -153,14 +154,13 @@ internal sealed class ModuleRunBroker(
         if (!isPaused && await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken) is Result<ContentSourceModel>.Success { Value.IsTurnedOn: false })
             return Result<PipelineModel>.Fail(ContentSourceCatalogConstants.TurnedOff());
 
-        await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
-        int changed = await PostgresPipelineRepository.SetPausedAsync(connection, pipelineId, isPaused, clock.UtcNow, cancellationToken);
+        // Given back before the read, which opens a connection of its own.
+        int changed;
+        await using (NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken))
+            changed = await PostgresPipelineRepository.SetPausedAsync(connection, pipelineId, isPaused, clock.UtcNow, cancellationToken);
 
         if (changed == 0)
             return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source status."));
-
-        // Given back first: the read opens a connection of its own.
-        await connection.CloseAsync();
 
         return await registry.GetPipelineAsync(pipelineId, cancellationToken);
     }

@@ -135,6 +135,20 @@ internal sealed partial class ModuleDeliveryBroker(
         if (update?.Selector is null) return Invalid<SelectorUpdateModel>("A selector change needs its selector.");
         if (update.UpdatedBy is { Length: > 200 }) return Invalid<SelectorUpdateModel>("The changer's name is too long.");
 
+        var asked = clock.UtcNow;
+        var window = update.WindowSinceUtc?.ToUniversalTime() ?? asked.AddDays(-SelectorRules.DefaultWindowDays);
+        var written = await WriteSelectorAsync(subscriptionId, update, asked, window, cancellationToken);
+        // After the write gave its connection back: the hooks open connections of their own.
+        if (written is Result<SelectorUpdateModel>.Success { Value.IsUpdated: true })
+            await RunHooksAsync(subscriptionId, window, cancellationToken);
+
+        return written;
+    }
+
+    /// <summary>Stores a selector change and the events it causes in the window, in one transaction.</summary>
+    private async Task<Result<SelectorUpdateModel>> WriteSelectorAsync(Guid subscriptionId, SelectorUpdate update, DateTimeOffset asked,
+        DateTimeOffset window, CancellationToken cancellationToken)
+    {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var known = await ReadUpdatableAsync(connection, null, subscriptionId, cancellationToken);
 
@@ -144,9 +158,6 @@ internal sealed partial class ModuleDeliveryBroker(
 
         if (await PostgresSelectorRepository.ValidateAsync(connection, null, selector, cancellationToken) is { } problem)
             return Invalid<SelectorUpdateModel>(problem);
-
-        var asked = clock.UtcNow;
-        var window = update.WindowSinceUtc?.ToUniversalTime() ?? asked.AddDays(-SelectorRules.DefaultWindowDays);
 
         if (window > asked) return Invalid<SelectorUpdateModel>("The window's lower bound cannot be in the future.");
         if (window < asked.AddDays(-SelectorRules.MaxWindowDays))
@@ -201,9 +212,6 @@ internal sealed partial class ModuleDeliveryBroker(
         await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), update.UpdatedBy, now, cancellationToken);
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, subscriptionId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
-        // Given back first: the hooks open connections of their own.
-        await connection.CloseAsync();
-        await RunHooksAsync(subscriptionId, window, cancellationToken);
 
         return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel
         {
@@ -252,6 +260,18 @@ internal sealed partial class ModuleDeliveryBroker(
         if (SelectorRules.Validate(selector) is { } shape) return Invalid<SubscriptionModel>(shape);
 
         var since = declaration.BackfillModeType == BackfillModeType.Since ? declaration.BackfillSinceUtc?.ToUniversalTime() : null;
+        var stored = await InsertSelectorAsync(declaration, selector, since, cancellationToken);
+        // After the insert gave its connection back: the hooks open connections of their own.
+        if (stored is Result<SubscriptionModel>.Success { Value: var added })
+            await RunHooksAsync(added.Id, since, cancellationToken);
+
+        return stored;
+    }
+
+    /// <summary>Stores a selector subscription with its first version and backfill, in one transaction.</summary>
+    private async Task<Result<SubscriptionModel>> InsertSelectorAsync(SubscriptionDeclaration declaration, SubscriptionSelector selector,
+        DateTimeOffset? since, CancellationToken cancellationToken)
+    {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         if (await SelectorRefusalAsync(connection, null, declaration, selector, cancellationToken) is { } early) return early;
@@ -298,9 +318,6 @@ internal sealed partial class ModuleDeliveryBroker(
 
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, id, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
-        // Given back first: the hooks open connections of their own.
-        await connection.CloseAsync();
-        await RunHooksAsync(id, since, cancellationToken);
 
         return Result<SubscriptionModel>.Ok(model);
     }
