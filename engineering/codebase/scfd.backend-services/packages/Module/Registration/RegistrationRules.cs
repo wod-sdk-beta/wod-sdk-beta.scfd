@@ -164,6 +164,35 @@ internal static partial class RegistrationRules
             : (null, RegistrationErrors.Invalid($"A pipeline's scope must stay within {PipelineConstants.MaxScopeKeyLength} characters."));
     }
 
+    /// <summary>Trims a scope's parameters; refuses the name url and a name stated twice.</summary>
+    public static (PipelineScope? Scope, AppError? Error) NormalizeScope(PipelineScope scope)
+    {
+        var parameters = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (name, value) in scope.Parameters ?? new Dictionary<string, string>())
+        {
+            var trimmed = name.Trim();
+            // The scope key writes the URL under this name.
+            if (trimmed == "url")
+                return (null, RegistrationErrors.Invalid("A scope parameter cannot be named url; state the address as the scope's URL."));
+            if (!parameters.TryAdd(trimmed, value?.Trim() ?? string.Empty))
+                return (null, RegistrationErrors.Invalid($"A pipeline's scope states the parameter '{trimmed}' twice."));
+        }
+
+        return (scope with { Parameters = parameters }, null);
+    }
+
+    /// <summary>Whether two scopes state the same URL, restriction and parameters, trimmed.</summary>
+    public static bool IsSameScope(PipelineScope stored, PipelineScope stated)
+    {
+        static IEnumerable<(string, string)> Parameters(PipelineScope scope) => (scope.Parameters ?? new Dictionary<string, string>())
+            .Select(pair => (Name: pair.Key.Trim(), Value: pair.Value?.Trim() ?? string.Empty))
+            .OrderBy(pair => pair.Name, StringComparer.Ordinal).ThenBy(pair => pair.Value, StringComparer.Ordinal);
+
+        return (stored.Url?.Trim() ?? string.Empty) == (stated.Url?.Trim() ?? string.Empty)
+            && stored.IsRestrictedToPath == stated.IsRestrictedToPath
+            && Parameters(stored).SequenceEqual(Parameters(stated));
+    }
+
     /// <summary>Normalizes a scope URL: lowercase host, no default port or fragment, sorted query.</summary>
     private static string? NormalizeScopeUrl(string url)
     {

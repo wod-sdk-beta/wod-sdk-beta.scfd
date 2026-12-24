@@ -235,7 +235,10 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
 
         if (scopeError is not null)
             return Result<PipelineModel>.Fail(scopeError);
-        if (ValidateContentSourcePipeline(source, declaration.Scope ?? new(), declaration.Limits)
+        var (scope, parameterError) = RegistrationRules.NormalizeScope(declaration.Scope ?? new());
+        if (parameterError is not null)
+            return Result<PipelineModel>.Fail(parameterError);
+        if (ValidateContentSourcePipeline(source, scope!, declaration.Limits)
             is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(
@@ -250,7 +253,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
             
             ContentSourceId = declaration.ContentSourceId,
             ScopeKey = scopeKey!,
-            Scope = StoreJson.Write(declaration.Scope ?? new PipelineScope()),
+            Scope = StoreJson.Write(scope!),
             Name = declaration.Name?.Trim(),
             Status = PipelineStatus.Active,
             StateSince = now,
@@ -344,9 +347,19 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
 
         if (limitsError is not null)
             return Result<PipelineModel>.Fail(limitsError);
+        // The stored scope stated again is left as it is, so a row the rules now refuse can still be edited.
+        var scope = StoreJson.Read(pipeline.Scope, new PipelineScope());
+        bool isSameScope = RegistrationRules.IsSameScope(scope, update.Scope);
+        if (!isSameScope)
+        {
+            var (stated, parameterError) = RegistrationRules.NormalizeScope(update.Scope);
+            if (parameterError is not null)
+                return Result<PipelineModel>.Fail(parameterError);
+            scope = stated!;
+        }
         // A stored scope its adapter no longer takes can still be renamed or turned off.
-        if ((scopeKey != pipeline.ScopeKey || limits != storedLimits)
-            && ValidateContentSourcePipeline(source, update.Scope, limits) is Result.Failure { Error: var adapterError })
+        if ((!isSameScope || limits != storedLimits)
+            && ValidateContentSourcePipeline(source, scope, limits) is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(row => row.Id != pipelineId
                 && row.ContentSourceId == pipeline.ContentSourceId && row.ScopeKey == scopeKey, cancellationToken))
@@ -413,7 +426,8 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
             pipeline.AutoOffReason = null;
         }
         pipeline.Name = update.Name?.Trim();
-        pipeline.Scope = StoreJson.Write(update.Scope);
+        if (!isSameScope)
+            pipeline.Scope = StoreJson.Write(scope);
         pipeline.ScopeKey = scopeKey!;
         if (update.Limits is not null)
             pipeline.Limits = StoreJson.Write(limits);

@@ -98,6 +98,9 @@ an operator's.
 
 - The sync never writes a switch: a pipeline's pause, a schedule's `is_enabled`, a stage's options, the auto-off fields. Plan
   rows start off, and an operator or a setup's `--schedules` turns them on.
+- An operation the plan no longer declares keeps its row, switch and history. A row that still holds the former declared
+  cadence turns manual and loses its next slot; one an operator gave another cadence stays. An operation the plan declares
+  again gives a manual row the declared cadence and leaves an operator's.
 - An operator changes a name, a limit or a cadence through `UpdatePipelineAsync`, and it survives every start and every later
   declaration. Setting the declared value again returns the row to the plan. The URL is the plan's: an update that moves a
   planned pipeline to another scope answers `Conflict`.
@@ -105,7 +108,8 @@ an operator's.
   than the plans can collect one target at different cadences until an operator sets the declared one.
 - These fail the sync, with their code in event `2103`: a URL another pipeline of the source keeps (`RouteTaken`; a target
   that starts from another URL in the same plan gives its own up, so two targets may exchange them), a new selection
-  under a stored key (`SelectionChanged`), an operation without steps (`UnsupportedOperation`), a URL or limits the adapter
+  under a stored key (`SelectionChanged`), a new key whose selection a stored target that the plan dropped already holds
+  (`SelectionTaken`), an operation without steps (`UnsupportedOperation`), a URL or limits the adapter
   refuses (`RefusedByAdapter`), a plan whose source no adapter serves (`NoAdapter`).
 - A target no loaded plan declares any more keeps its rows and runs under its switch. One warning per start (`2106`) counts
   such targets and names the first ten; a host without an adapter for the source collects nothing and warns about nothing.
@@ -118,8 +122,9 @@ an operator's.
 - A target that moves to another URL still takes its row's full lock, since `scope_key` is in a unique constraint. The step
   makes the source's stored links checkable before it, as a finished reading holds its link and then names its pipeline. So
   the sync waits for a finished item, or the item for it, never both (`Engine/engine.md` § Scheduling, `PipelineLockOrderTests`).
-- A pipeline the step adds gets the source's imported posts in the same transaction (`Delivery/delivery.md`), and a check
-  schedule it adds makes the source's stored links checkable (`Posts/posts.md`).
+- A pipeline the step adds gets the source's imported posts in the same transaction (`Delivery/delivery.md`). Each start makes
+  a planned source's stored links checkable when one of its pipelines has a check schedule, so links left unchecked while
+  nothing could check the source are repaired (`Posts/posts.md`).
 - `DeclarePipelineAsync` takes the posts lock and no scheduler lock, so it and the sync run one after the other: a planned URL
   it declared first is adopted, and one the sync wrote first answers it with a `Conflict`.
 

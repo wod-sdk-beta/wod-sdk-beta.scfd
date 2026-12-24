@@ -301,6 +301,42 @@ public sealed class ModuleRegistrationStoreTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_link_pipelines")).Should().Be(2, "the listing recorded the ad it found");
     }
 
+    [Fact]
+    public async Task UpdatePipeline_ShouldStillEditARow_WhenItsStoredScopeHasAParameterNamedUrl()
+    {
+        const string address = "https://events.uz/concerts";
+        await using var host = await ModuleHost.StartAsync();
+        var broker = Broker(host);
+        var source = Value(await broker.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        {
+            Spec = ContentSourceSpecs.Web("events.uz", ContentSourceReadMethod.Sitemap) with
+            {
+                ContentPublisherKey = await broker.Declarer().PublisherKeyAsync("events.uz"),
+            },
+        }));
+        var declared = Value(await broker.DeclarePipelineAsync(new()
+        {
+            ContentSourceId = source.Id, Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Manual, IsEnabled = true }],
+        }));
+        // A row written before the name was refused.
+        await host.ScalarAsync<Guid>($$$"""
+            UPDATE scfd.pipelines SET scope = '{"parameters":{"url":"{{{address}}}"}}', scope_key = 'url={{{Uri.EscapeDataString(address)}}}'
+            WHERE id = '{{{declared.Id}}}' RETURNING id
+            """);
+        var stored = Value(await Broker(host).GetPipelineAsync(declared.Id));
+
+        var edited = Value(await Broker(host).UpdatePipelineAsync(declared.Id, new() { Name = "Turned off", Scope = stored.Scope, Schedules = [] }));
+        var moved = Error(await Broker(host).UpdatePipelineAsync(declared.Id, new()
+        {
+            Scope = stored.Scope with { IsRestrictedToPath = false, Parameters = new Dictionary<string, string> { ["url"] = address + "/more" } },
+            Schedules = [],
+        }));
+
+        (edited.Name, edited.ScopeKey, edited.Scope.Parameters["url"]).Should().Be(("Turned off", stored.ScopeKey, address));
+        edited.Schedules.Should().ContainSingle().Which.IsEnabled.Should().BeFalse();
+        moved.Type.Should().Be(AppErrorType.Validation);
+    }
+
     private static IRegistrationBroker Broker(ModuleHost host) =>
         host.Services.CreateScope().ServiceProvider.GetRequiredService<IRegistrationBroker>();
 

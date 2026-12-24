@@ -32,6 +32,13 @@ internal static class PipelinePlanErrors
     public static AppError RouteTaken(string targetKey, string holder) =>
         Error("RouteTaken", nameof(PipelineTargetSpec.Url), $"Target {targetKey}: {holder} already starts from its URL.");
 
+    /// <summary>Creates the error for a new key over the selection of a target the plan dropped.</summary>
+    /// <param name="targetKey">The new target's key.</param>
+    /// <param name="storedKey">The stored target's key.</param>
+    public static AppError SelectionTaken(string targetKey, string storedKey) =>
+        Error("SelectionTaken", nameof(PipelineTargetSpec.Key),
+            $"Target {targetKey} selects what the stored target {storedKey} selects, which the plan dropped. Keep the key {storedKey}.");
+
     /// <summary>Creates the error for a selection that changed under a stored key.</summary>
     /// <param name="targetKey">The target's key.</param>
     public static AppError SelectionChanged(string targetKey) =>

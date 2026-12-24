@@ -303,6 +303,8 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
             || (declaration.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
             || !IsValid(declaration.Steps) || !IsValid(declaration.Limits))
             return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline is malformed."));
+        if (NormalizeScope(declaration.Scope ?? new()) is not { } scope)
+            return Fail<PipelineModel>(RegistrationErrors.Invalid("The scope's parameters are malformed."));
 
         lock (gate)
         {
@@ -316,7 +318,7 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
                 
                 ContentSourceId = declaration.ContentSourceId,
                 ScopeKey = scopeKey,
-                Scope = declaration.Scope ?? new PipelineScope(),
+                Scope = scope,
                 Name = declaration.Name?.Trim(),
                 Status = PipelineStatus.Active,
                 IsPinned = declaration.IsPinned,
@@ -380,6 +382,8 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
                 return Fail<PipelineModel>(RegistrationErrors.PipelineScopePlanned(targetKey));
             if (!IsValid(limits))
                 return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline's limits are malformed."));
+            if ((IsSameScope(pipeline.Scope, update.Scope) ? pipeline.Scope : NormalizeScope(update.Scope)) is not { } scope)
+                return Fail<PipelineModel>(RegistrationErrors.Invalid("The scope's parameters are malformed."));
             if (pipelines.Any(candidate => candidate.Id != pipelineId
                     && candidate.ContentSourceId == pipeline.ContentSourceId && candidate.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
@@ -402,7 +406,7 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
             }
             pipelines[index] = pipeline with
             {
-                Name = update.Name?.Trim(), Scope = update.Scope, ScopeKey = scopeKey, Limits = limits,
+                Name = update.Name?.Trim(), Scope = scope, ScopeKey = scopeKey, Limits = limits,
                 Schedules = [.. schedules.Values.OrderBy(row => row.Type)],
             };
             return Ok(pipelines[index]);
@@ -557,6 +561,28 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
 
         var key = (scope?.IsRestrictedToPath == true ? "path:" : string.Empty) + string.Join('&', parts);
         return key.Length <= PipelineConstants.MaxScopeKeyLength ? key : null;
+    }
+
+    /// <summary>Returns the scope with its parameters trimmed, or null when one is named url or stated twice.</summary>
+    private static PipelineScope? NormalizeScope(PipelineScope scope)
+    {
+        var parameters = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (name, value) in scope.Parameters ?? new Dictionary<string, string>())
+            if (name.Trim() == "url" || !parameters.TryAdd(name.Trim(), value?.Trim() ?? string.Empty))
+                return null;
+
+        return scope with { Parameters = parameters };
+    }
+
+    private static bool IsSameScope(PipelineScope stored, PipelineScope stated)
+    {
+        static IEnumerable<(string, string)> Parameters(PipelineScope scope) => (scope.Parameters ?? new Dictionary<string, string>())
+            .Select(pair => (Name: pair.Key.Trim(), Value: pair.Value?.Trim() ?? string.Empty))
+            .OrderBy(pair => pair.Name, StringComparer.Ordinal).ThenBy(pair => pair.Value, StringComparer.Ordinal);
+
+        return (stored.Url?.Trim() ?? string.Empty) == (stated.Url?.Trim() ?? string.Empty)
+            && stored.IsRestrictedToPath == stated.IsRestrictedToPath
+            && Parameters(stored).SequenceEqual(Parameters(stated));
     }
 
     /// <summary>Returns the module's refusal of the rows by what they state, or null.</summary>

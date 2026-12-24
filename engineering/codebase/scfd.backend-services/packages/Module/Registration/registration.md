@@ -37,6 +37,9 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 - The pipelines of a planned source come from its adapter's plan: `PipelinePlanRules` checks the plans and `PipelinePlanSyncService`
   writes them in the startup sync ([pipeline plans](../ContentPackages/content-packages.md#pipeline-plans)).
   `PipelineModel.TargetKey` names the target; an update that would change such a pipeline's scope key answers `Conflict`.
+- A scope's parameter names and values are stored trimmed, as its key reads them. Two names that trim to one are refused, and
+  so is the name `url`, under which the key writes the scope's URL. An update that states the stored scope again leaves it
+  unchecked and unwritten, so a row stored before these rules can still be renamed or turned off.
 - `scfd.schedules.turned_off_at` records when an operator turned a row off. Turning the row on clears it.
   - A write that names one row says what the operator wants, so it sets the time whenever it leaves the row off, also for a row
     that was off or missing: `IPipelineScheduleService.ChangeAsync` (`pipelines schedule`) and a stage save. The first time stays.

@@ -333,6 +333,35 @@ public abstract class RegistrationBrokerConformance
         })).ScopeKey.Should().Be("region=samarkand");
     }
 
+    /// <summary>Parameters are stored trimmed, and none may take the name url.</summary>
+    [Fact]
+    public async Task DeclarePipeline_ShouldStoreParametersTrimmedAndRefuseOneNamedUrl()
+    {
+        var source = await ContentSourceAsync();
+        var address = $"https://{source.Url.IdnHost}/search";
+        var asParameter = new PipelineScope { Parameters = new Dictionary<string, string> { [" url "] = address } };
+        var repeated = new PipelineScope { Parameters = new Dictionary<string, string> { ["region"] = "tashkent", [" region "] = "bukhara" } };
+
+        Error(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = asParameter })).Type.Should().Be(AppErrorType.Validation);
+        Error(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = repeated })).Type.Should().Be(AppErrorType.Validation);
+        var plain = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = address } }));
+        // The same key as the stored scope, so only the scope itself tells the two apart.
+        Error(await Broker.UpdatePipelineAsync(plain.Id, new() { Scope = asParameter, Schedules = [] })).Type.Should().Be(AppErrorType.Validation);
+        Value(await Broker.GetPipelineAsync(plain.Id)).Should().BeEquivalentTo(plain);
+
+        var trimmed = new Dictionary<string, string> { ["region"] = "tashkent" };
+        var filtered = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
+        {
+            Scope = new() { Parameters = new Dictionary<string, string> { [" region "] = " tashkent " } },
+        }));
+        filtered.Scope.Parameters.Should().Equal(trimmed);
+        var updated = Value(await Broker.UpdatePipelineAsync(plain.Id, new()
+        {
+            Scope = new() { Url = address, Parameters = new Dictionary<string, string> { [" region "] = " tashkent " } }, Schedules = [],
+        }));
+        updated.Scope.Parameters.Should().Equal(trimmed);
+    }
+
     /// <summary>A new pipeline starts active.</summary>
     [Fact]
     public async Task DeclarePipeline_ShouldStartActive()

@@ -84,7 +84,6 @@ internal sealed class PipelinePlanSyncService(
         var ids = pipelines.Select(row => row.Id).ToArray();
         var schedules = (await db.Schedules.Where(row => ids.Contains(row.PipelineId)).ToListAsync(ct)).ToLookup(row => row.PipelineId);
         int added = 0, updated = 0;
-        bool addsCheck = false;
         foreach (var target in plan.Targets)
         {
             var scope = new PipelineScope { Url = target.Url };
@@ -96,6 +95,11 @@ internal sealed class PipelinePlanSyncService(
 
             string scopeKey = RegistrationRules.CanonicalScopeKey(scope).ScopeKey!;
             var keyed = pipelines.SingleOrDefault(row => row.TargetKey == target.Key);
+            // A target the plan dropped still collects under its switch, so a new key would collect its selection twice.
+            if (keyed is null && pipelines.FirstOrDefault(row => row.TargetKey is not null && plan.Targets.All(other => other.Key != row.TargetKey)
+                    && AppliedOf(row)?.Selection == target.Selection) is { TargetKey: { } storedKey })
+                return Fail(PipelinePlanErrors.SelectionTaken(target.Key, storedKey));
+
             // A target that starts from another URL in this plan gives this one up, whichever of the two comes first.
             var holder = pipelines.SingleOrDefault(row => row.ScopeKey == scopeKey && row != keyed && !plan.Targets.Any(other =>
                 other.Key == row.TargetKey && RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = other.Url }).ScopeKey != scopeKey));
@@ -107,25 +111,23 @@ internal sealed class PipelinePlanSyncService(
             {
                 pipelines.Add(Add(target, contentSourceId, scope, scopeKey));
                 added++;
-                addsCheck |= Checks(target);
                 continue;
             }
 
             var row = keyed ?? holder!;
-            // A jsonb column reorders its keys, so the stored target is compared after a round trip.
-            var applied = row.Plan is null ? null : JsonSerializer.Deserialize<PipelineTargetSpec>(row.Plan, JsonOptionsConstants.Default);
+            var applied = AppliedOf(row);
             if (applied is not null && applied.Selection != target.Selection)
                 return Fail(PipelinePlanErrors.SelectionChanged(target.Key));
             if (applied is not null && StoreJson.Write(applied) == StoreJson.Write(target))
                 continue;
 
-            addsCheck |= Checks(target) && schedules[row.Id].All(schedule => schedule.Type != WorkType.Check);
             Update(row, applied, target, scope, scopeKey, [.. schedules[row.Id]]);
             updated++;
         }
 
+        // At every start: a check row written where nothing could check the source left its links unchecked.
         // Before a row takes its full lock: a saved processing result holds its link and then asks for the pipeline's key.
-        if (addsCheck)
+        if (plan.Targets.Any(Checks) || schedules.Any(rows => rows.Any(row => row.Type == WorkType.Check)))
             await StoredLinkChecks.EnableAsync(db, adapters, source, ct);
 
         // The rows are written one by one, so each that moves leaves its address first and the next may take it.
@@ -164,7 +166,7 @@ internal sealed class PipelinePlanSyncService(
         return row;
     }
 
-    /// <summary>Writes a stored pipeline's declared values where the row holds no value of an operator.</summary>
+    /// <summary>Writes a stored pipeline's declared values, keeping what an operator set.</summary>
     /// <param name="row">The pipeline's row.</param>
     /// <param name="applied">The target as last applied; null for a pipeline the plan adopts.</param>
     /// <param name="target">The declared target.</param>
@@ -184,6 +186,17 @@ internal sealed class PipelinePlanSyncService(
         row.TargetKey = target.Key;
         row.Plan = StoreJson.Write(target);
 
+        // An operation the plan dropped leaves the scheduler, unless an operator gave its row another cadence.
+        foreach (var former in applied?.Operations ?? [])
+        {
+            if (target.Operations.All(operation => operation.Type != former.Type)
+                && schedules.SingleOrDefault(item => item.Type == former.Type) is { } dropped && CadenceOf(dropped) == CadenceOf(former))
+            {
+                dropped.ModeType = ScheduleModeType.Manual;
+                dropped.NextDueAt = null;
+            }
+        }
+
         foreach (var operation in target.Operations)
         {
             if (schedules.SingleOrDefault(item => item.Type == operation.Type) is not { } schedule)
@@ -192,14 +205,23 @@ internal sealed class PipelinePlanSyncService(
                 continue;
             }
 
-            if (applied?.Operations.SingleOrDefault(item => item.Type == operation.Type) is not { } former
-                || CadenceOf(former) == CadenceOf(operation) || CadenceOf(schedule) != CadenceOf(former))
+            // Adoption keeps the stored cadence.
+            if (applied is null || CadenceOf(schedule) == CadenceOf(operation))
+                continue;
+            // The plan moves its own row, at the former cadence or manual since the plan dropped it; an operator's cadence stays.
+            bool isPlans = applied.Operations.SingleOrDefault(item => item.Type == operation.Type) is { } former
+                ? CadenceOf(former) != CadenceOf(operation) && CadenceOf(schedule) == CadenceOf(former)
+                : schedule.ModeType == ScheduleModeType.Manual;
+            if (!isPlans)
                 continue;
 
             schedule.ModeType = operation.ModeType;
             schedule.EveryInterval = operation.Every;
+            schedule.MaxInterval = null;
             schedule.Cron = operation.Cron?.Trim();
             schedule.TimeZone = operation.TimeZone;
+            schedule.WindowStart = null;
+            schedule.WindowEnd = null;
             schedule.NextDueAt = null;
         }
     }
@@ -241,6 +263,11 @@ internal sealed class PipelinePlanSyncService(
 
         return undeclared;
     }
+
+    /// <summary>Reads the target a row was last written from; null for a pipeline no plan wrote.</summary>
+    private static PipelineTargetSpec? AppliedOf(PipelineEntity row) =>
+        // A jsonb column reorders its keys, so a stored target is compared after a round trip.
+        row.Plan is null ? null : JsonSerializer.Deserialize<PipelineTargetSpec>(row.Plan, JsonOptionsConstants.Default);
 
     private ISourceAdapter? AdapterOf(ContentSourceModel source) => adapters.LastOrDefault(adapter => adapter.CanServe(source));
 

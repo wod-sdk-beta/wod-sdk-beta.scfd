@@ -9,9 +9,11 @@ using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
@@ -564,6 +566,192 @@ public sealed class PipelinePlanSyncTests
         (await PipelinesAsync(host)).Single().Name.Should().Be("Stalls");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Sync_ShouldMakeStoredLinksCheckable_WhenAStandingCheckScheduleLeftThemUnchecked(bool isPlanned)
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        if (isPlanned)
+        {
+            await using var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls));
+            await first.SyncedAsync();
+        }
+        // A host whose adapter for the source plans no check saves the link and leaves it unchecked.
+        await using (var blind = await StartAsync(connectionString, files, services =>
+        {
+            LoadWithPosts(services);
+            services.AddSingleton<ISourceAdapter>(new PlanSamples.SiteAdapter { Types = [WorkType.Capture] });
+        }))
+        {
+            var sourceId = (await blind.SyncedAsync()).AcceptedContentSourceIds.Single();
+            if (!isPlanned)
+                await ValueAsync(blind, registry => registry.DeclarePipelineAsync(new()
+                {
+                    ContentSourceId = sourceId, Scope = new() { Url = PlanSamples.Stalls.Url },
+                    Schedules = [new() { Type = WorkType.Check, ModeType = ScheduleModeType.Cron, Cron = "0 3 * * *" }],
+                }));
+            await SaveAsync(blind, sourceId, "stalls/1", runId: null);
+        }
+        (await ScalarAsync<string>(connectionString, "SELECT check_capability FROM scfd.post_links")).Should().Be("none");
+
+        await using var host = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls));
+        await host.SyncedAsync();
+
+        (await ScalarAsync<string>(connectionString, "SELECT check_capability FROM scfd.post_links")).Should().Be("full");
+    }
+
+    [Theory]
+    [InlineData("0 3 * * *", ScheduleModeType.Manual, "capture")]
+    [InlineData("0 5 * * *", ScheduleModeType.Cron, "capture check")]
+    public async Task Sync_ShouldStopSchedulingADroppedOperation_UnlessItsRowHasAnOperatorsCadence(string storedCron,
+        ScheduleModeType expected, string queued)
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
+            await first.SyncedAsync();
+        await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET is_enabled = true, next_due_at = '2026-12-14T03:00:00Z'");
+        await ExecuteAsync(connectionString, $"UPDATE scfd.schedules SET cron = '{storedCron}' WHERE type = 'check'");
+        await using var second = await StartAsync(connectionString, files, LoadWithoutCheck);
+
+        (await second.SyncedAsync()).PipelineTargetsUpdated.Should().Be(1);
+
+        (await PipelinesAsync(second)).Single().Schedules
+            .Select(row => (row.Type, row.ModeType, row.IsEnabled, row.TurnedOffAtUtc, IsDueKnown: row.NextDueAtUtc is not null)).Should().Equal(
+                (WorkType.Capture, ScheduleModeType.Interval, true, (DateTimeOffset?)null, true),
+                (WorkType.Check, expected, true, (DateTimeOffset?)null, expected != ScheduleModeType.Manual));
+        await second.RunAsync<RunScheduler, int>(scheduler => scheduler.QueueDueAsync());
+        (await ScalarAsync<string>(connectionString, "SELECT string_agg(type, ' ' ORDER BY type) FROM scfd.runs")).Should().Be(queued);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Sync_ShouldGiveARestoredOperationTheDeclaredCadence_AndKeepItsSwitch(bool isTurnedOff)
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
+            await first.SyncedAsync();
+        await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET is_enabled = true");
+        if (isTurnedOff)
+            await ExecuteAsync(connectionString,
+                "UPDATE scfd.schedules SET is_enabled = false, turned_off_at = '2026-12-14T08:00:00Z' WHERE type = 'check'");
+        await using (var second = await StartAsync(connectionString, files, LoadWithoutCheck))
+            await second.SyncedAsync();
+        var id = await ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.schedules WHERE type = 'check'");
+        var restored = PlanSamples.Stalls with { Operations = [PlanSamples.Stalls.Operations[0], Changed(PlanSamples.Stalls).Operations[1]] };
+
+        await using var third = await StartAsync(connectionString, files, PlanSamples.Plan(restored));
+        await third.SyncedAsync();
+
+        var check = (await PipelinesAsync(third)).Single().Schedules.Single(row => row.Type == WorkType.Check);
+        (check.Id, check.ModeType, check.Cron, check.IsEnabled, check.TurnedOffAtUtc).Should().Be(
+            (id, ScheduleModeType.Cron, "0 4 * * *", !isTurnedOff, isTurnedOff ? new DateTimeOffset(2026, 12, 14, 8, 0, 0, TimeSpan.Zero) : null));
+    }
+
+    [Fact]
+    public async Task Sync_ShouldKeepAnOperatorsCadence_WhenThePlanDropsAnOperationAndDeclaresItAgain()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
+            await first.SyncedAsync();
+        await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET cron = '0 5 * * *' WHERE type = 'check'");
+        await using (var second = await StartAsync(connectionString, files, LoadWithoutCheck))
+            await second.SyncedAsync();
+
+        await using var third = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls));
+        await third.SyncedAsync();
+
+        (await PipelinesAsync(third)).Single().Schedules.Single(row => row.Type == WorkType.Check).Cron.Should().Be("0 5 * * *");
+    }
+
+    [Fact]
+    public async Task TurnOn_ShouldLeaveADroppedOperationOff_WhenNobodyTurnedItOffBefore()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
+            await first.SyncedAsync();
+        await using var second = await StartAsync(connectionString, files, LoadWithoutCheck);
+        await second.SyncedAsync();
+        var pipeline = (await PipelinesAsync(second)).Single();
+
+        // As a setup's --schedules asks: each operation the pipeline was planned with, on.
+        var turnedOn = await second.RunAsync<IPipelineScheduleService, Result>(schedules => schedules.TurnOnAsync(pipeline.Id,
+        [
+            .. PlanSamples.Stalls.Operations.Select(operation => new ScheduleDeclaration
+            {
+                Type = operation.Type, ModeType = operation.ModeType, Every = operation.Every, Cron = operation.Cron, IsEnabled = true,
+            }),
+        ]));
+
+        turnedOn.Should().BeOfType<Result.Success>();
+        (await PipelinesAsync(second)).Single().Schedules.Select(row => (row.Type, row.IsEnabled)).Should().Equal(
+            (WorkType.Capture, true), (WorkType.Check, false));
+    }
+
+    [Theory]
+    [InlineData("stands")]
+    [InlineData("stalls")]
+    public async Task Sync_ShouldRefuseANewKey_WhenADroppedTargetHasItsSelection(string path)
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var first = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls)))
+            await first.SyncedAsync();
+        await ExecuteAsync(connectionString, "UPDATE scfd.schedules SET is_enabled = true");
+        var rows = await PipelinePlanSnapshot.RowsAsync(connectionString);
+        var renamed = PlanSamples.Stalls with { Key = "stands", Url = PlanSamples.Origin + path };
+
+        await using var second = await StartAsync(connectionString, files, PlanSamples.Plan(renamed));
+        var error = (await second.SyncAsync()).ShouldFail();
+
+        var failure = error.Cause.Should().BeOfType<ValidationError>().Which.Failures.Should().ContainSingle().Subject;
+        failure.Code.Should().Be("SelectionTaken");
+        failure.Message.Should().Contain("stands").And.Contain("stalls");
+        (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows);
+    }
+
+    [Fact]
+    public async Task UpdatePipeline_ShouldRefuseAParameterNamedUrl_WhenItKeepsAPlannedPipelinesKey()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await StartAsync(connectionString, PlanSamples.Plan(PlanSamples.Stalls));
+        await host.SyncedAsync();
+        var planned = (await PipelinesAsync(host)).Single();
+        var rows = await PipelinePlanSnapshot.RowsAsync(connectionString);
+
+        var updated = await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.UpdatePipelineAsync(planned.Id,
+            new() { Name = planned.Name, Scope = UrlParameter(PlanSamples.Stalls.Url), Schedules = [] }));
+
+        updated.Should().BeOfType<Result<PipelineModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Validation);
+        (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldInsertTheTargetsOwnPipeline_WhenAParameterNamedUrlWasAskedForAtItsAddress()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var before = await StartAsync(connectionString, files))
+        {
+            var sourceId = (await before.SyncedAsync()).AcceptedContentSourceIds.Single();
+            var declared = await before.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.DeclarePipelineAsync(
+                new() { ContentSourceId = sourceId, Name = "Unrelated", Scope = UrlParameter(PlanSamples.Stalls.Url) }));
+            declared.Should().BeOfType<Result<PipelineModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Validation);
+        }
+
+        await using var host = await StartAsync(connectionString, files, PlanSamples.Plan(PlanSamples.Stalls));
+        var summary = await host.SyncedAsync();
+
+        (summary.PipelineTargetsAdded, summary.PipelineTargetsUpdated).Should().Be((1, 0));
+        (await PipelinesAsync(host)).Should().ContainSingle().Which.Name.Should().Be(PlanSamples.Stalls.Name);
+    }
+
     /// <summary>Loads the package with a plan over the targets, if any, and the post and delivery lanes.</summary>
     private static void LoadWithPosts(IServiceCollection services, params PipelineTargetSpec[] targets)
     {
@@ -595,6 +783,16 @@ public sealed class PipelinePlanSyncTests
 
         return [.. (await delivery.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1, cursor: null, limit: 100)).Data.Select(item => item.PostId)];
     }
+
+    /// <summary>Loads the release that drops the check from the plan of the stalls and from the adapter.</summary>
+    private static void LoadWithoutCheck(IServiceCollection services)
+    {
+        PlanSamples.Load(services, PlanSamples.Plan(PlanSamples.Stalls with { Operations = [PlanSamples.Stalls.Operations[0]] }));
+        services.AddSingleton<ISourceAdapter>(new PlanSamples.SiteAdapter { Types = [WorkType.Capture] });
+        services.AddScfdEngine();
+    }
+
+    private static PipelineScope UrlParameter(string url) => new() { Parameters = new Dictionary<string, string> { ["url"] = url } };
 
     /// <summary>Changes every value a target's row holds, bar the route.</summary>
     private static PipelineTargetSpec Changed(PipelineTargetSpec target) => target with
