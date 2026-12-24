@@ -88,39 +88,46 @@ A host with `MatchModel` set asks one model question for an event post, under th
 
 ## How a post binds
 
-- **Events**: candidates share a similar name — `name_key` (Russian, Uzbek Latin, Uzbek Cyrillic and
-  English forms collapse; years and ordinals drop) or an alias, by pg_trgm similarity, found through an index
-  (`subjects.md` § Finding a subject by name). A known different city or tier-1 domain rules a candidate out in the
-  deterministic scorer (places compare by stem). The same city and an overlapping edition each add 0.1.
-  Model-assisted lookup can also find candidates by venue or organizer with dates, or a specific registration link.
-  Disjoint stated date ranges remain separate occurrences even in the same edition year.
+- **Events**: candidates share a similar name — `name_key` (Russian, Uzbek Latin, Uzbek Cyrillic and English forms
+  collapse; years and ordinals drop) or an alias, by pg_trgm similarity, found through an index (`subjects.md` § Finding
+  a subject by name). A known different city or tier-1 domain rules a candidate out in the deterministic scorer (places
+  compare by stem). The same city and an overlapping edition each add 0.1. Model-assisted lookup can also find
+  candidates by venue or organizer with dates, or a specific registration link. Disjoint stated date ranges remain
+  separate occurrences even in the same edition year. Stated days of one answer that overlap are one run over all of
+  them, and an estimated day never joins a run on another date of the same answer.
 - **Roles**: `announcement` creates the subject or an occurrence, or confirms one (a predicted occurrence turns real);
-  `update` applies the updates the answer lists in `relation.changes` — a `cancelled` or `postponed` status and new dates move the occurrence, keeping each
-  prior value with the post that changed it in `history`; `report` marks the occurrence held; `mention` and `unsure` only attach.
-  An estimated date never overrides a stated one that a live post still states. An `update` or `report` finds its
-  occurrence by its dates or edition name, else it is the one the post already points at. A report with none of these takes
-  the latest run started by the post's date, within `UpdateWindowDays`. A report, or an update that moves no
-  date, whose stated date no run has makes a run of its own. A post that names an edition year only ever touches a run of
-  that year; with none known it attaches to the event alone. A run is of the year its label names, else of every year from
-  its start to its end: `2026` and `2027` both name a run from 25 December to 5 January.
+  `update` applies the updates the answer lists in `relation.changes` — a `cancelled` or `postponed` status and new
+  dates move the occurrence, keeping each prior value with the post that changed it in `history`; `report` marks the
+  occurrence held; `mention` and `unsure` only attach. An estimated date never overrides a stated one that a live post
+  still states. An `update` or `report` finds its occurrence by its dates or edition name, else it is the one the post
+  already points at. An `update`, a cancellation among them, that names a predicted date announces that date too: the
+  prediction turns real on the stated date before anything is moved. An `update` names a prediction by its dates, never
+  by its edition's year alone. A report with none of these takes the latest run started by the post's date, within
+  `UpdateWindowDays`. A report, or an update that moves no date, whose stated date no run has makes a run of its own. A
+  post that names an edition year only ever touches a run of that year; with none known it attaches to the event alone.
+  A run is of the year its label names, else of every year from its start to its end: `2026` and `2027` both name a run
+  from 25 December to 5 January.
 - **Order**: an event shows what its live posts told in the order they told it, whatever order their answers came in. A
   post tells its text at its edit, else on the date its source gives it, never later than SCFD first saw it; of posts of
   one day an announcement comes first. When an answer comes for a post older than one already resolved, or a re-run
-  replaces one, the event's posts are all told again in that order. So an update reaches the runs announced before it, and
-  never one announced after it.
+  replaces one, the event's posts are all told again in that order, each over the prediction of its day. So an update
+  reaches the runs announced before it, and never one announced after it. A move in a run's `history` that this telling
+  does not make is marked `isRetold`, and no later post takes it for a move.
 - **When a text is told**: a page tells a text when it changes to it. A post with several pages, or one that was ever
   merged, also changes its text when another page takes its turn: a page is gone, a merge, an undone merge, a price
   change of the older page. That repeats old words, so the text is told when the post, or a post now merged into it,
   first showed it, on that post's dates. What the post stated before counts as its earlier statement only when it was
   told before the present text.
-- **A run that already passed** is history: only a post that states that very run by its dates, or the dates it was moved
-  off, changes it. A post told after such a run passed gets a run of its own on a date that run once had. An update or a
-  cancellation that names no date is about the nearest run ahead, from the post's own date and within `UpdateWindowDays`;
-  with none ahead it changes nothing. One exception: a postponement that names a new date, with no run ahead, moves the
-  nearest passed run that was not held or cancelled.
-- **An update of several runs**: each stated date that no run has moves the nearest open run ahead, unless the date has passed. A run the post also names by
-  its own date moves only to a later one ("from the 20th to the 27th"). A postponement marks the moved runs; the place and
-  status of any other update reach every run whose date it states.
+- **A run that already passed** is history: only a post that states that very run by its dates, or the dates it was
+  moved off, changes it; so does a postponement that moved it off its days when the posts are told again. A post told
+  after such a run passed gets a run of its own on a date that run once had. An update or a cancellation that names no
+  date is about the nearest run ahead, from the post's own date and within `UpdateWindowDays`; with none ahead it
+  changes nothing. One exception: a postponement that names a new date, with no run ahead, moves the nearest passed run
+  that was not held or cancelled.
+- **An update of several runs**: each stated date that no run has moves the nearest open run ahead, unless the date has
+  passed. A run the post also names by its own date moves only to a later one ("from the 20th to the 27th", whichever is
+  listed first). A postponement marks the moved runs; the place and status of any other update reach every run whose
+  date it states.
 - **What a run shows** is what the event's live posts state now (a post not merged into another and not purged). Every
   resolution checks the runs that end today or later:
   - an `announcement` whose new text states another date moves the run it stated before, unless another live post still
@@ -135,7 +142,8 @@ A host with `MatchModel` set asks one model question for an event post, under th
   - an unmerge tells both posts again in their places of the order, so a later update still holds
   - each change keeps the prior dates, place or status in `history` with its post
 - **Repeats**: resolving a post again changes nothing and adds nothing to the feed: an answer no newer than the post's
-  relation is no news. A repeat of the date an update moved a run away from attaches to the moved run, also once it passed.
+  relation is no news, and it makes no run for days that have passed. A repeat of the date an update moved a run away
+  from attaches to the moved run, also once it passed.
 - **Leaving an event**: a post that now names another event, or is no event any more, takes along the runs only it stated.
   The worker does the same once a day for each event not settled since a post of it was merged or purged, however long
   ago that was. A post that corrects the city stays with its event
@@ -248,19 +256,20 @@ dotnet Scfd.Api.dll subjects report
 
 ## Not yet
 
-- An answer that comes after the run it changes has passed leaves that run as it is, unless it states its dates.
-- Stated days that overlap count as one run. Once the run on them has passed, longer days of another post that still go
-  on get no run of their own, also when one post states both (`SubjectOrderTests` with days passing, seeds 500011, 500219,
-  501193 and 501674).
-- A post whose run another post moved away gets its own run back only when it is resolved again, if the days it states have
-  passed by then (seed 500088).
-- An update can leave a trace. Which status a run keeps when an update moves it to a date depends on which post was answered
-  first (shuffled seeds 600804 and 601070), and an update answered while the only run has passed moves that run instead of
-  adding one (600227). Its place and status do not reach a cancelled run when its other date has passed (seed 400867). After an
-  undone merge the event can keep what the merge made of it (seeds 1365, 1385, 1761 and 1805; when a merged page also went and
-  came back, 1430, 2024, 2367 and 2385 too).
-- 21 of 9,000 made-up histories end in one of these: 1 of 1,500 plain, 5 of 3,000 with days passing, 3 of 1,500 shuffled, 4 of
-  1,500 with merges undone and 8 of 1,500 when a merged page also went and came back. A seed plays the same every time.
+- An answer that comes after the run it changes has passed leaves that run as it is, unless it states its dates or a
+  postponement moved it off them.
+- Stated days that overlap count as one run: those of one answer make it from the first day to the last, while across
+  posts the run keeps the days it has. Once it has passed, longer days of another post that still go on get no run of
+  their own (`SubjectOrderTests` with days passing, seeds 500011 and 500219).
+- A post whose run another post moved away gets no run back once the days it states have passed.
+- A post that cancels or postpones an edition by its year alone, when only a predicted run is of that year, marks the
+  prediction: it stays predicted, the feed says nothing, and it is dropped once its day passes.
+- An update's place and status do not reach a cancelled run when its other date has passed (seed 400867).
+- After an undone merge the event can keep what the merge made of it: seed 1430 whichever of the two posts the worker
+  resolves first, seeds 1385 and 2367 only when the post that stayed is resolved first.
+- 4 of 9,000 made-up histories end in one of these: 1 of 1,500 plain (seeds from 400000), 2 of 3,000 with days passing
+  (from 500000), none of 1,500 shuffled (from 600000), none of 1,500 with merges undone and 1 of 1,500 when a merged page
+  also went and came back (both from 1000). A seed played alone plays the same every time.
 - An event's name is the one of the post answered first, and a post edited twice is told with its last two texts only.
 - The author of a post with several pages, or one ever merged, who goes back to a text the post had before is not heard
   as making a new statement. When such a post shows an older text again its run stays where it is, but the run's `history` can

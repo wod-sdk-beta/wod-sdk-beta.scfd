@@ -250,7 +250,8 @@ internal sealed partial class SubjectBroker(
         int batch = advisor is null ? settings.BatchSize : 1;
         var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, [SubjectConstants.WorkKind], owner, clock.UtcNow,
             settings.LeaseDuration, batch, cancellationToken);
-        foreach (var claim in claims)
+        // The claim's statement returns them in no set order; a batch is worked oldest queued first, then by post.
+        foreach (var claim in claims.OrderBy(claim => claim.QueuedAt).ThenBy(claim => claim.PostId))
         {
             try
             {

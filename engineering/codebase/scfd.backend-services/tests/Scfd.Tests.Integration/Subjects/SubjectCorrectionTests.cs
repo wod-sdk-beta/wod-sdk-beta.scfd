@@ -22,6 +22,9 @@ public sealed class SubjectCorrectionTests
 {
     private const string Fair = "Navoi Book Fair";
 
+    /// <summary>Holds the runs <see cref="MonthlyAsync"/> announces.</summary>
+    private const string Months = "2026-12-20 scheduled - [], 2027-01-20 scheduled - []";
+
     [Theory]
     [InlineData("Old Hall", "New Hall", "scheduled", "2026-12-27 scheduled New Hall [dates,place]", "dates+place")]
     [InlineData(null, "New Hall", "scheduled", "2026-12-27 scheduled New Hall [dates,place]", "dates+place")]
@@ -465,6 +468,129 @@ public sealed class SubjectCorrectionTests
 
         (await RunsAsync(host)).Should().Be("2026-10-10 cancelled - [status], 2026-12-20 scheduled - []");
         await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData("postponed", "2027-02-20", "2027-02-20 postponed - [predicted,status]", "dates+status")]
+    [InlineData("postponed", "2027-02-25", "2027-02-25 postponed - [predicted,status]", "dates+status")]
+    [InlineData("cancelled", "2027-02-22", "2027-02-22 cancelled - [predicted,status]", "dates+status")]
+    [InlineData(null, "2027-02-20", "2027-02-20 scheduled - [predicted]", "dates")]
+    public async Task Update_ShouldMakeThePredictedRunReal_WhenItNamesItsDate(string? status, string day, string run, string updates)
+    {
+        await using var host = await StartAsync();
+        await MonthlyAsync(host);
+
+        await host.EventAsync("update", Event(Fair, null, [Run(day)], role: "update",
+            changes: status == "cancelled" ? ["status"] : ["dates", "status"], relationStatus: status));
+
+        (await RunsAsync(host)).Should().Be($"{Months}, {run}");
+        (await FeedAsync(host)).Should().EndWith($", confirmed {day} {updates}");
+        await ReplayAsync(host);
+        host.Clock.SetUtcNow(new DateTimeOffset(2027, 3, 5, 9, 0, 0, TimeSpan.Zero));
+        await RollAsync(host);
+        (await RunsAsync(host)).Should().Be($"{Months}, {run}", "it is a run of its own once its day has passed");
+    }
+
+    [Theory]
+    [InlineData("2027-02-20", "2027-03-05")]
+    [InlineData("2027-03-05", "2027-02-20")]
+    public async Task Update_ShouldMoveOnlyThePredictedRun_WhenItMovesARunOffItsDate(string first, string second)
+    {
+        await using var host = await StartAsync();
+        await MonthlyAsync(host);
+
+        await host.EventAsync("moved", Event(Fair, null, [Run(first), Run(second)], role: "update", changes: ["dates"]));
+
+        (await RunsAsync(host)).Should().Be($"{Months}, 2027-03-05 scheduled - [predicted,dates]");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Update_ShouldMoveOnlyThePredictedRun_WhenItIsAnsweredAfterALaterPost()
+    {
+        await using var host = await StartAsync();
+        await MonthlyAsync(host);
+        var moved = await SavePostAsync(host, "moved", null);
+        await host.EventAsync("news", Event(Fair, null, [Run("2027-01-20")]));
+
+        await AnswerAsync(host, moved, Event(Fair, null, [Run("2027-02-20"), Run("2027-03-05")], role: "update", changes: ["dates"]));
+
+        (await RunsAsync(host)).Should().Be($"{Months}, 2027-03-05 scheduled - [predicted,dates]");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Update_ShouldKeepItsDate_WhenItSharesOnlyTheEditionWithAPredictedRun()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("2025", Event(Fair, null, [Run("2025-12-20")]));
+        await host.EventAsync("2026", Event(Fair, null, [Run("2026-12-20")]));
+
+        await host.EventAsync("moved", Event(Fair, null, [Run("2027-06-05")], role: "update", changes: ["dates"], editionLabel: "2027"));
+
+        (await RunsAsync(host)).Should().Be("2025-12-20 scheduled - [], 2026-12-20 scheduled - [], 2027-06-05 scheduled - []");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Replay_ShouldLeaveThePredictedRunAGuess_WhenTheDayItStatesNearItHasPassed()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("december", Event(Fair, null, [Run("2026-12-20")]));
+        var (post, _) = await host.EventAsync("february", Event(Fair, null, [Run("2027-02-18")]));
+        await host.EventAsync("moved", Event(Fair, null, [Run("2027-01-20")], role: "update", changes: ["dates"]));
+        host.Clock.SetUtcNow(new DateTimeOffset(2027, 2, 19, 9, 0, 0, TimeSpan.Zero));
+
+        (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
+
+        (await RunsAsync(host)).Should().Be("2026-12-20 scheduled - [], 2027-01-20 scheduled - [dates]");
+    }
+
+    [Theory]
+    [InlineData("2026-12-20", "2026-12-21", "2026-12-21", "2026-12-24")]
+    [InlineData("2026-12-21", "2026-12-24", "2026-12-20", "2026-12-21")]
+    public async Task Announcement_ShouldKeepEveryDay_WhenItsStatedDatesOverlap(string starts, string ends, string nextStarts, string nextEnds)
+    {
+        await using var host = await StartAsync();
+
+        await host.EventAsync("fair", Event(Fair, null, [Run(starts, ends), Run(nextStarts, nextEnds)]));
+
+        (await RunsAsync(host)).Should().Be("2026-12-20/2026-12-24 scheduled - []");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Announcement_ShouldKeepAnEstimatedDay_ApartFromAnotherDateItStates(bool isEstimateFirst)
+    {
+        await using var host = await StartAsync();
+        object stated = Run("2026-11-25"), estimated = Run("2026-11-29", certainty: "estimated");
+
+        await host.EventAsync("fair", Event(Fair, null, isEstimateFirst ? [estimated, stated] : [stated, estimated]));
+
+        (await RunsAsync(host)).Should().Be("2026-11-25 scheduled - [], 2026-11-29 scheduled - []");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData("announcement")]
+    [InlineData("update")]
+    public async Task Replay_ShouldAddNoRun_WhenItsDayPassedWhileAnotherPostHadItsRunElsewhere(string role)
+    {
+        await using var host = await StartAsync();
+        var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-02")], role: role,
+            changes: role == "update" ? ["dates"] : null));
+        var (mover, _) = await host.EventAsync("news", Event(Fair, null, [Run("2026-12-30")], role: "update", changes: ["dates"]));
+        await host.EventAsync("later", Event(Fair, null, [Run("2026-12-30")]));
+        host.Clock.Advance(TimeSpan.FromDays(16));
+        await MergeAwayAsync(host, mover);
+        string runs = await RunsAsync(host), feed = await FeedAsync(host);
+        var bound = (await host.Subjects().ResolveAsync(post)).ValueOrThrow().Outcomes.Single().OccurrenceId;
+
+        (await RunsAsync(host)).Should().Be(runs);
+        (await FeedAsync(host)).Should().Be(feed);
+        bound.Should().Be(await host.ScalarAsync<Guid>("SELECT id FROM scfd.subject_occurrences WHERE NOT is_predicted"), "it stays with its run");
     }
 
     [Theory]
@@ -1078,6 +1204,14 @@ public sealed class SubjectCorrectionTests
         (await RollAsync(host)).Should().Be(1);
         (await RunsAsync(host)).Should().Be("2025-12-20 scheduled - [], 2027-01-10 scheduled - []");
         (await RollAsync(host)).Should().Be(0);
+    }
+
+    /// <summary>Announces two runs a month apart, so the event predicts one on 20 February.</summary>
+    private static async Task MonthlyAsync(TagsHost host)
+    {
+        await host.EventAsync("december", Event(Fair, null, [Run("2026-12-20")]));
+        await host.EventAsync("january", Event(Fair, null, [Run("2027-01-20")]));
+        (await host.ScalarAsync<string>("SELECT starts::text FROM scfd.subject_occurrences WHERE is_predicted")).Should().Be("2027-02-20");
     }
 
     /// <summary>Saves a post a minute after the last one, with the date its source gives it, if any.</summary>

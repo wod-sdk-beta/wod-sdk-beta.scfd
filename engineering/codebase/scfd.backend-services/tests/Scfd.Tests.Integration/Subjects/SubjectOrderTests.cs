@@ -26,10 +26,10 @@ public sealed class SubjectOrderTests
     private static readonly int[] Seeds = [33, 70, 96, 106, 137, 209, 304, 368, 545, 557];
 
     /// <summary>Holds the orders to run with days passing, answers that come late and posts that become listings.</summary>
-    private static readonly int[] TimedSeeds = [13, 36, 54, 138, 256, 391, 858, 1055, 1707, 23093, 76307];
+    private static readonly int[] TimedSeeds = [13, 36, 54, 138, 256, 391, 858, 1055, 1707, 23093, 76307, 500088, 501193, 501402, 501674];
 
     /// <summary>Holds the sets of posts to answer in the order they were posted and in another.</summary>
-    private static readonly int[] ShuffledSeeds = [0, 2, 6, 9, 11, 12, 13, 14, 16, 19];
+    private static readonly int[] ShuffledSeeds = [0, 2, 6, 9, 11, 12, 13, 14, 16, 19, 600227, 600804, 601070];
 
     /// <summary>Holds the merges to make and undo, with and without a merged page that goes and comes back.</summary>
     private static readonly int[] UndoneSeeds = [1, 2, 3, 4, 6, 11, 23, 29, 38, 58];
@@ -316,7 +316,7 @@ public sealed class SubjectOrderTests
             string shown = string.Join(" | ", runs);
             log.AppendLine($"    = {shown}");
             live = posts.Where(post => post.MergeId is null).ToList();
-            string? broken = Broken(live, runs, before, told, isNew, isRetold, today) ?? await BrokenFeedAsync(host, runs);
+            string? broken = Broken(live, runs, before, told, isNew, isRetold, today) ?? await BrokenFeedAsync(host, runs) ?? await BrokenGuessAsync(host);
             if (broken is not null)
                 return $"{log}    ! {broken}";
 
@@ -444,6 +444,19 @@ public sealed class SubjectOrderTests
             json.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "-";
     }
 
+    /// <summary>Returns the predicted run that is no plain guess after every run, or null.</summary>
+    private static async Task<string?> BrokenGuessAsync(TagsHost host)
+    {
+        string broken = await host.ScalarAsync<string>("""
+            SELECT COALESCE(string_agg(concat(o.starts,' ',o.status,' ',o.history), ', '),'') FROM scfd.subject_occurrences o
+            WHERE o.is_predicted AND (o.status<>'scheduled' OR o.history<>'[]'
+                OR EXISTS(SELECT 1 FROM scfd.subject_occurrences other
+                    WHERE other.subject_id=o.subject_id AND other.id<>o.id AND (other.is_predicted OR other.starts>=o.starts)))
+            """);
+
+        return broken.Length == 0 ? null : $"a predicted run was touched, or is not the one after every run: {broken}";
+    }
+
     private static Task<int> RollAsync(TagsHost host) => SubjectBroker.RollPredictionsAsync(
         host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
         host.Scoped.GetRequiredService<IOptionsMonitor<SubjectOptions>>().CurrentValue, host.Clock.GetUtcNow(), CancellationToken.None);
@@ -509,22 +522,38 @@ public sealed class SubjectOrderTests
             Starts = $"{First.AddDays(days):yyyy-MM-dd}", Ends = Ends is null ? null : $"{Last.AddDays(days):yyyy-MM-dd}",
         };
 
+        /// <summary>Returns the runs that dates listed by their first day state: stated ones that share a day are one.</summary>
+        internal static Span[] Runs(Span[] listed)
+        {
+            var runs = new List<Span>();
+            foreach (var date in listed)
+                if (runs.FindIndex(run => run.IsStated && date.IsStated && run.IsOn(date)) is var at and >= 0)
+                    runs[at] = date.Last > runs[at].Last ? runs[at] with { Ends = $"{date.Last:yyyy-MM-dd}" } : runs[at];
+                else
+                    runs.Add(date);
+
+            return [.. runs];
+        }
+
         public override string ToString() => Starts + (Ends is null ? "" : "/" + Ends) + (IsStated ? "" : "~");
     }
 
     /// <summary>Represents what one text of a post says; <c>Status</c> is what its role tells of its runs.</summary>
-    private sealed record Said(string Role, Span[] Dates, string? Venue, string? Status, string[] Changes)
+    private sealed record Said(string Role, Span[] Listed, string? Venue, string? Status, string[] Changes)
     {
+        /// <summary>Gets the runs the listed dates state, which the rules are checked against.</summary>
+        internal Span[] Dates { get; } = Span.Runs(Listed);
+
         internal bool IsTelling => Role != "mention";
 
         internal bool IsMoving => Role == "update" && (Changes.Contains("dates") || Status == "postponed");
 
         internal bool IsOverruling => Status is not null && (Role != "announcement" || Status != "scheduled");
 
-        internal string Answer => Event(Fair, null, [.. Dates.Select(date => SubjectsHost.Run(date.Starts, date.Ends, date.Certainty))], role: Role, venue: Venue,
+        internal string Answer => Event(Fair, null, [.. Listed.Select(date => SubjectsHost.Run(date.Starts, date.Ends, date.Certainty))], role: Role, venue: Venue,
             changes: Changes, status: Role == "announcement" ? Status ?? "unsure" : "unsure", relationStatus: Role == "update" ? Status : null);
 
-        public override string ToString() => $"{Role} [{string.Join(", ", (object[])Dates)}] {Venue ?? "-"} {Status ?? "-"} {string.Join('+', Changes)}".TrimEnd();
+        public override string ToString() => $"{Role} [{string.Join(", ", (object[])Listed)}] {Venue ?? "-"} {Status ?? "-"} {string.Join('+', Changes)}".TrimEnd();
     }
 
     /// <summary>Represents a post, every venue and status it ever told, and the merge it is away in, if any.</summary>

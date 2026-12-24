@@ -44,7 +44,8 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   neither a relation nor a flag, unless their done tags rule the answer out. The worker re-checks the post and its hash,
   resolves under the subjects lock (`AdvisoryLocks.LockSubjects`) and drops a row whose post moved on; it claims and
   settles rows through the shared queue (`PostgresPostWorkRepository`, `../Tagging/tagging.md` § Claim and settle), so a
-  row re-queued or re-claimed meanwhile stays for the next claim; a finished or moot resolution deletes its row, a failure
+  row re-queued or re-claimed meanwhile stays for the next claim; it works a claimed batch oldest queued first, then by
+  post id; a finished or moot resolution deletes its row, a failure
   sets the retry time and error, and the lease is released. A post whose text went back to one with a done extraction
   queues its resolution from the post write (`ModulePostBroker.QueueFollowUpAsync`); a listing whose price moved after
   that answer queues the extraction again instead.
@@ -70,9 +71,10 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   `CandidateFloor` less 0.2 in pg_trgm similarity; a known different city or tier-1 domain rules one out, except the city
   of the post's own event that no other post tells about; the same city and an edition overlap add 0.1 each. An edition
   overlaps when a date of the post overlaps a run's (within `EventDateWindowDays` when either is an estimate), or, where
-  one is an estimate, when the post's edition year names one run. Roles: `announcement` creates or confirms occurrences (a
-  predicted one turns real), `update` applies its updates (dates, a `cancelled` or `postponed` status, place, prices,
-  registration) with history, `report` marks the occurrence held, `mention` and `unsure` only attach. Where the post's
+  one is an estimate, when the post's edition year names one run. `Spans` makes one of the stated days of an answer that
+  overlap. Roles: `announcement` creates or confirms occurrences (a predicted one turns real), `update` first turns a
+  predicted one its dates name real (`ConfirmNamed`), then applies its updates (dates, a `cancelled` or `postponed`
+  status, place, prices, registration) with history, `report` marks the occurrence held, `mention` and `unsure` only attach. Where the post's
   dates pick no run, a named edition year keeps the choice to runs of that year (`IsOfEdition`).
 - What live posts state (`SubjectResolver.Statements.cs`): `ReadStatementsAsync` reads each live post's answer for the
   content its relation holds, and `Settle` checks every run after the post was applied. The rules are in
@@ -84,12 +86,14 @@ asks under the spend guard and the source modes (`engineering/development/subjec
     by the first, its own or a merged-in post's (`engineering/development/subjects.md` § How a post binds)
   - an answer no newer than the relation (`IsRepeat`) overrules nothing and stays with its run
   - a post told after every other is applied to the stored runs. Else (`IsOutOfOrder`: a later one was answered first, or
-    the same text got another answer) `TellAgain` applies every live statement to no runs at all, in `Order` and each on
-    its own day, and `Adopt` gives the stored runs what came out: ids stay, a run's `history` gains only what changes now,
-    and a run that has passed changes only by a post that states it, or by a late postponement. A date the run showed only
-    for want of the late answer is marked `isRetold` there, so no later post takes it for a move
+    the same text got another answer) `TellAgain` applies every live statement to no runs at all, in `Order`, each on its
+    own day and over the prediction of that day, and `Adopt` gives the stored runs what came out, predictions aside: ids
+    stay, a run's `history` gains only what changes now, and a run that has passed changes only by a post that states it,
+    or when a postponement of the replay moved it off its days. A date the run showed only for want of the late answer,
+    and a move the replay does not make, are marked `isRetold` there, so no later post takes them for a move
   - `Find` is `Match`, plus the run a live update that moves dates (`IsMoving`) took off the stated days, so a repeat of the old
-    date adds no run
+    date adds no run. It passes over a run on another date of the post for a guessed day apart from it, and an update
+    finds a predicted run by its days alone
   - `CanChange` guards a run that passed; `MoveRuns` holds the one exception, a postponement with no run ahead
   - a post given back by an undone merge (`WasAway`) is no repeat: it is told anew, in its place
   - `TrySettleDates` keeps, moves or withdraws a run ahead, never onto dates another run is on, and onto a stated date before an

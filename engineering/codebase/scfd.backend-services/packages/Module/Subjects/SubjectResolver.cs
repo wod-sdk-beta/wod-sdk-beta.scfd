@@ -22,6 +22,9 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
     /// <summary>Holds the day of the post that is told again; none takes today.</summary>
     private DateOnly? toldOn;
 
+    /// <summary>Gets the day a run counts as ahead or passed on.</summary>
+    private DateOnly Today => toldOn ?? DateOnly.FromDateTime(now.UtcDateTime);
+
     /// <summary>Gets the occurrences this resolver added, changed and removed.</summary>
     internal OccurrenceChanges Changes { get; } = new();
 
@@ -183,6 +186,8 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
                         MoveDates(match = corrected, span, postId);
                         match.Label = Label(answer.EditionLabel) ?? match.Label;
                     }
+                    else if ((match is null || match.IsPredicted) && !CanAdd(span, said))
+                        continue;
                     else if (match is null)
                         rows.Add(match = NewOccurrence(subject, span, said.Current));
                     else if (match.IsPredicted)
@@ -191,16 +196,19 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
                         MoveDates(match, span, postId);
                     about.Add(match);
                 }
-                target = about.FirstOrDefault() ?? (spans.Count == 0 ? ByYear(rows, editionYear) : null);
+                // A repeat whose days have no run and get none keeps the one it is bound to.
+                target = about.FirstOrDefault() ?? (spans.Count == 0 ? ByYear(rows, editionYear)
+                    : said.IsRepeat ? Changes.Live(rows).FirstOrDefault(row => row.Id == said.Current.OccurrenceId) : null);
                 about.RemoveAll(row => !CanChange(row, said.Current));
                 break;
 
             case "update":
                 updates = [.. (answer.Relation?.Updates ?? []).Select(update => update.ToString().ToLowerInvariant()).Distinct()];
                 bool isMoving = said.Current.IsMoving;
+                ConfirmNamed(rows, said, postId);
                 about = isMoving ? MoveRuns(subject, rows, said, postId) : [];
                 target = about.FirstOrDefault() ?? Target(rows, said, isStrict: !isMoving);
-                if (target is null && spans.Count > 0)
+                if (target is null && spans.Count > 0 && CanAdd(Main(said.Current), said))
                     rows.Add(target = NewOccurrence(subject, Main(said.Current), said.Current));
                 if (said.Current.Status != OccurrenceStatus.Postponed)
                     about.AddRange(spans.Select(span => Find(rows, span, said.Current, said)).OfType<OccurrenceEntity>());
@@ -345,7 +353,7 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
         var last = real.MaxBy(row => row.Starts);
         OccurrenceEntity? keep = null;
         if (last is not null && SubjectCadence.CanPredict(estimate, options.Cadence)
-            && SubjectCadence.Predict(last.Starts, estimate.Cadence, DateOnly.FromDateTime(now.UtcDateTime)) is { } next)
+            && SubjectCadence.Predict(last.Starts, estimate.Cadence, Today) is { } next)
         {
             DateOnly? ends = last.Ends is { } end ? next.AddDays(end.DayNumber - last.Starts.DayNumber) : null;
             keep = predicted.FirstOrDefault(row => row.Starts == next && row.Ends == ends);
@@ -449,6 +457,18 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
     }
 
     private bool IsWithinUpdateWindow(OccurrenceEntity row, DateOnly date) => Math.Abs(row.Starts.DayNumber - date.DayNumber) <= options.UpdateWindowDays;
+
+    /// <summary>Makes a predicted run whose days an update states a real one, on the closest of them.</summary>
+    private void ConfirmNamed(List<OccurrenceEntity> rows, EventStatements said, Guid postId)
+    {
+        if (said.IsRepeat)
+            return;
+
+        foreach (var guess in Changes.Live(rows).Where(row => row.IsPredicted).ToList())
+            if (said.Current.Spans.Where(span => Find(rows, span, said.Current, said) == guess)
+                    .MinBy(span => Math.Abs(span.Starts.DayNumber - guess.Starts.DayNumber)) is { } named)
+                Confirm(guess, named, said.Current.Place, postId);
+    }
 
     /// <summary>Turns a predicted occurrence real with the post's dates and place.</summary>
     private void Confirm(OccurrenceEntity row, EventSpan? span, JsonObject? place, Guid postId)
@@ -572,6 +592,7 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
         [.. new[] { SubjectNames.Key(Clean(answer.Name?.En)), SubjectNames.Key(Clean(answer.Name?.Original)) }.Where(key => key.Length > 0).Distinct()];
 
     /// <summary>Returns the dates an answer's occurrences state; one without a readable date states none.</summary>
+    /// <remarks>Stated days that share a day are one run's, from the first of them to the last.</remarks>
     internal static List<EventSpan> Spans(IReadOnlyList<EventOccurrence>? occurrences)
     {
         var spans = new List<EventSpan>();
@@ -588,11 +609,33 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
             var ends = SubjectDates.Parse(occurrence.Ends, precision);
             if (ends is { } end && end < starts)
                 ends = null;
-            spans.Add(new(starts, ends, precision, occurrence.CertaintyType == DateCertaintyType.Stated ? "stated" : "estimated"));
+            Join(spans, new(starts, ends, precision, occurrence.CertaintyType == DateCertaintyType.Stated ? "stated" : "estimated"));
         }
 
         return spans;
     }
+
+    /// <summary>Adds a span, made one with each it shares a stated day with; a month or a year stays apart.</summary>
+    private static void Join(List<EventSpan> spans, EventSpan span)
+    {
+        int at = spans.Count;
+        for (int index = spans.Count - 1; index >= 0; index--)
+        {
+            var other = spans[index];
+            if (!HasDays(span) || !HasDays(other) || !HasOverlap(span, other))
+                continue;
+
+            var starts = other.Starts < span.Starts ? other.Starts : span.Starts;
+            var last = other.Last > span.Last ? other.Last : span.Last;
+            var precision = Rank(other.Precision) < Rank(span.Precision) ? other.Precision : span.Precision;
+            span = new(starts, last > starts ? last : null, precision, span.Certainty);
+            spans.RemoveAt(at = index);
+        }
+        spans.Insert(at, span);
+    }
+
+    /// <summary>Whether a span states days, as a source wrote them.</summary>
+    private static bool HasDays(EventSpan span) => span.IsStated && Rank(span.Precision) >= DayRank;
 
     private static JsonObject Dates(EventSpan span) => new()
     {
