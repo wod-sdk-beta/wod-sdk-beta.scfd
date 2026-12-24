@@ -2,12 +2,14 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -17,15 +19,16 @@ using WorkClaim = WoD.Sdk.Beta.Be.Scfd.Module.Engine.ScfdEngine.WorkClaim;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Writes a claim's result under the run and item fences and finishes the run.</summary>
+/// <summary>Writes a claim's result in one transaction under the run and item fences and finishes the run.</summary>
 internal sealed class WorkCompletion(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
-    IPostBroker posts,
+    ModulePostBroker posts,
     IOptions<ScfdEngineOptions> options,
     LinkSightingWriter sightings,
     IUtcClock clock)
 {
     private const int MaxRateLimitResumesPerItem = 3;
+    private const string CaptureSavepoint = "scfd_capture";
 
     /// <returns>True only when this call wrote the run's terminal status and the run's verdict is failed.</returns>
     internal async Task<bool> CompleteAsync(
@@ -38,9 +41,13 @@ internal sealed class WorkCompletion(
         int? storeOperation,
         CancellationToken ct, bool retryProcessing, bool resumableCapture)
     {
-        DateTimeOffset now = clock.UtcNow;
+        // Read before the completion holds a connection or a lock: under the posts lock it must never wait for a second one.
+        ContentSourceSettingsEntity? source = readings.Count > 0 ? await posts.ReadSettingsAsync(claim.Item.ContentSourceId, ct) : null;
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
+        // Before any row, so the transaction takes its id under the lock: the delivery log reads events in that id's order.
+        if (claim.Frozen.Type != WorkType.PostContentProcessing || result.Links.Count > 0)
+            await connection.LockPostsAsync(transaction, ct);
         // Lock the run before its claim, as cancellation does; a cancelled or expired result writes nothing.
         await using (NpgsqlCommand fence = connection.Command(transaction,
             """
@@ -52,6 +59,8 @@ internal sealed class WorkCompletion(
                 return false;
         }
 
+        // Read after the locks that can wait long, so a lease that ran out meanwhile is seen.
+        DateTimeOffset now = clock.UtcNow;
         await using (NpgsqlCommand fence = connection.Command(transaction,
             """
             SELECT id FROM scfd.work_item WHERE id=@id AND state='running' AND lease_owner=@owner
@@ -63,7 +72,8 @@ internal sealed class WorkCompletion(
         }
 
         RunReasonType? limit = await LimitAsync(connection, transaction, claim, now, ct);
-        bool withinLimits = limit is null;
+        // A full run takes nothing more; a result fetched as the run met another limit is stored before the run stops.
+        bool isFull = limit == RunReasonType.ItemLimit;
         bool ok = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone;
         bool refused = IsRefusal(result.OutcomeType);
         // A page its host was never asked for is not yet read rather than failed.
@@ -74,33 +84,42 @@ internal sealed class WorkCompletion(
         int unchanged = 0;
         Guid? detailLink = null;
         var savedKeys = new HashSet<string>(StringComparer.Ordinal);
-        if (limit is null && result.OutcomeType == FetchOutcomeType.Ok)
+        var refusals = new List<Exception>();
+        if (result.OutcomeType == FetchOutcomeType.Ok)
         {
             await using NpgsqlCommand count = connection.Command(transaction,
                 "SELECT captured+unchanged FROM scfd.runs WHERE id=@run", ("run", claim.Item.RunId));
             int used = (int)(await count.ExecuteScalarAsync(ct))!;
             int remaining = claim.Frozen.Type == WorkType.PostPreviewCapture ? readings.Count
                 : Math.Max(0, (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems) - used);
-            foreach ((Capture capture, PostEnvelope envelope) in readings.Take(remaining))
+            foreach ((Capture capture, PostEnvelope envelope) in readings)
             {
-                Result<CaptureSaveResult> saved = await posts.SaveCaptureAsync(claim.Item.ContentSourceId,
-                    claim.Item.RunId, capture, envelope, ct);
+                if (captured + unchanged == remaining)
+                    break;
 
-                if (saved is Result<CaptureSaveResult>.Failure failure)
-                    throw new StoreRefusalException(failure.Error.Message);
+                (CaptureSaveResult? saved, Exception? refusal) =
+                    await SaveCaptureAsync(connection, transaction, claim.Item, source, capture, envelope, ct);
+                if (saved is null)
+                {
+                    refusals.Add(refusal!);
+                    continue;
+                }
 
-                var captureResult = ((Result<CaptureSaveResult>.Success)saved).Value;
-                detailLink ??= captureResult.LinkId;
-                if (captureResult.IsPostCreated)
+                detailLink ??= saved.LinkId;
+                if (saved.IsPostCreated)
                     created++;
-                if (captureResult.IsUpdated)
+                if (saved.IsUpdated)
                     captured++;
                 else
                     unchanged++;
                 savedKeys.Add(capture.ExternalKey);
             }
-            if (readings.Count > remaining || result.Captures.Count > readings.Count)
-                limit = RunReasonType.ItemLimit;
+            // A capture neither saved nor refused was left out by the item limit.
+            if (captured + unchanged + refusals.Count < readings.Count || result.Captures.Count > readings.Count)
+                limit ??= RunReasonType.ItemLimit;
+            // A page whose every capture is refused fails its item, as any refused result does.
+            if (refusals.Count > 0 && captured + unchanged == 0)
+                throw refusals[0];
         }
         if (result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Unrecognized
             && result.CompletionReasonType is RunReasonType.ItemLimit or RunReasonType.PageLimit)
@@ -116,7 +135,7 @@ internal sealed class WorkCompletion(
                 if (key is null)
                     continue;
 
-                Result<PostModel> observed = await posts.ObserveLinkAsync(claim.Item.ContentSourceId,
+                Result<PostModel> observed = await posts.ObserveLinkAsync(connection, transaction, claim.Item.ContentSourceId,
                     observation with { ExternalKey = key }, claim.Item.RunId, ct);
 
                 if (observed is Result<PostModel>.Failure failure)
@@ -130,7 +149,7 @@ internal sealed class WorkCompletion(
 
         int discovered = 0;
         int savedResults = 0;
-        if (claim.Frozen.Type == WorkType.PostFollowUpCapture && limit is null && !isNotYet)
+        if (claim.Frozen.Type == WorkType.PostFollowUpCapture && !isFull && !isNotYet)
         {
             await PostgresDiscoveryRepository.CompleteDetailAsync(connection, transaction, claim.Item, result.OutcomeType, detailLink,
                 now, result.RetryAfter is { } detailWait ? now + detailWait : null, ct);
@@ -139,12 +158,12 @@ internal sealed class WorkCompletion(
         }
 
         // The cursor keeps a page the host refused or the network lost; any other answer finishes the page.
-        bool isPageFinished = claim.Frozen.Type == WorkType.PostPreviewCapture && limit is null
+        bool isPageFinished = claim.Frozen.Type == WorkType.PostPreviewCapture
+            && limit is not (RunReasonType.ItemLimit or RunReasonType.PageLimit)
             && !IsHostRefusal(result.OutcomeType) && result.OutcomeType is not (FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout);
         PostgresDiscoveryRepository.StoredListings listings = isPageFinished
             ? await PostgresDiscoveryRepository.StoreListingsAsync(connection, transaction, claim.Frozen, claim.Item, result.Next, now, ct)
             : new([], false);
-        // The posts lock comes before every row that names the pipeline, as for the other writers of a pipeline.
         if (result.OutcomeType == FetchOutcomeType.Ok)
             await sightings.RecordListedAsync(connection, transaction, claim.Frozen, claim.Item, result.Next, now, ct);
 
@@ -220,9 +239,11 @@ internal sealed class WorkCompletion(
                 _ => new StepOperationResult(Input: readings.Count, Output: captured + unchanged,
                     Message: result.OutcomeType is FetchOutcomeType.Gone ? "Marked the detail as gone." : null),
             };
-            trace.End(index, withinLimits || claim.Frozen.Type == WorkType.PostContentProcessing
-                ? measurement : new(StepOperationStatus.Skipped, Message: "The run reached its limit before saving."));
+            trace.End(index, isFull ? new(StepOperationStatus.Skipped, Message: "The run reached its limit before saving.") : measurement);
         }
+        // The item and the run say why a capture was left out, each reason once.
+        string? message = refusals.Count == 0 ? result.Message
+            : string.Join(' ', new[] { result.Message }.Concat(refusals.Select(RefusalMessage).Distinct()).OfType<string>());
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.work_item SET state=@state,outcome=@outcome,last_error=@message,
@@ -244,11 +265,11 @@ internal sealed class WorkCompletion(
             """, ct, ("id", claim.Item.WorkItemId), ("run", claim.Item.RunId), ("now", now),
             ("state", deferred ? "queued" : ok ? "done" : refused ? "blocked" : "failed"),
             ("outcome", SnakeCaseEnum<FetchOutcomeType>.ToText(result.OutcomeType)), ("deferred", deferred), ("resume", resumeAt),
-            ("message", StoredText.Clean(result.Message)), ("captured", captured), ("created", created), ("unchanged", unchanged), ("discovered", discovered),
+            ("message", StoredText.Clean(message)), ("captured", captured), ("created", created), ("unchanged", unchanged), ("discovered", discovered),
             ("retry", result.RetryAfter is { } retry ? now + retry : null), ("http", httpStatus is { } status ? (short)status : null),
             ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("network", claim.Frozen.Type != WorkType.PostContentProcessing),
             ("attempt", claim.Item.Attempt+1), ("operations", trace.Snapshot()),
-            ("failed", ok || deferred ? 0 : 1), ("requests", checked((int)Math.Min(result.ResourceUsage.Requests, int.MaxValue))),
+            ("failed", (ok || deferred ? 0 : 1) + refusals.Count), ("requests", checked((int)Math.Min(result.ResourceUsage.Requests, int.MaxValue))),
             ("bytes", result.ResourceUsage.Bytes), ("cost", result.ResourceUsage.EstimatedUsd), ("complete", result.IsEnumerationComplete && limit is null), ("ok", ok),
             ("notyet", isNotYet));
         foreach ((string resource, long units) in new[] { ("requests", result.ResourceUsage.Requests), ("bytes", result.ResourceUsage.Bytes) })
@@ -297,6 +318,41 @@ internal sealed class WorkCompletion(
 
         return verdict == "failed";
     }
+
+    /// <summary>Saves one capture under a savepoint, so a capture the store refuses rolls back alone.</summary>
+    /// <returns>What was saved, or why the store refused it.</returns>
+    private async Task<(CaptureSaveResult? Saved, Exception? Refusal)> SaveCaptureAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, StepItem item, ContentSourceSettingsEntity? source, Capture capture, PostEnvelope envelope,
+        CancellationToken ct)
+    {
+        await transaction.SaveAsync(CaptureSavepoint, ct);
+        Exception refusal;
+        try
+        {
+            Result<CaptureSaveResult> saved = await posts.SaveCaptureAsync(connection, transaction, source, item.ContentSourceId,
+                item.RunId, capture, envelope, ct);
+            if (saved is Result<CaptureSaveResult>.Success success)
+            {
+                await transaction.ReleaseAsync(CaptureSavepoint, ct);
+
+                return (success.Value, null);
+            }
+
+            refusal = new StoreRefusalException(((Result<CaptureSaveResult>.Failure)saved).Error.Message);
+        }
+        catch (PostgresException error) when (EngineExceptions.IsRejectedData(error))
+        {
+            refusal = error;
+        }
+
+        await transaction.RollbackAsync(CaptureSavepoint, ct);
+
+        return (null, refusal);
+    }
+
+    /// <summary>Says why the store refused a result, without any text of the post.</summary>
+    internal static string RefusalMessage(Exception refusal) =>
+        refusal is StoreRefusalException ? refusal.Message : $"The store rejected the data ({ExceptionNames.NameOf(refusal)}).";
 
     /// <summary>Reads the external key of the link the store holds for an item, or null when it holds none.</summary>
     /// <remarks>A catalog may name an item by another key than its page does; the listing then knows its link.</remarks>

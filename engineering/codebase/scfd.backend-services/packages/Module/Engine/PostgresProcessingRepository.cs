@@ -13,7 +13,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 internal static class PostgresProcessingRepository
 {
     internal const string Step = "process";
-    // Each in-scope link's current reading with no result under the stage's key, or a due retryable one.
+    // Each in-scope link's current reading with no result under the stage's key, or a due retryable one that no
+    // run of an active pipeline holds.
     private const string DueReadings = """
         FROM scfd.post_links link
         JOIN scfd.link_readings reading ON reading.link_id=link.id
@@ -28,7 +29,8 @@ internal static class PostgresProcessingRepository
           AND (@title::text IS NULL OR strpos(lower(COALESCE(reading.title,'')),lower(@title::text))>0)
           AND (@since::timestamptz IS NULL OR post.published_at>=@since)
           AND (result.capture_id IS NULL OR (result.result IS NULL AND result.next_ready_at<=@now AND NOT EXISTS (
-            SELECT 1 FROM scfd.runs r WHERE r.id=result.run_id AND r.status IN ('queued','running','paused'))))
+            SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
+            WHERE r.id=result.run_id AND r.status IN ('queued','running','paused') AND p.status='active')))
         """;
 
     /// <summary>Reads whether <see cref="SeedAsync"/> would find at least one reading to process now.</summary>
@@ -64,24 +66,19 @@ internal static class PostgresProcessingRepository
             while (await reader.ReadAsync(ct))
                 inputs.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2)));
         }
-        foreach (var input in inputs)
+        bool[] queued = await RunPlanner.EnqueueRangeAsync(connection, transaction, frozen, run, [.. inputs.Select(input => new StepTarget
         {
-            var target = new StepTarget
-            {
-                StepKey = Step, Target = input.Capture.ToString("D"),
-                Payload = JsonSerializer.SerializeToElement(new { captureId = input.Capture, linkId = input.Link, url = input.Url },
-                    JsonOptionsConstants.Default),
-            };
-
-            if (await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, target, now, ct) != RunPlanner.EnqueueResultType.Enqueued)
-                continue;
-
-            await connection.ExecuteAsync(transaction, """
-                INSERT INTO scfd.processing_results(capture_id,processor,link_id,run_id,next_ready_at)
-                VALUES(@capture,@processor,@link,@run,@now)
-                ON CONFLICT(capture_id,processor) DO UPDATE SET run_id=excluded.run_id WHERE scfd.processing_results.result IS NULL
-                """, ct, ("capture", input.Capture), ("processor", processor), ("link", input.Link), ("run", run), ("now", now));
-        }
+            StepKey = Step, Target = input.Capture.ToString("D"),
+            Payload = JsonSerializer.SerializeToElement(new { captureId = input.Capture, linkId = input.Link, url = input.Url },
+                JsonOptionsConstants.Default),
+        })], now, ct);
+        var held = inputs.Where((_, index) => queued[index]).ToArray();
+        await connection.ExecuteAsync(transaction, """
+            INSERT INTO scfd.processing_results(capture_id,processor,link_id,run_id,next_ready_at)
+            SELECT capture,@processor,link,@run,@now FROM unnest(@captures,@links) AS reading(capture,link)
+            ON CONFLICT(capture_id,processor) DO UPDATE SET run_id=excluded.run_id WHERE scfd.processing_results.result IS NULL
+            """, ct, ("captures", held.Select(input => input.Capture).ToArray()), ("links", held.Select(input => input.Link).ToArray()),
+            ("processor", processor), ("run", run), ("now", now));
     }
 
     internal static async Task<bool> IsScheduledAsync(NpgsqlDataSource database, Guid runId, CancellationToken ct)

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Scfd.Tests.Integration.ContentPackages;
+using Scfd.Tests.Integration.Engine;
 using Scfd.Tests.Integration.PostExtraction;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
@@ -27,6 +28,28 @@ public sealed class PoolOfOneTests
 {
     private const string Title = "2 xonali kvartira";
     private const string Text = "Ijaraga 2 xonali kvartira. Narxi 500 USD oyiga. Depozit: 500 USD.";
+
+    [Fact]
+    public async Task Completions_ShouldFinish_WhenThePoolHoldsOneConnection()
+    {
+        await using var host = await EngineHost.StartAsync(services => services.PostConfigure<ScfdModuleOptions>(options => options.ConnectionString =
+            new NpgsqlConnectionStringBuilder(options.ConnectionString) { MaxPoolSize = 1, Timeout = 3 }.ConnectionString));
+        var pipeline = (await host.RegisterAsync()).PipelineId;
+        host.Fetcher.Set("https://mstar.uz/sitemap.xml", "<urlset><url><loc>https://mstar.uz/events/1</loc></url></urlset>", "application/xml");
+        host.Fetcher.Set("https://mstar.uz/events/1", """
+            <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event","name":"The fixture event",
+            "description":"A music concert.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
+            """);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+
+        foreach (var type in new[] { WorkType.PostPreviewCapture, WorkType.PostFollowUpCapture, WorkType.Capture })
+        {
+            var run = EngineHost.Data(await runs.StartAsync(pipeline, type));
+            await host.DrainAsync();
+            EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Completed);
+        }
+    }
 
     [Fact]
     public async Task MainWritePaths_ShouldFinish_WhenThePoolHoldsOneConnection()

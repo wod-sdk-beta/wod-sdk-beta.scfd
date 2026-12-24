@@ -36,6 +36,12 @@ internal static class PostgresDiscoveryRepository
     private const string ListingWakes = "(" + ListingChanged
         + " OR (saved.detail_state='gone' AND saved.next_detail_at<=excluded.next_detail_at))";
 
+    // A listing is left to the run that reserved it while its pipeline is active: a paused one holds nothing back.
+    private const string IsReserved = """
+        EXISTS (SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
+            WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused') AND p.status='active')
+        """;
+
     /// <summary>Returns the wait after a discovery's <paramref name="attempt"/>th failed detail fetch.</summary>
     internal static TimeSpan DetailRetryAfter(int attempt)
     {
@@ -77,8 +83,7 @@ internal static class PostgresDiscoveryRepository
                     Payload = reader.IsDBNull(1) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(1)),
                 });
         }
-        foreach (var page in pages)
-            await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, page, now, ct);
+        await RunPlanner.EnqueueRangeAsync(connection, transaction, frozen, run, pages, now, ct);
     }
 
     /// <summary>Stores the listings a catalog page names, before any row that names the pipeline.</summary>
@@ -197,12 +202,11 @@ internal static class PostgresDiscoveryRepository
         Guid run, string step, DateTimeOffset now, CancellationToken ct)
     {
         var candidates = new List<(Guid Id, string Url, string ExternalKey, long Revision)>();
-        await using (var command = connection.Command(transaction, """
+        await using (var command = connection.Command(transaction, $"""
             SELECT d.id,d.url,d.external_key,d.revision FROM scfd.discoveries d
             JOIN scfd.discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
             WHERE d.content_source_id=@source AND d.detail_state IN ('pending','failed')
-              AND d.next_detail_at<=@now AND NOT EXISTS (
-                SELECT 1 FROM scfd.runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused'))
+              AND d.next_detail_at<=@now AND NOT {IsReserved}
             ORDER BY d.next_detail_at,d.id LIMIT @batch FOR NO KEY UPDATE OF d SKIP LOCKED
             """, ("pipeline", frozen.Pipeline.Id), ("source", frozen.ContentSource.Id),
             ("now", now), ("batch", frozen.Stage!.BatchSize)))
@@ -211,31 +215,26 @@ internal static class PostgresDiscoveryRepository
             while (await reader.ReadAsync(ct))
                 candidates.Add((reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetInt64(3)));
         }
-        foreach (var candidate in candidates)
+        bool[] queued = await RunPlanner.EnqueueRangeAsync(connection, transaction, frozen, run, [.. candidates.Select(candidate => new StepTarget
         {
-            var target = new StepTarget
-            {
-                StepKey = step, Target = candidate.Url,
-                Payload = JsonSerializer.SerializeToElement(new { discoveryId = candidate.Id, candidate.Revision, externalKey = candidate.ExternalKey },
-                    WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default),
-            };
-            if (await RunPlanner.EnqueueAsync(connection, transaction, frozen, run, target, now, ct) == RunPlanner.EnqueueResultType.Enqueued)
-                await connection.ExecuteAsync(transaction,
-                    "UPDATE scfd.discoveries SET reserved_run_id=@run WHERE id=@id", ct, ("run", run), ("id", candidate.Id));
-        }
+            StepKey = step, Target = candidate.Url,
+            Payload = JsonSerializer.SerializeToElement(new { discoveryId = candidate.Id, candidate.Revision, externalKey = candidate.ExternalKey },
+                WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default),
+        })], now, ct);
+        await connection.ExecuteAsync(transaction, "UPDATE scfd.discoveries SET reserved_run_id=@run WHERE id=ANY(@ids)", ct,
+            ("run", run), ("ids", candidates.Where((_, index) => queued[index]).Select(candidate => candidate.Id).ToArray()));
     }
 
     /// <summary>Reads whether <see cref="SeedDetailsAsync"/> would queue at least one detail now.</summary>
     internal static async Task<bool> HasAnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
         ContentSourceModel source, DateTimeOffset now, CancellationToken ct)
     {
-        await using var command = connection.Command(transaction, """
+        await using var command = connection.Command(transaction, $"""
             SELECT EXISTS (
                 SELECT 1 FROM scfd.discoveries d
                 JOIN scfd.discovery_scopes s ON s.discovery_id=d.id AND s.pipeline_id=@pipeline
                 WHERE d.content_source_id=@source AND d.detail_state IN ('pending','failed')
-                  AND d.next_detail_at<=@now AND NOT EXISTS (
-                    SELECT 1 FROM scfd.runs r WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused')))
+                  AND d.next_detail_at<=@now AND NOT {IsReserved})
             """, ("pipeline", pipeline.Id), ("source", source.Id), ("now", now));
 
         return await command.ExecuteScalarAsync(ct) is true;

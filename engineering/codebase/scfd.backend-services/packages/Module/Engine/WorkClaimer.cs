@@ -18,7 +18,7 @@ using WorkClaim = WoD.Sdk.Beta.Be.Scfd.Module.Engine.ScfdEngine.WorkClaim;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Claims one due work item under row locks with a fenced owner, or fails an item that cannot run.</summary>
+/// <summary>Claims one due item under row locks with a fenced owner, or ends one that needs no claim.</summary>
 internal sealed partial class WorkClaimer(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     IOptions<ScfdEngineOptions> options,
@@ -31,8 +31,8 @@ internal sealed partial class WorkClaimer(
     /// <summary>Holds the maximum number of counted claims per work item.</summary>
     internal const int MaxAttemptsPerItem = 5;
 
-    /// <summary>Holds the maximum number of failed work items per claim call.</summary>
-    private const int MaxFailedClaimsPerCall = 20;
+    /// <summary>Holds the maximum number of work items one claim call ends without claiming them.</summary>
+    private const int MaxEndedClaimsPerCall = 20;
 
     // A run r of an active pipeline p whose source s this host loaded and the instance keeps on.
     private const string RunCanWork = $"""
@@ -49,18 +49,18 @@ internal sealed partial class WorkClaimer(
     private const string HostIsOpen = "COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now AND hs.next_allowed_at<=@reachable";
 
     // The pools' own rules: what a run r may still claim, and whether its lane h is free for it.
-    private const string SharedRun = "COALESCE((r.frozen->'stage'->>'parallel')::int,1)<=1";
+    private static readonly string SharedRun = $"{ParallelFetches("r")}<=1";
 
-    private const string SharedLane = """
+    private static readonly string SharedLane = $"""
         NOT EXISTS(SELECT 1 FROM scfd.work_item busy JOIN scfd.runs busy_run ON busy_run.id=busy.run_id
             WHERE busy.host_key=h.host_key AND busy.lane=h.lane AND busy.state='running' AND busy.lease_until>@now
-            AND COALESCE((busy_run.frozen->'stage'->>'parallel')::int,1)<=1)
+            AND {ParallelFetches("busy_run")}<=1)
         """;
 
-    private const string ParallelRun = """
-        COALESCE((r.frozen->'stage'->>'parallel')::int,1)>1
+    private static readonly string ParallelRun = $"""
+        {ParallelFetches("r")}>1
           AND (SELECT count(*) FROM scfd.work_item busy WHERE busy.run_id=r.id
-            AND busy.state='running' AND busy.lease_until>@now)<(r.frozen->'stage'->>'parallel')::int
+            AND busy.state='running' AND busy.lease_until>@now)<{ParallelFetches("r")}
         """;
 
     /// <summary>Holds the shared pool's claim.</summary>
@@ -68,6 +68,10 @@ internal sealed partial class WorkClaimer(
 
     /// <summary>Holds the parallel pool's claim.</summary>
     internal static readonly string ParallelClaimSql = ClaimSql(ParallelRun);
+
+    // A value that is no small whole number counts as one: a failed cast would stop every claim, not fail one item.
+    private static string ParallelFetches(string run) =>
+        $"CASE WHEN {run}.frozen->'stage'->>'parallel' ~ '^[0-9]{{1,4}}$' THEN ({run}.frozen->'stage'->>'parallel')::int ELSE 1 END";
 
     private static string ClaimSql(string poolRule) => $"""
         SELECT w.id,w.run_id,w.pipeline_id,w.step,w.lane,w.host_key,w.target,w.payload,w.attempts,w.plan_ref,r.frozen,
@@ -91,7 +95,7 @@ internal sealed partial class WorkClaimer(
         """;
 
     /// <summary>Claims one due item from a pool, or returns null when no lane of it can work.</summary>
-    /// <remarks>Fails an item that cannot run in the claim's own transaction, then claims the next due one.</remarks>
+    /// <remarks>Ends an item that cannot run or needs no request in its transaction, then claims the next due one.</remarks>
     internal async Task<WorkClaim?> ClaimAsync(ClaimPoolType pool, CancellationToken ct)
     {
         Guid[] loaded = [.. eligible.Ids];
@@ -99,19 +103,19 @@ internal sealed partial class WorkClaimer(
         if (loaded.Length == 0)
             return null;
 
-        // An item failed here is no longer claimable, so each pass reaches the item behind it.
-        for (int failed = 0; failed < MaxFailedClaimsPerCall; failed++)
+        // An item ended here is no longer claimable, so each pass reaches the item behind it.
+        for (int ended = 0; ended < MaxEndedClaimsPerCall; ended++)
         {
-            (WorkClaim? claim, bool hasFailedOne) = await TryClaimAsync(pool, loaded, ct);
-            if (!hasFailedOne)
+            (WorkClaim? claim, bool hasEndedOne) = await TryClaimAsync(pool, loaded, ct);
+            if (!hasEndedOne)
                 return claim;
         }
 
         return null;
     }
 
-    /// <summary>Claims the first due item of a pool, or fails it when it cannot run; tells which happened.</summary>
-    private async Task<(WorkClaim? Claim, bool HasFailedOne)> TryClaimAsync(ClaimPoolType pool, Guid[] loaded, CancellationToken ct)
+    /// <summary>Claims the first due item of a pool, or ends it without a claim; tells which happened.</summary>
+    private async Task<(WorkClaim? Claim, bool HasEndedOne)> TryClaimAsync(ClaimPoolType pool, Guid[] loaded, CancellationToken ct)
     {
         DateTimeOffset now = clock.UtcNow;
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
@@ -160,11 +164,20 @@ internal sealed partial class WorkClaimer(
                 claim = new WorkClaim(item, frozen, plan, RandomNumberGenerator.GetHexString(32, lowercase: true));
         }
 
-        if (claim is null)
+        string? overtaken = claim is null ? null : await ReadOvertakenAsync(connection, transaction, item, type, ct);
+
+        if (claim is null || overtaken is not null)
         {
-            string? verdict = await FailUnrunnableAsync(connection, transaction, item, type, unrunnable!, now, ct);
+            string? verdict = overtaken is null
+                ? await FailUnrunnableAsync(connection, transaction, item, unrunnable!, now, ct)
+                : await FinishUnreadAsync(connection, transaction, item, overtaken, now, ct);
             await transaction.CommitAsync(ct);
-            LogWorkItemFailed(item.WorkItemId, item.RunId, unrunnable);
+            if (overtaken is null)
+            {
+                LogWorkItemFailed(item.WorkItemId, item.RunId, unrunnable);
+                await ReleaseTargetAsync(connection, item, type, now, ct);
+            }
+
             // After the commit, as a run's own completion does, and with this claim's connection given back.
             await connection.CloseAsync();
             if (verdict == "failed")
@@ -237,10 +250,48 @@ internal sealed partial class WorkClaimer(
         null => $"{what} could not be read (the document is incomplete).",
     };
 
+    /// <summary>Says why a claimed item needs no request any more, or null while its page is still to be read.</summary>
+    /// <remarks>Another run may read it while this one waits, as under a paused pipeline, which holds nothing.</remarks>
+    private static async Task<string?> ReadOvertakenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
+        WorkType? type, CancellationToken ct)
+    {
+        if (type == WorkType.Check && PostgresDiscoveryRepository.PayloadId(item, "linkId") is { } link)
+            return await connection.ScalarAsync(transaction, """
+                SELECT 1 FROM scfd.link_schedule s JOIN scfd.work_item w ON w.id=@item
+                WHERE s.link_id=@link AND s.last_checked_at>w.created_at
+                """, ct, ("item", item.WorkItemId), ("link", link)) is null
+                    ? null : "The link was checked after this item was queued; nothing was requested.";
+
+        // A follow-up's listing stays its run's until a read releases it or another run takes it.
+        if (type == WorkType.PostFollowUpCapture && PostgresDiscoveryRepository.PayloadId(item, "discoveryId") is { } listing)
+            return await connection.ScalarAsync(transaction,
+                "SELECT 1 FROM scfd.discoveries WHERE id=@listing AND reserved_run_id IS DISTINCT FROM @run",
+                ct, ("listing", listing), ("run", item.RunId)) is null
+                    ? null : "Another run took this listing over; nothing was requested.";
+
+        return null;
+    }
+
+    /// <summary>Ends an item that needs no request as done and finishes its run if none is left.</summary>
+    private static async Task<string?> FinishUnreadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
+        string message, DateTimeOffset now, CancellationToken ct)
+    {
+        await connection.ExecuteAsync(transaction,
+            """
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message='Worker lease expired.'
+              WHERE work_item_id=@id AND finished_at IS NULL;
+            INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,outcome,message)
+              VALUES(@run,@id,@attempt,@now,@now,'ok',@message);
+            UPDATE scfd.work_item SET state='done',attempts=@attempt,outcome='ok',last_error=NULL,finished_at=@now,
+              lease_owner=NULL,lease_until=NULL WHERE id=@id
+            """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("attempt", item.Attempt+1), ("now", now), ("message", message));
+
+        return await PostgresRunRepository.FinishAsync(connection, transaction, item.RunId, now, ct);
+    }
+
     /// <summary>Fails an item that cannot run and finishes its run if none is left; returns the verdict then.</summary>
-    /// <remarks>Its target is released as after a failed read, so the next run neither picks it first nor loses it.</remarks>
     private static async Task<string?> FailUnrunnableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
-        WorkType? type, string message, DateTimeOffset now, CancellationToken ct)
+        string message, DateTimeOffset now, CancellationToken ct)
     {
         await connection.ExecuteAsync(transaction,
             """
@@ -250,6 +301,16 @@ internal sealed partial class WorkClaimer(
               WHERE id=@id;
             UPDATE scfd.runs SET failed=failed+1,message=@message WHERE id=@run
             """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("now", now), ("message", message));
+
+        return await PostgresRunRepository.FinishAsync(connection, transaction, item.RunId, now, ct);
+    }
+
+    /// <summary>Releases a failed item's target as after a failed read, so it is neither picked first next nor lost.</summary>
+    /// <remarks>Call it after the failure's commit: a page listing the same ad holds the listing and wants the lane.</remarks>
+    private static async Task ReleaseTargetAsync(NpgsqlConnection connection, StepItem item, WorkType? type, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         if (type == WorkType.PostPreviewCapture)
             await PostgresDiscoveryRepository.CompletePageAsync(connection, transaction, item, now, ct);
         else if (type == WorkType.PostFollowUpCapture)
@@ -257,7 +318,7 @@ internal sealed partial class WorkClaimer(
         else if (type is WorkType.Check or WorkType.Refresh && PostgresDiscoveryRepository.PayloadId(item, "linkId") is { } link)
             await PostgresLinkRepository.RecordFailedCheckAsync(connection, transaction, link, now, ct);
 
-        return await PostgresRunRepository.FinishAsync(connection, transaction, item.RunId, now, ct);
+        await transaction.CommitAsync(ct);
     }
 
     [LoggerMessage(EventId = 1013, Level = LogLevel.Warning, Message = "Work item {WorkItemId} in run {RunId} failed at its claim: {Reason}")]

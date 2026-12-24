@@ -93,7 +93,7 @@ public sealed class OlxReplayTests
     }
 
     [Fact]
-    public async Task FollowUp_ShouldResumeWithoutASecondEvent_WhenTheWorkerStopsAfterThePostWasStored()
+    public async Task FollowUp_ShouldDeliverOnce_WhenTheWorkerStopsInsideItsCompletion()
     {
         await using var section = await OlxSection.StartAsync();
         var host = section.Host;
@@ -101,7 +101,7 @@ public sealed class OlxReplayTests
         section.Origin.Serve(OlxSection.AdUrl("Aa001"), OlxSection.Ad("Aa001"));
         await section.RunPreviewAsync();
         await section.QueueFollowUpAsync();
-        // The item's own completion fails, after the post and its event have committed in the save's transaction.
+        // The item's own write fails, after the post and its event were written in the same transaction.
         await host.ExecuteAsync("""
             CREATE FUNCTION scfd.fail_completion() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'worker stopped'; END $$;
             CREATE TRIGGER fail_completion BEFORE UPDATE ON scfd.work_item FOR EACH ROW
@@ -110,8 +110,8 @@ public sealed class OlxReplayTests
 
         await FluentActions.Awaiting(() => host.WorkAsync()).Should().ThrowAsync<PostgresException>().WithMessage("*worker stopped*");
 
-        (await host.PostsAsync()).Should().ContainSingle();
-        var stored = (await host.EventsAsync(section.SubscriptionId)).Should().ContainSingle().Subject;
+        (await host.PostsAsync()).Should().BeEmpty("nothing of a failed completion is stored");
+        (await host.EventsAsync(section.SubscriptionId)).Should().BeEmpty();
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries")).Should().Be("pending", "the run did not record the read");
 
         await host.ExecuteAsync("DROP TRIGGER fail_completion ON scfd.work_item");
@@ -120,9 +120,7 @@ public sealed class OlxReplayTests
 
         section.Origin.Requests.Count(url => url == OlxSection.AdUrl("Aa001")).Should().Be(2, "the retry reads the ad again");
         (await host.PostsAsync()).Should().ContainSingle().Which.Revision.Should().Be(1);
-        var events = await host.EventsAsync(section.SubscriptionId);
-        events.Should().ContainSingle().Which.EventId.Should().Be(stored.EventId);
-        events.Should().OnlyContain(item => item.Type == DeliveryEventType.PostNew);
+        (await host.EventsAsync(section.SubscriptionId)).Should().ContainSingle().Which.Type.Should().Be(DeliveryEventType.PostNew);
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries")).Should().Be("captured");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE status IN ('queued', 'running')")).Should().Be(0);
     }

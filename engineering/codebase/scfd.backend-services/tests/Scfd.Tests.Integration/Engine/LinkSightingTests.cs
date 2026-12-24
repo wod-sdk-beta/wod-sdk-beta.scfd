@@ -48,6 +48,26 @@ public sealed class LinkSightingTests
     }
 
     [Fact]
+    public async Task FollowUp_ShouldDeliverTheFinalVerdictLast_WhenAnotherPipelinesListingTurnsIt()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var (first, second) = await TwoAsync(host);
+        await using var scope = host.Services.CreateAsyncScope();
+        var selector = EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new()
+        {
+            TenantId = first.TenantId, Name = "only-first",
+            Selector = new() { ContentSources = new() { Include = [new() { PipelineId = first.PipelineId }], Exclude = [new() { PipelineId = second.PipelineId }] } },
+        }));
+        Publish(host, 1);
+        await RunAsync(host, first.PipelineId, WorkType.PostPreviewCapture);
+        await RunAsync(host, second.PipelineId, WorkType.PostPreviewCapture);
+
+        await RunAsync(host, first.PipelineId, WorkType.PostFollowUpCapture);
+
+        (await PulledAsync(host, selector.Id, 2)).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched);
+    }
+
+    [Fact]
     public async Task Capture_ShouldDeliverAKnownPost_WhenTheRunsLimitLeavesItsPageUnread()
     {
         await using var host = await EngineHost.StartAsync();

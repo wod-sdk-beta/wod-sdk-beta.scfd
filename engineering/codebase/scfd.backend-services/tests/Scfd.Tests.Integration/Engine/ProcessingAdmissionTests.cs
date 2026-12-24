@@ -95,6 +95,36 @@ public sealed class ProcessingAdmissionTests
     }
 
     [Fact]
+    public async Task Processing_ShouldTakeAReadingOnce_WhenOnlyAPausedPipelinesRunHoldsIt()
+    {
+        var processor = new RecordingProcessor();
+        await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));
+        var registration = await host.RegisterAsync();
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var registry = services.GetRequiredService<IRegistrationBroker>();
+        var runs = services.GetRequiredService<IRunBroker>();
+        var whole = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(whole.ContentSourceId)).ValueOrThrow();
+        var page = (await registry.GetPipelineAsync((await host.RegisterAsync(
+            pipelineScope: new() { Url = $"https://{source.Url.IdnHost}/listing" })).PipelineId)).ValueOrThrow();
+        await SaveReadingAsync(services, whole, source, host.Clock.GetUtcNow());
+        await SetPromptAsync(services, whole, source, processor.Key, 1);
+        await SetPromptAsync(services, page, source, processor.Key, 1);
+        var held = (await runs.StartAsync(whole.Id, WorkType.PostContentProcessing)).ValueOrThrow();
+        (await runs.SetPausedAsync(whole.Id, true)).ValueOrThrow();
+
+        var taken = (await runs.StartAsync(page.Id, WorkType.PostContentProcessing)).ValueOrThrow();
+        (await host.DrainAsync()).Should().Be(1);
+        (await runs.SetPausedAsync(whole.Id, false)).ValueOrThrow();
+        await host.DrainAsync();
+
+        (await runs.GetAsync(taken.Id)).ValueOrThrow().Captured.Should().Be(1, "nobody works a paused pipeline's run");
+        processor.Calls.Should().ContainSingle("the resumed run makes no second model call");
+        (await runs.GetAsync(held.Id)).ValueOrThrow().Status.Should().Be(RunStatus.Completed);
+    }
+
+    [Fact]
     public async Task ContentSourceOptOut_ShouldRefuseNewWorkAndStopAnAlreadyQueuedCall()
     {
         var processor = new RecordingProcessor();

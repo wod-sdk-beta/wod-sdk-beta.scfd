@@ -1,11 +1,9 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
-using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
@@ -16,7 +14,7 @@ namespace Scfd.Tests.Integration.Engine;
 /// <summary>One bad row stays one bad row: each failure is alone and the engine's other work goes on.</summary>
 public sealed class EngineIsolationTests
 {
-    private const string StoreMessage = "The fixture store refuses this capture.";
+    private const string StoreMessage = "A capture and an envelope with its extraction stamp are required.";
 
     [Fact]
     public async Task Scheduler_ShouldQueueTheOtherRows_AndMoveTheThrowingRowOn_WhenOneRowThrows()
@@ -220,13 +218,13 @@ public sealed class EngineIsolationTests
                 """);
     }
 
-    /// <summary>Wraps the module's post store to refuse every capture with <see cref="StoreMessage"/>.</summary>
+    /// <summary>Wraps the extractor to leave its envelopes without a stamp, so the post store refuses every capture.</summary>
     private static void RefuseCaptures(IServiceCollection services)
     {
-        ServiceDescriptor inner = services.Last(descriptor => descriptor.ServiceType == typeof(IPostBroker));
+        ServiceDescriptor inner = services.Last(descriptor => descriptor.ServiceType == typeof(IPostExtractor));
         services.Remove(inner);
-        services.AddScoped<IPostBroker>(provider =>
-            new RefusingPostBroker((IPostBroker)ActivatorUtilities.CreateInstance(provider, inner.ImplementationType!)));
+        services.Add(new(typeof(IPostExtractor), provider =>
+            new UnstampedExtractor((IPostExtractor)ActivatorUtilities.CreateInstance(provider, inner.ImplementationType!)), inner.Lifetime));
     }
 
     private enum AnswerType { Requested429, Gated, Done }
@@ -265,25 +263,11 @@ public sealed class EngineIsolationTests
         }
     }
 
-    private sealed class RefusingPostBroker(IPostBroker inner) : IPostBroker
+    private sealed class UnstampedExtractor(IPostExtractor inner) : IPostExtractor
     {
-        public Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid contentSourceId, Guid? runId, Capture capture,
-            PostEnvelope envelope, CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<CaptureSaveResult>.Fail(AppErrorFactory.Validation(StoreMessage)));
-
-        public Task<Result<PostModel>> ObserveLinkAsync(Guid contentSourceId, LinkObservation observation, Guid? runId = null,
-            CancellationToken cancellationToken = default) => inner.ObserveLinkAsync(contentSourceId, observation, runId, cancellationToken);
-
-        public Task<Result<PostModel>> GetPostAsync(Guid postId, CancellationToken cancellationToken = default) =>
-            inner.GetPostAsync(postId, cancellationToken);
-
-        public Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(int limit = 100,
-            CancellationToken cancellationToken = default) => inner.ListPostsAsync(limit, cancellationToken);
-
-        public Task<Result<PostMergeModel>> MergeAsync(Guid survivorId, Guid loserId,
-            CancellationToken cancellationToken = default) => inner.MergeAsync(survivorId, loserId, cancellationToken);
-
-        public Task<Result<PostMergeModel>> UnmergeAsync(Guid mergeId, CancellationToken cancellationToken = default) =>
-            inner.UnmergeAsync(mergeId, cancellationToken);
+        public async Task<Result<PostEnvelope>> ExtractAsync(Capture capture, ExtractionRequest request, CancellationToken cancellationToken = default) =>
+            (await inner.ExtractAsync(capture, request, cancellationToken)) is Result<PostEnvelope>.Success success
+                ? Result<PostEnvelope>.Ok(success.Value with { Extraction = null! })
+                : throw new InvalidOperationException("The fixture's page must extract.");
     }
 }

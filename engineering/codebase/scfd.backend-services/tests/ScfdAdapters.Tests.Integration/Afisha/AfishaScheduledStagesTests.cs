@@ -218,14 +218,14 @@ public sealed class AfishaScheduledStagesTests
     }
 
     [Fact]
-    public async Task FollowUp_ShouldAddNoSecondEvent_WhenTheWorkerDiesAfterThePostWasStored()
+    public async Task FollowUp_ShouldDeliverOnce_WhenTheWorkerDiesInsideItsCompletion()
     {
         await using var section = await AfishaSection.StartAsync();
         var host = section.Host;
         string url = section.ServeItem();
         await section.RunPreviewAsync();
         await section.QueueFollowUpAsync();
-        // The save commits the post and its event before the item is finished, so a refused finish stops the worker in between.
+        // The post and its event are written in the transaction that finishes the item, so a refused finish keeps neither.
         await host.ExecuteAsync("""
             CREATE FUNCTION scfd.stop_worker() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'worker stopped'; END $$;
             CREATE TRIGGER stop_worker BEFORE UPDATE ON scfd.work_item FOR EACH ROW
@@ -233,7 +233,7 @@ public sealed class AfishaScheduledStagesTests
             """);
         await FluentActions.Awaiting(() => host.WorkAsync()).Should().ThrowAsync<PostgresException>().WithMessage("*worker stopped*");
         await host.ExecuteAsync("DROP TRIGGER stop_worker ON scfd.work_item");
-        var delivered = (await host.EventsAsync(section.SubscriptionId)).Should().ContainSingle("the post was committed").Subject;
+        (await host.EventsAsync(section.SubscriptionId)).Should().BeEmpty("nothing of a failed completion is stored");
         (await DiscoveriesAsync(host)).Should().Be("pending 0", "the item was not finished");
 
         host.Clock.Advance(TimeSpan.FromMinutes(4));
@@ -241,9 +241,9 @@ public sealed class AfishaScheduledStagesTests
 
         section.Origin.Requests.Count(request => request == url).Should().Be(2, "the retry reads the article again");
         (await host.PostsAsync()).Should().ContainSingle().Which.Revision.Should().Be(1);
-        (await host.EventsAsync(section.SubscriptionId)).Should().ContainSingle().Which.EventId.Should().Be(delivered.EventId);
+        (await host.EventsAsync(section.SubscriptionId)).Should().ContainSingle();
         (await DiscoveriesAsync(host)).Should().Be("captured 0");
-        (await host.RunsAsync())[1].Should().Be("post_follow_up_capture completed exhausted captured=0 unchanged=1 failed=0 requests=1");
+        (await host.RunsAsync())[1].Should().Be("post_follow_up_capture completed exhausted captured=1 unchanged=0 failed=0 requests=1");
     }
 
     [Fact]

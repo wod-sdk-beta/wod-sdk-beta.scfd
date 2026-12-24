@@ -281,6 +281,40 @@ public sealed class PostgresDiscoveryRepositoryTests
         memberships.Should().BeEquivalentTo(new[] { registration.PipelineId, section.Id });
     }
 
+    [Fact]
+    public async Task FollowUp_ShouldReadAListingOnce_WhenAnotherSectionTakesItFromAPausedRun()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(Host);
+        using var scope = host.Services.CreateScope();
+        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
+        var whole = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId));
+        var section = EngineHost.Data(await registry.DeclarePipelineAsync(new()
+        {
+            ContentSourceId = whole.ContentSourceId, Scope = new() { Url = Catalog },
+            Schedules = [new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
+        }));
+        PublishCatalog(host, "2026-10-25T09:00:00Z");
+        host.Fetcher.Set(Detail, EventPage);
+        await RunAsync(host, whole.Id, WorkType.PostPreviewCapture);
+        await RunAsync(host, section.Id, WorkType.PostPreviewCapture);
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var held = EngineHost.Data(await runs.StartAsync(whole.Id, WorkType.PostFollowUpCapture));
+        EngineHost.Data(await runs.SetPausedAsync(whole.Id, true));
+
+        // The scheduler first asks whether the section has a listing due, then queues it.
+        (await scope.ServiceProvider.GetRequiredService<ScfdEngine>().QueueDueAsync()).Should().Be(1, "nobody works a paused pipeline's run");
+        (await host.DrainAsync()).Should().Be(1);
+        EngineHost.Data(await runs.SetPausedAsync(whole.Id, false));
+        await host.DrainAsync();
+
+        host.Fetcher.Calls.Count(url => url == Detail).Should().Be(1, "the section read it while the run was paused");
+        var run = EngineHost.Data(await runs.GetAsync(held.Id));
+        (run.Status, run.Failed, run.Captured).Should().Be((RunStatus.Completed, 0, 0));
+        (await host.ScalarAsync<string>("SELECT a.outcome||' '||a.message FROM scfd.step_attempts a WHERE a.run_id=@run", ("run", held.Id)))
+            .Should().Be("ok Another run took this listing over; nothing was requested.");
+    }
+
     /// <summary>Declares a second section, the catalog page's own, on a pipeline's source.</summary>
     private static async Task<PipelineModel> DeclareSectionAsync(IServiceProvider services, Guid pipelineId)
     {

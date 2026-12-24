@@ -54,6 +54,26 @@ public sealed class WorkClaimTests
         (await host.ScalarAsync<long>(QueueIndexReads)).Should().Be(0);
     }
 
+    [Fact]
+    public async Task Claim_ShouldFailOnlyItsOwnItem_WhenARunsParallelCannotBeRead()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var broken = (await host.RegisterAsync()).PipelineId;
+        var healthy = (await host.RegisterAsync(host: "elsewhere.uz")).PipelineId;
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        EngineHost.Data(await runs.StartAsync(broken, WorkType.PostPreviewCapture));
+        await host.ExecuteAsync("UPDATE scfd.runs SET frozen=jsonb_set(frozen,'{stage,parallel}','\"many\"')");
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        EngineHost.Data(await runs.StartAsync(healthy, WorkType.Capture));
+
+        var claim = await ClaimAsync(host, ClaimPoolType.Shared);
+
+        claim!.Item.PipelineId.Should().Be(healthy);
+        (await host.ScalarAsync<string>("SELECT state||' '||last_error FROM scfd.work_item WHERE pipeline_id=@id", ("id", broken)))
+            .Should().Be("failed The run's frozen settings could not be read (JsonException at $.stage.parallel).");
+    }
+
     /// <summary>Closes the host's connections and waits until their server processes have reported what they read.</summary>
     private static async Task CloseAsync(EngineHost host)
     {

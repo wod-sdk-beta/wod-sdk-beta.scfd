@@ -186,8 +186,7 @@ internal sealed partial class WorkExecutor(
             && (error is WorkCompletion.StoreRefusalException || EngineExceptions.IsRejectedData(error)))
         {
             // The refused completion rolled back; a fresh fenced one fails the item, since the same data is refused again.
-            string message = error is WorkCompletion.StoreRefusalException ? error.Message
-                : $"The store rejected the data ({ExceptionNames.NameOf(error)}).";
+            string message = WorkCompletion.RefusalMessage(error);
             LogResultRefused(claim.Item.WorkItemId, claim.Item.RunId, ExceptionNames.NameOf(error));
             if (index is int refusedOperation)
                 trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: message));

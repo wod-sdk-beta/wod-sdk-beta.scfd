@@ -1,3 +1,4 @@
+using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
@@ -20,16 +21,29 @@ internal sealed partial class ModulePostBroker
     /// <inheritdoc />
     public async Task<Result<PostModel>> ObserveLinkAsync(Guid contentSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(observation.ExternalKey) || !ObservationReasons.Contains(observation.Reason) || !Enum.IsDefined(observation.SignalType))
-            return Invalid<PostModel>("The observation requires a source-local key, a supported reason and a valid signal.");
-        if (observation.ObservedAtUtc is { } stated && stated.Offset != TimeSpan.Zero)
-            return Invalid<PostModel>("ObservedAtUtc must use UTC.");
-        if (PostEvidenceRules.IsAhead(observation.ObservedAtUtc, clock.UtcNow))
-            return Invalid<PostModel>(PostEvidenceRules.AheadMessage(nameof(LinkObservation.ObservedAtUtc)));
+        // Refused before the posts lock is waited for.
+        if (ObservationProblem(observation) is { } problem)
+            return Invalid<PostModel>(problem);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
+        var observed = await ObserveLinkAsync(connection, transaction, contentSourceId, observation, runId, cancellationToken);
+
+        if (observed is Result<PostModel>.Success)
+            await transaction.CommitAsync(cancellationToken);
+
+        return observed;
+    }
+
+    /// <summary>Records an observation on a transaction that holds the posts lock; the caller commits it.</summary>
+    /// <remarks>A failure wrote nothing.</remarks>
+    internal async Task<Result<PostModel>> ObserveLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid contentSourceId,
+        LinkObservation observation, Guid? runId, CancellationToken cancellationToken)
+    {
+        if (ObservationProblem(observation) is { } problem)
+            return Invalid<PostModel>(problem);
+
         var link = await PostgresLinkRepository.FindByExternalKeyAsync(connection, transaction, contentSourceId, StoredText.Clean(observation.ExternalKey), cancellationToken);
 
         if (link is null) return Missing<PostModel>("Link not found in the source.");
@@ -42,7 +56,6 @@ internal sealed partial class ModulePostBroker
         if (!checkable && observation.SignalType != LinkSignalType.Present)
         {
             var abstained = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-            await transaction.CommitAsync(cancellationToken);
 
             return Result<PostModel>.Ok(abstained);
         }
@@ -58,7 +71,6 @@ internal sealed partial class ModulePostBroker
         if (logged == 0 || !(isNewer || isSavedRead))
         {
             var current = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-            await transaction.CommitAsync(cancellationToken);
 
             return Result<PostModel>.Ok(current);
         }
@@ -84,14 +96,24 @@ internal sealed partial class ModulePostBroker
             await DeliveryEventWriter.AppendAsync(connection, transaction, changed, before.Status, DeliveryEventType.LinkState, runId, link.Id, now, postFilters, [], cancellationToken);
             // Live links resolve the post first, so a link's state can change what the post says.
             await DeliveryEventWriter.AppendVerdictsAsync(connection, transaction, changed, before, runId, link.Id, now, postFilters, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
 
             return Result<PostModel>.Ok(changed);
         }
 
         var post = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
-        await transaction.CommitAsync(cancellationToken);
 
         return Result<PostModel>.Ok(post);
+    }
+
+    private string? ObservationProblem(LinkObservation observation)
+    {
+        if (string.IsNullOrWhiteSpace(observation.ExternalKey) || !ObservationReasons.Contains(observation.Reason) || !Enum.IsDefined(observation.SignalType))
+            return "The observation requires a source-local key, a supported reason and a valid signal.";
+        if (observation.ObservedAtUtc is { } stated && stated.Offset != TimeSpan.Zero)
+            return "ObservedAtUtc must use UTC.";
+
+        return PostEvidenceRules.IsAhead(observation.ObservedAtUtc, clock.UtcNow)
+            ? PostEvidenceRules.AheadMessage(nameof(LinkObservation.ObservedAtUtc))
+            : null;
     }
 }

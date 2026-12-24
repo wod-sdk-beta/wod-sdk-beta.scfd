@@ -82,6 +82,53 @@ public sealed class LinkCheckQueueTests
     }
 
     [Fact]
+    public async Task Check_ShouldNotAskForALinkAgain_WhenItWasCheckedWhileItsRunWasPaused()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var paused = await StartWithTwoLinksAsync(host, new(), ManualCheck());
+        var active = await host.RegisterAsync(schedules: [ManualCheck()], limits: new() { MaxProbes = 1 },
+            pipelineScope: new() { Url = "https://mstar.uz/other" });
+        host.Clock.Advance(TimeSpan.FromHours(6));
+        host.Fetcher.Calls.Clear();
+        host.Fetcher.Set(First, string.Empty, status: 404);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var held = EngineHost.Data(await runs.StartAsync(paused, WorkType.Check));
+        EngineHost.Data(await runs.SetPausedAsync(paused, true));
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        await RunAsync(host, active.PipelineId, WorkType.Check);
+
+        EngineHost.Data(await runs.SetPausedAsync(paused, false));
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        await host.DrainAsync();
+
+        host.Fetcher.Calls.Should().Equal([First, Second], "the first link was checked after the paused run queued it");
+        (await host.ScalarAsync<string>("SELECT l.status||' '||s.consecutive_missing FROM scfd.post_links l JOIN scfd.link_schedule s ON s.link_id=l.id WHERE l.url=@url",
+            ("url", First))).Should().Be("suspect 1", "one missing read is not two");
+        var run = EngineHost.Data(await runs.GetAsync(held.Id));
+        (run.Status, run.Failed, run.Pages).Should().Be((RunStatus.Completed, 0, 1));
+        (await host.ScalarAsync<string>("""
+            SELECT w.state||' '||a.outcome||' '||a.message FROM scfd.work_item w JOIN scfd.step_attempts a ON a.work_item_id=w.id
+            WHERE w.run_id=@run AND w.target=@url
+            """, ("run", held.Id), ("url", First))).Should().Be("done ok The link was checked after this item was queued; nothing was requested.");
+    }
+
+    [Fact]
+    public async Task CheckRun_ShouldReachTheNextLink_WhenTheOldestDueAddressIsTooLongToQueue()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var pipeline = await StartWithTwoLinksAsync(host, new() { MaxProbes = 1 }, ManualCheck());
+        await host.ExecuteAsync("UPDATE scfd.post_links SET url=@long WHERE url=@url",
+            ("long", "https://mstar.uz/events/" + new string('x', RunPlanner.MaxAddressLength)), ("url", First));
+        host.Clock.Advance(TimeSpan.FromDays(1));
+        host.Fetcher.Calls.Clear();
+
+        await RunAsync(host, pipeline, WorkType.Check);
+
+        host.Fetcher.Calls.Should().Equal([Second], "an address no run can queue takes no place in the limit");
+    }
+
+    [Fact]
     public async Task CheckRun_ShouldReachItsOwnLinks_BehindEveryLinkOfAnotherSection()
     {
         await using var host = await EngineHost.StartAsync();

@@ -208,9 +208,12 @@ internal static class RunPlanner
         }
         else if (kind is WorkType.Check or WorkType.Refresh)
         {
-            foreach ((Guid linkId, string url, string externalKey) in await ReadDueLinksAsync(connection, transaction, frozen, now, ct))
-                await EnqueueAsync(connection, transaction, frozen, runId,
-                    new StepTarget { StepKey = steps[0], Target = url, Payload = JsonSerializer.SerializeToElement(new { linkId, externalKey }) }, now, ct);
+            var links = await ReadDueLinksAsync(connection, transaction, frozen, now, ct);
+            await EnqueueRangeAsync(connection, transaction, frozen, runId, [.. links.Select(link => new StepTarget
+            {
+                StepKey = steps[0], Target = link.Url,
+                Payload = JsonSerializer.SerializeToElement(new { linkId = link.Id, externalKey = link.ExternalKey }),
+            })], now, ct);
         }
         else
         {
@@ -227,7 +230,7 @@ internal static class RunPlanner
     }
 
     /// <summary>Reads the known links a check or refresh run takes, the longest due first.</summary>
-    /// <remarks>Reads on past the links outside the pipeline's scope, so they never use up its limit.</remarks>
+    /// <remarks>Reads on past the links no run of the pipeline can queue, so they never use up its limit.</remarks>
     private static async Task<List<(Guid Id, string Url, string ExternalKey)>> ReadDueLinksAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, FrozenRun frozen, DateTimeOffset now, CancellationToken ct)
     {
@@ -251,7 +254,8 @@ internal static class RunPlanner
                 ("now", now), ("page", DueLinkPage), ("skip", skip));
             await using NpgsqlDataReader reader = await known.ExecuteReaderAsync(ct);
             for (read = 0; await reader.ReadAsync(ct); read++)
-                if (links.Count < limit && IsInScope(reader.GetString(1), frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter))
+                if (links.Count < limit && IsInScope(reader.GetString(1), frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter)
+                    && PostgresDiscoveryRepository.Address(reader.GetString(1)).Length <= MaxAddressLength)
                     links.Add((reader.GetGuid(0), reader.GetString(1), reader.GetString(2)));
         }
 
@@ -309,6 +313,7 @@ internal static class RunPlanner
         return !scope.IsRestrictedToPath && uri.IsDefaultPort;
     }
 
+    /// <summary>Queues one target of a run, unless the run cannot queue it or its page limit is reached.</summary>
     internal static async Task<EnqueueResultType> EnqueueAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -318,32 +323,18 @@ internal static class RunPlanner
         DateTimeOffset now,
         CancellationToken ct)
     {
-        StepDescriptor? step = frozen.Adapter.Steps.SingleOrDefault(candidate => candidate.Key == target.StepKey);
-        var contentSourceAddress = ContentSourceAddress.Resolve(frozen.ContentSource, frozen.Adapter);
-
-        if (step is null || contentSourceAddress is null
-            || (frozen.Type != WorkType.PostContentProcessing && !IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter)))
-            return EnqueueResultType.Skipped;
-
-        frozen.Pipeline.Steps.TryGetValue(step.Key, out StepOverride? change);
-
-        if (step.IsOptional && change?.IsEnabled != true)
-            return EnqueueResultType.Skipped;
-
-        string address = frozen.Type == WorkType.PostContentProcessing ? target.Target : PostgresDiscoveryRepository.Address(target.Target);
-
-        if (address.Length > MaxAddressLength)
+        if (ToWorkRow(frozen, target, now) is not { } row)
             return EnqueueResultType.Skipped;
 
         if (frozen.Pipeline.Limits.MaxPages is { } pageLimit && PageSteps(frozen) is var pageSteps
-            && pageSteps.Contains(step.Key, StringComparer.Ordinal))
+            && pageSteps.Contains(row.Step, StringComparer.Ordinal))
         {
             // Admission runs under the run's row lock and counts the whole frontier, queued work included.
             await using NpgsqlCommand count = connection.Command(transaction,
                 """
                 SELECT CASE WHEN EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND step=@step AND target=@target)
                     THEN -1 ELSE (SELECT count(*)::int FROM scfd.work_item WHERE run_id=@run AND step=ANY(@pages)) END
-                """, ("run", runId), ("step", step.Key), ("target", address), ("pages", pageSteps));
+                """, ("run", runId), ("step", row.Step), ("target", row.Target), ("pages", pageSteps));
             int admitted = (int)(await count.ExecuteScalarAsync(ct))!;
 
             if (admitted < 0)
@@ -351,6 +342,63 @@ internal static class RunPlanner
             if (admitted >= pageLimit)
                 return EnqueueResultType.PageLimit;
         }
+
+        HashSet<Guid> added = await InsertRangeAsync(connection, transaction, frozen, runId, [row], now, ct);
+
+        return added.Count == 0 ? EnqueueResultType.Skipped : EnqueueResultType.Enqueued;
+    }
+
+    /// <summary>Queues a run's targets in their order, in one write; tells which of them it queued.</summary>
+    internal static async Task<bool[]> EnqueueRangeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        FrozenRun frozen,
+        Guid runId,
+        IReadOnlyList<StepTarget> targets,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        var queued = new bool[targets.Count];
+
+        // A page limit counts the run's frontier before each insert, so its pages are queued one at a time.
+        if (frozen.Pipeline.Limits.MaxPages is not null && PageSteps(frozen) is var pageSteps
+            && targets.Any(target => pageSteps.Contains(target.StepKey, StringComparer.Ordinal)))
+        {
+            for (int index = 0; index < targets.Count; index++)
+                queued[index] = await EnqueueAsync(connection, transaction, frozen, runId, targets[index], now, ct) == EnqueueResultType.Enqueued;
+
+            return queued;
+        }
+
+        WorkRow?[] rows = [.. targets.Select(target => ToWorkRow(frozen, target, now))];
+        HashSet<Guid> added = await InsertRangeAsync(connection, transaction, frozen, runId, [.. rows.OfType<WorkRow>()], now, ct);
+
+        for (int index = 0; index < targets.Count; index++)
+            queued[index] = rows[index] is { } row && added.Contains(row.Id);
+
+        return queued;
+    }
+
+    /// <summary>Builds the work item a target becomes, or null when the run cannot queue it.</summary>
+    private static WorkRow? ToWorkRow(FrozenRun frozen, StepTarget target, DateTimeOffset now)
+    {
+        StepDescriptor? step = frozen.Adapter.Steps.SingleOrDefault(candidate => candidate.Key == target.StepKey);
+        var contentSourceAddress = ContentSourceAddress.Resolve(frozen.ContentSource, frozen.Adapter);
+
+        if (step is null || contentSourceAddress is null
+            || (frozen.Type != WorkType.PostContentProcessing && !IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter)))
+            return null;
+
+        frozen.Pipeline.Steps.TryGetValue(step.Key, out StepOverride? change);
+
+        if (step.IsOptional && change?.IsEnabled != true)
+            return null;
+
+        string address = frozen.Type == WorkType.PostContentProcessing ? target.Target : PostgresDiscoveryRepository.Address(target.Target);
+
+        if (address.Length > MaxAddressLength)
+            return null;
+
         StepCapabilityPolicy? policy = frozen.ContentSource.CapabilityPolicy.Steps.GetValueOrDefault(step.Key);
         string lane = frozen.Type == WorkType.PostContentProcessing ? PostgresProcessingRepository.Step
             : change?.Lane ?? policy?.Lane ?? frozen.ContentSource.CapabilityPolicy.Defaults?.Lane ?? step.Lane;
@@ -360,24 +408,43 @@ internal static class RunPlanner
             ? step.Requires with { Pace = new() { Gap = tuned.GapMs is { } gapMs ? TimeSpan.FromMilliseconds(gapMs) : null } }
             : step.Requires;
         var plan = new ResolvedPlan { StepKey = step.Key, HostKey = contentSourceAddress.HostKey, Lane = lane, Requirements = requirements };
-        await connection.ExecuteAsync(transaction,
-            "INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES(@host,@now,@now) ON CONFLICT DO NOTHING", ct,
-            ("host", plan.HostKey), ("now", now));
-        await connection.ExecuteAsync(transaction,
-            "INSERT INTO scfd.host_lane(host_key,lane) VALUES(@host,@lane) ON CONFLICT DO NOTHING", ct,
-            ("host", plan.HostKey), ("lane", lane));
-        int added = await connection.ExecuteAsync(transaction,
+
+        return new(Guid.CreateVersion7(now), step.Key, plan.HostKey, lane, StoreJson.Write(plan), address,
+            StoredText.CleanJson(target.Payload), (short)(target.PriorityLevel ?? WorkPriorityLevel.Fresh));
+    }
+
+    /// <summary>Writes a run's work items, their host and lanes first; returns the ids of those it added.</summary>
+    private static async Task<HashSet<Guid>> InsertRangeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
+        Guid runId, WorkRow[] rows, DateTimeOffset now, CancellationToken ct)
+    {
+        var added = new HashSet<Guid>();
+
+        if (rows.Length == 0)
+            return added;
+
+        // One source has one host, so every item of a run waits for the same one.
+        await using NpgsqlCommand command = connection.Command(transaction,
             """
+            INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES(@host,@now,@now) ON CONFLICT DO NOTHING;
+            INSERT INTO scfd.host_lane(host_key,lane) SELECT DISTINCT @host,lane FROM unnest(@lanes) lane ON CONFLICT DO NOTHING;
             INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,plan_ref,route,target,payload,
                 priority,due_at,not_before,created_at)
-            VALUES(@id,@run,@pipeline,@host,@step,@lane,@plan::jsonb,'static',@target,@payload::jsonb,@priority,@now,@now,@now)
+            SELECT id,@run,@pipeline,@host,step,lane,plan::jsonb,'static',target,payload::jsonb,priority,@now,@now,@now
+            FROM unnest(@ids,@steps,@lanes,@plans,@targets,@payloads,@priorities) WITH ORDINALITY
+                AS item(id,step,lane,plan,target,payload,priority,position)
+            ORDER BY position
             ON CONFLICT(run_id,step,target) DO NOTHING
-            """, ct, ("id", Guid.CreateVersion7(now)), ("run", runId),
-            ("pipeline", frozen.Pipeline.Id), ("host", plan.HostKey), ("step", step.Key), ("lane", lane),
-            ("plan", StoreJson.Write(plan)), ("target", address),
-            ("payload", StoredText.CleanJson(target.Payload)), ("priority", (short)(target.PriorityLevel ?? WorkPriorityLevel.Fresh)), ("now", now));
+            RETURNING id
+            """, ("run", runId), ("pipeline", frozen.Pipeline.Id), ("host", rows[0].HostKey), ("now", now),
+            ("ids", rows.Select(row => row.Id).ToArray()), ("steps", rows.Select(row => row.Step).ToArray()),
+            ("lanes", rows.Select(row => row.Lane).ToArray()), ("plans", rows.Select(row => row.Plan).ToArray()),
+            ("targets", rows.Select(row => row.Target).ToArray()), ("payloads", rows.Select(row => row.Payload).ToArray()),
+            ("priorities", rows.Select(row => row.Priority).ToArray()));
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            added.Add(reader.GetGuid(0));
 
-        return added == 0 ? EnqueueResultType.Skipped : EnqueueResultType.Enqueued;
+        return added;
     }
 
     /// <summary>Names the steps whose pages count against <see cref="PipelineLimits.MaxPages"/>.</summary>
@@ -508,6 +575,17 @@ internal static class RunPlanner
     }
 
     internal enum EnqueueResultType { Skipped, Enqueued, PageLimit }
+
+    /// <summary>Represents one work item a queueing is about to write.</summary>
+    /// <param name="Id">The item's new id.</param>
+    /// <param name="Step">The step's key.</param>
+    /// <param name="HostKey">The host the item waits for.</param>
+    /// <param name="Lane">The host's lane.</param>
+    /// <param name="Plan">The resolved plan as JSON.</param>
+    /// <param name="Target">The address, or the capture's id for processing.</param>
+    /// <param name="Payload">The payload as JSON, or null.</param>
+    /// <param name="Priority">The claim priority.</param>
+    private sealed record WorkRow(Guid Id, string Step, string HostKey, string Lane, string Plan, string Target, string? Payload, short Priority);
 
     /// <summary>Reports to a <see cref="QueueAsync"/> caller whether the call inserted a run or reused one.</summary>
     internal sealed class QueueOutcome

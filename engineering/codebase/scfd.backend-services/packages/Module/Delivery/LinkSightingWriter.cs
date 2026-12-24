@@ -11,7 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Records that a pipeline's run listed links the store already holds, and delivers their posts.</summary>
-/// <remarks>A capture records its own sighting; this covers the listed links a run does not capture again.</remarks>
+/// <remarks>Covers the listed links a run does not capture again; every call's transaction holds the posts lock.</remarks>
 internal sealed class LinkSightingWriter(
     IEnumerable<IDeliveryPostFilter> filters,
     ListingFieldMaps listingMaps,
@@ -53,8 +53,6 @@ internal sealed class LinkSightingWriter(
     {
         if (found.Count == 0) return;
 
-        // The lock comes before the rows: a capture that holds it may be recording the same link.
-        await connection.LockPostsAsync(transaction, ct);
         var added = await PostgresLinkPipelineRepository.AddRangeAsync(connection, transaction, found, now, ct);
         foreach (var chunk in added.GroupBy(row => row.PostId, row => row.Found).Chunk(DeliveryEventWriter.BackfillChunkSize))
         {

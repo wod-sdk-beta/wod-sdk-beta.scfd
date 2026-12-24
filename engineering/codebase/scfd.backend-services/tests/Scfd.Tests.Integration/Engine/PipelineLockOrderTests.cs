@@ -103,6 +103,61 @@ public sealed class PipelineLockOrderTests
     }
 
     [Fact]
+    public async Task Completions_ShouldEnd_WhileAClaimAndACancelRunBesideThem()
+    {
+        await using var host = await EngineHost.StartAsync();
+        string[] sites = ["mstar.uz", "voyage.uz", "elsewhere.uz"];
+        var pipelines = new List<Guid>();
+        foreach (string site in sites)
+        {
+            pipelines.Add((await host.RegisterAsync(site)).PipelineId);
+            host.Fetcher.Set($"https://{site}/sitemap.xml", $"<urlset><url><loc>https://{site}/events/1</loc></url></urlset>", "application/xml");
+            host.Fetcher.Set($"https://{site}/events/1", """
+                <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event","name":"The fixture event",
+                "description":"A music concert.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
+                """);
+        }
+        using var firstScope = host.Services.CreateScope();
+        using var secondScope = host.Services.CreateScope();
+        using var besideScope = host.Services.CreateScope();
+        var runs = besideScope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var firstEngine = firstScope.ServiceProvider.GetRequiredService<ScfdEngine>();
+        var secondEngine = secondScope.ServiceProvider.GetRequiredService<ScfdEngine>();
+        // Each run reads its listing page and leaves its ad claimed before the next one is queued.
+        var first = EngineHost.Data(await runs.StartAsync(pipelines[0]));
+        await host.ProcessAsync();
+        var firstClaim = (await firstEngine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None))!;
+        var second = EngineHost.Data(await runs.StartAsync(pipelines[1]));
+        await host.ProcessAsync();
+        var secondClaim = (await secondEngine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None))!;
+        new[] { firstClaim.Item.RunId, secondClaim.Item.RunId }.Should().Equal(first.Id, second.Id);
+        EngineHost.Data(await runs.StartAsync(pipelines[2]));
+        // The first completion writes its lane last and waits there, with everything else it wrote held.
+        await host.ExecuteAsync("UPDATE scfd.host_lane SET consecutive_failures=1 WHERE host_key='mstar.uz'");
+        await using var rival = new NpgsqlConnection(host.ConnectionString);
+        await rival.OpenAsync();
+        await using var held = await rival.BeginTransactionAsync();
+        await using (var take = new NpgsqlCommand("SELECT 1 FROM scfd.host_lane WHERE host_key='mstar.uz' FOR NO KEY UPDATE", rival, held))
+            await take.ExecuteNonQueryAsync();
+
+        var completingFirst = Task.Run(() => firstEngine.ExecuteAsync(firstClaim, CancellationToken.None));
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 1);
+        var completingSecond = Task.Run(() => secondEngine.ExecuteAsync(secondClaim, CancellationToken.None));
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 2);
+        var claimed = await besideScope.ServiceProvider.GetRequiredService<ScfdEngine>().ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None);
+        EngineHost.Data(await runs.CancelAsync(second.Id));
+        var cancellingFirst = Task.Run(() => runs.CancelAsync(first.Id));
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 3);
+        await held.RollbackAsync();
+        await Task.WhenAll(completingFirst, completingSecond, cancellingFirst);
+
+        claimed.Should().NotBeNull("a claim waits for no completion");
+        (await host.ScalarAsync<string>("SELECT status||' '||captured FROM scfd.runs WHERE id=@id", ("id", first.Id))).Should().Be("completed 1");
+        (await host.ScalarAsync<string>("SELECT status||' '||captured FROM scfd.runs WHERE id=@id", ("id", second.Id))).Should().Be("cancelled 0");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Pages_ShouldBothFinish_WhenTheyListTheSameAdsInOppositeOrder()
     {
         const string catalog = "https://mstar.uz/sitemap.xml";
@@ -126,8 +181,9 @@ public sealed class PipelineLockOrderTests
 
         var reading = Task.Run(() => host.ProcessAsync());
         await UntilAsync(async () => await host.ScalarAsync<long>(RowWaiters) == 1);
+        // The second completion waits for the posts lock the first one holds, not for its listings.
         var readingBeside = Task.Run(() => host.ProcessAsync());
-        await UntilAsync(async () => await host.ScalarAsync<long>(RowWaiters) == 2);
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 2);
         await held.RollbackAsync();
 
         (await Task.WhenAll(reading, readingBeside)).Should().OnlyContain(isRead => isRead);
@@ -208,6 +264,56 @@ public sealed class PipelineLockOrderTests
 
         (await updating).Should().BeOfType<Result<PipelineModel>.Success>();
         (await host.ScalarAsync<string>("SELECT check_capability FROM scfd.post_links")).Should().Be("full");
+    }
+
+    [Fact]
+    public async Task Claim_ShouldNotDeadlock_WhenItFailsAnItemWhileAPageThatListsItsAdCompletes()
+    {
+        const string catalog = "https://mstar.uz/sitemap.xml";
+        await using var host = await EngineHost.StartAsync();
+        var pipeline = (await host.RegisterAsync(schedules:
+        [
+            new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 1 } },
+            new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 1, Parallel = 2 } },
+        ])).PipelineId;
+        host.Fetcher.Set(catalog, "<urlset><url><loc>https://mstar.uz/events/1</loc></url></urlset>", "application/xml");
+        await StartAsync(host, pipeline, WorkType.PostPreviewCapture);
+        await host.DrainAsync();
+        await StartAsync(host, pipeline, WorkType.PostFollowUpCapture);
+        // Every claim is lost with its worker, so the next one fails the item.
+        for (int claim = 0; claim < ScfdEngine.MaxAttemptsPerItem; claim++)
+        {
+            (await ClaimAsync(host, ScfdEngine.ClaimPoolType.Parallel)).Should().NotBeNull();
+            host.Clock.Advance(TimeSpan.FromSeconds(31));
+        }
+
+        // A failure count for the page to clear, so its completion writes the lane row after the listing.
+        await host.ExecuteAsync("UPDATE scfd.host_lane SET consecutive_failures=1");
+        await StartAsync(host, pipeline, WorkType.PostPreviewCapture);
+        await using var rival = new NpgsqlConnection(host.ConnectionString);
+        await rival.OpenAsync();
+        await using var held = await rival.BeginTransactionAsync();
+        await using (var take = new NpgsqlCommand("SELECT 1 FROM scfd.catalog_pages FOR NO KEY UPDATE", rival, held))
+            await take.ExecuteNonQueryAsync();
+
+        // The page holds the listing and waits; the claim then fails the item of that listing.
+        var reading = Task.Run(() => host.ProcessAsync());
+        await UntilAsync(async () => await host.ScalarAsync<long>(RowWaiters) == 1);
+        var claiming = Task.Run(() => ClaimAsync(host, ScfdEngine.ClaimPoolType.Parallel));
+        await UntilAsync(async () => await host.ScalarAsync<long>(RowWaiters) == 2);
+        await held.RollbackAsync();
+
+        (await reading).Should().BeTrue("a page that ends in a deadlock waits out its lease");
+        (await claiming).Should().BeNull();
+        (await host.ScalarAsync<string>("SELECT detail_state||' '||detail_attempts||' '||(reserved_run_id IS NULL) FROM scfd.discoveries"))
+            .Should().Be("failed 1 true", "the failed item still releases its listing");
+    }
+
+    private static async Task<ScfdEngine.WorkClaim?> ClaimAsync(EngineHost host, ScfdEngine.ClaimPoolType pool)
+    {
+        using var scope = host.Services.CreateScope();
+
+        return await scope.ServiceProvider.GetRequiredService<ScfdEngine>().ClaimAsync(pool, CancellationToken.None);
     }
 
     private static async Task StartAsync(EngineHost host, Guid pipeline, WorkType type)

@@ -18,6 +18,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -44,23 +45,36 @@ internal sealed partial class ModulePostBroker(
     /// <inheritdoc />
     public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
     {
-        if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null)
-            return Invalid<CaptureSaveResult>("A capture and an envelope with its extraction stamp are required.");
-
-        (capture, envelope) = (StoredText.Clean(capture), StoredText.Clean(envelope));
-
-        if (string.IsNullOrWhiteSpace(capture.ExternalKey) || !IsWebUrl(capture.Url) || !IsWebUrl(capture.RequestUrl) || !IsWebUrl(capture.FinalUrl) || !Enum.IsDefined(capture.RoleType))
-            return Invalid<CaptureSaveResult>("A capture requires a source-local key and absolute HTTP(S) URLs.");
-        if (capture.CapturedAtUtc.Offset != TimeSpan.Zero)
-            return Invalid<CaptureSaveResult>("CapturedAtUtc must use UTC.");
-        if (envelope.Extras?.TryGetValue("listing", out var listing) == true && ListingProjection.HasCombinedOrNumericEnumValue(listing))
-            return Invalid<CaptureSaveResult>("A listing field with a fixed set of values takes one name, not a number or a comma-separated list.");
+        // Refused before the posts lock is waited for.
+        if (CaptureProblem(ref capture, ref envelope) is { } problem)
+            return Invalid<CaptureSaveResult>(problem);
 
         // Read before this save holds a connection: under the posts lock it must never wait for a second one.
-        var source = await db.ContentSourceSettings.AsNoTracking().SingleOrDefaultAsync(row => row.ContentSourceId == contentSourceId, cancellationToken);
+        var source = await ReadSettingsAsync(contentSourceId, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
+        var saved = await SaveCaptureAsync(connection, transaction, source, contentSourceId, runId, capture, envelope, cancellationToken);
+
+        if (saved is Result<CaptureSaveResult>.Success)
+            await transaction.CommitAsync(cancellationToken);
+
+        return saved;
+    }
+
+    /// <summary>Reads the settings a capture's save needs, on a connection of its own.</summary>
+    internal Task<ContentSourceSettingsEntity?> ReadSettingsAsync(Guid contentSourceId, CancellationToken ct) =>
+        db.ContentSourceSettings.AsNoTracking().SingleOrDefaultAsync(row => row.ContentSourceId == contentSourceId, ct);
+
+    /// <summary>Saves a capture on a transaction that holds the posts lock; the caller commits it.</summary>
+    /// <remarks>A failure wrote nothing. The source's settings are read before, by <see cref="ReadSettingsAsync"/>.</remarks>
+    internal async Task<Result<CaptureSaveResult>> SaveCaptureAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        ContentSourceSettingsEntity? source, Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope,
+        CancellationToken cancellationToken)
+    {
+        if (CaptureProblem(ref capture, ref envelope) is { } problem)
+            return Invalid<CaptureSaveResult>(problem);
+
         var available = await PostgresPostRepository.ReadSourceAvailabilityAsync(connection, transaction, contentSourceId, cancellationToken);
 
         if (source is null || available is null)
@@ -101,7 +115,6 @@ internal sealed partial class ModulePostBroker(
         {
             var newer = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
             await DeliveryEventWriter.AppendFoundAsync(connection, transaction, newer, foundBy, runId, link.Id, now, postFilters, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
 
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = newer, LinkId = link.Id, CaptureId = null, IsUpdated = false });
         }
@@ -135,16 +148,32 @@ internal sealed partial class ModulePostBroker(
 
             var post = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
             await DeliveryEventWriter.AppendAsync(connection, transaction, post, before, isNewPost ? DeliveryEventType.PostNew : DeliveryEventType.PostChanged, runId, link.Id, now, postFilters, foundBy, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
 
             return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = post, LinkId = link.Id, CaptureId = captureId, IsUpdated = changed, IsPostCreated = isNewPost });
         }
 
         var unchanged = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, link.PostId, cancellationToken))!;
         await DeliveryEventWriter.AppendFoundAsync(connection, transaction, unchanged, foundBy, runId, link.Id, now, postFilters, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
 
         return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = unchanged, LinkId = link.Id, CaptureId = null, IsUpdated = false });
+    }
+
+    /// <summary>Cleans a capture and its envelope; returns why the store cannot take them, or null.</summary>
+    private static string? CaptureProblem(ref Capture capture, ref PostEnvelope envelope)
+    {
+        if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null)
+            return "A capture and an envelope with its extraction stamp are required.";
+
+        (capture, envelope) = (StoredText.Clean(capture), StoredText.Clean(envelope));
+
+        if (string.IsNullOrWhiteSpace(capture.ExternalKey) || !IsWebUrl(capture.Url) || !IsWebUrl(capture.RequestUrl) || !IsWebUrl(capture.FinalUrl) || !Enum.IsDefined(capture.RoleType))
+            return "A capture requires a source-local key and absolute HTTP(S) URLs.";
+        if (capture.CapturedAtUtc.Offset != TimeSpan.Zero)
+            return "CapturedAtUtc must use UTC.";
+        if (envelope.Extras?.TryGetValue("listing", out var listing) == true && ListingProjection.HasCombinedOrNumericEnumValue(listing))
+            return "A listing field with a fixed set of values takes one name, not a number or a comma-separated list.";
+
+        return null;
     }
 
     private static bool IsWebUrl(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);

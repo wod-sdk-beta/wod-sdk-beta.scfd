@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -116,6 +117,41 @@ public sealed class StoreRejectionTests
         (await host.ScalarAsync<DateTimeOffset>("SELECT next_detail_at FROM scfd.discoveries WHERE url=@url", ("url", First)))
             .Should().Be(host.Clock.GetUtcNow() + PostgresDiscoveryRepository.FirstDetailRetry);
         logs.Text.Should().Contain(state).And.NotContain(PostText);
+    }
+
+    [Theory]
+    [InlineData(false, "A capture requires a source-local key and absolute HTTP(S) URLs.")]
+    [InlineData(true, "The store rejected the data (PostgresException 23514).")]
+    public async Task Page_ShouldKeepItsOtherCaptures_WhenTheStoreRefusesTheMiddleOne(bool isRejectedByPostgres, string message)
+    {
+        await using var host = await EngineHost.StartAsync(services =>
+            services.AddSingleton<IStepBroker>(new ThreeEvents(isMiddleUnnamed: !isRejectedByPostgres)));
+        var pipeline = (await host.RegisterAsync()).PipelineId;
+        if (isRejectedByPostgres)
+            await host.ExecuteAsync($"""
+                CREATE FUNCTION scfd.fixture_refuse_link() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                  IF NEW.external_key='event-2' THEN RAISE EXCEPTION '{PostText}' USING ERRCODE='23514'; END IF;
+                  RETURN NEW;
+                END $$;
+                CREATE TRIGGER fixture_refuse_link BEFORE INSERT ON scfd.post_links FOR EACH ROW EXECUTE FUNCTION scfd.fixture_refuse_link();
+                """);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var queued = EngineHost.Data(await runs.StartAsync(pipeline, WorkType.Capture));
+
+        await host.ProcessAsync();
+
+        EngineHost.Data(await runs.GetAsync(queued.Id)).Message.Should().Be(message);
+        (await host.ScalarAsync<string>("SELECT state||' '||last_error FROM scfd.work_item WHERE target=@url", ("url", Entry)))
+            .Should().Be("done " + message);
+        await host.DrainAsync();
+        var run = EngineHost.Data(await runs.GetAsync(queued.Id));
+        (run.Status, run.Captured, run.NewPosts, run.Failed, run.Pages)
+            .Should().Be((RunStatus.Partial, 2, 2, 1, 2), "the page named a further one, which the run still read");
+        (await host.ScalarAsync<string>("SELECT string_agg(external_key,' ' ORDER BY external_key) FROM scfd.post_links")).Should().Be("event-1 event-3");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(2, "the refused capture left no post behind");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.link_check_log")).Should().Be(2, "the page's other sightings are kept");
     }
 
     [Fact]
@@ -277,6 +313,38 @@ public sealed class StoreRejectionTests
         public string Key => "fixture@1";
 
         public Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default) => Task.FromResult(answer());
+    }
+
+    /// <summary>Reads three events off the entry page, which names a further page that holds nothing.</summary>
+    private sealed class ThreeEvents(bool isMiddleUnnamed) : IStepBroker
+    {
+        public string AdapterKey => "generic-site";
+
+        public string StepKey => "enumerate";
+
+        public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
+        {
+            if (item.Target != Entry)
+                return Task.FromResult(new StepResult { OutcomeType = FetchOutcomeType.Ok });
+
+            var captures = Enumerable.Range(1, 3).Select(index => new Capture
+            {
+                ExternalKey = index == 2 && isMiddleUnnamed ? " " : "event-" + index, Url = "https://mstar.uz/events/" + index,
+                RequestUrl = Entry, FinalUrl = Entry, CapturedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
+                ContentType = "text/html", HttpStatus = 200, Body = Encoding.UTF8.GetBytes(Event(index)), ContentProjection = "event " + index,
+            }).ToList();
+
+            return Task.FromResult(new StepResult
+            {
+                OutcomeType = FetchOutcomeType.Ok, Captures = captures,
+                Links = [.. captures.Select(capture => new LinkObservation
+                {
+                    ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200,
+                    ObservedAtUtc = capture.CapturedAtUtc,
+                })],
+                Next = [new() { StepKey = "enumerate", Target = Entry + "?page=2" }],
+            });
+        }
     }
 
     /// <summary>Lists one event and a second, empty page, with U+0000 in every text it returns.</summary>

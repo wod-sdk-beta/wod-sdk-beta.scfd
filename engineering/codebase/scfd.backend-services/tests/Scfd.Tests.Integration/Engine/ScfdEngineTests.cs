@@ -1,5 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Scfd.Tests.Integration.Delivery;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
@@ -7,6 +9,7 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -872,6 +875,122 @@ public sealed class ScfdEngineTests
         EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Cancelled);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Completion_ShouldWriteNothing_WhenItsClaimExpiresWhileItWaits(bool isPostsLock)
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        Fixtures(host, "mstar.uz", count: 1);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+        await host.ProcessAsync();
+        var claim = await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None);
+        await using var rival = new NpgsqlConnection(host.ConnectionString);
+        await rival.OpenAsync();
+        await using var held = await rival.BeginTransactionAsync();
+        await using (var take = new NpgsqlCommand(isPostsLock ? AdvisoryLocks.LockPosts : "SELECT 1 FROM scfd.runs FOR NO KEY UPDATE", rival, held))
+            await take.ExecuteNonQueryAsync();
+        var completing = engine.ExecuteAsync(claim!, CancellationToken.None);
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 1);
+
+        host.Clock.Advance(TimeSpan.FromSeconds(31));
+        await held.RollbackAsync();
+        await completing;
+
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(0, "the lease ran out before the completion had its locks");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE state='running'")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Completion_ShouldStoreNothingAndCountItsPageOnce_WhenItFailsBeforeItsCommit()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        Fixtures(host, "mstar.uz", count: 1);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+        await host.ProcessAsync();
+        // The item's own write fails, after its capture, its observation and its delivery were written.
+        await host.ExecuteAsync("""
+            CREATE FUNCTION scfd.fixture_fail_item() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the store went away'; END $$;
+            CREATE TRIGGER fixture_fail_item BEFORE UPDATE OF state ON scfd.work_item
+              FOR EACH ROW WHEN (NEW.state='done') EXECUTE FUNCTION scfd.fixture_fail_item();
+            """);
+
+        await host.Invoking(engine => engine.ProcessAsync()).Should().ThrowAsync<PostgresException>();
+
+        (await host.ScalarAsync<string>("""
+            SELECT concat_ws(' ',(SELECT count(*) FROM scfd.captures),(SELECT count(*) FROM scfd.posts),
+              (SELECT count(*) FROM scfd.link_check_log),(SELECT count(*) FROM scfd.subscription_event))
+            """)).Should().Be("0 0 0 0");
+        await host.ExecuteAsync("DROP TRIGGER fixture_fail_item ON scfd.work_item");
+        host.Clock.Advance(TimeSpan.FromSeconds(31));
+        await host.DrainAsync();
+        var complete = EngineHost.Data(await runs.GetAsync(run.Id));
+        (complete.Status, complete.Captured, complete.Unchanged, complete.NewPosts, complete.Requests)
+            .Should().Be((RunStatus.Completed, 1, 0, 1, 2), "the lost attempt left nothing to count twice");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE type='post.new'")).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(WorkType.Capture, 1, 0)]
+    [InlineData(WorkType.PostPreviewCapture, 0, 2)]
+    public async Task Completion_ShouldStoreTheFetchedPage_WhenItsRunMeetsTheTimeBudgetMeanwhile(WorkType type, int captures, int listings)
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(limits: new() { MaxDuration = TimeSpan.FromSeconds(10) });
+        Fixtures(host, "mstar.uz", count: 2);
+        // One read outlasts the run's budget but not its claim: the listing page of a preview, or whichever ad a capture reads first.
+        if (type == WorkType.Capture)
+        {
+            Slow(host, "https://mstar.uz/events/1", Event("mstar.uz", 1), "text/html");
+            Slow(host, "https://mstar.uz/events/2", Event("mstar.uz", 2), "text/html");
+        }
+        else
+            Slow(host, "https://mstar.uz/sitemap.xml",
+                "<urlset><url><loc>https://mstar.uz/events/1</loc></url><url><loc>https://mstar.uz/events/2</loc></url></urlset>", "application/xml");
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, type));
+
+        await host.DrainAsync();
+
+        var stopped = EngineHost.Data(await runs.GetAsync(run.Id));
+        (stopped.Status, stopped.CompletionReasonType, stopped.Captured).Should().Be((RunStatus.Partial, (RunReasonType?)RunReasonType.TimeLimit, captures));
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(captures);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.discoveries")).Should().Be(listings);
+        host.Fetcher.Calls.Should().HaveCount(type == WorkType.Capture ? 2 : 1, "the run reads nothing more");
+    }
+
+    [Fact]
+    public async Task FollowUp_ShouldCaptureItsListing_WhenTheItemLimitCutsThePagesSecondCapture()
+    {
+        await using var host = await EngineHost.StartAsync(services => services.Configure<ScfdEngineOptions>(options => options.MaxItems = 1));
+        var registration = await host.RegisterAsync(schedules:
+            [new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 1 } }]);
+        Fixtures(host, "mstar.uz", count: 1);
+        host.Fetcher.Set("https://mstar.uz/events/1", """
+            <script type='application/ld+json'>[{"@type":"Event","@id":"#one","name":"The fixture one","startDate":"2026-11-01"},
+            {"@type":"Event","@id":"#two","name":"The fixture two","startDate":"2026-11-02"}]</script>
+            """);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
+        await host.DrainAsync();
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostFollowUpCapture));
+
+        await host.DrainAsync();
+
+        var limited = EngineHost.Data(await runs.GetAsync(run.Id));
+        (limited.Captured, limited.CompletionReasonType).Should().Be((1, (RunReasonType?)RunReasonType.ItemLimit));
+        (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries")).Should().Be("captured");
+    }
+
     [Fact]
     public async Task Run_ShouldStopAtItsByteLimit()
     {
@@ -942,6 +1061,14 @@ public sealed class ScfdEngineTests
         due.Offset.Should().Be(TimeSpan.Zero);
         due.Should().BeAfter(host.Clock.GetUtcNow());
     }
+
+    /// <summary>Serves a page twenty seconds after it was asked for, on the fixture's clock.</summary>
+    private static void Slow(EngineHost host, string url, string body, string contentType) => host.Fetcher.Set(url, (_, _) =>
+    {
+        host.Clock.Advance(TimeSpan.FromSeconds(20));
+
+        return Task.FromResult(host.Fetcher.Response(url, body, contentType));
+    });
 
     private static void Fixtures(EngineHost host, string site, int count)
     {

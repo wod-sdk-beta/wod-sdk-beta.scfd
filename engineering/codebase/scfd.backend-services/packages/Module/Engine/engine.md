@@ -40,9 +40,9 @@ calls the adapter's brokers.
 - `AddScfdEngine` registers `IRunBroker` and `ScfdEngine`; `AddScfdWorker` explicitly starts the polling worker.
 - `ScfdEngine` is the facade the worker, the host verbs and the tests call; each member delegates to an internal collaborator, all scoped:
   - `RunScheduler`: `QueueDueAsync`, the savepoint per due schedule row and the retry of a row that threw
-  - `WorkClaimer`: `ClaimAsync` from the shared or parallel pool, and the failing of an item that cannot run
+  - `WorkClaimer`: `ClaimAsync` from the shared or parallel pool, and the ending of an item it does not claim
   - `WorkExecutor`: `ExecuteAsync`, the step, the extraction and the saved-capture processing, then the traced completion
-  - `WorkCompletion`: the fenced result write, the run's limits, the lane backoff and the rate-limit resume
+  - `WorkCompletion`: the fenced result write in one transaction, the run's limits, the lane backoff and the rate-limit resume
   - `HostUnpauser`: `UnpauseHostAsync`, the operator's lift of a host's pause
 - two claim pools, both under the same row locks and lane pause checks: the shared pool claims for runs whose frozen stage has no
   `parallel` or `parallel` 1, one running item per host lane, counting only those runs' items; the parallel pool claims for runs
@@ -67,11 +67,15 @@ calls the adapter's brokers.
   run
 - work is claimed under row locks with a unique owner and an expiry; a dead worker's expired claim can be reclaimed
 - network and extraction run outside transactions; completion locks the run and validates the current claim before writes
-- capture persistence is idempotent if a worker dies after ingest but before frontier completion; negative checks deduplicate by run
+- a completion commits its captures, observations, sightings, counters and state together or not at all: a claim that dies
+  leaves nothing stored, and the claim after it counts the page once. Negative checks deduplicate by run
 - item limits apply across multi-item pages; frontier, request, byte, page and runtime limits stop remaining work
 - `maxPages` bounds the pages a run whose plan reads listings admits, listing and detail pages alike; admitted pages
   finish within the other budgets and the run ends `page_limit`; a refresh or staged Post FollowUp Capture counts listing pages only
 - request/byte budgets are evaluated at step boundaries; one fetch includes robots and redirect transport attempts
+- a result fetched while its run reached its request, byte or time limit is stored first; the run then ends with that reason
+  and nothing the page queued runs. A run at its item limit stores nothing more; a follow-up listing whose page the item limit
+  cut counts as captured
 - cancellation fences running claims; a late result cannot overwrite cancellation or a replacement owner's result
 - a refusal pauses its lane and normally ends the run; a run that a refusal or a limit ends blocks its other items and closes
   their open attempts as `interrupted`
@@ -113,8 +117,10 @@ calls the adapter's brokers.
   active passes without a stamp
 - known-link checks use their next-check time and preserve each link's external identity, including JSON-LD fragment IDs
 - the pipelines of a source share its links: a check or refresh leaves out a link that another active pipeline's queued or running
-  check item holds; a paused pipeline's item holds nothing back. It reads past the links outside its pipeline's scope until its
-  limit is filled, so another section's links never use it up
+  check item holds. It reads past the links outside its pipeline's scope, and past an address too long to queue, until its
+  limit is filled, so neither uses it up
+- a paused pipeline's run holds nothing back: not a link, not a listing its follow-up reserved, not a reading its processing
+  run reserved. Another pipeline's run takes what it held
 - a check that could not read its link moves the link's next check on by 6 h, doubled for each failure in a row (`link_schedule.fail_count`)
   up to 48 h, and is no check: `check_count`, the missing count and the run's `unchanged` stay; an observation resets the count
 - a page found gone is evidence on the link the source holds for it, whatever kind of run read it: the link of the listing it was
@@ -136,10 +142,11 @@ calls the adapter's brokers.
   names a pipeline holds one until its commit, and so does a run that ends, on its pipeline and its schedule row. So a tick, which
   locks the due schedule rows and one pipeline row after another in due order, waits for none of them, and the scheduler lock
   keeps the other writers of several rows apart from it (`PipelineLockOrderTests`)
-- a completion takes its run, its item, the listings of a results page by their keys, the posts lock, and only then the host's lane
-  and the rows that name its pipeline. A write of another URL takes the pipeline row's full lock (`scope_key` is in a unique
-  constraint) under the posts lock, so it waits for a completion or the completion for it, never both. A capture is saved on a
-  connection of its own that takes the posts lock itself, so the completion holds neither that lock nor its pipeline's key then
+- a completion that may write posts (every type but Post Content Processing) takes the posts lock before anything else, then
+  its run, its item, the listings of a results page by their keys, the host's lane and the rows that name its pipeline. It holds
+  the posts lock until it commits, and nothing that holds a run, an item, a listing or a lane takes that lock. A write of another
+  URL takes the pipeline row's full lock (`scope_key` is in a unique constraint) under the posts lock, so it waits for a
+  completion or the completion for it, never both
 - an operator's update that moves a pipeline and lists a check, like the plan's sync, makes the source's links checkable before the
   row takes its full lock: a processing result holds its link and then names the pipeline
 - `IPipelineScheduleService.TurnOnAsync` is a product setup's one write to a stored pipeline, Ocharo's `instagramHourly` aside: under the scheduler lock it turns on the
@@ -189,16 +196,31 @@ calls the adapter's brokers.
   `ix_work_item_open`, only among those runs and lanes. `enable_sort` is off for that statement alone, since the planner would
   otherwise read and sort the whole queue
 - a claim fails, in its own transaction, an item already claimed `MaxAttemptsPerItem` (5) times, gated rate-limit resumes and refused starts
-  aside, or whose frozen run or plan no longer reads, then claims the next due item (at most 20 failures per call); the stored message
-  names the exception's type and JSON path only, as its text may quote the post. Its target is released as after a failed read: a
-  catalog page is finished, a discovery counts a failed attempt, a link's next check moves on
+  aside, or whose frozen run or plan no longer reads, then claims the next due item (at most 20 items ended without a claim per call); the
+  stored message names the exception's type and JSON path only, as its text may quote the post. A `parallel` that is no small whole
+  number counts as 1 in the claim's SQL, so it too fails its item alone
+- the failed item's target is then released as after a failed read: a catalog page is finished, a discovery counts a failed attempt, a
+  link's next check moves on. That is a second transaction on the claim's connection, after the failure committed: under the lane's lock
+  it deadlocks with a page that lists the same ad. A worker that dies between the two leaves the target for a later run
+- a claim ends an item as done, without a request, when its page was read since it was queued: a check whose link was checked after
+  that (`link_schedule.last_checked_at` past `work_item.created_at`), or a Post FollowUp Capture whose listing is no longer its run's.
+  A resumed pipeline's run meets both; the item's attempt says which. A processing item whose reading another run took is claimed, finds
+  no reading of its own and makes no model call
 - an operator-paused source holds its runs that have not started; a run that already started finishes its work
-- completion locks the run before its claim, as cancellation does; a cancelled or expired result writes nothing
+- completion locks the run before its claim, as cancellation does, and reads the time after the posts lock and the run lock, so
+  a result whose run was cancelled, or whose claim expired while it waited for either, writes nothing
+- the posts lock gives a transaction no id, so completions and saves take their ids in the order of the lock: the order in which
+  the delivery log reads their events
 - `RandomWriteEngineTests` makes random writes from three hosts, one at a time and at once, and reads `EngineRules` after them: what
   this page promises about the stored rows, as SQL. `SCFD_RANDOM_ENGINE=8` plays 8 times as many seeds, each 8 times as long
-- a refusal by the post store, or data PostgreSQL rejects (SQLSTATE class 22 or 23, or 54000, a key too long for its index), rolls
-  the completion back; a fresh owner-fenced completion fails the item with the store's message or the SQLSTATE and finishes the run
-  as usual, so the claim does not wait out its lease; any other store error keeps the lease, and the item is claimed again
+- each capture of a page is saved under a savepoint of its own. One the post store refuses, or whose data PostgreSQL rejects
+  (SQLSTATE class 22 or 23, or 54000, a key too long for its index), rolls back alone: the page's other captures, their links and
+  its next targets are kept, the run's `failed` counts it and the item and the run get the store's message or the SQLSTATE.
+  The item still ends `done`, so the refused capture is not read again until a later run reads that page; a follow-up listing
+  whose page held it counts as captured. A run that saved something ends `partial`, not `failed`
+- when every capture of an item is refused, or the refusal is outside the captures, the completion rolls back; a fresh
+  owner-fenced completion fails the item with the store's message or the SQLSTATE and finishes the run as usual, so the claim
+  does not wait out its lease; any other store error keeps the lease, and the item is claimed again
 - `StoredText` removes U+0000, which PostgreSQL stores in neither text nor jsonb, where captures, listings, payloads, processing
   results and messages enter the store, so no source handles it
 - the engine's logs name an exception by its type, with the SQLSTATE of a PostgreSQL error (`ExceptionNames.NameOf`), never by its
@@ -247,7 +269,8 @@ calls the adapter's brokers.
   every cursor row of the pipeline first, as a full or new walk does on every run; a page result's listings go first, so a walk that
   stops at a page with nothing new knows it before it queues the next page
 - a Post FollowUp Capture run seeds the pending and failed discoveries whose next detail time has come, earliest first;
-  `HasAnyDueAsync` asks the same, with no queued, running or paused run holding the discovery
+  `HasAnyDueAsync` asks the same. A discovery is left to the queued, running or paused run that reserved it while that run's pipeline
+  is active
 
 ## Run reads
 
@@ -296,6 +319,6 @@ calls the adapter's brokers.
 - a processing result is stored under the key the processor, model route and prompt version make; `FindReusableAsync` returns a done
   result of another capture of the same link under that key with the same `descriptionHash`, none on a host without the store
 - a reading is due when it is the current one of an in-scope link (the pipeline's scope and the stage's filters) with no result under
-  the stage's key, or a retryable attempt whose wait is over, and no queued, running or paused run holds it
+  the stage's key, or a retryable attempt whose wait is over, and no queued, running or paused run of an active pipeline holds it
 - `automatic` preflight (a schedule queued the work or is being enabled): a model processor needs `ModelProcessingModeType.Auto`; a
   run started by hand needs a mode other than `Off`
