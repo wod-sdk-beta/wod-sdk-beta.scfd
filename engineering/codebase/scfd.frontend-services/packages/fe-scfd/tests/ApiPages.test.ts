@@ -105,10 +105,19 @@ const Unrecorded = [
 
 /** The fields the contracts declare that no recorded page holds, each with why. */
 const Unfilled: readonly string[] = [
+  // The recorded pull reads a channel subscription, and only a selector's event carries a match.
+  'DeliveryEvent.match',
   // Only a content package's plan names a target, and the recorded host declares no package.
   'PipelineModel.targetKey',
   // The processed reads serve finished tags only, which carry no error.
   'ProcessedTagsModel.errorType',
+  // The recorded selector names no publisher, content source or pipeline.
+  'SelectorContentSourceRef.contentPublisherId',
+  'SelectorContentSourceRef.contentSourceId',
+  'SelectorContentSourceRef.context',
+  'SelectorContentSourceRef.pipelineId',
+  // No recorded subscription bounds how long its posts may go unchecked.
+  'SubscriptionModel.maxStaleness',
 ];
 
 /** A page's name is its read, then what tells a second page of that read apart. */
@@ -133,8 +142,11 @@ function expectWords(words: string | undefined, of: string) {
   expect(words, of).not.toMatch(/undefined|[a-z0-9]_[a-z0-9]/i);
 }
 
-/** The fields the kit's results declare that no page holds, as `Type.field`. */
-function unfilledFields() {
+/** The types whose recorded rows hold no field they leave out. */
+const Complete: readonly string[] = ['DeliveryEvent', 'SubscriptionModel'];
+
+/** The fields the kit's results declare that no page holds, and those its complete types leave out, as `Type.field`. */
+function fieldGaps() {
   const root = new URL('..', import.meta.url).pathname;
   const config = ts.readConfigFile(`${root}tsconfig.json`, ts.sys.readFile).config as object;
   const entry = `${root}src/kit/index.ts`;
@@ -156,6 +168,7 @@ function unfilledFields() {
 
   const declared = new Set<string>();
   const filled = new Set<string>();
+  const undeclared = new Set<string>();
   const walk = (type: ts.Type, values: readonly unknown[], path: string) => {
     for (const member of type.isUnion() ? type.types : [type]) {
       if (!(member.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection))) continue;
@@ -169,6 +182,9 @@ function unfilledFields() {
         continue;
       }
       const records = values.filter(isRecord);
+      const name = member.getSymbol()?.name;
+      if (name && Complete.includes(name))
+        for (const key of records.flatMap(Object.keys)) if (!member.getProperty(key)) undeclared.add(`${name}.${key}`);
       for (const property of member.getProperties()) {
         const parent = property.declarations?.[0]?.parent;
         const field = `${parent && ts.isInterfaceDeclaration(parent) ? parent.name.text : path}.${property.name}`;
@@ -187,7 +203,10 @@ function unfilledFields() {
       read,
     );
   }
-  return [...declared].filter((field) => !filled.has(field)).sort();
+  return {
+    unfilled: [...declared].filter((field) => !filled.has(field)).sort(),
+    undeclared: [...undeclared].sort(),
+  };
 }
 
 describe('recorded API pages', () => {
@@ -215,10 +234,11 @@ describe('recorded API pages', () => {
 
     expect(asked).toEqual([request]);
     expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(result.ok && result.value).toEqual(response.data);
   });
 
-  it('holds every field the contracts declare', { timeout: 60_000 }, () => {
-    expect(unfilledFields()).toEqual(Unfilled);
+  it('holds every field the contracts declare, which leave out none of a complete type', { timeout: 60_000 }, () => {
+    expect(fieldGaps()).toEqual({ unfilled: Unfilled, undeclared: [] });
   });
 });
 

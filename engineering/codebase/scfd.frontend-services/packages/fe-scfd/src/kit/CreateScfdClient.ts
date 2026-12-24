@@ -650,20 +650,7 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
       api.get(ScfdRoute.subscriptionsEvents(id), {
         query: cursor ? { cursor } : {},
         ...signalOf(signal),
-        decode(value) {
-          if (
-            value === null ||
-            typeof value !== 'object' ||
-            !('data' in value) ||
-            !Array.isArray(value.data) ||
-            !('next' in value) ||
-            typeof value.next !== 'string' ||
-            !('hasMore' in value) ||
-            typeof value.hasMore !== 'boolean'
-          )
-            return ResultExtensions.fail(ApiFailureFactory.create('protocol'));
-          return ResultExtensions.ok(value as unknown as CursorPage<DeliveryEvent>);
-        },
+        decode: cursorPage<DeliveryEvent>('eventId'),
       }),
     listContentSourceOverview: (signal) =>
       api.get(RegistrationRouteConstants.contentSourceOverview, {

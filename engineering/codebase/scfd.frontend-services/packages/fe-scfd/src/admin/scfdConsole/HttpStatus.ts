@@ -6,4 +6,6 @@ export const HttpStatus = {
   Forbidden: 403,
   /** Refers to the not found status (404). */
   NotFound: 404,
+  /** Refers to the internal server error status (500). */
+  InternalServerError: 500,
 } as const;

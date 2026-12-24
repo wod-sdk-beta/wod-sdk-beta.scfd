@@ -576,6 +576,44 @@ describe('SCFD console session', () => {
     expect(session.canOperate.value).toBe(true);
   });
 
+  it('lets the key in when the catalog answers 500, which the server gives an operator alone', async () => {
+    const pool = fixtureFetch();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
+        if (url.pathname !== '/api/content-sources/catalog') return pool(input, init);
+        return Promise.resolve(Response.json({ title: 'Down', status: 500 }, { status: 500 }));
+      }),
+    );
+    let current!: ScfdConsole;
+    const wrapper = mountConsole({
+      panels: (session) => {
+        current = session;
+        return null;
+      },
+    });
+    await wrapper.get('input[type="password"]').setValue('hv_fixture');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(current.connected.value).toBe(true);
+    expect(current.canOperate.value).toBe(true);
+  });
+
+  it('keeps the typed key after a connect that failed, so it is sent again without typing it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ title: 'Down', status: 503 }, { status: 503 })),
+    );
+    const wrapper = mountConsole({ panels: () => null });
+    await wrapper.get('input[type="password"]').setValue('hv_fixture');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+
+    expect(wrapper.get<HTMLInputElement>('input[type="password"]').element.value).toBe('hv_fixture');
+  });
+
   it('offers Identity sign-in without requesting an integration key', async () => {
     const wrapper = mountConsole({
       options: { connectionManaged: true },

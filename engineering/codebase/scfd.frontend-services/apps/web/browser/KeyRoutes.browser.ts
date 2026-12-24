@@ -78,7 +78,7 @@ async function load(page: Page, path: string, [width, height]: Size) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Waits until the layout holds still: two equal signatures 120ms apart, after every image has settled. */
+/** Waits until the layout holds still: two equal signatures 120ms apart, with no image, animation or transition on. */
 async function settle(page: Page, rules: boolean) {
   let last = '';
   for (let attempt = 0; attempt < 30; attempt++) {
@@ -88,6 +88,7 @@ async function settle(page: Page, rules: boolean) {
     last = next;
     await page.waitForTimeout(120);
   }
+  throw new Error(`The layout of ${page.url()} never settled; its last signature was ${last}.`);
 }
 
 function boxMoved(a: readonly number[], b: readonly number[]) {
@@ -380,4 +381,34 @@ test('navigation drawer: 44px rows under touch at a phone width', async ({ brows
     );
   }
   expect(failures, failures.join('\n')).toEqual([]);
+});
+
+/** The layout check waits for what still moves the layout: a transition changes no scroll size the signature reads. */
+test('settle: returns only after a running transition ended', async ({ page }) => {
+  await page.setContent(
+    '<main style="height: 100px; overflow: hidden"><div style="padding-left: 200px; transition: padding-left 1s">x</div></main>',
+  );
+  await page.locator('div').evaluate((box) => {
+    getComputedStyle(box).getPropertyValue('padding-left');
+    (box as HTMLElement).style.paddingLeft = '0';
+  });
+
+  await settle(page, false);
+
+  expect(await page.locator('div').evaluate((box) => getComputedStyle(box).paddingLeft)).toBe('0px');
+});
+
+test('settle: fails a page whose layout never holds still', async ({ page }) => {
+  await page.setContent('<main></main>');
+  await page.evaluate(() => setInterval(() => document.querySelector('main')!.append(document.createElement('p')), 20));
+
+  await expect(settle(page, false)).rejects.toThrow('never settled');
+});
+
+test('settle: does not wait for a lazy image far below the screen, which the browser never loads', async ({ page }) => {
+  await page.setContent(
+    '<main><div style="height: 20000px"></div><img loading="lazy" src="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22/>"></main>',
+  );
+
+  await settle(page, false);
 });

@@ -89,15 +89,19 @@ export function inputRulesScript(mode: 'mouse' | 'touch'): string {
   })();`;
 }
 
-/** A cheap fingerprint of the layout, read until two in a row agree. */
+/** A cheap fingerprint of the layout, read until two in a row agree; it ends `:0` once nothing is still on its way. */
 export function layoutSignature(): string {
   const main = document.querySelector('main');
+  // The browser loads a lazy image once it is near the screen; one further off would never complete.
+  const isComing = (image: HTMLImageElement) =>
+    !image.complete && (image.loading !== 'lazy' || image.getBoundingClientRect().top < innerHeight);
   return [
     document.querySelectorAll('body *').length,
     document.documentElement.scrollWidth,
     document.documentElement.scrollHeight,
     main?.scrollHeight ?? 0,
-    [...document.images].filter((image) => !image.complete).length,
+    [...document.images].filter(isComing).length +
+      document.getAnimations().filter((animation) => animation.playState === 'running').length,
   ].join(':');
 }
 

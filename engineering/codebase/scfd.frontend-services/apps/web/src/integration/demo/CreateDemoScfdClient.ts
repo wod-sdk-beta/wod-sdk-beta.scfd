@@ -50,6 +50,7 @@ import {
   ContentSourceScopeSchemaId,
 } from '@wod-sdk-beta/fe-scfd/contracts';
 import { DemoPostTitle, demoSubjects, demoProcessedCount, demoProcessedPage, demoProcessedPost } from './DemoAiData';
+import { demoCursorOf, demoDeliveryLog, readDemoCursor } from './DemoDelivery';
 import { demoDiscoveries, demoDiscoveriesPage } from './DemoDiscoveries';
 import { pageTokenOf, readPageToken } from './DemoPageToken';
 import { DemoResource, DemoItem, DemoSegment, DemoHttpMethod } from './DemoRoute';
@@ -773,19 +774,10 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     rules: [],
     schema: 'wod.event.v1',
     modeType: 'pull',
+    backfillModeType: 'none',
     status: 'active',
     context: {},
     createdAtUtc: ago(60 * 24 * 10),
-  }));
-  const events = posts.map(({ post: row }, index) => ({
-    cursor: String(index + 1),
-    eventId: id(),
-    subscriptionId: subscriptions[0]!.id,
-    type: 'post.new',
-    postId: row.id,
-    revision: row.revision,
-    occurredAtUtc: row.firstSeenAtUtc,
-    data: row.base,
   }));
   const stages = new Map<string, number>();
 
@@ -1016,10 +1008,15 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     rules: ['music', 'theatre'],
     schema: 'wod.event.v1',
     modeType: 'pull',
+    backfillModeType: 'none',
     status: 'active',
     context: {},
     createdAtUtc: ago(60 * 24 * 4),
   });
+  /** Each subscription's own log; one added later follows nothing that was found before it. */
+  const deliveryLogs = new Map(
+    subscriptions.map((subscription) => [subscription.id, demoDeliveryLog(subscription, posts, id)]),
+  );
   health.set(anons.id, {
     ...health.get(anons.id)!,
     pausedUntil: ago(-100),
@@ -1781,12 +1778,10 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       }
       if (resource === DemoResource.Subscriptions && itemId && path[3] === DemoSegment.Events) {
         if (!subscriptions.some((row) => row.id === itemId)) return missing();
-        const cursor = Number(url.searchParams.get('cursor') ?? 0);
-        return reply({
-          data: events.filter((event) => Number(event.cursor) > cursor),
-          next: String(events.length),
-          hasMore: false,
-        });
+        const position = readDemoCursor(itemId, url.searchParams.get('cursor'));
+        if (position === undefined) return invalid('The cursor is malformed or belongs to a different subscription.');
+        const log = deliveryLogs.get(itemId) ?? [];
+        return reply({ data: log.slice(position), next: demoCursorOf(itemId, log.length), hasMore: false });
       }
       if (resource === DemoResource.Subscriptions) return reply(subscriptions);
     }
@@ -1965,6 +1960,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         type: SubscriptionType.Channel,
         rules: [],
         modeType: 'pull',
+        backfillModeType: 'none',
         status: 'active',
         context: Object.fromEntries(context),
         createdAtUtc: now(),

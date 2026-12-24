@@ -436,13 +436,14 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
       if (options.client === undefined && options.isOperator === undefined) {
         const catalogRead = await api.listContentSourceCatalog(timed(controller.signal));
         if (controller.signal.aborted) return;
-        // Only a refusal says the key is no operator's; an unread catalog says nothing, so the connect is tried again.
-        if (!catalogRead.ok && !isRefused(catalogRead.failure)) {
+        // A 500 is past the server's access check, so it too says operator; another unread catalog says nothing.
+        const isBroken = !catalogRead.ok && catalogRead.failure.status === HttpStatus.InternalServerError;
+        if (!catalogRead.ok && !isBroken && !isRefused(catalogRead.failure)) {
           failure.value = failureText(catalogRead.failure);
           connectFailed.value = true;
           return;
         }
-        isOperatorKey.value = catalogRead.ok;
+        isOperatorKey.value = catalogRead.ok || isBroken;
       }
       connectFailed.value = false;
       failure.value = null;

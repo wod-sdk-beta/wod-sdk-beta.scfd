@@ -287,6 +287,7 @@ describe('Home rows', () => {
       tenantId: 't',
       pipelineId: 'fashion',
       modeType: 'pull' as const,
+      backfillModeType: 'none' as const,
       status: 'active' as const,
     };
     const { wrapper } = await mountHome({
@@ -306,6 +307,7 @@ describe('Home rows', () => {
         tenantId: 't',
         pipelineId: 'fashion',
         modeType: 'pull',
+        backfillModeType: 'none',
         status: state,
         context: {},
         createdAtUtc: '',
@@ -330,6 +332,7 @@ describe('Home rows', () => {
       type: 'channel',
       rules: [],
       modeType: 'pull',
+      backfillModeType: 'none',
       status: 'active',
       context: {},
       createdAtUtc: '',

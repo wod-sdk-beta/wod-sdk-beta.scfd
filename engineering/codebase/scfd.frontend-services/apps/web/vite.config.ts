@@ -51,6 +51,8 @@ export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
   const https = !['http', 'demo'].includes(mode) && env.VITE_HTTPS !== 'false';
 
+  const api = { target: env.VITE_API_TARGET ?? 'https://localhost:8400', changeOrigin: false, secure: false };
+
   return {
     base: '/',
     define: { __APP_VERSION__: JSON.stringify(version) },
@@ -82,11 +84,9 @@ export default defineConfig(({ command, mode }) => {
       strictPort: true,
       https: https ? {} : undefined,
       proxy: {
-        '/api': {
-          target: env.VITE_API_TARGET ?? 'https://localhost:8400',
-          changeOrigin: false,
-          secure: false,
-        },
+        '/api': api,
+        // The hubs are the API's too, over web sockets.
+        '/hubs': { ...api, ws: true },
       },
     },
   };

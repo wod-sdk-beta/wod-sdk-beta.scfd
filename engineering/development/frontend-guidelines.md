@@ -633,7 +633,7 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - Connecting loads the visible registry before the workspace shows. A refused key or sign-in drops the client; any other
   failure keeps it, so `retryConnect` can try again without a reload.
 - A console that connects with an API key learns from the source catalog whether the key operates SCFD: 401 and 403 say it
-  does not, and any other failure fails the connect.
+  does not; a 500 is past the access check, so it says the key does; any other failure fails the connect.
 - `can(scope)` hides what the session may not do. `arePermissionsKnown` is false while nobody told the session's scopes:
   then the server decides, and the console promises nothing and offers no Register form.
 - `ConsolePool` holds everything the console reads of the open workspace and keeps on screen, apart from the session's
@@ -803,7 +803,8 @@ SDK.
   commit.
 - Each size starts from a fresh load, as a person opening the page on that device would: a mobile WebKit page resized in
   place keeps its old visual viewport. `settle` waits until the layout holds still -- two equal signatures 120ms apart,
-  after every image has settled.
+  with no animation or transition running and every image settled but a lazy one below the screen -- and fails a page
+  that never does.
 - The probes in `Probe.ts` run inside the page: each is self-contained, as Playwright sends its source, so none may use
   anything outside its own body.
 - `neutralScrollbarsScript` draws no scrollbar in any run. Thickness follows the OS setting (classic or overlay), not the

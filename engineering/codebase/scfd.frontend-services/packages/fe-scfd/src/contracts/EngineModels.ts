@@ -1,4 +1,5 @@
 import type { WorkType } from './RegistrationEnums';
+import type { SubjectType } from './SubjectModels';
 import {
   DatePrecisionLevel,
   type FetchOutcomeType,
@@ -10,6 +11,7 @@ import {
   type SubscriptionType,
 } from './WireVocabularies';
 import type {
+  BackfillModeType,
   ContactType,
   DateRoleType,
   DeliveryEventType,
@@ -20,7 +22,9 @@ import type {
   MentionKind,
   PostType,
   PostLinkType,
+  PostTimeframeType,
   PriceRoleType,
+  SelectorVerdictType,
   SubscriptionMode,
   SubscriptionStatus,
 } from './WireVocabularies';
@@ -211,6 +215,35 @@ export interface PostModel {
   readonly mergedInto?: string;
 }
 
+/** Mirrors `SubscriptionSelector`: the posts a selector subscription takes. */
+export interface SubscriptionSelector {
+  readonly subjectTypes: readonly SubjectType[];
+  readonly domains: readonly { readonly key: string; readonly except: readonly string[] }[];
+  readonly topics: readonly string[];
+  readonly excludeDomains: readonly string[];
+  readonly excludeTopics: readonly string[];
+  readonly excludeTimeframes: readonly PostTimeframeType[];
+  readonly contentSources: {
+    readonly include: readonly SelectorContentSourceRef[];
+    readonly exclude: readonly SelectorContentSourceRef[];
+  };
+}
+
+/** Mirrors `SelectorContentSourceRef`: a publisher, content source or pipeline a selector names. */
+export interface SelectorContentSourceRef {
+  readonly contentPublisherId?: string;
+  readonly contentSourceId?: string;
+  readonly pipelineId?: string;
+  readonly context: Readonly<Record<string, string>>;
+}
+
+/** Mirrors `SubscriptionMatch`: why a selector's event was delivered. */
+export interface SubscriptionMatch {
+  readonly selectorVersion: number;
+  readonly verdictType: SelectorVerdictType;
+  readonly clauses: readonly string[];
+}
+
 /** Mirrors `SubscriptionModel`: what a tenant follows, and how its posts reach it. */
 export interface SubscriptionModel {
   readonly id: string;
@@ -220,12 +253,18 @@ export interface SubscriptionModel {
   readonly pipelineId?: string;
   /** A selector subscription's name; absent for the other kinds. */
   readonly name?: string;
+  /** A selector subscription's posts; absent for the other kinds. */
+  readonly selector?: SubscriptionSelector;
+  readonly selectorVersion?: number;
   /** The tags or keyword sets a tag or keyword subscription matches; empty for the other kinds. */
   readonly rules: readonly string[];
   readonly schema?: string;
   /** Narrows a channel subscription to some of its posts, such as `tag:music`. */
   readonly filterKey?: string;
+  /** The longest its posts may go unchecked, as a .NET time span such as `06:00:00`. */
+  readonly maxStaleness?: string;
   readonly modeType: SubscriptionMode;
+  readonly backfillModeType: BackfillModeType;
   readonly status: SubscriptionStatus;
   readonly context: Readonly<Record<string, string>>;
   readonly createdAtUtc: string;
@@ -234,6 +273,8 @@ export interface SubscriptionModel {
 /** Mirrors a pull delivery event and its immutable payload snapshot. */
 export interface DeliveryEvent {
   readonly eventId: string;
+  /** The content identity, equal across subscriptions. */
+  readonly itemId: string;
   readonly subscriptionId: string;
   /** The pipeline the subscription follows; absent for tag and keyword subscriptions. */
   readonly pipelineId?: string;
@@ -241,6 +282,12 @@ export interface DeliveryEvent {
   readonly postId?: string;
   readonly revision?: number;
   readonly occurredAtUtc: string;
+  readonly linkId?: string;
+  readonly runId?: string;
+  readonly reason?: string;
+  /** The subscription's context. */
+  readonly context?: Readonly<Record<string, string>>;
+  readonly match?: SubscriptionMatch;
   readonly data?: unknown;
 }
 

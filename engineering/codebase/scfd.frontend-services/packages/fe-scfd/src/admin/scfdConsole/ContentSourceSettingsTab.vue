@@ -133,9 +133,16 @@ function checkOf(row: SectionRow) {
   const check = scheduleOf(row.pipeline, 'check');
   return checkChoiceOf(check?.isEnabled ? check.every : undefined);
 }
+/** A stored check the reader no longer lists can be turned off, and set to no other rate. */
+function canTurnOffCheck(row: SectionRow) {
+  return !canCheck.value && !unavailableReason.value && !!scheduleOf(row.pipeline, 'check')?.isEnabled;
+}
 function checkChoicesOf(row: SectionRow) {
   const own = checkWords(row);
-  return own ? [{ value: OwnSchedule, label: own }, ...checkChoices] : checkChoices;
+  const offered = canTurnOffCheck(row)
+    ? checkChoices.filter(({ value }) => value === 'off' || value === checkOf(row))
+    : checkChoices;
+  return own ? [{ value: OwnSchedule, label: own }, ...offered] : offered;
 }
 function pagesOf(row: SectionRow) {
   const limit = Number(row.pipeline?.limits['maxPages']);
@@ -377,7 +384,7 @@ const publisherName = computed(() => {
                       :model-value="checkOf(row)"
                       :choices="checkChoicesOf(row)"
                       :label="`How often ${row.label} is checked for changes`"
-                      :is-disabled="pending || (!canCheck && !unavailableReason)"
+                      :is-disabled="pending || (!canCheck && !unavailableReason && !canTurnOffCheck(row))"
                       @update:model-value="
                         (value) => session.saveSectionSchedule(row.pipeline!.id, { check: value as SectionCheck })
                       "

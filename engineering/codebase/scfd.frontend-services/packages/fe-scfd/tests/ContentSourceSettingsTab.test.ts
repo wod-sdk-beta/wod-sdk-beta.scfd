@@ -5,6 +5,7 @@ import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
 import ContentSourceSettingsTab from '../src/admin/scfdConsole/ContentSourceSettingsTab.vue';
+import { ReadState } from '../src/admin/scfdConsole/ReadState';
 import type { ContentSourceHealthModel, ContentSourceOverviewModel } from '../src/contracts';
 
 let session: ScfdConsole;
@@ -166,5 +167,36 @@ describe('settings reading facts', () => {
     expect(terms).not.toContain('Failures in a row');
     expect(terms).not.toContain('Last refusal');
     expect(wrapper.find('[data-fact]').exists()).toBe(false);
+  });
+});
+
+describe('a check the reader no longer lists', () => {
+  it('can still be turned off, and offers no other rate', () => {
+    session = {
+      ...session,
+      pipelineState: ref(ReadState.Ready),
+      capabilities: shallowRef({ olx: { workTypes: ['capture'], configuration: {} } }),
+      sectionsOf: () => [],
+      sectionLabel: () => 'Fashion',
+      pipelines: ref([
+        {
+          id: 'fashion',
+          contentSourceId: 'olx',
+          name: 'Fashion',
+          status: 'active',
+          scope: {},
+          limits: {},
+          schedules: [{ type: 'check', modeType: 'interval', every: 'P1D', isEnabled: true }],
+        },
+      ]),
+    } as unknown as ScfdConsole;
+
+    const picker = mountSettings()
+      .findAllComponents(ChoicePicker)
+      .map((found) => found.props() as { label: string; isDisabled: boolean; choices: { value: string }[] })
+      .find(({ label }) => label.endsWith('is checked for changes'))!;
+
+    expect(picker.isDisabled).toBe(false);
+    expect(picker.choices.map((choice) => choice.value)).toEqual(['off', 'daily']);
   });
 });

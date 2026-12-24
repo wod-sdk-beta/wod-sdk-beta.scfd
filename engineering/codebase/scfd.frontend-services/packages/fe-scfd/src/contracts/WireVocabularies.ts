@@ -338,6 +338,30 @@ export const SubscriptionType = {
 
 export type SubscriptionType = (typeof SubscriptionType)[keyof typeof SubscriptionType];
 
+/** Defines what a new subscription gets of the posts written before it. */
+export const BackfillModeType = {
+  /** Refers to every post the source still holds. */
+  Live: 'live',
+  /** Refers to new events only. */
+  None: 'none',
+  /** Refers to the posts last updated since a given time. */
+  Since: 'since',
+} as const;
+
+export type BackfillModeType = (typeof BackfillModeType)[keyof typeof BackfillModeType];
+
+/** Defines a selector's verdict on a post. */
+export const SelectorVerdictType = {
+  /** Refers to a post the selector matches. */
+  Match: 'match',
+  /** Refers to a post the selector does not match. */
+  NoMatch: 'noMatch',
+  /** Refers to a post the selector cannot judge yet. */
+  Pending: 'pending',
+} as const;
+
+export type SelectorVerdictType = (typeof SelectorVerdictType)[keyof typeof SelectorVerdictType];
+
 /** Defines how a subscription gets its posts. */
 export const SubscriptionMode = {
   /** Refers to the pull mode. */

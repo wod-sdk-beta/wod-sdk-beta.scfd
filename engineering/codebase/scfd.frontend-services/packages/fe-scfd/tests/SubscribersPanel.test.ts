@@ -37,6 +37,7 @@ const subscriptionOf = (id: string, fields: Partial<SubscriptionModel>): Subscri
   type: fields.pipelineId ? 'channel' : 'tag',
   rules: [],
   modeType: 'pull',
+  backfillModeType: 'none',
   status: 'active',
   context: {},
   createdAtUtc: Since,

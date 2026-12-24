@@ -36,6 +36,40 @@ describe('standalone demo client', () => {
     network.mockRestore();
   });
 
+  it('keeps one delivery log per subscription, each event as its declared schema', async () => {
+    const api = createDemoScfdClient();
+    const subscriptions = await api.listSubscriptions();
+    if (!subscriptions.ok) throw new Error('Demo subscriptions missing');
+    let delivered = 0;
+    for (const { id, schema, pipelineId } of subscriptions.value) {
+      const page = await api.pull(id);
+      if (!page.ok) throw new Error('Demo delivery missing');
+      delivered += page.value.data.length;
+      for (const event of page.value.data) {
+        expect(event).toMatchObject({ subscriptionId: id, itemId: expect.any(String) });
+        expect(event.pipelineId).toBe(pipelineId);
+        expect(event.data).toMatchObject({ schema, postId: event.postId, revision: event.revision });
+        expect(event.data).not.toHaveProperty('base');
+      }
+    }
+    expect(delivered).toBeGreaterThan(0);
+  });
+
+  it('refuses the cursor of another subscription, and a malformed one', async () => {
+    const api = createDemoScfdClient();
+    const subscriptions = await api.listSubscriptions();
+    if (!subscriptions.ok) throw new Error('Demo subscriptions missing');
+    const [first, second] = subscriptions.value.map((subscription) => subscription.id);
+    const own = await api.pull(first!);
+    if (!own.ok) throw new Error('Demo delivery missing');
+
+    const foreign = await api.pull(second!, own.value.next);
+    const malformed = await api.pull(first!, 'no cursor');
+
+    expect(!foreign.ok && foreign.failure.status).toBe(400);
+    expect(!malformed.ok && malformed.failure.status).toBe(400);
+  });
+
   it('reads the newest runs of named pipelines or of all, and misses an unknown one', async () => {
     const api = createDemoScfdClient();
     const all = await api.listRuns([]);

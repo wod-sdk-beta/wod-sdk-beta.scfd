@@ -18,10 +18,9 @@ const { connecting, connectFailed, connectionManaged, hasConnectionStorage, pend
   useScfdConsole();
 const key = ref('');
 
+/** The key stays typed, so a connect that failed is sent again as it is; connecting removes the card. */
 async function submit() {
-  const value = key.value;
-  key.value = '';
-  await connect(value);
+  await connect(key.value);
 }
 </script>
 

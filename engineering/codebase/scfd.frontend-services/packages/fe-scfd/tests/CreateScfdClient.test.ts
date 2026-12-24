@@ -284,6 +284,13 @@ describe('SCFD console client', () => {
     expect(result.ok).toBe(false);
   });
 
+  it('rejects a delivery row without its event id', async () => {
+    const page = { data: [{}], next: 'cursor', hasMore: false };
+    const api = createScfdClient({ fetch: vi.fn(async () => Response.json({ data: page })) });
+    const result = await api.pull('subscription');
+    expect(result.ok).toBe(false);
+  });
+
   it('reads a source’s runs a token page at a time with its filters, and has no older-runs read left', async () => {
     const page = {
       items: [{ id: 'run-2', pipelineId: 'fashion', status: 'failed' }],
