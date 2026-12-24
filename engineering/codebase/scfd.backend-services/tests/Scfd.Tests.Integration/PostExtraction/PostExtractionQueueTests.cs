@@ -126,6 +126,23 @@ public sealed class PostExtractionQueueTests
     }
 
     [Fact]
+    public async Task Process_ShouldParkARowThatKeepsFailing_UntilAnOperatorQueuesItAgain()
+    {
+        await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));
+        var post = await TaggedAsync(host, "fw");
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Error(AiErrorKind.BadRequest);
+
+        await PassDaysAsync(host, 20);
+
+        Asked(host).Should().Be(12, "the twelfth failure parks the row");
+        (await RowAsync(host, post)).Should().Be("12:badRequest:free:waiting");
+
+        (await PostExtractionTests.Extraction(host).BackfillAsync(new())).ValueOrThrow().Should().Be(1);
+
+        (await RowAsync(host, post)).Should().Be("0:-:free:due");
+    }
+
+    [Fact]
     public async Task Process_ShouldAskAgain_WhenTheTextChangedAfterItsLastInvalidAnswer()
     {
         await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));

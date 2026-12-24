@@ -13,15 +13,21 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 internal sealed partial class ModulePostBroker
 {
     /// <summary>Stores an extraction answer and resolves the post again when it is done and current.</summary>
-    /// <remarks>A failed, unavailable or stale answer delivers nothing.</remarks>
-    /// <returns>The revision the answer raised, or null.</returns>
-    internal async Task<int?> WriteExtractionAsync(PostExtractionRecord record, CancellationToken ct)
+    /// <remarks>A failed, unavailable or stale answer delivers nothing, and neither does one that was not stored.</remarks>
+    /// <returns>Whether the answer was stored, and the revision it raised or null.</returns>
+    internal async Task<(bool IsStored, int? NewRevision)> WriteExtractionAsync(PostExtractionRecord record, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         await connection.LockPostsAsync(transaction, ct);
         var now = clock.UtcNow;
-        await PostgresPostExtractionRepository.WriteAsync(connection, transaction, record, now, extraction.IsResolvingSubjects, ct);
+        if (!await PostgresPostExtractionRepository.WriteAsync(connection, transaction, record, now, extraction.IsResolvingSubjects, ct))
+        {
+            // What stands in its place was delivered when it was stored; only the queue row is settled.
+            await transaction.CommitAsync(ct);
+
+            return (false, null);
+        }
         int? revised = null;
         if (record is { Status: ExtractionStatus.Done, Answer: not null, UseCase: PostExtractionConstants.EventUseCase }
             && await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, record.PostId, ct) is { MergedInto: null } post
@@ -37,11 +43,11 @@ internal sealed partial class ModulePostBroker
             && PostTagsContent.Hash(listed.Base).AsSpan().SequenceEqual(record.ContentHash))
         {
             await DeliveryEventWriter.AppendExtractedAsync(connection, transaction, listed, ListingAiExtras.Key, ListingAiExtras.Build(record),
-                ListingAiExtras.ItemSuffix(record), now, postFilters, ct);
+                ListingAiExtras.ItemSuffix(record, listed.Revision), now, postFilters, ct);
         }
         await transaction.CommitAsync(ct);
 
-        return revised;
+        return (true, revised);
     }
 
     /// <summary>Queues extraction for a tagged post when the demand gate wants it and no done answer exists.</summary>

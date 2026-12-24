@@ -3,6 +3,7 @@ using Scfd.Tests.Integration.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 
@@ -71,6 +72,42 @@ public sealed class AnswerDeliveryTests
         await LateFinderDeliveryTests.AnswerAsync(host, post, "first");
 
         (await host.ScalarAsync<string>(TypesSql, ("id", subscription))).Should().Be("post.new@1,post.unmatched@2", "the reader dropped the post and no event gave it back");
+    }
+
+    [Fact]
+    public async Task Answer_ShouldSendItsPlainUnmatched_WhenTheLogAlreadyHeldOneAtThatRevision()
+    {
+        await using var host = await PostHost.StartAsync();
+        async Task<Guid> DeclareAsync(string name) => PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/" + name },
+        })).Id;
+        var wanted = host.PipelineId;
+        var excluded = await DeclareAsync("excluded");
+        var other = await DeclareAsync("other");
+        var first = PostStoreTests.Capture(host, "first", "first") with { OriginKey = "urn:ad:two" };
+        var second = PostStoreTests.Capture(host, "second", "second") with { OriginKey = "urn:ad:two" };
+        await LateFinderDeliveryTests.FindAsync(host, wanted, first);
+        await LateFinderDeliveryTests.FindAsync(host, other, second);
+        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = host.TenantId, Name = "wanted", Selector = new SubscriptionSelector
+            {
+                ContentSources = new SelectorContentSources
+                {
+                    Include = [new SelectorContentSourceRef { PipelineId = wanted }], Exclude = [new SelectorContentSourceRef { PipelineId = excluded }],
+                },
+            },
+        })).Id;
+        await LateFinderDeliveryTests.FindAsync(host, excluded, first with { ContentProjection = "changed", CapturedAtUtc = first.CapturedAtUtc.AddMinutes(1) });
+        await LateFinderDeliveryTests.FindAsync(host, wanted, second);
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Suspended));
+        var post = await LateFinderDeliveryTests.FindAsync(host, excluded, second);
+        PostHost.Value(await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Active));
+
+        await LateFinderDeliveryTests.AnswerAsync(host, post, "done");
+
+        (await host.ScalarAsync<string>(TypesSql, ("id", subscription))).Should().Be("post.new@2,post.unmatched@3,post.changed@3,post.unmatched@3");
     }
 
     /// <summary>Saves the next text of the one post while the subscription is suspended, so its log misses it.</summary>

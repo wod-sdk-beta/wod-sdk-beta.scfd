@@ -208,8 +208,10 @@ internal static class DeliveryEventWriter
 
             string matched = PostgresSelectorRepository.Matched(selector.Version, evaluation);
             var missing = delivered != DeliveryEventType.PostExtracted ? delivered : selector.IsUnmatched ? DeliveryEventType.PostChanged : (DeliveryEventType?)null;
+            // The answer's suffix too: its change or withdrawal is not the one a write sent at this revision.
             if (missing is { } plain)
-                await AppendOneAsync(connection, transaction, selector.Id, post, plain, null, null, "ingest", at, ct, matched);
+                await AppendOneAsync(connection, transaction, selector.Id, post, plain, null, null, "ingest", at, ct, matched,
+                    plain == DeliveryEventType.PostNew ? null : itemSuffix);
             if (missing != DeliveryEventType.PostUnmatched)
                 await AppendOneAsync(connection, transaction, selector.Id, carrying, DeliveryEventType.PostExtracted, null, null, "ingest", at, ct, matched, itemSuffix);
         }
@@ -222,8 +224,7 @@ internal static class DeliveryEventWriter
         if (joined.Count == 0 || await ReadStoredAnswerAsync(connection, transaction, post, ct) is not { } answer) return;
 
         var carrying = WithExtras(post, ListingAiExtras.Key, ListingAiExtras.Build(answer));
-        // An answer about an earlier revision is its own item, or the next answer about this one would count as its repeat.
-        string itemSuffix = ListingAiExtras.ItemSuffix(answer) + (answer.Revision == post.Revision ? string.Empty : $":r{answer.Revision}");
+        string itemSuffix = ListingAiExtras.ItemSuffix(answer, post.Revision);
         foreach (var subscription in joined.Where(subscription => filters.IsPassing(subscription.FilterKey, carrying.Base) == true))
             await AppendOneAsync(connection, transaction, subscription.Id, carrying, DeliveryEventType.PostExtracted, null, null, "ingest", at, ct,
                 itemSuffix: itemSuffix);
@@ -244,7 +245,7 @@ internal static class DeliveryEventWriter
         return new PostExtractionRecord(post.Id, contentHash, PostExtractionConstants.ListingUseCase, reader.GetInt32(0), ExtractionStatus.Done,
             Error: null, reader.IsDBNull(1) ? null : reader.GetInt32(1), PromptHash: null, InferenceId: null, reader.IsDBNull(2) ? null : reader.GetString(2),
             new ValidatedExtraction(JsonElement.Parse(reader.GetString(4)), reader.GetString(3), PostgresPostTagsRepository.Read(reader.GetString(5), new List<PostTagsFlag>())),
-            Attempts: 1, RetryAtUtc: null, Claim: null, CostMicroUsd: 0);
+            Attempts: 1, RetryAtUtc: null, Claim: null, ReadAtUtc: null, CostMicroUsd: 0);
     }
 
     private static PostModel WithExtras(PostModel post, string key, JsonElement extras) =>

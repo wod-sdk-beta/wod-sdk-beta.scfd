@@ -27,7 +27,6 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private readonly IUtcClock clock;
     private readonly Dictionary<string, IDeliveryPostFilter> postFilters;
     private readonly Dictionary<Guid, Entry> subscriptions = [];
-    private readonly FakeLinkFinders finders;
     private readonly Dictionary<Guid, PostModel> known;
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
@@ -39,12 +38,11 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         this.posts = posts; this.registry = registry; this.clock = clock;
         postFilters = (filters ?? []).ToDictionary(filter => filter.Key, StringComparer.Ordinal);
-        finders = new FakeLinkFinders(posts);
 
         lock (posts.Gate) known = posts.Snapshot().ToDictionary(post => post.Id);
 
         posts.Updated += (post, before, type, runId, linkId) => Observe(post, before, type, runId, linkId);
-        posts.Captured += (post, before, type, foundBy, runId, linkId) => ObserveCapture(post, before, type, finders.Record(linkId!.Value, runId, foundBy), runId, linkId);
+        posts.Captured += ObserveCapture;
     }
 
     /// <inheritdoc />
@@ -78,7 +76,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
             var entry = new Entry(subscription);
             subscriptions.Add(subscription.Id, entry);
             if (declaration.BackfillModeType != BackfillModeType.None)
-                foreach (var post in posts.Snapshot().Where(post => IsDeliverable(post) && finders.IsFoundBy(post, pipeline)
+                foreach (var post in posts.Snapshot().Where(post => IsDeliverable(post) && posts.LinkIds(post, pipeline).Any()
                              && (declaration.BackfillSinceUtc is null || post.FirstSeenAtUtc >= declaration.BackfillSinceUtc)).OrderBy(post => post.Id))
                     AppendChannel(entry, post, DeliveryEventType.PostNew, isArriving: true, null, null, "backfill");
 
@@ -167,7 +165,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
             int version = entry.Subscription.SelectorVersion!.Value + 1;
             entry.Subscription = entry.Subscription with { Selector = selector, SelectorVersion = version };
-            var scope = ReadScope(registry, finders, [selector], candidates);
+            var scope = ReadScope(registry, posts, [selector], candidates);
             string suffix = $":s{version}";
             int considered = 0, newMatches = 0, unmatched = 0, rematched = 0, pending = 0;
             foreach (var post in candidates)
@@ -258,7 +256,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 var since = declaration.BackfillModeType == BackfillModeType.Since ? declaration.BackfillSinceUtc : null;
                 var candidates = posts.Snapshot().Where(post => IsDeliverable(post) && (since is null || post.FirstSeenAtUtc >= since))
                     .OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id).ToList();
-                var scope = ReadScope(registry, finders, [selector], candidates);
+                var scope = ReadScope(registry, posts, [selector], candidates);
                 foreach (var post in candidates)
                 {
                     var evaluation = SubscriptionSelectorMatcher.Evaluate(selector, Facts(post, scope.ContentPublishers), scope.Sections, subscription.Schema, subscription.Context);
@@ -357,7 +355,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
     /// <summary>Lists the active channels that hold the post or whose pipeline found it.</summary>
     private List<Entry> Channels(PostModel post) => [.. subscriptions.Values.Where(entry => entry.Subscription is { Type: SubscriptionType.Channel, Status: SubscriptionStatus.Active }
-        && (entry.Events.Any(item => item.PostId == post.Id) || finders.IsFoundBy(post, PipelineOf(entry))))];
+        && (entry.Events.Any(item => item.PostId == post.Id) || posts.LinkIds(post, PipelineOf(entry)).Any()))];
 
     /// <summary>Judges a post, and the one before the write, by the active selectors that name a given finder.</summary>
     private List<(Entry Entry, SelectorEvaluation Evaluation, bool WasPassing)> JudgeSelectors(PostModel post, PostModel? before, IReadOnlyCollection<Guid>? foundBy)
@@ -368,7 +366,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
         if (selectors.Count == 0) return [];
 
-        var scope = ReadScope(registry, finders, selectors.Select(entry => entry.Subscription.Selector!), before is null ? [post] : [post, before]);
+        var scope = ReadScope(registry, posts, selectors.Select(entry => entry.Subscription.Selector!), before is null ? [post] : [post, before]);
         SelectorEvaluation Evaluate(Entry entry, PostModel judged) => SubscriptionSelectorMatcher.Evaluate(
             entry.Subscription.Selector!, Facts(judged, scope.ContentPublishers), scope.Sections, entry.Subscription.Schema, entry.Subscription.Context);
 
@@ -514,14 +512,14 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     /// <summary>Reads the publisher of each source and the links of the posts each referenced pipeline found.</summary>
     /// <remarks>Runs under the post store's lock, where nothing can await.</remarks>
     internal static (IReadOnlyDictionary<Guid, Guid> ContentPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) ReadScope(
-        IRegistrationBroker registry, FakeLinkFinders finders, IEnumerable<SubscriptionSelector> selectors, IReadOnlyCollection<PostModel> judged)
+        IRegistrationBroker registry, FakePostBroker posts, IEnumerable<SubscriptionSelector> selectors, IReadOnlyCollection<PostModel> judged)
     {
         var publishers = registry.ListContentSourcesAsync().GetAwaiter().GetResult() is Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var sources }
             ? sources.ToDictionary(source => source.Id, source => source.ContentPublisherId) : [];
         var sections = new Dictionary<Guid, SelectorSection>();
         foreach (var id in selectors.SelectMany(Refs).Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value).Distinct())
             if (registry.GetPipelineAsync(id).GetAwaiter().GetResult() is Result<PipelineModel>.Success { Value: var pipeline })
-                sections[id] = new SelectorSection(pipeline.Id, judged.SelectMany(post => finders.LinkIds(post, pipeline)).ToHashSet());
+                sections[id] = new SelectorSection(pipeline.Id, judged.SelectMany(post => posts.LinkIds(post, pipeline)).ToHashSet());
 
         return (publishers, sections);
     }

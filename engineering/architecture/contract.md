@@ -331,7 +331,8 @@ contract.
   `post.changed`, and that tag-only revision keeps its content hash, so it queues nothing
 - a done `post-tags` answer about the post's current title and text queues Layer 2 extraction in the same transaction
   when `IPostExtractionDemand` wants its (subject type, domain) pair; the answer is stored per post, content and use case
-  in `scfd.post_extractions` with verbatim evidence for every date, price and rental term. A done `extract-event` answer
+  in `scfd.post_extractions` with verbatim evidence for every date, price and rental term, and a done one is replaced only
+  by a done answer that read the same revision or a later one. A done `extract-event` answer
   about that content gives the post its `formatType`, an estimated date where none is stated and, when unset, the type
   `event` (`packages/Module/PostExtraction/post-extraction.md`), a new revision when the post changes; a done
   `extract-listing` answer reaches the subscriptions that hold the post as `post.extracted` (§ Listing delivery);
@@ -551,9 +552,9 @@ the answer; the answer follows as `post.extracted` unless the post is unmatched.
   `sha256("{postId:N}:{revision}:{type}:s{selectorVersion}")`, so a second unmatch or re-match at the same revision is
   not swallowed by the item's unique index; a verdict that a pipeline's find turned uses
   `sha256("{postId:N}:{revision}:{type}:f{linkId:N}:{pipelineId:N}")`, the first new pipeline by id when the find has more;
-  a listing answer's `post.extracted` uses
-  `sha256("{postId:N}:{revision}:post.extracted:ai{promptVersion}:{model}")`, longer for a stored answer of an earlier
-  revision (§ Listing delivery).
+  a listing answer's `post.extracted`, and the plain event other than `post.new` that goes before it, use
+  `sha256("{postId:N}:{revision}:{type}:ai{promptVersion}:{model}")`, longer for an answer that read an earlier revision
+  (§ Listing delivery).
 - Reasons: `ingest` (writes), `backfill` (new matches from subscribe, a change or an adopt), `resync` (an unmatch or
   re-match from a change or an adopt).
 
@@ -984,8 +985,8 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 
 A done `extract-listing` answer reaches a product inside the subscriptions it already reads, as `post.extracted` with the
 answer in `base.extras.listingAi`. Haven's key keeps `events:read`: the answer needs no new route, scope or key. Only a done
-listing answer delivers: a failed or unavailable one, an `extract-event` one, and one about a title and text the post has
-since changed raise nothing.
+listing answer delivers: a failed or unavailable one, an `extract-event` one, one about a title and text the post has
+since changed, and one that read an older revision than the stored answer raise nothing.
 
 - **The event.** `type` `post.extracted`, `postId`, `reason` `ingest`, `revision` the post's own at the time (an answer adds no
   revision), and `data` the post's snapshot as `post.new` carries it (`wod.post.v1`: `base`, `links` with `captureId`,
@@ -1069,10 +1070,13 @@ since changed raise nothing.
   `post.changed` for a `marketplace-listing-v1` subscription, whatever wrote them: a model-tagged source of the profile, or a
   `post-tags backfill` giving an OLX ad stored earlier its rule tags, raises the post's revision but nothing is delivered to Haven.
 - **Idempotency.** Delivery is at least once. The item id of an answer is
-  `sha256("{postId:N}:{revision}:post.extracted:ai{promptVersion}:{model}")`, with `:r{answerRevision}` after the model for a
-  stored answer about an earlier revision: one event per post revision, prompt version and model, so a replay of the same
-  answer writes nothing, and a re-run by another prompt version or model (a stronger model re-running a flagged answer)
-  arrives as a second `post.extracted` at the same revision. A consumer dedupes by `itemId` and applies an answer by
+  `sha256("{postId:N}:{revision}:post.extracted:ai{promptVersion}:{model}")`, with `:r{answerRevision}` after the model when
+  the answer read an earlier revision than the event's, as after a price that moved while the model was asked. It is one
+  event per post revision, answer revision, prompt version and model, so a replay of the same answer writes nothing, and a
+  re-run by another prompt version or model (a stronger model re-running a flagged answer) arrives as a second
+  `post.extracted` at the same revision. The plain `post.changed` or `post.unmatched` that an answer sends a selector first
+  takes the same suffix, so it is never dropped as one a write sent; a `post.new` takes none. A consumer dedupes by `itemId`
+  and applies an answer by
   `(postId, listingAi.revision)`, the newest event winning; applying one twice changes nothing.
 - **When it runs.** Per source mode (`development/extraction.md` § When it runs): `auto` queues extraction on the write,
   `manual` only a named run, `off` never. The demand must want the pair: Haven's `listing` + `real-estate`.

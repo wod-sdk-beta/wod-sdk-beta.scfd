@@ -186,6 +186,44 @@ public sealed class LateFinderDeliveryTests
         PostHost.Value(await declaring).ContentSourceId.Should().Be(host.ContentSourceId);
     }
 
+    [Fact]
+    public async Task NewerAnswer_ShouldReachTheHolder_WhenTheOlderOneWentOutAfterThePriceMoved()
+    {
+        await using var host = await PostHost.StartAsync();
+        var (capture, original) = await SaveFoundAsync(host);
+        var holder = await SubscribeAsync(host, host.PipelineId);
+        var moved = await FindAsync(host, host.PipelineId, Repriced(capture), price: 600);
+        moved.Revision.Should().Be(2);
+
+        await AnswerAsync(host, original, "first");
+        await AnswerAsync(host, moved, "second");
+
+        var events = (await host.PullUntilAsync(holder, page => page.Data.Count >= 4)).Data;
+        Answers(events).Should().Equal((1, "first"), (2, "second"));
+    }
+
+    [Fact]
+    public async Task OlderAnswer_ShouldNeitherReplaceNorFollowTheNewerOne_WhenItArrivesLast()
+    {
+        await using var host = await PostHost.StartAsync();
+        var (capture, original) = await SaveFoundAsync(host);
+        var holder = await SubscribeAsync(host, host.PipelineId);
+        var moved = await FindAsync(host, host.PipelineId, Repriced(capture), price: 600);
+
+        await AnswerAsync(host, moved, "second");
+        await AnswerAsync(host, original, "first");
+        var late = await LatePipelineAsync(host);
+        await FindAsync(host, late.Pipeline, Repriced(capture), price: 600);
+
+        var found = (await host.PullUntilAsync(late.Subscription, page => page.Data.Count >= 2)).Data;
+        Answers(found).Should().Equal((2, "second"));
+        Answers((await host.PullUntilAsync(holder, page => page.Data.Count >= 3)).Data).Should().Equal((2, "second"));
+    }
+
+    /// <summary>Returns the next read of a saved ad, taken after its price moved.</summary>
+    private static Capture Repriced(Capture capture) =>
+        capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1), ContentProjection = "600 USD ad" };
+
     /// <summary>Saves a new post as an operator's import does: without a run.</summary>
     private static async Task<(Capture Capture, PostModel Post)> ImportAsync(PostHost host, string key = "ad")
     {
@@ -204,7 +242,7 @@ public sealed class LateFinderDeliveryTests
     }
 
     /// <summary>Saves a capture as a capture run of the pipeline does.</summary>
-    private static async Task<PostModel> FindAsync(PostHost host, Guid pipeline, Capture capture, string text = Text, decimal price = 500)
+    internal static async Task<PostModel> FindAsync(PostHost host, Guid pipeline, Capture capture, string text = Text, decimal price = 500)
     {
         var run = await host.ScalarAsync<Guid>("""
             INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status,frozen)
@@ -221,7 +259,7 @@ public sealed class LateFinderDeliveryTests
     internal static Task AnswerAsync(IPostBroker posts, PostModel post, string answer) => ((ModulePostBroker)posts).WriteExtractionAsync(
         new PostExtractionRecord(post.Id, PostTagsContent.Hash(post.Base), PostExtractionConstants.ListingUseCase, post.Revision, ExtractionStatus.Done, Error: null,
             PromptVersion: 1, PromptHash: null, InferenceId: null, Model: "test", new ValidatedExtraction(JsonSerializer.SerializeToElement(new { answer }), "announcement", []),
-            Attempts: 1, RetryAtUtc: null, Claim: null, CostMicroUsd: 5), CancellationToken.None);
+            Attempts: 1, RetryAtUtc: null, Claim: null, ReadAtUtc: null, CostMicroUsd: 5), CancellationToken.None);
 
     /// <summary>Declares a second pipeline of the source, which owns no link a run found, and follows it.</summary>
     private static async Task<(Guid Pipeline, Guid Subscription)> LatePipelineAsync(PostHost host, BackfillModeType backfill = BackfillModeType.None)

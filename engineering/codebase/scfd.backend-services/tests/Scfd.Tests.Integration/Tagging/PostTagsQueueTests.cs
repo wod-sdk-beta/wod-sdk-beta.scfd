@@ -202,16 +202,42 @@ public sealed class PostTagsQueueTests
     }
 
     [Fact]
-    public async Task Process_ShouldKeepAsking_WhenOnlyTheProviderIsDown()
+    public async Task Process_ShouldKeepAskingAndHalfTheAttempts_WhenOnlyTheProviderIsDown()
     {
         await using var host = await TagsHost.StartAsync();
         var saved = await host.SaveAsync("fw", Title, First);
         host.Caller.Respond = _ => ScriptedAiModelCaller.Error(AiErrorKind.Unavailable);
 
-        await PassDaysAsync(host, 10);
+        await PassDaysAsync(host, 20);
 
-        host.Caller.Requests.Should().HaveCount(10);
-        (await RowAsync(host, saved.Post.Id)).Should().Be("10:providerUnavailable:free:due");
+        host.Caller.Requests.Should().HaveCount(20, "an outage that charges nothing never parks the row");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("6:providerUnavailable:free:due");
+
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Error(AiErrorKind.Timeout);
+        await PassDaysAsync(host, 20);
+
+        host.Caller.Requests.Should().HaveCount(26, "the outage left the row half of its attempts");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("12:timeout:free:waiting");
+    }
+
+    [Fact]
+    public async Task Process_ShouldParkARowThatKeepsFailing_UntilItsTextChanges()
+    {
+        await using var host = await TagsHost.StartAsync();
+        var saved = await host.SaveAsync("fw", Title, First);
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Error(AiErrorKind.Timeout);
+
+        await PassDaysAsync(host, 20);
+
+        host.Caller.Requests.Should().HaveCount(12, "the twelfth failure parks the row");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("12:timeout:free:waiting");
+
+        await host.SaveAsync("fw", Title, Second);
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(TagsHost.Answer());
+        await PassDaysAsync(host, 1);
+
+        (await RowAsync(host, saved.Post.Id)).Should().Be("none", "the new text is asked for again");
+        host.Caller.Requests.Should().HaveCount(13);
     }
 
     [Fact]

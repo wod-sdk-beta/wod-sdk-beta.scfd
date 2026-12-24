@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents one extraction answer to store: the validated answer, role and flags of a done one.</summary>
+/// <remarks><c>ReadAtUtc</c> is when an operator's direct call, which has no claim, read the post.</remarks>
 internal sealed record PostExtractionRecord(
     Guid PostId,
     byte[] ContentHash,
@@ -22,6 +23,7 @@ internal sealed record PostExtractionRecord(
     int Attempts,
     DateTimeOffset? RetryAtUtc,
     PostWorkClaim? Claim,
+    DateTimeOffset? ReadAtUtc,
     long CostMicroUsd);
 
 /// <summary>Represents what a post's newest revision changed: its text, its prices and its content's done answer.</summary>
@@ -104,11 +106,12 @@ internal static class PostgresPostExtractionRepository
             ("run", runId), ("explicit", explicitRow), ("force", force));
 
     /// <summary>Stores an answer and settles its queue row inside the caller's transaction.</summary>
-    internal static async Task WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostExtractionRecord record,
+    /// <returns>Whether the answer was stored: a done one stays over a failure and over an older revision's.</returns>
+    internal static async Task<bool> WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostExtractionRecord record,
         DateTimeOffset now, bool queueSubjects, CancellationToken ct)
     {
         bool done = record.Status == ExtractionStatus.Done && record.Answer is not null;
-        await connection.ExecuteAsync(transaction, """
+        bool isStored = await connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_extractions(post_id,content_hash,use_case,revision,prompt_version,prompt_hash,
                 inference_id,model,role,answer,flags,status,error,attempts,created_at,updated_at)
             SELECT p.id,@hash,@useCase,@revision,@promptVersion,@promptHash,@inference,@model,@role,
@@ -118,18 +121,21 @@ internal static class PostgresPostExtractionRepository
                 prompt_version=EXCLUDED.prompt_version,prompt_hash=EXCLUDED.prompt_hash,inference_id=EXCLUDED.inference_id,
                 model=EXCLUDED.model,role=EXCLUDED.role,answer=EXCLUDED.answer,flags=EXCLUDED.flags,status=EXCLUDED.status,
                 error=EXCLUDED.error,attempts=EXCLUDED.attempts,updated_at=EXCLUDED.updated_at
-            WHERE scfd.post_extractions.status<>'done' OR EXCLUDED.status='done'
+            WHERE scfd.post_extractions.status<>'done'
+               OR EXCLUDED.status='done' AND EXCLUDED.revision>=scfd.post_extractions.revision
             """, ct, ("post", record.PostId), ("hash", record.ContentHash), ("useCase", record.UseCase), ("revision", record.Revision), ("promptVersion", record.PromptVersion), ("promptHash", record.PromptHash),
             ("inference", record.InferenceId), ("model", record.Model), ("role", done ? record.Answer!.Role : null),
             ("answer", done ? record.Answer!.Answer.GetRawText() : null),
             ("flags", PostgresPostTagsRepository.Json(done ? record.Answer!.Flags : Array.Empty<PostTagsFlag>())), ("status", SnakeCaseEnum<ExtractionStatus>.ToText(record.Status)),
-            ("error", record.Error), ("attempts", Math.Max(1, record.Attempts)), ("now", now));
+            ("error", record.Error), ("attempts", Math.Max(1, record.Attempts)), ("now", now)) > 0;
         await (record.Claim is { } claim
             ? PostgresPostWorkRepository.SettleAsync(connection, transaction, claim, record.RetryAtUtc, record.Error, ct)
-            : PostgresPostWorkRepository.SettleUnclaimedAsync(connection, transaction, record.PostId, record.UseCase, record.ContentHash, now,
-                record.RetryAtUtc, record.Error, ct));
-        if (done && queueSubjects)
+            : PostgresPostWorkRepository.SettleUnclaimedAsync(connection, transaction, record.PostId, record.UseCase, record.ContentHash,
+                record.ReadAtUtc ?? now, record.RetryAtUtc, record.Error, ct));
+        if (isStored && done && queueSubjects)
             await PostgresSubjectRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, now, record.Claim?.RunId, force: false, ct);
+
+        return isStored;
     }
 
     /// <summary>The <c>WITH</c> term that holds the wanted pairs of <c>@types</c> and <c>@domains</c>.</summary>

@@ -14,6 +14,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
@@ -44,6 +45,7 @@ internal sealed partial class PostExtractionBroker(
         if (await budget.ReadAsync(cancellationToken) is { Status: BudgetStatus.Hard } exhausted)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Conflict(exhausted.RefusalMessage()));
 
+        var readAt = await ReadSettledTimeAsync(cancellationToken);
         var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
 
         if (subject is null || !subject.IsCurrent)
@@ -60,7 +62,18 @@ internal sealed partial class PostExtractionBroker(
         if (PostExtractionConstants.UseCaseFor(tags.SubjectType) is not { } useCase)
             return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Validation("The post's tags name neither an event nor a listing."));
 
-        return Result<PostExtractionRunModel>.Ok(await ExtractAsync(subject, tags, useCase, hash, null, options.Value.Models, dryRun, cancellationToken));
+        return Result<PostExtractionRunModel>.Ok(await ExtractAsync(subject, tags, useCase, hash, null, readAt, options.Value.Models, dryRun,
+            cancellationToken));
+    }
+
+    /// <summary>Reads the time under the posts lock: every row queued by then shows in what is read after it.</summary>
+    private async Task<DateTimeOffset> ReadSettledTimeAsync(CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await connection.LockPostsAsync(transaction, ct);
+
+        return clock.UtcNow;
     }
 
     /// <inheritdoc />
@@ -165,7 +178,7 @@ internal sealed partial class PostExtractionBroker(
                     continue;
                 }
 
-                await ExtractAsync(subject, tags, claim.Kind, hash!, claim, routes, dryRun: false, cancellationToken);
+                await ExtractAsync(subject, tags, claim.Kind, hash!, claim, readAt: null, routes, dryRun: false, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
@@ -196,7 +209,7 @@ internal sealed partial class PostExtractionBroker(
 
     /// <summary>Asks the routes and stores the checked answer; an operator's call has no claim and asks them all.</summary>
     private async Task<PostExtractionRunModel> ExtractAsync(PostTagsSubject subject, ExtractionTags tags, string useCase, byte[] hash,
-        PostWorkClaim? claim, IReadOnlyList<string> routes, bool dryRun, CancellationToken ct)
+        PostWorkClaim? claim, DateTimeOffset? readAt, IReadOnlyList<string> routes, bool dryRun, CancellationToken ct)
     {
         var post = subject.Post;
         var call = await CallAsync(subject, tags, useCase, claim, routes, ct);
@@ -218,11 +231,11 @@ internal sealed partial class PostExtractionBroker(
         bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await OpenRoutesAsync(subject, claim, ct) is null;
         var retry = isLast ? (DateTimeOffset?)null
             : clock.UtcNow + PostgresPostWorkRepository.RetryDelayAfter(attempts, options.Value.RetryDelay);
-        var revised = await posts.WriteExtractionAsync(new PostExtractionRecord(post.Id, hash, useCase, post.Revision,
+        var (isStored, revised) = await posts.WriteExtractionAsync(new PostExtractionRecord(post.Id, hash, useCase, post.Revision,
             call.Status, call.Reason, model.PromptVersion, final?.PromptHash, model.InferenceId, model.Model, call.Answer, attempts, retry, claim,
-            model.CostMicroUsd), ct);
+            readAt, model.CostMicroUsd), ct);
 
-        return model with { IsStored = true, NewRevision = revised };
+        return model with { IsStored = isStored, NewRevision = revised };
     }
 
     private async Task<CallResult> CallAsync(PostTagsSubject subject, ExtractionTags tags, string useCase, PostWorkClaim? claim,

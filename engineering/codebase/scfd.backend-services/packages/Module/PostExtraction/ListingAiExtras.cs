@@ -26,7 +26,10 @@ internal static class ListingAiExtras
         ["flags"] = record.Answer.Flags,
     }, JsonOptionsConstants.Default);
 
-    /// <summary>Names the answer within its post revision: <c>:ai{promptVersion}:{model}</c>.</summary>
+    /// <summary>Names an answer's events within a post revision: <c>:ai{promptVersion}:{model}</c>.</summary>
+    /// <remarks>An answer read at another revision adds <c>:r{revision}</c>, so it never stands for a newer one.</remarks>
     /// <param name="record">The stored answer.</param>
-    internal static string ItemSuffix(PostExtractionRecord record) => $":ai{record.PromptVersion}:{record.Model}";
+    /// <param name="postRevision">The revision the events are of.</param>
+    internal static string ItemSuffix(PostExtractionRecord record, int postRevision) =>
+        $":ai{record.PromptVersion}:{record.Model}" + (record.Revision == postRevision ? string.Empty : $":r{record.Revision}");
 }

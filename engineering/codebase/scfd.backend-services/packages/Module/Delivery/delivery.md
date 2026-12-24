@@ -87,12 +87,16 @@
   that follows it, with `extras.listingAi` on the delivered post (`contract.md` § Listing delivery). The item id adds
   `:ai{promptVersion}:{model}`, so a replay of the same answer is a no-op and another prompt version or model is its own
   event; the reason is `ingest`. A channel subscription that a live write gives a stored post for the first time receives
-  the stored answer about its current title and text after it (`AppendStoredAnswerAsync`). When that answer read an
-  earlier revision its item id also adds `:r{revision}`, so the next answer about the present one is not taken for a
-  repeat. The stored post never holds the extras, and no revision is raised. An absent, throwing or failing
+  the stored answer about its current title and text after it (`AppendStoredAnswerAsync`). An answer that read an
+  earlier revision than the event's, stored or still being asked when the price moved, also adds `:r{revision}`
+  (`ListingAiExtras.ItemSuffix`), so the next answer about the present one is not taken for a repeat. An answer that was
+  not stored, because a later revision's already is, delivers nothing. The stored post never holds the extras, and no
+  revision is raised. An absent, throwing or failing
   filter sends nothing, so an answer never raises `post.unmatched` on a channel. A selector judges the post without the
   answer. When its log lacks the post as it is (never seen, unmatched but matching now, or held and refused now), that
-  event goes first and plain, and `post.extracted` follows unless the post is unmatched: no other event holds an answer
+  event goes first and plain, and `post.extracted` follows unless the post is unmatched: no other event holds an answer.
+  Plain means without the answer: unless it is `post.new`, its item id still takes the answer's suffix, so a withdrawal
+  is not dropped as one a write already sent at that revision
 - `ApiDeliveryBroker` and `ApiPostBroker` share `AddScfdDataClient()`; `PostDeliveryBrokerConformance` and
   `DeliveryVerdictConformance` (finders, and which writes judge again) run the same contract cases against the module, HTTP
   client and in-memory consumer fakes. Each suite has a host of its own, and the first one's client run is near the

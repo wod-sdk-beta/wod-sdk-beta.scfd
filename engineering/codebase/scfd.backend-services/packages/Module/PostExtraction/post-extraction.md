@@ -81,7 +81,11 @@ type `event`.
 - Outcomes: `done` stores the answer and clears the queue row; `failed` (refused, schemaInvalid, provider errors, an
   answer of the wrong shape: a wrong JSON type or a missing field) and `unavailable` (no runner, use case or prompt; a
   provider without key; a spent budget) store the status, no answer, and retry after `RetryDelay` × attempts, capped at a
-  day. A failure never replaces a done answer. An answer of the wrong shape that the AI runner returns from its log is asked
+  day. A failure never replaces a done answer, and neither does an answer that read an older revision: what is not stored
+  delivers nothing and queues no subject. From its 12th attempt a row that fails in a way that may have been charged is
+  parked (`not_before` is `infinity`): it stays with its error until a change of the post, a re-run or a backfill queues
+  it again; a host that cannot ask and a provider that was not reached keep retrying and count six attempts at most. An answer of the wrong shape
+  that the AI runner returns from its log is asked
   for anew in the same attempt, one paid answer per route and wait. After `MaxInvalidAnswers` (3) invalid, empty or refused
   answers to one text under one prompt version only the routes with none of them are asked; with none left the row settles
   and nothing asks again until the text, the price of a listing, the prompt version or the model changes to one that has not
@@ -89,7 +93,8 @@ type `event`.
 - Listing delivery: a done `extract-listing` answer about the current content also goes to the subscriptions that hold the
   post as `post.extracted` with `extras.listingAi` (`ListingAiExtras`: schema, prompt version, model, cost, revision, answer,
   flags), through the Posts lane's write; a failed or unavailable answer delivers nothing. `model` is `{provider}/{model}`; the event is named `:ai{promptVersion}:{model}`
-  within its post revision, so a re-run by another prompt version or model is its own event and a replay of the same one is not.
+  within its post revision, plus `:r{revision}` when the answer read an earlier one, so a re-run by another prompt version
+  or model is its own event and a replay of the same one is not.
   The record carries the wait's
   `CostMicroUsd` for that, the sum of every route it paid (zero for a cached answer alone); the table does not store it.
 - Section-implied route: a post whose tags a section implied (`Tagging/tagging.md`) has its rule tags in the write, so the

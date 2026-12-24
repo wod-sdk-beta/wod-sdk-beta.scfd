@@ -147,6 +147,43 @@ public abstract class DeliveryVerdictConformance
         (await PollAsync(first, page => page.Data.Count >= 1)).Select(item => item.PostId).Should().Equal(mark.Post.Id);
     }
 
+    /// <summary>A pipeline that owns a post's imported link takes away that link, never one another run found.</summary>
+    [Fact]
+    public async Task PipelineRef_ShouldExcludeOnlyTheLinks_ThatItsPipelineOwns()
+    {
+        var context = await ContextAsync();
+        string origin = "urn:ad:" + Guid.NewGuid().ToString("N");
+        await FindAsync(context, context.First, Capture("found") with { OriginKey = origin });
+        var saved = await ImportAsync(context, Capture("imported") with { OriginKey = origin }, Fashion);
+        saved.Post.Links.Should().HaveCount(2);
+        var late = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = context.ContentSource, Name = "late", Scope = new PipelineScope { Url = Address("late") },
+        })).Id;
+        var found = FoundBy(context.First);
+
+        var subscription = await SelectAsync(context,
+            found with { ContentSources = found.ContentSources with { Exclude = [new SelectorContentSourceRef { PipelineId = late }] } });
+
+        (await PollAsync(subscription, page => page.Data.Count >= 1)).Select(item => (item.PostId, item.Type)).Should().Equal((saved.Post.Id, DeliveryEventType.PostNew));
+    }
+
+    /// <summary>A link a refresh run brought was found, so a later import of it gives it to no other pipeline.</summary>
+    [Fact]
+    public async Task Import_ShouldGiveNoOtherPipeline_ALinkThatARefreshRunBrought()
+    {
+        var context = await ContextAsync();
+        var first = await FollowAsync(context, context.First);
+        var capture = Capture("second/brought");
+        var run = await AddRunAsync(context.ContentSource, context.Second, WorkType.Refresh);
+        Value(await Posts.SaveCaptureAsync(context.ContentSource, run, capture, Envelope(capture.ContentProjection, Fashion)));
+
+        await ImportAsync(context, capture, Fashion);
+        var mark = await FindAsync(context, context.First, Capture("mark"));
+
+        (await PollAsync(first, page => page.Data.Count >= 1)).Select(item => item.PostId).Should().Equal(mark.Post.Id);
+    }
+
     /// <summary>A check that leaves the post other content judges it again; an equal verdict sends nothing more.</summary>
     [Fact]
     public async Task ObserveLink_ShouldJudgeThePostAgain_WhenAGoneLinkLeavesOtherContent()

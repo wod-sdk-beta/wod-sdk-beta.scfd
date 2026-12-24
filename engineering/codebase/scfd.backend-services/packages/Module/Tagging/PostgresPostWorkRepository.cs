@@ -1,5 +1,7 @@
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
@@ -23,7 +25,22 @@ internal static class PostgresPostWorkRepository
         RETURNING w.post_id,w.kind,w.content_hash,w.attempts,w.queued_at,w.run_id,w.is_explicit
         """;
 
+    /// <summary>The attempt from which a failing tags or extraction row is parked until it is queued again.</summary>
+    private const int ParkingAttempts = 12;
+
+    /// <summary>The most attempts an uncharged failure leaves, so an outage brings no row near its parking.</summary>
+    private const int UnchargedAttempts = ParkingAttempts / 2;
+
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromDays(1);
+
+    // The host could not ask, or reached no provider: nothing was charged, so such a row keeps retrying.
+    private static readonly HashSet<string> UnchargedErrors = [.. new[]
+    {
+        AiFailureReasonType.AiUnavailable, AiFailureReasonType.NoModel, AiFailureReasonType.BudgetExhausted,
+        AiFailureReasonType.UseCaseMissing, AiFailureReasonType.UseCaseIncompatible, AiFailureReasonType.PromptUnavailable,
+        AiFailureReasonType.NotConfigured, AiFailureReasonType.Unauthorized, AiFailureReasonType.RateLimited,
+        AiFailureReasonType.Network, AiFailureReasonType.ProviderUnavailable,
+    }.Select(AiFailureReasons.Text)];
 
     /// <summary>Returns the wait after an attempt that failed: the base delay times the attempts, a day at most.</summary>
     internal static TimeSpan RetryDelayAfter(int attempts, TimeSpan retryDelay) =>
@@ -76,24 +93,33 @@ internal static class PostgresPostWorkRepository
     }
 
     /// <summary>Settles a claimed row inside the write that stores its answer.</summary>
+    /// <remarks>A parked row is never due again; it keeps its error until something queues it anew.</remarks>
     internal static Task<int> SettleAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, PostWorkClaim claim,
         DateTimeOffset? retryAt, string? error, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND lease_owner=@owner AND queued_at=@queued
                 AND CAST(@retry AS timestamptz) IS NULL;
-            UPDATE scfd.post_work SET not_before=@retry,last_error=@error
+            UPDATE scfd.post_work SET not_before=CASE WHEN @park THEN 'infinity' ELSE CAST(@retry AS timestamptz) END,last_error=@error,
+                attempts=CASE WHEN @uncharged THEN LEAST(attempts,@held) ELSE attempts END
             WHERE post_id=@post AND kind=@kind AND lease_owner=@owner AND queued_at=@queued;
             UPDATE scfd.post_work SET lease_owner=NULL,lease_until=NULL WHERE post_id=@post AND kind=@kind AND lease_owner=@owner
             """, ct, ("post", claim.PostId), ("kind", claim.Kind), ("owner", claim.Owner), ("queued", claim.QueuedAt), ("retry", retryAt),
-            ("error", error));
+            ("error", error), ("park", IsCharged(claim, error) == true && claim.Attempts >= ParkingAttempts),
+            ("uncharged", IsCharged(claim, error) == false), ("held", UnchargedAttempts));
+
+    /// <summary>Whether a tags or extraction claim failed in a way that may be charged; null for another end.</summary>
+    private static bool? IsCharged(PostWorkClaim claim, string? error) =>
+        error is null || claim.Kind == SubjectConstants.WorkKind ? null : !UnchargedErrors.Contains(error);
 
     /// <summary>Settles the waiting row of an operator's direct call, by content; a row a worker holds stays.</summary>
+    /// <remarks>A row queued after <paramref name="readAt"/>, when the call read the post, stays as it is.</remarks>
     internal static Task<int> SettleUnclaimedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string kind,
-        byte[] contentHash, DateTimeOffset now, DateTimeOffset? retryAt, string? error, CancellationToken ct) =>
+        byte[] contentHash, DateTimeOffset readAt, DateTimeOffset? retryAt, string? error, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
-            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash
-                AND (lease_until IS NULL OR lease_until<@now) AND CAST(@retry AS timestamptz) IS NULL;
+            DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND queued_at<=@read
+                AND (lease_until IS NULL OR lease_until<@read) AND CAST(@retry AS timestamptz) IS NULL;
             UPDATE scfd.post_work SET not_before=@retry,last_error=@error,lease_owner=NULL,lease_until=NULL
-            WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND (lease_until IS NULL OR lease_until<@now)
-            """, ct, ("post", postId), ("kind", kind), ("hash", contentHash), ("now", now), ("retry", retryAt), ("error", error));
+            WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND queued_at<=@read
+                AND (lease_until IS NULL OR lease_until<@read)
+            """, ct, ("post", postId), ("kind", kind), ("hash", contentHash), ("read", readAt), ("retry", retryAt), ("error", error));
 }

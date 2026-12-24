@@ -3,11 +3,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Scfd.Tests.Integration.PostExtraction;
 using Scfd.Tests.Integration.Subjects;
 using Scfd.Tests.Integration.Tagging;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
@@ -293,6 +296,107 @@ public sealed class PostFollowUpQueueTests
 
         return post;
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Reprice_ShouldReachTheSubscriber_WhenItLandsWhileTheOldPriceIsExtracted(bool isDirectCall)
+    {
+        await using var host = await StartAsync();
+        var subscription = await FollowAsync(host);
+        var post = await TaggedFlatAsync(host);
+        await using var other = host.Scoped.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+        host.Caller.Respond = _ =>
+        {
+            host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(SubjectsHost.Listing(450m));
+            RepriceAsync(host, other.ServiceProvider).GetAwaiter().GetResult();
+
+            return ScriptedAiModelCaller.Answer(SubjectsHost.Listing(500m));
+        };
+
+        if (isDirectCall)
+            (await PostExtractionTests.Extraction(host).RunAsync(post)).ValueOrThrow().IsStored.Should().BeTrue();
+        else
+            (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
+
+        (await QueueAsync(host)).Should().Contain("extract-listing", "the price moved after the row's text was read");
+        await DrainAsync(host);
+        (await AnsweredPricesAsync(host, subscription, atLeast: 2)).Should().Equal(500m, 450m);
+    }
+
+    [Fact]
+    public async Task DirectCall_ShouldStoreAndQueueNothing_WhenAWorkerAnsweredANewerRevisionMeanwhile()
+    {
+        await using var host = await StartAsync();
+        var subscription = await FollowAsync(host);
+        var post = await TaggedFlatAsync(host);
+        await using var other = host.Scoped.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+        host.Caller.Respond = _ =>
+        {
+            host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(SubjectsHost.Listing(450m));
+            RepriceAsync(host, other.ServiceProvider).GetAwaiter().GetResult();
+            other.ServiceProvider.GetRequiredService<IPostExtractionBroker>().ProcessDueAsync().GetAwaiter().GetResult();
+            other.ServiceProvider.GetRequiredService<ISubjectBroker>().ProcessDueAsync().GetAwaiter().GetResult();
+
+            return ScriptedAiModelCaller.Answer(SubjectsHost.Listing(500m));
+        };
+
+        (await PostExtractionTests.Extraction(host).RunAsync(post)).ValueOrThrow().IsStored.Should().BeFalse();
+
+        (await host.ScalarAsync<string>("SELECT answer->'price'->>'amount' FROM scfd.post_extractions WHERE post_id=@post", ("post", post)))
+            .Should().StartWith("450");
+        (await QueueAsync(host)).Should().Be("none", "an answer that was not stored queues no subject");
+        (await AnsweredPricesAsync(host, subscription, atLeast: 1)).Should().Equal(450m);
+    }
+
+    [Fact]
+    public async Task DirectCall_ShouldLeaveARowQueuedSinceItReadThePost_WhenItsAnswerFails()
+    {
+        await using var host = await StartAsync();
+        var post = await TaggedFlatAsync(host);
+        await using var other = host.Scoped.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+        host.Caller.Respond = _ =>
+        {
+            RepriceAsync(host, other.ServiceProvider).GetAwaiter().GetResult();
+
+            return ScriptedAiModelCaller.Error(AiErrorKind.Timeout);
+        };
+
+        (await PostExtractionTests.Extraction(host).RunAsync(post)).ValueOrThrow();
+
+        (await PostTagsQueueTests.RowAsync(host, post, "extract-listing")).Should().Be("0:-:free:due");
+    }
+
+    private static async Task<Guid> FollowAsync(TagsHost host) => PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+    {
+        TenantId = host.TenantId, PipelineId = host.PipelineId,
+    })).Id;
+
+    /// <summary>Saves a flat at 500 USD and tags it, so its listing extraction waits in the queue.</summary>
+    private static async Task<Guid> TaggedFlatAsync(TagsHost host)
+    {
+        var post = await SaveAsync(host, Plain, 500m);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate/apartments", primary = true }])));
+        await host.Tags.ProcessDueAsync();
+        (await QueueAsync(host)).Should().Be("extract-listing");
+
+        return post;
+    }
+
+    /// <summary>Saves the flat at 450 USD through another scope's broker, a minute on.</summary>
+    private static Task<Guid> RepriceAsync(TagsHost host, IServiceProvider scope)
+    {
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        return SaveAsync(host, scope.GetRequiredService<IPostBroker>(), Plain, 450m, page: Plain);
+    }
+
+    /// <summary>Reads the price each answer in the log states, once it holds that many answers.</summary>
+    private static async Task<IEnumerable<decimal>> AnsweredPricesAsync(TagsHost host, Guid subscription, int atLeast) =>
+        (await host.Delivery.PullUntilAsync(subscription, page => page.Data.Count(item => item.Type == DeliveryEventType.PostExtracted) >= atLeast, null, 100))
+            .Data.Where(item => item.Type == DeliveryEventType.PostExtracted)
+            .Select(item => item.Data!.Value.GetProperty("base").GetProperty("extras").GetProperty(ListingAiExtras.Key)
+                .GetProperty("answer").GetProperty("price").GetProperty("amount").GetDecimal());
 
     private static Task<TagsHost> StartAsync() => PostExtractionTests.StartAsync(true,
         services => services.AddScfdSubjects().Configure(options => options.Enabled = true), PostExtractionTests.Want("listing", "real-estate"));

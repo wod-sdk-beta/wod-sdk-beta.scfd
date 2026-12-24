@@ -20,14 +20,11 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     private readonly FakePostBroker posts;
     private readonly IRegistrationBroker registry;
     private readonly IUtcClock clock;
-    private readonly FakeLinkFinders finders;
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
     public FakeSubscriptionPreviewBroker(FakePostBroker posts, IRegistrationBroker registry, IUtcClock clock)
     {
         this.posts = posts; this.registry = registry; this.clock = clock;
-        finders = new FakeLinkFinders(posts);
-        posts.Captured += (_, _, _, foundBy, runId, linkId) => finders.Record(linkId!.Value, runId, foundBy);
     }
 
     /// <inheritdoc />
@@ -49,7 +46,7 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         {
             window = [.. posts.Snapshot().Where(post => post.MergedInto is null && post.Status != PostStatus.Gone && post.LastUpdatedAtUtc >= since)
                 .OrderByDescending(post => post.LastUpdatedAtUtc).ThenByDescending(post => post.Id).Take(SubscriptionPreviewRules.MaxPosts + 1)];
-            scope = FakeDeliveryBroker.ReadScope(registry, finders, [selector], window);
+            scope = FakeDeliveryBroker.ReadScope(registry, posts, [selector], window);
         }
 
         bool truncated = window.Count > SubscriptionPreviewRules.MaxPosts;

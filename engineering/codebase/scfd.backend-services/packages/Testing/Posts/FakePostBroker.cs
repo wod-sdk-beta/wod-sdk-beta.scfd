@@ -39,7 +39,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     /// <summary>Registers a fake capture run so capture and observation calls can validate their run reference.</summary>
     public void RegisterRun(Guid runId, Guid contentSourceId, Guid pipelineId) => RegisterRun(runId, contentSourceId, pipelineId, WorkType.Capture);
 
-    /// <summary>Registers a fake run of a work type; a check or refresh run finds no link for its pipeline.</summary>
+    /// <summary>Registers a fake run of a work type; a check or refresh run finds no known link for its pipeline.</summary>
     public void RegisterRun(Guid runId, Guid contentSourceId, Guid pipelineId, WorkType type)
     {
         lock (Gate) runs[runId] = (contentSourceId, pipelineId, type);
@@ -88,7 +88,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
                     FirstSeen = now, FirstRun = runId };
                 links.Add(entry.Id, entry);
             }
-            var foundBy = RecordFound(entry, runId, pipelines);
+            var foundBy = RecordFound(entry, isNew, runId, pipelines);
             var before = posts[entry.PostId].Status;
 
             var isMissing = entry.Status is LinkStatus.Suspect or LinkStatus.Gone;
@@ -262,25 +262,28 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
         }
     }
 
-    /// <summary>Tells whether a pipeline found one of the post's links, or owns one that was only imported.</summary>
-    internal bool IsFoundBy(Guid postId, PipelineModel pipeline) => links.Values.Any(link => link.PostId == postId
-        && (link.FoundBy.Contains(pipeline.Id) || (link.IsImported && link.ContentSourceId == pipeline.ContentSourceId)));
+    /// <summary>Returns the links of a post that a pipeline found, or owns because they were only imported.</summary>
+    internal IEnumerable<Guid> LinkIds(PostModel post, PipelineModel pipeline) => post.Links.Select(link => link.Id)
+        .Where(id => links.TryGetValue(id, out var link)
+            && (link.FoundBy.Contains(pipeline.Id) || (link.IsImported && link.ContentSourceId == pipeline.ContentSourceId)));
 
     /// <summary>Records the pipelines a capture of the link counts for and returns those that are new to it.</summary>
     /// <remarks>An import, a capture without a run, counts for the whole source until a run finds the link.</remarks>
-    private Guid[] RecordFound(LinkEntry entry, Guid? runId, IReadOnlyList<PipelineModel> pipelines)
+    private Guid[] RecordFound(LinkEntry entry, bool isNewLink, Guid? runId, IReadOnlyList<PipelineModel> pipelines)
     {
         // An imported link already belongs to the pipelines declared since.
         if (entry.IsImported) entry.FoundBy.UnionWith(pipelines.Select(pipeline => pipeline.Id));
 
         Guid[] found = runId is { } id
-            ? runs[id].Type is WorkType.Check or WorkType.Refresh or WorkType.Metrics or WorkType.PostContentProcessing ? [] : [runs[id].Pipeline]
+            // A run of any type finds the link its capture brought.
+            ? !isNewLink && runs[id].Type is WorkType.Check or WorkType.Refresh or WorkType.Metrics or WorkType.PostContentProcessing
+                ? [] : [runs[id].Pipeline]
             : entry.FoundBy.Count > 0 && !entry.IsImported ? [] : [.. pipelines.Select(pipeline => pipeline.Id)];
         if (entry.FoundBy.Count == 0 && found is [var only])
             entry.FoundFirstBy = only;
         entry.IsImported = runId is null ? entry.IsImported || entry.FoundBy.Count == 0 : entry.IsImported && found.Length == 0;
 
-        return [.. found.Where(entry.FoundBy.Add)];
+        return [.. found.Order().Where(entry.FoundBy.Add)];
     }
 
     /// <summary>Gets the links with when each was first seen and the run of its first capture.</summary>
