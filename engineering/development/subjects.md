@@ -250,12 +250,16 @@ dotnet Scfd.Api.dll subjects report
 
 - An answer that comes after the run it changes has passed leaves that run as it is, unless it states its dates.
 - Stated days that overlap count as one run. Once the run on them has passed, longer days of another post that still go
-  on get no run of their own, also when one post states both (`SubjectOrderTests` with days passing, seeds 1437, 1788, 2590,
-  2881 and 501674).
-- An update that names several dates can leave a trace. Which status a run keeps when its date is also another post's run
-  depends on which post was answered first (shuffled seed 601070); its place and status do not reach a cancelled run when the
-  other date has passed (seed 400867); and after an undone merge the event can keep what the merge made of it (seeds 1365,
-  1385, 1761, 1805 and 2367; 5 of 1,500 made-up histories).
+  on get no run of their own, also when one post states both (`SubjectOrderTests` with days passing, seeds 500011, 500219,
+  501193 and 501674).
+- A post whose run another post moved away gets its own run back only when it is resolved again, if the days it states have
+  passed by then (seed 500088).
+- An update can leave a trace. Which status a run keeps when an update moves it to a date depends on which post was answered
+  first (shuffled seeds 600804 and 601070), and an update answered while the only run has passed moves that run instead of
+  adding one (600227). Its place and status do not reach a cancelled run when its other date has passed (seed 400867). After an
+  undone merge the event can keep what the merge made of it (seeds 1365, 1385, 1761 and 1805).
+- 21 of 9,000 made-up histories end in one of these: 1 of 1,500 plain, 5 of 3,000 with days passing, 3 of 1,500 shuffled, 4 of
+  1,500 with merges undone and 8 of 1,500 when a merged page also went and came back. A seed plays the same every time.
 - An event's name is the one of the post answered first, and a post edited twice is told with its last two texts only.
 - The author of a post with several pages, or one ever merged, who goes back to a text the post had before is not heard
   as making a new statement. When such a post shows an older text again its run stays where it is, but the run's `history` can

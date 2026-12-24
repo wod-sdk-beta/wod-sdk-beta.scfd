@@ -73,8 +73,13 @@ public sealed class SubjectOrderTests
         {
             await using var host = await StartAsync(options => options.Enabled = true);
             while (queue.TryDequeue(out int seed))
+            {
+                // The hour decides whether a day has passed, so each seed starts at its own: it plays the same whatever ran before.
+                var now = host.Clock.GetUtcNow().UtcDateTime;
+                host.Clock.Advance(now.Date.AddDays(1).AddMinutes(seed * 7919L % 1440) - now);
                 if (await play(host, seed) is { } failure)
                     broken.Add(failure);
+            }
         }));
 
         return broken;
