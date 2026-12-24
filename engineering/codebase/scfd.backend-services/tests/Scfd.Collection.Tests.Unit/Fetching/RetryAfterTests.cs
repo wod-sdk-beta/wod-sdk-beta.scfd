@@ -41,6 +41,33 @@ public sealed class RetryAfterTests
     }
 
     [Theory]
+    [InlineData(false, HttpStatusCode.TooManyRequests, false, FetchOutcomeType.RateLimited)]
+    [InlineData(false, HttpStatusCode.TooManyRequests, true, FetchOutcomeType.RateLimited)]
+    [InlineData(true, HttpStatusCode.TooManyRequests, false, FetchOutcomeType.RateLimited)]
+    [InlineData(true, HttpStatusCode.TooManyRequests, true, FetchOutcomeType.RateLimited)]
+    [InlineData(false, HttpStatusCode.InternalServerError, false, FetchOutcomeType.HttpError)]
+    [InlineData(true, HttpStatusCode.BadGateway, false, FetchOutcomeType.HttpError)]
+    public async Task Refusal_ShouldKeepItsWait_WhenItsBodyIsTooLargeOrCutOff(bool robots, HttpStatusCode status, bool isReset,
+        FetchOutcomeType expected)
+    {
+        var host = new FetchTestHost { Options = { MaximumResponseBytes = 64 } };
+        var refusal = FetchTestHost.Response(status, new string('a', 65));
+        if (isReset)
+            refusal.Content = new StreamContent(new ResetStream());
+        refusal.Headers.RetryAfter = new(Long);
+        host.Transport.Responses.Enqueue(refusal);
+        DateTimeOffset asked = host.Clock.Now + Long;
+
+        var first = await host.Fetcher.FetchAsync(Request(paced: false, robots));
+        host.Clock.Now += TimeSpan.FromMinutes(6);
+        await host.Fetcher.FetchAsync(Request(paced: false, robots));
+
+        first.OutcomeType.Should().Be(expected);
+        host.Hosts.State.PausedUntil.Should().Be(asked);
+        host.Transport.Requests.Should().ContainSingle("nothing is sent before the wait ends");
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Redirect_ShouldHoldTheHostBack_ForALongerWaitThanAFetchMayTake(bool paced)
@@ -98,4 +125,11 @@ public sealed class RetryAfterTests
         Uri = new Uri("https://example.com/event"), Pace = paced ? new RequestPace() : null,
         RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore,
     };
+
+    /// <summary>A body whose connection is reset on the first read.</summary>
+    private sealed class ResetStream : MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            throw new IOException("Connection reset.");
+    }
 }

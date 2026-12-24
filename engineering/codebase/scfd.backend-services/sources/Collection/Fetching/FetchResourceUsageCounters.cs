@@ -15,6 +15,8 @@ internal sealed class FetchResourceUsageCounters
     internal long? SentAt { get; set; }
     /// <summary>Gets or sets whether another fetch would have to send a request again that this one sent.</summary>
     internal bool IsCommitted { get; set; }
+    /// <summary>Gets or sets whether the fetch read robots a cache keeps, so the next fetch has less to send.</summary>
+    internal bool HasKeptRobots { get; set; }
     /// <summary>Gets or sets the host's next start as the fetch last saw it under the lock.</summary>
     internal DateTimeOffset? NextStartAt { get; set; }
     /// <summary>Gets or sets how long the fetch's failed request paused the host, if it did.</summary>

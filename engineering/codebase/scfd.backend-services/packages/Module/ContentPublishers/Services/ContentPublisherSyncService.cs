@@ -11,6 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 
@@ -122,9 +123,13 @@ internal sealed class ContentPublisherSyncService(
         };
         var uploaded = await CallFilesAsync(token => uploads.UploadAsync(content, upload, token), cancellationToken);
 
-        return uploaded is Result<FileModel>.Success { Value: var file }
+        if (uploaded is not Result<FileModel>.Success { Value: var file })
+            return Result<Guid>.Fail(((Result<FileModel>.Failure)uploaded).Error);
+
+        // Files answers a key it already holds with the earlier file, whatever bytes that one has.
+        return string.Equals(file.Sha256, hash, StringComparison.OrdinalIgnoreCase)
             ? await RestoreIfDeletedAsync(file, cancellationToken)
-            : Result<Guid>.Fail(((Result<FileModel>.Failure)uploaded).Error);
+            : Result<Guid>.Fail(ContentPublisherErrors.LogoMismatch(spec.Key.Value, file.Id.Value));
     }
 
     private async Task<Result<Guid>> RestoreIfDeletedAsync(FileModel file, CancellationToken cancellationToken)
@@ -144,7 +149,10 @@ internal sealed class ContentPublisherSyncService(
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(options.Value.SyncFilesTimeout);
 
-        return await call(deadline.Token);
+        var answer = await call(deadline.Token);
+        deadline.Token.ThrowIfCancellationRequested();
+
+        return answer;
     }
 
     private static string ExtensionOf(string contentType) => contentType switch

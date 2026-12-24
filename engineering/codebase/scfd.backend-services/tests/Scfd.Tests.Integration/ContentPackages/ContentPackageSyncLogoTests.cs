@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Data.Common;
+using System.Security.Cryptography;
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -8,6 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Files.Store;
+using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
@@ -212,6 +214,36 @@ public sealed class ContentPackageSyncLogoTests
             || statement.Sql.Contains("INSERT", StringComparison.Ordinal) || statement.Sql.Contains("UPDATE", StringComparison.Ordinal));
         (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
         host.Eligible.Ids.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Sync_ShouldStopAndRestoreNothing_WhenTheUploadAnswersWithOtherBytes(bool isDeleted)
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        var publisher = OlxContentPackage.Declaration.ContentPublishers[0];
+        var hash = Convert.ToHexStringLower(SHA256.HashData(publisher.Logo.Content.Span));
+        using var content = new MemoryStream(Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"other\"/>"));
+        var other = (await host.Parts.Files.Uploads.UploadAsync(content, new UploadSpec
+        {
+            Name = "other.svg",
+            ContentType = publisher.Logo.ContentType,
+            Visibility = FileVisibility.Public,
+            IdempotencyKey = $"eca:content-publisher-logo:{publisher.Key.Value}:{hash}",
+        })).Should().BeOfType<Result<FileModel>.Success>().Subject.Value;
+        if (isDeleted)
+            await DeleteFileAsync(host, other.Id.Value);
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
+        error.Type.Should().Be(AppErrorType.Conflict);
+        error.ContentPublisherKey.Should().Be(publisher.Key);
+        error.Cause!.Message.Should().Contain(publisher.Key.Value).And.Contain(other.Id.Value.ToString());
+        (await FileOfAsync(host, other.Id.Value)).DeletedAtUtc.HasValue.Should().Be(isDeleted);
+        (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_publishers")).Should().Be(0);
     }
 
     private static Task<Guid> LogoOfAsync(string connectionString) =>

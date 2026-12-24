@@ -33,6 +33,37 @@ public sealed class GenericChallengeDetectorTests
             "<html><h1>Concert on Friday</h1><form><div class='g-recaptcha'></div></form></html>")).Should().BeNull();
     }
 
+    [Theory]
+    [InlineData("ru-fashion-listing.html", "Just a moment...")]
+    [InlineData("ru-fashion-listing.html", "Checking your browser")]
+    [InlineData("ru-fashion-listing.html", "login required")]
+    [InlineData("wave1-structured.html", "Sign in to continue")]
+    [InlineData("wave1-structured.html", "log in to continue")]
+    public void Detect_ShouldReadAPageAsContent_WhenAWallPhraseOnlyStandsInItsText(string fixture, string phrase)
+    {
+        string page = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Pages", fixture))
+            .Replace("</body>", $"<p>{phrase}</p></body>", StringComparison.Ordinal);
+
+        page.Should().Contain(phrase);
+        new GenericChallengeDetector(SystemUtcClock.Instance).Detect(Probe(200, page)).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(200, "<title>Just a moment...</title><form id='challenge-form'></form>", FetchOutcomeType.Challenge)]
+    [InlineData(200, "<form id='challenge-form'></form><p>Checking your browser</p>", FetchOutcomeType.Challenge)]
+    [InlineData(200, "<title>Login required</title>", FetchOutcomeType.LoginRequired)]
+    [InlineData(200, "<p>Log in to continue</p><form><input type=\"password\"></form>", FetchOutcomeType.LoginRequired)]
+    [InlineData(200, "<script src='/cdn-cgi/challenge-platform/x.js'></script>", FetchOutcomeType.Challenge)]
+    [InlineData(401, "<p>Login required</p>", FetchOutcomeType.LoginRequired)]
+    [InlineData(403, "<p>Just a moment...</p>", FetchOutcomeType.Challenge)]
+    [InlineData(503, "<p>Checking your browser</p>", FetchOutcomeType.Challenge)]
+    public void Detect_ShouldNameTheWall_WhenALongPageShowsMoreThanAPhrase(int status, string wall, FetchOutcomeType outcome)
+    {
+        string page = $"<html>{wall}<body>{new string('a', 4000)}</body></html>";
+
+        new GenericChallengeDetector(SystemUtcClock.Instance).Detect(Probe(status, page))!.OutcomeType.Should().Be(outcome);
+    }
+
     [Fact]
     public void Detect_ShouldReadHttpDateRetryAfter_WhenUnavailable()
     {

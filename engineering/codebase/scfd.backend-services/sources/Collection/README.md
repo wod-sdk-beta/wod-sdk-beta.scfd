@@ -49,7 +49,8 @@ through `SourceFetchHandler`, which sends nothing that has not taken the host's 
   attempts as any silent host does.
 - **Committed.** A fetch that sent what the next fetch would have to send again (the page, whose redirect it follows,
   or robots its route keeps for one fetch only) waits for its turn up to the whole `Timeout`; a turn beyond that ends
-  as `FetchTimeout` without a wait, since asking again would only repeat the same requests.
+  as `FetchTimeout` without a wait, since asking again would only repeat the same requests. A fetch that also read
+  robots a cache keeps is deferred instead: the next one has less to send.
 - **Deadline.** `Timeout` runs on the fetch's clock from its arrival through lock, waits, robots and reply. Only the
   record of a request sent outside the lock outlasts it: it waits for the lock at most another `Timeout`, so a refusal is
   not lost. A host whose `Scfd:Fetch:Timeout` is longer than a step may run is refused at startup.
@@ -63,8 +64,11 @@ through `SourceFetchHandler`, which sends nothing that has not taken the host's 
 - **Retry-After.** Counts on every answer. On a refusal or an error it is the least the pause lasts; on a redirect or any
   `robots.txt` answer it holds back the host's next request: within the fetch's deadline as its next start, beyond it
   as a pause.
+- **Robots refusals.** A detector's verdict on a robots answer pauses the host; a `Blocked` one on a `401` or `403`
+  is left to the robots rule above.
 - **Pauses.** A refusal, an HTTP or network error, an oversize reply and a reply awaited for half of `Timeout` pause
-  the host under the lock. A refusal told by its status or headers does so even when its body cannot be decoded. A
+  the host under the lock. A refusal told by its status or headers does so, with its `Retry-After`, even when its body is
+  too large, cut off or cannot be decoded, and so does a `5xx` with a `Retry-After`. A
   pause answers every request with the outcome that set it (an unreadable stored reason reads as rate limited) until
   it or a `Retry-After` ends. A shorter pause never shortens a longer one. A reply that was read clears the failure
   state unless a pause began after its start, decays a raised delay and saves validators.
@@ -122,6 +126,8 @@ Beside the model:
 - `AddSourceCollection` registers proxy-free guarded clients, the in-memory host repository, the challenge detector
   chain, the host gate a render passes and the static page collector. A second call adds nothing but `configure`.
 - A challenge detector the host registered first replaces the whole chain, the detectors added later included.
+- On a `2xx` page the generic detector takes an interstitial or login phrase for a wall only with the phrase in the
+  title, the wall's form (`challenge-form`, a password field) or a page under 2048 characters.
 - `AddChallengeDetector<TDetector>()` adds a detector behind the generic one: the generic detector reads each response
   first, then the added detectors read, in the order added, a response it passed as content; the first verdict wins.
   Each is resolved as a singleton of its own type and asked once however often it is added.

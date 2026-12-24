@@ -153,6 +153,35 @@ public sealed class SlowHostTests
     }
 
     [Theory]
+    [InlineData(false, 20)]
+    [InlineData(true, 25)]
+    [InlineData(true, 30)]
+    public async Task FetchAsync_ShouldNameAWait_WhenAPageMovedToHttpsAfterItReadNewRobots(bool paced, int gapSeconds)
+    {
+        var host = new FetchTestHost { Clock = { IsSkippingWaits = true } };
+        host.Hosts.State.MinimumDelayMilliseconds = gapSeconds * 1000;
+        host.Transport.SendOverride = (request, _) =>
+        {
+            var uri = request.RequestUri!;
+            var reply = FetchTestHost.Response(body: uri.AbsolutePath == "/robots.txt" ? "User-agent: *\nAllow: /" : "content");
+            if (uri is { Scheme: "http", AbsolutePath: "/event" })
+            {
+                reply.StatusCode = HttpStatusCode.MovedPermanently;
+                reply.Headers.Location = new Uri("https://example.com/event");
+            }
+
+            return Task.FromResult(reply);
+        };
+        var request = Request(paced, robots: true) with { Uri = new Uri("http://example.com/event") };
+
+        var waiting = await host.Fetcher.FetchAsync(request);
+        var read = await ReadAsync(host, request, asks: 3);
+
+        waiting.IsDeferred.Should().BeTrue("the robots it read are kept, so the next fetch has less to send");
+        read.OutcomeType.Should().Be(FetchOutcomeType.Ok);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task FetchAsync_ShouldReadThePageNext_WhenItsRobotsRedirected(bool paced)

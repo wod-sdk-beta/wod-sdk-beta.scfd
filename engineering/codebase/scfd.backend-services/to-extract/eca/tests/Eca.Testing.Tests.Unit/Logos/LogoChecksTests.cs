@@ -44,6 +44,40 @@ public sealed class LogoChecksTests
         LogoChecks.FailureOf(SampleDeclarations.Logo(content)).Should().StartWith("Supply the logo without a script");
     }
 
+    [Theory]
+    [InlineData("<a href=\"javascript:alert(1)\"><path d=\"M0 0\"/></a>")]
+    [InlineData("<a xmlns:x=\"http://www.w3.org/1999/xlink\" x:href=\"javascript:alert(1)\"/>")]
+    [InlineData("<set attributeName=\"onload\" to=\"alert(1)\"/>")]
+    [InlineData("<animate attributeName=\"href\" values=\"javascript:alert(1)\"/>")]
+    [InlineData("<foreignObject><body xmlns=\"http://www.w3.org/1999/xhtml\"/></foreignObject>")]
+    [InlineData("<path xmlns=\"http://www.w3.org/1999/xhtml\"/>")]
+    [InlineData("<g href=\"https://example.com/\"/>")]
+    [InlineData("<rect fill=\"url(https://example.com/paint.svg#a)\"/>")]
+    public void FailureOf_ShouldFail_AnythingOutsideTheFixedElementsAndAttributes(string inner)
+    {
+        var content = $"<svg xmlns=\"http://www.w3.org/2000/svg\">{inner}</svg>";
+
+        LogoChecks.FailureOf(SampleDeclarations.Logo(content)).Should().StartWith("Supply the logo without a script");
+    }
+
+    [Fact]
+    public void FailureOf_ShouldFail_AProcessingInstruction()
+    {
+        var content = "<?xml-stylesheet href=\"https://example.com/a.css\"?><svg xmlns=\"http://www.w3.org/2000/svg\"/>";
+
+        LogoChecks.FailureOf(SampleDeclarations.Logo(content)).Should().StartWith("Supply the logo without a script");
+    }
+
+    [Fact]
+    public void FailureOf_ShouldPass_TheShapesTheDeclaredAndTestLogosDraw()
+    {
+        var content = "<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" width=\"8\" height=\"8\" id=\"a\">"
+            + "<title>a</title><!-- mark --><g transform=\"scale(1)\" fill=\"none\" stroke=\"#000\" stroke-width=\"1\" stroke-linecap=\"round\" "
+            + "stroke-linejoin=\"round\"><rect width=\"8\" height=\"8\" rx=\"1\"/><circle cx=\"4\" cy=\"4\" r=\"4\"/><path d=\"M0 0\"/></g></svg>";
+
+        LogoChecks.FailureOf(SampleDeclarations.Logo(content)).Should().BeNull();
+    }
+
     [Fact]
     public void FailureOf_ShouldRefuse_ADocumentTypeDeclaration()
     {

@@ -96,6 +96,22 @@ public sealed class ChallengeDetectorCompositionTests
         host.Hosts.State.PausedUntil.Should().BeAfter(host.Clock.Now);
     }
 
+    [Theory]
+    [InlineData(FetchOutcomeType.Challenge)]
+    [InlineData(FetchOutcomeType.Blocked)]
+    public async Task Fetch_ShouldPauseTheHostAndAskForNoPage_WhenAnAddedDetectorRefusesTheRobotsAnswer(FetchOutcomeType outcome)
+    {
+        var host = new FetchTestHost { Challenges = new RefusingDetector(outcome) };
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(body: Denied));
+        host.Transport.Responses.Enqueue(FetchTestHost.Response());
+
+        FetchResponse response = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/ad/1"), RobotsPolicyType = RobotsPolicyType.Obey });
+
+        response.OutcomeType.Should().Be(outcome);
+        host.Transport.Requests.Should().ContainSingle();
+        host.Hosts.State.PausedUntil.Should().BeAfter(host.Clock.Now);
+    }
+
     private static ServiceProvider Provider(Action<IServiceCollection> register)
     {
         var services = new ServiceCollection();
@@ -130,6 +146,14 @@ public sealed class ChallengeDetectorCompositionTests
             Calls++;
             return null;
         }
+    }
+
+    private sealed class RefusingDetector(FetchOutcomeType outcome) : IChallengeDetector
+    {
+        public string Key => "refusing";
+
+        public ChallengeVerdict? Detect(ChallengeProbe probe) =>
+            probe.Body == Denied ? new() { OutcomeType = outcome, DetectorKey = Key, Evidence = "test_body" } : null;
     }
 
     private sealed class SilentDetector : IChallengeDetector

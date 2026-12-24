@@ -45,6 +45,12 @@
     <Compile Include="..\Shared\SystemUtcClock.cs" Link="SystemUtcClock.cs" />
   </ItemGroup>
 
+  <!-- Real pages the generic challenge detector must read as content. -->
+  <ItemGroup>
+    <None Include="..\ScfdAdapters.Tests.Integration\Afisha\Fixtures\ru-fashion-listing.html" Link="Pages\ru-fashion-listing.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\ScfdAdapters.Tests.Unit\Ocharo\Fixtures\wave1-structured.html" Link="Pages\wave1-structured.html" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The snapshot files ContentSourceCategoryConformance reads from the output directory. -->
   <ItemGroup>
     <None Update="**/Snapshots/*.txt" CopyToOutputDirectory="PreserveNewest" />

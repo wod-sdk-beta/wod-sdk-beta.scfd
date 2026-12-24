@@ -253,7 +253,7 @@ internal sealed class SourceFetchHandler(
 
                     // Counted from the arrival, since the wait for the host's lock used the same deadline.
                     if (start - fetch.ArrivedAt >= (fetch.IsCommitted ? options.Timeout : options.MaximumStartWait))
-                        return new(fetch.IsCommitted
+                        return new(fetch.IsCommitted && !fetch.HasKeptRobots
                             ? Synthetic(request, FetchOutcomeType.FetchTimeout, HttpStatusCode.RequestTimeout, "The host's pace is too slow to finish this read in one fetch.")
                             : NotAsked(request, start - now));
 
@@ -280,6 +280,7 @@ internal sealed class SourceFetchHandler(
                     if (await ReadRobotsAsync(request, robotsUrl, origin, answer, robots, route, state, fetch, cancellationToken) is { } failure)
                         return new(failure);
 
+                    fetch.HasKeptRobots |= isKept;
                     robotsReadAt = clock.UtcNow;
                     sleptFor = null;
                 }
@@ -343,7 +344,8 @@ internal sealed class SourceFetchHandler(
         byte[] body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
         var verdict = Detect(target, response, body);
 
-        if (verdict is not null && verdict.OutcomeType != FetchOutcomeType.Blocked)
+        // A bare 401 or 403 is robots' own refusal of every path, judged below.
+        if (verdict is not null && (verdict.OutcomeType != FetchOutcomeType.Blocked || status is not (401 or 403)))
         {
             TimeSpan wait = Pause(state, verdict.OutcomeType, verdict.RetryAfter);
             return Synthetic(original, verdict.OutcomeType, response.StatusCode, "Robots request was refused.", wait, verdict.Type);
@@ -633,8 +635,9 @@ internal sealed class SourceFetchHandler(
 
             return response;
         }
-        // A refusal is told by its status and headers, so a body that cannot be decoded hides none.
-        catch (ResponseDecodeException) when (Detect(uri, response, []) is not null)
+        // A refusal and a server error's wait are told by status and headers, so a body that cannot be read hides neither.
+        catch (Exception error) when (error is ResponseDecodeException or ResponseTooLargeException or IOException or HttpRequestException
+            && (Detect(uri, response, []) is not null || (int)response.StatusCode >= 500 && RetryAfter(response) is not null))
         {
             response.Content.Dispose();
             response.Content = new ByteArrayContent([]);

@@ -24,6 +24,9 @@ internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBrok
     /// <summary>Gets or sets whether a lookup or a restore gets no answer and ends only with its token.</summary>
     internal bool IsSilent { get; set; }
 
+    /// <summary>Gets or sets whether a lookup answers only once its token ended, as a broker that ignores it does.</summary>
+    internal bool IsLate { get; set; }
+
     /// <inheritdoc />
     public async Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default)
     {
@@ -32,7 +35,11 @@ internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBrok
         if (IsSilent)
             await Task.Delay(Timeout.Infinite, cancellationToken);
 
-        return Script?.Invoke(id) ?? await inner.GetAsync(id, cancellationToken);
+        var answer = Script?.Invoke(id) ?? await inner.GetAsync(id, cancellationToken);
+        if (IsLate)
+            await Task.Delay(Timeout.Infinite, cancellationToken).ContinueWith(static _ => { }, TaskScheduler.Default);
+
+        return answer;
     }
 
     /// <inheritdoc />

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
@@ -92,6 +93,37 @@ public sealed class ContentPackageSyncFilesTimeoutTests
             if (isAnsweredAtOnce)
                 shutdown.Token.ThrowIfCancellationRequested();
         };
+
+        var sync = () => host.SyncAsync(shutdown.Token).WaitAsync(TimeSpan.FromSeconds(30));
+
+        await sync.Should().ThrowAsync<OperationCanceledException>();
+        errors.Events.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Sync_ShouldFailAtTheLogosStage_WhenALookupAnswersAfterItsDeadline()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await StartAsync(connectionString);
+        await host.SyncedAsync();
+        host.Parts.FileStore.IsLate = true;
+        host.Services.GetRequiredService<IOptions<ScfdModuleOptions>>().Value.SyncFilesTimeout = TimeSpan.FromMilliseconds(50);
+
+        var error = (await host.SyncAsync().WaitAsync(TimeSpan.FromSeconds(30))).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
+        error.Type.Should().Be(AppErrorType.ExternalUnavailable);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldStayCancelledAndLogNoError_WhenAFailedLookupAnswersAfterTheCallerCancelled()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await StartAsync(connectionString);
+        await host.SyncedAsync();
+        using var shutdown = new CancellationTokenSource();
+        host.Parts.FileStore.Called = shutdown.Cancel;
+        host.Parts.FileStore.Script = _ => Result<FileModel>.Fail(AppErrorFactory.ExternalUnavailable("Files is down."));
 
         var sync = () => host.SyncAsync(shutdown.Token).WaitAsync(TimeSpan.FromSeconds(30));
 

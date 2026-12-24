@@ -25,8 +25,9 @@ in two steps. Each takes the declared publisher specs from the coordinator's one
 A publisher's logo is required (`logo_file_id` is NOT NULL since migration 085), and SCFD keeps no store of its own for
 it: the Files SDK's `IFileUploadsBroker` is the seam, and only a non-null file id is kept. `UploadLogosAsync` uploads the
 logo as a public file named `{key}.svg`. Its idempotency key is the publisher key plus the logo's SHA-256, so a replayed
-sync gets the same file back from Files. A file that comes back deleted is restored. A failed upload stops the sync
-before any write.
+sync gets the same file back from Files. A file that comes back with another SHA-256 fails the sync with a conflict that
+names it; its key stays taken until Files purges that file. A file that comes back deleted is restored. A failed upload
+stops the sync before any write.
 
 **Orphan race.** An upload survives a later rollback, and two hosts that sync a publisher with different logos at once can
 both upload; the file the stored row does not name stays in Files with no reference. SCFD does not clean the orphan up.

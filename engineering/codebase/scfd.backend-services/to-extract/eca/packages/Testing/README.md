@@ -23,7 +23,7 @@ time. Only a declaration the kernel readers cannot read throws when a reader fir
 | `Testing.ContentSources` | `ContentSourceSpecChecks` — `SpecValid` (one spec) and `SpecsValid` (a set, each failure led by the spec's key), each returning its failures as `{Member}: {message}` |
 | `Testing.ContentPackages` | `ContentPackageChecks` — over every registered package's declaration as one set: `SpecsValid`, `KeysUnique`, `SourceAddressesUnique`, `ReferencesResolve`, `LogosValid`, `CategoryBindingsResolve`, `CategoryBindingsUnique`, `CategoryRoutesDeclared` and `Valid` (every check) |
 | `Testing.Organizations`, `Testing.Brands` | `OrganizationSpecChecks`, `BrandSpecChecks` — `SpecValid`, failures as `{Member}: {message}`; bound for an OMD test kit, held here while `CheckEcaIsolation` allows no `Omd.Testing` reference |
-| `Testing.Logos` | `LogoChecks.FailureOf` — a logo's content is a well-formed SVG (no document type) with an svg root in the SVG namespace and no script or event handler attribute; bound for the Files test kit with the publisher logo rules |
+| `Testing.Logos` | `LogoChecks.FailureOf` — a logo's content is a well-formed SVG (no document type) with an svg root in the SVG namespace, only the listed shape elements and attributes, no `url()` value and no processing instruction; bound for the Files test kit with the publisher logo rules |
 | `Testing.ContentPublishers` | `ContentPublisherSpecChecks` — `SpecValid` and `SpecsValid` over publisher specs, returning failures the same way |
 
 ## Rules
@@ -80,7 +80,7 @@ A source package's tests run `ContentPackageChecks.Valid` over the declarations 
 | `KeysUnique` | two organizations, two brands, two publishers or two sources share a key; an organization and its publisher share theirs by design |
 | `SourceAddressesUnique` | two sources read the same platform and URL |
 | `ReferencesResolve` | a source names no declared publisher, or a publisher or brand names no declared organization (across packages) |
-| `LogosValid` | a brand or publisher logo is not a well-formed SVG, or carries a script or event handler; an empty logo is the spec check's |
+| `LogosValid` | a brand or publisher logo is not a well-formed SVG, or holds anything outside the plain SVG shapes (`LogoChecks`); an empty logo is the spec check's |
 | `CategoryBindingsResolve` | a category binding names a source no package declares |
 | `CategoryBindingsUnique` | a source binds two enums, or one enum is bound to two sources, inside a package or across packages; one identical binding repeated passes |
 | `CategoryRoutesDeclared` | a category binding names no enum, or a member of its enum carries no route |

@@ -1,12 +1,15 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Recognizes generic refusals and interstitials without attempting to clear them.</summary>
-public sealed class GenericChallengeDetector(IUtcClock clock) : IChallengeDetector
+public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallengeDetector
 {
+    private const int ShortPageLength = 2048;
+
     /// <inheritdoc />
     public string Key => "generic";
 
@@ -25,7 +28,8 @@ public sealed class GenericChallengeDetector(IUtcClock clock) : IChallengeDetect
             || text.TrimStart().StartsWith('<');
         if (html)
         {
-            if (Has(text, "cf-chl-", "/cdn-cgi/challenge-platform/", "Just a moment...", "Checking your browser"))
+            if (Has(text, "cf-chl-", "/cdn-cgi/challenge-platform/")
+                || IsWallPhrase(probe, Has(text, "challenge-form"), "Just a moment...", "Checking your browser"))
                 return Verdict(FetchOutcomeType.Challenge, "javascript_interstitial", ChallengeType.JsInterstitial, retryAfter);
             if (Has(text, "cf_waitingroom", "You are now in line", "You are in the waiting room"))
                 return Verdict(FetchOutcomeType.WaitingRoom, "waiting_room", ChallengeType.WaitingRoom, retryAfter);
@@ -48,7 +52,7 @@ public sealed class GenericChallengeDetector(IUtcClock clock) : IChallengeDetect
                     return Verdict(FetchOutcomeType.Challenge, "human_verification", ChallengeType.CaptchaOther, retryAfter);
             }
 
-            if (Has(text, "sign in to continue", "log in to continue", "login required"))
+            if (IsWallPhrase(probe, PasswordField().IsMatch(text), "sign in to continue", "log in to continue", "login required"))
                 return Verdict(FetchOutcomeType.LoginRequired, "login_wall", ChallengeType.LoginWall, retryAfter);
         }
 
@@ -59,6 +63,17 @@ public sealed class GenericChallengeDetector(IUtcClock clock) : IChallengeDetect
             ? Verdict(FetchOutcomeType.Blocked, "http_refusal", retryAfter: retryAfter)
             : null;
     }
+
+    // On an answered page a phrase alone is content: a wall also has it in the title, shows its form or says little else.
+    private static bool IsWallPhrase(ChallengeProbe probe, bool hasForm, params string[] phrases) =>
+        Has(probe.Body, phrases) && (probe.StatusCode is < 200 or >= 300 || hasForm || probe.Body.Length < ShortPageLength
+            || Has(Title().Match(probe.Body).Value, phrases));
+
+    [GeneratedRegex("<title[^>]*>[^<]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Title();
+
+    [GeneratedRegex(@"<input[^>]*type\s*=\s*[""']?password", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PasswordField();
 
     internal static bool HasCloudflareChallenge(IEnumerable<KeyValuePair<string, string>> headers) =>
         headers.Any(header => header.Key.Equals("cf-mitigated", StringComparison.OrdinalIgnoreCase)
