@@ -6,10 +6,11 @@ Product flows; a flow that grows past a few steps gets its own `{flow-slug}.md`,
 ## Operator: provision and run sources
 
 1. Exchange the operator's service credential for a scoped SCFD token (or use the local operator key).
-2. Review the installed sources and their capability metadata: `GET /api/ocharo/content-sources/registry`,
-   `GET /api/content-sources/{id}/capabilities`.
+2. Review the Ocharo registry (`GET /api/ocharo/content-sources/registry`), the stored sources (`GET /api/content-sources`)
+   and their capability metadata (`GET /api/content-sources/{id}/capabilities`).
 3. Provision Ocharo's channels with `ocharo setup --publisher <id>` or `POST /api/ocharo/content-sources/setup`; schedules stay
-   off until asked. OLX sources are declared by a marketplace profile (`marketplace setup --profile <key>`), each with a saved category or search URL; no API call creates a source.
+   off until asked. OLX's source comes from its content package and its pipelines from the OLX plan, both at startup;
+   `marketplace setup --profile <key>` subscribes the profile's saved category or search URLs. No API call creates a source.
 4. Run a pipeline explicitly and inspect its counts, evidence and refusals; confirm bounded runs and tenant isolation
    before enabling schedules.
 

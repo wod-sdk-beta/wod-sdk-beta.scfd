@@ -113,6 +113,8 @@ carry a flag (scfd-entity-model #9).
 
 `OutputSchemaLimitsTests` holds each code-owned answer schema to 16 union members (`anyOf`, a type array), 24 optional
 ones and no optional one before a required one: past these Claude 5.5 and earlier refuse the call or can lose a member.
+Anthropic also limits the compiled grammar and refuses `extract-event` and `extract-listing` for its size. The AI module then
+sends the schema in the instructions: the call succeeds, and only SCFD's reader checks the answer.
 
 Event languages come from explicit event wording. `{{language}}` still describes the post. Existing event answers remain
 readable. Register an updated event prompt through the command above to start asking for the new field.

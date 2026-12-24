@@ -4,10 +4,12 @@ Defer to wod-ws/conventions/development/backend/ and the domain repo shape in
 wod-ws/conventions/development/repo/structure/domain-structure.md. Repo deltas:
 
 - `packages/*` are the NuGet family: packable, XML docs, warnings as errors, a `README.md` beside each csproj (all set
-  by path in `Directory.Build.props`). The source contract, entities and validators ship in
-  `WoD.Sdk.Beta.Be.Eca.*` (`to-extract/eca/packages`) and the OLX source in `WoD.Sdk.Beta.Be.Scfd.Sources.Olx`. `Scfd.Collection.*` (the seams, the fetching and the test kit) ships beside them. The `ScfdAdapters.*` projects ship
-  in the image, and `service/` and `tests/` hold the hosts and test tiers. [Sources family](sources-family.md)
-- A new package is a `packages/{Layer}/WoD.Sdk.Beta.Be.Scfd.{Layer}.csproj`; its id drops `.Two` (`WoD.…`), its
+  by path in `Directory.Build.props`). The publisher, source and category specs live in `WoD.Sdk.Beta.Be.Eca.*`
+  (`to-extract/eca/packages`, not packed yet), their entities and validators in `packages/SourceCollection.Aggregates`, and
+  the OLX source in `WoD.Sdk.Beta.Be.Scfd.Sources.Olx`. `Scfd.Collection.*` (the seams, the fetching and the test kit) ships
+  beside them. The `ScfdAdapters.*` projects ship in the image, and `service/` and `tests/` hold the hosts and test tiers.
+  [Sources family](sources-family.md)
+- A new package is a `packages/{Layer}/WoD.Sdk.Beta.Be.Scfd.{Layer}.csproj`; its id is the project name (`WoD.…`), its
   namespaces root at `WoD.Sdk.Beta.Be.Scfd`, and its row joins `engineering/architecture/package-registry.md`.
 - A new source is a `sources/{Source}/WoD.Sdk.Beta.Be.ScfdAdapters.{Source}.csproj` referencing
   `packages/Abstractions` and its parser only, with an adapter and a capture reader that execute no page script. A
@@ -22,8 +24,9 @@ wod-ws/conventions/development/repo/structure/domain-structure.md. Repo deltas:
   conformance case in `packages/Testing` that every implementation passes, the fake included.
 - Store: PostgreSQL 19 through `DatabaseSettings:ConnectionString` (`DB_CONNECTION` wins); the database must be UTF-8
   and offer `pg_trgm`, or boot refuses it. Tables live in the schema `scfd` with plain names (`scfd.posts`), snake_case
-  columns and enum text that the SQL CHECKs name (`packages/Module/Migrations/migrations.md` § Schema); the module
-  keeps its own keyed Npgsql data source and its migration set `scfd`.
+  columns, and enums kept as text that the SQL CHECKs name or, for some source vocabularies, as native enum types
+  (`packages/Module/Migrations/migrations.md` § Schema); the module keeps its own keyed Npgsql data source and its migration
+  set `scfd`.
 - A new table is a new `packages/Module/Migrations/NNN-name/{Apply,Rollback}.sql` pair; never edit an applied one.
   The EF context maps over the SQL and never creates it.
 - A lane works in its `packages/Module/{Lane}/` folder and maps the tables its lead doc names; a schema change another

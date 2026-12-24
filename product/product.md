@@ -1,13 +1,14 @@
 # SCFD
 
-*Last updated: 2026-11-30*
+*Last updated: 2026-12-24*
 
 Terms, including the three stage names: [glossary.md](glossary.md).
 
 ## Problem
 
 Products need the same source collection, scheduling, capture history, duplicate resolution, deletion checks and
-delivery. SCFD owns that state once. A consumer subscribes to a pipeline and applies its highest post revision.
+delivery. SCFD owns that state once. A consumer subscribes to a pipeline or a selector and applies each post's highest
+revision.
 Events is the first consumer: it pulls Ocharo's event subscriptions in the deterministic `wod.event.v1` projection
 rather than own a second harvesting engine. OLX listings deliver as `wod.post.v1` for Haven's intake.
 
@@ -37,10 +38,12 @@ state; refusals never count as deletion evidence. Reviewed merges can be undone 
 ## Sources
 
 - Afisha is first by the owner's decision. ANONS adds local market announcements, Craftfair/Hunarmand artisan calls
-  and regional coverage, Uzexpocentre the venue's fashion and textile trade calendar; CAEx is selectable explicitly.
-  These are complementary high-fit sources, not a measured ranking of publishers by volume.
+  and regional coverage, Uzexpocentre the venue's fashion and textile trade calendar, CAEx its venue calendar. These are
+  complementary high-fit sources, not a measured ranking of publishers by volume. SCFD registers only Afisha and OLX today;
+  the other readers stay in the code, unregistered (developer, 2026-12-09).
 - OLX supplies marketplace listings from saved category and search URLs, with stable ad IDs.
-- Instagram reads allowlisted professional publishers through Meta's official Business Discovery API; opt-in.
+- Instagram reads allowlisted professional publishers through Meta's official Business Discovery API; opt-in. The deployed
+  host does not run it ([Instagram](../engineering/deployment/instagram.md)).
 - The reviewed Ocharo registry ranks 125 publishers and 224 channels; only channels with an installed reader can be
   provisioned. [Registry review](../engineering/research/ocharo-source-registry.md)
 - Named readers keep source text, explicit event and publication dates, locations, application deadlines, access
@@ -62,11 +65,12 @@ state; refusals never count as deletion evidence. Reviewed merges can be undone 
 
 ## Source posture
 
-SCFD fetches directly with an identified user agent, `robots.txt`, one paced connection per host, conditional
-requests and `Retry-After`. A challenge, block or rate limit becomes an outcome and a persistent pause, never deletion
-evidence. Afisha, ANONS, CAEx, Craftfair and Uzexpocentre are read directly. Proxy/IP routes, operator-supplied
-account sessions, the CAPTCHA client and Instagram ship in the image and stay disabled until an operator configures
-them. A configured route stays fixed for its source origin; rotating proxy pools to get past a site's limits stay out
+SCFD fetches directly with an identified user agent, `robots.txt`, one paced connection per host (a pipeline stage may
+set its own gap or parallel fetches), conditional requests and `Retry-After`. A challenge, block or rate limit becomes an
+outcome and a persistent pause, never deletion evidence. Afisha, ANONS, CAEx, Craftfair and Uzexpocentre are read
+directly. Proxy/IP routes, operator-supplied account sessions and the CAPTCHA client ship in the image and stay disabled
+until an operator configures them; Instagram ships there too, unregistered. A configured route stays fixed for its source
+origin; rotating proxy pools to get past a site's limits stay out
 (events-integration #50, #63). Generic fetching never changes routes automatically or submits a challenge; the
 service neither creates accounts nor logs in. JavaScript-only pages report the unbound rendering capability. AI passes
 (tagging, extraction, rental terms) run only where an operator turns on shared AI (`Scfd:Processing:Ai:Enabled`) and a

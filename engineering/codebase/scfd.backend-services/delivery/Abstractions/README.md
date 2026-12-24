@@ -5,7 +5,7 @@ nothing yet and holds no SCFD engine type; a Delivery package may reference only
 
 | Namespace | Holds |
 |---|---|
-| `Posts.Constants` | `PostQueryConstants` — `DefaultPostsLimit` and `MaxPostsLimit`, the page size a post query returns and may return, and `OverviewDays`, the UTC days a post overview counts new posts over |
+| `Posts.Constants` | `PostQueryConstants` — `DefaultPostsLimit` and `MaxPostsLimit`, the page size a source's post list returns by default and at most; `MaxPostImages`, the image URLs a listed post carries (a listing carries all); `OverviewDays`, the UTC days a post overview counts new posts over |
 
 Sources do not define how much a query returns: the limits belong to the query, so they live here and not in the content source
 constants.

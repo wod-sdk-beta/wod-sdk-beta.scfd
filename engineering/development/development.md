@@ -2,12 +2,13 @@
 
 Repository-specific development guidance:
 
-- [Frontend](frontend-guidelines.md): pnpm workspace, Vue app, verification, and host-copy commands.
+- [Frontend](frontend-guidelines.md): pnpm workspace, Vue app, screens, components and commands.
 - [Backend](backend-guidelines.md): .NET guidance.
-- [Source categories](source-categories.md): the three category layers, `{Registry}ExternalCategories`, `{Registry}InternalCategories` and `ScfdCategories`.
+- [Source categories](source-categories.md): a source's two category layers, `{Registry}ExternalCategoryType` and
+  `{Registry}InternalCategoryType`.
 - [Iterations](iteration-guide.md): planning and acceptance workflow.
 - [Rules](rules.md): working rules for agents in this repo.
-- [Sources family](sources-family.md): the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Sources.*` packages and their layer rules.
+- [Sources family](sources-family.md): the ECA, Sources, Collection and Delivery package families and their layer rules.
 - [Source catalog](source-catalog.md): which registered sources an instance turns on, the gates, the Available page.
 - [Post tags](post-tags.md): AI post tagging (Layer 1): prompt, verbs, rollout.
 - [Extraction](extraction.md): AI extraction (Layer 2): use cases, demand, evidence, verbs.
@@ -31,15 +32,12 @@ Repository-specific development guidance:
 - Rollout state: from the hub root run `python3 -I scripts/release/library.py plan wod-sdk-beta.scfd --brand Scfd`.
   - It probes every phase (GitHub, scaffold, hub, registries, image, Wheelhouse, consumers) and prints the next
     commands; the `status` subcommand in place of `plan` prints the table only.
-  - No probe sees the NuGet policy, Wheelhouse or secrets; once they are checked, add
-    `--confirmed nuget-policy,wheelhouse,secrets`.
+  - No probe sees Wheelhouse or secrets; once they are checked, add `--confirmed wheelhouse,secrets`.
   - The procedure: wod-ws/.claude/skills/create-library/SKILL.md.
 - Hand steps left per library, each the developer's (package publishing is paused, developer, 2026-12-11: the
-  publish workflow runs only by hand, so the two arming steps below wait until extraction):
-  - arming `PUBLISH_PACKAGES` and the be publish: packages publish to GitHub Packages only while they are prototypes,
-    with the workflow's `GITHUB_TOKEN` and no registry policy;
-  - npm first version of `@wod-sdk-beta/fe-scfd`, then `npm trust` for `publish-packages.yml` (2FA) → unblocks the
-    fe job;
+  publish workflow runs only by hand, so the arming step below waits until extraction):
+  - arming `PUBLISH_PACKAGES` for both lines, the NuGet family and `@wod-sdk-beta/fe-scfd`: packages publish to GitHub
+    Packages only while they are prototypes, with the workflow's `GITHUB_TOKEN` and no registry policy;
   - Wheelhouse product registration: import, server, sites → dev rollouts of the image;
   - third-party secret values, entered in Wheelhouse → the dev verify check; provider credentials (OLX proxy profile,
     CAPTCHA, Instagram) only once that integration is enabled;

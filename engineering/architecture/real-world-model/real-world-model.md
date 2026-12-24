@@ -1,6 +1,6 @@
 # Real-world model
 
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-24*
 
 > The real-world entities SCFD collects from -- organizations, platforms, accounts and posts -- and how SCFD's names map
 > onto them. A living doc: it changes as the layers are broken into packages.
@@ -51,9 +51,9 @@ Source: [parties-platforms-posts.html](parties-platforms-posts.html), rendered t
 
 | SCFD | Real world |
 |---|---|
-| `ContentPublisher` | a brand, linked to a legal entity |
-| `ContentSource` | an account or a catalog section on a platform |
-| `PostSourceType` | the platform, by kind; ECA's `ContentSourceSpec` names it `PlatformInstanceType` (`Other` for a website), mapped at registration by `PostSourceTypeMapping`; the other members share their names, so stored and sent values do not change |
+| `ContentPublisher` | a brand, under its organization's key |
+| `ContentSource` | an account or a website on a platform; a website's catalog sections are its pipelines |
+| `PlatformInstanceType` | the platform, by kind (`Other` for a website), on ECA's `ContentSourceSpec` and on SCFD's `ContentSourceModel` |
 | `ContentSourceCategory` | the platform's taxonomy |
 | `PostAuthor` | the author |
 
@@ -68,10 +68,11 @@ Missing from the model:
 
 Where SCFD differs from the model:
 
-- no platform entity: OLX, Afisha and a news site are all `Web`
+- no platform entity: OLX, Afisha and a news site are all `Other`
 - `ContentPublisher` has no brand vs legal-entity split, no legal-entity link and no country
 - categories hang on a source, but belong to the platform's taxonomy
-- a post has an author, but no publisher account and no subject
+- a post has an author, but no publisher account; its subjects are events and listings only
+  ([subjects](../../development/subjects.md))
 
 Later: places (venues, branches, coordinates), external ids per platform, media as assets, engagement snapshots,
 sponsored posts.
@@ -112,7 +113,9 @@ Confirmed 2026-12-11 and built in `to-extract/platforms` (`de4ab6c4`):
 
 - [x] Platform records: each named network's to-extract package ships its own record, `InstagramPlatform` first; the other networks follow from `social-media.md` (developer, 2026-12-11); websites keep `PlatformInstanceType.Other` and a string key, never an enum member per site
 - [ ] `ContentSource` shape: SCFD's own followed surface with `PlatformKey`, an optional `AccountKey` and an optional `CategoryKey` -- an OLX catalog section is not an account
-- [ ] Retire `PostSourceType`: a source's platform carries `InstanceType` -- agreed, after the Sources move (developer, 2026-12-12); ECA's content sources already take `PlatformInstanceType` (`Website` became `Other`) and SCFD's own `PostSourceType` stays in `packages/Abstractions` until its surface rename, mapped in one place (`PostSourceTypeMapping`)
+- [x] Retire `PostSourceType`: a source's platform carries `InstanceType` -- agreed, after the Sources move (developer,
+  2026-12-12); ECA's specs and SCFD's content sources take `PlatformInstanceType` (`Website` became `Other`), and
+  `PostSourceType` is gone
 - [x] `IBrand.OrganizationKey`: the organization behind a brand, non-null; `IPlatform.OrganizationKey`: the organization that runs it -- confirmed and built (developer, 2026-12-12)
 - [x] An organization's legal identity moved to OMD `## Later` (developer, 2026-12-11)
 - [ ] `ITaxonomy` and `ICategory` members; categories move from the source to the platform's taxonomy
@@ -125,6 +128,8 @@ Confirmed 2026-12-11 and built in `to-extract/platforms` (`de4ab6c4`):
 - parked: post envelope A/B, URL path combiner, space
 
 Beyond the model:
-- [ ] SCFD's own WoD rename and re-pin to `WoD.Sdk.Beta.Be` `11.0.11-beta` (lane `L5` handed it to SCFD)
-- [ ] Package registry choice (the `registry-eval` chat), then the first npm publishes (lane `L2`, `D6`)
+- [x] SCFD's own WoD rename and core re-pin (lane `L5` handed it to SCFD), applied 2026-12-12
+  ([v0.4 Iteration 20](../../planning/version-track/v0.4/v0.4.md#iteration-20--wod-rename))
+- [ ] The first npm publishes (lane `L2`, `D6`); the registry is GitHub Packages, and publishing is paused
+  (developer, 2026-12-11)
 - [ ] Wheelhouse migration to `11.0.11-beta`, after SCFD

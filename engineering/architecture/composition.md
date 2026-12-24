@@ -1,7 +1,7 @@
 # Runtime composition
 
-This repository owns the API, engine, extension contracts and the source readers; `Scfd.Api` registers
-the readers over Hosting. Pipeline instances are registry data returned by the authenticated API.
+This repository owns the API, engine, extension contracts and the source readers. Hosting registers the generic readers,
+and `Scfd.Api` adds Afisha's and OLX's over it. Pipeline instances are registry data returned by the authenticated API.
 
 ## Standalone UI
 
@@ -34,16 +34,17 @@ user sign-in and any views they build on the API. [Deployment settings](../deplo
 ## Adapter discovery
 
 `GET /api/content-sources/{contentSourceId}/capabilities` returns the selected adapter, supported work kinds, local readiness and
-a declarative scope schema. It follows run planning's last-matching adapter selection. Source visibility
-is authorized before metadata is resolved; another tenant's source returns 404. No source/provider request is made.
+a declarative scope schema. It follows run planning's last-matching adapter selection. Any authenticated SCFD caller reads
+any source, since tenants share one pool; an unknown id returns 404. No source/provider request is made.
 
 Adapters optionally implement `IContentSourceConfigurationProvider`. Without one, the runtime supplies generic URL/query
 guidance. Without an installed adapter, readiness is `unavailable` and operations are empty.
 
 The shared console displays this metadata, applies URL requirements/guidance, and prevents newly enabling unsupported
-schedule kinds. Existing unsupported schedules can be disabled. The Run action requires locally configured capture
-capability. Scope schemas describe inputs; server-side validation, permissions, pacing and refusal handling remain
-authoritative. Readiness is local configuration evidence, not confirmation of remote access.
+schedule kinds. Existing unsupported schedules can be disabled. A profile's **Capture now**, and turning on a section
+that has no pipeline, require locally configured capture capability. Scope schemas describe inputs; server-side validation,
+permissions, pacing and refusal handling remain authoritative. Readiness is local configuration evidence, not confirmation
+of remote access.
 
 Metadata contains labels, schemas and readiness messages. It contains no credential/session values or implementation
 source. A host owns its connections; source-specific execution code is never loaded into the browser.
@@ -53,5 +54,6 @@ source. A host owns its connections; source-specific execution code is never loa
 `apps/web/dist` includes `scfd-console.json`: contract `scfd.console.v1`, app version and optional source
 revision for standalone builds.
 
-Source readers, provider clients and their configuration live in `sources/` and ship only inside the image; no
-extension repository pins an SCFD revision.
+Source readers, provider clients and their configuration live in `sources/`. The OLX reader (`Scfd.Sources.Olx`) and the
+`Scfd.Collection` projects there are packable; the rest ship only inside the image. No extension repository pins an SCFD
+revision.

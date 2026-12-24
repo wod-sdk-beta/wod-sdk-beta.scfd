@@ -257,7 +257,8 @@ dotnet Scfd.Api.dll subjects report
 - An update can leave a trace. Which status a run keeps when an update moves it to a date depends on which post was answered
   first (shuffled seeds 600804 and 601070), and an update answered while the only run has passed moves that run instead of
   adding one (600227). Its place and status do not reach a cancelled run when its other date has passed (seed 400867). After an
-  undone merge the event can keep what the merge made of it (seeds 1365, 1385, 1761 and 1805).
+  undone merge the event can keep what the merge made of it (seeds 1365, 1385, 1761 and 1805; when a merged page also went and
+  came back, 1430, 2024, 2367 and 2385 too).
 - 21 of 9,000 made-up histories end in one of these: 1 of 1,500 plain, 5 of 3,000 with days passing, 3 of 1,500 shuffled, 4 of
   1,500 with merges undone and 8 of 1,500 when a merged page also went and came back. A seed plays the same every time.
 - An event's name is the one of the post answered first, and a post edited twice is told with its last two texts only.

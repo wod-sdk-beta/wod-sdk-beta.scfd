@@ -1,6 +1,6 @@
 # blockers/
 
-*Last updated: 2026-12-05*
+*Last updated: 2026-12-24*
 
 > What can stop collection, and the level each blocker hits.
 > Purpose — one map to store, retry and explain blockers against.
@@ -31,8 +31,9 @@ Two trees meet at the source — content and network — and SCFD's own side add
 
 ## Kinds and resolvers
 
-Each answer is classified into one blocker kind; that kind's resolvers run in order, and a resolved blocker fetches
-again. When no resolver is left, the blocked level pauses and the console says why.
+The target, not built yet ([v0.4 Iteration 13](../../planning/version-track/v0.4/v0.4.md#iteration-13--blocker-detection)):
+each answer is classified into one blocker kind; that kind's resolvers run in order, and a resolved blocker fetches again.
+When no resolver is left, the blocked level pauses and the console says why.
 
 | Kind | Level | Resolvers, in order |
 |---|---|---|
@@ -62,8 +63,9 @@ again. When no resolver is left, the blocked level pauses and the console says w
 - Device checks and proof-of-work are challenge forms. Fingerprint or behavior scoring can trigger a challenge or denial.
 - A generic `403` or timeout leaves the cause unknown until the response or operator logs identify it.
 - every resolver is opt-in per source.
-- today only rate limits and network errors are handled, by host backoff; the CAPTCHA solver, proxy routes and account
-  sessions exist in `sources/Integrations` but no refusal calls them, and `IBrowserRenderer` has no real implementation.
+- today the only resolver is waiting: a challenge, refusal, rate limit, HTTP error, network error or timeout pauses the host
+  with backoff, at least as long as `Retry-After`; the CAPTCHA solver, proxy routes and account sessions exist in
+  `sources/Integrations` but no refusal calls them, and `IBrowserRenderer` has no real implementation.
 
 ## History
 
