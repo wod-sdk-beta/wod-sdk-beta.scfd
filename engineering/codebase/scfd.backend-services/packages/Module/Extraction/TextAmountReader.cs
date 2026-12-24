@@ -135,7 +135,7 @@ internal static partial class TextAmountReader
         bool isShared = low is [{ Scale: "" }] && high[0].Scale.Length > 0;
         decimal? min = isShared ? Scaled(low[0].Raw, high[0].Scale) : Sum(low), max = Sum(high);
         bool isClosed = after is not null || high[^1].Scale.Length > 0 || rest.Value[0] is '$' or '€' || !match.Groups["noun"].Success;
-        bool isNumbered = IsNumbered(text, low[0], min, max);
+        bool isNumbered = IsNumbered(text, low[0], high[0], min, max);
 
         if (isClosed && !isNumbered && JoinedCount(high, currency) == high.Length && IsRange(low, min, high, max))
         {
@@ -195,7 +195,7 @@ internal static partial class TextAmountReader
     }
 
     /// <summary>Whether the word before a number makes it an address, a floor or the like, not a price.</summary>
-    private static bool IsNumbered(string text, Term first, decimal? min, decimal? max)
+    private static bool IsNumbered(string text, Term first, Term next, decimal? min, decimal? max)
     {
         if (first.Scale.Length > 0 || !PlaceNumber().IsMatch(first.Raw))
             return false;
@@ -203,8 +203,10 @@ internal static partial class TextAmountReader
         int start = Math.Max(0, first.Index - LabelWindow);
         Match label = Label().Match(text, start, first.Index - start);
 
-        // "Комната 100-150$" and "Дача 80 - 100$" may be prices; a number far below the price is not.
-        return label.Groups["place"].Success || (label.Success && min * 3m < max);
+        // "Дача 80 - 100$" may be a range; a number far below the price is not. A dash with no blank reaches further.
+        decimal reach = next.Index - first.End == 1 ? 5m : 3m;
+
+        return label.Groups["place"].Success || (label.Success && min * reach < max);
     }
 
     private static Term[] TermsOf(Match match)

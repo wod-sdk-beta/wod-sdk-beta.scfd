@@ -5,6 +5,7 @@ using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -61,6 +62,25 @@ public sealed class ContentSourceSettingsRepositoryTests
 
         (await repository.CreateRangeAsync([valid])).Should().BeOfType<Result.Success>();
         (await repository.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task CreateRangeAsync_ShouldRefuseWhatTheTableRefuses_WithoutThrowing()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
+        await using var scope = host.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<IContentSourceSettingsRepository>();
+        var row = RepositoryRows.Settings(source);
+
+        foreach (var refused in new[]
+            { row with { RetentionClass = "forever" }, row with { CapabilityPolicy = "{" }, row with { CatalogKey = new string('a', 201) } })
+            (await repository.CreateRangeAsync([refused])).Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>();
+
+        (await repository.CountAsync()).Should().Be(0);
+        var seeded = await context.Database.SqlQueryRaw<string>("SELECT key AS \"Value\" FROM scfd.retention_policies").ToListAsync();
+        seeded.Should().BeEquivalentTo(ContentSourceSettingsConstants.RetentionClasses, "the validator names the classes the store seeds");
     }
 
     [Fact]

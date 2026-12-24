@@ -4,6 +4,7 @@ using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 
@@ -13,6 +14,11 @@ namespace Be.Data.Tests.Unit;
 /// <typeparam name="TStored">The stored entity type or its identifier type.</typeparam>
 public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : notnull
 {
+    private static readonly UpsertRangeOptions PerItem = new()
+    {
+        ValidationProcessingMethod = RangeProcessingMethod.PerItem, WriteProcessingMethod = RangeProcessingMethod.PerItem,
+    };
+
     /// <summary>Creates a stored value different from every earlier one.</summary>
     protected abstract TStored NewStored();
 
@@ -26,7 +32,7 @@ public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : not
         var invalid = RangeWriteFailureModel.Validation(1, AppErrorFactory.Validation());
         var rejected = RangeWriteFailureModel.Write(AppErrorFactory.Conflict(), inputIndex: 3);
 
-        var slots = Slots(UpsertRangeResultFactory.Complete<TStored>(4, [(0, first), (2, third)], [invalid, rejected]));
+        var slots = Slots(UpsertRangeResultFactory.Complete<TStored>(4, [(0, first), (2, third)], [invalid, rejected], PerItem));
 
         slots.Select(slot => slot.IsSuccess).Should().Equal(true, false, true, false);
         OutcomeAt(slots, 0).Should().BeSameAs(first);
@@ -67,7 +73,7 @@ public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : not
             }
         }
 
-        var slots = Slots(UpsertRangeResultFactory.Complete<TStored>(pattern.Length, outcomes, failures));
+        var slots = Slots(UpsertRangeResultFactory.Complete<TStored>(pattern.Length, outcomes, failures, PerItem));
 
         slots.Should().HaveCount(pattern.Length);
         for (var index = 0; index < pattern.Length; index++)
@@ -104,7 +110,7 @@ public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : not
         var first = RangeWriteFailureModel.Validation(0, AppErrorFactory.Validation());
         var second = RangeWriteFailureModel.Validation(1, AppErrorFactory.Validation());
 
-        var slots = Slots(UpsertRangeResultFactory.Complete<TStored>(2, [], [first, second]));
+        var slots = Slots(UpsertRangeResultFactory.Complete<TStored>(2, [], [first, second], PerItem));
 
         slots.Select(slot => slot.IsSuccess).Should().Equal(false, false);
         FailureAt(slots, 0).Should().BeSameAs(first);
@@ -116,7 +122,7 @@ public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : not
     {
         var outcomes = new List<(int InputIndex, UpsertOutcomeModel<TStored> Outcome)> { (0, Outcome(UpsertActionType.Inserted)) };
         var failures = new List<IndexedRangeWriteFailureModel> { RangeWriteFailureModel.Validation(1, AppErrorFactory.Validation()) };
-        var slots = Slots(UpsertRangeResultFactory.Complete<TStored>(2, outcomes, failures));
+        var slots = Slots(UpsertRangeResultFactory.Complete<TStored>(2, outcomes, failures, PerItem));
         var first = OutcomeAt(slots, 0);
         var second = FailureAt(slots, 1);
 
@@ -284,6 +290,40 @@ public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : not
         var call = () => UpsertRangeResultFactory.Complete<TStored>(1, [], [failure]);
 
         call.Should().ThrowExactly<ArgumentOutOfRangeException>().WithParameterName("failures");
+    }
+
+    // --- Complete: what the range's policies forbid ---
+
+    [Theory]
+    [InlineData(RangeWriteFailureType.Validation, RangeProcessingMethod.Atomic, RangeProcessingMethod.PerItem)]
+    [InlineData(RangeWriteFailureType.Write, RangeProcessingMethod.PerItem, RangeProcessingMethod.Atomic)]
+    public void Complete_ShouldRejectAFailureOfAnAtomicStage(
+        RangeWriteFailureType type, RangeProcessingMethod validation, RangeProcessingMethod write)
+    {
+        var failure = IndexedFailure(1, type, AppErrorFactory.Validation());
+        var options = new UpsertRangeOptions { ValidationProcessingMethod = validation, WriteProcessingMethod = write };
+        var call = () => UpsertRangeResultFactory.Complete<TStored>(2, [(0, Outcome(UpsertActionType.Inserted))], [failure], options);
+
+        call.Should().ThrowExactly<ArgumentException>().WithParameterName("failures");
+    }
+
+    [Fact]
+    public void Complete_ShouldRejectAnyFailure_UnderTheDefaultPolicies()
+    {
+        var call = () => UpsertRangeResultFactory.Complete<TStored>(1, [], [Validation(0)]);
+
+        call.Should().ThrowExactly<ArgumentException>().WithParameterName("failures");
+    }
+
+    [Theory]
+    [InlineData((RangeProcessingMethod)42, RangeProcessingMethod.Atomic)]
+    [InlineData(RangeProcessingMethod.Atomic, (RangeProcessingMethod)42)]
+    public void Complete_ShouldRejectAnUnknownPolicy(RangeProcessingMethod validation, RangeProcessingMethod write)
+    {
+        var options = new UpsertRangeOptions { ValidationProcessingMethod = validation, WriteProcessingMethod = write };
+        var call = () => UpsertRangeResultFactory.Complete<TStored>(0, [], [], options);
+
+        call.Should().ThrowExactly<ArgumentOutOfRangeException>().WithParameterName("options");
     }
 
     // --- Fail: the scenarios of the input index table ---

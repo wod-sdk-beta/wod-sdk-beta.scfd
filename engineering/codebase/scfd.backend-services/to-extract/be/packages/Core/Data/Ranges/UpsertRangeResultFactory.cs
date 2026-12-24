@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Foundation.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace WoD.Sdk.Beta.Be.Data.Ranges;
@@ -12,20 +13,23 @@ public static class UpsertRangeResultFactory
     /// <param name="inputCount">The number of inputs in the original range.</param>
     /// <param name="outcomes">The successful inputs with their original positions, strictly ascending.</param>
     /// <param name="failures">The indexed failures of the other inputs, strictly ascending by input index.</param>
+    /// <param name="options">The range's policies; an atomic stage completes with no failure of its own.</param>
     /// <returns>The completed range, a private read-only copy that is empty for an empty range.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">A count or index is out of range, or a kind is undefined.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A count, index, kind or policy is out of range or undefined.</exception>
     /// <exception cref="ArgumentNullException">A list, outcome, stored value, failure or error is null.</exception>
-    /// <exception cref="ArgumentException">An index repeats or descends, or an input has no slot.</exception>
+    /// <exception cref="ArgumentException">An index repeats or descends, a slot is missing, or a failure is atomic.</exception>
     public static Result<IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>>,
         IReadOnlyList<RangeWriteFailureModel>> Complete<TStored>(
         int inputCount,
         IReadOnlyList<(int InputIndex, UpsertOutcomeModel<TStored> Outcome)> outcomes,
-        IReadOnlyList<IndexedRangeWriteFailureModel> failures)
+        IReadOnlyList<IndexedRangeWriteFailureModel> failures,
+        UpsertRangeOptions options = default)
         where TStored : notnull
     {
         ArgumentOutOfRangeException.ThrowIfNegative(inputCount);
         ArgumentNullException.ThrowIfNull(outcomes);
         ArgumentNullException.ThrowIfNull(failures);
+        CheckOptions(options);
 
         var previous = -1;
         foreach (var (inputIndex, outcome) in outcomes)
@@ -53,6 +57,12 @@ public static class UpsertRangeResultFactory
             if (slots[failure.InputIndex] is not null)
                 throw new ArgumentException(
                     $"Input index {failure.InputIndex} has an outcome and a failure.", nameof(failures));
+
+            var method = failure.Type == RangeWriteFailureType.Validation
+                ? options.ValidationProcessingMethod : options.WriteProcessingMethod;
+            if (method == RangeProcessingMethod.Atomic)
+                throw new ArgumentException(
+                    $"An atomic range cannot complete with the failure at input index {failure.InputIndex}.", nameof(failures));
 
             slots[failure.InputIndex] =
                 Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>.Fail(failure);
@@ -103,6 +113,12 @@ public static class UpsertRangeResultFactory
 
         return Result<IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>>,
             IReadOnlyList<RangeWriteFailureModel>>.Fail(Array.AsReadOnly(copy));
+    }
+
+    private static void CheckOptions(UpsertRangeOptions options)
+    {
+        if (!Enum.IsDefined(options.ValidationProcessingMethod) || !Enum.IsDefined(options.WriteProcessingMethod))
+            throw new ArgumentOutOfRangeException(nameof(options), "The range has an undefined policy.");
     }
 
     private static void CheckIndex(int inputIndex, int inputCount, ref int previous, string paramName)

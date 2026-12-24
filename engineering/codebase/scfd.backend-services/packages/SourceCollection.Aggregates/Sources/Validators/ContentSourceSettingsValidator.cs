@@ -1,5 +1,7 @@
 using FluentValidation;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Validators;
 
@@ -24,10 +26,18 @@ internal sealed class ContentSourceSettingsValidator : AbstractValidator<Content
             .IsInEnum();
 
         RuleFor(settings => settings.RetentionClass)
-            .NotEmpty();
+            .NotEmpty()
+            .Must(ContentSourceSettingsConstants.RetentionClasses.Contains)
+            .WithMessage("Supply a retention class the store holds.");
 
         RuleFor(settings => settings.CapabilityPolicy)
-            .NotEmpty();
+            .NotEmpty()
+            .Must(StoreTextExtensions.IsStorableJson)
+            .WithMessage("Supply the policy as JSON the store can hold.");
+
+        RuleFor(settings => settings.CatalogKey)
+            .MaximumLength(ContentSourceSettingsConstants.MaxCatalogKeyLength)
+            .MustBeStorableText();
 
         RuleFor(settings => settings.Status)
             .IsInEnum();

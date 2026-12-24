@@ -2,6 +2,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
@@ -100,6 +101,29 @@ public sealed class ContentSourcePostQuerySelectionTests
         Counts(page.Facets, "type").Should().Contain(("unsure", 1)).And.Contain(("event", 1));
     }
 
+    [Fact]
+    public void Query_ShouldGiveAPostTheLanguageItsFilterCounted_WhenItsSectionDeclaresOne()
+    {
+        var pipeline = new PipelineModel
+        {
+            Id = Guid.NewGuid(), ContentSourceId = ContentSource.Id, ScopeKey = "events", Scope = new() { Url = "https://example.com/events/" },
+            Status = default, IsPinned = false, AiModeType = default, Limits = new(), Steps = new Dictionary<string, StepOverride>(),
+            Schedules = [], CreatedAtUtc = DateTimeOffset.UnixEpoch,
+        };
+        var post = Post("e", PostType.Event, null, hours: 1) with { PipelineId = pipeline.Id };
+        var query = new ContentSourcePostQuery { Filters = Filters(("language", ["ru"])) };
+        var posts = ((Result<ContentSourcePostQuerySelection>.Success)ContentSourcePostQuerySelection
+            .Start(ContentSource, query, Now, [pipeline], new RussianSection())).Value;
+        var processed = ((Result<ContentSourceProcessedQuerySelection>.Success)ContentSourceProcessedQuerySelection
+            .Start(ContentSource, new() { Filters = query.Filters }, Now, [pipeline], new RussianSection())).Value;
+
+        posts.Add(post);
+        processed.Add(Processed(post, "event") with { PipelineId = pipeline.Id });
+
+        posts.Complete().Items.Should().ContainSingle().Which.Language.Should().Be("ru");
+        processed.Complete().Items.Should().ContainSingle().Which.Language.Should().Be("ru");
+    }
+
     private static Result<ContentSourcePostQuerySelection> Start(ContentSourcePostQuery query) => ContentSourcePostQuerySelection.Start(ContentSource, query, Now, []);
 
     private static ContentSourcePostPage Run(ContentSourcePostQuery query)
@@ -135,4 +159,11 @@ public sealed class ContentSourcePostQuerySelectionTests
         Type = post.Type, PostedAt = post.PostedAt, Language = post.Language, GoneAt = post.GoneAt,
         Tags = new() { Status = ExtractionStatus.Done, SubjectType = Enum.Parse<PostSubjectType>(type, ignoreCase: true), Answer = new() { AnsweredAt = Now } },
     };
+
+    private sealed class RussianSection : IContentSourceConfigurationProvider, IContentSourceSectionCatalog
+    {
+        public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new() { DisplayName = "Test", ScopeSchema = default };
+
+        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) => [new("Events", "https://example.com/events/", "ru")];
+    }
 }

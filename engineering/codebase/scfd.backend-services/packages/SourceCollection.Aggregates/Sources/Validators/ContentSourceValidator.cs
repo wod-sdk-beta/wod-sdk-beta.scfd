@@ -5,6 +5,7 @@ using WoD.Sdk.Beta.Be.Foundation.Validation.Formats;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.ReadMethods;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Validators;
 
@@ -30,7 +31,8 @@ internal sealed class ContentSourceValidator : AbstractValidator<ContentSourceEn
 
         RuleFor(source => source.Name)
             .NotEmpty()
-            .MaximumLength(ContentSourceConstants.MaxNameLength);
+            .MaximumLength(ContentSourceConstants.MaxNameLength)
+            .MustBeStorableText();
 
         RuleFor(source => source.PlatformInstanceType)
             .IsInEnum();

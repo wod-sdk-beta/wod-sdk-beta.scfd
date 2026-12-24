@@ -183,7 +183,7 @@ internal static partial class PostExtractionValidation
 
         var price = ListingPrice(answer, corpus, flags);
 
-        var category = (answer.CategoryPath ?? []).Select(step => Clip(step?.Trim(), 80)).OfType<string>()
+        var category = (answer.CategoryPath ?? []).Select(step => Clip(ContactScrub.Apply(step?.Trim()), 80)).OfType<string>()
             .Where(step => step.Length > 0).Take(6).ToList();
         var location = answer.Location ?? new ListingLocation(null, null, null);
         var item = Item(answer.Item, flags);
@@ -356,26 +356,21 @@ internal static partial class PostExtractionValidation
 
     /// <summary>Whether a text holds a contact: a phone, an email, a handle or a messenger link.</summary>
     internal static bool HasContact(string value) =>
-        Email().IsMatch(value) || Handle().IsMatch(value) || Messenger().IsMatch(value)
+        ContactScrub.ApplyToNames(value) != value
         || Phone().Matches(value).Any(match => match.Value.Count(char.IsAsciiDigit) >= 9);
 
     /// <summary>Replaces each <see cref="HasContact"/> contact of <paramref name="value"/> with <c>…</c>.</summary>
     /// <remarks>For a text a person reads whole, where <c>Text</c> drops the whole value instead.</remarks>
-    internal static string Scrub(string value)
-    {
-        const string Removed = "…";
-        string text = Email().Replace(value, Removed);
-        text = Messenger().Replace(text, Removed);
-        text = Handle().Replace(text, Removed);
-        return Phone().Replace(text, match => match.Value.Count(char.IsAsciiDigit) >= 9 ? Removed : match.Value);
-    }
+    internal static string Scrub(string value) => Phone().Replace(ContactScrub.ApplyToNames(value),
+        match => match.Value.Count(char.IsAsciiDigit) >= 9 ? ContactScrub.Removed : match.Value);
 
     private static List<PostTagsFlag> ModelFlags(IReadOnlyList<PostTagsFlag>? flags)
     {
         var list = new List<PostTagsFlag>();
         foreach (var flag in flags ?? [])
             if (!string.IsNullOrWhiteSpace(flag?.Field) && list.Count < MaxFlags)
-                list.Add(new(Clip(flag.Field.Trim(), 40)!, Clip(flag.Reason?.Trim(), 200) ?? "", Clip(flag.Proposed?.Trim(), 120)));
+                list.Add(new(Clip(ContactScrub.Apply(flag.Field.Trim()), 40)!, Clip(ContactScrub.Apply(flag.Reason?.Trim()), 200) ?? "",
+                    Clip(ContactScrub.Apply(flag.Proposed?.Trim()), 120)));
 
         return list;
     }
@@ -516,13 +511,4 @@ internal static partial class PostExtractionValidation
 
     [GeneratedRegex(@"[+\d][\d\s\-().]{7,}\d", RegexOptions.CultureInvariant)]
     private static partial Regex Phone();
-
-    [GeneratedRegex(@"[\w.+-]+@[\w-]+\.[\w.-]+", RegexOptions.CultureInvariant)]
-    private static partial Regex Email();
-
-    [GeneratedRegex(@"(?<![\w.])@[A-Za-z0-9_]{4,}", RegexOptions.CultureInvariant)]
-    private static partial Regex Handle();
-
-    [GeneratedRegex(@"\b(?:t\.me|wa\.me|telegram\.me)/\S*", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
-    private static partial Regex Messenger();
 }

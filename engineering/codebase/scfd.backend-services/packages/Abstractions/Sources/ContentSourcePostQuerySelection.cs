@@ -49,7 +49,7 @@ public sealed class ContentSourcePostQuerySelection
         ArgumentNullException.ThrowIfNull(post);
 
         core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, ContentSourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
-            post.Type.ToString().ToLowerInvariant(), post.Language ?? sections.Locale(post.PipelineId), sections.Value(post, AsOf),
+            post.Type.ToString().ToLowerInvariant(), sections.LanguageOf(post.Language, post.PipelineId), sections.Value(post, AsOf),
             post.Status == PostStatus.Gone, isSearchHit));
     }
 
@@ -58,7 +58,7 @@ public sealed class ContentSourcePostQuerySelection
     public ContentSourcePostPage Complete()
     {
         var result = core.Complete();
-        return new([.. result.Items.Select(post => post with { EventTimingType = Timing(post) })],
+        return new([.. result.Items.Select(post => post with { EventTimingType = Timing(post), Language = sections.LanguageOf(post.Language, post.PipelineId) })],
             result.NextCursor, result.Matched, result.Total, result.Ignored, result.Facets);
     }
 
@@ -124,7 +124,7 @@ public sealed class ContentSourceProcessedQuerySelection
             FirstSeenAt = post.FirstSeenAt, LastUpdatedAt = post.FirstSeenAt, PipelineId = post.PipelineId, Url = post.Url,
         };
         core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, ContentSourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
-            post.Tags.SubjectType?.ToString().ToLowerInvariant(), post.Language ?? sections.Locale(post.PipelineId), sections.Value(summary, core.AsOf),
+            post.Tags.SubjectType?.ToString().ToLowerInvariant(), sections.LanguageOf(post.Language, post.PipelineId), sections.Value(summary, core.AsOf),
             post.Status == PostStatus.Gone, isSearchHit));
     }
 
@@ -133,7 +133,8 @@ public sealed class ContentSourceProcessedQuerySelection
     public ContentSourceProcessedPage Complete()
     {
         var result = core.Complete();
-        return new(result.Items, result.NextCursor, result.Matched, result.Total, result.Ignored, result.Facets);
+        return new([.. result.Items.Select(post => post with { Language = sections.LanguageOf(post.Language, post.PipelineId) })],
+            result.NextCursor, result.Matched, result.Total, result.Ignored, result.Facets);
     }
 }
 
@@ -172,8 +173,9 @@ internal sealed class ContentSourceQuerySections
         new(Availability, "Availability", [new("live", "Live"), new("gone", "Gone")]),
     ];
 
-    internal string? Locale(Guid? pipelineId) =>
-        pipelines.TryGetValue(pipelineId ?? Guid.Empty, out var section) && !string.IsNullOrWhiteSpace(section.Locale) ? section.Locale : null;
+    /// <summary>A post's own language, else the locale its section declares.</summary>
+    internal string? LanguageOf(string? language, Guid? pipelineId) => language
+        ?? (pipelines.TryGetValue(pipelineId ?? Guid.Empty, out var section) && !string.IsNullOrWhiteSpace(section.Locale) ? section.Locale : null);
 
     internal string? Value(ContentSourcePostModel post, DateTimeOffset asOf) =>
         categories is not null ? provider!.ReadPostFilter(PublisherCategory, post, asOf)

@@ -33,7 +33,7 @@ internal static partial class PostTagsValidation
         var flags = new List<PostTagsFlag>();
         foreach (var flag in answer.Flags ?? [])
             if (!string.IsNullOrWhiteSpace(flag.Field))
-                flags.Add(new(Clip(flag.Field.Trim(), 40)!, Clip(flag.Reason?.Trim(), 200) ?? "", Clip(flag.Proposed?.Trim(), 120)));
+                flags.Add(new(Text(flag.Field, 40)!, Text(flag.Reason, 200) ?? "", Text(flag.Proposed, 120)));
 
         var domains = new List<PostTagsDomain>();
         foreach (var domain in answer.Domains ?? [])
@@ -44,7 +44,7 @@ internal static partial class PostTagsValidation
                 continue;
             if (!activeNodes.Contains(node))
             {
-                flags.Add(new("domains", UnknownNode, Clip(node, 120)));
+                flags.Add(new("domains", UnknownNode, Text(node, 120)));
                 continue;
             }
 
@@ -58,12 +58,16 @@ internal static partial class PostTagsValidation
         var topics = new List<string>();
         foreach (var raw in answer.Topics ?? [])
         {
+            // Dropped, not scrubbed: a slug would keep the username or the digits.
+            if (ContactScrub.Apply(raw) != raw)
+                continue;
+
             string? topic = Slug(raw);
 
             if (topic is null)
             {
                 if (!string.IsNullOrWhiteSpace(raw))
-                    flags.Add(new("topics", NotEnglish, Clip(raw.Trim(), 120)));
+                    flags.Add(new("topics", NotEnglish, Text(raw, 120)));
                 continue;
             }
 
@@ -80,9 +84,9 @@ internal static partial class PostTagsValidation
 
         string? language = answer.Language?.Trim().ToLowerInvariant();
         decimal confidence = double.IsFinite(answer.Confidence) ? Math.Round((decimal)Math.Clamp(answer.Confidence, 0, 1), 3) : 0;
-        return new(subjectType, domains, topics, Clip(answer.About?.Trim(), 200), timeframe, Math.Clamp(answer.Items, 0, 1000),
+        return new(subjectType, domains, topics, Text(answer.About, 200), timeframe, Math.Clamp(answer.Items, 0, 1000),
             language is not null && Language().IsMatch(language) ? language : null, confidence,
-            Clip(answer.TitleEn?.Trim(), 300), [.. flags.Take(MaxFlags)]);
+            Text(answer.TitleEn, 300), [.. flags.Take(MaxFlags)]);
     }
 
     /// <summary>Normalizes an open topic to an English slug, or returns null when nothing Latin is left.</summary>
@@ -103,6 +107,9 @@ internal static partial class PostTagsValidation
 
         return slug.Length <= MaxTopicLength ? slug : slug[..MaxTopicLength].TrimEnd('-');
     }
+
+    /// <summary>A text the model wrote: trimmed and scrubbed of contacts before it is cut, so no part of one stays.</summary>
+    private static string? Text(string? value, int max) => Clip(ContactScrub.Apply(value?.Trim()), max);
 
     private static string? Clip(string? value, int max) =>
         string.IsNullOrEmpty(value) ? value : value.Length <= max ? value : value[..(char.IsHighSurrogate(value[max - 1]) ? max - 1 : max)];

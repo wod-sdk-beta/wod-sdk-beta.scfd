@@ -3,6 +3,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Foundation.Validation.Formats;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Validators;
 
@@ -22,11 +23,13 @@ internal sealed class ContentPublisherValidator : AbstractValidator<ContentPubli
 
         RuleFor(publisher => publisher.Name)
             .NotEmpty()
-            .MaximumLength(ContentPublisherConstants.MaxNameLength);
+            .MaximumLength(ContentPublisherConstants.MaxNameLength)
+            .MustBeStorableText();
 
         RuleFor(publisher => publisher.Description)
             .NotEmpty()
-            .MaximumLength(ContentPublisherConstants.MaxDescriptionLength);
+            .MaximumLength(ContentPublisherConstants.MaxDescriptionLength)
+            .MustBeStorableText();
 
         RuleFor(publisher => publisher.LogoFileId)
             .NotEmpty();

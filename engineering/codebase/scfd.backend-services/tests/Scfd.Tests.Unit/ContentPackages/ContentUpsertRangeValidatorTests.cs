@@ -54,6 +54,24 @@ public sealed class ContentUpsertRangeValidatorTests
         result.Failures.Should().BeEmpty();
     }
 
+    [Fact]
+    public void Validate_ShouldRejectTextTheStoreCannotHold_AndKeepAPairedSurrogate()
+    {
+        // Built here: an attribute's arguments cannot carry half a surrogate pair.
+        foreach (var text in new[] { "a\0b", "a\ud800", "\udc00a", "\ud800a\udc00" })
+        {
+            var publisher = Publisher("north") with { Name = text, Description = text };
+            var source = Source("north") with { Name = text };
+
+            Fields(Validate([publisher], Publishers).Failures.Single()).Select(field => field.Property).Should().Equal("Name", "Description");
+            Fields(Validate([source], Sources).Failures.Single()).Select(field => field.Property).Should().Equal("Name");
+        }
+
+        var paired = Publisher("north") with { Name = "Fair \ud83d\ude00", Description = "\ud83d\ude00" };
+
+        Validate([paired], Publishers).Failures.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData("", "NotEmptyValidator")]
     [InlineData("   ", "NotEmptyValidator")]

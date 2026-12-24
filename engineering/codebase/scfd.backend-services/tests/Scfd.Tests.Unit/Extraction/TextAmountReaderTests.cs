@@ -175,6 +175,10 @@ public sealed class TextAmountReaderTests
     [InlineData("Гостиница 40-60$", "40-60 USD")]
     [InlineData("Хостел 5-10$", "5-10 USD")]
     [InlineData("Mehmonxona 25-35$", "25-35 USD")]
+    // A dash with no blank beside it joins a range from a fifth of the price up.
+    [InlineData("Сумки 10-50$", "10-50 USD")]
+    [InlineData("Юнусабад 19-150$", "150 USD")]
+    [InlineData("Юнусабад 11 400 $", "11400 USD")]
     // A room count, an offer, hours, a floor and what a number counts are no part of the price; another dollar is not USD.
     [InlineData("с 10 до 18 100 000 сум", "100000 UZS")]
     [InlineData("1+1 500 $", "500 USD")]

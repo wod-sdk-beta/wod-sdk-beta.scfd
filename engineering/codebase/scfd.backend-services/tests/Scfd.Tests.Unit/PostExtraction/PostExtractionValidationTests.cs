@@ -297,6 +297,21 @@ public sealed class PostExtractionValidationTests
     }
 
     [Fact]
+    public void ValidateListing_ShouldScrubContactsButNoPrice_FromTheCategoryAndTheFlags()
+    {
+        var answer = Listing() with
+        {
+            CategoryPath = ["Rent t.me/invented_agency", "2-room"],
+            Flags = [new("price", "call @invented_agent or 90 123 45 67, asks 1 200 000 000 UZS", "agent@example.uz")],
+        };
+
+        var validated = PostExtractionValidation.ValidateListing(answer, Corpus(new PostEnvelope { Title = "Kvartira", Extraction = Stamp() }), Rental);
+
+        validated.Answer.GetProperty("categoryPath").EnumerateArray().Select(step => step.GetString()).Should().Equal("Rent …", "2-room");
+        validated.Flags.Should().Contain(new PostTagsFlag("price", "call … or [phone], asks 1 200 000 000 UZS", "…"));
+    }
+
+    [Fact]
     public void ValidateListing_ShouldBackAnAbsentCommission_WithAQuoteCopiedFromTheAttributes()
     {
         var corpus = Corpus(new PostEnvelope

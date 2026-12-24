@@ -633,11 +633,12 @@ public interface IUpsertRangeRepository<TEntity, TStored>
 
 **Confirmed (2026-12-17).** Place `UpsertRangeResultFactory` in `to-extract/be/packages/Core/Data/Ranges/`,
 namespace `WoD.Sdk.Beta.Be.Data.Ranges`. Reference `WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract` from
-that project. Apply the [input index checks](#input-index) to both projections.
+that project. Apply the [input index checks](#input-index) to both projections. `Complete` also refuses a failed slot
+of a stage its options keep atomic: `Validation` under atomic validation, `Write` under atomic writes.
 
 | Method on `UpsertRangeResultFactory` | Returns |
 |---|---|
-| `Complete<TStored>(int inputCount, IReadOnlyList<(int InputIndex, UpsertOutcomeModel<TStored> Outcome)> outcomes, IReadOnlyList<IndexedRangeWriteFailureModel> failures)` | A completed range with one slot per input |
+| `Complete<TStored>(int inputCount, IReadOnlyList<(int InputIndex, UpsertOutcomeModel<TStored> Outcome)> outcomes, IReadOnlyList<IndexedRangeWriteFailureModel> failures, UpsertRangeOptions options = default)` | A completed range with one slot per input |
 | `Fail<TStored>(int inputCount, IReadOnlyList<RangeWriteFailureModel> failures)` | A failed range with its ordered, nonempty causes |
 
 #### One failure at the sync boundary

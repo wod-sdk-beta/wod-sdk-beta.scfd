@@ -142,6 +142,7 @@ public sealed class PhoneScrubTests
     [InlineData("Потолки 2,7 м, 2 санузла, 45 м2")]
     [InlineData("Опубликовано 01.12.2026 18.30")]
     [InlineData("с 01.12.2026 по 31.12.2026")]
+    [InlineData("Начало 2026-12-20 18:00")]
     [InlineData("12 000 000 3 комнаты")]
     [InlineData("ID: 123456789")]
     [InlineData("Депозит 500 у.е. + коммунальные ~ 100 000 сум")]

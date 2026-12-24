@@ -127,7 +127,7 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
             Writes++;
         }
 
-        return Task.FromResult(UpsertRangeResultFactory.Complete(entities.Count, outcomes, rejections));
+        return Task.FromResult(UpsertRangeResultFactory.Complete(entities.Count, outcomes, rejections, options));
     }
 
     /// <summary>Validates the range with the rules the store applies.</summary>

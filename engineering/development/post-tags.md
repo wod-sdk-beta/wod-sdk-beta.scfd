@@ -109,12 +109,15 @@ never hold a number the prompt did not.
   `sum`, `uzs`, `у.е.`, `$`, `usd`, `м2`, `m²`, `кв`).
 - It keeps prices (`1 500 000`, `1.200.000.000`, `500000000` and any bare price with six or more trailing zeros, `650 000 000 сум`,
   `150,000,000`), a run followed by a currency or unit, years, ranges, areas, floors (`3/9`), room
-  counts (`2+1`), dates and times, and a lone number that follows a phone (`90 123 45 67 2 комнаты` keeps its `2`).
-- It covers phones only: not emails, handles or messenger links (extraction drops a stored value holding one,
-  `extraction.md` § Evidence). A 9-digit number outside the operator list that is unbroken or grouped in thousands, and
+  counts (`2+1`), dates and times (`2026-12-20 18:00` too), and a lone number that follows a phone
+  (`90 123 45 67 2 комнаты` keeps its `2`).
+- It covers phones only: not emails, handles or messenger links. A 9-digit number outside the operator list that is unbroken or grouped in thousands, and
   one in a round-price shape (`650 000 000` with no unit), stays unless a cue word precedes it.
 - It is a heuristic: a run that fits none of these stays. The extraction check still drops a stored value that holds a
-  contact; the `post-tags` check does not.
+  contact (`extraction.md` § Evidence).
+- What the model writes back is scrubbed before it is stored (`PostTagsValidation`): `titleEn`, `about`, an unknown
+  node and each flag's texts lose phones by these rules, and emails, handles and messenger links as `…`. A topic that
+  holds a contact is dropped.
 
 ## Verbs
 

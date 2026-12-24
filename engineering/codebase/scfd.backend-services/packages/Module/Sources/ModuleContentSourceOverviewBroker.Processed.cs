@@ -46,7 +46,11 @@ internal sealed partial class ModuleContentSourceOverviewBroker
         var (page, shown) = await PostgresContentSourceOverviewReadRepository.ReadProcessedPageAsync(dataSource, source.Id, selection,
             query.Search?.Trim() ?? "", cancellationToken);
         var attempts = ById(await SubjectsAsync(shown, cancellationToken));
-        return Result<ContentSourceProcessedPage>.Ok(page with { Items = [.. shown.Select(row => Priced(row, attempts))] });
+        // Each shown item keeps the language its filter counted.
+        return Result<ContentSourceProcessedPage>.Ok(page with
+        {
+            Items = [.. shown.Zip(page.Items, (row, counted) => Priced(row, attempts) with { Language = counted.Language })],
+        });
     }
 
     /// <inheritdoc />

@@ -88,7 +88,7 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
                 (long)clock.GetElapsedTime(started).TotalMilliseconds);
         }
 
-        return UpsertRangeResultFactory.Complete(entities.Count, outcomes, rejections);
+        return UpsertRangeResultFactory.Complete(entities.Count, outcomes, rejections, options);
     }
 
     /// <summary>Tells whether the host maps a proposed row's type.</summary>

@@ -94,10 +94,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             }
         }
 
-        // The scan reads no event dates, so each shown post is timed once hydrated.
+        // The scan reads no event dates, so each shown post is timed once hydrated; its language is the one the filter counted.
         return page with
         {
-            Items = [.. page.Items.Select(item => items[item.PostId]).Select(post => post with
+            Items = [.. page.Items.Select(item => items[item.PostId] with { Language = item.Language }).Select(post => post with
             {
                 PublisherCategory = selection.CategoryLabel(post),
                 EventTimingType = selection.Timing(post),
