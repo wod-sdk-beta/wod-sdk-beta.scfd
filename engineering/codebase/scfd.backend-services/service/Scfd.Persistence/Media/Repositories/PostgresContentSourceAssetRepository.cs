@@ -3,6 +3,7 @@ using Scfd.Domain.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -15,7 +16,8 @@ namespace Scfd.Persistence.Media.Repositories;
 /// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Private source media.</remarks>
 public sealed class PostgresContentSourceAssetRepository(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
-    IOptions<SourceFetchOptions> fetching) : IContentSourceAssetRepository
+    IOptions<SourceFetchOptions> fetching,
+    IUtcClock clock) : IContentSourceAssetRepository
 {
     /// <summary>Holds the pattern an official Instagram image URL matches: https on a Meta media CDN.</summary>
     private static readonly string InstagramMediaPattern =
@@ -40,8 +42,8 @@ public sealed class PostgresContentSourceAssetRepository(
         // A declared domain matches only a plain https authority; userinfo or a port never reads as a host.
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand($"""
-            INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url)
-            SELECT scfd.new_uuid_v7(),s.content_source_id,'favicon','https://' || sh.host || '/'
+            INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
+            SELECT scfd.new_uuid_v7(),s.content_source_id,'favicon','https://' || sh.host || '/',@now
             FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
             CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
             WHERE cs.platform_instance_type='other' AND sh.host IS NOT NULL AND s.status='active'
@@ -73,8 +75,8 @@ public sealed class PostgresContentSourceAssetRepository(
                     AND NOT EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.content_source_id=l.content_source_id
                         AND a.kind='image' AND a.origin_url=m.value->>'url')
             )
-            INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url)
-            SELECT scfd.new_uuid_v7(),u.content_source_id,'image',u.url
+            INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
+            SELECT scfd.new_uuid_v7(),u.content_source_id,'image',u.url,@now
             FROM missing u JOIN sources s ON s.content_source_id=u.content_source_id
             CROSS JOIN LATERAL (SELECT lower(substring(u.url from '^https://([A-Za-z0-9.-]+)/')) AS host) h
             WHERE (s.platform_instance_type<>'instagram' AND s.host IS NOT NULL
@@ -88,6 +90,7 @@ public sealed class PostgresContentSourceAssetRepository(
             """, connection);
         command.Parameters.AddWithValue("images", PostMediaCopyConstants.MaxImagesPerPost);
         command.Parameters.AddWithValue("eligible", eligibleContentSourceIds.ToArray());
+        command.Parameters.AddWithValue("now", clock.UtcNow);
         AddRules(command, rules);
         await command.ExecuteNonQueryAsync(ct);
     }
@@ -112,12 +115,12 @@ public sealed class PostgresContentSourceAssetRepository(
                 LEFT JOIN scfd.host_state h ON h.host_key=sh.host
                 -- The host the file is on, which a source's images need not share with its pages, keeps its own pace.
                 LEFT JOIN scfd.host_state f ON f.host_key=lower(substring(a.origin_url from '^https?://([^/?#:]+)'))
-                WHERE a.file_id IS NULL AND a.retry_at<=now() AND s.status='active' AND sh.host IS NOT NULL
+                WHERE a.file_id IS NULL AND a.retry_at<=@now AND s.status='active' AND sh.host IS NOT NULL
                     AND a.content_source_id=ANY(@eligible)
                     AND (a.kind<>'favicon' OR {SourceOn})
-                    AND (h.paused_until IS NULL OR h.paused_until<=now())
-                    AND (h.retry_after_until IS NULL OR h.retry_after_until<=now())
-                    AND (f.next_allowed_at IS NULL OR f.next_allowed_at<=now()+@reach)
+                    AND (h.paused_until IS NULL OR h.paused_until<=@now)
+                    AND (h.retry_after_until IS NULL OR h.retry_after_until<=@now)
+                    AND (f.next_allowed_at IS NULL OR f.next_allowed_at<=@now+@reach)
                 ORDER BY {ClaimOrder}
                 LIMIT @judged FOR UPDATE OF a SKIP LOCKED
             ), judged AS MATERIALIZED (
@@ -137,7 +140,7 @@ public sealed class PostgresContentSourceAssetRepository(
             ), next AS (
                 SELECT a.id FROM judged a WHERE a.is_wanted ORDER BY {ClaimOrder} LIMIT 1
             )
-            UPDATE scfd.source_assets a SET retry_at=now()+CASE WHEN j.is_wanted THEN interval '15 minutes' ELSE interval '1 hour' END
+            UPDATE scfd.source_assets a SET retry_at=@now+CASE WHEN j.is_wanted THEN interval '15 minutes' ELSE interval '1 hour' END
             FROM judged j WHERE a.id=j.id AND (NOT j.is_wanted OR j.id=(SELECT id FROM next))
             RETURNING a.id,a.content_source_id,a.kind,a.origin_url,j.host,j.is_instagram,j.is_wanted
             """, connection);
@@ -145,6 +148,7 @@ public sealed class PostgresContentSourceAssetRepository(
         command.Parameters.AddWithValue("eligible", eligibleContentSourceIds.ToArray());
         AddRules(command, rules);
         command.Parameters.AddWithValue("judged", JudgedPerClaim);
+        command.Parameters.AddWithValue("now", clock.UtcNow);
         // The fetch refuses a start further off, so such a claim would only be put back once per gap.
         command.Parameters.AddWithValue("reach", fetching.Value.MaximumStartWait);
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -183,12 +187,13 @@ public sealed class PostgresContentSourceAssetRepository(
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand("""
-            UPDATE scfd.source_assets SET file_id=@file,retry_at=now()+@retry,outcome=@outcome,bytes=@bytes,finished_at=now()
+            UPDATE scfd.source_assets SET file_id=@file,retry_at=@now+@retry,outcome=@outcome,bytes=@bytes,finished_at=@now
             WHERE id=@id AND file_id IS NULL
             """, connection);
         command.Parameters.AddWithValue("id", id);
         command.Parameters.AddWithValue("file", NpgsqlTypes.NpgsqlDbType.Uuid, (object?)fileId ?? DBNull.Value);
         command.Parameters.AddWithValue("retry", retry);
+        command.Parameters.AddWithValue("now", clock.UtcNow);
         command.Parameters.AddWithValue("outcome", outcome);
         command.Parameters.AddWithValue("bytes", NpgsqlTypes.NpgsqlDbType.Bigint, (object?)bytes ?? DBNull.Value);
         await command.ExecuteNonQueryAsync(ct);

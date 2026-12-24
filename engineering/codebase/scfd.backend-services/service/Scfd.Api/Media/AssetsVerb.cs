@@ -6,6 +6,7 @@ using Scfd.Api.Configurations;
 using Scfd.Api.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 
 namespace Scfd.Api.Media;
@@ -44,7 +45,8 @@ public static class AssetsVerb
 
         try
         {
-            var report = await ReadAsync(services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), only, ct);
+            var report = await ReadAsync(services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
+                services.GetRequiredService<IUtcClock>(), only, ct);
             string line = JsonSerializer.Serialize(report, Json);
             int bytes = Encoding.UTF8.GetByteCount(line);
             if (bytes > ResultLineLimit)
@@ -61,13 +63,14 @@ public static class AssetsVerb
         }
     }
 
-    private static async Task<Report> ReadAsync(NpgsqlDataSource dataSource, IReadOnlyList<Guid> only, CancellationToken ct)
+    private static async Task<Report> ReadAsync(NpgsqlDataSource dataSource, IUtcClock clock, IReadOnlyList<Guid> only,
+        CancellationToken ct)
     {
-        var read = await PostgresAssetsReportRepository.ReadAsync(dataSource, only, ct);
+        var read = await PostgresAssetsReportRepository.ReadAsync(dataSource, clock, only, ct);
         var sources = read.Sources.Select(source => new ContentSourceReport(source.ContentSourceId, source.Key, source.Type, ImagesOf(source.Assets),
             Sizes(source.Assets), new Favicon(source.Assets.IsFaviconCopied), Counts(source.Assets))).ToArray();
 
-        return new Report(new DateTimeOffset(read.ReadAt).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture), sources,
+        return new Report(read.ReadAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture), sources,
             new Totals(sources.Length, ImagesOf(read.All), Sizes(read.All), Counts(read.All)));
     }
 

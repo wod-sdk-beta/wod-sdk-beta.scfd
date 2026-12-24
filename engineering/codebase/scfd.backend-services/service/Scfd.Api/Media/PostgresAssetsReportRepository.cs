@@ -3,6 +3,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Scfd.Api.Media.Models;
 using Scfd.Api.Media.ReadProjections;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 
 namespace Scfd.Api.Media;
 
@@ -22,8 +23,8 @@ internal static class PostgresAssetsReportRepository
         SELECT a.content_source_id,
             count(*) FILTER (WHERE a.kind='image'),
             count(*) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL),
-            count(*) FILTER (WHERE a.kind='image' AND a.file_id IS NULL AND a.retry_at<=now()),
-            count(*) FILTER (WHERE a.kind='image' AND a.file_id IS NULL AND a.retry_at>now()),
+            count(*) FILTER (WHERE a.kind='image' AND a.file_id IS NULL AND a.retry_at<=@now),
+            count(*) FILTER (WHERE a.kind='image' AND a.file_id IS NULL AND a.retry_at>@now),
             count(a.bytes) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL),
             count(*) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL AND a.bytes IS NULL),
             (sum(a.bytes) FILTER (WHERE a.kind='image' AND a.file_id IS NOT NULL))::bigint,
@@ -64,19 +65,19 @@ internal static class PostgresAssetsReportRepository
 
     /// <summary>Reads the listed sources' image jobs, outcomes and posts in one repeatable-read transaction.</summary>
     /// <param name="dataSource">The store.</param>
+    /// <param name="clock">The clock that tells due jobs from deferred ones and stamps the read.</param>
     /// <param name="only">The sources to list, or none for every active source with a job or a linked post.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>What the store holds for each listed source and for all of them.</returns>
-    internal static async Task<AssetsReportModel> ReadAsync(NpgsqlDataSource dataSource, IReadOnlyList<Guid> only, CancellationToken ct)
+    internal static async Task<AssetsReportModel> ReadAsync(NpgsqlDataSource dataSource, IUtcClock clock, IReadOnlyList<Guid> only,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         await using (var readOnly = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction))
             await readOnly.ExecuteNonQueryAsync(ct);
 
-        DateTime now;
-        await using (var clock = new NpgsqlCommand("SELECT now()", connection, transaction))
-            now = (DateTime)(await clock.ExecuteScalarAsync(ct))!;
+        var now = clock.UtcNow;
 
         var listed = new List<ContentSource>();
         await using (var command = new NpgsqlCommand(ContentSourcesSql, connection, transaction))
@@ -91,7 +92,7 @@ internal static class PostgresAssetsReportRepository
 
         var images = new Dictionary<Guid, ImageReadProjection>();
         ImageReadProjection allImages = NoImages;
-        await foreach (var (id, row) in RowsAsync(connection, transaction, ImagesSql, ids, reader => new ImageReadProjection(
+        await foreach (var (id, row) in RowsAsync(connection, transaction, ImagesSql, ids, now, reader => new ImageReadProjection(
             reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetInt64(5), reader.GetInt64(6),
             OptionalLong(reader, 7), OptionalLong(reader, 8), OptionalLong(reader, 9), OptionalLong(reader, 10),
             reader.IsDBNull(11) ? null : reader.GetBoolean(11)), ct))
@@ -104,7 +105,7 @@ internal static class PostgresAssetsReportRepository
 
         var outcomes = new Dictionary<Guid, SortedDictionary<string, long>>();
         var allOutcomes = new SortedDictionary<string, long>(StringComparer.Ordinal);
-        await foreach (var (id, row) in RowsAsync(connection, transaction, OutcomesSql, ids, reader => (Outcome: reader.GetString(1), Count: reader.GetInt64(2)), ct))
+        await foreach (var (id, row) in RowsAsync(connection, transaction, OutcomesSql, ids, now, reader => (Outcome: reader.GetString(1), Count: reader.GetInt64(2)), ct))
         {
             if (id is { } contentSourceId)
             {
@@ -118,7 +119,7 @@ internal static class PostgresAssetsReportRepository
 
         var posts = new Dictionary<Guid, PostReadProjection>();
         PostReadProjection allPosts = NoPosts;
-        await foreach (var (id, row) in RowsAsync(connection, transaction, PostsSql, ids,
+        await foreach (var (id, row) in RowsAsync(connection, transaction, PostsSql, ids, now,
             reader => new PostReadProjection(reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4)), ct))
         {
             if (id is { } contentSourceId)
@@ -160,10 +161,11 @@ internal static class PostgresAssetsReportRepository
 
     /// <summary>Reads a grouped statement: the source id (<c>null</c> for all listed sources) and its row.</summary>
     private static async IAsyncEnumerable<(Guid? ContentSourceId, T Row)> RowsAsync<T>(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
-        Guid[] sources, Func<NpgsqlDataReader, T> read, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        Guid[] sources, DateTimeOffset now, Func<NpgsqlDataReader, T> read, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.AddWithValue("sources", NpgsqlDbType.Array | NpgsqlDbType.Uuid, sources);
+        command.Parameters.AddWithValue("now", now);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             yield return (reader.IsDBNull(0) ? null : reader.GetGuid(0), read(reader));

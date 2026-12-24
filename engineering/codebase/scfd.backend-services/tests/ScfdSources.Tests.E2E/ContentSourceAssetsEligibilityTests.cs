@@ -136,7 +136,7 @@ public sealed partial class ContentSourceAssetsTests
 
         (await fixture.ClaimAssetAsync())!.Url.Should().Be(CdnImage);
 
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets WHERE retry_at<now()-interval '23 hours'"))
+        (await fixture.ScalarAsync<long>($"SELECT count(*) FROM scfd.source_assets WHERE retry_at<'{fixture.Now.AddHours(-23):O}'"))
             .Should().Be(20, "the other source's jobs keep their time");
     }
 
@@ -149,7 +149,8 @@ public sealed partial class ContentSourceAssetsTests
         var (_, here) = await TwoSitesAsync(fixture);
         fixture.Eligible.Publish([IdOf(here)]);
         await fixture.QueueAssetsAsync();
-        await fixture.ExecuteAsync("UPDATE scfd.source_assets SET retry_at=now()+interval '1 day' WHERE kind<>@kind", ("kind", kind));
+        await fixture.ExecuteAsync("UPDATE scfd.source_assets SET retry_at=@at WHERE kind<>@kind",
+            ("at", fixture.Now.AddDays(1)), ("kind", kind));
         var asset = (await fixture.ClaimAssetAsync())!;
         string claimed = await JobsAsync(fixture, here);
         using var worker = fixture.Worker();
@@ -162,7 +163,7 @@ public sealed partial class ContentSourceAssetsTests
         (await JobsAsync(fixture, here)).Should().Be(claimed, "the claim's lease stays and no attempt is on record");
 
         // The lease has run out and the source is back.
-        await fixture.ExecuteAsync("UPDATE scfd.source_assets SET retry_at=now() WHERE id=@id", ("id", asset.Id));
+        await fixture.ExecuteAsync("UPDATE scfd.source_assets SET retry_at=@now WHERE id=@id", ("now", fixture.Now), ("id", asset.Id));
         fixture.Eligible.Publish([IdOf(here)]);
         var resumed = (await fixture.ClaimAssetAsync())!;
         await worker.CopyAsync(resumed, default);
@@ -213,7 +214,8 @@ public sealed partial class ContentSourceAssetsTests
 
     /// <summary>Puts a source's jobs ahead of every other job of the same kind.</summary>
     private static Task MakeFirstAsync(Fixture fixture, Lane lane) => fixture.ExecuteAsync(
-        "UPDATE scfd.source_assets SET retry_at=now()-interval '1 day' WHERE content_source_id=@source", ("source", IdOf(lane)));
+        "UPDATE scfd.source_assets SET retry_at=@due WHERE content_source_id=@source",
+        ("due", fixture.Now.AddDays(-1)), ("source", IdOf(lane)));
 
     private static async Task RunPassesAsync(ContentSourceAssetWorker worker, int passes)
     {

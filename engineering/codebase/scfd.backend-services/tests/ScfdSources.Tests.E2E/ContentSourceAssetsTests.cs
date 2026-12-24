@@ -127,11 +127,11 @@ public sealed partial class ContentSourceAssetsTests
         var lane = await fixture.ContentSourceAsync("site", "shop.example.test", "official");
         await fixture.CaptureAsync(lane, "https://img.cdn.example/one.jpg", "https://other.cdn.example/two.jpg");
         await fixture.QueueAssetsAsync();
-        await fixture.ExecuteAsync("UPDATE scfd.source_assets SET retry_at=now()+interval '1 day' WHERE kind='favicon'");
+        await fixture.ExecuteAsync("UPDATE scfd.source_assets SET retry_at=@at WHERE kind='favicon'", ("at", fixture.Now.AddDays(1)));
         async Task PaceAsync(string host, int seconds) => await fixture.ExecuteAsync("""
-            INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES(@host,now()+@wait,now())
+            INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES(@host,@next,@now)
             ON CONFLICT (host_key) DO UPDATE SET next_allowed_at=excluded.next_allowed_at
-            """, ("host", host), ("wait", TimeSpan.FromSeconds(seconds)));
+            """, ("host", host), ("next", fixture.Now.AddSeconds(seconds)), ("now", fixture.Now));
         await PaceAsync("shop.example.test", 3600);
         await PaceAsync("img.cdn.example", 45);
 
@@ -334,11 +334,13 @@ public sealed partial class ContentSourceAssetsTests
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(3);
 
         await fixture.ExecuteAsync("UPDATE scfd.content_source_settings SET status='paused' WHERE content_source_id=@source", ("source", Guid.Parse(web.ContentSource)));
-        await fixture.ExecuteAsync("INSERT INTO scfd.host_state(host_key,paused_until) VALUES ('www.instagram.com',now()+interval '1 hour') ON CONFLICT(host_key) DO UPDATE SET paused_until=excluded.paused_until");
+        await fixture.ExecuteAsync("INSERT INTO scfd.host_state(host_key,paused_until) VALUES ('www.instagram.com',@until) ON CONFLICT(host_key) DO UPDATE SET paused_until=excluded.paused_until",
+            ("until", fixture.Now.AddHours(1)));
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
-        await fixture.ExecuteAsync("UPDATE scfd.host_state SET paused_until=NULL,retry_after_until=now()+interval '1 hour' WHERE host_key='www.instagram.com'");
+        await fixture.ExecuteAsync("UPDATE scfd.host_state SET paused_until=NULL,retry_after_until=@until WHERE host_key='www.instagram.com'",
+            ("until", fixture.Now.AddHours(1)));
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
@@ -690,6 +692,40 @@ public sealed partial class ContentSourceAssetsTests
         (await rules.ListAsync(default)).Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task ClaimAsync_ShouldLeaseAndRetryByTheApplicationsClock_WhenItMovesWithoutTheDatabases()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var fixture = await Fixture.CreateAsync(useStartupPackages: false, time);
+        // Images are copied from the cut-off the database stamped while it migrated, so the capture has to follow it.
+        time.Advance(TimeSpan.FromMinutes(5));
+        var lane = await fixture.ContentSourceAsync("site", "plain.example.test", "ownFetch");
+        await fixture.CaptureAsync(lane, "https://plain.example.test/own.png");
+        await fixture.QueueAssetsAsync();
+        var repository = fixture.Host.Services.GetRequiredService<IContentSourceAssetRepository>();
+
+        var asset = await fixture.ClaimAssetAsync();
+        asset.Should().NotBeNull();
+        (await fixture.ClaimAssetAsync()).Should().BeNull("the claim leased it");
+        time.Advance(TimeSpan.FromMinutes(16));
+        (await fixture.ClaimAssetAsync()).Should().NotBeNull("the lease ran out");
+
+        await repository.FinishAsync(asset!.Id, null, TimeSpan.FromHours(1), "fetch_gone", null, default);
+        time.Advance(TimeSpan.FromMinutes(59));
+        (await fixture.ClaimAssetAsync()).Should().BeNull("the retry is an hour off");
+        var deferred = await ReportAsync(fixture, "report");
+        time.Advance(TimeSpan.FromMinutes(2));
+        var due = await ReportAsync(fixture, "report");
+
+        using var before = JsonDocument.Parse(deferred.Output);
+        using var after = JsonDocument.Parse(due.Output);
+        before.RootElement.GetProperty("totals").GetProperty("images").GetProperty("deferred").GetInt64().Should().Be(1);
+        after.RootElement.GetProperty("totals").GetProperty("images").GetProperty("due").GetInt64().Should().Be(1);
+        DateTimeOffset.Parse(after.RootElement.GetProperty("generatedAt").GetString()!)
+            .Should().BeCloseTo(fixture.Now, TimeSpan.FromSeconds(1));
+        (await fixture.ClaimAssetAsync()).Should().NotBeNull();
+    }
+
     private sealed record Lane(string Tenant, string ContentSource);
 
     private sealed class Fixture(WebApplication host, string database, FixtureFetcher fetcher, FixtureFiles files) : IAsyncDisposable
@@ -703,7 +739,10 @@ public sealed partial class ContentSourceAssetsTests
         public static Task<Fixture> CreateAsync(params ISourceAdapter[] adapters) =>
             CreateAsync(useStartupPackages: false, adapters);
 
-        public static async Task<Fixture> CreateAsync(bool useStartupPackages, params ISourceAdapter[] adapters)
+        public static Task<Fixture> CreateAsync(bool useStartupPackages, params ISourceAdapter[] adapters) =>
+            CreateAsync(useStartupPackages, TimeProvider.System, adapters);
+
+        public static async Task<Fixture> CreateAsync(bool useStartupPackages, TimeProvider time, params ISourceAdapter[] adapters)
         {
             var database = await ContentSourcePostgres.NewDatabaseAsync();
             var builder = TestHostBuilder.Compose(new()
@@ -726,12 +765,16 @@ public sealed partial class ContentSourceAssetsTests
             builder.Services.AddSingleton<IPageFetcher>(fetcher).AddSingleton<IFileUploadsBroker>(files).AddSingleton<IFileStoreBroker>(files);
             // Added after the host's own adapters, so the last one that serves a source is the fixture's.
             foreach (var adapter in adapters) builder.Services.AddSingleton(adapter);
+            builder.Services.Replace(ServiceDescriptor.Singleton<IUtcClock>(new UtcClock(time)));
             var host = builder.BuildOwning(database);
             await host.ConfigureAsync();
             await host.StartAsync();
 
             return new Fixture(host, database, fetcher, files);
         }
+
+        /// <summary>Gets the instant on the host's clock, the one the copy queue is judged at.</summary>
+        public DateTimeOffset Now => Host.Services.GetRequiredService<IUtcClock>().UtcNow;
 
         /// <summary>Gets the host's set of the sources it may collect from.</summary>
         public EligibleContentSources Eligible => Host.Services.GetRequiredService<EligibleContentSources>();
@@ -804,9 +847,9 @@ public sealed partial class ContentSourceAssetsTests
         /// <summary>Queues images no post of the source holds, each due for a day.</summary>
         public Task QueueUnwantedAsync(Lane lane, int count) => ExecuteAsync("""
             INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
-            SELECT gen_random_uuid(),@source,'image','https://scontent.example.cdninstagram.com/unwanted-' || n || '.jpg',now()-interval '1 day'
+            SELECT gen_random_uuid(),@source,'image','https://scontent.example.cdninstagram.com/unwanted-' || n || '.jpg',@due
             FROM generate_series(1,@count) n
-            """, ("source", Guid.Parse(lane.ContentSource)), ("count", count));
+            """, ("source", Guid.Parse(lane.ContentSource)), ("count", count), ("due", Now.AddDays(-1)));
 
         /// <summary>Makes every open copy due, as the hour a claim puts an unwanted one off by does.</summary>
         public Task PassTheHourAsync() => ExecuteAsync(

@@ -110,13 +110,13 @@ public sealed partial class ContentSourceAssetsTests
         leaks.Add(await SeedCopyAsync(fixture, shop, "image", "https://shop.example.test/img/2.png", 3000, "copied"));
         leaks.Add(await SeedCopyAsync(fixture, shop, "image", "https://shop.example.test/img/3.png", 2000, "copied"));
         leaks.Add(await SeedCopyAsync(fixture, shop, "image", "https://shop.example.test/img/4.png", null, null));
-        await SeedQueuedAsync(fixture, shop, "image", "https://shop.example.test/img/5.png", "fetch_gone", "now() - interval '1 hour'");
-        await SeedQueuedAsync(fixture, shop, "image", "https://shop.example.test/img/6.png", "too_large", "now() + interval '1 day'");
-        await SeedQueuedAsync(fixture, shop, "image", "https://shop.example.test/img/7.png", null, "now() - interval '1 minute'");
+        await SeedQueuedAsync(fixture, shop, "image", "https://shop.example.test/img/5.png", "fetch_gone", TimeSpan.FromHours(-1));
+        await SeedQueuedAsync(fixture, shop, "image", "https://shop.example.test/img/6.png", "too_large", TimeSpan.FromDays(1));
+        await SeedQueuedAsync(fixture, shop, "image", "https://shop.example.test/img/7.png", null, TimeSpan.FromMinutes(-1));
         leaks.Add(await SeedCopyAsync(fixture, shop, "favicon", "https://shop.example.test/", 777, "copied"));
         leaks.Add(await SeedCopyAsync(fixture, otherLane, "image", "https://other.example.test/img/1.png", 500, "copied"));
-        await SeedQueuedAsync(fixture, otherLane, "image", "https://other.example.test/img/2.png", "files_declined", "now() - interval '1 minute'");
-        await SeedQueuedAsync(fixture, otherLane, "favicon", "https://other.example.test/", "fetch_gone", "now() - interval '1 minute'");
+        await SeedQueuedAsync(fixture, otherLane, "image", "https://other.example.test/img/2.png", "files_declined", TimeSpan.FromMinutes(-1));
+        await SeedQueuedAsync(fixture, otherLane, "favicon", "https://other.example.test/", "fetch_gone", TimeSpan.FromMinutes(-1));
         leaks.Add(await SeedCopyAsync(fixture, paused, "image", "https://paused.example.test/img/1.png", 100, "copied"));
         await fixture.ExecuteAsync($"UPDATE scfd.content_source_settings SET status='paused' WHERE content_source_id='{paused.ContentSource}'");
         leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(origin_url, ',') FROM scfd.source_assets")).Split(','));
@@ -229,7 +229,7 @@ public sealed partial class ContentSourceAssetsTests
         await fixture.Worker().CopyAsync(asset, default);
 
         return await fixture.ScalarAsync<string>($"""
-            SELECT concat_ws('|', outcome, COALESCE(bytes::text,'-'), (file_id IS NOT NULL)::text, abs(round(extract(epoch FROM retry_at-now())/60))::text)
+            SELECT concat_ws('|', outcome, COALESCE(bytes::text,'-'), (file_id IS NOT NULL)::text, abs(round(extract(epoch FROM retry_at-'{fixture.Now:O}')/60))::text)
             FROM scfd.source_assets WHERE id='{asset.Id}'
             """);
     }
@@ -249,13 +249,13 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     /// <summary>Seeds one job that is not copied: its last outcome, if it was tried, and when it retries.</summary>
-    private static async Task SeedQueuedAsync(Fixture fixture, Lane lane, string kind, string url, string? outcome, string retry)
+    private static async Task SeedQueuedAsync(Fixture fixture, Lane lane, string kind, string url, string? outcome, TimeSpan retryIn)
     {
         string recorded = outcome is null ? "NULL" : $"'{outcome}'", finished = outcome is null ? "NULL" : "now()";
         await fixture.ExecuteAsync($"""
             INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at,outcome,finished_at)
-            VALUES(gen_random_uuid(),'{lane.ContentSource}','{kind}','{url}',{retry},{recorded},{finished})
-            """);
+            VALUES(gen_random_uuid(),'{lane.ContentSource}','{kind}','{url}',@retry,{recorded},{finished})
+            """, ("retry", fixture.Now + retryIn));
     }
 
     /// <summary>Captures one post with the given contacts, as <c>(kind, value)</c> pairs, and returns its id.</summary>

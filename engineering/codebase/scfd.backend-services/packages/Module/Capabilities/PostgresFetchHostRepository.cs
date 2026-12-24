@@ -59,7 +59,7 @@ internal sealed class PostgresFetchHostRepository(
                 CrawlDelaySeconds = reader.IsDBNull(7) ? null : reader.GetInt32(7),
                 Robots = JsonSerializer.Deserialize<Dictionary<string, RobotsAnswer>>(robots, JsonOptionsConstants.Default) ?? [],
             };
-            return new Lease(connection, host, state, Stored(state));
+            return new Lease(connection, clock, host, state, Stored(state));
         }
         catch
         {
@@ -81,7 +81,7 @@ internal sealed class PostgresFetchHostRepository(
     /// <summary>Returns the robots answers as the row stores them, so a save tells whether they changed.</summary>
     private static string Stored(FetchHostState state) => JsonSerializer.Serialize(state.Robots, JsonOptionsConstants.Default);
 
-    private sealed class Lease(NpgsqlConnection connection, string host, FetchHostState state, string robots)
+    private sealed class Lease(NpgsqlConnection connection, IUtcClock clock, string host, FetchHostState state, string robots)
         : IFetchHostLease, IStoreHostLease
     {
         private string robots = robots;
@@ -100,7 +100,7 @@ internal sealed class PostgresFetchHostRepository(
             await using var command = new NpgsqlCommand(
                 """
                 UPDATE scfd.host_state SET next_allowed_at=$2, retry_after_until=$3, paused_until=$4, pause_reason=$5,
-                    consecutive_failures=$6, adaptive_delay_ms=$7, crawl_delay_s=$8, robots=COALESCE($9, robots), updated_at=now()
+                    consecutive_failures=$6, adaptive_delay_ms=$7, crawl_delay_s=$8, robots=COALESCE($9, robots), updated_at=$10
                 WHERE host_key=$1
                 """, connection);
             command.Parameters.AddWithValue(host);
@@ -112,6 +112,7 @@ internal sealed class PostgresFetchHostRepository(
             command.Parameters.AddWithValue(State.AdaptiveDelayMilliseconds);
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (object?)State.CrawlDelaySeconds ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = current == robots ? DBNull.Value : current });
+            command.Parameters.AddWithValue(clock.UtcNow);
             await command.ExecuteNonQueryAsync(cancellationToken);
             robots = current;
         }
@@ -135,7 +136,7 @@ internal sealed class PostgresFetchHostRepository(
         {
             await using var command = new NpgsqlCommand(
                 """
-                INSERT INTO scfd.fetch_validators(url, etag, last_modified, body, content_type, updated_at) VALUES ($1,$2,$3,$4,$5,now())
+                INSERT INTO scfd.fetch_validators(url, etag, last_modified, body, content_type, updated_at) VALUES ($1,$2,$3,$4,$5,$6)
                 ON CONFLICT(url) DO UPDATE SET etag=EXCLUDED.etag, last_modified=EXCLUDED.last_modified,
                     body=EXCLUDED.body, content_type=EXCLUDED.content_type, updated_at=EXCLUDED.updated_at
                 """, connection);
@@ -144,6 +145,7 @@ internal sealed class PostgresFetchHostRepository(
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)validators.LastModified ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bytea, Value = (object?)validators.Body ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)validators.ContentType ?? DBNull.Value });
+            command.Parameters.AddWithValue(clock.UtcNow);
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
