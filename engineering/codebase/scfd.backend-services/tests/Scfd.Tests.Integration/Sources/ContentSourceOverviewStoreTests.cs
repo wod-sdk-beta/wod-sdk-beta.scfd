@@ -195,6 +195,15 @@ public sealed class ContentSourceOverviewStoreTests
     }
 
     [Fact]
+    public async Task PostCounts_ShouldReadOnlyTheMergedPosts()
+    {
+        await using var store = await ScfdTestDatabase.CreateMigratedAsync("sources");
+
+        (await QueryPlan.ReadAsync(store, PostgresContentSourceOverviewReadRepository.PostCountsSql))
+            .Should().Contain("ix_posts_merged_into").And.NotContain("pk_posts").And.NotContain("ix_posts_last_updated");
+    }
+
+    [Fact]
     public async Task ListOverview_ShouldKeepTheLastSuccessfulPostFollowUpCapture_WhenTheLatestRunFailedOrWasCancelled()
     {
         await using var host = await ContentSourceHost.StartAsync(DayOne);

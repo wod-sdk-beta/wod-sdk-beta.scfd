@@ -18,6 +18,9 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
     private static readonly TimeSpan SnapshotLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan RankingReuseWindow = TimeSpan.FromMinutes(1);
 
+    /// <summary>Holds how many ranked posts a text search saves: ten pages of the largest page size.</summary>
+    private const int MaxSavedMatches = 10 * PaginationConstants.MaxPageSize;
+
     /// <inheritdoc />
     public async Task<Result<PostSearchResult>> StartSearchAsync(
         PostSearchStartQuery query, Guid? tenantId, CancellationToken cancellationToken)
@@ -124,11 +127,13 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
 
         if (mode == PostSearchModeType.Text)
         {
-            var matches = await repository.SearchKeywordsAsync(query, modelOnly: false, allowManual, limit: null, ct);
+            // The one match asked past the cap tells that more posts matched.
+            var matches = await repository.SearchKeywordsAsync(query, modelOnly: false, allowManual, MaxSavedMatches + 1, ct);
 
             var algorithm = query.SearchText.Length == 0 ? "listingBrowse" : "weightedFullText";
 
-            return Result<SearchRanking>.Ok(new(matches, new(PostSearchModeType.Text, algorithm, [PostSearchModeType.Text], [])));
+            return Result<SearchRanking>.Ok(new(matches.Take(MaxSavedMatches).ToArray(),
+                new(PostSearchModeType.Text, algorithm, [PostSearchModeType.Text], []), matches.Count > MaxSavedMatches));
         }
 
         int candidateLimit = Math.Max(64, 2 * pageSize);

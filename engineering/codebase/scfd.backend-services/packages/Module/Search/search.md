@@ -87,6 +87,8 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
 - The PostgreSQL snapshot expires after one hour and survives host restarts. Each page covers a fixed range of saved
   ranks. It omits changed or unavailable posts, so a page can be short or empty. Use `nextPageToken` while `hasMore`
   is true. Continuing a search reuses its ranking and makes no model calls.
+- A `text` search saves at most 5,000 ranks, ten pages of the largest size. When more posts matched, every page
+  reports `isCandidateLimitReached`, and the last saved page reports `hasMore` false.
 - A new request can reuse a nonempty ranking completed in the last minute. SCFD hashes the normalized search text,
   filter values, tenant scope, initial page size and ranking configuration. It returns the existing
   `searchId` and original expiration, and checks current evidence on the first page before reuse.

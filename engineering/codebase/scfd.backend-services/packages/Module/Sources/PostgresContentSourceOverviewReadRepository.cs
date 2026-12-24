@@ -276,7 +276,8 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             ) found
             ORDER BY found.post_id,found.content_source_id,found.at
         ) first
-        JOIN scfd.posts p ON p.id=first.post_id AND p.merged_into IS NULL
+        -- A link always names a stored post, so the merged ones, a partial index, are all there is to leave out.
+        WHERE NOT EXISTS (SELECT 1 FROM scfd.posts p WHERE p.id=first.post_id AND p.merged_into IS NOT NULL)
         GROUP BY GROUPING SETS ((first.content_source_id),(first.pipeline_id))
         """;
 
