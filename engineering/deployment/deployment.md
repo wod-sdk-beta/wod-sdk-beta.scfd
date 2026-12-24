@@ -304,6 +304,7 @@ dotnet Scfd.Api.dll migrate check
 Start one host with `Scfd:Worker:Enabled=false`. Check `/health`, `/api/system/status`, publisher and source IDs,
 logos, switches, schedules and subscriptions. Restart with the same packages and verify no duplicate or changed
 declaration rows. Review affected schedules such as Haven's HATA and Joymee before restoring traffic and workers.
+Before `setup --schedules`, turn off again (`pipelines schedule … --off`) each schedule that must stay off and never ran.
 
 On the isolated copy only, omit a package and exercise manual starts, scheduling and queued claims with outbound
 traffic blocked. Verify all three skip or reject the absent source while a loaded source remains eligible.

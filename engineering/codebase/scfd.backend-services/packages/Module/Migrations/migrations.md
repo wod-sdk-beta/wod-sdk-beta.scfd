@@ -387,7 +387,8 @@ rows intact and avoid a general checksum repair.
   Rollback restores the immediate route check and keeps the rows.
 - `092-host-source-availability` drops `is_registered` from `scfd.content_publishers` and `scfd.content_sources`.
   A row says what is stored; what a host may run is its in-memory `EligibleContentSources`, filled by its own sync.
-  It is marked `-- @contract since=v0.4.30`. Rollback adds both columns with `true` for the stored rows, no default on
+  It is marked `-- @contract since=v0.4.32`, as `102` and `103` are;
+  `104` and `108` say `v0.4.30`, `106` `v0.4.1`. Rollback adds both columns with `true` for the stored rows, no default on
   future writes and the constraint names they had at 091. The previous flag values cannot be reconstructed from the
   current host.
 - `093-post-link-pipelines` adds `scfd.post_link_pipelines`: which pipelines found a link
@@ -395,8 +396,9 @@ rows intact and avoid a general checksum repair.
   - the captures of runs that find links, the results pages that listed the link (`discovery_scopes`), and the check rows of
     finding runs that read it unchanged;
   - every link of a source with one pipeline;
-  - a link stored only without a run, for every pipeline of its source;
-  - `is_imported` is true on the rows the last two fills add for a link no capture of which names a run.
+  - an imported link none of the above filled, for every pipeline of its source;
+  - a link is imported when a capture of it was saved without a run, or no capture of it names one. `is_imported` is true on the
+    rows the last two fills add for such a link.
   - Unknown stays empty: a second pipeline that found a link and left none of these. Its next run that finds the link adds the
     row. Rollback drops the table; a later Apply fills it again.
   - The foreign keys are added after the fill, so writers of `scfd.post_links` and `scfd.pipelines` wait only for their check,
@@ -483,14 +485,16 @@ rows intact and avoid a general checksum repair.
   - Unfinished work moves too. A run queued before 105 holds the old address in its work item, and `robots.txt` refuses it there:
     the run fails, and the refusal pauses OLX's lane, which all its pipelines share, for 15 minutes, twice as long at each further
     refusal in a row. It pauses no pipeline and no source, and counts as one failed run of the ten that turn schedules off. So
-    the queued and running items on such an address, or on a later page of it, take the plain one.
+    the queued and running items on such an address, or on a later page of it, take the plain one. Where the run and step
+    already hold that target, the extra item is closed as `blocked`, and a run left without work is finished.
   - The scope a run froze stays as it was queued; nothing fetches it. A discovery walk starts again at its first page, since its
     stored pages name the old address and the two orders list different pages.
   - `scfd.start_address_rewrites` records each pipeline moved. Rollback restores only those that still start at the plain address
     and whose former one is free, and drops the table. Moved work keeps the plain address, which an older release reads too.
 - `106-stored-member-names` gives the stored documents the member names v0.4.1 gave the types that read them (`kind` to `type`,
   `precision` to `precisionLevel`, `tier` to `tierLevel`, `role` to `roleType`); `080` renamed the columns only, so an upgraded
-  store answered 500 for every post. The Apply lists the columns; each name moves only where its type had it.
+  store answered 500 for every post. The Apply lists the columns; each name moves only where its type had it, and a processing
+  result's by its own `schema`, so another processor's result stays.
   - What a publisher, an operator or an adapter named stays: `schemaOrg`, a listing's attributes, a scope's parameters, a tag
     flag's `field`. So do the keys of a source's native fields, but for the five sources whose own types were renamed.
   - What names a member moves with it: `evidence[].path`, `unknownValues[].path` and `sourcePath` of a listing, `field` in an
@@ -512,6 +516,8 @@ rows intact and avoid a general checksum repair.
 - `107-post-year-index` indexes the year a post without an occurrence counts in, its posted year or else its first-seen year, for the
   year of a subject search (`../Subjects/subjects.md` § Searching by year). It is built concurrently, so it blocks no writer, and a
   retry drops an unfinished build first. 144 kB and 0.4 s for 18,685 posts. Rollback drops it; the search then reads each document.
+- `108-subject-name-index` drops the trigram index on `scfd.subjects.name_key`, which no statement reads since names are
+  matched through `scfd.subject_names`. It is dropped concurrently, so it blocks no writer. Rollback builds it again.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

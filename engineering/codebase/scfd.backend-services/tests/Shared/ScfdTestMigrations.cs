@@ -113,6 +113,7 @@ public static class ScfdTestMigrations
         "105-olx-start-addresses",
         "106-stored-member-names",
         "107-post-year-index",
+        "108-subject-name-index",
     ];
 
     /// <summary>Gets every non-partition table expected after the last migration.</summary>

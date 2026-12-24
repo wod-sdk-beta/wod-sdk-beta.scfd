@@ -1,4 +1,4 @@
--- @contract since=v0.4.30
+-- @contract since=v0.4.32
 -- @no-transaction
 -- 103-scope-first-seen: when each section first found a discovery. A listing one section found long ago is new to the
 -- section that finds it today. For a stored row only the source's first sighting is known, so it takes that.

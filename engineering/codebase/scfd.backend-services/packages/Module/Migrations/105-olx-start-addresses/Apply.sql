@@ -41,10 +41,39 @@ INSERT INTO scfd.start_address_rewrites (pipeline_id, old_url, old_scope_key, ne
 SELECT id, old_url, old_scope_key, new_scope_key FROM changed
 ON CONFLICT DO NOTHING;
 
+-- One item of a run and step holds a target: an extra one is closed, as left queued robots.txt would refuse it and pause the lane.
+WITH unfinished AS (
+    SELECT w.id, w.run_id, w.step, w.state, w.created_at,
+           regexp_replace(regexp_replace(w.target, '\?search[^&]*&', '?'), '\?search[^&]*$', '') AS plain
+    FROM scfd.work_item w
+    JOIN scfd.pipelines p ON p.id = w.pipeline_id
+    JOIN scfd.content_sources s ON s.id = p.content_source_id
+    WHERE w.state IN ('queued', 'running')
+        AND s.platform_instance_type = 'other' AND s.url ~* '^https?://(www\.)?olx\.uz(/|$)'
+        AND w.target ~* '^https://(www\.)?olx\.uz/[^?#]*\?search(\[|%5B)order(\]|%5D)=created_at(:|%3A)desc(&page=[0-9]+)?$'
+), ranked AS (
+    SELECT u.id, u.plain,
+           row_number() OVER (PARTITION BY u.run_id, u.step, u.plain ORDER BY u.state = 'running' DESC, u.created_at, u.id) = 1
+               AND NOT EXISTS (SELECT 1 FROM scfd.work_item taken
+                   WHERE taken.run_id = u.run_id AND taken.step = u.step AND taken.target = u.plain) AS is_moving
+    FROM unfinished u
+)
 UPDATE scfd.work_item w
-SET target = regexp_replace(regexp_replace(w.target, '\?search[^&]*&', '?'), '\?search[^&]*$', '')
-FROM scfd.pipelines p
-JOIN scfd.content_sources s ON s.id = p.content_source_id
-WHERE p.id = w.pipeline_id AND w.state IN ('queued', 'running')
-    AND s.platform_instance_type = 'other' AND s.url ~* '^https?://(www\.)?olx\.uz(/|$)'
-    AND w.target ~* '^https://(www\.)?olx\.uz/[^?#]*\?search(\[|%5B)order(\]|%5D)=created_at(:|%3A)desc(&page=[0-9]+)?$';
+SET target = CASE WHEN r.is_moving THEN r.plain ELSE w.target END,
+    state = CASE WHEN r.is_moving THEN w.state ELSE 'blocked' END,
+    finished_at = CASE WHEN r.is_moving THEN w.finished_at ELSE now() END,
+    last_error = CASE WHEN r.is_moving THEN w.last_error ELSE 'The run already holds the plain address.' END,
+    lease_owner = CASE WHEN r.is_moving THEN w.lease_owner END,
+    lease_until = CASE WHEN r.is_moving THEN w.lease_until END
+FROM ranked r
+WHERE w.id = r.id;
+
+-- A run that closing left without work has no item whose end would finish it, and an unfinished run holds its pipeline.
+UPDATE scfd.runs r
+SET status = CASE WHEN r.failed > 0 THEN 'partial' ELSE 'completed' END,
+    completion_reason_type = coalesce(r.completion_reason_type, CASE WHEN r.failed > 0 THEN 'detail_failures' ELSE 'exhausted' END),
+    started_at = coalesce(r.started_at, now()), finished_at = now()
+WHERE r.status IN ('queued', 'running', 'paused')
+    AND EXISTS (SELECT 1 FROM scfd.work_item w
+        WHERE w.run_id = r.id AND w.state = 'blocked' AND w.last_error = 'The run already holds the plain address.')
+    AND NOT EXISTS (SELECT 1 FROM scfd.work_item w WHERE w.run_id = r.id AND w.state IN ('queued', 'running'));

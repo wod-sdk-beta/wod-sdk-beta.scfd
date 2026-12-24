@@ -6,8 +6,9 @@
 --   - a capture made by a run that finds links, not by a check or a refresh, which read every link of the source
 --   - a results page that listed the link, through its discovery
 --   - a finding run that read the link unchanged, which left a check row and no capture
---   - a source with one pipeline: all its links; a link stored only without a run: every pipeline of its source
--- is_imported marks a row no run stands behind: such a link also belongs to a pipeline declared later, until a run finds it.
+--   - a source with one pipeline: all its links; an imported link no step above filled: every pipeline of its source
+-- A link is imported when a capture of it was saved without a run, or no run captured it: a refresh or a check since changes
+-- neither. is_imported marks such a row: the link also belongs to a pipeline declared later, until a run finds it.
 -- A pipeline that found a link and left none of these is not known. Its next run that finds the link adds the row.
 -- A rerun finds the rows there and changes nothing. The foreign keys come last: they stop every writer of post_links and
 -- pipelines until the commit, and checking the filled table once is faster than checking each row.
@@ -40,7 +41,8 @@ GROUP BY found.link_id, found.pipeline_id
 ON CONFLICT (link_id, pipeline_id) DO NOTHING;
 
 INSERT INTO scfd.post_link_pipelines (link_id, pipeline_id, first_seen_at, is_imported)
-SELECT l.id, p.id, l.first_seen_at, NOT EXISTS (SELECT 1 FROM scfd.captures c WHERE c.link_id = l.id AND c.run_id IS NOT NULL)
+SELECT l.id, p.id, l.first_seen_at, (EXISTS (SELECT 1 FROM scfd.captures c WHERE c.link_id = l.id AND c.run_id IS NULL)
+    OR NOT EXISTS (SELECT 1 FROM scfd.captures c WHERE c.link_id = l.id AND c.run_id IS NOT NULL))
 FROM scfd.post_links l JOIN scfd.pipelines p ON p.content_source_id = l.content_source_id
 WHERE NOT EXISTS (SELECT 1 FROM scfd.pipelines other WHERE other.content_source_id = p.content_source_id AND other.id <> p.id)
 ON CONFLICT (link_id, pipeline_id) DO NOTHING;
@@ -49,7 +51,8 @@ INSERT INTO scfd.post_link_pipelines (link_id, pipeline_id, first_seen_at, is_im
 SELECT l.id, p.id, l.first_seen_at, true
 FROM scfd.post_links l JOIN scfd.pipelines p ON p.content_source_id = l.content_source_id
 WHERE NOT EXISTS (SELECT 1 FROM scfd.post_link_pipelines f WHERE f.link_id = l.id)
-  AND NOT EXISTS (SELECT 1 FROM scfd.captures c WHERE c.link_id = l.id AND c.run_id IS NOT NULL)
+  AND (EXISTS (SELECT 1 FROM scfd.captures c WHERE c.link_id = l.id AND c.run_id IS NULL)
+    OR NOT EXISTS (SELECT 1 FROM scfd.captures c WHERE c.link_id = l.id AND c.run_id IS NOT NULL))
 ON CONFLICT (link_id, pipeline_id) DO NOTHING;
 
 CREATE INDEX IF NOT EXISTS ix_post_link_pipelines_pipeline ON scfd.post_link_pipelines (pipeline_id);

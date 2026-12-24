@@ -265,9 +265,12 @@ CREATE OR REPLACE FUNCTION pg_temp.scfd_document(target text, part text, documen
         WHEN target = 'link_readings.contacts' THEN pg_temp.scfd_names(document, '{{kind,type}}', back)
         WHEN target = 'post_extractions.answer' THEN pg_temp.scfd_answer(document, split_part(part, ' ', 1), back)
         WHEN target = 'post_extractions.flags' THEN pg_temp.scfd_flags(document, split_part(part, ' ', 1), back)
-        WHEN target = 'processing_results.result' THEN pg_temp.scfd_names_at(CASE WHEN jsonb_typeof(document -> 'listing') = 'object'
-            THEN jsonb_set(document, '{listing}', pg_temp.scfd_listing(document -> 'listing', back)) ELSE document END,
-            '{fields}', '{{unit,unitType},{billing,billingType}}', back)
+        -- another processor's result is left as it is, so each of SCFD's two is told by its schema
+        WHEN target = 'processing_results.result' AND document ->> 'schema' = 'saved-reading@1'
+            AND jsonb_typeof(document -> 'listing') = 'object'
+            THEN jsonb_set(document, '{listing}', pg_temp.scfd_listing(document -> 'listing', back))
+        WHEN target = 'processing_results.result' AND document ->> 'schema' = 'rental-terms@2'
+            THEN pg_temp.scfd_names_at(document, '{fields}', '{{unit,unitType},{billing,billingType}}', back)
         WHEN target = 'subjects.facts' AND part = 'event' THEN pg_temp.scfd_answer(document, 'extract-event', back)
         WHEN target = 'subjects.facts' THEN pg_temp.scfd_names_at(pg_temp.scfd_own_names(document, '{{propertyKind,propertyType}}', back),
             '{space}', '{{commercialKind,commercialType}}', back)

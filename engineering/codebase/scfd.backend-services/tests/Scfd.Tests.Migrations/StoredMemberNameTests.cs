@@ -355,6 +355,8 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
             {"schema":"rental-terms@2","fields":[{"key":"minimumStay","claims":[{"evidence":"a","value":{"count":1,"unit|unitType":"month"}}]},
             {"key":"utilities","claims":[{"evidence":"a","value":{"billing|billingType":"included"}}]}],"inferences":[{"model":"unit"}]}
             """),
+        // Another processor's result keeps its bytes, whatever its keys are called.
+        new("processing_results.result", """{"schema":"independent@1","listing":{"kind":"flat","type":"sale"},"fields":[{"unit":"m2","billing":"none"}]}"""),
         new("subjects.facts", """
             {"name":{"en":"Fair"},"format|formatType":"expo","access|accessType":"free","registration":{"deadline":{"value":"2026-12-01","precision|precisionLevel":"day"}},
             "fashion":{"audience|audienceType":"trade"},"prices":[{"currency":"USD"}]}
