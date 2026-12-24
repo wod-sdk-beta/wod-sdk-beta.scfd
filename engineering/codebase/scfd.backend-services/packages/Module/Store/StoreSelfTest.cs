@@ -20,8 +20,12 @@ internal static class StoreSelfTest
             "SELECT pg_encoding_to_char(encoding) FROM pg_database WHERE datname = current_database()", cancellationToken);
         var available = await ScalarAsync<bool>(connection,
             "SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_trgm')", cancellationToken);
+        // The store's SQL and its migrations name pg_trgm's functions, operators and index classes unqualified.
+        var offPath = await ScalarAsync<string>(connection,
+            "SELECT quote_ident(n.nspname) FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace "
+            + "WHERE e.extname = 'pg_trgm' AND n.nspname <> ALL (current_schemas(true))", cancellationToken);
 
-        return new StoreProbe(version, encoding ?? "unknown", available, TrigramCount: null);
+        return new StoreProbe(version, encoding ?? "unknown", available, TrigramCount: null) { TrigramSchemaOffPath = offPath };
     }
 
     /// <summary>Adds the Cyrillic trigram count, the check after the migration installed <c>pg_trgm</c>.</summary>
@@ -43,6 +47,8 @@ internal static class StoreSelfTest
             failures.Add($"the database encoding is {probe.Encoding}, not UTF8 — create it with ENCODING 'UTF8' and a UTF-8 locale");
         if (!probe.IsTrigramAvailable)
             failures.Add("the server does not offer the pg_trgm extension — install PostgreSQL's contrib modules");
+        if (probe.TrigramSchemaOffPath is { } schema)
+            failures.Add($"pg_trgm is installed in schema {schema}, which the search_path does not reach, and SCFD calls it unqualified — add {schema} to the search_path of SCFD's role or database and grant the role USAGE on it");
         if (probe.TrigramCount is 0)
             failures.Add($"show_trgm('{CyrillicProbe}') returned no trigrams — the database locale skips non-ASCII letters; use a UTF-8 locale such as en_US.utf8");
 

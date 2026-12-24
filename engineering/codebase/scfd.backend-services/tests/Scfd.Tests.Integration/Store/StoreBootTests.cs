@@ -91,6 +91,31 @@ public sealed class StoreBootTests
     }
 
     [Fact]
+    public async Task MigrateScfdOnStartup_ShouldNameTheSchema_WhenPgTrgmLiesOutsideTheSearchPath()
+    {
+        var server = await PostgresServer.SharedAsync();
+        await using var database = server.NewDatabase("trgm");
+        var name = new NpgsqlConnectionStringBuilder(database).Database;
+        await ExecuteAsync(server.ConnectionString, $"CREATE DATABASE \"{name}\"");
+        await ExecuteAsync(database, "CREATE SCHEMA extensions; CREATE EXTENSION pg_trgm SCHEMA extensions");
+        await using var host = await ModuleHost.CreateAsync(database);
+
+        var boot = () => host.Services.MigrateScfdOnStartupAsync("test");
+
+        (await boot.Should().ThrowAsync<InvalidOperationException>())
+            .WithMessage("SCFD refuses to start on this database: pg_trgm is installed in schema extensions*search_path*");
+        (await host.ScalarAsync<bool>("SELECT to_regnamespace('scfd') IS NULL")).Should().BeTrue("nothing is applied");
+
+        // What the message asks for is enough; a session takes a database's search_path when it starts.
+        await ExecuteAsync(database, $"ALTER DATABASE \"{name}\" SET search_path = public, extensions");
+        await using (var pooled = new NpgsqlConnection(database))
+            NpgsqlConnection.ClearPool(pooled);
+        await using var repaired = await ModuleHost.CreateAsync(database);
+        await repaired.Services.MigrateScfdOnStartupAsync("test");
+        await repaired.Services.VerifyScfdStoreAsync();
+    }
+
+    [Fact]
     public async Task EnsureCapturePartitions_ShouldCreateOnlyTheMissingMonths_WhenRunAgainWithMoreMonths()
     {
         await using var host = await ModuleHost.StartAsync();
@@ -309,6 +334,14 @@ public sealed class StoreBootTests
         await using var command = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(3)", connection);
 
         return ((int)(await command.ExecuteScalarAsync())!, warnings);
+    }
+
+    private static async Task ExecuteAsync(string connectionString, string sql)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     private static async Task ExecuteAsync(ModuleHost host, string sql)

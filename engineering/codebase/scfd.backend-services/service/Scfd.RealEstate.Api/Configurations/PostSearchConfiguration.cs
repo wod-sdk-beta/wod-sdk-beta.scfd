@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Providers;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Search;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
@@ -16,7 +18,7 @@ internal static class PostSearchConfiguration
 
     internal static void AddPostSearchOptions(this WebApplicationBuilder builder)
     {
-        if (builder.Configuration["Scfd:Sources:Audience"] is "public")
+        if (ScfdSourcesSettings.ReadAudience(builder.Configuration) is not ContentSourceAudienceType.Internal)
             return;
 
         builder.Services.AddOptions<PostSearchOptions>().BindConfiguration(PostSearchOptions.SectionName);
@@ -35,7 +37,8 @@ internal static class PostSearchConfiguration
     }
 
     internal static bool IsSearchAiEnabled(IConfiguration configuration) =>
-        (configuration["Scfd:Sources:Audience"] is null or "internal") && configuration.GetValue<bool>(AiEnabledSetting);
+        ScfdSourcesSettings.ReadAudience(configuration) is ContentSourceAudienceType.Internal
+        && configuration.GetValue<bool>(AiEnabledSetting);
 
     private static AiModelRef? ParseRoute(string route) =>
         AiModelRef.TryParse(route, out var model) && model is not null && !model.Provider.Any(char.IsWhiteSpace)

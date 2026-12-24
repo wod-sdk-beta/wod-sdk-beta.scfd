@@ -5,6 +5,8 @@ using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Meta;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources;
+using WoD.Sdk.Beta.Be.Foundation.Options;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Caching.Postgres;
 using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
@@ -20,6 +22,19 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 /// <summary>Extends the host builder and the web application for startup wiring.</summary>
 public static partial class HostConfiguration
 {
+    /// <summary>Binds <c>Scfd:Sources</c>, so the boot and <c>config check</c> refuse an unknown audience.</summary>
+    private static WebApplicationBuilder AddSourcesSettings(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddValidatedSettings<ScfdSourcesSettings>(builder.Configuration, ScfdSourcesSettings.SectionName,
+            rules => rules.ValidateSetting(nameof(ScfdSourcesSettings.Audience), "allowed",
+                settings => Enum.IsDefined(settings.Audience), "must be internal or public"));
+        return builder;
+    }
+
+    /// <summary>Refuses an unknown audience before the store changes; the start's own validation comes after.</summary>
+    private static void RequireSourcesSettings(this WebApplication app) =>
+        _ = app.Services.GetRequiredService<IOptions<ScfdSourcesSettings>>().Value;
+
     /// <summary>Configures the application builder (services).</summary>
     /// <param name="builder">The web application builder to configure.</param>
     /// <param name="defaults">Optional SDK API defaults applied after SCFD's own, such as <c>SpaHosting</c>.</param>
@@ -44,6 +59,7 @@ public static partial class HostConfiguration
         builder.Services.AddScfdRunHub();
 
         return builder
+            .AddSourcesSettings()
             .AddScfdModule()
             .AddConsoleIdentity()
             .AddScfdAccess()
@@ -54,6 +70,7 @@ public static partial class HostConfiguration
     /// <param name="app">The built web application to configure.</param>
     public static async Task<WebApplication> ConfigureAsync(this WebApplication app)
     {
+        app.RequireSourcesSettings();
         var consoleIdentity = app.Services.GetRequiredService<IOptions<ScfdConsoleOptions>>().Value.IsIdentityEnabled;
         if (app.Configuration.IsDeployed())
         {

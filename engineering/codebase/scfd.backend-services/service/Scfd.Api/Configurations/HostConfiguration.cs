@@ -5,6 +5,8 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources.Enums;
 
 namespace Scfd.Api.Configurations;
 
@@ -30,12 +32,10 @@ public static partial class HostConfiguration
         builder.Services.AddOptions<ScfdContentSourceOptions>().BindConfiguration(ScfdContentSourceOptions.SectionName)
             .Validate(options => Enum.IsDefined(options.DefaultModelProcessingMode), "Scfd:ContentSources:DefaultModelProcessingMode must be Off, Manual or Auto.")
             .ValidateOnStart();
-        return builder.Configuration["Scfd:Sources:Audience"] switch
-        {
-            null or "internal" => builder.AddContentSources().AddProviderSettings().AddContentSourceAssets().AddContentSourceControllers(),
-            "public" => builder.AddPublicCatalog(),
-            _ => throw new InvalidOperationException("Scfd:Sources:Audience must be internal or public."),
-        };
+        // An unknown audience composes the public host; `config check` reports it and the boot refuses it.
+        return ScfdSourcesSettings.ReadAudience(builder.Configuration) is ContentSourceAudienceType.Internal
+            ? builder.AddContentSources().AddProviderSettings().AddContentSourceAssets().AddContentSourceControllers()
+            : builder.AddPublicCatalog();
     }
 
     /// <summary>Runs startup tasks, then configures middleware and endpoints.</summary>

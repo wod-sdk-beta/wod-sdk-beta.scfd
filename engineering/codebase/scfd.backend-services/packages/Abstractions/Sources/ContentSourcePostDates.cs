@@ -7,7 +7,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>Interprets complete calendar dates recorded for a source post.</summary>
 public static class ContentSourcePostDates
 {
-    internal static readonly TimeZoneInfo DefaultTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
+    private static TimeZoneInfo? tashkent;
+
+    // Loaded at first need: a host without zone data then fails only on a date that needs it, naming the zone.
+    internal static TimeZoneInfo DefaultTimeZone => tashkent ??= TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
 
     /// <summary>Returns a timing label for a post with an event date, or no label for other kinds.</summary>
     public static EventTimingType? Timing(ContentSourcePostModel post, DateTimeOffset asOf, TimeZoneInfo? timeZone = null) =>
@@ -40,15 +43,13 @@ public static class ContentSourcePostDates
 
     internal static DateTimeOffset? Boundary(string? value, TimeZoneInfo? timeZone, bool end = false)
     {
-        var zone = timeZone ?? DefaultTimeZone;
-
         if (DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
         {
             if (date.Year is 1 or 9999) return null;
 
             if (end) date = date.AddDays(1);
             var midnight = date.ToDateTime(TimeOnly.MinValue);
-            return new DateTimeOffset(midnight, zone.GetUtcOffset(midnight));
+            return new DateTimeOffset(midnight, (timeZone ?? DefaultTimeZone).GetUtcOffset(midnight));
         }
 
         if (value is not { Length: >= 16 } || value[10] != 'T') return null;
@@ -63,6 +64,6 @@ public static class ContentSourcePostDates
             || local.Year is 1 or 9999)
             return null;
 
-        return new DateTimeOffset(local, zone.GetUtcOffset(local));
+        return new DateTimeOffset(local, (timeZone ?? DefaultTimeZone).GetUtcOffset(local));
     }
 }

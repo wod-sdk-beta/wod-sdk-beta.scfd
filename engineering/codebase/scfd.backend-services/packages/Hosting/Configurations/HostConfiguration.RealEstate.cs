@@ -31,7 +31,7 @@ public static partial class HostConfiguration
             options.TrustProxiesFrom(builder.Configuration.GetSection("Deployment"));
         });
 
-        builder.AddScfdStore().AddScfdAccess();
+        builder.AddSourcesSettings().AddScfdStore().AddScfdAccess();
         builder.Services.AddScfdPostSearch();
         builder.Services.AddMediator(assemblies: [])
             .AddFluentValidatorsFromAssemblies(typeof(PostSearchStartQuery).Assembly)
@@ -50,6 +50,7 @@ public static partial class HostConfiguration
 
     internal static async Task ConfigureRealEstateSearchAsync(this WebApplication app)
     {
+        app.RequireSourcesSettings();
         if (app.Configuration.IsDeployed())
         {
             await app.Services.VerifyMigrationLevelsOnStartupAsync(app.Lifetime.ApplicationStopping);

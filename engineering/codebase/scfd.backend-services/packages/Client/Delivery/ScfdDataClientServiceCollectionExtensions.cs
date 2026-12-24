@@ -8,7 +8,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
 /// <summary>Registers the post, delivery and selector preview HTTP forms under the SCFD client's endpoint.</summary>
 public static class ScfdDataClientServiceCollectionExtensions
 {
-    /// <summary>Adds post, delivery and selector preview brokers; <c>AddScfdClient</c> runs first.</summary>
+    /// <summary>Adds post, delivery and selector preview brokers under <c>AddScfdClient</c>'s settings.</summary>
     public static IServiceCollection AddScfdDataClient(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);

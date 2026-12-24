@@ -54,6 +54,34 @@ public sealed class ScfdClientIdentityTests : IDisposable
         service.Calls.Should().HaveCount(3).And.OnlyContain(call => call.Bearer != null && call.ApiKey == null);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EveryBroker_ShouldSendAToken_WhicheverRegistrationRunsFirst(bool isClientFirst)
+    {
+        var services = new ServiceCollection().AddLogging();
+        void AddClient() => services
+            .AddScfdClient(options =>
+            {
+                options.BaseAddress = Root;
+                options.Identity = Identity();
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => service);
+        if (isClientFirst)
+            AddClient();
+        services.AddScfdDataClient();
+        services.AddScfdRunClient();
+        if (!isClientFirst)
+            AddClient();
+        await using var provider = WithFakes(services);
+
+        await provider.GetRequiredService<IRegistrationBroker>().ListTenantsAsync();
+        await provider.GetRequiredService<IRunBroker>().GetAsync(Guid.NewGuid());
+        await provider.GetRequiredService<IDeliveryBroker>().PullAsync(Guid.NewGuid());
+
+        service.Calls.Should().HaveCount(3).And.OnlyContain(call => call.Bearer != null && call.ApiKey == null);
+    }
+
     [Fact]
     public async Task Pull_ShouldSendTheApiKey_WhenTheClientHasOne()
     {
@@ -100,6 +128,11 @@ public sealed class ScfdClientIdentityTests : IDisposable
             .ConfigurePrimaryHttpMessageHandler(() => service);
         services.AddScfdDataClient();
         services.AddScfdRunClient();
+        return WithFakes(services);
+    }
+
+    private ServiceProvider WithFakes(IServiceCollection services)
+    {
         services.AddHttpClient<IDeliveryBroker, ApiDeliveryBroker>().ConfigurePrimaryHttpMessageHandler(() => service);
         services.AddHttpClient<IRunBroker, ApiRunBroker>().ConfigurePrimaryHttpMessageHandler(() => service);
         services.AddHttpClient(OAuth2HttpClientNames.TokenEndpoint).ConfigurePrimaryHttpMessageHandler(issuer.CreateTokenEndpointHandler);

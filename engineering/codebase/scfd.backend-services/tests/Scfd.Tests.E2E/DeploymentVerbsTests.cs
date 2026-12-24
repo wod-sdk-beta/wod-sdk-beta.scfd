@@ -96,12 +96,68 @@ public sealed class DeploymentVerbsTests
         ((long)(await command.ExecuteScalarAsync())!).Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Configuration_check_reports_an_unknown_source_audience_on_each_host(bool isRealEstate)
+    {
+        var run = await Run(["config", "check"], new Dictionary<string, string?> { ["Scfd:Sources:Audience"] = "pubic" },
+            builder => Compose(builder, isRealEstate));
+
+        run.Exit.Should().Be(1, run.Output + run.Error);
+        run.Output.Should().Contain("config-result ").And.Contain("Scfd:Sources:Audience");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Local_boot_refuses_an_unknown_source_audience_before_it_touches_the_database(bool isRealEstate)
+    {
+        await using var database = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("audience", "UTF8");
+        Func<Task> boot = async () =>
+        {
+            var builder = WebApplication.CreateBuilder();
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["DB_CONNECTION"] = database,
+                ["Scfd:Sources:Audience"] = "pubic",
+                ["Scfd:Worker:Enabled"] = "false",
+            });
+            Compose(builder, isRealEstate);
+            builder.Services.AddFakeFiles();
+            await using var app = builder.Build();
+            if (isRealEstate)
+                await app.ConfigureRealEstateSearchAsync();
+            else
+                await Scfd.Api.Configurations.HostConfiguration.ConfigureAsync(app);
+        };
+
+        (await boot.Should().ThrowAsync<Exception>()).WithMessage("*Scfd:Sources:Audience*");
+        await using var connection = new NpgsqlConnection(database);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema')";
+        ((long)(await command.ExecuteScalarAsync())!).Should().Be(0);
+    }
+
+    private static void Compose(WebApplicationBuilder builder, bool isRealEstate)
+    {
+        if (isRealEstate)
+            builder.ConfigureRealEstateSearch(typeof(Scfd.RealEstate.Api.Program).Assembly);
+        else
+            Scfd.Api.Configurations.HostConfiguration.Configure(builder);
+    }
+
     private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings) =>
+        Run(args, settings, builder => builder.Configure());
+
+    private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings,
+        Action<WebApplicationBuilder> configure) =>
         VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(args,
             builder =>
             {
                 builder.Configuration.AddInMemoryCollection(settings);
-                builder.Configure();
+                configure(builder);
                 builder.Services.AddFakeFiles();
             },
             _ => throw new InvalidOperationException("A deployment verb must never configure or start the HTTP host."),

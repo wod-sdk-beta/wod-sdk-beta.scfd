@@ -41,7 +41,7 @@ one), resource and scope. The client acts as itself with `client_credentials`; t
 renews every token. The resource defaults to `BaseAddress` with its trailing slash, the audience SCFD accepts. Set
 `ApiKey` or `Identity`, not both. Take `ApiKey` from a secret store, never from a settings file in a repository.
 
-Call `AddScfdClient` first: every other `AddScfd…Client` call takes its settings and credential.
+Every other `AddScfd…Client` call takes the settings and credential of `AddScfdClient`, before or after it.
 
 - `IScfdReadBroker` — `GetAllContentSources` and `GetPostById`. Registered by `AddScfdClient` and
   available with the `posts:read` scope.

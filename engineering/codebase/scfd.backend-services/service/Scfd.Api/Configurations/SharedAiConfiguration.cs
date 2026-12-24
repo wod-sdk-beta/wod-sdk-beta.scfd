@@ -7,6 +7,8 @@ using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Foundation.Configuration;
 using WoD.Sdk.Beta.Be.Foundation.Options;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
@@ -80,7 +82,8 @@ internal static class SharedAiConfiguration
             : [];
 
     /// <summary>Gets whether the host serves the internal audience, the one that composes the AI module.</summary>
-    internal static bool IsInternal(IConfiguration configuration) => configuration["Scfd:Sources:Audience"] is null or "internal";
+    internal static bool IsInternal(IConfiguration configuration) =>
+        ScfdSourcesSettings.ReadAudience(configuration) is ContentSourceAudienceType.Internal;
 
     internal static bool IsEnabled(IConfiguration configuration) =>
         IsInternal(configuration) && configuration.GetValue<bool>(EnabledSetting);

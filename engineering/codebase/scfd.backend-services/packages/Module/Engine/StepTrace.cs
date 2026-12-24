@@ -75,7 +75,8 @@ internal sealed partial class StepTrace(
                 """, workerToken, ("operations", Snapshot()), ("item", item.WorkItemId), ("attempt", item.Attempt + 1),
                 ("owner", leaseOwner), ("now", clock.UtcNow));
         }
-        catch (NpgsqlException error)
+        // The trace is a side record: only the worker's own cancellation may stop the step.
+        catch (Exception error) when (error is not OperationCanceledException || !workerToken.IsCancellationRequested)
         {
             LogProgressPublishFailed(item.WorkItemId, ExceptionNames.NameOf(error));
         }

@@ -21,10 +21,24 @@ public sealed class CallerResolver(
     IOptions<ScfdServiceAccessOptions> options,
     IOptions<ScfdConsoleOptions> console)
 {
+    // Scoped to one request, so its authorization handler and controller share the answer and nothing outlives it.
+    private (ClaimsPrincipal User, Caller? Caller)? answer;
+
     /// <summary>Resolves the caller, or null when the principal has no live SCFD authority.</summary>
+    /// <remarks>One instance reads the store once per principal; register it scoped.</remarks>
     /// <param name="user">The authenticated principal.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     public async Task<Caller?> ResolveAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
+    {
+        if (answer is { } known && ReferenceEquals(known.User, user))
+            return known.Caller;
+
+        var caller = await ReadAsync(user, cancellationToken);
+        answer = (user, caller);
+        return caller;
+    }
+
+    private async Task<Caller?> ReadAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         if (console.Value.IsIdentityEnabled && user.Identities.FirstOrDefault(candidate => candidate.IsAuthenticated
             && candidate.AuthenticationType == BffAuthenticationSchemeConstants.Cookie) is { } browser)

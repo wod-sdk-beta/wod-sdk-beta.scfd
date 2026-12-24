@@ -13,7 +13,7 @@ public static class ScfdClientServiceCollectionExtensions
     private const string RealEstateOptionsName = "ScfdRealEstate";
 
     /// <summary>Registers <see cref="IScfdReadBroker"/> and <see cref="IRegistrationBroker"/> over SCFD.</summary>
-    /// <remarks>Call it first; every other <c>AddScfd…Client</c> call takes its credential.</remarks>
+    /// <remarks>Every other <c>AddScfd…Client</c> call takes its credential, before or after this one.</remarks>
     /// <param name="services">The service collection to configure.</param>
     /// <param name="configure">Sets the service's root URL and the API key or the Identity client.</param>
     /// <returns>The HTTP client builder, for resilience handlers or a test server's handler.</returns>
@@ -24,7 +24,7 @@ public static class ScfdClientServiceCollectionExtensions
 
         var probe = new ScfdClientOptions();
         configure(probe);
-        services.AddSingleton(new ScfdClientRegistration(probe.Identity is not null));
+        ScfdClientRegistration.In(services).Choose(probe.Identity is not null);
         ConfigureClientOptions(services.AddOptions<ScfdClientOptions>(), configure);
 
         return services.AddHttpClient<IRegistrationBroker, ApiRegistrationBroker>(ScfdHttp.Configure)

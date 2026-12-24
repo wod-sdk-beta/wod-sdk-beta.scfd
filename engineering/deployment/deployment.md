@@ -144,7 +144,8 @@ routes.
 ## Source profiles
 
 `Scfd:Sources:Audience` picks what the host composes; each audience is its own deployment with its own PostgreSQL
-database, API audience and operator credentials.
+database, API audience and operator credentials. Any other value fails `config check` and stops the boot; until it is
+fixed, a verb runs on the `public` composition.
 
 - `internal` (default; the dev SCFD): the named sources, provider settings and the Ocharo routes and verb.
 - `public`: the generic engine and API only — no named source, provider setting or Ocharo route.

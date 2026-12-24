@@ -46,6 +46,7 @@ services:
       - codebase/scfd.backend-services/**
       - codebase/scfd.frontend-services/**
       - deployment/Dockerfile
+      - codebase/.dockerignore
     health: /health
     memory: 512m
     settings:
@@ -85,6 +86,10 @@ services:
         Scfd:Processing:Extraction:Wanted:1:SubjectType: {}
         Scfd:Processing:Extraction:Wanted:1:Domain: {}
         Scfd:Processing:Extraction:Models:0: {}
+        # Rental terms' routes (development/olx-ai.md), and the one route that helps match events (subjects.md).
+        Scfd:Processing:RentalTerms:Models:0: {}
+        Scfd:Processing:RentalTerms:Models:1: {}
+        Scfd:Subjects:MatchModel: {}
         # The AI spend guard (development/ai-operations.md § Spend guard): unset LimitUsd leaves it off. SoftShare defaults to
         # 0.8 and CycleStartDay to 1 in code; SinceUtc (ISO 8601 with Z) counts from that instant and never resets.
         Scfd:Processing:Budget:LimitUsd: { type: number }
