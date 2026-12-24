@@ -18,5 +18,3 @@ their public/private split no longer exists.
 | [Housing listing data and shared SCFD model](housing-listing-analysis-2026-11/housing-listing-analysis-2026-11.md) | OLX and Joymee sample, source coverage, canonical fields and typing | 2026-11-15 |
 | [OLX egress](olx-egress-options.md) | candidate proxy providers for the two OLX origins, terms and trial order | 2026-11-05 |
 | [Provider configuration](integration-providers.md) | proxy/IP lease bridge, supplied account sessions, bounded 2Captcha v2 client | 2026-10-27 |
-| [SCFD code health](code-health-analysis-2026-12/code-health-analysis-2026-12.md) | whole-repo read-only review: 42 confirmed defects, 34 plausible, the decision queue | 2026-12-14 |
-| [SCFD architecture and v0.4 scope](architecture-analysis-2026-12/architecture-analysis-2026-12.md) | Project dependencies, registry extensions, pipeline targets, delivery and release checks | 2026-12-17 |

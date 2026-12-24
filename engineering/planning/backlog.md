@@ -1,6 +1,6 @@
 # SCFD — Backlog
 
-*Last updated: 2026-12-19*
+*Last updated: 2026-12-24*
 
 Every unbuilt item, grouped; top of each group = next. Shipped work lives in [`version-track/`](version-track/).
 Shape: wod-ws/conventions/planning/version-track/version-track.md
@@ -160,6 +160,8 @@ Shape: wod-ws/conventions/planning/version-track/version-track.md
   - an Activity page in the menu bar
 
 ### Iteration 51 — Pipeline merge
+
+[Pipeline targets](version-track/v0.4/pipeline-targets.md) lists what a merge breaks today and what to prove first.
 
 - [ ] Ability to walk each enabled category in one Post Preview Capture
 - [ ] Ability to read a failed category in Post Preview Capture history
@@ -481,6 +483,53 @@ Decisions of the merge (v0.2 iteration 1) and what they leave.
 | One test project per tier | engineering | `ScfdAdapters.Tests.{Unit,Integration}` and `ScfdSources.Tests.E2E` sit beside `Scfd.Tests.*`; folding them into one project per tier needs no behaviour change |
 | `Scfd:Sources:Audience` | question | `public` existed for an image without the readers; one image now always carries them, so the switch only hides the Ocharo routes; keep or drop is a behaviour question for the developer |
 | Drop the SignalR Redis security pin | engineering | the transitive `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 11.0.0 pin (GHSA-wr8v-9x5q-ggcm) in `Directory.Packages.props` is redundant: the pinned be sdk `11.0.5-beta` brings 11.0.0 itself (its nuspec) |
+
+## Code health leftovers
+
+Carried on 2026-12-24 from the December reviews, whose files are gone; each row was read again in the code that day. Points that
+give a wrong result, lose work or cost too much are in [v0.4](version-track/v0.4/v0.4.md) § Iteration 30.
+
+| Item | Type | Notes |
+|---|---|---|
+| Routes and bodies shared by both HTTP sides | engineering | `RunsController`, `ApiRunBroker` and `PostsController` each hold them as literals; share them from Abstractions |
+| `IScfdReadBroker` | engineering | duplicate members, a brand in the name, no `Async` suffix; fix while breaking changes are free |
+| HTTP routes without a contract member | engineering | marketplaces, Ocharo and image policy; settle with the forms choice in Iteration 53 |
+| Source names in the generic engine | engineering | Instagram CDN, BirBir search, Afisha deadlines and the UZS default belong in the source packages |
+| Module internals read by the hosts | engineering | five `InternalsVisibleTo` entries: publish the needed types or move the application layer to `Hosting` |
+| Package grain | engineering | empty and tiny projects beside a very large `Module`; `Scfd.Collection` references all of Core and ASP.NET for a few helpers |
+| Store shapes | engineering | text enum columns, names off the rule, unbounded `text`, a Tashkent time-zone default, and stored documents on the wire's JSON options; change only by new migrations |
+| Sync layer shapes | engineering | vector services build the coordinator's error, the binding rule exists three times, a category binding takes any `Type`, outcome types lack the `Model` suffix, test names are off the shape |
+| Unused run state | engineering | `runs.is_enumeration_complete` is stored and drives nothing; Instagram's settings reach a host that composes no Instagram collector; passive section registration adds nothing |
+| Small touch targets | UI | the stage label is 20 px high and the date pills reach 30 px |
+| Test plumbing | tests | scalar, result and host helpers, six fake transports and two E2E tiers for one host |
+| Hand-made cursors | engineering | in `Delivery` and `Subjects`, beside repeated list blocks |
+| Hand-made reader helpers | engineering | JSON, number and currency helpers copied among readers: one set in `Scfd.Collection.Abstractions` |
+| Times without an offset | bug | Etagi, Immo, Realt24 and Uybor read them as UTC, not Tashkent; fix with `ContentSourcePostDates.Instant` before one of them is turned on |
+| Source and account identities | design | websites are typed `PlatformInstanceType.Other` and account keys are open (`real-world-model.md`) |
+| `ExceptionToResult = false` | engineering | set for the whole container inside `HostConfiguration.Extensions`; move it to the top-level host setup |
+| Console type names | engineering | `CatalogContentSourceState`, `StageMode` and others differ from the backend's |
+| Upgrade code in the service host | engineering | move it only if `sources prepare-upgrade` stays |
+| ECA and OMD extraction | engineering | ECA's layer rules live in SCFD's build files and its comments cite SCFD's documents; OMD's rules live in ECA's test kit and it has no tier of its own; `Eca.Testing` is outside the architecture tier |
+| Hand-kept package inventory | docs | about seven copies drift: generate `package-registry.md` from the solution and drop the others |
+| Migration tests | tests | no schema fingerprint per step, no EF-to-catalog check, no plan check of the listing-offer index; a trigger that fills logos patches every forward run; migration 091 has no rollback with rows |
+| Repository tests | tests | settings not found, get-all and exists, `AutoDetectChanges = false`, boundary values, enum labels against the CHECKs; the memory repositories never run `ContentRepositoryConformance` |
+| Sync tests | tests | a category failure on a database, enum conflicts, a logo's extension and hash case, error codes, an enum with an alias or an unrouted member |
+| Never exercised | tests | a daily pass on two hosts, a backfill beside writers, the rollback of 103 and 104 on data, a partition lock beside a completion, equal subscribes at once, an empty public catalog over HTTP, random HTTP histories |
+| Timing tests | tests | post search advances days of timers, a pacing test races the clock, four poll loops return short pages |
+| Image tests | tests | favicon discovery from `link rel=icon`, the SVG skip and the 512 KiB limit (`ContentSourceAssetWorker`) |
+| Inactive readers | tests | Joymee has no test of an unexpected page |
+| Package declaration test | tests | `ContentPackageDeclarationTests` checks a hand-kept pair; read the host's registered declarations |
+| `core-latest` and the conformance fixture | CI | one 30-minute job for every tier and no typecheck: split it like delivery; the package token is set for the whole job; `ModuleFixture` applies every migration per fixture although a template exists |
+| Test names | tests | about 413 of 3,411 methods lack `_Should…_When…`, mostly in the source and adapter tiers |
+| Dead links in documents | CI | no check exists; add one under `engineering/scripts` |
+| Contract and package documents | docs | `contract.md` says a stored answer follows only `post.new`; `capabilities.md` (cookie jar), `deployment.md` (`fe` exports) and `subscription-selectors.md` (what `adopt` accepts) contradict the code; `contract.md` omits seams such as `IPostProcessingBroker` and says nulls are omitted, though `wod.event.v1` writes them; package READMEs and `file-references.md` miss folders; the golden change log is out of order |
+| Engine and store documents | docs | `engine.md` says an empty scheduled slot queues no run, check and refresh still record one; `migrations.md` says nothing relies on `search_path` and lists old tests; `registration.md` is partly stale |
+| ECA, OMD and ORE documents | docs | test-kit row, route pattern, `IsValid`, ORE's consumers and repository, the `SocialMedia.Validation` script branch, SocialMedia and OMD called NuGet packages |
+| Orientation documents | docs | `architecture.md` lacks `delivery/` and `to-extract`; `blockers.md` and `sources.md` are in no index; `product/features/` is empty but routed; service hosts have no lead document; removed permission wording stays in four places |
+| Product documents | docs | `context.md`'s decision log stops at 2026-12-08; rows on `--issue-key`, BirBir and the Wheelhouse registration look replaced; the glossary defines neither "content source" nor "content publisher" |
+| Deployment documents | docs | `deployment.md`, `deploy.yml`, `sources.md` and `olx-source-review.md` name dead files and keys (`afisha_uz_website`, `HARVEST_API_KEY`) and Instagram as live on the deployed host; the upgrade runbook misses lanes and Wheelhouse |
+| Done or replaced boxes in v0.4 | docs | tick or drop them against the code; `### Confirmed files` lists `Validation` paths that moved |
+| Workspace hub files | docs | `ports.md` lists the harvest names with a port collision at 8396; `catalog.yml` says v0.2 (wod-ws) |
 
 ## Parked from the 2026-11-30 audit
 

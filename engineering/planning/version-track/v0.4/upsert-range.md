@@ -118,8 +118,7 @@ The state this design replaced, kept as the reason for each rule. Its links open
   Provider-independent contracts belong in `Data.Abstractions`.
 - updates copy every mutable field from a possibly stale copy with no concurrency check --
   [`PostgresContentRepository.cs`](../../../codebase/scfd.backend-services/packages/Module/Persistence/Repositories/PostgresContentRepository.cs)
-  (code-health `B-C1`)
-- `content_publishers` holds a second unique index on `lower(name)` that no validator knows (code-health `A-C2`)
+- `content_publishers` holds a second unique index on `lower(name)` that no validator knows
 
 #### Startup failure path
 
