@@ -74,6 +74,18 @@ internal sealed class EngineHost : IAsyncDisposable
             Services.MakeContentSourceEligible(contentSourceId);
     }
 
+    /// <summary>Builds the services of another worker process over the same database, clock and pages.</summary>
+    /// <param name="name">The name its connections carry.</param>
+    /// <returns>The services, with the sources of this host eligible; the caller disposes them.</returns>
+    internal ServiceProvider NewProcess(string name)
+    {
+        var services = BuildServices(new NpgsqlConnectionStringBuilder(ConnectionString) { ApplicationName = name }.ConnectionString, Clock, Fetcher, configure);
+        foreach (var contentSourceId in Services.GetRequiredService<EligibleContentSources>().Ids)
+            services.MakeContentSourceEligible(contentSourceId);
+
+        return services;
+    }
+
     private static ServiceProvider BuildServices(string connection, FakeTimeProvider clock, FixtureFetcher fetcher,
         Action<IServiceCollection>? configure)
     {
@@ -92,7 +104,8 @@ internal sealed class EngineHost : IAsyncDisposable
     {
         services.AddSingleton<IPageFetcher>(fetcher).AddSingleton<IFetchClientFactory, NoNetworkClients>()
             .AddSingleton<IChallengeDetector, NoChallenges>();
-        services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
+        services.AddScfdReaders().BindEveryGenericReader();
+        services.AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine().Configure(options => options.LeaseDuration = TimeSpan.FromSeconds(30));
     }
 

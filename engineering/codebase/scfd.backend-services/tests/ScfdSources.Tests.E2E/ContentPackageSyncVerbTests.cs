@@ -70,7 +70,7 @@ public sealed class ContentPackageSyncVerbTests
     public async Task PipelinesRun_ShouldStartARunOnlyForASourceItsOwnSyncAccepted()
     {
         var sync = new FakeContentPackageSync();
-        await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, null);
+        await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, services => services.BindEveryGenericReader());
         var declarer = new HostSourceDeclarer(host.Services);
         var accepted = await declarer.DeclareSiteAsync("accepted.example");
         var absent = await declarer.DeclareSiteAsync("absent.example");

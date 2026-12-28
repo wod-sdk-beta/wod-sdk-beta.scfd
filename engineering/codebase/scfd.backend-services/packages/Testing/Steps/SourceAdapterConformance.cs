@@ -29,7 +29,7 @@ public abstract class SourceAdapterConformance
     [Fact]
     public virtual void Samples_ShouldNotBeEmpty() => Samples.Should().NotBeEmpty();
 
-    /// <summary>The adapter serves each sample, as the registry's selection requires of the adapter it picks.</summary>
+    /// <summary>The adapter can read each sample, as the engine requires of the reader bound to a source.</summary>
     [Fact]
     public virtual void CanServe_ShouldBeTrue_ForEachSample()
     {
@@ -37,17 +37,11 @@ public abstract class SourceAdapterConformance
             Adapter.CanServe(sample).Should().BeTrue($"'{sample.Url}' is a sample the adapter '{Adapter.Key}' serves");
     }
 
-    /// <summary>No later registered adapter shadows this adapter.</summary>
+    /// <summary>No other registered adapter has this adapter's key, which finds its step brokers.</summary>
     [Fact]
-    public virtual void CanServe_ShouldMakeTheAdapterTheOneTheEngineSelects_ForEachSample()
-    {
-        foreach (ContentSourceModel sample in Samples)
-        {
-            ISourceAdapter? selected = RegisteredAdapters.LastOrDefault(candidate => candidate.CanServe(sample));
-
-            selected.Should().BeSameAs(Adapter, $"the engine runs '{sample.Url}' with the last adapter that serves it");
-        }
-    }
+    public virtual void Key_ShouldNameOneRegisteredAdapter() =>
+        RegisteredAdapters.Where(candidate => candidate.Key == Adapter.Key).Should().ContainSingle(
+            $"the engine finds a step's broker by the key '{Adapter.Key}'").Which.Should().BeSameAs(Adapter);
 
     /// <summary>A step key and a step lane match the key pattern, and no two steps share a key.</summary>
     [Fact]
@@ -124,7 +118,7 @@ public abstract class SourceAdapterConformance
 
     /// <summary>Each declared step has exactly one broker for the adapter's key and the step's key.</summary>
     [Fact]
-    public virtual void Brokers_ShouldServeEachDeclaredStepExactlyOnce_SoNoneIsSilentlyShadowed()
+    public virtual void Brokers_ShouldServeEachDeclaredStepExactlyOnce()
     {
         foreach (AdapterDescriptor descriptor in Describe())
         {
@@ -132,7 +126,7 @@ public abstract class SourceAdapterConformance
             {
                 int served = Brokers.Count(broker => broker.AdapterKey == Adapter.Key && broker.StepKey == step.Key);
 
-                served.Should().Be(1, $"the step '{step.Key}' of '{Adapter.Key}' needs exactly one broker; none leaves the run unavailable, several leave the last to win");
+                served.Should().Be(1, $"the step '{step.Key}' of '{Adapter.Key}' needs exactly one broker; none leaves the run unavailable, several stop the start");
             }
         }
     }

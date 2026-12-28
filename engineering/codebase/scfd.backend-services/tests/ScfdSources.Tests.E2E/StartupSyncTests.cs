@@ -146,7 +146,7 @@ public sealed class StartupSyncTests
 
         return await SyncGateHost.BuildAsync(sync, world.Database, "internal", seeds, services =>
         {
-            services.AddSingleton<ISourceAdapter>(world.Adapter);
+            services.AddSharedReader(world.Adapter);
             services.AddSingleton<IContentSourceCatalog>(new LiveCatalog(world.Live.Id, world.Absent.Id));
         });
     }

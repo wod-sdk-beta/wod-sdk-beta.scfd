@@ -67,8 +67,6 @@ export type RobotsPolicyType = (typeof RobotsPolicyType)[keyof typeof RobotsPoli
 export const ContentSourceStatus = {
   /** Refers to the active state. */
   Active: 'active',
-  /** Refers to the paused state. */
-  Paused: 'paused',
   /** Refers to the unavailable state. */
   Unavailable: 'unavailable',
   /** Refers to the preview unavailable state. */

@@ -1,7 +1,9 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -109,7 +111,8 @@ public sealed class ContentPackageSyncHostsTests
     private Task<SyncHost> StartAsync(string connectionString, string name) =>
         SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, configure: services =>
         {
-            services.AddScfdReaders();
+            services.AddScfdFetching();
+            services.AddScfdReaders().BindGenericReaders(ContentSourceReadMethod.Page);
             services.AddScfdEngine();
             services.AddSingleton(PackageSamples.Package(
                 [PackageSamples.Publisher($"{name}_publisher", name)], [PackageSamples.Source(name, $"{name}_publisher")]));

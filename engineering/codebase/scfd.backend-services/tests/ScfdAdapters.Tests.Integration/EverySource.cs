@@ -5,6 +5,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
@@ -14,7 +15,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 
 namespace ScfdAdapters.Tests.Integration;
 
-/// <summary>Gives a test host every source's provisioners and a content package for each source without one.</summary>
+/// <summary>Gives a test host every source's provisioners, and a package and a reader for each source with none.</summary>
 internal static class EverySource
 {
     private static readonly OcharoRegisteredSources Ocharo = new(
@@ -33,9 +34,10 @@ internal static class EverySource
         foreach (var (key, name, specs) in OcharoPackages())
             services.AddTestContentPackage(key, name, specs);
 
-        return services.Replace(ServiceDescriptor.Scoped(provider => new OcharoContentSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
+        return services.BindEveryGenericReader().Replace(ServiceDescriptor.Scoped(provider => new OcharoContentSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
             provider.GetRequiredService<EligibleContentSources>(), provider.GetRequiredService<IContentSourceModeService>(),
             provider.GetRequiredService<IPipelineScheduleService>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetServices<PipelinePlanDeclaration>(),
             provider.GetService<IContentSourceCatalogRecords>(), Ocharo)));
     }
 
@@ -47,9 +49,10 @@ internal static class EverySource
         foreach (var (key, name, specs) in MarketplacePackages())
             services.AddTestContentPackage(key, name, specs);
 
-        return services.Replace(ServiceDescriptor.Scoped(provider => new MarketplaceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
+        return services.BindEveryGenericReader().Replace(ServiceDescriptor.Scoped(provider => new MarketplaceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
             provider.GetRequiredService<EligibleContentSources>(), provider.GetRequiredService<IContentSourceModeService>(),
             provider.GetRequiredService<IPipelineScheduleService>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetServices<PipelinePlanDeclaration>(),
             provider.GetService<IContentSourceCatalogRecords>(), Marketplace)));
     }
 

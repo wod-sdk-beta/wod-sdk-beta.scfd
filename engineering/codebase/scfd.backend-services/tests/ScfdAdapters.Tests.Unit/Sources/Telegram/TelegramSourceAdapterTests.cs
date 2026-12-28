@@ -97,14 +97,16 @@ public sealed class TelegramSourceAdapterTests
     }
 
     [Fact]
-    public void The_reader_takes_precedence_for_a_telegram_source_and_serves_no_other_family()
+    public void The_shared_reader_serves_a_telegram_source_and_no_other_family()
     {
-        using var provider = new ServiceCollection().AddScfdReaders().AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>().BuildServiceProvider();
-        var adapters = provider.GetServices<ISourceAdapter>().ToList();
+        using var provider = new ServiceCollection().AddScfdReaders()
+            .AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>(ContentSourceReadMethod.Page).BuildServiceProvider();
+        var readers = new SourceReaders(provider.GetServices<SourceReaderBinding>());
 
-        adapters.Last(adapter => adapter.CanServe(ContentSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"))).Key.Should().Be("telegram-preview");
-        adapters.Where(adapter => adapter.CanServe(ContentSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"))).Should().ContainSingle();
-        adapters.Where(adapter => adapter.Key == "telegram-preview" && adapter.CanServe(ContentSource(PlatformInstanceType.Other, "https://t.me/"))).Should().BeEmpty();
+        readers.Of(ContentSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"))!.Key.Should().Be("telegram-preview");
+        provider.GetServices<ISourceAdapter>()
+            .Where(adapter => adapter.CanServe(ContentSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"))).Should().ContainSingle();
+        readers.Of(ContentSource(PlatformInstanceType.Other, "https://t.me/")).Should().BeNull();
     }
 
     [Theory]

@@ -61,7 +61,7 @@ internal sealed partial class WorkExecutor(
 
         try
         {
-            IStepBroker? broker = brokers.LastOrDefault(candidate => candidate.AdapterKey == claim.Frozen.AdapterKey
+            IStepBroker? broker = brokers.SingleOrDefault(candidate => candidate.AdapterKey == claim.Frozen.AdapterKey
                 && candidate.StepKey == claim.Item.StepKey);
             resumableCapture = (claim.Frozen.Type is WorkType.Capture or WorkType.Sweep) && claim.Frozen.Stage?.Parallel is not > 1
                 && broker?.ShouldResumeAfterRateLimit is true;
@@ -189,7 +189,7 @@ internal sealed partial class WorkExecutor(
             string message = WorkCompletion.RefusalMessage(error);
             LogResultRefused(claim.Item.WorkItemId, claim.Item.RunId, ExceptionNames.NameOf(error));
             if (index is int refusedOperation)
-                trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: message));
+                trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: trace.Refused is { } captures ? $"{message} {captures}" : message));
             StepResult refused = result with
             {
                 OutcomeType = FetchOutcomeType.UnexpectedContent, Message = message, ChallengeType = null, Captures = [], Next = [],

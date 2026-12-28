@@ -28,15 +28,19 @@ retries it.
 declarations, distinct by reference, and runs these steps in order:
 
 1. `ContentPackageCompositionRules.Validate` checks the snapshot, then `PipelinePlanRules.Validate` the registered
-   pipeline plans. A broken rule stops the sync at the `Composition` stage, before Files and before any SQL.
+   pipeline plans and `SourceReaderRules.Validate` the [reader bindings](../Engine/engine.md#reader-binding). A broken rule stops
+   the sync at the `Composition` stage, before Files and before any SQL.
 2. With no declaration the sync publishes an empty eligible set and succeeds. It calls no Files broker, opens no
    transaction and runs no hook.
-3. `UploadLogosAsync` verifies each stored logo through Files, outside the transaction. It keeps the file when the
-   SHA-256 matches, and restores it first when Files holds it deleted; the same applies to the file an idempotent
-   upload answers with, and one whose SHA-256 differs stops the sync at the `Logos` stage with nothing restored. It uploads for a new publisher, a different hash or a file Files reports as `FileNotFound`.
-   Any other lookup failure or a failed upload stops the sync at the `Logos` stage and uploads nothing more, and so does a
-   call without an answer within `ScfdModuleOptions.SyncFilesTimeout`; the caller's own cancellation stays one. The
-   upload's idempotency key is the publisher key plus the hash. An upload survives a later rollback.
+3. `UploadLogosAsync` runs outside the transaction. Before any Files call it refuses a declared SVG logo the ECA
+   allow-list (`LogoChecks`) fails. It keeps a stored file only when Files serves it: ready, public, unexpired and with
+   bytes that read back as declared; a file Files holds deleted is restored first. It uploads for a new publisher, a
+   different hash, a file Files reports as `FileNotFound` and a file it cannot serve. The upload's idempotency key is the
+   publisher key, the hash and, for a replacement, the id it replaces. The answered file passes the same checks, and one
+   with another SHA-256 stops the sync with nothing restored. So does an uploaded file Files does not serve, after one
+   more upload for a new publisher. Any other lookup, read, restore or upload failure stops the sync at the `Logos` stage
+   and uploads nothing more, and so does a call without an answer within `ScfdModuleOptions.SyncFilesTimeout`; the
+   caller's own cancellation stays one. An upload survives a later rollback.
 4. The coordinator begins the transaction on `ScfdDbContext` and takes the sync lock through the SDK's transaction
    locks before the first range. The lock has one holder per database until commit or rollback.
 5. Each vector's `SyncAsync` builds one row per declaration, in declaration order, and upserts the range once through
@@ -45,7 +49,7 @@ declarations, distinct by reference, and runs these steps in order:
    makes no call.
 6. Publishers come first. Each source takes its publisher's stored id and key from the accepted publisher map,
    unchanged publishers included; a candidate id is a proposal only. Each category is built from the accepted source,
-   a copy that holds the stored id, for every routed member including retired ones.
+   a copy that holds the stored id, for every member; a retired member without a route is left out.
 7. The hooks' `OnAppliedAsync` seeds default settings for inserted sources only, then checks in one query that
    every accepted source has a settings row. A stored source without one fails the sync at the `Settings` stage.
 8. `PipelinePlanSyncService` writes the [pipeline plans](#pipeline-plans), last, because the adapters read the settings
@@ -99,8 +103,8 @@ an operator's.
 - The sync never writes a switch: a pipeline's pause, a schedule's `is_enabled`, a stage's options, the auto-off fields. Plan
   rows start off, and an operator or a setup's `--schedules` turns them on.
 - An operation the plan no longer declares keeps its row, switch and history. A row that still holds the former declared
-  cadence turns manual and loses its next slot; one an operator gave another cadence stays. An operation the plan declares
-  again gives a manual row the declared cadence and leaves an operator's.
+  cadence turns manual and loses its next slot; one an operator gave another cadence stays, and a setup's `--schedules`
+  does not turn it on. An operation the plan declares again gives a manual row the declared cadence and leaves an operator's.
 - An operator changes a name, a limit or a cadence through `UpdatePipelineAsync`, and it survives every start and every later
   declaration. Setting the declared value again returns the row to the plan. The URL is the plan's: an update that moves a
   planned pipeline to another scope answers `Conflict`.
@@ -109,10 +113,11 @@ an operator's.
 - These fail the sync, with their code in event `2103`: a URL another pipeline of the source keeps (`RouteTaken`; a target
   that starts from another URL in the same plan gives its own up, so two targets may exchange them), a new selection
   under a stored key (`SelectionChanged`), a new key whose selection a stored target that the plan dropped already holds
-  (`SelectionTaken`), an operation without steps (`UnsupportedOperation`), a URL or limits the adapter
-  refuses (`RefusedByAdapter`), a plan whose source no adapter serves (`NoAdapter`).
-- A target no loaded plan declares any more keeps its rows and runs under its switch. One warning per start (`2106`) counts
-  such targets and names the first ten; a host without an adapter for the source collects nothing and warns about nothing.
+  (`SelectionTaken`), an operation the source's reader has no steps for (`UnsupportedOperation`), a step
+  of it no broker runs (`MissingStep`), a URL or limits the adapter
+  refuses (`RefusedByAdapter`), a plan whose source no reader is bound to (`NoAdapter`).
+- A target no loaded plan declares any more keeps its rows and runs under its switch, and a setup's `--schedules` turns none
+  of them on. One warning per start (`2106`) counts such targets and names the first ten; a host without a reader for the source collects nothing and warns about nothing.
 - The step takes the scheduler's lock, then the posts lock, then the source's pipeline rows in the order of their ids, after
   the source rows are written. It cannot deadlock with a holder of the scheduler's lock while none of them writes
   `content_publishers`, `content_sources` or `content_source_categories`; `PipelinePlanLockTests` runs each holder beside a
@@ -137,7 +142,7 @@ host and published after the commit, says what this host may run. No stored colu
 |---|---|---|
 | [Publisher](../ContentPublishers/content-publishers.md) | Organization key | Name, description and logo file |
 | [Source](../Sources/sources.md) | Source key, publisher ID and key, platform and URL | Name and read method |
-| [Category](../ContentSourceCategories/content-source-categories.md) | Source ID and key, external enum member | Route |
+| [Category](../ContentSourceCategories/content-source-categories.md) | Source ID and key, external enum member; the source keeps one category set key | Route |
 | [Pipeline target](#pipeline-plans) | Source ID and target key | Name, URL, limits and cadence |
 
 A registry writes only its own records. A publisher, source or category the loaded declarations do not name stays

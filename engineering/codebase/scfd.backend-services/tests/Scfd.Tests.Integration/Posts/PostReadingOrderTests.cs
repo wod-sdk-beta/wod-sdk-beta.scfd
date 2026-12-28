@@ -9,6 +9,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 namespace Scfd.Tests.Integration.Posts;
@@ -184,7 +185,7 @@ public sealed class PostReadingOrderTests
 
     private static async Task<(EngineHost Host, Guid Pipeline, Guid ContentSource)> OneAdAsync()
     {
-        var host = await EngineHost.StartAsync(services => services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>());
+        var host = await EngineHost.StartAsync(services => services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(ContentSourceKeys.SourceKey("www.olx.uz")));
         var registration = await host.RegisterAsync("www.olx.uz", ContentSourceReadMethod.Page, pipelineScope: new() { Url = Catalog },
             schedules: [new() { Type = WorkType.Check, ModeType = ScheduleModeType.Manual }]);
         host.Fetcher.Set(Catalog, $"<html lang='ru'><div data-testid='listing-grid'><a href='{new Uri(Ad).AbsolutePath}'>Ad</a></div></html>");

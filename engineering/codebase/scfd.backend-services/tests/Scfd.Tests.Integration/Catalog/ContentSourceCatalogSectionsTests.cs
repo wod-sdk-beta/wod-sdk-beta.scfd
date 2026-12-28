@@ -33,7 +33,7 @@ public sealed class ContentSourceCatalogSectionsTests
     {
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("catalog-sections");
         var adapter = new SectionAdapter();
-        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(TimeProvider.System).AddSingleton<ISourceAdapter>(adapter);
+        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(TimeProvider.System).AddSharedReader(adapter);
         services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
         await using var provider = services.BuildServiceProvider(validateScopes: true);
@@ -63,7 +63,7 @@ public sealed class ContentSourceCatalogSectionsTests
     {
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("catalog-sections");
         var adapter = new SectionAdapter();
-        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(TimeProvider.System).AddSingleton<ISourceAdapter>(adapter);
+        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(TimeProvider.System).AddSharedReader(adapter);
         services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
         await using var provider = services.BuildServiceProvider(validateScopes: true);
@@ -93,7 +93,7 @@ public sealed class ContentSourceCatalogSectionsTests
     {
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("catalog-sections");
         var adapter = new SectionAdapter();
-        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(TimeProvider.System).AddSingleton<ISourceAdapter>(adapter);
+        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(TimeProvider.System).AddSharedReader(adapter);
         services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
         services.AddScfdPosts().AddScfdDelivery();

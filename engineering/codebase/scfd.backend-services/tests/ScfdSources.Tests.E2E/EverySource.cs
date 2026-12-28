@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Options;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
@@ -64,13 +65,14 @@ internal static class EverySource
     internal static IServiceCollection AddEveryRegisteredSource(this IServiceCollection services, IConfiguration? configuration = null) =>
         services.AddEveryRegisteredSourceWithoutPackages(configuration).AddSourcePackages(Specs);
 
-    /// <summary>Loads the package of each given source, the way the host's startup sync reads packages.</summary>
+    /// <summary>Loads the package of each given source and binds its reader, as a source's own registration does.</summary>
     /// <remarks>A source of Afisha's or OLX's publisher joins the deployed package of that publisher.</remarks>
     /// <param name="services">The host's services, after the deployed packages were added.</param>
     /// <param name="specs">The specs of the sources to load, as the provisioners build them.</param>
     internal static IServiceCollection AddSourcePackages(this IServiceCollection services, IEnumerable<ContentSourceSpec> specs)
     {
         ContentSourceSpec[] wanted = [.. specs];
+        services.AddReadersOf(wanted);
 
         foreach (var package in Deployed)
         {
@@ -115,26 +117,13 @@ internal static class EverySource
             .FirstOrDefault(site => site.Key == key)?.ContentPublisher
         ?? key;
 
-    /// <summary>Adds every reader the host leaves out, Instagram and every registered set, but loads no package.</summary>
+    /// <summary>Adds the shared readers, Instagram and every registered set, but loads no package.</summary>
     /// <param name="services">The host's services.</param>
     /// <param name="configuration">The host's configuration that Instagram's settings come from, or none.</param>
     internal static IServiceCollection AddEveryRegisteredSourceWithoutPackages(this IServiceCollection services, IConfiguration? configuration = null)
     {
-        services.AddScfdWebBroker<AnonsSourceAdapter, AnonsCaptureReader>();
-        services.AddScfdWebBroker<CraftfairSourceAdapter, CraftfairCaptureReader>();
-        services.AddScfdWebBroker<CaexSourceAdapter, CaexCaptureReader>();
-        services.AddScfdWebBroker<UzexpocentreSourceAdapter, UzexpocentreCaptureReader>();
-        services.AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>();
-        services.AddScfdWebBroker<BirBirSourceAdapter, BirBirCaptureReader>();
-        services.AddScfdWebBroker<DomtutSourceAdapter, DomtutCaptureReader>();
-        services.AddScfdWebBroker<HataSourceAdapter, HataCaptureReader>();
-        services.AddScfdWebBroker<RealtingSourceAdapter, RealtingCaptureReader>();
-        services.AddScfdWebBroker<Realt24SourceAdapter, Realt24CaptureReader>();
-        services.AddScfdWebBroker<SalomUySourceAdapter, SalomUyCaptureReader>();
-        services.AddScfdWebBroker<ImmoSourceAdapter, ImmoCaptureReader>();
-        services.AddScfdWebBroker<EtagiSourceAdapter, EtagiCaptureReader>();
-        services.AddScfdWebBroker<UyborSourceAdapter, UyborCaptureReader>();
-        services.AddScfdWebBroker<JoymeeSourceAdapter, JoymeeCaptureReader>();
+        services.AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>(ContentSourceReadMethod.Page);
+        services.BindEveryGenericReader();
         services.AddScfdInstagram();
         if (configuration is not null)
             services.AddValidatedSettings<InstagramOptions>(configuration, "Scfd:Instagram", static _ => { });
@@ -142,6 +131,27 @@ internal static class EverySource
         services.AddSingleton(Marketplace);
 
         return services;
+    }
+
+    /// <summary>Adds the reader of each site the host leaves out, bound to the sources the packages declare.</summary>
+    /// <param name="services">The host's services.</param>
+    /// <param name="specs">The specs of the sources the packages declare.</param>
+    private static void AddReadersOf(this IServiceCollection services, IReadOnlyList<ContentSourceSpec> specs)
+    {
+        services.AddReaderOf<AnonsSourceAdapter, AnonsCaptureReader>(specs);
+        services.AddReaderOf<CraftfairSourceAdapter, CraftfairCaptureReader>(specs);
+        services.AddReaderOf<CaexSourceAdapter, CaexCaptureReader>(specs);
+        services.AddReaderOf<UzexpocentreSourceAdapter, UzexpocentreCaptureReader>(specs);
+        services.AddReaderOf<BirBirSourceAdapter, BirBirCaptureReader>(specs);
+        services.AddReaderOf<DomtutSourceAdapter, DomtutCaptureReader>(specs);
+        services.AddReaderOf<HataSourceAdapter, HataCaptureReader>(specs);
+        services.AddReaderOf<RealtingSourceAdapter, RealtingCaptureReader>(specs);
+        services.AddReaderOf<Realt24SourceAdapter, Realt24CaptureReader>(specs);
+        services.AddReaderOf<SalomUySourceAdapter, SalomUyCaptureReader>(specs);
+        services.AddReaderOf<ImmoSourceAdapter, ImmoCaptureReader>(specs);
+        services.AddReaderOf<EtagiSourceAdapter, EtagiCaptureReader>(specs);
+        services.AddReaderOf<UyborSourceAdapter, UyborCaptureReader>(specs);
+        services.AddReaderOf<JoymeeSourceAdapter, JoymeeCaptureReader>(specs);
     }
 
     private static ContentSourceSpec[] Unclaimed(IEnumerable<ContentSourceSpec?> specs)

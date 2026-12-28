@@ -397,7 +397,7 @@ internal static class PostgresSubjectRepository
             ("now", now));
 
     /// <summary>Writes the occurrence changes: inserts the added, updates the changed, deletes the removed.</summary>
-    internal static async Task SaveOccurrencesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    internal static async Task SaveOccurrenceRangeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         IEnumerable<OccurrenceEntity> occurrences, OccurrenceChanges changes, DateTimeOffset now, CancellationToken ct)
     {
         foreach (var occurrence in occurrences.Where(changes.IsDeleted))

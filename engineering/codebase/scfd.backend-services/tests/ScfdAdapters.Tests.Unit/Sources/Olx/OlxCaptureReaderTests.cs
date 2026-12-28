@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
@@ -11,6 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
@@ -456,7 +457,7 @@ public sealed class OlxCaptureReaderTests
     {
         var services = new ServiceCollection();
         services.AddSourceCollection();
-        services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
+        services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(new ContentSourceKey(OlxConstants.SourceKey));
         using var provider = services.BuildServiceProvider();
         ChallengeProbe probe = Probe("<html><head><title>Access denied</title></head></html>");
 

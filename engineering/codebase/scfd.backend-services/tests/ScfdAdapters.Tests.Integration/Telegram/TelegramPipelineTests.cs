@@ -4,6 +4,7 @@ using Scfd.Tests.Shared;
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
@@ -157,7 +158,7 @@ public sealed class TelegramPipelineTests
             services.AddScfdFetching();
             services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
             services.AddScfdEngine();
-            services.AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>();
+            services.AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>(ContentSourceReadMethod.Page);
             services.AddSingleton<IPageFetcher>(fetcher);
             var provider = services.BuildServiceProvider(validateScopes: true);
             await provider.MigrateScfdOnStartupAsync("telegram-fixture");

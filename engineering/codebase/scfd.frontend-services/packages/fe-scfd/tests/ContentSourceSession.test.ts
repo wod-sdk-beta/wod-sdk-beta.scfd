@@ -82,10 +82,10 @@ async function fixture() {
   wrappers.push(wrapper);
   await flushPromises();
   await session.refresh();
-  const turnOff = () => {
-    state = 'paused';
+  const takeDown = () => {
+    state = 'unavailable';
   };
-  return { session, fail, fetch, turnOff };
+  return { session, fail, fetch, takeDown };
 }
 
 describe('source session recovery', () => {
@@ -120,9 +120,9 @@ describe('source session recovery', () => {
     expect(session.capabilityErrors.value['source']).toBe('');
   });
 
-  it('refuses to collect a source that is off, leaving individually paused sections alone', async () => {
-    const { session, fetch, turnOff } = await fixture();
-    turnOff();
+  it('refuses to collect a source that does not answer, leaving individually paused sections alone', async () => {
+    const { session, fetch, takeDown } = await fixture();
+    takeDown();
     await session.refresh();
     expect(await session.collectNow('source')).toBe(false);
     expect(session.pipelineOf('paused')?.status).toBe('paused');
@@ -140,13 +140,13 @@ describe('source session recovery', () => {
     });
   });
 
-  it('keeps a source turned off on the server visible when only the overview refresh fails', async () => {
-    const { session, fail, turnOff } = await fixture();
-    turnOff();
+  it('keeps a source that went down on the server visible when only the overview refresh fails', async () => {
+    const { session, fail, takeDown } = await fixture();
+    takeDown();
     fail.add('/api/content-sources/overview');
     await session.refresh();
     expect(session.overviewState.value).toBe('stale');
-    expect(session.overviewOf('source')?.contentSourceStatus).toBe('paused');
+    expect(session.overviewOf('source')?.contentSourceStatus).toBe('unavailable');
     expect(session.overviewOf('source')?.sections).toHaveLength(2);
   });
 });

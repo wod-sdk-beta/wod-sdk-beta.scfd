@@ -158,7 +158,7 @@ public sealed class ContentSourceAddressRoutingTests
             services.AddScfdFetching();
             services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources();
             services.AddScfdEngine();
-            services.AddSingleton<ISourceAdapter>(adapter).AddSingleton<IStepBroker>(adapter);
+            services.AddSharedReader(adapter).AddSingleton<IStepBroker>(adapter);
             var provider = services.BuildServiceProvider(validateScopes: true);
             await provider.MigrateScfdOnStartupAsync("source-address-fixture");
             var scope = provider.CreateAsyncScope();

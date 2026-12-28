@@ -48,11 +48,4 @@ public static class ScfdEngineServiceCollectionExtensions
         services.AddHostedService<CaptureScrubWorker>();
         return services;
     }
-
-    /// <summary>Registers a source adapter in code; a later one takes precedence over the generic readers.</summary>
-    public static IServiceCollection AddScfdBroker<T>(this IServiceCollection services) where T : class, ISourceAdapter
-    {
-        services.AddSingleton<ISourceAdapter, T>();
-        return services;
-    }
 }

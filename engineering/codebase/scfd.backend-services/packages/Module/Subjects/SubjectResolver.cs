@@ -86,7 +86,7 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
         SubjectEntityRules.Seen(subject, post);
 
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
-        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, Changes, now, ct);
+        await PostgresSubjectRepository.SaveOccurrenceRangeAsync(connection, transaction, rows, Changes, now, ct);
         decimal confidence = created ? 1m : Confidence(decision.Candidate!.Score);
         var left = await PostgresSubjectRepository.BindAsync(connection, transaction, post, EventUseCase, subject.Id, target?.Id, role, updates, null,
             confidence, now, ct);

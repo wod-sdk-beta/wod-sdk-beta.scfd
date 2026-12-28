@@ -158,7 +158,7 @@ public sealed class ContentSourceCatalogGateTests
         EngineHost.Data(await posts.SaveCaptureAsync(source, null, CaptureOf(host, "one"), EnvelopeOf("One")));
         EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, false));
         EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
-        EngineHost.Data(await ContentSourceRunControls.SetAsync(scope.ServiceProvider, source, isPaused: true));
+        EngineHost.Data(await ContentSourceRunControls.SetAsync(scope.ServiceProvider, source, ContentSourceStatus.Unavailable));
         await host.ExecuteAsync("UPDATE scfd.content_source_settings SET catalog_key=@key WHERE content_source_id=@id", ("key", CatalogSql.Key), ("id", source));
         var before = await SnapshotAsync(host, registry, registration.PipelineId, source);
         var broker = scope.ServiceProvider.GetRequiredService<ContentSourceCatalogBroker>();
@@ -173,9 +173,9 @@ public sealed class ContentSourceCatalogGateTests
         on.Status.Should().Be(CatalogStatus.On);
         catalog.SetUps.Should().BeEmpty("an entry that has sources sets nothing up when it is turned on again");
         (await SnapshotAsync(host, registry, registration.PipelineId, source)).Should().Be(before,
-            "pause, schedules, sections, mode and every row count come back as they were");
+            "status, schedules, sections, mode and every row count come back as they were");
         before.ModeType.Should().Be(ModelProcessingModeType.Manual);
-        before.ContentSourceStatus.Should().Be(ContentSourceStatus.Paused);
+        before.ContentSourceStatus.Should().Be(ContentSourceStatus.Unavailable);
         before.Counts.Should().Be("1,1,1,1,1", "one source, pipeline, post, run and schedule exist, and none was deleted");
     }
 

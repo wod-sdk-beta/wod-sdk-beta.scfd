@@ -139,7 +139,7 @@ public sealed class EngineIsolationTests
     public async Task Claim_ShouldNotCountGatedRateLimitResumes_TowardTheAttemptsCeiling()
     {
         var broker = new ScriptedEnumerate(AnswerType.Requested429, AnswerType.Gated, AnswerType.Requested429, AnswerType.Gated, AnswerType.Requested429, AnswerType.Done);
-        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<IStepBroker>(broker));
+        await using var host = await EngineHost.StartAsync(services => services.ReplaceStepBrokers(_ => broker));
         var registration = await host.RegisterAsync();
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
@@ -168,7 +168,7 @@ public sealed class EngineIsolationTests
     public async Task Claim_ShouldStillFailAnItem_AfterFiveClaimsThatRequestedOrFailed()
     {
         var broker = new ScriptedEnumerate(AnswerType.Requested429, AnswerType.Requested429, AnswerType.Requested429, AnswerType.Done);
-        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<IStepBroker>(broker));
+        await using var host = await EngineHost.StartAsync(services => services.ReplaceStepBrokers(_ => broker));
         var registration = await host.RegisterAsync();
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();

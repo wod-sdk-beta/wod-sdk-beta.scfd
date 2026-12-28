@@ -7,6 +7,7 @@ using Scfd.Persistence.Media.Repositories;
 using Scfd.Tests.Integration.Engine;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -16,6 +17,7 @@ using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -23,6 +25,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
@@ -112,9 +115,9 @@ public sealed class ContentPackageSyncAbsenceTests
         {
             EngineHost.AddOfflineEngine(services, fetcher);
             if (olx)
-                services.AddSingleton<ISourceAdapter>(new OlxSourceAdapter()).AddSingleton(OlxPipelinePlan.Declaration);
+                services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(new ContentSourceKey(OlxConstants.SourceKey)).AddSingleton(OlxPipelinePlan.Declaration);
             if (afisha)
-                services.AddSingleton<ISourceAdapter>(new AfishaSourceAdapter()).AddSingleton(AfishaPipelinePlan.Declaration);
+                services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>(new ContentSourceKey(AfishaContentPackage.SourceKey)).AddSingleton(AfishaPipelinePlan.Declaration);
         });
 
     /// <summary>Checks that the work the absent source kept is found once its package is back.</summary>

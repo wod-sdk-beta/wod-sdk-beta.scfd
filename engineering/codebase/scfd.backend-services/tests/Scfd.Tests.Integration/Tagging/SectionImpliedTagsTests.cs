@@ -427,7 +427,7 @@ public sealed class SectionImpliedTagsTests
         {
             services.AddScfdContentSources();
             services.AddScfdPostExtraction().Configure(options => options.Wanted = [.. wanted ?? [PostExtractionTests.Want("listing", "real-estate")]]);
-            services.AddSingleton<ISourceAdapter>(new OlxCatalog());
+            services.UseReader(new OlxCatalog(), "olx_uz_source");
             services.AddSingleton<IDeliveryPostFilter>(new QuietListingFilter());
         });
         var prompts = host.Scoped.GetRequiredService<IPromptsBroker>();

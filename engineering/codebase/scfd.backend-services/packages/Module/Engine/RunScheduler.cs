@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -19,7 +20,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 internal sealed partial class RunScheduler(
     ScfdDbContext db,
     IRegistrationBroker registry,
-    IEnumerable<ISourceAdapter> adapters,
+    SourceReaders readers,
     IServiceProvider services,
     PipelineAutoOff autoOff,
     EligibleContentSources eligible,
@@ -138,7 +139,7 @@ internal sealed partial class RunScheduler(
         if (due <= now)
         {
             // A slot that finds its pipeline's run still active queues nothing: the slot passes, the stamp stays.
-            await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services,
+            await RunPlanner.QueueAsync(connection, transaction, pipeline, source, readers, services,
                 schedule.Type, now, id, due, loaded, cancellationToken, outcome);
         }
         await connection.ExecuteAsync(transaction,

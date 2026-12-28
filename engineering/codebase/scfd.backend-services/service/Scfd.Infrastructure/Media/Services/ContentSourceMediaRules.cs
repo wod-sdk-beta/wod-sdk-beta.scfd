@@ -2,6 +2,7 @@ using Scfd.Domain.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -10,7 +11,7 @@ namespace Scfd.Infrastructure.Media.Services;
 
 /// <summary>Resolves the image hosts each active web source's adapter declares.</summary>
 /// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Private source media.</remarks>
-internal sealed class ContentSourceMediaRules(IServiceScopeFactory scopes, IEnumerable<ISourceAdapter> adapters, IUtcClock clock)
+internal sealed class ContentSourceMediaRules(IServiceScopeFactory scopes, SourceReaders readers, IUtcClock clock)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
     private readonly SemaphoreSlim gate = new(1, 1);
@@ -57,7 +58,7 @@ internal sealed class ContentSourceMediaRules(IServiceScopeFactory scopes, IEnum
         var resolved = new Dictionary<Guid, ContentSourceMediaRule>();
         foreach (var source in sources.Where(IsCopyable))
         {
-            if (adapters.LastOrDefault(candidate => candidate.CanServe(source))?.Describe(source).Media is not { } media)
+            if (readers.Of(source)?.Describe(source).Media is not { } media)
                 continue;
 
             string[] domains = [.. media.Domains.Select(Domain).OfType<string>().Distinct()];

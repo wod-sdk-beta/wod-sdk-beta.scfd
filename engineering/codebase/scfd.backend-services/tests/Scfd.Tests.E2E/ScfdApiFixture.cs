@@ -71,7 +71,7 @@ public sealed class ScfdApiFixture : IAsyncLifetime
                 : builder => builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(settings)),
             ConfigureServicesHook = collection =>
             {
-                collection.AddFakeFiles();
+                collection.AddFakeFiles().BindEveryGenericReader();
                 collection.AddControllers().AddApplicationPart(typeof(PostSearchEngineProbeController).Assembly);
                 collection.AddOptions<PostSearchOptions>().BindConfiguration(PostSearchOptions.SectionName);
                 services?.Invoke(collection);

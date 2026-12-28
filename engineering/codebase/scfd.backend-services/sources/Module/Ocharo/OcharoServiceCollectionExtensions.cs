@@ -1,12 +1,15 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.DependencyInjection;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
@@ -18,7 +21,7 @@ public static class OcharoServiceCollectionExtensions
     /// <remarks>Performs no I/O. Register an <see cref="OcharoRegisteredSources"/> singleton for another set.</remarks>
     public static IServiceCollection AddOcharoEventContentSources(this IServiceCollection services)
     {
-        services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>();
+        services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>(new ContentSourceKey(AfishaContentPackage.SourceKey));
         services.AddAfishaContentPackage();
         services.AddSingleton(AfishaPipelinePlan.Declaration);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, OcharoFashionFilter>());
@@ -26,6 +29,7 @@ public static class OcharoServiceCollectionExtensions
         services.TryAddScoped(provider => new OcharoContentSourceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
             provider.GetRequiredService<EligibleContentSources>(), provider.GetRequiredService<IContentSourceModeService>(),
             provider.GetRequiredService<IPipelineScheduleService>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetServices<PipelinePlanDeclaration>(),
             provider.GetService<IContentSourceCatalogRecords>(), provider.GetService<OcharoRegisteredSources>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentSourceCatalog, OcharoContentSourceCatalog>());
         return services;

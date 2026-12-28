@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
@@ -25,7 +26,7 @@ public static class MarketplaceServiceCollectionExtensions
     public static IServiceCollection AddScfdListingContentSources(this IServiceCollection services)
     {
         services.AddUtcClock();
-        services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
+        services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(new ContentSourceKey(OlxConstants.SourceKey));
         services.AddOlxContentPackage();
         services.AddSingleton(OlxPipelinePlan.Declaration);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDeliveryPostFilter, MarketplaceListingFilter>());
@@ -35,6 +36,7 @@ public static class MarketplaceServiceCollectionExtensions
         services.TryAddScoped(provider => new MarketplaceProvisioner(provider.GetRequiredService<IRegistrationBroker>(),
             provider.GetRequiredService<EligibleContentSources>(), provider.GetRequiredService<IContentSourceModeService>(),
             provider.GetRequiredService<IPipelineScheduleService>(), provider.GetRequiredService<IDeliveryBroker>(),
+            provider.GetServices<PipelinePlanDeclaration>(),
             provider.GetService<IContentSourceCatalogRecords>(), provider.GetService<MarketplaceRegisteredSites>()));
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentSourceCatalog, MarketplaceContentSourceCatalog>());
         services.TryAddScoped<MarketplaceListingImporter>();

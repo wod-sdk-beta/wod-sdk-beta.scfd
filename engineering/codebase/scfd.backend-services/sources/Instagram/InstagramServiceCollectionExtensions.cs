@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Integrations.Instagram;
@@ -15,6 +16,7 @@ public static class InstagramServiceCollectionExtensions
     public static OptionsBuilder<InstagramOptions> AddScfdInstagram(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<InstagramQuotaState>();
         services.TryAddTransient<InstagramQuotaHandler>();
         services.AddInstagramIntegration(provider => new InstagramAccessTokenService(provider.GetRequiredService<IOptionsMonitor<InstagramOptions>>()))
             .AddHttpMessageHandler<InstagramQuotaHandler>();
@@ -26,6 +28,8 @@ public static class InstagramServiceCollectionExtensions
         });
         services.TryAddTransient<IInstagramMediaBroker, InstagramMediaBroker>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISourceAdapter, InstagramSourceAdapter>());
+        services.AddSingleton(provider => new SourceReaderBinding(
+            provider.GetServices<ISourceAdapter>().OfType<InstagramSourceAdapter>().Single(), ContentSourceReadMethod.Api));
         services.TryAddEnumerable(ServiceDescriptor.Transient<IStepBroker, InstagramStepBroker>());
         return services.AddOptions<InstagramOptions>();
     }

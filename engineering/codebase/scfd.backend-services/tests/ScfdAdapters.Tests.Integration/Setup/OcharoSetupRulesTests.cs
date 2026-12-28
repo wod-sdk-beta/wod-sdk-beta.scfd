@@ -9,6 +9,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
 namespace ScfdAdapters.Tests.Integration.Setup;
@@ -144,6 +145,7 @@ public sealed class OcharoSetupRulesTests
         services.AddOcharoEventContentSources();
         services.RemoveAll<ContentPackageDeclaration>();
         services.RemoveAll<PipelinePlanDeclaration>();
+        services.RemoveAll<SourceReaderBinding>();
         SetupHost.AddUnrelatedPackage(services);
     }
 

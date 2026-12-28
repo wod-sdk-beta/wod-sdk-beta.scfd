@@ -30,7 +30,8 @@ import { createScfdClient } from '../src/kit';
 import { continuationSize } from '@wod-sdk-beta/fe/foundation/virtualization';
 import { PipelinePollMs } from '../src/admin/scfdConsole/UsePipelineStages';
 import { isFailedRun } from '../src/admin/scfdConsole/ConsoleFormat';
-import { statusWords, whenOf } from '../src/admin/scfdConsole/ContentSourceWords';
+import { statusWords } from '../src/admin/scfdConsole/RunWords';
+import { whenOf } from '../src/admin/scfdConsole/DateWords';
 import { FetchOutcomeType, RunReasonType } from '../src/contracts';
 
 const wrappers: ReturnType<typeof mount>[] = [];
@@ -1199,44 +1200,39 @@ describe('source review behavior', () => {
     },
   );
 
-  it.each([false, true])(
-    'reads the summary only while the Overview is open, without the disabled notice, with master pause %s',
-    async (paused) => {
-      const base = fixtureFetch();
-      const read: string[] = [];
-      const fetch: typeof globalThis.fetch = (input, init) => {
-        const { pathname } = new URL(String(input), 'https://scfd.example.test');
-        if (pathname !== '/api/content-sources/source-1/summary') return base(input, init);
-        read.push(pathname);
-        return Promise.resolve(Response.json({ data: summary }));
-      };
-      const api = createScfdClient({ fetch });
-      vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
-        ResultExtensions.ok([
-          { ...collected, contentSourceStatus: paused ? 'paused' : 'active' } as ContentSourceOverviewModel,
-        ]),
-      );
-      const tab = shallowRef<'overview' | 'posts'>('posts');
-      const wrapper = mountConsole({
-        options: { client: api },
-        panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: tab.value }),
-      });
-      await flushPromises();
-      expect(read).toEqual([]);
-      tab.value = 'overview';
-      await flushPromises();
-      expect(read).toHaveLength(1);
-      expect(wrapper.find('[data-overview-panel="pipelines"]').exists()).toBe(false);
-      expect(wrapper.find('[data-stage-cell]').exists()).toBe(false);
-      expect(wrapper.get('[aria-label="Attention"]').text()).toContain('Nothing needs attention');
-      expect(wrapper.text()).not.toContain('This source is disabled');
-      expect(wrapper.find('[aria-label="Health"]').exists()).toBe(false);
-      expect(wrapper.find('[aria-label="New posts"]').exists()).toBe(false);
-      tab.value = 'posts';
-      await flushPromises();
-      expect(read).toHaveLength(1);
-    },
-  );
+  it('reads the summary only while the Overview is open, without a notice about an active source', async () => {
+    const base = fixtureFetch();
+    const read: string[] = [];
+    const fetch: typeof globalThis.fetch = (input, init) => {
+      const { pathname } = new URL(String(input), 'https://scfd.example.test');
+      if (pathname !== '/api/content-sources/source-1/summary') return base(input, init);
+      read.push(pathname);
+      return Promise.resolve(Response.json({ data: summary }));
+    };
+    const api = createScfdClient({ fetch });
+    vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
+      ResultExtensions.ok([{ ...collected, contentSourceStatus: 'active' } as ContentSourceOverviewModel]),
+    );
+    const tab = shallowRef<'overview' | 'posts'>('posts');
+    const wrapper = mountConsole({
+      options: { client: api },
+      panels: () => h(ContentSourcePanel, { contentSourceId: 'source-1', tab: tab.value }),
+    });
+    await flushPromises();
+    expect(read).toEqual([]);
+    tab.value = 'overview';
+    await flushPromises();
+    expect(read).toHaveLength(1);
+    expect(wrapper.find('[data-overview-panel="pipelines"]').exists()).toBe(false);
+    expect(wrapper.find('[data-stage-cell]').exists()).toBe(false);
+    expect(wrapper.get('[aria-label="Attention"]').text()).toContain('Nothing needs attention');
+    expect(wrapper.text()).not.toContain('This source is');
+    expect(wrapper.find('[aria-label="Health"]').exists()).toBe(false);
+    expect(wrapper.find('[aria-label="New posts"]').exists()).toBe(false);
+    tab.value = 'posts';
+    await flushPromises();
+    expect(read).toHaveLength(1);
+  });
 
   it('remembers the source query, group collapse and scroll while opening a detail', async () => {
     const page = shallowRef('sources');

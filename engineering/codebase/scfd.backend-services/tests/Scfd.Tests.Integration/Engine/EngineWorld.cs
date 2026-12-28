@@ -75,7 +75,7 @@ internal sealed class EngineWorld : IAsyncDisposable
         [(20, TickAsync), (40, ClaimAsync), (50, FinishAsync), (8, StartRunAsync), (2, async () => await TurnOnAsync(Pick(await PlannedAsync()))), (2, CancelAsync)];
 
     private (int Weight, Func<Task<string>> Make)[] OperatorWrites =>
-        [(3, PausePipelineAsync), (2, PauseSourceAsync), (4, SwitchScheduleAsync), (3, SaveStageAsync), (2, SetLimitsAsync), (3, () => UnpauseHostAsync(Pick([North, South]) + ".example"))];
+        [(3, PausePipelineAsync), (2, SwitchSourceAsync), (4, SwitchScheduleAsync), (3, SaveStageAsync), (2, SetLimitsAsync), (3, () => UnpauseHostAsync(Pick([North, South]) + ".example"))];
 
     /// <summary>Creates the database, starts the hosts and turns the collection of both sites on.</summary>
     /// <param name="seed">The seed of every choice the world makes.</param>
@@ -237,12 +237,13 @@ internal sealed class EngineWorld : IAsyncDisposable
         return Stop($"pipeline {pipeline}", isPaused, Answer(set));
     }
 
-    private async Task<string> PauseSourceAsync()
+    private async Task<string> SwitchSourceAsync()
     {
         var source = Pick(await ReadAsync<Guid[]>("SELECT ARRAY(SELECT content_source_id FROM scfd.content_source_settings ORDER BY 1)"));
-        bool isPaused = Next(4) == 0;
+        bool isDown = Next(4) == 0;
 
-        return Stop($"source {source}", isPaused, Answer(await ContentSourceRunControls.SetAsync(Live().Services, source, isPaused)));
+        return Stop($"source {source}", isDown, Answer(await ContentSourceRunControls.SetAsync(Live().Services, source,
+            isDown ? ContentSourceStatus.Unavailable : ContentSourceStatus.Active)));
     }
 
     private async Task<string> SwitchScheduleAsync()
@@ -338,9 +339,9 @@ internal sealed class EngineWorld : IAsyncDisposable
             EngineHost.AddOfflineEngine(services, fetcher);
             services.Configure<ScfdEngineOptions>(options => options.AutoOffAfter = 2);
             if (host == 1)
-                foreach (string step in new[] { "enumerate", "detail" })
-                    services.AddScoped<IStepBroker>(provider => new ResumingBroker(new GenericStepBroker("generic-site", step,
-                        provider.GetRequiredService<IPageFetcher>(), provider.GetServices<ICaptureReader>())));
+                services.ReplaceStepBrokers([.. new[] { "enumerate", "detail" }.Select(step => (Func<IServiceProvider, IStepBroker>)(provider =>
+                    new ResumingBroker(new GenericStepBroker("generic-site", step,
+                        provider.GetRequiredService<IPageFetcher>(), provider.GetServices<ICaptureReader>()))))]);
         });
         await booted.SyncedAsync();
         hosts[host] = booted;

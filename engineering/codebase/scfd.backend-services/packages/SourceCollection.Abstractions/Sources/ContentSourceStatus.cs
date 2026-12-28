@@ -6,9 +6,6 @@ public enum ContentSourceStatus
     /// <summary>The source answers and is scheduled.</summary>
     Active,
 
-    /// <summary>The operator paused the source.</summary>
-    Paused,
-
     /// <summary>The source does not answer, such as a removed channel.</summary>
     Unavailable,
 

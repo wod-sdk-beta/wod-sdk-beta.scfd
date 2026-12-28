@@ -18,7 +18,7 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   and `SubjectEventEntity` (a row of `scfd.subject_events`) hold data only. What resolution does to them is
   `SubjectEntityRules` (aliases, the seen window, an occurrence's last day, dates and history record), and which
   occurrences a resolution or merge added, changed or removed is `OccurrenceChanges`, held by the `SubjectResolver`
-  and read by `SaveOccurrencesAsync` and the change feed's `Diff`.
+  and read by `SaveOccurrenceRangeAsync` and the change feed's `Diff`.
 - Change feed (`SubjectEventLog`): resolution, `merge` and `split` append one row per change in their transaction — a
   snapshot taken before the change is compared with the rows after it:
   - a new subject is `subject.created`; the subject's status, cadence or prices `subject.updated`; a price spread or an

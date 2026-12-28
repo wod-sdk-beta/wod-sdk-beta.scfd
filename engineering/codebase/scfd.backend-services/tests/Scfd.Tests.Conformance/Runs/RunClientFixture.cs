@@ -40,7 +40,7 @@ public sealed class RunClientFixture : IAsyncLifetime
                 ["Scfd:Worker:Enabled"] = "false",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),
-            ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
+            ConfigureServicesHook = own => own.AddFakeFiles().BindEveryGenericReader(),
         };
         var server = host.Server;
         var services = new ServiceCollection().AddLogging();

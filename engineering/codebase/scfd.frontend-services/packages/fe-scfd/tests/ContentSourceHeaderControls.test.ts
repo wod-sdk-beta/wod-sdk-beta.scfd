@@ -1,8 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { Activity, Clock, ClockAlert, FastForward, Hourglass, Pause, SearchCheck, Square } from 'lucide-vue-next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import ContentSourceHeader from '../src/admin/scfdConsole/ContentSourceHeader.vue';
+import ContentSourceHeaderReading from '../src/admin/scfdConsole/ContentSourceHeaderReading.vue';
 import { type ActionOptions, ScfdConsoleKey } from '../src/admin/scfdConsole/ScfdConsole';
 import type { RunModel, ContentSourceOverviewModel } from '../src/contracts';
 
@@ -142,11 +144,7 @@ describe('the last collection', () => {
       /^Last successful collection\ntoday \d\d:\d\d · 4 new\nLatest run today \d\d:\d\d · cancelled$/,
     );
     expect(words.text()).toBe('last successful collection 3 h');
-    expect(words.find('svg.lucide-search-check-icon').exists()).toBe(true);
-    const paused = mountHeader({ shown: { contentSourceStatus: 'paused' } });
-    expect(tooltipOf(paused.wrapper, reading(paused.wrapper))).toBe('source off');
-    expect(reading(paused.wrapper).text()).toBe('source off');
-    expect(reading(paused.wrapper).find('svg').exists()).toBe(false);
+    expect(wrapper.findComponent(SearchCheck).exists()).toBe(true);
   });
 
   it('is read-only text for an operator too: no switch, no button', () => {
@@ -164,17 +162,29 @@ describe('the last collection', () => {
     expect(reading(wrapper).find('svg').exists()).toBe(false);
   });
 
-  it('tints the words red when the last run failed', () => {
-    const failed = { ...source.lastPostFollowUpCapture!, status: 'failed' as const };
-    const words = reading(mountHeader({ shown: { lastPostFollowUpCapture: failed } }).wrapper);
-    expect(words.classes()).toContain('text-destructive');
-    expect(reading(mountHeader().wrapper).classes()).not.toContain('text-destructive');
+  it.each([
+    ['queued', Clock],
+    ['running', Activity],
+    ['paused', Pause],
+  ] as const)('shows a %s run by its own icon and word, never as the last success', (status, icon) => {
+    const lastPostFollowUpCapture = { ...source.lastPostFollowUpCapture!, runId: 'run-2', status };
+    const { wrapper } = mountHeader({ shown: { lastPostFollowUpCapture } });
+    expect(reading(wrapper).text()).toBe(status);
+    expect(wrapper.findComponent(ContentSourceHeaderReading).findComponent(icon).exists()).toBe(true);
+    expect(wrapper.findComponent(SearchCheck).exists()).toBe(false);
   });
 
-  it('keeps a running collection stoppable after its source is off', async () => {
+  it('marks the words as failed when the last run failed', () => {
+    const failed = { ...source.lastPostFollowUpCapture!, status: 'failed' as const };
+    const words = reading(mountHeader({ shown: { lastPostFollowUpCapture: failed } }).wrapper);
+    expect(words.attributes('data-tone')).toBe('danger');
+    expect(reading(mountHeader().wrapper).attributes('data-tone')).toBeUndefined();
+  });
+
+  it('keeps a running collection stoppable after its source stops answering', async () => {
     const runs = [run('run-2', 'running', 'pipeline-1', 'schedule')];
     const { wrapper, session } = mountHeader({ runs });
-    await wrapper.setProps({ source: { ...source, contentSourceStatus: 'paused' } as ContentSourceOverviewModel });
+    await wrapper.setProps({ source: { ...source, contentSourceStatus: 'unavailable' } as ContentSourceOverviewModel });
     const control = runControl(wrapper);
     expect(look(control)).toEqual({ state: 'running', side: 'end', track: 'on', knob: 'stop', icon: true });
     expect(control.get('[data-knob-words]').text()).toBe('running');
@@ -214,15 +224,10 @@ describe('the run control', () => {
       knob: 'solid',
       icon: true,
     });
-    expect(control.get('[data-knob] svg.lucide-fast-forward-icon').attributes()).toMatchObject({
-      'aria-hidden': 'true',
-      fill: 'currentColor',
-      width: '16',
-    });
-    expect(control.find('[data-knob] svg.lucide-play-icon').exists()).toBe(false);
+    expect(wrapper.findComponent(FastForward).exists()).toBe(true);
+    expect(control.get('[data-knob] svg').attributes('aria-hidden')).toBe('true');
     expect(control.attributes('aria-label')).toBe('Collect now');
     expect(control.get('[data-knob-words]').text()).toBe('next scheduled run 2 h');
-    expect(control.get('[data-knob-words]').classes()).toEqual(expect.arrayContaining(['ps-[46px]', 'pe-3.5']));
     expect(tooltipOf(wrapper, control)).toMatch(
       /^Next collection\ntoday \d\d:\d\d\nRun the configured collection now$/,
     );
@@ -236,33 +241,25 @@ describe('the run control', () => {
     expect(control.get('[data-knob-words]').text()).toBe('next scheduled run due · 4 min late');
   });
 
-  it('keeps a scheduled run muted by a clock, with the reading age untinted', () => {
+  it('keeps a scheduled run quiet by a clock, with the reading age untinted', () => {
     const { wrapper } = mountHeader();
     const control = runControl(wrapper);
-    expect(control.classes()).toContain('text-muted-foreground');
-    const words = control.get('[data-timing]');
-    expect(words.attributes('data-timing')).toBe('scheduled');
-    expect(words.classes()).not.toContain('text-info');
-    expect(words.classes()).not.toContain('text-warning');
-    const icon = control.get('[data-knob-words] svg');
-    expect(icon.classes()).toContain('lucide-clock-icon');
-    expect(icon.classes()).not.toContain('text-warning');
-    expect(reading(wrapper).classes()).not.toContain('text-warning');
+    expect(control.attributes('data-track-tone')).toBe('off');
+    expect(control.get('[data-timing]').attributes('data-timing')).toBe('scheduled');
+    expect(wrapper.findComponent(Clock).exists()).toBe(true);
+    expect(reading(wrapper).attributes('data-tone')).toBeUndefined();
   });
 
-  it('shows a due run in info by an hourglass, the knob and track unchanged', () => {
+  it('shows a due run by an hourglass, the knob and track unchanged', () => {
     const { wrapper } = mountHeader({ shown: { nextPostFollowUpCaptureAt: '2026-11-10T11:56:00Z' } });
     const control = runControl(wrapper);
     expect(look(control)).toEqual({ state: 'due', side: 'start', track: 'off', knob: 'solid', icon: true });
-    const words = control.get('[data-timing]');
-    expect(words.attributes('data-timing')).toBe('due');
-    expect(words.classes()).toContain('text-info');
-    const icon = control.get('[data-knob-words] svg');
-    expect(icon.classes()).toEqual(expect.arrayContaining(['lucide-hourglass-icon', 'text-info']));
-    expect(reading(wrapper).classes()).not.toContain('text-warning');
+    expect(control.get('[data-timing]').attributes('data-timing')).toBe('due');
+    expect(wrapper.findComponent(Hourglass).exists()).toBe(true);
+    expect(reading(wrapper).attributes('data-tone')).toBeUndefined();
   });
 
-  it('shows a run 15 minutes late or more in warning by an alert clock, and turns the reading age warning too', () => {
+  it('shows a run 15 minutes late or more by an alert clock, and turns the reading age warning too', () => {
     const lastSuccessfulPostFollowUpCapture = {
       ...source.lastSuccessfulPostFollowUpCapture!,
       at: '2026-11-04T09:00:00Z',
@@ -277,16 +274,12 @@ describe('the run control', () => {
     const control = runControl(wrapper);
     expect(look(control)).toEqual({ state: 'due', side: 'start', track: 'off', knob: 'solid', icon: true });
     expect(control.get('[data-knob-words]').text()).toBe('next scheduled run due · 6 d late');
-    const words = control.get('[data-timing]');
-    expect(words.attributes('data-timing')).toBe('late');
-    expect(words.classes()).toContain('text-warning');
-    const icon = control.get('[data-knob-words] svg');
-    expect(icon.classes()).toEqual(expect.arrayContaining(['lucide-clock-alert-icon', 'text-warning']));
-    expect(control.find('[data-knob-words] svg.lucide-clock-icon').exists()).toBe(false);
+    expect(control.get('[data-timing]').attributes('data-timing')).toBe('late');
+    expect(wrapper.findComponent(ClockAlert).exists()).toBe(true);
+    expect(wrapper.findComponent(Clock).exists()).toBe(false);
     const age = reading(wrapper);
     expect(age.text()).toBe('last successful collection 6 days');
-    expect(age.classes()).toContain('text-warning');
-    expect(age.classes()).not.toContain('text-destructive');
+    expect(age.attributes('data-tone')).toBe('warning');
 
     const failed = mountHeader({
       shown: {
@@ -295,9 +288,7 @@ describe('the run control', () => {
         lastSuccessfulPostFollowUpCapture,
       },
     });
-    const failedAge = reading(failed.wrapper);
-    expect(failedAge.classes()).toContain('text-destructive');
-    expect(failedAge.classes()).not.toContain('text-warning');
+    expect(reading(failed.wrapper).attributes('data-tone')).toBe('danger');
   });
 
   it('keeps the reading words of a live last run untinted while the next run is late, though the loaded run has ended', () => {
@@ -320,7 +311,7 @@ describe('the run control', () => {
     });
     const words = reading(wrapper);
     expect(words.text().toLowerCase()).toContain('running');
-    expect(words.classes()).not.toContain('text-warning');
+    expect(words.attributes('data-tone')).toBeUndefined();
   });
 
   it('reads "run now", with no clock, while nothing is scheduled', () => {
@@ -350,10 +341,9 @@ describe('the run control', () => {
     await flushPromises();
     const control = runControl(wrapper);
     expect(look(control)).toEqual({ state: 'running', side: 'end', track: 'on', knob: 'stop', icon: true });
-    expect(control.get('[data-knob] svg.lucide-square-icon').attributes('fill')).toBe('currentColor');
+    expect(wrapper.findComponent(Square).exists()).toBe(true);
     expect(control.attributes('aria-busy')).toBeUndefined();
     expect(control.get('[data-knob-words]').text()).toBe('queued');
-    expect(control.get('[data-knob-words]').classes()).toEqual(expect.arrayContaining(['ps-3.5', 'pe-[46px]']));
     expect(control.attributes('aria-label')).toBe('Stop the collection');
   });
 
@@ -505,28 +495,25 @@ describe('the run control', () => {
     expect(wrapper.get('[data-source-strip] [aria-live="polite"]').text()).toBe('');
   });
 
-  it('shows "source off" and "off", the run knob dimmed with its icon and collecting disabled, when paused', async () => {
-    const { wrapper, session } = mountHeader({ shown: { contentSourceStatus: 'paused' } });
+  it('dims the run knob, with its icon, and says why when the source does not answer', async () => {
+    const { wrapper, session } = mountHeader({ shown: { contentSourceStatus: 'unavailable' } });
     const control = runControl(wrapper);
     expect(look(control)).toEqual({ state: 'disabled', side: 'start', track: 'off', knob: 'off', icon: true });
-    expect(control.get('[data-knob] svg.lucide-fast-forward-icon').attributes('aria-hidden')).toBe('true');
+    expect(wrapper.findComponent(FastForward).exists()).toBe(true);
     expect(control.attributes('disabled')).toBeDefined();
-    expect(control.classes()).toEqual(expect.arrayContaining(['opacity-35', 'grayscale']));
-    expect(control.get('[data-knob-words]').text()).toBe('off');
-    expect(control.findAll('svg')).toHaveLength(1);
-    expect(reading(wrapper).text()).toBe('source off');
-    const reason = 'This source is off. Section choices are preserved.';
+    expect(control.attributes('data-disabled')).toBe('');
+    expect(reading(wrapper).text()).toBe('last successful collection 3 h');
+    const reason = 'This source is currently unavailable for collecting.';
     expect(control.element.parentElement!.getAttribute('aria-label')).toBe(reason);
     expect(tooltipOf(wrapper, control)).toBe(reason);
     await control.trigger('click');
     expect(session.collectNow).not.toHaveBeenCalled();
   });
 
-  it('is dimmed with an off knob while the source is off, for a viewer who cannot run it too', () => {
-    const { wrapper } = mountHeader({ operator: false, shown: { contentSourceStatus: 'paused' } });
+  it('has an off knob while the source does not answer, for a viewer who cannot run it too', () => {
+    const { wrapper } = mountHeader({ operator: false, shown: { contentSourceStatus: 'unavailable' } });
     const control = runControl(wrapper);
     expect(look(control)).toMatchObject({ track: 'off', knob: 'off' });
-    expect(control.classes()).toEqual(expect.arrayContaining(['opacity-35', 'grayscale']));
     expect(tooltipOf(wrapper, control)).toBeTruthy();
   });
 

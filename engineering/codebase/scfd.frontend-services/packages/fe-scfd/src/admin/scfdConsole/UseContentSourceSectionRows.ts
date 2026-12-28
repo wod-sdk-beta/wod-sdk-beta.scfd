@@ -1,5 +1,5 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
-import { type PipelineModel, ContentSourceStatus, WorkType } from '../../contracts';
+import { type PipelineModel, PipelineStatus, WorkType } from '../../contracts';
 import { useScfdConsole } from './ScfdConsole';
 import { sameSection, type ContentSourceSection } from './ContentSourceSections';
 
@@ -19,9 +19,7 @@ export function scheduleOf(pipeline: PipelineModel | undefined, kind: typeof Wor
 /** Whether the section's capture schedule collects it: it has a pipeline, not paused, its capture on. */
 export function isCollected(row: SectionRow) {
   return (
-    !!row.pipeline &&
-    row.pipeline.status !== ContentSourceStatus.Paused &&
-    !!scheduleOf(row.pipeline, 'capture')?.isEnabled
+    !!row.pipeline && row.pipeline.status !== PipelineStatus.Paused && !!scheduleOf(row.pipeline, 'capture')?.isEnabled
   );
 }
 
@@ -36,7 +34,7 @@ export function isCollectedByStages(row: SectionRow) {
 
 /** Whether the section is collected at all: by its capture schedule, or by its stages while not paused. */
 export function isSectionOn(row: SectionRow) {
-  return isCollected(row) || (isCollectedByStages(row) && row.pipeline?.status !== ContentSourceStatus.Paused);
+  return isCollected(row) || (isCollectedByStages(row) && row.pipeline?.status !== PipelineStatus.Paused);
 }
 
 /** A source's sections as Settings and the Overview list them: each adapter section with its pipeline, then orphans. */

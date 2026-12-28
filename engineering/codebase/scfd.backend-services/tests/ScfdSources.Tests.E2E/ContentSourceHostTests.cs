@@ -37,7 +37,7 @@ public sealed class ContentSourceHostTests
         var sitemap = ContentSourceSpecs.Web("catalog.example.test", ContentSourceReadMethod.Sitemap);
         var youtube = ContentSourceSpecs.Platform(PlatformInstanceType.YouTube, "wowtwo");
         var page = ContentSourceSpecs.Web("page.example.test", ContentSourceReadMethod.Page);
-        builder.Services.AddSourcePackages([sitemap, youtube, page]);
+        builder.Services.BindEveryGenericReader().AddSourcePackages([sitemap, youtube, page]);
         await using var host = builder.Build();
         await host.ConfigureAsync();
         await host.StartAsync();

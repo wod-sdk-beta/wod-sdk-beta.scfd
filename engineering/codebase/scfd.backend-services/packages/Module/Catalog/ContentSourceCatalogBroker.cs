@@ -53,7 +53,7 @@ public sealed class ContentSourceCatalogBroker(IEnumerable<IContentSourceCatalog
             if (setUp is not Result<CatalogSetUp>.Success { Value: var value })
                 return Result<CatalogContentSourceModel>.Fail(AppErrorFactory.Conflict(((Result<CatalogSetUp>.Failure)setUp).Error.Message));
 
-            await repository.StampAsync(key, value.ContentSourceIds, cancellationToken);
+            await repository.StampRangeAsync(key, value.ContentSourceIds, cancellationToken);
         }
         await repository.SetAsync(key, isTurnedOn, updatedBy, cancellationToken);
 

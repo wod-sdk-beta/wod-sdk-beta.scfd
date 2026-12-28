@@ -1,4 +1,3 @@
-using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Text;
@@ -7,6 +6,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
@@ -16,6 +16,7 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 
 namespace Scfd.Tests.Unit.Readers;
 
@@ -49,7 +50,7 @@ public sealed class ScfdWebBrokerFallbackTests
     {
         var services = new ServiceCollection();
         services.AddSourceCollection();
-        services.AddScfdWebBroker<NamedAdapter, DetectingReader>();
+        services.AddScfdWebBroker<NamedAdapter, DetectingReader>(new ContentSourceKey("named_website"));
         using var provider = services.BuildServiceProvider();
 
         ChallengeVerdict? verdict = provider.GetRequiredService<IChallengeDetector>().Detect(Probe("<html><head><title>Access denied</title></head></html>"));
@@ -63,7 +64,7 @@ public sealed class ScfdWebBrokerFallbackTests
     {
         var services = new ServiceCollection();
         services.AddSourceCollection();
-        services.AddScfdWebBroker<NamedAdapter, NamedReader>();
+        services.AddScfdWebBroker<NamedAdapter, NamedReader>(new ContentSourceKey("named_website"));
         using var provider = services.BuildServiceProvider();
 
         provider.GetRequiredService<IChallengeDetector>().Detect(Probe("<html><head><title>Access denied</title></head></html>")).Should().BeNull();
@@ -74,7 +75,7 @@ public sealed class ScfdWebBrokerFallbackTests
         var services = new ServiceCollection();
         services.AddSingleton<IPageFetcher>(new Fetcher(document));
         services.AddScfdReaders();
-        services.AddScfdWebBroker<NamedAdapter, TReader>();
+        services.AddScfdWebBroker<NamedAdapter, TReader>(new ContentSourceKey("named_website"));
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
         IStepBroker broker = scope.ServiceProvider.GetServices<IStepBroker>().Single(step => step.AdapterKey == "named" && step.StepKey == "detail");
@@ -159,6 +160,14 @@ public sealed class ScfdWebBrokerFallbackTests
         public IBrowserRenderer? Browser => null;
         public IChallengeDetector Challenges => throw new InvalidOperationException();
         public IUtcClock Clock => SystemUtcClock.Instance;
+        public PipelineScope Scope { get; } = new();
+        public PipelineLimits Limits { get; } = new();
+        public bool IsDestinationAllowed(Uri destination) => true;
+        public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
+        public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
+        public Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null) => execute();
         public void Observe(StepSignal signal) { }
     }
 }

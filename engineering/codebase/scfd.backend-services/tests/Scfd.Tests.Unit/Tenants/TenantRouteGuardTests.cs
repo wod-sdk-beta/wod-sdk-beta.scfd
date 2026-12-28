@@ -1,5 +1,4 @@
 using AwesomeAssertions;
-using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Mediator.Result;
@@ -13,6 +12,7 @@ using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 
 namespace Scfd.Tests.Unit.Tenants;
 
@@ -67,7 +67,7 @@ public sealed class TenantRouteGuardTests
             CancellationToken.None)).Scope.Url.Should().Be("https://kept.example:8443/events");
     }
 
-    private static ContentSourcesRequestHandler ContentSources(World world) => new(world.Registry, new ContentSourceCapabilitiesResolver([]));
+    private static ContentSourcesRequestHandler ContentSources(World world) => new(world.Registry, new ContentSourceCapabilitiesResolver(new SourceReaders([])));
 
     // The routes under test never reach the stage store.
     private static PipelinesRequestHandler Pipelines(World world) => new(world.Registry, null!);

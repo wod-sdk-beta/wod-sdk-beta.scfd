@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -31,9 +32,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         if (linkIds.Count == 0 || services.GetService<DbContextOptions<ScfdDbContext>>() is null)
             return null;
 
-        var adapters = services.GetServices<ISourceAdapter>().Where(adapter => adapter is IContentSourceSectionCatalog).ToArray();
-
-        if (adapters.Length == 0)
+        if (services.GetService<SourceReaders>() is not { } readers)
             return null;
 
         var addresses = new List<(Guid ContentSourceId, string? Address)>();
@@ -63,7 +62,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
 
             var source = row.ToModel();
 
-            if (adapters.LastOrDefault(adapter => adapter.CanServe(source)) is not IContentSourceSectionCatalog catalog
+            if (readers.Of(source) is not IContentSourceSectionCatalog catalog
                 || catalog.Sections(source).FirstOrDefault(section => ContentSourceQuerySections.IsSameSection(section.Url, address))?.ImpliedTags is not { } implied)
                 return null;
 

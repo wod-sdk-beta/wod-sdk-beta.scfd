@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 
@@ -64,7 +65,7 @@ public sealed class DiscoveryRetryTests
     {
         const string catalog = "https://www.afisha.uz/ru/concerts";
         const string article = "https://www.afisha.uz/ru/concerts/2026/10/14/show";
-        await using var host = await EngineHost.StartAsync(services => services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>());
+        await using var host = await EngineHost.StartAsync(services => services.AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>(ContentSourceKeys.SourceKey("www.afisha.uz")));
         var pipeline = (await host.RegisterAsync("www.afisha.uz", ContentSourceReadMethod.Page, pipelineScope: new() { Url = catalog })).PipelineId;
         host.Fetcher.Set(catalog, $"<html lang='ru'><a href='{article}'>Show</a></html>");
         host.Fetcher.Set(article, string.Empty, status: 404);
@@ -350,7 +351,7 @@ public sealed class DiscoveryRetryTests
     }
 
     private static Task<EngineHost> StartOlxAsync() =>
-        EngineHost.StartAsync(services => services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>());
+        EngineHost.StartAsync(services => services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(ContentSourceKeys.SourceKey("www.olx.uz")));
 
     private static void Answer(EngineHost host, string url, FetchOutcomeType outcome) =>
         host.Fetcher.Set(url, (_, _) => Task.FromResult(new FetchResponse { OutcomeType = outcome, ResourceUsage = new() { Requests = 1 } }));

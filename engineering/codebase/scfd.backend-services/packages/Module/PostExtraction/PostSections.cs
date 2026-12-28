@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -27,8 +28,7 @@ internal sealed class PostSections(IServiceProvider services)
             return subject.Section;
 
         var source = row.ToModel();
-        var adapter = services.GetServices<ISourceAdapter>().LastOrDefault(candidate => candidate.CanServe(source));
-        return Key(adapter as IContentSourceSectionCatalog, source, address) ?? subject.Section;
+        return Key(services.GetService<SourceReaders>()?.Of(source) as IContentSourceSectionCatalog, source, address) ?? subject.Section;
     }
 
     /// <summary>Returns the key of the catalog section whose address is <paramref name="address"/>, or null.</summary>

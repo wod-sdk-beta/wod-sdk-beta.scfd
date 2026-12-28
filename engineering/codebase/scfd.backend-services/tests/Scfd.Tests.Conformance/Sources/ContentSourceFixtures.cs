@@ -40,7 +40,7 @@ public sealed class ContentSourceModuleFixture : IAsyncLifetime
         services.AddScfd().Configure(options => options.ConnectionString = ConnectionString);
         services.AddFakeFiles();
         services.AddScfdFetching();
-        services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources();
+        services.AddScfdReaders().BindEveryGenericReader().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources();
         services.AddScfdEngine();
         Services = services.BuildServiceProvider(validateScopes: true);
         await Services.MigrateScfdOnStartupAsync("test");
@@ -80,7 +80,7 @@ public sealed class ContentSourceClientFixture : IAsyncLifetime
                 ["Scfd:Worker:Enabled"] = "false",
                 ["Logging:LogLevel:Default"] = "Warning",
             }),
-            ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
+            ConfigureServicesHook = own => own.AddFakeFiles().BindEveryGenericReader(),
         };
         var server = host.Server;
         var services = new ServiceCollection().AddLogging();

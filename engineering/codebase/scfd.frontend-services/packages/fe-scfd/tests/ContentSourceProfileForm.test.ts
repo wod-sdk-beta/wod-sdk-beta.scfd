@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, shallowRef } from 'vue';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
-import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
+import { ChoicePicker } from '../src/to-extract/presentation/forms/choicePicker';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
 import ContentSourceSettingsTab from '../src/admin/scfdConsole/ContentSourceSettingsTab.vue';
 import ContentSourcePipelinesTab from '../src/admin/scfdConsole/ContentSourcePipelinesTab.vue';
@@ -81,7 +81,7 @@ function mountProfiles(
   options: {
     ready?: boolean;
     capabilitiesUnavailable?: boolean;
-    contentSourcePaused?: boolean;
+    isContentSourceDown?: boolean;
     canRun?: boolean;
     workerEnabled?: boolean;
     publisher?: { name: string; handle: string };
@@ -104,7 +104,7 @@ function mountProfiles(
           url: `https://www.instagram.com/${options.publisher.handle}/`,
         }
       : {}),
-    ...(options.contentSourcePaused ? { contentSourceStatus: 'paused' as const } : {}),
+    ...(options.isContentSourceDown ? { contentSourceStatus: 'unavailable' as const } : {}),
     ...(options.unloaded ? { isAvailable: false } : {}),
     sections: initial
       .filter((pipeline) => pipeline.contentSourceId === source.contentSourceId)
@@ -329,7 +329,7 @@ describe('stored source profiles', () => {
 
   it.each([
     { ready: false },
-    { contentSourcePaused: true },
+    { isContentSourceDown: true },
     { canRun: false },
     { workerEnabled: false },
     { pipelinePaused: true },

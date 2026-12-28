@@ -29,7 +29,7 @@ public sealed class RunModuleFixture : IAsyncLifetime
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();
         services.AddScfdFetching();
-        services.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
+        services.AddScfdReaders().BindEveryGenericReader().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
         services.AddScfdEngine();
         Services = services.BuildServiceProvider(validateScopes: true);
         await Services.MigrateScfdOnStartupAsync("test");

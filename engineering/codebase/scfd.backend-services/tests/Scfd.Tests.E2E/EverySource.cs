@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Options;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
@@ -47,21 +48,21 @@ internal static class EverySource
     /// <param name="configuration">The host's configuration that Instagram's settings come from, or none.</param>
     internal static IServiceCollection AddEveryRegisteredSource(this IServiceCollection services, IConfiguration? configuration = null)
     {
-        services.AddScfdWebBroker<AnonsSourceAdapter, AnonsCaptureReader>();
-        services.AddScfdWebBroker<CraftfairSourceAdapter, CraftfairCaptureReader>();
-        services.AddScfdWebBroker<CaexSourceAdapter, CaexCaptureReader>();
-        services.AddScfdWebBroker<UzexpocentreSourceAdapter, UzexpocentreCaptureReader>();
-        services.AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>();
-        services.AddScfdWebBroker<BirBirSourceAdapter, BirBirCaptureReader>();
-        services.AddScfdWebBroker<DomtutSourceAdapter, DomtutCaptureReader>();
-        services.AddScfdWebBroker<HataSourceAdapter, HataCaptureReader>();
-        services.AddScfdWebBroker<RealtingSourceAdapter, RealtingCaptureReader>();
-        services.AddScfdWebBroker<Realt24SourceAdapter, Realt24CaptureReader>();
-        services.AddScfdWebBroker<SalomUySourceAdapter, SalomUyCaptureReader>();
-        services.AddScfdWebBroker<ImmoSourceAdapter, ImmoCaptureReader>();
-        services.AddScfdWebBroker<EtagiSourceAdapter, EtagiCaptureReader>();
-        services.AddScfdWebBroker<UyborSourceAdapter, UyborCaptureReader>();
-        services.AddScfdWebBroker<JoymeeSourceAdapter, JoymeeCaptureReader>();
+        services.AddReaderOf<AnonsSourceAdapter, AnonsCaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<CraftfairSourceAdapter, CraftfairCaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<CaexSourceAdapter, CaexCaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<UzexpocentreSourceAdapter, UzexpocentreCaptureReader>(MarketplaceSpecs);
+        services.AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>(ContentSourceReadMethod.Page);
+        services.AddReaderOf<BirBirSourceAdapter, BirBirCaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<DomtutSourceAdapter, DomtutCaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<HataSourceAdapter, HataCaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<RealtingSourceAdapter, RealtingCaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<Realt24SourceAdapter, Realt24CaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<SalomUySourceAdapter, SalomUyCaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<ImmoSourceAdapter, ImmoCaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<EtagiSourceAdapter, EtagiCaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<UyborSourceAdapter, UyborCaptureReader>(MarketplaceSpecs);
+        services.AddReaderOf<JoymeeSourceAdapter, JoymeeCaptureReader>(MarketplaceSpecs);
         services.AddScfdInstagram();
         if (configuration is not null)
             services.AddValidatedSettings<InstagramOptions>(configuration, "Scfd:Instagram", static _ => { });

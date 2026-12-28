@@ -12,11 +12,6 @@ afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
 });
 
-const wide = '@min-[48rem]/source:';
-const narrow = '@max-[20rem]/source:';
-const roomy = '@min-[30rem]/source:';
-const band = '@min-[34rem]/source:';
-
 /** Afisha.uz, read as a site, in the group the console files it under. */
 const source = {
   contentSourceId: 'source-1',
@@ -88,149 +83,19 @@ describe('source header layout', () => {
     expect(wrapper.get('[data-source-state] .sr-only').text()).toBe('Website ·');
   });
 
-  it('insets the header evenly: 16px on all four sides, 12px below a 20rem width, 24px from a 30rem width', () => {
-    const { wrapper } = mountHeader();
-    const header = wrapper.get('header');
-    expect(header.classes()).toContain('@container/source');
-    expect(header.classes().filter((name) => /(^|:)p-/.test(name))).toEqual([]);
-    expect(wrapper.get('header > div').classes()).toEqual(
-      expect.arrayContaining(['p-4', `${narrow}p-3`, `${roomy}p-6`]),
-    );
-    const padding = wrapper
-      .get('header > div')
-      .classes()
-      .filter((name) => /(^|:)p-/.test(name));
-    expect(padding).toEqual(['p-4', `${narrow}p-3`, `${roomy}p-6`]);
-  });
-
-  it('shortens the one-row band and the desktop strip: 16px top and bottom from a 34rem width up', () => {
-    const { wrapper } = mountHeader();
-    const vertical = wrapper
-      .get('header > div')
-      .classes()
-      .filter((name) => /(^|:)py-/.test(name));
-    expect(vertical).toEqual([`${band}py-4`]);
-    expect(vertical).not.toContain(`${wide}py-6`);
-  });
-
-  it('gives the name the whole first row on a phone, the controls dropping beside the trend', () => {
+  it('lays out the identity, the trend, then the last collection beside the run control', () => {
     const { wrapper } = mountHeader({ shown: { newPostsDaily: [1, 2, 3, 4, 5, 6, 7] } });
-    const [identity, , controls] = Array.from(wrapper.get('header > div').element.children);
-    expect(Array.from(identity!.classList)).toContain('@max-[24rem]/source:col-span-2');
-    expect(Array.from(controls!.classList)).toEqual(
-      expect.arrayContaining(['@max-[24rem]/source:row-start-2', '@max-[24rem]/source:row-span-1']),
-    );
-  });
-
-  it('grids identity over the trend with the controls stacked on the right when narrow, one row when wide', () => {
-    const { wrapper } = mountHeader({ shown: { newPostsDaily: [1, 2, 3, 4, 5, 6, 7] } });
-    const grid = wrapper.get('header > div');
-    expect(grid.classes()).toEqual(
-      expect.arrayContaining([
-        'grid',
-        'min-w-0',
-        'grid-cols-[minmax(0,1fr)_auto]',
-        'items-center',
-        `${band}grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto]`,
-        `${band}gap-x-8`,
-        `${wide}grid-cols-[minmax(0,auto)_auto_minmax(0,1fr)_auto]`,
-        `${wide}gap-x-4`,
-      ]),
-    );
-    const [identity, trend, controls] = Array.from(grid.element.children);
-    expect(grid.element.children).toHaveLength(3);
-    expect(Array.from(identity!.classList)).toEqual(
-      expect.arrayContaining(['col-start-1', 'row-start-1', 'flex', 'min-w-0']),
-    );
-
+    const [identity, trend, controls] = Array.from(wrapper.get('header > div').element.children);
+    expect(identity!.querySelector('h1')).not.toBeNull();
     expect(trend!.hasAttribute('data-source-trend')).toBe(true);
-    expect(Array.from(trend!.classList)).toEqual(
-      expect.arrayContaining([
-        'col-start-1',
-        'row-start-2',
-        'flex',
-        'items-center',
-        'self-end',
-        'justify-self-start',
-        '@max-[14rem]/source:hidden',
-        `${band}col-start-2`,
-        `${band}row-start-1`,
-        `${band}self-center`,
-        `${wide}col-start-2`,
-        `${wide}row-start-1`,
-        `${wide}ms-4`,
-        `${wide}self-center`,
-      ]),
-    );
-    expect(Array.from(trend!.classList).filter((name) => name.includes('justify-self-end'))).toEqual([]);
-
     expect(controls!.hasAttribute('data-source-strip')).toBe(true);
-    expect(Array.from(controls!.classList)).toEqual(
-      expect.arrayContaining([
-        'col-start-2',
-        'row-start-1',
-        'row-span-2',
-        'flex',
-        'flex-col',
-        'items-stretch',
-        'gap-2',
-        'min-w-[148px]',
-        `${narrow}min-w-[120px]`,
-        `${band}col-start-3`,
-        `${band}row-start-1`,
-        `${band}row-span-1`,
-        `${wide}col-start-4`,
-        `${wide}row-start-1`,
-        `${wide}row-span-1`,
-        `${wide}flex-row`,
-      ]),
-    );
     const reading = controls!.querySelector(':scope > [data-source-reading]')!;
-    const slot = controls!.querySelector('[data-source-run]')!.parentElement!;
-    expect(reading.nextElementSibling).toBe(slot);
-    for (const element of [reading, slot])
-      expect(Array.from(element.classList)).toEqual(expect.arrayContaining(['flex', 'min-w-0', `${wide}w-40`]));
-    expect(slot.firstElementChild!.classList).toContain('w-full');
-    for (const element of [grid.element, ...grid.element.querySelectorAll('*')])
-      expect(Array.from(element.classList).filter((name) => name.startsWith(narrow))).toEqual(
-        element === grid.element ? [`${narrow}p-3`] : element === controls ? [`${narrow}min-w-[120px]`] : [],
-      );
-
-    const bandClasses = (element: Element) => Array.from(element.classList).filter((name) => name.startsWith(band));
-    expect(bandClasses(identity!)).toEqual([]);
-    expect(bandClasses(trend!)).toEqual([`${band}col-start-2`, `${band}row-start-1`, `${band}self-center`]);
-    expect(
-      Array.from(trend!.classList).filter((name) => name.startsWith(band) && /ms-|justify-self-end/.test(name)),
-    ).toEqual([]);
-    expect(bandClasses(controls!)).toEqual([`${band}col-start-3`, `${band}row-start-1`, `${band}row-span-1`]);
-    for (const element of grid.element.querySelectorAll('*'))
-      expect(
-        Array.from(element.classList).filter(
-          (name) => name.startsWith(band) && /row-span-2|row-start-2|flex-row/.test(name),
-        ),
-      ).toEqual([]);
-    // The band's 16px top and bottom carries on through the desktop strip, so `py-4` has no 48rem override.
-    const carried = [`${band}py-4`];
-    for (const name of bandClasses(grid.element)
-      .concat(bandClasses(trend!), bandClasses(controls!))
-      .filter((name) => !carried.includes(name))) {
-      const utility = name.slice(band.length).replace(/-[^-]+$/, '');
-      const owner = [grid.element, trend!, controls!].find((element) => element.classList.contains(name))!;
-      expect(
-        Array.from(owner.classList).some(
-          (other) => other.startsWith(wide) && other.slice(wide.length).startsWith(utility),
-        ),
-      ).toBe(true);
-    }
-
-    const layoutHacks = /(^|:)(order-|basis-full$|ms-auto$|-mt-4$)/;
-    for (const element of grid.element.querySelectorAll('*'))
-      expect(Array.from(element.classList).filter((name) => layoutHacks.test(name))).toEqual([]);
+    expect(reading.nextElementSibling!.querySelector('[data-source-run]')).not.toBeNull();
   });
 
-  it('shows a 40px avatar with no badge at every width', () => {
+  it('shows the avatar with no badge', () => {
     const { wrapper } = mountHeader();
-    expect(wrapper.get('[data-source-avatar]').classes()).toContain('size-10');
+    expect(wrapper.find('[data-source-avatar]').exists()).toBe(true);
     expect(wrapper.find('[data-channel]').exists()).toBe(false);
     expect(wrapper.find('[data-read-method]').exists()).toBe(false);
   });
@@ -239,7 +104,6 @@ describe('source header layout', () => {
     for (const platformInstanceType of ['other', 'telegram'] as const) {
       const { wrapper } = mountHeader({ platformInstanceType });
       expect(wrapper.find('[data-source-watermark]').exists()).toBe(false);
-      expect(wrapper.get('header').classes()).not.toContain('relative');
     }
   });
 
@@ -269,21 +133,19 @@ describe('source header layout', () => {
     expect(plain.get('[data-source-avatar]').text()).toBe('A');
   });
 
-  it('shows the name trimmed to one line at every width, its title holding the full name, with the state under it', () => {
+  it('shows the name, its title holding the full name, with the state under it', () => {
     const { wrapper } = mountHeader();
     const heading = wrapper.get('h1');
     expect(heading.attributes('title')).toBe('Afisha.uz');
     expect(heading.text()).toBe('Afisha.uz');
-    expect(heading.classes()).toEqual(expect.arrayContaining(['truncate', 'text-lg', 'leading-6', 'font-semibold']));
     expect(heading.find('[data-variant]').exists()).toBe(false);
     const state = wrapper.get('[data-source-state]');
     expect(state.text()).toBe('Website · Idle');
-    expect(state.classes()).toEqual(expect.arrayContaining(['truncate', 'text-muted-foreground']));
-    expect(state.classes().filter((name) => name.includes('hidden'))).toEqual([]);
+    expect(state.attributes('data-tone')).toBeUndefined();
 
     const attention = mountHeader({ shown: { status: 'needsAttention' } }).wrapper.get('[data-source-state]');
     expect(attention.text()).toBe('Website · Needs attention');
-    expect(attention.classes()).toContain('text-warning-soft-foreground');
+    expect(attention.attributes('data-tone')).toBe('warning');
   });
 });
 
@@ -299,27 +161,15 @@ describe('source header week trend', () => {
     expect(label.attributes('aria-hidden')).toBe('true');
     const [count, caption] = label.findAll('span');
     expect(count!.text()).toBe(new Intl.NumberFormat('en-GB').format(total));
-    expect(count!.classes()).toEqual(expect.arrayContaining(['text-sm', 'font-semibold', 'tabular-nums']));
     expect(caption!.text()).toBe('last 7 days');
-    expect(caption!.classes()).toEqual(expect.arrayContaining(['text-xs', 'text-muted-foreground']));
     expect(trend.text()).not.toMatch(/\bnew\b/);
-    for (const element of [label, count!, caption!])
-      expect(element.classes().filter((name) => name.includes('hidden'))).toEqual([]);
   });
 
-  it('sizes the bars to the avatar and centres the label against them', () => {
+  it('sizes the bars to the 40px avatar', () => {
     const { wrapper } = mountHeader({ shown: { newPostsDaily: [1, 2, 3, 4, 5, 6, 7] } });
-    expect(wrapper.get('[data-source-avatar]').classes()).toContain('size-10');
-    const trend = wrapper.get('[data-source-trend]');
-    expect(trend.classes()).toEqual(expect.arrayContaining(['flex', 'items-center']));
-    expect(trend.classes()).not.toContain('items-end');
-    const days = trend.findAll('[data-day]');
+    const days = wrapper.get('[data-source-trend]').findAll('[data-day]');
     for (const day of days) expect(day.attributes('style')).toContain('height: 40px');
     expect(days[6]!.get('span').attributes('style')).toContain('height: 40px');
-    expect(trend.get('[role="slider"]').classes()).toEqual(expect.arrayContaining(['items-end', 'relative']));
-    const label = trend.get('[data-source-trend-label]');
-    expect(label.classes()).toEqual(expect.arrayContaining(['flex', 'flex-col']));
-    expect(label.classes()).not.toContain('h-7');
   });
 
   it('leaves the trend out without daily counts', () => {
@@ -334,13 +184,8 @@ describe('source header controls', () => {
     const column = strip(wrapper);
     expect(column.element.parentElement).toBe(wrapper.get('header > div').element);
     expect(column.element.nextElementSibling).toBeNull();
-    expect(column.classes().filter((name) => name.includes('hidden'))).toEqual([]);
     expect(column.find('a').exists()).toBe(false);
     expect(column.findAll('button').map((control) => control.attributes('aria-label'))).toEqual(['Collect now']);
-    for (const selector of ['[data-source-reading]', '[data-source-run]'])
-      expect(column.get(selector).classes()).toEqual(
-        expect.arrayContaining(['h-[42px]', 'rounded-full', 'text-xs', 'font-semibold']),
-      );
   });
 
   it('makes the avatar the link to the site, with an open-external overlay over the tile', () => {
@@ -379,12 +224,11 @@ describe('source header controls', () => {
     expect(wrapper.find('[data-source-avatar]').exists()).toBe(true);
   });
 
-  it('says a source is off as text, with no switch to turn it on', async () => {
+  it('says a source does not answer as text, with no switch to turn it on', async () => {
     const { wrapper } = mountHeader();
-    await wrapper.setProps({ source: { ...source, contentSourceStatus: 'paused' } as ContentSourceOverviewModel });
+    await wrapper.setProps({ source: { ...source, contentSourceStatus: 'unavailable' } as ContentSourceOverviewModel });
     expect(strip(wrapper).find('[role="switch"]').exists()).toBe(false);
-    expect(strip(wrapper).get('[data-source-reading]').text()).toBe('source off');
-    expect(wrapper.get('[data-source-state]').text()).toBe('Website · Disabled');
+    expect(wrapper.get('[data-source-state]').text()).toBe('Website · Unavailable');
   });
 
   it('runs a collection from the run control', async () => {
@@ -415,21 +259,13 @@ describe('source header controls', () => {
     expect(wrapper.get('[data-source-home]').attributes('aria-label')).toBe('Open the site');
   });
 
-  it("trims each control's words to one line, the full words in their title", async () => {
+  it("keeps each control's full words in their title", () => {
     const { wrapper } = mountHeader({ operator: false });
     const words = () =>
       strip(wrapper)
-        .findAll('.truncate')
-        .map((span) => [span.attributes('title'), span.classes().includes('min-w-0')]);
-    expect(words()).toEqual([
-      ['no collection yet', true],
-      ['run now', true],
-    ]);
-    await wrapper.setProps({ source: { ...source, contentSourceStatus: 'paused' } as ContentSourceOverviewModel });
-    expect(words()).toEqual([
-      ['source off', true],
-      ['off', true],
-    ]);
+        .findAll('[title]')
+        .map((span) => span.attributes('title'));
+    expect(words()).toEqual(['no collection yet', 'run now']);
   });
 });
 

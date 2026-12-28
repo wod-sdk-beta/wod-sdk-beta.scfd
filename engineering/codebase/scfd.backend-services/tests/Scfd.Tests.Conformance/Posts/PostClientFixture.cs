@@ -14,6 +14,7 @@ using Scfd.Api;
 using WoD.Sdk.Beta.Be.Scfd.Client;
 using WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoD.Sdk.Beta.Be.Testing;
 
@@ -63,7 +64,7 @@ public sealed class PostClientFixture : IAsyncLifetime
                     services.AddFakeFiles();
                     services.AddSingleton(PostDeliveryBrokerConformance.TagQuietFilter);
                     // The startup sync would store the OLX and Afisha sources, which the source directory case does not expect.
-                    services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>();
+                    services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>().RemoveAll<SourceReaderBinding>().BindEveryGenericReader();
                     // A suite sends more from its one address than the host's per-IP limit lets through in a minute.
                     services.PostConfigure<RateLimiterOptions>(limiter => limiter.GlobalLimiter = null);
                 },

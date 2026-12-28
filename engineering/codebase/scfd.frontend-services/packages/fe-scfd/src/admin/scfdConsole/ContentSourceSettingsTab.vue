@@ -18,12 +18,11 @@ import {
   type ModelProcessingModeType,
   type ContentSourceOverviewModel,
   type ScheduleModel,
-  ContentSourceStatus,
   ScheduleModeType,
   WorkType,
   ScfdScopeConstants,
 } from '../../contracts';
-import ChoicePicker from './ChoicePicker.vue';
+import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
 import ContentSourceProfilePipelines from './ContentSourceProfilePipelines.vue';
@@ -42,24 +41,21 @@ import {
   contentSourceStateLabel,
   contentSourceUnavailableReason,
 } from './ContentSourcePresentation';
-import {
-  checkChoiceOf,
-  dateTimeOf,
-  dueInWords,
-  hoursOf,
-  intervalWords,
-  minutesOf,
-  outcomeWords,
-  paceWords,
-  plural,
-  whenOf,
-} from './ContentSourceWords';
+import { checkChoiceOf, hoursOf, intervalWords, minutesOf, paceWords } from './CollectionScheduleWords';
+import { dateTimeOf, dueInWords, whenOf } from './DateWords';
+import { outcomeWords } from './RunWords';
+import { plural } from './ContentSourceWords';
 import { Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
 import { ReadState } from './ReadState';
 import { PlaceKind } from './PlaceKind';
 import { ContentSourceTab } from './ContentSourceTab';
-import { MillisecondsPerSecond, MinutesPerDay, MinutesPerHour, MinutesPerWeek } from './TimeUnits';
+import {
+  MillisecondsPerSecond,
+  MinutesPerDay,
+  MinutesPerHour,
+  MinutesPerWeek,
+} from '../../to-extract/foundation/datetime/TimeUnits';
 import { isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import { scheduleWords } from './PipelineSchedule';
@@ -160,8 +156,6 @@ const checkChoices = [
   { value: 'weekly', label: 'weekly' },
 ];
 
-/* The source master pause leaves each section's own schedule and pause unchanged. */
-const contentSourceOn = computed(() => props.source.contentSourceStatus !== ContentSourceStatus.Paused);
 const readingReason = computed(() => contentSourcePauseReason(props.source.contentSourceStatus));
 const { mode: modelProcessing, label: modelProcessingLabel } = useContentSourceModelProcessing(
   () => props.source.contentSourceId,
@@ -447,7 +441,7 @@ const publisherName = computed(() => {
           >
             <dt class="text-muted-foreground">Source</dt>
             <dd class="font-semibold" v-bind="{ 'data-setting': 'source-state' }">
-              {{ readingReason ? contentSourceStateLabel(props.source) : contentSourceOn ? 'Enabled' : 'Disabled' }}
+              {{ readingReason ? contentSourceStateLabel(props.source) : 'Enabled' }}
             </dd>
             <dt class="text-muted-foreground">Reading pace</dt>
             <dd>

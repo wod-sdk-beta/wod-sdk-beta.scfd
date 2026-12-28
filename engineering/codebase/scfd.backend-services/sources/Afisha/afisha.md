@@ -4,7 +4,7 @@ Afisha.uz source reader for SCFD. `AfishaSourceAdapter` declares the source's we
 `AfishaCaptureReader` discovers visible category/article links and reads event evidence from the public HTML.
 The package references SCFD's contract and AngleSharp, and performs no network I/O itself.
 
-The host binds these types with `AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>()`.
+The host binds these types to `afisha_website` with `AddScfdWebBroker<AfishaSourceAdapter, AfishaCaptureReader>(key)`.
 Afisha category pages are moving windows; they never prove complete enumeration. Discovery follows visible public
 links, not Afisha's robots-disallowed `/api`, `/_next` or search endpoints. No browser script is evaluated.
 A section's listing leads only to its own category's listing pages, never to the sibling sections its navigation links;

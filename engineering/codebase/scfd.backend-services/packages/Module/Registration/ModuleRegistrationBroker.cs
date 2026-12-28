@@ -12,6 +12,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -26,7 +27,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <remarks>Duplicates are checked before the insert for a readable error; the unique indexes catch the race.</remarks>
 internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock, IContentPublisherRepository publishers,
     IContentSourceSettingsRepository settings, IServiceProviderIsKeyedService keyedServices, IServiceProvider services,
-    IEnumerable<ISourceAdapter> adapters)
+    SourceReaders readers)
     : IRegistrationBroker
 {
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
@@ -35,7 +36,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
     private Result ValidateContentSourcePipeline(ContentSourceSettingsEntity source, PipelineScope scope, PipelineLimits limits)
     {
         ContentSourceModel model = source.ToModel();
-        return adapters.LastOrDefault(adapter => adapter.CanServe(model)) is IContentSourcePipelineValidator validator
+        return readers.Of(model) is IContentSourcePipelineValidator validator
             ? validator.ValidatePipeline(model, scope, limits) : Result.Ok();
     }
 
@@ -288,7 +289,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
         if (result is Result<PipelineModel>.Success)
         {
             if (schedules.Any(row => row.Type == WorkType.Check))
-                await StoredLinkChecks.EnableAsync(db, adapters, source.ToModel(), cancellationToken);
+                await StoredLinkChecks.EnableAsync(db, readers, source.ToModel(), cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
@@ -433,7 +434,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
             pipeline.Limits = StoreJson.Write(limits);
         // Before the row takes its full lock: a saved processing result holds its link and then asks for the pipeline's key.
         if (enablesCheck)
-            await StoredLinkChecks.EnableAsync(db, adapters, source.ToModel(), cancellationToken);
+            await StoredLinkChecks.EnableAsync(db, readers, source.ToModel(), cancellationToken);
         var result = await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey!), cancellationToken);
         if (result is Result<PipelineModel>.Success)
             await transaction.CommitAsync(cancellationToken);

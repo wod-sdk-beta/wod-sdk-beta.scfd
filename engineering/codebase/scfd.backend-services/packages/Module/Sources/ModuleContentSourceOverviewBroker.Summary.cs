@@ -22,7 +22,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed })
             return Result<ContentSourceSummaryModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
-        var adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source));
+        var adapter = readers.Of(source);
         if (ContentSourceAddress.Resolve(source, adapter?.Describe(source)) is not { } address)
             return Result<ContentSourceSummaryModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
 

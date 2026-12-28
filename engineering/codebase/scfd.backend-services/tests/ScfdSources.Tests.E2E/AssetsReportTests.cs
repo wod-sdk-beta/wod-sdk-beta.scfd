@@ -76,7 +76,7 @@ public sealed partial class ContentSourceAssetsTests
         var otherLane = shop with { ContentSource = await fixture.DeclareContentSourceAsync("site", "other.example.test", "ownFetch") };
         var quiet = await fixture.ContentSourceAsync("site", "quiet.example.test", "ownFetch");
         var empty = await fixture.ContentSourceAsync("site", "empty.example.test", "ownFetch");
-        var paused = await fixture.ContentSourceAsync("site", "paused.example.test", "ownFetch");
+        var unavailable = await fixture.ContentSourceAsync("site", "down.example.test", "ownFetch");
         // every value the report must not print: contacts, origin URLs, file ids (hyphenated or not), post URLs
         var leaks = new List<string> { SellerPhone, SellerPhone[1..], SellerEmail, SellerHandle, "https://", "instagram" };
 
@@ -117,8 +117,8 @@ public sealed partial class ContentSourceAssetsTests
         leaks.Add(await SeedCopyAsync(fixture, otherLane, "image", "https://other.example.test/img/1.png", 500, "copied"));
         await SeedQueuedAsync(fixture, otherLane, "image", "https://other.example.test/img/2.png", "files_declined", TimeSpan.FromMinutes(-1));
         await SeedQueuedAsync(fixture, otherLane, "favicon", "https://other.example.test/", "fetch_gone", TimeSpan.FromMinutes(-1));
-        leaks.Add(await SeedCopyAsync(fixture, paused, "image", "https://paused.example.test/img/1.png", 100, "copied"));
-        await fixture.ExecuteAsync($"UPDATE scfd.content_source_settings SET status='paused' WHERE content_source_id='{paused.ContentSource}'");
+        leaks.Add(await SeedCopyAsync(fixture, unavailable, "image", "https://down.example.test/img/1.png", 100, "copied"));
+        await fixture.ExecuteAsync($"UPDATE scfd.content_source_settings SET status='unavailable' WHERE content_source_id='{unavailable.ContentSource}'");
         leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(origin_url, ',') FROM scfd.source_assets")).Split(','));
         leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(url, ',') FROM scfd.post_links")).Split(','));
         leaks.AddRange((await fixture.ScalarAsync<string>("SELECT string_agg(file_id::text, ',') FROM scfd.source_assets")).Split(',').Select(id => id.Replace("-", "")));
@@ -155,7 +155,7 @@ public sealed partial class ContentSourceAssetsTests
         Same(quietReport.GetProperty("favicon"), """{"isCopied":null}""");
         Same(quietReport.GetProperty("posts"), """{"total":1,"withContact":0,"withPhone":0,"withEmail":0}""");
         root.GetProperty("contentSources").EnumerateArray().Select(source => source.GetProperty("contentSourceId").GetString())
-            .Should().NotContain(new[] { empty.ContentSource, paused.ContentSource }, "a source with no job and no post, and a paused one, are not listed");
+            .Should().NotContain(new[] { empty.ContentSource, unavailable.ContentSource }, "a source with no job and no post, and an unavailable one, are not listed");
 
         var totals = root.GetProperty("totals");
         totals.GetProperty("contentSources").GetInt32().Should().Be(3);

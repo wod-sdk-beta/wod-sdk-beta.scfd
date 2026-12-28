@@ -1,4 +1,3 @@
-using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +13,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
@@ -181,11 +181,13 @@ public sealed class OcharoRegistryTests
     [Fact]
     public void A_generic_routes_source_reaches_the_generic_adapter_of_its_family_and_a_named_host_keeps_its_reader()
     {
-        using var provider = new ServiceCollection().AddScfdReaders().AddOcharoEventContentSources().BuildServiceProvider();
-        var adapters = provider.GetServices<ISourceAdapter>().ToList();
+        using var provider = new ServiceCollection().AddScfdReaders()
+            .BindGenericReaders(ContentSourceReadMethod.Page, ContentSourceReadMethod.Feed, ContentSourceReadMethod.Sitemap)
+            .AddOcharoEventContentSources().BuildServiceProvider();
+        var readers = new SourceReaders(provider.GetServices<SourceReaderBinding>());
 
-        // The engine takes the last adapter that serves the source, so a named adapter wins over a generic one.
-        ISourceAdapter Serving(ContentSourceReadMethod readMethod, string host) => adapters.Last(adapter => adapter.CanServe(ContentSource(readMethod, host)));
+        ISourceAdapter Serving(ContentSourceReadMethod readMethod, string host, string key) =>
+            readers.Of(ContentSource(readMethod, host) with { Key = key })!;
 
         var registry = Registry(
             Channel("feed", "generic-feed", "https://news.example.test/feed.xml"),
@@ -196,8 +198,8 @@ public sealed class OcharoRegistryTests
 
         routes.Should().HaveCount(3);
         foreach (var route in routes)
-            Serving(route.Profile.ReadMethod, new Uri(route.Channel.PipelineUrl).IdnHost).Key.Should().Be(route.Profile.Key);
-        Serving(ContentSourceReadMethod.Page, "afisha.uz").Key.Should().Be("afisha-uz");
+            Serving(route.Profile.ReadMethod, new Uri(route.Channel.PipelineUrl).IdnHost, "test_source").Key.Should().Be(route.Profile.Key);
+        Serving(ContentSourceReadMethod.Page, "afisha.uz", AfishaContentPackage.SourceKey).Key.Should().Be("afisha-uz");
     }
 
     [Theory]

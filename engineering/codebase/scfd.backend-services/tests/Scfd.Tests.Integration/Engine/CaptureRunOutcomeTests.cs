@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 namespace Scfd.Tests.Integration.Engine;
@@ -44,7 +45,7 @@ public sealed class CaptureRunOutcomeTests
         await using var host = await EngineHost.StartAsync(services =>
         {
             services.AddScfdContentSources();
-            services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
+            services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(ContentSourceKeys.SourceKey("www.olx.uz"));
         });
         var limits = OlxPipelinePlan.Declaration.Targets[0].Limits;
         var pipeline = (await host.RegisterAsync("www.olx.uz", ContentSourceReadMethod.Page, pipelineScope: new() { Url = OlxSourceAdapter.ApartmentRentCatalog },

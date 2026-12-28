@@ -2,7 +2,7 @@
 
 `TelegramSourceAdapter` is the `telegram-preview` adapter and `TelegramPreviewCaptureReader` reads a public
 channel's web preview, `https://t.me/s/{username}`. The reader fetches nothing and runs no script; the package performs no network requests: register both through
-SCFD's web broker (`AddScfdWebBroker`, in `packages/Module`), which owns robots policy, pacing, transport and
+SCFD's web broker (`AddScfdWebBroker`, in `packages/Module`), bound to the read method `Page` since it serves every channel. The broker owns robots policy, pacing, transport and
 access-failure reporting. No login, session, bot or proxy is involved.
 
 ## Sources

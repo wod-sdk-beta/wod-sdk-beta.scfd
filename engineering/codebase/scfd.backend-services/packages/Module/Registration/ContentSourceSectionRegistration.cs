@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -12,16 +13,13 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Registers the adapter's sections as dormant pipelines on creation and backfills existing sources.</summary>
-internal sealed class ContentSourceSectionRegistration(ScfdDbContext db, IEnumerable<ISourceAdapter> adapters, IUtcClock clock)
+internal sealed class ContentSourceSectionRegistration(ScfdDbContext db, SourceReaders readers, IUtcClock clock)
 {
     /// <summary>Creates the missing passive sections of the sources this host's sync accepted.</summary>
     /// <param name="acceptedContentSourceIds">The ids of the sources the sync accepted.</param>
     /// <param name="ct">The token that cancels the call.</param>
     internal async Task ReconcileAsync(IReadOnlyList<Guid> acceptedContentSourceIds, CancellationToken ct)
     {
-        if (!adapters.Any(adapter => adapter is IContentSourceSectionCatalog))
-            return;
-
         // A source the instance turned off is skipped: staging adds dormant pipelines to it, and nothing of it changes while it is off.
         var off = await db.CatalogRecords.AsNoTracking().Where(record => !record.IsTurnedOn).Select(record => record.Key).ToListAsync(ct);
         var accepted = acceptedContentSourceIds.ToArray();
@@ -53,7 +51,7 @@ internal sealed class ContentSourceSectionRegistration(ScfdDbContext db, IEnumer
         if (sections.Count == 0)
             return;
 
-        var descriptor = adapters.LastOrDefault(adapter => adapter.CanServe(source))?.Describe(source);
+        var descriptor = readers.Of(source)?.Describe(source);
         var address = ContentSourceAddress.Resolve(source, descriptor)
             ?? throw new InvalidOperationException("The adapter's content source address is invalid.");
         var scopes = await db.Pipelines.AsNoTracking().Where(row => row.ContentSourceId == source.Id)
@@ -92,7 +90,7 @@ internal sealed class ContentSourceSectionRegistration(ScfdDbContext db, IEnumer
     }
 
     private IReadOnlyList<ContentSourceSectionDefinition> PassiveSections(ContentSourceModel source) =>
-        adapters.LastOrDefault(adapter => adapter.CanServe(source)) is IContentSourceSectionCatalog catalog
+        readers.Of(source) is IContentSourceSectionCatalog catalog
             ? catalog.Sections(source).Where(section => section.ShouldRegisterPassivePipeline).ToArray() : [];
 }
 

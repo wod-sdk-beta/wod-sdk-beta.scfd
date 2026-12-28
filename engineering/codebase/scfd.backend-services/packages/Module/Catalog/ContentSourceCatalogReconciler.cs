@@ -19,7 +19,7 @@ internal sealed class ContentSourceCatalogReconciler(IEnumerable<IContentSourceC
             offered.UnionWith(catalog.Entries().Select(entry => entry.Key));
             var links = await catalog.FindContentSourcesAsync(cancellationToken);
             foreach (var entry in links.GroupBy(link => link.EntryKey, StringComparer.Ordinal))
-                await repository.StampAsync(entry.Key, [.. entry.Select(link => link.ContentSourceId).Where(accepted.Contains).Distinct()], cancellationToken);
+                await repository.StampRangeAsync(entry.Key, [.. entry.Select(link => link.ContentSourceId).Where(accepted.Contains).Distinct()], cancellationToken);
         }
         await repository.RecordUnregisteredAsync(offered, accepted, cancellationToken);
         await repository.RecordExistingAsync(accepted, cancellationToken);

@@ -22,7 +22,7 @@ records the choice, and an off source never schedules, captures, is processed by
 - Switching: on sets a `new` entry, or an `off` one that never set anything up, up first through its catalog (schedules and
   model processing off; a failure is a `Conflict` and the record stays); an `off` entry that has sources sets nothing up and
   resumes as it was. Off writes the record and nothing else (a `new` entry gets an off record, nothing is set up). A write that
-  keeps the value keeps its time and author. A switch takes the scheduler lock the master pause takes.
+  keeps the value keeps its time and author. A switch takes the scheduler lock.
 - Boot: `ReconcileScfdContentSourceCatalogAsync` takes the sources the host's sync accepted and does nothing for none. It stamps
   the accepted sources each catalog finds, writes `off` / `unregistered` for an accepted source's stamped key that no catalog
   offers and `on` / `existing` for its other stamped keys with no record; a key only an absent source carries gets no record,

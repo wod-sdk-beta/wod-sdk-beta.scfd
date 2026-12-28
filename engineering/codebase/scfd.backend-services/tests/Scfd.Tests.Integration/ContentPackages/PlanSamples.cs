@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -52,9 +54,23 @@ internal static class PlanSamples
     internal static void Load(IServiceCollection services, params PipelinePlanDeclaration[] plans)
     {
         services.AddSingleton(Package);
-        services.AddSingleton<ISourceAdapter>(new SiteAdapter());
+        services.UseReader(new SiteAdapter(), SourceKey).AddSingleton<IStepBroker>(new IdleStep());
         foreach (var plan in plans)
             services.AddSingleton(plan);
+    }
+
+    /// <summary>Runs the adapter's one step and finds nothing.</summary>
+    private sealed class IdleStep : IStepBroker
+    {
+        /// <inheritdoc />
+        public string AdapterKey => "plan-fixture";
+
+        /// <inheritdoc />
+        public string StepKey => "list";
+
+        /// <inheritdoc />
+        public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new StepResult { OutcomeType = FetchOutcomeType.Ok });
     }
 
     /// <summary>Serves every page source with a capture and a check, and refuses more than 100 pages a run.</summary>

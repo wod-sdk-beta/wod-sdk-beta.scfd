@@ -10,6 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -23,7 +24,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 internal sealed class PipelinePlanSyncService(
     ScfdDbContext db,
     IContentSourceSettingsRepository settings,
-    IEnumerable<ISourceAdapter> adapters,
+    SourceReaders readers,
+    IEnumerable<IStepBroker> steps,
     IUtcClock clock)
 {
     /// <summary>Writes each declared target in the caller's transaction, one pipeline and its schedule rows.</summary>
@@ -74,7 +76,7 @@ internal sealed class PipelinePlanSyncService(
     {
         var source = (await settings.GetByContentSourceIdAsync(contentSourceId, ct)
             ?? throw new InvalidOperationException($"The content source {contentSourceId} has no settings after the settings step.")).ToModel();
-        if (AdapterOf(source) is not { } adapter)
+        if (readers.Of(source) is not { } adapter)
             return Fail(PipelinePlanErrors.NoAdapter(plan.ContentSourceKey.Value));
 
         var descriptor = adapter.Describe(source);
@@ -88,7 +90,9 @@ internal sealed class PipelinePlanSyncService(
         {
             var scope = new PipelineScope { Url = target.Url };
             if (target.Operations.FirstOrDefault(operation => RunPlanner.StageSteps(descriptor, operation.Type).Count == 0) is { } unsupported)
-                return Fail(PipelinePlanErrors.UnsupportedOperation(target.Key, unsupported.Type));
+                return Fail(PipelinePlanErrors.UnsupportedOperation(plan.ContentSourceKey.Value, target.Key, adapter.Key, unsupported.Type));
+            if (target.Operations.SelectMany(operation => RunPlanner.StageSteps(descriptor, operation.Type)).FirstOrDefault(key => IsUnserved(adapter, descriptor, key)) is { } unserved)
+                return Fail(PipelinePlanErrors.MissingStep(plan.ContentSourceKey.Value, target.Key, adapter.Key, unserved));
             if (adapter is IContentSourcePipelineValidator validator
                 && validator.ValidatePipeline(source, scope, target.Limits) is Result.Failure { Error: var refused })
                 return Fail(PipelinePlanErrors.Refused(target.Key, refused));
@@ -128,7 +132,7 @@ internal sealed class PipelinePlanSyncService(
         // At every start: a check row written where nothing could check the source left its links unchecked.
         // Before a row takes its full lock: a saved processing result holds its link and then asks for the pipeline's key.
         if (plan.Targets.Any(Checks) || schedules.Any(rows => rows.Any(row => row.Type == WorkType.Check)))
-            await StoredLinkChecks.EnableAsync(db, adapters, source, ct);
+            await StoredLinkChecks.EnableAsync(db, readers, source, ct);
 
         // The rows are written one by one, so each that moves leaves its address first and the next may take it.
         var moved = pipelines.Where(row => db.Entry(row) is { State: EntityState.Modified } entry && entry.Property(item => item.ScopeKey).IsModified)
@@ -244,10 +248,6 @@ internal sealed class PipelinePlanSyncService(
     private async Task<IReadOnlyList<string>> ListUndeclaredAsync(IReadOnlyList<PipelinePlanDeclaration> plans,
         IReadOnlyDictionary<ContentSourceKey, ContentSourceEntity> sources, CancellationToken ct)
     {
-        // A host with no adapter, such as the public catalog's, collects nothing, so it has no target to report.
-        if (!adapters.Any())
-            return [];
-
         var ids = sources.Values.Select(source => source.Id).ToArray();
         var stored = (await db.Pipelines.AsNoTracking().Where(row => ids.Contains(row.ContentSourceId) && row.TargetKey != null)
             .Select(row => new { row.ContentSourceId, row.TargetKey }).ToListAsync(ct)).ToLookup(row => row.ContentSourceId, row => row.TargetKey!);
@@ -256,7 +256,7 @@ internal sealed class PipelinePlanSyncService(
         foreach (var (key, source) in sources)
         {
             var missing = stored[source.Id].Where(target => !declared.TryGetValue(key, out var keys) || !keys.Contains(target)).ToArray();
-            if (missing.Length > 0 && await settings.GetByContentSourceIdAsync(source.Id, ct) is { } row && AdapterOf(row.ToModel()) is not null)
+            if (missing.Length > 0 && await settings.GetByContentSourceIdAsync(source.Id, ct) is { } row && readers.Of(row.ToModel()) is not null)
                 undeclared.AddRange(missing.Select(target => $"{key.Value}/{target}"));
         }
         undeclared.Sort(StringComparer.Ordinal);
@@ -269,7 +269,10 @@ internal sealed class PipelinePlanSyncService(
         // A jsonb column reorders its keys, so a stored target is compared after a round trip.
         row.Plan is null ? null : JsonSerializer.Deserialize<PipelineTargetSpec>(row.Plan, JsonOptionsConstants.Default);
 
-    private ISourceAdapter? AdapterOf(ContentSourceModel source) => adapters.LastOrDefault(adapter => adapter.CanServe(source));
+    /// <summary>Tells whether a step always runs and no broker of this host runs it.</summary>
+    private bool IsUnserved(ISourceAdapter adapter, AdapterDescriptor descriptor, string stepKey) =>
+        descriptor.Steps.Any(step => step.Key == stepKey && !step.IsOptional)
+        && !steps.Any(broker => broker.AdapterKey == adapter.Key && broker.StepKey == stepKey);
 
     private static bool Checks(PipelineTargetSpec target) => target.Operations.Any(operation => operation.Type == WorkType.Check);
 

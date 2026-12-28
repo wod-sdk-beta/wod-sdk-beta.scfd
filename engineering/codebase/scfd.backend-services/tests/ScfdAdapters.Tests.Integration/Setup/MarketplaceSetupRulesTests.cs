@@ -9,6 +9,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace ScfdAdapters.Tests.Integration.Setup;
@@ -135,6 +136,24 @@ public sealed class MarketplaceSetupRulesTests
         SchemaSnapshot.ChangedColumns(changed, await host.SettingsOfAsync(Key)).Should().BeEmpty("a mode the source already has is not written again");
     }
 
+    [Fact]
+    public async Task Setup_ShouldSetUpImportOnlySites_WhenTheInstanceOpensItsSourcesToModels()
+    {
+        await using var host = await SetupHost.StartAsync(SetupHost.NewClock(), services =>
+        {
+            services.AddScfdListingContentSources().UseEveryMarketplaceSite();
+            services.Configure<ScfdContentSourceOptions>(options => options.DefaultModelProcessingMode = ModelProcessingModeType.Auto);
+        });
+
+        var result = await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven));
+
+        Value(result).Searches.Should().Contain(search => search.IsImportOnly);
+        (await host.ScalarAsync<string>("""
+            SELECT string_agg(DISTINCT (s.url LIKE '%/import')::text || ':' || t.model_processing_mode_type, ',')
+            FROM scfd.content_source_settings t JOIN scfd.content_sources s ON s.id = t.content_source_id
+            """)).Should().Be("false:auto,true:off", "only an import source takes no model, whatever the instance's default");
+    }
+
     private static void Loaded(IServiceCollection services)
     {
         Provisioned(services);
@@ -148,6 +167,7 @@ public sealed class MarketplaceSetupRulesTests
         services.AddScfdListingContentSources();
         services.RemoveAll<ContentPackageDeclaration>();
         services.RemoveAll<PipelinePlanDeclaration>();
+        services.RemoveAll<SourceReaderBinding>();
         SetupHost.AddUnrelatedPackage(services);
     }
 

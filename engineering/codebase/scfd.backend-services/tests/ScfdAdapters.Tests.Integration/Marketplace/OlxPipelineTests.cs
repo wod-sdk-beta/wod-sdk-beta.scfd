@@ -27,6 +27,7 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
@@ -57,7 +58,7 @@ public sealed class OlxPipelineTests
         Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
         Guid source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
+            Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { Key = new(OlxConstants.SourceKey), ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             // OLX's robots.txt disallows the filter this test follows across pages.
             ModelProcessingModeType = ModelProcessingModeType.Off, RobotsPolicyType = RobotsPolicyType.Ignore,
         })).Id;
@@ -154,7 +155,7 @@ public sealed class OlxPipelineTests
         Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" }));
         Guid source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
-            Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
+            Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { Key = new(OlxConstants.SourceKey), ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             ModelProcessingModeType = ModelProcessingModeType.Off,
         })).Id;
         Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration

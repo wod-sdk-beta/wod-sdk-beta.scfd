@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -6,6 +7,8 @@ using Npgsql;
 using Scfd.Tests.Integration.Delivery;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -16,6 +19,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -86,12 +90,12 @@ public sealed class PipelinePlanSyncTests
         await using (var host = await StartAsync(forward, files: null, services =>
         {
             PlanSamples.Load(services, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit), poster);
-            services.AddSingleton(other);
+            services.AddSingleton(other).UseReader(new PlanSamples.SiteAdapter(), "poster_site");
         }))
             await host.SyncedAsync();
         await using (var host = await StartAsync(backward, files: null, services =>
         {
-            services.AddSingleton(other);
+            services.AddSingleton(other).UseReader(new PlanSamples.SiteAdapter(), "poster_site");
             PlanSamples.Load(services, poster, reversed, reversed);
         }))
             await host.SyncedAsync();
@@ -164,7 +168,7 @@ public sealed class PipelinePlanSyncTests
         await using var second = await StartAsync(connectionString, files, services =>
         {
             PlanSamples.Load(services, PlanSamples.Plan(declared));
-            services.AddSingleton<ISourceAdapter>(new PlanSamples.SiteAdapter { Types = [WorkType.Capture, WorkType.Check, WorkType.Refresh] });
+            services.UseReader(new PlanSamples.SiteAdapter { Types = [WorkType.Capture, WorkType.Check, WorkType.Refresh] }, PlanSamples.SourceKey);
         });
         await second.SyncedAsync();
 
@@ -399,6 +403,7 @@ public sealed class PipelinePlanSyncTests
     [InlineData("route of a legacy row", "RouteTaken")]
     [InlineData("selection", "SelectionChanged")]
     [InlineData("operation", "UnsupportedOperation")]
+    [InlineData("step", "MissingStep")]
     [InlineData("limits", "RefusedByAdapter")]
     [InlineData("adapter", "NoAdapter")]
     public async Task Sync_ShouldFailAndRollBack_WhenATargetCannotBeApplied(string broken, string code)
@@ -430,6 +435,8 @@ public sealed class PipelinePlanSyncTests
                 services.AddSingleton(PlanSamples.Package).AddSingleton(PlanSamples.Plan(targets));
             else
                 PlanSamples.Load(services, PlanSamples.Plan(targets));
+            if (broken == "step")
+                services.RemoveAll<IStepBroker>();
         });
         var error = (await host.SyncAsync()).ShouldFail();
 
@@ -437,9 +444,30 @@ public sealed class PipelinePlanSyncTests
             .Be((ContentPackageSyncStageType.PipelinePlans, AppErrorType.Validation, PlanSamples.SourceKey));
         var logged = host.Parts.Events.SyncEvents.Should().ContainSingle().Subject;
         (logged.Id, logged.Properties["Failures"]).Should().Be((2103, $"-:Cause:Validation:{code}"));
+        if (code is "NoAdapter" or "UnsupportedOperation" or "MissingStep")
+            ((ValidationError)error.Cause!).Failures.Single().Message.Should().StartWith($"Content source {PlanSamples.SourceKey}: ");
         (await PipelinePlanSnapshot.RowsAsync(connectionString)).Should().Be(rows);
         (await ScalarAsync<string>(connectionString, "SELECT name FROM scfd.content_publishers")).Should().Be("Old name");
         host.Eligible.Ids.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Sync_ShouldNameTheSourceAndWriteNothing_WhenTwoReadersAreBoundToIt()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using var host = await StartAsync(connectionString, files, services =>
+        {
+            PlanSamples.Load(services, PlanSamples.Plan(PlanSamples.Stalls));
+            services.AddSingleton(new SourceReaderBinding(new GenericSourceAdapter(ContentSourceReadMethod.Page), new ContentSourceKey(PlanSamples.SourceKey)));
+        });
+
+        (await host.SyncAsync()).ShouldFail().StageType.Should().Be(ContentPackageSyncStageType.Composition);
+
+        var logged = host.Parts.Events.SyncEvents.Should().ContainSingle().Subject;
+        (logged.Id, logged.Properties["ContentSourceKey"], logged.Properties["Failures"]).Should().Be((2103, PlanSamples.SourceKey, "-:Cause:Validation:DuplicateReader"));
+        (await ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_publishers")).Should().Be(0);
+        host.Parts.FileUploads.Uploads.Should().Be(0);
     }
 
     [Theory]
@@ -582,7 +610,7 @@ public sealed class PipelinePlanSyncTests
         await using (var blind = await StartAsync(connectionString, files, services =>
         {
             LoadWithPosts(services);
-            services.AddSingleton<ISourceAdapter>(new PlanSamples.SiteAdapter { Types = [WorkType.Capture] });
+            services.UseReader(new PlanSamples.SiteAdapter { Types = [WorkType.Capture] }, PlanSamples.SourceKey);
         }))
         {
             var sourceId = (await blind.SyncedAsync()).AcceptedContentSourceIds.Single();
@@ -788,7 +816,7 @@ public sealed class PipelinePlanSyncTests
     private static void LoadWithoutCheck(IServiceCollection services)
     {
         PlanSamples.Load(services, PlanSamples.Plan(PlanSamples.Stalls with { Operations = [PlanSamples.Stalls.Operations[0]] }));
-        services.AddSingleton<ISourceAdapter>(new PlanSamples.SiteAdapter { Types = [WorkType.Capture] });
+        services.UseReader(new PlanSamples.SiteAdapter { Types = [WorkType.Capture] }, PlanSamples.SourceKey);
         services.AddScfdEngine();
     }
 

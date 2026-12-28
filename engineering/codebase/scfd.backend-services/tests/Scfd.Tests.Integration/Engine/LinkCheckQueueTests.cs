@@ -30,7 +30,7 @@ public sealed class LinkCheckQueueTests
     [Fact]
     public async Task CheckRuns_ShouldQueueEachDueLinkOnce_WhenSevenSectionsShareTheSource()
     {
-        await using var host = await EngineHost.StartAsync(services => services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>());
+        await using var host = await EngineHost.StartAsync(services => services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(ContentSourceKeys.SourceKey("www.olx.uz")));
         string[] sections =
         [
             OlxSourceAdapter.ApartmentRentCatalog, OlxSourceAdapter.HouseRentCatalog, OlxSourceAdapter.DailyRentCatalog,
@@ -79,6 +79,28 @@ public sealed class LinkCheckQueueTests
         EngineHost.Data(await runs.StartAsync(active.PipelineId, WorkType.Check));
 
         (await host.DrainAsync()).Should().Be(2, "nobody works a paused pipeline's run, so its links are due to the others");
+    }
+
+    [Fact]
+    public async Task CheckRun_ShouldLeaveALink_WhenAPausedPipelinesWorkerStillReadsIt()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var paused = await StartWithTwoLinksAsync(host, new(), ManualCheck());
+        var active = await host.RegisterAsync(schedules: [ManualCheck()], pipelineScope: new() { Url = "https://mstar.uz/other" });
+        host.Clock.Advance(TimeSpan.FromHours(6));
+        host.Fetcher.Calls.Clear();
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
+        EngineHost.Data(await runs.StartAsync(paused, WorkType.Check));
+        var reading = await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None);
+        EngineHost.Data(await runs.SetPausedAsync(paused, true));
+
+        EngineHost.Data(await runs.StartAsync(active.PipelineId, WorkType.Check));
+        await engine.ExecuteAsync(reading!, CancellationToken.None);
+        await host.DrainAsync();
+
+        host.Fetcher.Calls.Should().BeEquivalentTo([First, Second], "only the link nobody reads yet is due to the others");
     }
 
     [Fact]
@@ -325,8 +347,8 @@ public sealed class LinkCheckQueueTests
     {
         await using var host = await EngineHost.StartAsync(services =>
         {
-            services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>();
-            services.AddSingleton<ISourceAdapter>(new PlanSamples.SiteAdapter { Types = [WorkType.Capture] });
+            services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(ContentSourceKeys.SourceKey("www.olx.uz"));
+            services.UseReader(new PlanSamples.SiteAdapter { Types = [WorkType.Capture] }, "ads_example_source");
         });
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();

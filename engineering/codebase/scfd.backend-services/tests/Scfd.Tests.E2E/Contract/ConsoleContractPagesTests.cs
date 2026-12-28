@@ -12,9 +12,11 @@ using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Ai.Providers;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -47,9 +49,10 @@ public sealed partial class ConsoleContractPagesTests
             // The registered content packages and catalogs name real sites; the pages record made-up ones only.
             services.RemoveAll<ContentPackageDeclaration>();
             services.RemoveAll<PipelinePlanDeclaration>();
+            services.RemoveAll<SourceReaderBinding>();
             services.RemoveAll<IContentSourceCatalog>();
             services.AddSingleton<IContentSourceCatalog>(catalog);
-            services.AddSingleton<ISourceAdapter, ConsoleFixtureAdapter>();
+            services.AddSharedReader(new ConsoleFixtureAdapter()).BindGenericReaders(ContentSourceReadMethod.Sitemap);
             services.AddSingleton<IDeliveryPostFilter, ConsoleFixtureFilter>();
             services.AddKeyedSingleton<ICaptureProcessor, ConsoleFixtureProcessor>(ConsoleFixtureProcessor.ProcessorKey);
         }, Start);

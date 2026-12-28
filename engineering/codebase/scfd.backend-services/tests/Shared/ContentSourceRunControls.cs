@@ -7,20 +7,20 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace Scfd.Tests.Shared;
 
-/// <summary>Sets a stored source's pause and model mode in the store, for tests that need a run control.</summary>
+/// <summary>Sets a stored source's status and model mode in the store, for tests that need a run control.</summary>
 public static class ContentSourceRunControls
 {
     /// <summary>Writes what is given to the source's settings row and returns the source as the registry reads it.</summary>
-    public static async Task<Result<ContentSourceModel>> SetAsync(IServiceProvider services, Guid contentSourceId, bool? isPaused = null,
+    public static async Task<Result<ContentSourceModel>> SetAsync(IServiceProvider services, Guid contentSourceId, ContentSourceStatus? status = null,
         ModelProcessingModeType? mode = null, bool? isAiAllowed = null)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
         var row = await db.ContentSourceSettings.SingleAsync(source => source.ContentSourceId == contentSourceId);
 
-        if (isPaused is { } paused)
+        if (status is { } state)
         {
-            row.Status = paused ? ContentSourceStatus.Paused : ContentSourceStatus.Active;
+            row.Status = state;
             row.StateSince = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
         }
         if (isAiAllowed is { } allowed)

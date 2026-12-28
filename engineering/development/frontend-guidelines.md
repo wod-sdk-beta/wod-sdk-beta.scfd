@@ -65,6 +65,11 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - Over cover images, use the Ocharo Events glass badge treatment. `InertPill` with `InertPillVariant.Tint`
   uses the SDK tint surface, a dark translucent wash, and white icon and text; `Frost` sits on an already blurred panel. Keep labels short and provide a meaningful
   accessible name for each icon-only pill.
+- A post card's pills keep the darker shade of a card without a photo until the photo it shows has loaded, and for good
+  when it fails, so white text reads on the pale tile and nothing changes on a failure (`data-pictured`,
+  `imagelessCardPillClass`).
+- What lies over a photo takes `OverMediaStyle`, and what a card shows only on hover or focus takes `MediaCardReveal`
+  (`src/to-extract/presentation/display/overMedia`); `MediaCardCarouselControls` draws a card's arrows.
 - Listing cards lead with an offer pill and share one layout for price, rooms, area, floor and location. Keep
   the original title available as the card link's accessible name and on the detail page. Flag conflicting
   floor values for review and keep the captured values in the detailed record.
@@ -319,6 +324,10 @@ Defer to `wod-ws/conventions/development/frontend/`.
   pointer.
 - `BackLink` is muted above the page header, names the place it returns to (`Posts of Afisha.uz`, `All subjects`) and
   has a visible focus ring for the keyboard.
+- `src/to-extract/presentation/` holds the generic pieces bound for the SDK, in its folders: `CalendarHeatmap`,
+  `ChoicePicker`, `TooltipLines`, `OverMediaStyle` and `MediaCardCarouselControls`. `presentation.md` there says where each
+  goes and what the SDK has already. A named choice is a `ChoicePicker` built from its options list; a tooltip of several
+  facts is `TooltipLines`, one fact per line in its tone.
 - `CalendarHeatmap` is an SDK extraction candidate: the SDK's `HeatmapCalendarGrid` (`@wod-sdk-beta/fe/presentation/display`)
   copied from `fe-v0.0.77`, with a `tooltip` slot that renders each day as a card and a finger's tap that shows the card,
   held open for its buttons, instead of choosing the day. It is generic, no product term inside; once it looks right it
@@ -395,6 +404,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   last collection as read-only text and the run control, a toggle-shaped `KnobButton`, each with a tooltip. It has no
   type or publisher pill and no type watermark: the breadcrumb shows the type's icon and names the publisher, and screen
   readers get the type from the state line.
+- `ContentSourceHeaderHealth` draws the state line, `ContentSourceHeaderReading` the last collection and
+  `ContentSourceHeaderRun` the run control; the header keeps the identity, the trend and the layout, and passes each the
+  source and the current time.
 - The avatar links to the source's home page and, on hover or keyboard focus, shows an open-external icon over a tinted
   tile. Touch: the tile stays hidden, since a tap opens the page at once; the avatar reaches 48px through its own
   `after:-inset-1`.
@@ -434,9 +446,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   "couldn't stop", for 4 seconds. Only a started run that later fails is reported, by the session.
 - A start or stop that got no answer is no refusal: the control claims no failure, and the session says in a notice that
   the result is unknown (§ Console session).
-- A source that is off reads "source off" as its last collection and "off" on the run control, whose knob is dimmed with
-  its fast-forward; the run control is disabled unless a run still goes on. Without permission to run the source, the
-  control still shows the next run.
+- A source that is not active keeps its last collection and names its state. The run control is dimmed and disabled and says
+  why, unless a run still goes on. Without permission to run the source, the control still shows the next run.
 
 ### Sources gallery and words
 
@@ -455,8 +466,11 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   bar, unlike the dollar's vertical stroke. It sits on Lucide's 24-unit grid with its stroke, beside `DollarSign`,
   `Euro` and `RussianRuble`, and takes the icon adapter shape (a numeric `size` plus SVG attributes), so the SDK `Icon`
   decides whether it is decorative or labelled.
-- `ContentSourceWords` is the one place the Sources area's words are made; every engine term is turned into the screen
-  vocabulary there (§ Workspace) before it reaches the screen.
+- The Sources area's words are made in one file per concern -- `ContentSourceWords` (sources), `DateWords`, `RunWords`,
+  `StopReasonWords`, `CollectionScheduleWords`, `OverviewWords` and `RevisionWords`; every engine term is turned into the
+  screen vocabulary there (§ Workspace) before it reaches the screen.
+- Generic formatting (ages, spans, dates, time units) is staged for the fe sdk in `src/to-extract` (`to-extract.md`); the
+  word files pass it their English words, `en-GB` and the viewer's time zone.
 - An attention row's fact is one problem in one line, without its section, which heads the row's group: `Post Preview
   Capture failed · rate limited`, `Post FollowUp Capture backlog · 12 queued · 3 failed`, `3 failures in a row`,
   `Reading is paused · rate limited`. A backlog names its failed items only when there are some.
@@ -573,10 +587,10 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   the source's last collection changes -- never on a timer.
 - It takes getters, not the client's shallow ref: a shallow ref in the sources makes the watcher run on every change of
   `source()`, so each overview refresh would replay this switch and reset the list.
-- Until run events arrive over SignalR, a new or finished run refreshes the head -- the source's last collection, or any
-  section's last run of any kind, so a finished Post Content Processing run refreshes the Processed tab too -- and the
-  Overview's summary (§ Source tabs). The section key is one string, since a new array on each overview poll would
-  fire every time.
+- A new or finished run refreshes the head -- the source's last collection, or any section's last run of any kind, so a
+  finished Post Content Processing run refreshes the Processed tab too -- and the Overview's summary (§ Source tabs).
+  The tabs watch the pool, which the run feed keeps fresh (§ Console session). The section key is one string, since a
+  new array on each overview read would fire every time.
 - `UseFilterAddress` keeps a page's filters in the address as Ocharo's `bindAddressFilters` does:
   `bindTextFilterAddress` for filters of one value each (Runs, Pipelines, Subjects), and `UseContentSourceFilterAddress`
   on top of it for the filter bar (keys in § Source page filters and activity). On mount an address holding any of the
@@ -603,8 +617,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   value, how sure the answer is, its quotes from the post and its unsure flags; each processing pass with its final
   call and earlier attempts; the links to the captured post and the original. The tags and links sit below the header
   on a narrow page. A section the post has no data for does not show.
-- `ProcessedWords` builds the extraction rows from a done answer: each extracted field as a label and a value, with the
-  quotes the answer keeps behind it and its unsure flags attached. A field the answer left empty has no row;
+- `ExtractionRowWords` builds the extraction rows from a done answer: each extracted field as a label and a value, with
+  the quotes the answer keeps behind it and its unsure flags attached. A field the answer left empty has no row;
   registration dates and rental terms come from the evidence alone, which carries their value; flags that name no row
   come back apart, so no flag is lost.
 - The brand mark's tooltip has one line per answer, the pass named first -- `tags haiku-5-5 · …`,
@@ -618,6 +632,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - A pass row shows the mark of the provider that answered (a rule's glyph for a rule), the pass and its model, then the
   final call's start time, duration, cost, tokens, prompt and run. The pass's other calls -- a retry after a failure, an
   earlier re-run -- fold into a block with their outcome and cost.
+- A pass SCFD gave up on (`isParked`: its 12th charged failure) wears the warning pill `Gave up after 12 tries`
+  (`ParkedPassPill`) on the card, beside the page's Tags and Extraction and on its pass row. The console has no re-run, so
+  the pill's tooltip names the last error and the host verb, `processing rerun --posts <id> --use-case <pass>`.
 - `ProcessingPassWords` splits a capture processor's id into its parts: `rental-terms@2:anthropic/claude-haiku-5-5:prompt-3`
   names the schema, the route that answered and the prompt version; `saved-reading@1` names only the schema. It finds
   the call an answer came from: the one with the pass's inference id, else the newest that succeeded, else the newest
@@ -627,9 +644,13 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 
 ### Console session
 
-- `createScfdConsole` makes the console's shared session -- the connection, the pool and its data, refreshed on an
-  interval, and every mutation the panels run; call it from a component's setup, as `ScfdConsoleProvider` does. The
-  provider shares one session with every SCFD panel inside, refreshing every five seconds; key it to start a fresh one.
+- `createScfdConsole` makes the console's shared session -- the connection, the pool and its data, and every mutation
+  the panels run; call it from a component's setup, as `ScfdConsoleProvider` does. The provider shares one session with
+  every SCFD panel inside; key it to start a fresh one.
+- The session joins one store per area, each a file beside `ScfdConsole.ts` that holds its own state, writes and reset:
+  `ConnectionStore`, `AccessStore` (operator and scopes), `ActionStore` (one write at a time, and its notices),
+  `ContentSourcesStore`, `PipelinesStore`, `RunsStore`, `PostsStore`, `SubjectsStore` and `SubscribersStore`. A new
+  read or action goes into its area's store and one line of `createScfdConsole`'s answer.
 - Connecting loads the visible registry before the workspace shows. A refused key or sign-in drops the client; any other
   failure keeps it, so `retryConnect` can try again without a reload.
 - A console that connects with an API key learns from the source catalog whether the key operates SCFD: 401 and 403 say it
@@ -639,12 +660,24 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - `ConsolePool` holds everything the console reads of the open workspace and keeps on screen, apart from the session's
   actions: one slot per list, each with its own state, so a list shows as soon as it arrives. Every read ends within 15
   seconds, as failed when it hangs.
-- Each refresh makes seven requests on every page, however many pipelines there are: 84 a minute. One of them,
-  `listRuns([])`, reads the newest runs of every pipeline and waits for no other list. A pipeline the answer holds no
-  run of has none, and a failed read keeps every pipeline's last good rows. The read has one state, `runsState`, and one
-  retry, `retryRuns()`, which reads all runs again.
-- `refresh()` always reads afresh and cancels the refresh and the runs retry under way, so no answer from before a
-  change lands after it, and it resolves once the fresh lists are on screen. The timer leaves a refresh under way alone.
+- The pool follows the client's `runFeed` (`RunFeedClient` in the kit) over one connection per console. By default it is
+  the hub of [contract.md § Run feed](../architecture/contract.md#run-feed): a cookie session opens a WebSocket without
+  negotiation; a console with an API key uses long polling, since a browser puts no header on a WebSocket. A client with
+  its own `fetch` has no feed unless `createScfdClient` is given one, and a session that may not read runs opens none.
+- While the feed is connected nothing is asked on a timer. A change reads the four lists a run moves (runs, sources,
+  pipelines, overviews): 250 ms after the first, once for all that arrive together, then at most every three seconds,
+  which is 80 requests a minute under a steady stream. A change that arrives during a read gets the next one.
+- The other lists (publishers, subscriptions, subscribers) and other operators' edits are read again when the browser tab
+  is seen again and after every write. A hidden tab asks nothing. A failed read brings the timer back until one succeeds.
+- A lost connection says nothing to the user: the pool polls every five seconds until the feed is back, then reads the
+  four lists once to catch up. The feed tries again after about a second, then ever later, up to a minute.
+- A full refresh makes seven requests on every page, however many pipelines there are: 84 a minute while polling. One of
+  them, `listRuns([])`, reads the newest runs of every pipeline and waits for no other list. A pipeline the answer holds
+  no run of has none, and a failed read keeps every pipeline's last good rows. The read has one state, `runsState`, and
+  one retry, `retryRuns()`, which reads all runs again.
+- `refresh()` always reads afresh and cancels the refresh, the change read and the runs retry under way, so no answer
+  from before a change lands after it, and it resolves once the fresh lists are on screen. The timer leaves a refresh
+  under way alone.
   A pipeline a write answers with is kept at once, so the next edit builds on it even when the read after it fails.
 - `ScfdConnectPanel` is the signed-out screen's card: Identity sign-in, the embedding app's message, or an API key form
   for a console that owns its connection. It shows while the session connects, too; a managed connection that failed
@@ -750,7 +783,9 @@ them away and drops the demo client and its data.
   is paused after three refusals in a row, Concerts' discovery failed, its processing was cancelled and 12 found links
   wait for a Post FollowUp Capture; Exhibitions' discovery is overdue and its processing is running. uzexpocentre.uz
   failed once. caex.uz is healthy.
-- The run the demo keeps in progress never advances, so the Overview always has a running stage. A stage schedule's
+- A run started in the demo waits 2 seconds, works 2 seconds and completes, whoever reads it; each step goes out on the
+  demo's own run feed (`DemoRunFeed`), which is always connected, so the console shows it as it does the hub's.
+- The run the demo keeps in progress never ends, so the Overview always has a running stage. A stage schedule's
   stored next time stands in for a scheduler that has not caught up; it comes due at that time, else rolled forward from
   its newest run by its interval.
 - `DemoDetailsKinds` (`capture`, `postFollowUpCapture`) mirrors the service's
@@ -771,22 +806,33 @@ them away and drops the demo client and its data.
   the service does: each available section's three stages, what needs the operator, and the days with any run or new
   post.
 - Catalog: turning on a `new` entry sets it up first -- one source per address, no sections and no schedules, as the
-  service does. Neither switch changes a source's pause, so an `off` entry resumes as it was. A set-up source is filed
+  service does. Neither switch changes a source's pipelines, so an `off` entry resumes as it was. A set-up source is filed
   under its site's publisher, declared on first use.
 - The general query runs over synthetic rows: search over title and text, OR within a key and AND across keys, the
   three sorts, and facets that count the search and every selection but their own, zero counts kept; processed posts
   read their filter facts from the saved post.
 - A pass's calls follow the inference log: the final call that produced the answer and, when `failedId` is set, a
   rate-limited call two minutes before it; a rule's answer has no calls.
+- One demo post's tags pass failed and is parked after 12 tries; `demoRerunStatus` is what
+  `GET api/processing/reruns/{runId}` answers over it. Neither the client nor the console reads a re-run yet.
 - The media policy is held in memory as the real API holds it in settings: Media reads and saves it.
 - The two footer review cases come first among the posts, keeping the existing demo posts' ids.
 
 ## Key-route browser suite
 
-`pnpm test:browser` runs `browser/KeyRoutes.browser.ts` in Chromium and WebKit over the demo client at the sizes of
-`widths-automated.md`; `playwright.config.ts` serves the demo on its own port and stops it after. The package build
-must exist first (`pnpm build:packages`), as for `dev:demo`. Assertions are generic only; component tests live in the
-SDK.
+`pnpm test:browser` runs `browser/*.browser.ts` in Chromium and WebKit over the demo client; `playwright.config.ts` serves
+the demo on its own port and stops it after. The package build must exist first (`pnpm build:packages`), as for
+`dev:demo`. `KeyRoutes.browser.ts` opens every key route at the sizes of `widths-automated.md`, and its assertions are
+generic only. `LiveRuns.browser.ts` shows a started run move on by itself while a quiet console asks nothing.
+`ConsoleLayout.browser.ts` measures the console's own layout, so component tests need not assert classes;
+`ConsoleControls.browser.ts` drives the carousel, the picker, the calendar and the search by mouse, keys and finger, and
+checks that every control has a name. SDK components are tested in the SDK.
+
+`Pages.browser.ts` opens a page of every route at 320, 768 and 1440 px, one test a page, and fails one that scrolls
+sideways, cuts words or controls (`cutBoxes`), lets one control take part of another's central 24px square, leaves a
+control unnamed or logs an error. A new route adds its path there. A wrapped row of links or chips closer than 44px
+sets `--coarse-hit-gap` to its own gap, so no touch hit area covers a neighbour. The rest of this section is about
+`KeyRoutes.browser.ts`.
 
 - Three runs share each page size: `mouse` (no touch); `touch` (`hasTouch` and `isMobile`, what a phone, a tablet or
   DevTools device mode reports); `touch rules` (a mouse, with every input media query answered as touch, so our own

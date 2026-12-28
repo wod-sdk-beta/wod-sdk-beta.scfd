@@ -36,7 +36,7 @@ public sealed class ContentSourceModeServiceTests
         var other = await host.SeedSourceAsync(new("other_source"));
         await StoreSettingsAsync(host, RepositoryRows.Settings(source) with
         {
-            Status = ContentSourceStatus.Paused,
+            Status = ContentSourceStatus.Unavailable,
             CatalogKey = "test.mode",
             CapabilityPolicy = """{"monthUsd":30}""",
             RobotsPolicyType = Enum.GetValues<RobotsPolicyType>()[^1],
@@ -117,7 +117,7 @@ public sealed class ContentSourceModeServiceTests
         // The stamp commits on the catalog's own connection and takes no scheduler lock.
         var catalog = new PostgresContentSourceCatalogRepository(
             host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), new UtcClock(host.Clock));
-        rival.Then = () => catalog.StampAsync("test.mode", [source.Id]);
+        rival.Then = () => catalog.StampRangeAsync("test.mode", [source.Id]);
         rival.Statements.Clear();
 
         var result = await host.RunAsync<IContentSourceModeService, Result>(

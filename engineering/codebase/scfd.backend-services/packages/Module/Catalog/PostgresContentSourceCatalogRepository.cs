@@ -77,7 +77,7 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
     /// <param name="key">The entry's key.</param>
     /// <param name="contentSourceIds">The sources.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    public async Task StampAsync(string key, IReadOnlyCollection<Guid> contentSourceIds, CancellationToken cancellationToken = default)
+    public async Task StampRangeAsync(string key, IReadOnlyCollection<Guid> contentSourceIds, CancellationToken cancellationToken = default)
     {
         if (contentSourceIds.Count == 0)
             return;

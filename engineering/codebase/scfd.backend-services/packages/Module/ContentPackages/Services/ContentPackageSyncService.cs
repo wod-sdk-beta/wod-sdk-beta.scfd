@@ -13,9 +13,11 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
 
@@ -27,6 +29,8 @@ internal sealed class ContentPackageSyncService(
     IContentSourceSyncService sources,
     IContentSourceCategorySyncService categories,
     PipelinePlanSyncService pipelines,
+    SourceReaders readers,
+    IEnumerable<IStepBroker> steps,
     ScfdDbContext db,
     IEnumerable<IContentPackageSyncHook> hooks,
     EligibleContentSources eligible,
@@ -42,6 +46,8 @@ internal sealed class ContentPackageSyncService(
         if ((ContentPackageCompositionRules.Validate(snapshot) ?? PipelinePlanRules.Validate(plans, snapshot, clock.UtcNow)) is { } invalid)
             return Result<ContentPackageSyncSummary>.Fail(
                 ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.Composition, invalid, null, null));
+        if (SourceReaderRules.Validate(readers, [.. steps], snapshot) is { } misread)
+            return Result<ContentPackageSyncSummary>.Fail(misread);
 
         ContentPackageDeclaration[] packages = [.. snapshot.Distinct<ContentPackageDeclaration>(ReferenceEqualityComparer.Instance)];
         if (packages.Length == 0)
@@ -54,7 +60,7 @@ internal sealed class ContentPackageSyncService(
         var sourceSpecs = packages.SelectMany(package => package.ContentSources).ToArray();
         // The same binding listed twice is one binding.
         var bindings = packages.SelectMany(package => package.CategoryBindings ?? [])
-            .DistinctBy(binding => (binding.ContentSourceKey, binding.ExternalCategoryType)).ToArray();
+            .DistinctBy(binding => (binding.ContentSourceKey, binding.ExternalCategoryType, binding.CategorySetKey)).ToArray();
 
         // Logos go to Files before the transaction: no out-of-process call holds the transaction open.
         if ((await publishers.UploadLogosAsync(publisherSpecs, cancellationToken))

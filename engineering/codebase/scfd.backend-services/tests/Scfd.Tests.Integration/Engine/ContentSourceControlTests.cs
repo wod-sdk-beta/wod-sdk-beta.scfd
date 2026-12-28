@@ -18,7 +18,7 @@ namespace Scfd.Tests.Integration.Engine;
 public sealed class ContentSourceControlTests
 {
     [Fact]
-    public async Task MasterPause_ShouldStopNewAndQueuedWork_WithoutChangingSectionChoices()
+    public async Task UnavailableSource_ShouldStopNewAndQueuedWork_WithoutChangingSectionChoices()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
@@ -37,7 +37,7 @@ public sealed class ContentSourceControlTests
         other = EngineHost.Data(await runs.SetPausedAsync(other.Id, true));
         var queued = EngineHost.Data(await runs.StartAsync(pipeline.Id));
 
-        EngineHost.Data(await ContentSourceRunControls.SetAsync(host.Services, pipeline.ContentSourceId, isPaused: true)).Status.Should().Be(ContentSourceStatus.Paused);
+        EngineHost.Data(await ContentSourceRunControls.SetAsync(host.Services, pipeline.ContentSourceId, ContentSourceStatus.Unavailable)).Status.Should().Be(ContentSourceStatus.Unavailable);
         (await engine.QueueDueAsync()).Should().Be(0);
         (await host.ProcessAsync()).Should().BeFalse();
 
@@ -48,10 +48,10 @@ public sealed class ContentSourceControlTests
         EngineHost.Data(await registry.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
         EngineHost.Data(await registry.GetPipelineAsync(other.Id)).Should().BeEquivalentTo(other);
 
-        EngineHost.Data(await ContentSourceRunControls.SetAsync(host.Services, pipeline.ContentSourceId, isPaused: false)).Status.Should().Be(ContentSourceStatus.Active);
+        EngineHost.Data(await ContentSourceRunControls.SetAsync(host.Services, pipeline.ContentSourceId, ContentSourceStatus.Active)).Status.Should().Be(ContentSourceStatus.Active);
         EngineHost.Data(await runs.StartAsync(pipeline.Id)).Id.Should().Be(queued.Id);
         EngineHost.Data(await registry.GetPipelineAsync(other.Id)).Should().BeEquivalentTo(other);
-        (await engine.QueueDueAsync()).Should().Be(0, "the run queued before the pause is still active");
+        (await engine.QueueDueAsync()).Should().Be(0, "the run queued before the source stopped answering is still active");
         await host.DrainAsync();
         host.Clock.Advance(TimeSpan.FromHours(1));
         (await engine.QueueDueAsync()).Should().Be(1);
@@ -93,12 +93,12 @@ public sealed class ContentSourceControlTests
         after.Sections.Single().LastRun.Should().Match<ContentSourceSectionRunModel>(last => last.RunId == run.Id && last.Type == WorkType.PostPreviewCapture);
         after.LastPostFollowUpCapture.Should().BeNull("a discovery run captures no post details");
 
-        EngineHost.Data(await ContentSourceRunControls.SetAsync(host.Services, source, isPaused: true));
-        var paused = EngineHost.Data(await overview.ListOverviewAsync()).Single();
+        EngineHost.Data(await ContentSourceRunControls.SetAsync(host.Services, source, ContentSourceStatus.Unavailable));
+        var unavailable = EngineHost.Data(await overview.ListOverviewAsync()).Single();
 
-        paused.Status.Should().Be(ContentSourceCollectionStatus.Idle);
-        paused.NextPostFollowUpCaptureAt.Should().BeNull();
-        paused.Sections.Single().PostFollowUpCaptureType.Should().BeNull();
+        unavailable.Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention);
+        unavailable.NextPostFollowUpCaptureAt.Should().BeNull();
+        unavailable.Sections.Single().PostFollowUpCaptureType.Should().BeNull();
     }
 
     [Theory]
@@ -116,7 +116,7 @@ public sealed class ContentSourceControlTests
         var source = EngineHost.Data(await registry.Declarer().DeclareContentSourceAsync(declaration)).Id;
         await host.ExecuteAsync("UPDATE scfd.content_source_settings SET status=@state::scfd.content_source_status WHERE content_source_id=@id", ("state", state), ("id", source));
 
-        EngineHost.Data(await registry.Declarer().DeclareContentSourceAsync(declaration with { IsPaused = true })).Id.Should().Be(source);
+        EngineHost.Data(await registry.Declarer().DeclareContentSourceAsync(declaration with { ModelProcessingModeType = ModelProcessingModeType.Off })).Id.Should().Be(source);
         (await host.ScalarAsync<string>("SELECT status FROM scfd.content_source_settings WHERE content_source_id=@id", ("id", source))).Should().Be(state);
     }
 }

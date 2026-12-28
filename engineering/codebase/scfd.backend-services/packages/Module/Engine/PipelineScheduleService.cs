@@ -5,6 +5,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -13,7 +14,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Provides the narrow writes of a stored pipeline's schedules, under the scheduler's lock.</summary>
-internal sealed class PipelineScheduleService(ScfdDbContext db, IEnumerable<ISourceAdapter> adapters, IUtcClock clock) : IPipelineScheduleService
+internal sealed class PipelineScheduleService(ScfdDbContext db, SourceReaders readers, IUtcClock clock) : IPipelineScheduleService
 {
     /// <inheritdoc />
     public async Task<Result> TurnOnAsync(Guid pipelineId, IReadOnlyList<ScheduleDeclaration> schedules, CancellationToken cancellationToken = default)
@@ -117,7 +118,7 @@ internal sealed class PipelineScheduleService(ScfdDbContext db, IEnumerable<ISou
     private async Task EnableChecksAsync(Guid contentSourceId, CancellationToken cancellationToken)
     {
         var source = await db.ContentSourceSettings.AsNoTracking().SingleAsync(row => row.ContentSourceId == contentSourceId, cancellationToken);
-        await StoredLinkChecks.EnableAsync(db, adapters, source.ToModel(), cancellationToken);
+        await StoredLinkChecks.EnableAsync(db, readers, source.ToModel(), cancellationToken);
     }
 
     /// <summary>Tells whether the scheduler runs the row by itself.</summary>

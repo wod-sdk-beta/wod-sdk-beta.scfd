@@ -17,6 +17,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -37,7 +38,7 @@ internal sealed partial class ModulePostBroker(
     ImpliedTagResolver implied,
     ListingFieldMaps listingMaps,
     ScfdDbContext db,
-    IEnumerable<ISourceAdapter> adapters,
+    SourceReaders readers,
     ILogger<ModulePostBroker> logger) : IPostBroker
 {
     private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
@@ -101,7 +102,7 @@ internal sealed partial class ModulePostBroker(
             }
             var linkId = Guid.CreateVersion7(now);
             await PostgresLinkRepository.InsertAsync(connection, transaction, linkId, contentSourceId, postId.Value, capture, UrlKey(capture),
-                StoredLinkChecks.CanCheck(adapters, source.ToModel()), now, cancellationToken);
+                StoredLinkChecks.CanCheck(readers, source.ToModel()), now, cancellationToken);
             await PostgresLinkRepository.InsertScheduleAsync(connection, transaction, linkId, capture.CapturedAtUtc, cancellationToken);
             link = new CapturedLinkModel { Id = linkId, PostId = postId.Value, Status = LinkStatus.Live };
         }
@@ -164,7 +165,7 @@ internal sealed partial class ModulePostBroker(
         if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null)
             return "A capture and an envelope with its extraction stamp are required.";
 
-        (capture, envelope) = (StoredText.Clean(capture), StoredText.Clean(envelope));
+        (capture, envelope) = (capture.WithoutNul(), envelope.WithoutNul());
 
         if (string.IsNullOrWhiteSpace(capture.ExternalKey) || !IsWebUrl(capture.Url) || !IsWebUrl(capture.RequestUrl) || !IsWebUrl(capture.FinalUrl) || !Enum.IsDefined(capture.RoleType))
             return "A capture requires a source-local key and absolute HTTP(S) URLs.";

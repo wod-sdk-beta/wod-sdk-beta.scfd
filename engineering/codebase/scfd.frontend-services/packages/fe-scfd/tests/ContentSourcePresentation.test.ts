@@ -26,7 +26,7 @@ describe('a source this host has not loaded', () => {
       { status: 'needsAttention' },
       { status: 'idle' },
       { status: 'idle', sections: [] },
-      { contentSourceStatus: 'paused' },
+      { contentSourceStatus: 'unavailable' },
       { contentSourceStatus: 'retired' },
     ];
     for (const state of states) expect(contentSourceStateLabel({ ...source, ...state })).toBe('Not available');

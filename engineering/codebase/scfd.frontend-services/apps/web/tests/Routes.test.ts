@@ -456,12 +456,7 @@ describe('Available', () => {
 
     await router.push('/sources');
     await vi.waitFor(() => expect(wrapper.find('article[aria-label="birbir.uz"]').exists()).toBe(true));
-    // Kultura.uz resumes as it was, which is disabled, so only the unfiltered page lists it.
-    expect(wrapper.find('article[aria-label="Kultura.uz"]').exists()).toBe(false);
-    await wrapper
-      .findAll('button')
-      .find((button) => button.text() === 'Active only')!
-      .trigger('click');
+    // Kultura.uz resumes as it was, with its sections as they stood.
     await vi.waitFor(() => expect(wrapper.find('article[aria-label="Kultura.uz"]').exists()).toBe(true));
   });
 

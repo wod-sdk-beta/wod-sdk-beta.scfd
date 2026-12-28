@@ -262,8 +262,8 @@ it, and every gate reads it when it acts, not when the work was queued.
 | Delivery | the event writes and the selector scope | writes no event for a post whose every link is an off source |
 | Section staging at boot | `ReconcileScfdContentSourceSectionsAsync` | is skipped |
 
-- Turning off takes the scheduler lock the master pause takes; a step already in flight may finish.
-- Turning on again resumes the source as it was: neither switch changes its pause, schedules, sections or
+- Turning off takes the scheduler lock; a step already in flight may finish.
+- Turning on again resumes the source as it was: neither switch changes its status, schedules, sections or
   model-processing mode.
 - Nothing is deleted: rows, posts, captures, runs, subscriptions and their logs stay; events delivered before stay
   delivered, and turning off emits no `post.unmatched`.
@@ -329,7 +329,7 @@ it, and every gate reads it when it acts, not when the work was queued.
   sources. Each card has **Turn on**; its count sits in the sidebar.
 - A catalog source's Settings tab reads "Turned on for this instance" with **Turn off**. A confirm names the entry and
   every source it covers, and says what stops and what stays; the console then opens Available.
-- The Sources gallery's "Available only" toggle becomes "Active only": it hides paused and unavailable sources, which
+- The Sources gallery's "Available only" toggle becomes "Active only": it hides the sources that do not answer, which
   is a different question.
 - The demo client seeds `new` and `off` entries, so Available renders in `pnpm dev:demo`.
 

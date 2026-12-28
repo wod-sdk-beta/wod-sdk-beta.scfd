@@ -52,7 +52,7 @@ public sealed class StoreRejectionTests
     [Fact]
     public async Task Listing_ShouldBeSaved_WhenItsTextHoldsANulCharacter()
     {
-        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<IStepBroker>(new NulCatalog()));
+        await using var host = await EngineHost.StartAsync(services => services.ReplaceStepBrokers(_ => new NulCatalog()));
         var pipeline = (await host.RegisterAsync()).PipelineId;
 
         var run = await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
@@ -112,6 +112,8 @@ public sealed class StoreRejectionTests
         host.Fetcher.Calls.Count(url => url == First).Should().Be(1);
         (await host.ScalarAsync<string>("SELECT last_error FROM scfd.work_item WHERE state='failed'"))
             .Should().Be($"The store rejected the data (PostgresException {state}).");
+        (await SaveOperationAsync(host, First))
+            .Should().Be($"failed The store rejected the data (PostgresException {state}). Refused 1: {First} (PostgresException {state}).");
         (await host.ScalarAsync<string>("SELECT detail_state FROM scfd.discoveries WHERE url=@url", ("url", First))).Should().Be("failed");
         (await host.ScalarAsync<int>("SELECT detail_attempts FROM scfd.discoveries WHERE url=@url", ("url", First))).Should().Be(1);
         (await host.ScalarAsync<DateTimeOffset>("SELECT next_detail_at FROM scfd.discoveries WHERE url=@url", ("url", First)))
@@ -120,12 +122,12 @@ public sealed class StoreRejectionTests
     }
 
     [Theory]
-    [InlineData(false, "A capture requires a source-local key and absolute HTTP(S) URLs.")]
-    [InlineData(true, "The store rejected the data (PostgresException 23514).")]
-    public async Task Page_ShouldKeepItsOtherCaptures_WhenTheStoreRefusesTheMiddleOne(bool isRejectedByPostgres, string message)
+    [InlineData(false, "A capture requires a source-local key and absolute HTTP(S) URLs.", "Validation")]
+    [InlineData(true, "The store rejected the data (PostgresException 23514).", "PostgresException 23514")]
+    public async Task Page_ShouldKeepItsOtherCaptures_WhenTheStoreRefusesTheMiddleOne(bool isRejectedByPostgres, string message, string kind)
     {
         await using var host = await EngineHost.StartAsync(services =>
-            services.AddSingleton<IStepBroker>(new ThreeEvents(isMiddleUnnamed: !isRejectedByPostgres)));
+            services.ReplaceStepBrokers(_ => new ThreeEvents(isMiddleUnnamed: !isRejectedByPostgres)));
         var pipeline = (await host.RegisterAsync()).PipelineId;
         if (isRejectedByPostgres)
             await host.ExecuteAsync($"""
@@ -145,6 +147,7 @@ public sealed class StoreRejectionTests
         EngineHost.Data(await runs.GetAsync(queued.Id)).Message.Should().Be(message);
         (await host.ScalarAsync<string>("SELECT state||' '||last_error FROM scfd.work_item WHERE target=@url", ("url", Entry)))
             .Should().Be("done " + message);
+        (await SaveOperationAsync(host, Entry)).Should().Be($"completed Refused 1: https://mstar.uz/events/2 ({kind}).", "the trace names the capture");
         await host.DrainAsync();
         var run = EngineHost.Data(await runs.GetAsync(queued.Id));
         (run.Status, run.Captured, run.NewPosts, run.Failed, run.Pages)
@@ -277,6 +280,12 @@ public sealed class StoreRejectionTests
         CREATE TRIGGER fixture_refuse_capture BEFORE INSERT ON scfd.captures FOR EACH ROW EXECUTE FUNCTION scfd.fixture_refuse_capture();
         """);
 
+    /// <summary>Reads how the save of a page's captures ended in its run's trace, and what it says.</summary>
+    private static Task<string> SaveOperationAsync(EngineHost host, string url) => host.ScalarAsync<string>("""
+        SELECT (o->'result'->>'status')||' '||(o->'result'->>'message') FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id=a.work_item_id,
+          jsonb_array_elements(a.operations) o WHERE w.target=@url AND o->>'key'='save-capture'
+        """, ("url", url));
+
     private static async Task DiscoverAsync(EngineHost host, Guid pipeline, params string[] urls)
     {
         host.Fetcher.Set(Entry, Listing(urls), "application/xml");
@@ -311,6 +320,8 @@ public sealed class StoreRejectionTests
     private sealed class ScriptedProcessor(Func<CaptureProcessResult> answer) : ICaptureProcessor
     {
         public string Key => "fixture@1";
+
+        public bool IsAiRequired => false;
 
         public Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default) => Task.FromResult(answer());
     }

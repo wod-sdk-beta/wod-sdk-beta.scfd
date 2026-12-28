@@ -36,7 +36,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourceProcessedPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
-        var adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source)) as IContentSourceConfigurationProvider;
+        var adapter = readers.Of(source) as IContentSourceConfigurationProvider;
         var started = ContentSourceProcessedQuerySelection.Start(source, query, clock.UtcNow, pipelines, adapter);
 
         if (started is Result<ContentSourceProcessedQuerySelection>.Failure { Error: var error })
@@ -75,6 +75,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker
             new()
             {
                 PassType = ProcessingPassType.PostTags, Status = post.Tags.Status, ErrorType = post.Tags.ErrorType,
+                IsParked = post.Tags.IsParked, FailureCount = post.Tags.FailureCount,
                 InferenceId = row.TagsInference?.InferenceId, Answer = post.Tags.Answer,
                 Attempts = post.Tags.Answer.Rule is null ? AttemptsOf(PostTagsConstants.UseCase, row.TagsInference, logged) : [],
             },
@@ -83,6 +84,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker
             passes.Add(new ProcessedPassModel
             {
                 PassType = Stored<ProcessingPassType>(UseCaseText(extraction.UseCaseType)), Status = extraction.Status, ErrorType = extraction.ErrorType,
+                IsParked = extraction.IsParked, FailureCount = extraction.FailureCount,
                 InferenceId = row.ExtractionInference?.InferenceId, Answer = extraction.Answer,
                 Attempts = AttemptsOf(UseCaseText(extraction.UseCaseType), row.ExtractionInference, logged),
             });

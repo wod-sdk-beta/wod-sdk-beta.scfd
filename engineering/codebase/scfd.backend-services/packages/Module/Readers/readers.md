@@ -8,13 +8,15 @@ Generic readers parse fetched bytes without I/O. Named-source brokers reuse the 
 
 - A reader parses a `FetchedDocument`; it fetches nothing.
 - `Capture.ContentProjection` excludes metrics, ads, session and CDN tokens, so the content hash moves only on content.
-- Generic adapters over these readers implement `Steps.ISourceAdapter` for the `site`, `feed` and `page` read routes, chosen by the source's read method (`Sitemap`, `Feed`, `Page`).
+- Generic adapters over these readers implement `Steps.ISourceAdapter` for the `site`, `feed` and `page` read routes, one per read method (`Sitemap`, `Feed`, `Page`).
 
 ## Composition
 
 `AddScfdReaders()` registers parsers in order: sitemap, feed, ICS, JSON-LD event, plain page. It also registers
 `generic-site`, `generic-page` and `generic-feed`, each with `enumerate`,
-`detail`, and `check` step brokers. A host separately registers `IPageFetcher`; built-in steps never fetch through an
+`detail`, and `check` step brokers. They serve no source until the host says which read methods it leaves to them:
+`BindGenericReaders(ContentSourceReadMethod.Feed)` ([reader binding](../Engine/engine.md#reader-binding)). A source another reader is
+bound to stays with that reader. A host separately registers `IPageFetcher`; built-in steps never fetch through an
 unpaced `HttpClient`.
 
 - site capture starts at `scope.url`, or `https://{host}/sitemap.xml` (the host of the source URL); other capture starts

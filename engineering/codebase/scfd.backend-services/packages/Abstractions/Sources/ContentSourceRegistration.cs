@@ -4,15 +4,12 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a content source registration in an SCFD host.</summary>
-/// <remarks>Declaring a held key again overwrites the held source's pause and model mode from this declaration.</remarks>
+/// <remarks>Declaring a held key again overwrites the held source's model mode; an operator pauses its pipelines.</remarks>
 public sealed record ContentSourceRegistration
 {
     /// <summary>Gets the content source's specification.</summary>
     /// <remarks>Registration refuses an undeclared <see cref="ContentSourceSpec.ContentPublisherKey"/>.</remarks>
     public required ContentSourceSpec Spec { get; init; }
-
-    /// <summary>Gets whether the source is declared paused: its master pause stops every pipeline's collection.</summary>
-    public bool IsPaused { get; init; }
 
     /// <summary>Gets whether a model may read the source's text: any mode but off.</summary>
     public bool IsAiAllowed => ModelProcessingModeType != ModelProcessingModeType.Off;

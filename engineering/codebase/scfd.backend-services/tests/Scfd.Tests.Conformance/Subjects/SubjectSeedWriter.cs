@@ -36,7 +36,7 @@ internal static class SubjectSeedWriter
         foreach (var row in rows)
             changes.Add(row);
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, seed.SeenAtUtc, CancellationToken.None);
-        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, changes, seed.SeenAtUtc, CancellationToken.None);
+        await PostgresSubjectRepository.SaveOccurrenceRangeAsync(connection, transaction, rows, changes, seed.SeenAtUtc, CancellationToken.None);
         foreach (var relation in seed.Relations)
         {
             await using var command = new NpgsqlCommand("""

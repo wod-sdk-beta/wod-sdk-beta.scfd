@@ -49,7 +49,7 @@ internal sealed partial class SubjectResolver
         if (events.Count == 0)
             return;
 
-        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, Changes, now, ct);
+        await PostgresSubjectRepository.SaveOccurrenceRangeAsync(connection, transaction, rows, Changes, now, ct);
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
         await SubjectEventLog.AppendAsync(connection, transaction, events, ct);
     }

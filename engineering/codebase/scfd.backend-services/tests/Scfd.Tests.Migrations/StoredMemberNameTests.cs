@@ -56,7 +56,7 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
         collection.AddScfd().Configure(options => options.ConnectionString = connectionString);
         collection.AddFakeFiles();
         collection.Configure<MigrationOptions>(ScfdModuleConstants.MigrationSetName, options => options.AllowRollback = true);
-        collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources();
+        collection.AddScfdReaders().BindEveryGenericReader().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources();
         collection.AddScfdFetching();
         collection.AddScfdEngine();
         collection.AddScfdSubjectReads();
@@ -185,6 +185,7 @@ public sealed partial class StoredMemberNameTests : IAsyncLifetime
         await FluentActions.Awaiting(() => posts.GetPostAsync(post.Id)).Should().ThrowAsync<JsonException>("an old name leaves a required member out");
 
         (await Runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(Applied);
+        await services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).ReloadTypesAsync(CancellationToken.None);
 
         var read = (await posts.GetPostAsync(post.Id)).ValueOrThrow();
         JsonNode.DeepEquals(JsonSerializer.SerializeToNode(read), JsonSerializer.SerializeToNode(post)).Should().BeTrue("the post reads as it did when saved");

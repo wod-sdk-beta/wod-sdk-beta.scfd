@@ -1,16 +1,17 @@
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration;
 
-/// <summary>Resolves the same adapter precedence as run planning without making a source request.</summary>
-/// <param name="adapters">The runtime's explicitly installed adapters, in registration order.</param>
-public sealed class ContentSourceCapabilitiesResolver(IEnumerable<ISourceAdapter> adapters)
+/// <summary>Describes what the reader bound to a source can do, without making a source request.</summary>
+/// <param name="readers">Which reader serves each source.</param>
+public sealed class ContentSourceCapabilitiesResolver(SourceReaders readers)
 {
     /// <summary>Returns safe local capabilities for an already-authorized source.</summary>
     public ContentSourceCapabilitiesModel Describe(ContentSourceModel source)
     {
-        ISourceAdapter? adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source));
+        ISourceAdapter? adapter = readers.Of(source);
         ContentSourceConfigurationModel configuration = adapter is IContentSourceConfigurationProvider provider
             ? provider.DescribeConfiguration(source)
             : new()

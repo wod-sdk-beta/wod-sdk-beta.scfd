@@ -62,7 +62,7 @@ public sealed class PoolOfOneTests
                 new NpgsqlConnectionStringBuilder(options.ConnectionString) { MaxPoolSize = 1, Timeout = 3 }.ConnectionString);
             services.AddSingleton<ILoggerProvider>(logs);
             services.AddScfdSelectorDemand();
-            services.AddSingleton<ISourceAdapter>(new SectionImpliedTagsTests.OlxCatalog());
+            services.AddSharedReader(new SectionImpliedTagsTests.OlxCatalog());
             services.AddScfdEngine();
             PlanSamples.Load(services, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit));
         }, PostExtractionTests.Want("listing", "real-estate"));

@@ -198,7 +198,7 @@ internal sealed partial class SubjectBroker(
             await resolver.SettleAsync(into, intoRows, null, cancellationToken);
         from.MergedInto = into.Id;
 
-        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, intoRows.Concat(fromRows).DistinctBy(row => row.Id),
+        await PostgresSubjectRepository.SaveOccurrenceRangeAsync(connection, transaction, intoRows.Concat(fromRows).DistinctBy(row => row.Id),
             resolver.Changes, now, cancellationToken);
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, into, now, cancellationToken);
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, from, now, cancellationToken);
@@ -253,6 +253,7 @@ internal sealed partial class SubjectBroker(
         // The claim's statement returns them in no set order; a batch is worked oldest queued first, then by post.
         foreach (var claim in claims.OrderBy(claim => claim.QueuedAt).ThenBy(claim => claim.PostId))
         {
+            using var scope = logger.BeginClaimScope(claim);
             try
             {
                 var advice = advisor is null ? null
@@ -309,7 +310,7 @@ internal sealed partial class SubjectBroker(
             var events = SubjectEventLog.Diff(before, subject, rows, null, now, resolver.Changes);
 
             // Saved even when nothing changed: that marks the event as settled.
-            await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, resolver.Changes, now, ct);
+            await PostgresSubjectRepository.SaveOccurrenceRangeAsync(connection, transaction, rows, resolver.Changes, now, ct);
             await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, now, ct);
             await SubjectEventLog.AppendAsync(connection, transaction, events, ct);
             await transaction.CommitAsync(ct);

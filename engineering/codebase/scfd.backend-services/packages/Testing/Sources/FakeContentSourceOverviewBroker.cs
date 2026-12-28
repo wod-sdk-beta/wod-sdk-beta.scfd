@@ -79,7 +79,7 @@ public sealed class FakeContentSourceOverviewBroker(
             var details = contentSourceRuns.Where(run => ContentSourceCollectionSelection.IsDetailsRun(run.Type)).ToList();
             var lastPostFollowUpCapture = PostFollowUpCaptureOf(details.FirstOrDefault());
             var lastSuccessfulPostFollowUpCapture = PostFollowUpCaptureOf(details.FirstOrDefault(run => ContentSourceCollectionSelection.IsSuccessful(run.Status)));
-            var state = !readable ? source.Status == ContentSourceStatus.Paused ? ContentSourceCollectionStatus.Idle : ContentSourceCollectionStatus.NeedsAttention
+            var state = !readable ? ContentSourceCollectionStatus.NeedsAttention
                 : health.PausedUntil is not null ? ContentSourceCollectionStatus.NeedsAttention
                 : contentSourceRuns.Any(run => run.Status is RunStatus.Queued or RunStatus.Running) ? ContentSourceCollectionStatus.Collecting
                 : health.ConsecutiveFailures >= 3 || lastCollection?.Status == RunStatus.Failed
@@ -253,10 +253,14 @@ public sealed class FakeContentSourceOverviewBroker(
         var post = Processed(listed, seed);
         var passes = new List<ProcessedPassModel>
         {
-            new() { PassType = ProcessingPassType.PostTags, Status = post.Tags.Status, ErrorType = post.Tags.ErrorType, Answer = post.Tags.Answer },
+            new()
+            {
+                PassType = ProcessingPassType.PostTags, Status = post.Tags.Status, ErrorType = post.Tags.ErrorType, Answer = post.Tags.Answer,
+                IsParked = post.Tags.IsParked, FailureCount = post.Tags.FailureCount,
+            },
         };
         if (post.Extraction is { } extraction)
-            passes.Add(new ProcessedPassModel { PassType = extraction.UseCaseType == ExtractionUseCaseType.ExtractEvent ? ProcessingPassType.ExtractEvent : ProcessingPassType.ExtractListing, Status = extraction.Status, ErrorType = extraction.ErrorType, Answer = extraction.Answer });
+            passes.Add(new ProcessedPassModel { PassType = extraction.UseCaseType == ExtractionUseCaseType.ExtractEvent ? ProcessingPassType.ExtractEvent : ProcessingPassType.ExtractListing, Status = extraction.Status, ErrorType = extraction.ErrorType, Answer = extraction.Answer, IsParked = extraction.IsParked, FailureCount = extraction.FailureCount });
 
         return Result<ContentSourceProcessedPostDetailsModel>.Ok(new ContentSourceProcessedPostDetailsModel
         {
@@ -428,6 +432,7 @@ public sealed class FakeContentSourceOverviewBroker(
         Tags = new ProcessedTagsModel
         {
             Status = seed.Status, ErrorType = seed.ErrorType, IsCurrent = true, SubjectType = seed.SubjectType,
+            IsParked = seed.IsParked, FailureCount = seed.FailureCount,
             Domains = [.. seed.Domains.Select((key, index) => new ProcessedDomainModel(key, key, index == 0))],
             Topics = seed.Topics, About = seed.About, TimeframeType = seed.TimeframeType, TitleEn = seed.TitleEn,
             Confidence = seed.Confidence, Flags = seed.Flags, Answer = Answer(seed.Model, seed.PromptVersion, seed.AnsweredAtUtc),
@@ -441,6 +446,7 @@ public sealed class FakeContentSourceOverviewBroker(
                 Event = extraction.Status == ExtractionStatus.Done ? extraction.Event : null,
                 Listing = extraction.Status == ExtractionStatus.Done ? extraction.Listing : null,
                 Flags = extraction.Flags, Answer = Answer(extraction.Model, extraction.PromptVersion, seed.AnsweredAtUtc),
+                IsParked = extraction.IsParked, FailureCount = extraction.FailureCount,
             }
             : null,
     };

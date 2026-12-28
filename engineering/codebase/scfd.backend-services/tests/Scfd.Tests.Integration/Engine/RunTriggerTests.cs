@@ -49,7 +49,7 @@ public sealed class RunTriggerTests
     }
 
     [Fact]
-    public async Task MasterPause_ShouldLetAStartedScheduledRunFinish_AndHoldARunThatHasNotStarted()
+    public async Task UnavailableSource_ShouldHoldAStartedAndAWaitingRun_UntilItAnswersAgain()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
@@ -69,8 +69,25 @@ public sealed class RunTriggerTests
         (await host.ProcessAsync()).Should().BeTrue(); // The sitemap starts the run and queues its two details.
         var waiting = EngineHost.Data(await runs.StartAsync(other.Id));
 
-        EngineHost.Data(await ContentSourceRunControls.SetAsync(scope.ServiceProvider, pipeline.ContentSourceId, isPaused: true)).Status.Should().Be(ContentSourceStatus.Paused);
+        EngineHost.Data(await ContentSourceRunControls.SetAsync(scope.ServiceProvider, pipeline.ContentSourceId, ContentSourceStatus.Unavailable)).Status.Should().Be(ContentSourceStatus.Unavailable);
 
+        (await host.ProcessAsync()).Should().BeFalse("no run of the source may read it");
+        EngineHost.Data(await runs.GetAsync(scheduled.Id)).Status.Should().Be(RunStatus.Running);
+        EngineHost.Data(await runs.GetAsync(waiting.Id)).Status.Should().Be(RunStatus.Queued);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE run_id=@id AND state='queued'",
+            ("id", waiting.Id))).Should().BePositive();
+        host.Fetcher.Calls.Should().HaveCount(1, "only the sitemap was read before");
+
+        (await runs.StartAsync(pipeline.Id)).Should().BeOfType<Result<RunModel>.Failure>()
+            .Subject.Error.Type.Should().Be(AppErrorType.Forbidden);
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        (await engine.QueueDueAsync()).Should().Be(0, "the source's due schedule queues nothing");
+
+        var stopped = EngineHost.Data(await runs.CancelAsync(waiting.Id));
+
+        stopped.Status.Should().Be(RunStatus.Cancelled);
+        stopped.TriggerType.Should().Be(RunTriggerType.Manual);
+        EngineHost.Data(await ContentSourceRunControls.SetAsync(scope.ServiceProvider, pipeline.ContentSourceId, ContentSourceStatus.Active));
         (await host.DrainAsync()).Should().Be(2, "the started run finishes the details it queued");
         var finished = EngineHost.Data(await runs.GetAsync(scheduled.Id));
         finished.Status.Should().Be(RunStatus.Completed);
@@ -78,40 +95,23 @@ public sealed class RunTriggerTests
         finished.Captured.Should().Be(2);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE run_id=@id AND state<>'done'",
             ("id", scheduled.Id))).Should().Be(0);
-        EngineHost.Data(await runs.GetAsync(waiting.Id)).Status.Should().Be(RunStatus.Queued);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE run_id=@id AND state='queued'",
-            ("id", waiting.Id))).Should().BePositive();
-        host.Fetcher.Calls.Should().HaveCount(3, "the run that had not started fetched nothing");
-
-        (await runs.StartAsync(pipeline.Id)).Should().BeOfType<Result<RunModel>.Failure>()
-            .Subject.Error.Type.Should().Be(AppErrorType.Forbidden);
-        host.Clock.Advance(TimeSpan.FromHours(1));
-        (await engine.QueueDueAsync()).Should().Be(0, "a paused source's due schedule queues nothing");
-
-        var stopped = EngineHost.Data(await runs.CancelAsync(waiting.Id));
-
-        stopped.Status.Should().Be(RunStatus.Cancelled);
-        stopped.TriggerType.Should().Be(RunTriggerType.Manual);
     }
 
     [Theory]
     [InlineData("scfd.host_lane")]
     [InlineData("scfd.host_state")]
-    public async Task MasterPause_ShouldKeepAProtectivePauseHoldingAStartedRun(string table)
+    public async Task HostPause_ShouldHoldAStartedRun_UntilItEnds(string table)
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
             [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }]);
         Fixtures(host, count: 2);
         using var scope = host.Services.CreateScope();
-        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
-        var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).ContentSourceId;
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync([registration.PipelineId], RunListConstants.DefaultLimit)).Single();
         (await host.ProcessAsync()).Should().BeTrue();
-        EngineHost.Data(await ContentSourceRunControls.SetAsync(scope.ServiceProvider, source, isPaused: true));
         // A challenge, block or rate limit pauses the host or its lane, never the source's state.
         await host.ExecuteAsync($"UPDATE {table} SET paused_until=@until WHERE host_key='mstar.uz'",
             ("until", host.Clock.GetUtcNow().AddMinutes(20)));
@@ -126,17 +126,15 @@ public sealed class RunTriggerTests
     }
 
     [Fact]
-    public async Task MasterPause_ShouldLetAStartedRunResume_OnceItsRateLimitCooldownEnds()
+    public async Task RateLimitedRun_ShouldResume_OnceItsCooldownEnds()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
             [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }]);
         Fixtures(host, count: 2);
         using var scope = host.Services.CreateScope();
-        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
-        var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).ContentSourceId;
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync([registration.PipelineId], RunListConstants.DefaultLimit)).Single();
         (await host.ProcessAsync()).Should().BeTrue();
@@ -146,7 +144,6 @@ public sealed class RunTriggerTests
             UPDATE scfd.work_item SET outcome='rate_limited',not_before=@until
               WHERE id=(SELECT id FROM scfd.work_item WHERE run_id=@run AND state='queued' ORDER BY id LIMIT 1)
             """, ("run", scheduled.Id), ("until", host.Clock.GetUtcNow().AddMinutes(5)));
-        EngineHost.Data(await ContentSourceRunControls.SetAsync(scope.ServiceProvider, source, isPaused: true));
 
         (await host.ProcessAsync()).Should().BeFalse("the cooldown still holds the run");
 
@@ -157,17 +154,15 @@ public sealed class RunTriggerTests
     }
 
     [Fact]
-    public async Task MasterPause_ShouldLetAStartedRunResume_OnceTheHostsRetryAfterEnds()
+    public async Task RateLimitedRun_ShouldResume_OnceTheHostsRetryAfterEnds()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules:
             [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }]);
         Fixtures(host, count: 2);
         using var scope = host.Services.CreateScope();
-        var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
-        var source = EngineHost.Data(await registry.GetPipelineAsync(registration.PipelineId)).ContentSourceId;
         (await engine.QueueDueAsync()).Should().Be(1);
         var scheduled = EngineHost.Data(await runs.ListAsync([registration.PipelineId], RunListConstants.DefaultLimit)).Single();
         (await host.ProcessAsync()).Should().BeTrue();
@@ -182,7 +177,6 @@ public sealed class RunTriggerTests
             ("run", scheduled.Id), ("now", host.Clock.GetUtcNow()))).Should().Be(0, "only the host's retry-after holds the run");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.host_state WHERE host_key='mstar.uz' AND retry_after_until>@now",
             ("now", host.Clock.GetUtcNow()))).Should().Be(1);
-        EngineHost.Data(await ContentSourceRunControls.SetAsync(scope.ServiceProvider, source, isPaused: true));
 
         (await host.ProcessAsync()).Should().BeFalse("the host's retry-after still holds the run");
         host.Fetcher.Calls.Should().HaveCount(1, "only the sitemap was fetched before the hold");

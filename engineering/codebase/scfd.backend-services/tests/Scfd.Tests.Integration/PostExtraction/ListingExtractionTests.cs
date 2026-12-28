@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Tagging;
 using Microsoft.Extensions.DependencyInjection;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Ai.Evals;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
@@ -114,7 +115,7 @@ public sealed class ListingExtractionTests
             // The OLX field map reads the ad's attributes and seller; only the catalog below names its sections.
             services.AddSingleton<IListingFieldMap>(new OlxSourceAdapter());
             if (withCatalog)
-                services.AddSingleton<ISourceAdapter>(new OlxCatalog());
+                services.UseReader(new OlxCatalog(), "olx_uz_source");
         });
         var prompts = host.Scoped.GetRequiredService<IPromptsBroker>();
         foreach (var useCase in PostExtractionConstants.UseCases)
