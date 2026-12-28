@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PipelineModel, SubscriptionModel, TenantModel } from '../src/contracts';
 import SubscribersPanel from '../src/admin/scfdConsole/SubscribersPanel.vue';
-import { dateOf } from '../src/admin/scfdConsole/ContentSourceWords';
+import { dateOf } from '../src/admin/scfdConsole/DateWords';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));

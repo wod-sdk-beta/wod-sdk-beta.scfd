@@ -13,7 +13,9 @@ export {
 } from './scfdConsole/ScfdConsole';
 export type { ConsoleRouter } from './scfdConsole/UseFilterAddress';
 export type { ContentSourceSection } from './scfdConsole/ContentSourceSections';
-export { updatedWords, readMethodOf, runProblem, GalleryView, ReadMethod } from './scfdConsole/ContentSourceWords';
+export { updatedWords } from './scfdConsole/RevisionWords';
+export { readMethodOf, GalleryView, ReadMethod } from './scfdConsole/ContentSourceWords';
+export { runProblem } from './scfdConsole/RunWords';
 export { OtherPublisherKey, publisherElementId, type GalleryPublisher } from './scfdConsole/ContentPublishers';
 export { WorkInitials, WorkLabels } from './scfdConsole/PipelineActivity';
 export { platformInstanceTypeLabel } from './scfdConsole/ContentSourcePresentation';

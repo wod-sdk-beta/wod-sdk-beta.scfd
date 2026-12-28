@@ -13,7 +13,7 @@ import {
   TriggerWords,
   walkWords,
 } from '../src/admin/scfdConsole/PipelineSchedule';
-import { clockOf } from '../src/admin/scfdConsole/ContentSourceWords';
+import { clockOf } from '../src/admin/scfdConsole/DateWords';
 import { FetchOutcomeType } from '../src/contracts';
 
 describe('pipeline calendar schedules', () => {

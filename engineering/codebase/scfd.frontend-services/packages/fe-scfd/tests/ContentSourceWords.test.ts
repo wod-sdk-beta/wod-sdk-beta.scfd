@@ -2,25 +2,19 @@ import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import LastPostFollowUpCapturePill from '../src/admin/scfdConsole/LastPostFollowUpCapturePill.vue';
 import { runCountParts, runCounts, runKindWords } from '../src/admin/scfdConsole/PipelineActivity';
+import { ageOf, agoOf, eventDatesOf, timingOf, tookWords } from '../src/admin/scfdConsole/DateWords';
+import { attentionFact } from '../src/admin/scfdConsole/OverviewWords';
+import { updatedWords } from '../src/admin/scfdConsole/RevisionWords';
 import {
-  ageOf,
-  agoOf,
-  attentionFact,
-  eventDatesOf,
-  updatedWords,
   checkChoiceOf,
   intervalWords,
-  lastPostFollowUpCaptureNote,
   nextPostFollowUpCaptureWords,
   nextRunTiming,
   paceWords,
-  runProblem,
-  addressOf,
-  readMethodOf,
-  readMethodTitleOf,
-  timingOf,
-  tookWords,
-} from '../src/admin/scfdConsole/ContentSourceWords';
+} from '../src/admin/scfdConsole/CollectionScheduleWords';
+import { lastPostFollowUpCaptureNote, runProblem } from '../src/admin/scfdConsole/RunWords';
+import { addressOf } from '../src/admin/scfdConsole/WebAddresses';
+import { readMethodOf, readMethodTitleOf } from '../src/admin/scfdConsole/ContentSourceWords';
 import type { RunModel, ContentSourceAttentionModel, ContentSourcePostFollowUpCaptureModel } from '../src/contracts';
 import { FetchOutcomeType, RunReasonType } from '../src/contracts';
 

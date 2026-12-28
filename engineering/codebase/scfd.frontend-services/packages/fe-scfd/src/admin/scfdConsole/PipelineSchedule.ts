@@ -6,20 +6,21 @@ import {
   PipelineStageKind,
   ScheduleModeType,
 } from '../../contracts';
-import { latencyText } from './ProcessedWords';
-import { clockOf, outcomeWords, plural } from './ContentSourceWords';
+import { weekdayName } from '@wod-sdk-beta/fe/foundation/i18n';
+import { formatMeasuredDuration } from '../../to-extract/foundation/formatters/Duration';
+import { clockOf, DurationSymbols } from './DateWords';
+import { outcomeWords } from './RunWords';
+import { plural } from './ContentSourceWords';
 import { ScheduleRepeat } from './ScheduleRepeat';
 import {
   DaysPerWeek,
   MillisecondsPerMinute,
-  MillisecondsPerSecond,
   MinutesPerDay,
   MinutesPerHour,
-  SecondsPerHour,
   SecondsPerMinute,
   TimeFieldWidth,
-} from './TimeUnits';
-import { Weekday } from './Weekday';
+} from '../../to-extract/foundation/datetime/TimeUnits';
+import { isoWeekdayOf, Weekday, WeekFromMonday } from '../../to-extract/foundation/datetime/Weekday';
 
 /** The time of day a new calendar schedule starts at. @internal */
 const DefaultCalendarTime = '09:00';
@@ -83,23 +84,14 @@ export const TriggerWords: Record<RunTriggerType, string> = {
 export function durationWords(startedAtUtc?: string, finishedAtUtc?: string) {
   if (!startedAtUtc || !finishedAtUtc) return undefined;
   const ms = Date.parse(finishedAtUtc) - Date.parse(startedAtUtc);
-  if (!Number.isFinite(ms)) return undefined;
-  if (ms < MillisecondsPerMinute) return latencyText(Math.max(0, ms));
-  const seconds = Math.round(ms / MillisecondsPerSecond);
-  const hours = Math.floor(seconds / SecondsPerHour);
-  const minutes = Math.floor((seconds % SecondsPerHour) / SecondsPerMinute);
-  return hours ? `${hours}h ${minutes}m` : `${minutes}m ${seconds % SecondsPerMinute}s`;
+  return Number.isFinite(ms) ? formatMeasuredDuration(ms, DurationSymbols) : undefined;
 }
 
-export const Weekdays = [
-  { value: Weekday.Monday, label: 'Mon', name: 'Monday' },
-  { value: Weekday.Tuesday, label: 'Tue', name: 'Tuesday' },
-  { value: Weekday.Wednesday, label: 'Wed', name: 'Wednesday' },
-  { value: Weekday.Thursday, label: 'Thu', name: 'Thursday' },
-  { value: Weekday.Friday, label: 'Fri', name: 'Friday' },
-  { value: Weekday.Saturday, label: 'Sat', name: 'Saturday' },
-  { value: Weekday.Sunday, label: 'Sun', name: 'Sunday' },
-] as const;
+export const Weekdays = WeekFromMonday.map((value) => ({
+  value,
+  label: weekdayName(isoWeekdayOf(value), 'en-GB', 'short'),
+  name: weekdayName(isoWeekdayOf(value), 'en-GB', 'long'),
+}));
 
 export interface CalendarSchedule {
   repeat: ScheduleRepeat;

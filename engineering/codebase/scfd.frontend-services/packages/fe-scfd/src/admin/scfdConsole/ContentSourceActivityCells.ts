@@ -7,9 +7,9 @@ import {
 } from '@wod-sdk-beta/fe/presentation/display';
 import type { PipelineStageKind, ContentSourceDayActivityModel } from '../../contracts';
 import { StageOrder, WorkLabels } from './PipelineActivity';
-import { utcDayOf } from './ContentSourceWords';
+import { utcDayOf } from './DateWords';
 import { ActivityFigureKey } from './ActivityFigureKey';
-import { DaysPerWeek, IsoDateLength } from './TimeUnits';
+import { DaysPerWeek, IsoDateLength } from '../../to-extract/foundation/datetime/TimeUnits';
 
 /** The groups the busy days are split into. @internal */
 const TercileCount = 3;

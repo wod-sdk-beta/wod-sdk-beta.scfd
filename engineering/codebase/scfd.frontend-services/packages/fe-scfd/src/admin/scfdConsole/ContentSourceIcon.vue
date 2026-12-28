@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import ContentSourceMethodIcon from './ContentSourceMethodIcon.vue';
-import { imageSrcOf, readMethodOf, readMethodTitleOf } from './ContentSourceWords';
+import { imageSrcOf } from './WebAddresses';
+import { readMethodOf, readMethodTitleOf } from './ContentSourceWords';
 import { useContentSourceImages } from './UseContentSourceImages';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 

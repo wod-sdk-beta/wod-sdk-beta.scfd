@@ -1,7 +1,8 @@
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { type RunModel, PipelineStageKind, WorkType } from '../../contracts';
 
-import { distinctReasonWords, plural } from './ContentSourceWords';
+import { distinctReasonWords } from './RunWords';
+import { plural } from './ContentSourceWords';
 
 export const WorkLabels: Record<WorkType, string> = {
   postPreviewCapture: 'Post Preview Capture',

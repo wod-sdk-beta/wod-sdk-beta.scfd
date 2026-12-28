@@ -10,8 +10,8 @@ import {
   SubjectType,
 } from '../../contracts';
 
-import { eventDatesOf } from './ContentSourceWords';
-import { TimeFieldWidth } from './TimeUnits';
+import { eventDatesOf } from './DateWords';
+import { TimeFieldWidth } from '../../to-extract/foundation/datetime/TimeUnits';
 
 /** Every dash. @internal */
 const Dashes = /-/g;

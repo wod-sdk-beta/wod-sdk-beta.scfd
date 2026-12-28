@@ -1,4 +1,4 @@
-/** Defines the HTTP statuses the console reads. */
+/** Defines the HTTP statuses a client reads. */
 export const HttpStatus = {
   /** Refers to the unauthorized status (401). */
   Unauthorized: 401,

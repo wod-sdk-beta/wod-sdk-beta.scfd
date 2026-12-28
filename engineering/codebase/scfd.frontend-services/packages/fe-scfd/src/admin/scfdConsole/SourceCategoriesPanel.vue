@@ -5,7 +5,7 @@ import { type ContentSourceOverviewModel, ScfdScopeConstants } from '../../contr
 import ToggleTileGrid from './ToggleTileGrid.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { contentSourcePauseReason, contentSourceUnavailableReason } from './ContentSourcePresentation';
-import { CategoryWords } from './ContentSourceWords';
+import { CategoryWords } from './OverviewWords';
 import { isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';

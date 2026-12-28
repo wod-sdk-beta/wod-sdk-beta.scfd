@@ -26,11 +26,11 @@ import { AiBrandMark } from '@wod-sdk-beta/fe/domain/aiBrands';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import type { RunOperationModel } from '../../contracts/PipelineStagesModel';
 
-import { modelLabel } from './ProcessedWords';
+import { modelLabel } from './ModelAnswerWords';
 
 import { OperationState } from './OperationState';
 
-import { MillisecondsPerSecond } from './TimeUnits';
+import { MillisecondsPerSecond } from '../../to-extract/foundation/datetime/TimeUnits';
 
 /** The dashes and underscores a step key joins words with. @internal */
 const KeySeparators = /[-_]/g;

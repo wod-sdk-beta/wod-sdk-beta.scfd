@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { imageSrcOf, readMethodOf, ReadMethod } from './ContentSourceWords';
+import { imageSrcOf } from './WebAddresses';
+import { readMethodOf, ReadMethod } from './ContentSourceWords';
 import { useContentSourceImages } from './UseContentSourceImages';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 

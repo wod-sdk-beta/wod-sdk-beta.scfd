@@ -4,7 +4,7 @@ import { AiBrandMark } from '@wod-sdk-beta/fe/domain/aiBrands';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { InertPill, InertPillShape, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import PillIcon from './PillIcon.vue';
-import { markAttrsOf, markLabel } from './ProcessedWords';
+import { markAttrsOf, markLabel } from './ModelAnswerWords';
 import { Glyph } from './PostGlyphs';
 import { Size, SurfaceBlur } from '@wod-sdk-beta/fe/foundation/styles';
 

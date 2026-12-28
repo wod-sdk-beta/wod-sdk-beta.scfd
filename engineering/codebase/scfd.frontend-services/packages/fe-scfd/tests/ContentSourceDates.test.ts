@@ -11,7 +11,7 @@ afterEach(() => {
 async function wordsIn(timeZone: string) {
   vi.stubEnv('TZ', timeZone);
   vi.resetModules();
-  return import('../src/admin/scfdConsole/ContentSourceWords');
+  return import('../src/admin/scfdConsole/DateWords');
 }
 
 describe.each(['America/New_York', 'Asia/Tashkent', 'UTC'])('a day without a time, read in %s', (timeZone) => {

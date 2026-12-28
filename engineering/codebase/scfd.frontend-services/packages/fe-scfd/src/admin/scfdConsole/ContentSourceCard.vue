@@ -10,7 +10,8 @@ import ContentSourceMethodIcon from './ContentSourceMethodIcon.vue';
 import ContentSourceStatePill from './ContentSourceStatePill.vue';
 import { contentSourceLastCollection, platformInstanceTypeLabel } from './ContentSourcePresentation';
 
-import { addressOf, readMethodOf } from './ContentSourceWords';
+import { addressOf } from './WebAddresses';
+import { readMethodOf } from './ContentSourceWords';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 

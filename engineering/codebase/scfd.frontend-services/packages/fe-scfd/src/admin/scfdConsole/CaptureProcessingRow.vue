@@ -7,11 +7,10 @@ import type { PostProcessingModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
-import { markAttrsOf, markLabel, shortRunId } from './ProcessedWords';
+import { markAttrsOf, markLabel } from './ModelAnswerWords';
+import { shortRunId, processorOf } from './ProcessingPassWords';
 
-import { processorOf } from './ProcessingPassWords';
-
-import { agoOf, dateTimeOf } from './ContentSourceWords';
+import { agoOf, dateTimeOf } from './DateWords';
 import { Glyph } from './PostGlyphs';
 
 import { PlaceKind } from './PlaceKind';

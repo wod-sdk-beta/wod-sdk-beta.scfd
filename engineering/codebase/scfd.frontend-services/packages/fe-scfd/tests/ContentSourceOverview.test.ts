@@ -6,7 +6,8 @@ import { ref, shallowRef, type ShallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import ContentSourceOverviewTab from '../src/admin/scfdConsole/ContentSourceOverviewTab.vue';
 import { attentionGroups } from '../src/admin/scfdConsole/ContentSourceSummary';
-import { attentionFact, distinctReasonWords } from '../src/admin/scfdConsole/ContentSourceWords';
+import { attentionFact } from '../src/admin/scfdConsole/OverviewWords';
+import { distinctReasonWords } from '../src/admin/scfdConsole/RunWords';
 import type {
   ContentSourceAttentionModel,
   ContentSourcePostFollowUpCaptureModel,

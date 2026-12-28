@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import PostAgePill from './PostAgePill.vue';
-import { updatedAtOf } from './ContentSourceWords';
+import { updatedAtOf } from './DateWords';
 import { PostDateKind } from './PostDateKind';
 
 const props = defineProps<{
