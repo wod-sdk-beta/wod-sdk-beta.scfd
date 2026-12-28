@@ -60,6 +60,33 @@ public sealed class LaneClaimTests
         }
     }
 
+    [Fact]
+    public async Task Claim_ShouldGiveASerialRunOneFetch_WhenItsItemsWaitInTwoLanes()
+    {
+        await using var host = await StartAsync();
+        await host.ExecuteAsync("""
+            INSERT INTO scfd.host_lane(host_key,lane) SELECT host_key,'contact' FROM scfd.host_lane;
+            UPDATE scfd.work_item SET lane='contact' WHERE target LIKE '%/item/%'
+            """);
+        // One request is left of the budget, so a second item under way would spend one more.
+        await host.ExecuteAsync("UPDATE scfd.runs SET requests=@most-1", ("most", new ScfdEngineOptions().MaxRequests));
+        await using var other = host.NewProcess("other worker");
+
+        (await ClaimAsync(host, ClaimPoolType.Shared)).Should().NotBeNull();
+        using var scope = other.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<ScfdEngine>().ClaimAsync(ClaimPoolType.Shared, CancellationToken.None))
+            .Should().BeNull("a run without parallel fetches has one item under way, whatever its lanes");
+
+        await ReturnToQueueAsync(host);
+        for (var round = 0; round < 50; round++)
+        {
+            var claims = await Task.WhenAll(Task.Run(() => ClaimAsync(host, ClaimPoolType.Shared)), Task.Run(() => ClaimAsync(host, ClaimPoolType.Shared)));
+
+            claims.Count(claim => claim is not null).Should().Be(1, $"round {round} has one fetch");
+            await ReturnToQueueAsync(host);
+        }
+    }
+
     private static Task ReturnToQueueAsync(EngineHost host) => host.ExecuteAsync("""
         UPDATE scfd.work_item SET state='queued',attempts=0,lease_owner=NULL,lease_until=NULL;
         DELETE FROM scfd.step_attempts

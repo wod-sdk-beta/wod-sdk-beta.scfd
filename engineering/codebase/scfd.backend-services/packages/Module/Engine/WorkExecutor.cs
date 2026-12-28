@@ -114,13 +114,20 @@ internal sealed partial class WorkExecutor(
         }
         catch (OperationCanceledException)
         {
-            result = new StepResult { OutcomeType = FetchOutcomeType.FetchTimeout, Message = "The step exceeded its claim time budget." };
+            result = new StepResult
+            {
+                OutcomeType = FetchOutcomeType.FetchTimeout, Message = "The step exceeded its claim time budget.", ResourceUsage = context.Observed,
+            };
         }
         catch (Exception error)
         {
             string stackTrace = EngineExceptions.TraceOf(error);
             LogStepFailed(claim.Item.StepKey, claim.Item.RunId, ExceptionNames.NameOf(error), stackTrace);
-            result = new StepResult { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The step could not read its content. See the host log." };
+            result = new StepResult
+            {
+                OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The step could not read its content. See the host log.",
+                ResourceUsage = context.Observed,
+            };
         }
 
         int? httpStatus = result.OutcomeType is FetchOutcomeType.NetworkError or FetchOutcomeType.FetchTimeout

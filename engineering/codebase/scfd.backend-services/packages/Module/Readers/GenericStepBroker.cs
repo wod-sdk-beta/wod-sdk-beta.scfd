@@ -70,7 +70,7 @@ public sealed class GenericStepBroker : IStepBroker
         var bytes = response.ResourceUsage.Bytes;
         context.Observe(new StepSignal
         {
-            OutcomeType = response.OutcomeType, HttpStatus = document?.StatusCode, Bytes = bytes,
+            OutcomeType = response.OutcomeType, HttpStatus = document?.StatusCode, Requests = response.ResourceUsage.Requests, Bytes = bytes,
             ChallengeType = response.ChallengeType, RetryAfter = response.RetryAfter,
         });
 

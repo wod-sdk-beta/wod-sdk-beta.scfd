@@ -1,0 +1,31 @@
+HTTP/1.1 301 Moved Permanently
+Location: /item/1-concert-on-friday
+
+###
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Концерт в пятницу, вход свободный</title></head>
+<body>
+<header><a href="/account/login">Log in</a><dialog><form><input type="password" name="password"></form></dialog></header>
+<h1>Concert on Friday</h1>
+<p>The spring craft fair opens in the old town on Friday and runs for three days, with forty makers from nine regions.</p>
+<p>Potters, weavers and wood carvers show how a piece is made, from the raw material to the glaze, the knot or the last cut.</p>
+<p>Visitors can join a short class at each table. Places are given in the order people come, and children take part with an adult.</p>
+<p>The food court serves plov, samsa and fresh bread from ten in the morning. Drinking water is free at both gates.</p>
+<p>Entry is free on the first day. On the other two days a ticket costs 20 000 soum at the gate and nothing for children under seven.</p>
+<p>The nearest metro station is a ten minute walk away. Parking is closed for the weekend, so a taxi has to stop at the north gate.</p>
+<p>If it rains, the classes move into the hall behind the stage. The concert on Saturday evening stays outdoors in any weather.</p>
+<p>Makers who want a table next year can leave their names at the desk by the entrance until the fair closes on Sunday evening.</p>
+<p>The organisers count on six thousand visitors, a third more than last year, and ask everybody to bring a bag of their own.</p>
+<p>A map of the tables hangs at each gate. The numbers on it match the numbers on the tables, which are painted on the floor.</p>
+<p>Photographs are welcome everywhere except in the weaving tent, where the patterns belong to the families that made them.</p>
+<p>Lost things are kept at the desk for a month after the fair and are then given to the town's own museum shop.</p>
+<p>The winner of the glaze contest is named on Sunday at noon. Last year's winner sits on the jury and brings the first bowl.</p>
+<p>A bus leaves the railway station every half hour. The last one goes back at nine, half an hour after the concert ends.</p>
+<p>The hall opens an hour earlier for makers, who bring their own lamps, since the light behind the stage is poor.</p>
+<p>Next year the fair moves to the first weekend of May, when the nights are warmer and the school year is nearly over.</p>
+</body>
+</html>

@@ -99,8 +99,8 @@ public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallen
     // A redirect from a page to the site's sign-in page refuses the page that was asked for.
     private static bool IsLoginRedirect(ChallengeProbe probe) =>
         probe.RequestUri.AbsolutePath != probe.FinalUri.AbsolutePath && !HasLoginSegment(probe.RequestUri)
-        && (HasLoginSegment(probe.FinalUri) || PasswordField().IsMatch(probe.Body)
-            && Has(Title().Match(probe.Body).Value, "log in", "login", "sign in", "вход", "войти", "kirish"));
+        && (HasLoginSegment(probe.FinalUri)
+            || PasswordField().IsMatch(probe.Body) && SignInTitle().IsMatch(TextOf(Title().Match(probe.Body).Value)));
 
     private static bool HasLoginSegment(Uri uri) =>
         uri.AbsolutePath.Split('/').Any(segment => LoginSegments.Contains(Path.GetFileNameWithoutExtension(segment)));
@@ -128,6 +128,14 @@ public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallen
 
     private static string TextOf(string html) =>
         Spaces().Replace(WebUtility.HtmlDecode(Markup().Replace(html, " ")), " ").Trim();
+
+    // A title, or a part of it between separators, that asks to sign in; "вход" and "kirish" also name an entrance and its price.
+    [GeneratedRegex(
+        @"(?:^|[|·•:»–—-]\s*)(?:please )?(?:log|sign)[ -]?in (?:to|or|with|page|required)\b|\b(?:log|sign)[ -]?in\s*(?:$|[|·•:»–—-])"
+        + @"|(?:^|[|·•:»–—-]\s*)(?:вход|войти)(?: в (?:свой |ваш )?(?:личн|кабинет|аккаунт|систем|профил|уч[её]тн)| на сайт\b|\s*(?:$|[|·•»–—-]))"
+        + @"|(?:^|[|·•:»–—-]\s*)(?:(?:tizim|sayt|(?:shaxsiy )?kabinet|profil|akkaunt)ga )?kirish\s*(?:$|[|·•»–—-])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SignInTitle();
 
     // An age question, or a consent demanded before going on, in English, Russian and Uzbek.
     [GeneratedRegex(

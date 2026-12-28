@@ -106,6 +106,29 @@ public sealed class GenericChallengeDetectorTests
     }
 
     [Theory]
+    [InlineData("Вход", true)]
+    [InlineData("Вход в личный кабинет", true)]
+    [InlineData("Ярмарка — Войти", true)]
+    [InlineData("Customer Login | Fair", true)]
+    [InlineData("Please log in to the fair", true)]
+    [InlineData("Tizimga kirish", true)]
+    [InlineData("Вход свободный: концерт в пятницу", false)]
+    [InlineData("Выставка — вход 50 000 сум", false)]
+    [InlineData("Сдаётся магазин, отдельный вход", false)]
+    [InlineData("Kirish bepul: bahor yarmarkasi", false)]
+    public void Detect_ShouldNameTheLoginWall_OnlyWhenARenamedPagesTitleAsksToSignIn(string title, bool isWall)
+    {
+        // Every page of the site carries its sign-in dialog, so the password field alone says nothing.
+        var probe = Probe(200, $"<html><title>{title}</title><dialog><input type='password'></dialog>{new string('a', 4000)}</html>") with
+        {
+            RequestUri = new Uri("https://example.com/item/1"), FinalUri = new Uri("https://example.com/item/1-renamed"),
+        };
+
+        new GenericChallengeDetector(SystemUtcClock.Instance).Detect(probe)?.OutcomeType
+            .Should().Be(isWall ? FetchOutcomeType.LoginRequired : null);
+    }
+
+    [Theory]
     [InlineData("<title>Age verification</title>", "<button>Enter</button>")]
     [InlineData("<title>Welcome</title><p>Please confirm your age.</p>", "<a href='/in'>Yes, I am over 18</a>")]
     [InlineData("<p>Ёшингизни тасдиқланг</p>", "<input type='submit' value='Ha'>")]

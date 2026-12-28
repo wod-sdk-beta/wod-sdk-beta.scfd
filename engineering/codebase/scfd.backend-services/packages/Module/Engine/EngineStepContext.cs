@@ -39,6 +39,8 @@ internal sealed class EngineStepContext(
     /// <inheritdoc />
     public IBrowserRenderer? Browser { get; } = browser;
     internal List<StepSignal> Signals { get; } = [];
+    /// <summary>Gets what the observed answers cost, for a step that threw instead of reporting it.</summary>
+    internal FetchResourceUsage Observed => new() { Requests = Signals.Sum(signal => signal.Requests), Bytes = Signals.Sum(signal => signal.Bytes) };
 
     /// <inheritdoc />
     public bool IsDestinationAllowed(Uri destination) =>

@@ -49,13 +49,18 @@ internal sealed partial class WorkClaimer(
     private const string HostIsOpen = "COALESCE(GREATEST(hs.paused_until,hs.retry_after_until),@now)<=@now AND hs.next_allowed_at<=@reachable";
 
     // The pools' own rules: what a run r may still claim, and whether its lane h is free for it.
-    private static readonly string SharedRun = $"{ParallelFetches("r")}<=1";
+    private static readonly string SharedRun = $"""
+        {ParallelFetches("r")}<=1
+          AND NOT EXISTS(SELECT 1 FROM scfd.work_item busy WHERE busy.run_id=r.id AND busy.state='running' AND busy.lease_until>@now)
+        """;
 
     private static readonly string SharedLane = $"""
         NOT EXISTS(SELECT 1 FROM scfd.work_item busy JOIN scfd.runs busy_run ON busy_run.id=busy.run_id
             WHERE busy.host_key=h.host_key AND busy.lane=h.lane AND busy.state='running' AND busy.lease_until>@now
             AND {ParallelFetches("busy_run")}<=1)
         """;
+
+    private static readonly string SharedRule = $"{SharedRun} AND {SharedLane}";
 
     // Each running item is about to spend a request, so the last of a run's budget is not claimed twice; one may always run.
     private static readonly string ParallelRun = $"""
@@ -65,7 +70,7 @@ internal sealed partial class WorkClaimer(
         """;
 
     /// <summary>Holds the shared pool's claim.</summary>
-    internal static readonly string SharedClaimSql = ClaimSql($"{SharedRun} AND {SharedLane}");
+    internal static readonly string SharedClaimSql = ClaimSql(SharedRule);
 
     /// <summary>Holds the parallel pool's claim.</summary>
     internal static readonly string ParallelClaimSql = ClaimSql(ParallelRun);
@@ -243,7 +248,7 @@ internal sealed partial class WorkClaimer(
         DateTimeOffset now, CancellationToken ct) =>
         await connection.ScalarAsync(transaction, $"""
             SELECT 1 FROM scfd.runs r CROSS JOIN scfd.host_lane h
-            WHERE r.id=@run AND h.host_key=@host AND h.lane=@lane AND {(pool == ClaimPoolType.Shared ? SharedLane : ParallelRun)}
+            WHERE r.id=@run AND h.host_key=@host AND h.lane=@lane AND {(pool == ClaimPoolType.Shared ? SharedRule : ParallelRun)}
             """, ct, ("run", item.RunId), ("host", item.HostKey), ("lane", item.Lane), ("now", now),
                 ("requests", options.Value.MaxRequests)) is not null;
 

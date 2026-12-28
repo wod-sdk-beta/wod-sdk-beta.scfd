@@ -68,7 +68,8 @@ through `SourceFetchHandler`, which sends nothing that has not taken the host's 
 - **Robots refusals.** A detector's verdict that pauses a host does so on a robots answer too; a `Blocked` one on a `401`
   or `403` is left to the robots rule above, and a verdict about a page alone, such as a gate, leaves the answer its rules.
 - **Sign-in pages.** A redirect within the host to its sign-in page (a path such as `/login`, or a password field under a
-  sign-in title) is a login wall, not a page; it pauses the host also when robots or the source's routes keep that page unread.
+  title that asks to sign in) is a login wall, not a page; it pauses the host also when robots or the source's routes keep that
+  page unread. A title that only names an entrance or its price ("вход свободный", "kirish bepul") is a page's own.
 - **Pauses.** `HostPauseRules` holds what pauses the host and for how long, for this handler and SCFD's engine. A refusal, an
   HTTP or network error, an oversize reply and a reply awaited for half of `Timeout` pause the host under the lock; a status
   that rejects one request's form (`405`, `413`, `415`, `428`, `431`) ends that read alone. A refusal told by its status or

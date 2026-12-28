@@ -151,6 +151,7 @@ public sealed class GenericStepBrokerTests
         result.ResourceUsage.Requests.Should().Be(2);
         result.ResourceUsage.Bytes.Should().Be(17);
         context.Signals.Single().Bytes.Should().Be(17);
+        context.Signals.Single().Requests.Should().Be(2, "a run counts them when the page's reader throws");
     }
 
     [Fact]

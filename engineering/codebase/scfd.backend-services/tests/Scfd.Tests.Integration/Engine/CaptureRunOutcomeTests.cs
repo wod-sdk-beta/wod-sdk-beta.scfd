@@ -1,6 +1,8 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -83,6 +85,24 @@ public sealed class CaptureRunOutcomeTests
         (run.Status, run.CompletionReasonType).Should().Be((status, (RunReasonType?)RunReasonType.RequestLimit));
     }
 
+    [Fact]
+    public async Task Capture_ShouldKeepItsRequestBudget_WhenItsReaderThrowsOnEachDetail()
+    {
+        const int budget = 4;
+        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<ICaptureReader, ThrowingReader>());
+        var pipeline = (await host.RegisterAsync(limits: new() { MaxRequests = budget })).PipelineId;
+        string[] details = [.. Enumerable.Range(1, 9).Select(index => $"https://mstar.uz/events/{index}")];
+        host.Fetcher.Set(Entry, Listing(details), "application/xml");
+        foreach (var detail in details)
+            host.Fetcher.Set(detail, "{}", ThrowingReader.ContentType);
+
+        var run = await RunAsync(host, pipeline, WorkType.Capture);
+
+        host.Fetcher.Calls.Should().HaveCount(budget, "a page that was asked for is paid for, whatever its reader does");
+        (run.Requests, run.CompletionReasonType, run.Failed).Should().Be((budget, (RunReasonType?)RunReasonType.RequestLimit, budget - 1));
+        (await host.ScalarAsync<long>("SELECT sum(units)::bigint FROM scfd.resource_usage WHERE resource='requests'")).Should().Be(budget);
+    }
+
     [Theory]
     [InlineData(WorkType.Capture)]
     [InlineData(WorkType.PostFollowUpCapture)]
@@ -127,5 +147,16 @@ public sealed class CaptureRunOutcomeTests
         await host.DrainAsync();
 
         return EngineHost.Data(await runs.GetAsync(queued.Id));
+    }
+
+    /// <summary>A reader that meets a value of another JSON type than its site always sent.</summary>
+    private sealed class ThrowingReader : ICaptureReader
+    {
+        internal const string ContentType = "application/x-fixture";
+
+        public string Key => "throwing";
+        public bool CanRead(FetchedDocument document) => document.ContentType == ContentType;
+        public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("The element is a number.");
     }
 }

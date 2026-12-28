@@ -34,6 +34,14 @@ rows intact and avoid a general checksum repair.
   A file after 091 that drops, renames or narrows carries `-- @contract since=vX.Y.Z`, the first release that no longer
   reads what it removes: the migrator records it, and an older release refuses to start on that schema. `lint-allow`
   alone would record the file as harmless to every release.
+- `SchemaFingerprintTests` holds the schema the last migration leaves as text (`Snapshots/schema.txt`), and
+  `SchemaRollbackTests` rolls each migration back and applies it again over standing rows, holding what does not come
+  back (`Snapshots/rollbacks.txt`). Both files are renewed from `scfd.backend-services`, and their diff reviewed:
+  `SCFD_WRITE_SCHEMA=1 dotnet test tests/Scfd.Tests.Migrations --filter "FullyQualifiedName~Migrations.Schema"`.
+  - The standing rows are `Seeds/rows-at-108.sql`; later migrations apply over them. A table added after `108` gets its
+    rows in a seed of its own, applied after its migration, or its rollback is listed as reshaping an empty table.
+- `EfModelCatalogTests` compares the EF model's columns, types, nullability, keys and index names with the catalog. A
+  difference that stands is listed in the test with why it loses and refuses nothing.
 - `MigrationTests` checks single migrations: the schema and rows each leaves, and what its rollback restores.
 - `MigratedRowReadTests` migrates rows in the shape `066` left them to the latest schema, reads them back through the
   app's own brokers and repositories, then rolls back to that shape.
@@ -56,6 +64,9 @@ rows intact and avoid a general checksum repair.
     reading's listing, and another processor's result with such keys under their old names, which no migration renames.
 - `076`: the test fixture's `DescribeNewPublishers` trigger gives each publisher an older migration files from a source
   a description, so the forward run reaches `076` with no NULL left on an undeclared key; it works before the table exists.
+- `085`: `FillPublisherLogos` gives each publisher a logo after a table is created or altered, since a rollback below
+  `077` drops the logos and `085` stops without them. It writes `scfd.post_publishers` alone, which `088` renames away,
+  so no later migration runs under it; the guard's own test goes without it.
 - `040`: an exact kebab-case reason in a table's `error` column becomes its camelCase form, a message that only holds
   one and a missing error stay, and the rollback restores the kebab-case reasons.
 - `080` test fixtures: the eval tables are the AI module's own, cut to the columns the migration reads; host-case is a
@@ -521,9 +532,11 @@ rows intact and avoid a general checksum repair.
   compares it, and the listing facts it states (`../Search/search.md` § Query shape). A search built all of it again for every
   match. Two triggers on `scfd.posts` write the row in the post's own transaction and delete it once the post is gone, merged or
   purged, so older releases keep it in step. It drops `ix_posts_search_terms`, which indexed the same vector as an expression.
-  - Each statement commits by itself. The fill takes a post's row only where the trigger has not written it, so a writer waits
-    only for a post the fill has just written; a second run writes what is missing. The index is built concurrently, since the
-    triggers write its table.
+  - Each statement commits by itself. The fill leaves out a post some writer holds, since a transaction that writes several
+    posts could else wait for the fill while the fill waits for it; a second statement takes those few. A second run writes
+    what is missing. The index is built concurrently, since the triggers write its table.
+  - A writer of a post already filled waits until the fill ends, and it holds the posts lock meanwhile, so an older host that
+    still collects saves nothing for that long.
   - 200,000 synthetic posts of 130 words took 38 s to fill and 13 s to index on a busy machine, in a plain build; the concurrent
     one takes longer. They take 923 MB, against a posts table of 1,041 MB and 111 MB for the index it drops. Two such vectors
     fill a page; a store of short posts takes less.
@@ -544,8 +557,10 @@ rows intact and avoid a general checksum repair.
   Rollback drops the column, so a running pause loses its kind and keeps its reason.
 - `114-drop-source-pause` takes the operator's pause off a source: an operator pauses its pipelines. A `paused` source becomes
   `active`, each `active` pipeline of it becomes `paused` for the reason `operator`, and the type `content_source_status` loses the
-  label, so the upgrade starts no collection. A pipeline that already had a pause, or was proposed or archived, stays, and so do
+  label, so no stored pipeline starts to collect. A pipeline that already had a pause, or was proposed or archived, stays, and so do
   the schedules and the queued runs: they wait until an operator resumes the pipeline.
+  - The source itself counts as active again: the image copy asks for its posts' missing images, an import-only source takes
+    listings, and a pipeline a later plan adds to it starts active.
   - The type is built again without the label, so a host that was running reads the new type only after a restart, and a release
     before it, whose claim names `paused`, refuses to start (`-- @contract`).
   - Rollback gives the type its label back and leaves the rows: which sources were paused is not kept, and their pipelines stay
