@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AwesomeAssertions;
+using Scfd.Tests.Integration.Delivery;
 using Scfd.Tests.Integration.PostExtraction;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
@@ -14,7 +15,10 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using static Scfd.Tests.Integration.Subjects.SubjectsHost;
 
 namespace Scfd.Tests.Integration.Subjects;
@@ -275,6 +279,21 @@ public sealed class SubjectResolutionTests
 
         advisor.Seen.Should().HaveCount(calls);
         report.Outcome.Should().Be(calls == 0 ? "created" : "unsure", "without a model the resolver decides alone");
+    }
+
+    [Fact]
+    public async Task Advice_ShouldShowTheRunNearestTheClocksDay_WhenThePostStatesNoDate()
+    {
+        var advisor = new RecordingAdvisor();
+        await using var host = await StartAdvisedAsync(advisor);
+        await host.EventAsync("poetry-invite", Linked(Event("She'riyat Kechasi", null, [Run("2031-03-10"), Run("2034-06-20")], venue: "Teplo Store")));
+        host.Clock.SetUtcNow(new DateTimeOffset(2034, 6, 1, 9, 0, 0, TimeSpan.Zero));
+
+        await host.EventAsync("poetry-recap", Linked(Event("Poetry Evening at Teplo Store", null, role: "mention", venue: "Teplo Store")));
+
+        advisor.Offered.Should().ContainSingle().Which.StartsOn.Should().Be("2034-06-20", "the host's clock tells the day, not the database's");
+
+        static string Linked(string answer) => answer.Replace("\"link\":null", "\"link\":\"https://teplo.example/poetry\"", StringComparison.Ordinal);
     }
 
     [Fact]
@@ -661,6 +680,100 @@ public sealed class SubjectResolutionTests
         (await host.Subjects().ReportAsync()).ValueOrThrow().Should().BeEquivalentTo(new { Merged = 1L, KeptApart = 1L });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MergeAndSplit_ShouldLetOnlyTheFirstWin_WhenBothWaitForTheSubjectsLock(bool isMergeFirst)
+    {
+        await using var host = await StartAsync(options => options.CandidateFloor = 0.6);
+        var (_, tashkent) = await host.EventAsync("tfw", Event(Tfw, null, [Run("2025-10-20", "2025-10-25")]));
+        var (_, samarkand) = await host.EventAsync("sfw", Event(Tfw, null, [Run("2026-04-10")], city: "Samarkand"));
+        Guid from = samarkand.SubjectId!.Value, into = tashkent.SubjectId!.Value;
+        Task<Result<SubjectMergeModel>>? merge = null;
+        Task<Result<SubjectKeepApartModel>>? split = null;
+        await using (var holder = new Npgsql.NpgsqlConnection(host.ConnectionString))
+        {
+            await holder.OpenAsync();
+            await using var held = await holder.BeginTransactionAsync();
+            await PostgresSubjectRepository.LockAsync(holder, held, CancellationToken.None);
+            // Each asks on a connection of its own and waits; the lock goes to them in the order they asked.
+            foreach (bool isMerge in new[] { isMergeFirst, !isMergeFirst })
+            {
+                if (isMerge)
+                    merge = host.Subjects().MergeAsync(from, into);
+                else
+                    split = host.Subjects().SplitAsync(from, into);
+                await PostsLock.WaitForWaitersAsync(host.ConnectionString, isMerge == isMergeFirst ? 1 : 2);
+            }
+
+            await held.CommitAsync();
+        }
+
+        var (merged, kept) = (await merge!, await split!);
+
+        if (isMergeFirst)
+        {
+            merged.ValueOrThrow().Relations.Should().Be(1);
+            kept.Should().BeOfType<Result<SubjectKeepApartModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Conflict);
+        }
+        else
+        {
+            kept.ValueOrThrow().IsCreated.Should().BeTrue();
+            merged.Should().BeOfType<Result<SubjectMergeModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Conflict);
+        }
+        (await host.Subjects().ReportAsync()).ValueOrThrow().Should().BeEquivalentTo(isMergeFirst ? new { Merged = 1L, KeptApart = 0L }
+            : new { Merged = 0L, KeptApart = 1L });
+        (await host.ScalarAsync<string>("SELECT string_agg(type,',' ORDER BY id) FROM scfd.subject_events WHERE type IN ('subject.merged','subject.split')"))
+            .Should().Be(isMergeFirst ? "subject.merged" : "subject.split,subject.split");
+        (await host.ScalarAsync<long>("SELECT count(DISTINCT subject_id) FROM scfd.subject_relations")).Should().Be(isMergeFirst ? 1 : 2);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task Resolve_ShouldKeepNoBinding_WhenTheTagsTurnToNoEventBeforeEitherCommits(bool isResolveFirst, bool isTextChanged)
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        var post = await host.PostAsync("tfw", "The week is in October.");
+        await host.ExtractAsync(post, "extract-event", Event(Tfw, null, [Run("2026-12-20")]), "style-fashion");
+        Task<Result<SubjectResolveModel>> resolving;
+        Task tagging;
+        await using (var holder = new Npgsql.NpgsqlConnection(host.ConnectionString))
+        {
+            await holder.OpenAsync();
+            await using var held = await holder.BeginTransactionAsync();
+            // The first one stops at its first write after it read what the other changes; the other one then runs to its end.
+            await using (var hold = new Npgsql.NpgsqlCommand($"LOCK TABLE scfd.{(isResolveFirst ? "subjects" : "post_work")} IN SHARE MODE", holder, held))
+                await hold.ExecuteNonQueryAsync();
+            if (isResolveFirst)
+            {
+                resolving = host.Subjects().ResolveAsync(post);
+                await PostsLock.WaitForWaitersAsync(host.ConnectionString, 1);
+                if (isTextChanged)
+                    await host.PostAsync("tfw", "The hall is closed.");
+                tagging = TagAsNoneAsync(host, post);
+                await tagging.WaitAsync(TimeSpan.FromSeconds(30));
+            }
+            else
+            {
+                tagging = TagAsNoneAsync(host, post);
+                await PostsLock.WaitForWaitersAsync(host.ConnectionString, 1);
+                resolving = host.Subjects().ResolveAsync(post);
+                await resolving.WaitAsync(TimeSpan.FromSeconds(30));
+            }
+
+            await held.CommitAsync();
+        }
+
+        (await resolving).ValueOrThrow().Outcomes.Single().Outcome.Should().Be("created", "it read the tags of an event");
+        await tagging;
+        await host.Subjects().ProcessDueAsync();
+
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_relations")).Should().Be(0);
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work")).Should().Be(0);
+    }
+
     [Fact]
     public async Task Resolve_ShouldRefuseAPostWithoutAnswers_AndWriteNothingOnADryRun_AndBackfillOnlyWhenEnabled()
     {
@@ -724,6 +837,15 @@ public sealed class SubjectResolutionTests
             JOIN scfd.subject_occurrences o ON o.id=r.occurrence_id WHERE r.post_id=@post
             """, ("post", saved.Post.Id))).Should().Be("Tashkent Fashion Week:announcement:2026-12-12");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='subject-resolve'")).Should().Be(0);
+    }
+
+    /// <summary>Stores done tags that name no event and no listing for the post's present text.</summary>
+    private static async Task TagAsNoneAsync(TagsHost host, Guid postId)
+    {
+        var post = (await host.Posts.GetPostAsync(postId)).ValueOrThrow();
+        await ((ModulePostBroker)host.Posts).WriteTagsAsync(new PostTagsRecord(postId, PostTagsContent.Hash(post.Base), post.Revision, ExtractionStatus.Done,
+            Error: null, PromptVersion: 1, PromptHash: null, InferenceId: null, Model: "test",
+            new ValidatedPostTags("none", [], [], null, "past", 1, "en", 1m, null, []), RetryAtUtc: null, Claim: null), CancellationToken.None);
     }
 
     private static Task<string> OccurrenceAsync(TagsHost host, Guid id) => host.ScalarAsync<string>("""

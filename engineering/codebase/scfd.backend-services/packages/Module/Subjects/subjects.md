@@ -49,9 +49,12 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   sets the retry time and error, and the lease is released. A post whose text went back to one with a done extraction
   queues its resolution from the post write (`ModulePostBroker.QueueFollowUpAsync`); a listing whose price moved after
   that answer queues the extraction again instead.
-  - done tags rule use cases out (`PostExtractionConstants.RuledOutBy`): a post with a relation or open flag of one, or a
-    waiting resolution, is queued (`ModulePostBroker.QueueLeaveAsync`), and its resolution drops both, settles the subject
-    (`SubjectResolver.LeaveAsync`) and skips the stored answer, before any match advice is asked
+  - done tags rule use cases out (`PostExtractionConstants.RuledOutBy`): a post with a done answer of one, whatever its
+    text was then, is queued (`ModulePostBroker.QueueLeaveAsync`), and its resolution drops the post's relation and open
+    flag, settles the subject (`SubjectResolver.LeaveAsync`) and skips the stored answer, before any match advice is asked
+  - the tags' write looks for the answer, not for the relation it made: a resolution an operator started beside it
+    (`subjects resolve --post`) has no queue row and shows its relation only once it commits. The queued one waits for the
+    subjects lock, so it comes after. A post that left before is resolved again when its tags are done again, to no effect
   - an unmerge queues both posts; it and a leaving post also re-arm a waiting row of the same content (`force`). A row a
     worker holds is re-armed by every queue but `backfill`, since the worker may have read the post already
 - Names (`SubjectNames`): `name_key` is the sorted Latin words of a name, so word order never matters:
@@ -72,7 +75,8 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   of the post's own event that no other post tells about; the same city and an edition overlap add 0.1 each. An edition
   overlaps when a date of the post overlaps a run's (within `EventDateWindowDays` when either is an estimate), or, where
   one is an estimate, when the post's edition year names one run. `Spans` makes one of the stated days of an answer that
-  overlap. Roles: `announcement` creates or confirms occurrences (a predicted one turns real), `update` first turns a
+  overlap; across posts `IsLengthening` and `Lengthened` give a run the days of the announcement that ends last.
+  Roles: `announcement` creates or confirms occurrences (a predicted one turns real), `update` first turns a
   predicted one its dates name real (`ConfirmNamed`), then applies its updates (dates, a `cancelled` or `postponed`
   status, place, prices, registration) with history, `report` marks the occurrence held, `mention` and `unsure` only attach. Where the post's
   dates pick no run, a named edition year keeps the choice to runs of that year (`IsOfEdition`).
@@ -85,17 +89,22 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   - `ToldJoin` dates a text by the latest revision that brought it; for a post with several pages, or one ever merged,
     by the first, its own or a merged-in post's (`engineering/development/subjects.md` § How a post binds)
   - an answer no newer than the relation (`IsRepeat`) overrules nothing and stays with its run
-  - a post told after every other is applied to the stored runs. Else (`IsOutOfOrder`: a later one was answered first, or
-    the same text got another answer) `TellAgain` applies every live statement to no runs at all, in `Order`, each on its
-    own day and over the prediction of that day, and `Adopt` gives the stored runs what came out, predictions aside: ids
-    stay, a run's `history` gains only what changes now, and a run that has passed changes only by a post that states it,
-    or when a postponement of the replay moved it off its days. A date the run showed only for want of the late answer,
-    and a move the replay does not make, are marked `isRetold` there, so no later post takes them for a move
+  - a post told after every other is applied to the stored runs. Else (`IsOutOfOrder`: a later one was answered first,
+    the same text got another answer, or an undone merge gave a post of the event back) `TellAgain` applies every live
+    statement to no runs at all, in `Order`, each on its own day and over the prediction of that day, the resolving post
+    after its text before (`Earlier`), and `Adopt` gives the stored runs what came out, predictions aside: ids stay, a
+    run's `history` gains only what changes now, and a run that has passed changes only by a post told now (`ToldNow`)
+    that states it, or when a postponement of the replay moved it off its days; one the replay does not make goes only
+    when such a post states the days it is on. A date the run showed only for want of the late answer, and a move the
+    replay does not make, are marked `isRetold` there, so no later post takes them for a move
   - `Find` is `Match`, plus the run a live update that moves dates (`IsMoving`) took off the stated days, so a repeat of the old
     date adds no run. It passes over a run on another date of the post for a guessed day apart from it, and an update
     finds a predicted run by its days alone
   - `CanChange` guards a run that passed; `MoveRuns` holds the one exception, a postponement with no run ahead
-  - a post given back by an undone merge (`WasAway`) is no repeat: it is told anew, in its place
+  - until a post given back by an undone merge (`WasAway`) is resolved, every resolution of a post of its event tells
+    them all again, so the two posts of the merge come out the same in either order
+  - `Settle` gives a run that has passed, which the resolving post states, the longer days of an announcement that
+    still go on (`Lengthened`)
   - `TrySettleDates` keeps, moves or withdraws a run ahead, never onto dates another run is on, and onto a stated date before an
     estimated one; `SettleStatus` and `SettlePlace` do the same per value, the
     place part by part
@@ -175,7 +184,8 @@ subject. `PostgresSubjectNameRepository` holds the two statements they share; bo
   unless it finds many, and then it fills the page. A filter can leave a page short however many it finds, so a filtered
   search runs once.
 - The match lookup also takes the events with a run on the post's dates and those with its registration link. Both
-  read a table without an index, which costs a fraction of the name lookup.
+  read a table without an index, which costs a fraction of the name lookup. A candidate shows its run nearest those
+  dates, else nearest the day `IUtcClock` tells.
 - Equal scores go by the newest `last_seen_at`, then by id; the `ISubjectBroker` search orders them by name.
 - Why a table: an index cannot hold the elements of an array, and one over the keys joined into one text would answer by
   `word_similarity`, which finds the best stretch of a text step by step and can score a repeated word below the

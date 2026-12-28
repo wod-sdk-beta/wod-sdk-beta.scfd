@@ -1,6 +1,6 @@
-using System.Text;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace Scfd.Tests.Unit.Subjects;
 
@@ -27,10 +27,8 @@ public sealed class SubjectCursorsTests
     [Fact]
     public void Feed_ShouldRefuseANegativeRowOrAnOverlongCursor()
     {
-        var negative = Convert.ToBase64String(Encoding.UTF8.GetBytes("1:-1"));
-
-        SubjectCursors.TryFeed(negative, out _, out _).Should().BeFalse();
-        SubjectCursors.TryFeed(new string('A', 600), out _, out _).Should().BeFalse();
+        SubjectCursors.TryFeed(PageTokenMapper.Encode([1UL, -1L]), out _, out _).Should().BeFalse();
+        SubjectCursors.TryFeed(new string('A', PageTokenMapper.MaxTokenLength + 1), out _, out _).Should().BeFalse();
     }
 
     [Fact]
@@ -43,6 +41,8 @@ public sealed class SubjectCursorsTests
         (key, after).Should().Be(("2026-03-14T19:00", post));
         SubjectCursors.TryPosts(Guid.NewGuid(), cursor, out _, out _).Should().BeFalse();
         SubjectCursors.TryPosts(subject, "%%%", out _, out _).Should().BeFalse();
+        SubjectCursors.TryPosts(subject, SubjectCursors.Feed(1, 1), out _, out _).Should().BeFalse("a feed cursor names no post");
+        SubjectCursors.TryFeed(cursor, out _, out _).Should().BeFalse("nor does a posts cursor name an event");
         SubjectCursors.TryPosts(subject, "", out key, out _).Should().BeTrue();
         key.Should().BeNull();
     }

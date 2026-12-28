@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Subjects;
 
@@ -306,8 +307,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         CadenceType = subject.CadenceType, OccurrenceId = occurrence?.Id, Occurrence = occurrence,
     };
 
-    private static string FeedCursor(long after) =>
-        Convert.ToBase64String(Encoding.UTF8.GetBytes($"feed:{after.ToString(CultureInfo.InvariantCulture)}"));
+    private static string FeedCursor(long after) => PageTokenMapper.Encode([after]);
 
     private static bool TryFeedCursor(string? cursor, out long after)
     {
@@ -315,13 +315,14 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
 
         if (string.IsNullOrEmpty(cursor))
             return true;
+        if (!PageTokenMapper.TryDecode(cursor, [typeof(long)], out var keys) || keys[0] is not long position || position < 0)
+            return false;
 
-        var parts = Decode(cursor)?.Split(':');
-        return parts is ["feed", var position] && long.TryParse(position, NumberStyles.None, CultureInfo.InvariantCulture, out after);
+        after = position;
+        return true;
     }
 
-    private static string PostsCursor(Guid subjectId, Guid postId, string key) =>
-        Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subjectId:N}:{postId:N}:{key}"));
+    private static string PostsCursor(Guid subjectId, Guid postId, string key) => PageTokenMapper.Encode([subjectId, postId, key]);
 
     private static bool TryPostsCursor(Guid subjectId, string? cursor, out string? key, out Guid postId)
     {
@@ -330,30 +331,12 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
 
         if (string.IsNullOrEmpty(cursor))
             return true;
-
-        var parts = Decode(cursor)?.Split(':', 3);
-
-        if (parts is not { Length: 3 } || !Guid.TryParseExact(parts[0], "N", out var owner) || owner != subjectId
-            || !Guid.TryParseExact(parts[1], "N", out postId) || parts[2].Length == 0)
+        if (!PageTokenMapper.TryDecode(cursor, [typeof(Guid), typeof(Guid), typeof(string)], out var keys)
+            || keys[0] is not Guid owner || owner != subjectId || keys[1] is not Guid post || keys[2] is not string { Length: > 0 } sortKey)
             return false;
 
-        key = parts[2];
+        (key, postId) = (sortKey, post);
         return true;
-    }
-
-    private static string? Decode(string cursor)
-    {
-        if (cursor.Length > 512)
-            return null;
-
-        try
-        {
-            return Encoding.UTF8.GetString(Convert.FromBase64String(cursor));
-        }
-        catch (FormatException)
-        {
-            return null;
-        }
     }
 
     private sealed record BoundPost(SubjectPostModel Model, string SortKey, IReadOnlyList<Guid> ContentSources, int[] Years);

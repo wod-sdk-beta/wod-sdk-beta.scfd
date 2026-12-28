@@ -47,6 +47,9 @@ internal static class PostgresSubjectRepository
             ORDER BY a.created_at DESC LIMIT 1) earlier ON true
         """;
 
+    /// <summary>Tells whether an undone merge gave the post of a relation aliased <c>r</c> back since it was bound.</summary>
+    private const string WasAwaySql = "EXISTS(SELECT 1 FROM scfd.post_merges m WHERE m.loser_id=r.post_id AND m.undone_at>r.updated_at)";
+
     /// <summary>Holds the columns <see cref="ReadTelling"/> reads, for a post aliased <c>p</c>.</summary>
     private const string ToldColumns = """
         COALESCE(told.first_seen_at,p.first_seen_at),CASE WHEN told.post_id IS NULL THEN p.base->'postedAt'->>'value' ELSE told.posted_at END,
@@ -112,9 +115,8 @@ internal static class PostgresSubjectRepository
         string useCase, CancellationToken ct)
     {
         var bindings = new List<SubjectBinding>();
-        await using var command = connection.Command(transaction, """
-            SELECT r.subject_id,r.occurrence_id,r.content_hash,r.updated_at,
-                EXISTS(SELECT 1 FROM scfd.post_merges m WHERE m.loser_id=r.post_id AND m.undone_at>r.updated_at)
+        await using var command = connection.Command(transaction, $"""
+            SELECT r.subject_id,r.occurrence_id,r.content_hash,r.updated_at,{WasAwaySql}
             FROM scfd.subject_relations r WHERE r.post_id=@post AND r.use_case=@useCase ORDER BY r.created_at,r.subject_id
             """, ("post", postId), ("useCase", useCase));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -137,7 +139,7 @@ internal static class PostgresSubjectRepository
         var statements = new List<EventStatement>();
         await using var command = connection.Command(transaction, $"""
             SELECT r.post_id,r.occurrence_id,COALESCE(x.role,r.role_type),x.answer::text,p.first_seen_at,p.base->'postedAt'->>'value',
-                {ToldColumns}
+                {WasAwaySql},{ToldColumns}
             FROM scfd.subject_relations r
             JOIN scfd.posts p ON p.id=r.post_id AND p.merged_into IS NULL AND p.purged_at IS NULL
             LEFT JOIN scfd.post_extractions x ON x.post_id=r.post_id AND x.content_hash=r.content_hash AND x.use_case=r.use_case AND x.status='done'
@@ -148,11 +150,11 @@ internal static class PostgresSubjectRepository
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            var (postId, telling) = (reader.GetGuid(0), ReadTelling(reader, 6));
+            var (postId, telling) = (reader.GetGuid(0), ReadTelling(reader, 7));
             var (firstSeenAt, postedAt) = (reader.GetFieldValue<DateTimeOffset>(4), reader.IsDBNull(5) ? null : reader.GetString(5));
             statements.Add(EventStatement.Told(postId, reader.IsDBNull(1) ? null : reader.GetGuid(1), reader.GetString(2),
                     reader.IsDBNull(3) ? null : PostExtractionDefinitions.Parse<ExtractEventAnswer>(reader.GetString(3)), telling)
-                .After(EventStatement.ToldEarlier(postId, null, telling, firstSeenAt, postedAt)));
+                .After(EventStatement.ToldEarlier(postId, null, telling, firstSeenAt, postedAt)) with { WasAway = reader.GetBoolean(6) });
         }
 
         return statements;
@@ -470,15 +472,13 @@ internal static class PostgresSubjectRepository
         return left;
     }
 
-    /// <summary>Whether a post has a binding or open flag of some use cases, or a resolution that may make one.</summary>
-    /// <remarks>One statement: a worker's binding is committed before its queue row goes, so one of the two shows.</remarks>
-    internal static async Task<bool> IsBoundOrQueuedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string[] useCases,
+    /// <summary>Whether a post has a done answer of some use cases, about its present text or an older one.</summary>
+    /// <remarks>Every binding and flag comes from one, also those of a resolution that has not committed yet.</remarks>
+    internal static async Task<bool> HasAnswerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string[] useCases,
         CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, """
-            SELECT 1 WHERE EXISTS(SELECT 1 FROM scfd.subject_relations WHERE post_id=@post AND use_case=ANY(@useCases))
-                OR EXISTS(SELECT 1 FROM scfd.subject_flags WHERE post_id=@post AND use_case=ANY(@useCases) AND resolved_at IS NULL)
-                OR EXISTS(SELECT 1 FROM scfd.post_work WHERE post_id=@post AND kind=@kind)
-            """, ct, ("post", postId), ("useCases", useCases), ("kind", SubjectConstants.WorkKind)) is not null;
+        await connection.ScalarAsync(transaction,
+            "SELECT 1 FROM scfd.post_extractions WHERE post_id=@post AND use_case=ANY(@useCases) AND status='done' LIMIT 1",
+            ct, ("post", postId), ("useCases", useCases)) is not null;
 
     /// <summary>Records an unsure resolution for review; the post's existing bindings stay.</summary>
     internal static Task FlagAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectPost post, string useCase, string field,

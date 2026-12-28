@@ -80,14 +80,14 @@ internal sealed partial class ModulePostBroker
         await QueueExtractionAsync(connection, transaction, postId, contentHash, now, explicitRow: false, update.IsRepriced, ct);
     }
 
-    /// <summary>Queues a post out of the subjects and flags that its tags rule out, if it has any.</summary>
+    /// <summary>Queues a post out of the subjects and flags that its tags rule out, if an answer may have made any.</summary>
     /// <returns>Whether the tags name neither, so no extraction follows.</returns>
     private async Task<bool> QueueLeaveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
         ExtractionTags tags, Guid? runId, DateTimeOffset now, CancellationToken ct)
     {
         var ruledOut = PostExtractionConstants.RuledOutBy(tags.SubjectType);
         if (extraction.IsResolvingSubjects && ruledOut.Length > 0
-            && await PostgresSubjectRepository.IsBoundOrQueuedAsync(connection, transaction, postId, ruledOut, ct))
+            && await PostgresSubjectRepository.HasAnswerAsync(connection, transaction, postId, ruledOut, ct))
             await PostgresSubjectRepository.QueueAsync(connection, transaction, postId, contentHash, now, runId, force: true, ct);
 
         return PostExtractionConstants.UseCaseFor(tags.SubjectType) is null;
