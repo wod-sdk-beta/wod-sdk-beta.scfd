@@ -11,11 +11,12 @@ namespace WoD.Sdk.Beta.Be.Analyzers;
 public sealed class SuffixFoldAnalyzer : DiagnosticAnalyzer
 {
     private const string AllowedFile = "SuffixFoldAllowed.txt";
+    private const string HostedService = "HostedService";
 
     // A longer suffix stands before a shorter one it ends with.
     private static readonly (string Suffix, string Canonical)[] Folds =
     [
-        ("HostedService", "BackgroundService"), ("Store", "Repository"), ("Gateway", "Broker"), ("Provider", "Service"),
+        (HostedService, "BackgroundService"), ("Store", "Repository"), ("Gateway", "Broker"), ("Provider", "Service"),
         ("Node", "PipelineStep"), ("Encryptor", "Cipher"), ("Mapping", "Mapper"), ("Profile", "Mapper or Spec"),
         ("Normalizer", "Mapper"), ("Map", "Mapper"), ("Resolver", "Mapper, Broker or Service"), ("Emitter", "Renderer"),
         ("Source", "Generator or Broker"), ("Observer", "Handler, BackgroundService, Service or Interceptor"),
@@ -67,6 +68,10 @@ public sealed class SuffixFoldAnalyzer : DiagnosticAnalyzer
     // A type that extends or implements a framework type keeps that type's word: a TimeProvider stays a provider.
     private static bool IsThirdPartyName(INamedTypeSymbol type, string suffix)
     {
+        // Every hosted service implements IHostedService, so its word would never be reported.
+        if (suffix == HostedService)
+            return false;
+
         for (var parent = type.BaseType; parent is not null; parent = parent.BaseType)
             if (Gives(parent, suffix))
                 return true;

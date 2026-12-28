@@ -1,3 +1,4 @@
+using System.Text;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -9,6 +10,9 @@ public sealed class PostgresServer
 {
     /// <summary>Holds the image every tier tests against, the one the platform runs.</summary>
     public const string Image = PostgresFixture.DefaultImage;
+
+    // PostgreSQL cuts a name at 63 bytes, and the generated part takes 33 of them.
+    private const int MaxPrefixBytes = 30;
 
     private static readonly Lazy<Task<PostgresServer>> SharedServer = new(StartAsync);
 
@@ -43,13 +47,17 @@ public sealed class PostgresServer
     }
 
     /// <summary>Names a database that does not exist yet, for a host whose boot creates it.</summary>
-    /// <param name="prefix">A lowercase prefix for the database name.</param>
+    /// <param name="prefix">A lowercase prefix for the database name, of at most 30 bytes.</param>
     /// <returns>The database, which the caller disposes.</returns>
-    public TestDatabase NewDatabase(string prefix) =>
-        new(new NpgsqlConnectionStringBuilder(ConnectionString) { Database = $"{prefix}_{Guid.NewGuid():N}" }.ConnectionString);
+    public TestDatabase NewDatabase(string prefix)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Encoding.UTF8.GetByteCount(prefix), MaxPrefixBytes, nameof(prefix));
+
+        return new(new NpgsqlConnectionStringBuilder(ConnectionString) { Database = $"{prefix}_{Guid.NewGuid():N}" }.ConnectionString);
+    }
 
     /// <summary>Creates a database with an encoding and the C locale.</summary>
-    /// <param name="prefix">A lowercase prefix for the database name.</param>
+    /// <param name="prefix">A lowercase prefix for the database name, of at most 30 bytes.</param>
     /// <param name="encoding">The database encoding.</param>
     /// <returns>The database, which the caller disposes.</returns>
     public async Task<TestDatabase> CreateDatabaseAsync(string prefix, string encoding)

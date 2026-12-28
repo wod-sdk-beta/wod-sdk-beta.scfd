@@ -39,5 +39,8 @@
   `Be.Testing.Enums.Tests.Unit` pins the snapshot comparison and each enum rule on a passing and a failing sample, runs every conformance on sample enums, and runs the append-only one on an unmarked one
   to fail the marker check
 - `Be.Analyzers.Tests.Unit` runs each analyzer over code snippets: what it reports, what it passes and how it is switched on
-- core's `EnumNameMapper` (`Foundation/Naming`) maps a member to a case-styled machine string; this is the human-readable name, so
-  the two do not share a word
+- core's `EnumNameMapper` (`Foundation/Naming`) maps a member to a case-styled machine string; `EnumDisplayNames` is the
+  human-readable name, so the two do not share a word
+- three pieces overlap core and merge at the move: `SnakeCaseNames` splits words as core's `WordMapper` does, `SnakeCaseEnum` and
+  `EnumSnakeCaseNames` are `EnumNameMapper` in one style that refuses two members with one name, and `StrictEnumConverter` is the
+  internal `StrictStringEnumJsonConverter` of core's `Web/Json`

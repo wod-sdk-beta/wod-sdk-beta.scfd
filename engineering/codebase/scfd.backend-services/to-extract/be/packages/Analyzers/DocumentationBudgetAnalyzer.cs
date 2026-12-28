@@ -52,7 +52,8 @@ public sealed class DocumentationBudgetAnalyzer : DiagnosticAnalyzer
                 var line = text.Lines[number];
                 var content = text.ToString(line.Span).Trim();
 
-                if (!content.StartsWith("///", StringComparison.Ordinal))
+                // Four slashes or more are a plain comment, such as a divider.
+                if (!content.StartsWith("///", StringComparison.Ordinal) || content.StartsWith("////", StringComparison.Ordinal))
                     continue;
 
                 var body = content[3..].Trim();
@@ -77,8 +78,10 @@ public sealed class DocumentationBudgetAnalyzer : DiagnosticAnalyzer
             end++;
 
         var tag = body[1..end];
+        // The tag's own end, not the line's: a line that spreads can end in <see cref="X" />.
+        var close = body.IndexOf('>');
 
-        return BudgetTags.Contains(tag) && !body.Contains($"</{tag}>") && !body.EndsWith("/>", StringComparison.Ordinal)
+        return BudgetTags.Contains(tag) && !body.Contains($"</{tag}>") && (close < 0 || body[close - 1] != '/')
             ? tag
             : null;
     }

@@ -162,6 +162,58 @@ public sealed class AnswerRepairerTests
         Repair(JsonNode.Parse(json)!.AsObject(), Drop).Status.Should().Be(AnswerRepairStatus.Rejected);
 
     [Fact]
+    public void Repair_ShouldKnowAPropertyInAnotherCase_WhenTheReadDoes()
+    {
+        var answer = JsonNode.Parse("""{"Color":"dark blue","size":"large","extras":[],"rooms":[]}""")!.AsObject();
+
+        var result = Repair(answer, Drop with { OptionalMembers = new Dictionary<Type, string[]> { [typeof(PaintOrder)] = ["color", "finish"] } });
+
+        result.Repairs.Should().BeEmpty();
+        answer.Deserialize<PaintOrder>(Wire)!.Color.Should().Be(Color.DarkBlue);
+    }
+
+    [Fact]
+    public void Repair_ShouldTakeAPropertyInAnotherCaseOut_WhenTheReadRefusesIt()
+    {
+        var answer = JsonNode.Parse("""{"Color":"red"}""")!.AsObject();
+
+        var result = new AnswerRepairer(new JsonSerializerOptions(Wire) { PropertyNameCaseInsensitive = false }, Drop).Repair(answer, typeof(PaintOrder));
+
+        result.Repairs.Should().Equal(new AnswerRepairModel("Color", AnswerRepairType.UnknownProperty, null));
+    }
+
+    [Theory]
+    [InlineData("Dark-Blue", "DarkBlue")]
+    [InlineData("DarkBlue", "DarkBlue")]
+    public void Repair_ShouldWriteTheNamesOfThePropertysOwnConverter(string given, string written)
+    {
+        var answer = new JsonObject { ["shade"] = given };
+
+        foreach (var wire in new[] { Wire, new JsonSerializerOptions(JsonSerializerDefaults.Web) })
+            new AnswerRepairer(wire, Drop).Repair(answer, typeof(Swatch)).Status.Should().NotBe(AnswerRepairStatus.Rejected);
+
+        answer["shade"]!.GetValue<string>().Should().Be(written);
+    }
+
+    [Theory]
+    [InlineData("""{"sides":"left, right"}""")]
+    [InlineData("""{"sides":"left","size":3}""")]
+    [InlineData("""{"pet":{"$type":"dog","name":"a","coat":"red"}}""")]
+    public void Repair_ShouldLeaveWhatTheTypeCannotJudge(string json)
+    {
+        var answer = JsonNode.Parse(json)!.AsObject();
+
+        Repair(answer, Drop, typeof(Shelf)).Status.Should().Be(AnswerRepairStatus.Accepted);
+
+        answer.ToJsonString().Should().Be(JsonNode.Parse(json)!.ToJsonString());
+    }
+
+    [Fact]
+    public void Repair_ShouldLeaveATextToTheRead_WhenTheEnumIsReadAsANumber() =>
+        new AnswerRepairer(new JsonSerializerOptions(JsonSerializerDefaults.Web), Drop).Repair(new JsonObject { ["color"] = "red" }, typeof(PaintOrder))
+            .Status.Should().Be(AnswerRepairStatus.Accepted);
+
+    [Fact]
     public void Constructor_ShouldRefuseAnAliasForAValueTheEnumLacks()
     {
         var options = Drop with
@@ -189,8 +241,19 @@ public sealed class AnswerRepairerTests
         FluentActions.Invoking(() => new AnswerChoices(["a"], new Dictionary<string, string>(), fallback: "b")).Should().Throw<ArgumentException>();
     }
 
-    private static AnswerRepairResult Repair(JsonObject answer, AnswerRepairOptions options) =>
-        new AnswerRepairer(Wire, options).Repair(answer, typeof(PaintOrder));
+    [Fact]
+    public void Choices_ShouldKeepAValueSpelledExactly_WhenAnotherDiffersInADashOnly()
+    {
+        var choices = new AnswerChoices(["1-1", "11", "a_b", "ab"], new Dictionary<string, string> { ["a b"] = "a_b" }, fallback: null);
+
+        choices.Match("1-1").Should().Be("1-1");
+        choices.Match("11").Should().Be("11");
+        choices.Match("1 1").Should().BeNull("it could mean either");
+        choices.Match("A-B").Should().Be("a_b", "the alias settles it");
+    }
+
+    private static AnswerRepairResult Repair(JsonObject answer, AnswerRepairOptions options, Type? type = null) =>
+        new AnswerRepairer(Wire, options).Repair(answer, type ?? typeof(PaintOrder));
 
     private static JsonObject Order(Action<JsonObject>? change = null)
     {
@@ -226,7 +289,32 @@ public sealed class AnswerRepairerTests
         Gloss,
     }
 
+    [Flags]
+    private enum Sides
+    {
+        None = 0,
+        Left = 1,
+        Right = 2,
+    }
+
     private sealed record Room(string Name, Color Color);
+
+    private sealed record Swatch([property: JsonConverter(typeof(JsonStringEnumConverter<Color>))] Color? Shade);
+
+    [JsonDerivedType(typeof(Dog), "dog")]
+    private abstract record Pet(string Name);
+
+    private sealed record Dog(string Name, Color Coat) : Pet(Name);
+
+    private sealed class Shelf
+    {
+        public Sides Sides { get; init; }
+
+        public Pet? Pet { get; init; }
+
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? More { get; init; }
+    }
 
     private sealed record PaintOrder(Color Color, Size Size, Finish? Finish, IReadOnlyList<Color> Extras, IReadOnlyList<Room> Rooms);
 }

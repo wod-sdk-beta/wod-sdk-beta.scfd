@@ -21,6 +21,7 @@ public sealed class SuffixFoldAnalyzerTests
     [InlineData("public readonly record struct TagFilter;", "Filter")]
     [InlineData("public sealed class PollingHostedService;", "HostedService")]
     [InlineData("public static class Outer { private sealed class NameResolver; }", "Resolver")]
+    [InlineData("public partial class OrderStore; public partial class OrderStore;", "Store")]
     public async Task Analyze_ShouldReportTheType_WhateverItsKind(string code, string suffix)
     {
         var found = await AnalyzerRun.OfAsync(new SuffixFoldAnalyzer(), code);
@@ -48,6 +49,18 @@ public sealed class SuffixFoldAnalyzerTests
         var found = await AnalyzerRun.OfAsync(new SuffixFoldAnalyzer(), code);
 
         found.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Analyze_ShouldReportAHostedService_ThoughTheFrameworkGivesTheWord()
+    {
+        const string Host = "namespace Microsoft.Extensions.Hosting { public interface IWorker; public interface IHostedService : IWorker; "
+            + "public abstract class BackgroundService : IHostedService; } ";
+
+        var found = await AnalyzerRun.OfAsync(new SuffixFoldAnalyzer(),
+            Host + "public sealed class PollingHostedService : Microsoft.Extensions.Hosting.BackgroundService;");
+
+        found.Should().Contain(report => report.GetMessage().StartsWith("'PollingHostedService'", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -12,11 +12,15 @@ their severity to error. The project takes the SDK's own Roslyn and nothing else
 
 `RequireInheritdoc` is true in every project outside the `tests/` folders (`Directory.Build.props`).
 
+- `WODDOC001` skips a positional record's property: its parameter declares it, where no doc of its own fits
+- `WODDOC002` reads `///` lines only, not `/** */`; a line of four slashes or more is a plain comment
+
 ## Folded suffixes
 
 The list is the Folds table of wod-ws `conventions/development/backend/dotnet/core/mla/constructs/constructs.md`, held in
 [SuffixFoldAnalyzer](SuffixFoldAnalyzer.cs). A type that extends or implements a `System` or `Microsoft` type with the same
-suffix keeps the word, as a `TimeProvider` does.
+suffix keeps the word, as a `TimeProvider` does. `HostedService` is the exception: every hosted service implements
+`IHostedService`, so the word is always reported.
 
 A repo lists the names it keeps in a `SuffixFoldAllowed.txt` passed as an `AdditionalFiles` item:
 

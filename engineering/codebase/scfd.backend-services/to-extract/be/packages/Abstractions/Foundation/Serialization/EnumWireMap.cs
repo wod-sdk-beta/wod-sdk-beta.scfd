@@ -7,7 +7,7 @@ namespace WoD.Sdk.Beta.Be.Foundation.Serialization;
 public static class EnumWireMap<TEnum> where TEnum : struct, Enum
 {
     private static readonly Dictionary<TEnum, string> Texts =
-        Enum.GetValues<TEnum>().ToDictionary(value => value, value => JsonSerializer.SerializeToElement(value).GetString()!);
+        Enum.GetValues<TEnum>().Distinct().ToDictionary(value => value, value => JsonSerializer.SerializeToElement(value).GetString()!);
 
     private static readonly Dictionary<string, TEnum> Values = Texts.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal);
 

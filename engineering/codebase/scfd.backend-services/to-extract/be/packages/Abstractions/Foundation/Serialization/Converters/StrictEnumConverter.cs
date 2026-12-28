@@ -1,9 +1,10 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace WoD.Sdk.Beta.Be.Foundation.Serialization.Converters;
 
-/// <summary>Reads and writes enums by name in one casing, refusing unknown names, numbers and lists of names.</summary>
+/// <summary>Writes enums by name in one casing and reads them in any, refusing numbers, lists and unknown names.</summary>
 /// <remarks>Options that build a schema keep the framework's converter and read via <see cref="ReadCopy"/>.</remarks>
 /// <param name="namingPolicy">The casing of the names; null keeps them as declared.</param>
 public class StrictEnumConverter(JsonNamingPolicy? namingPolicy) : JsonConverterFactory
@@ -38,6 +39,11 @@ public class StrictEnumConverter(JsonNamingPolicy? namingPolicy) : JsonConverter
     private sealed class OneName<TEnum>(JsonConverter<TEnum> names) : JsonConverter<TEnum>
         where TEnum : struct, Enum
     {
+        // A declared wire name can hold a comma itself: that is one name, not a list.
+        private static readonly HashSet<string> NamesWithComma = typeof(TEnum).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Select(field => field.GetCustomAttribute<JsonStringEnumMemberNameAttribute>()?.Name).OfType<string>()
+            .Where(name => name.Contains(',')).ToHashSet(StringComparer.Ordinal);
+
         public override TEnum Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             RejectSeveral(ref reader);
@@ -60,7 +66,8 @@ public class StrictEnumConverter(JsonNamingPolicy? namingPolicy) : JsonConverter
 
         private static void RejectSeveral(ref Utf8JsonReader reader)
         {
-            if (reader.TokenType is JsonTokenType.String or JsonTokenType.PropertyName && reader.GetString()!.Contains(','))
+            if (reader.TokenType is JsonTokenType.String or JsonTokenType.PropertyName && reader.GetString()! is var name
+                && name.Contains(',') && !NamesWithComma.Contains(name))
                 throw new JsonException();
         }
     }

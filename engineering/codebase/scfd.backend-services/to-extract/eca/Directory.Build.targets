@@ -34,6 +34,17 @@
            Text="$(MSBuildProjectName): an ECA package opens its internals to Eca.Tests.* only, not %(InternalsVisibleTo.Identity)." />
   </Target>
 
+  <Target Name="CheckEcaDomainReferences"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Domain.ToExtract'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'"
+           Text="$(MSBuildProjectName) uses the BCL alone and references no project: %(ProjectReference.Identity) (eca.md § Layer rules)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'"
+           Text="$(MSBuildProjectName) uses the BCL alone and references no package: %(PackageReference.Identity) (eca.md § Layer rules)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
+           Text="$(MSBuildProjectName) uses the BCL alone and carries no framework reference: %(FrameworkReference.Identity) (eca.md § Layer rules)." />
+  </Target>
+
   <Target Name="CheckEcaContractReferences"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract'">

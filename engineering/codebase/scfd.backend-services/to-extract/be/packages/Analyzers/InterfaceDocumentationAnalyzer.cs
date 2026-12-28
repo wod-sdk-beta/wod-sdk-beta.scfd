@@ -52,7 +52,7 @@ public sealed class InterfaceDocumentationAnalyzer : DiagnosticAnalyzer
 
             var implementation = type.FindImplementationForInterfaceMember(contract);
 
-            if (implementation is null || implementation.IsImplicitlyDeclared
+            if (implementation is null || implementation.IsImplicitlyDeclared || IsPositional(implementation)
                 || !SymbolEqualityComparer.Default.Equals(implementation.ContainingType, type)
                 || !implementations.Add(implementation))
                 continue;
@@ -62,6 +62,11 @@ public sealed class InterfaceDocumentationAnalyzer : DiagnosticAnalyzer
                 context.ReportDiagnostic(Diagnostic.Create(Rule, declaration, implementation.Name));
         }
     }
+
+    // A positional record's property is declared by its parameter, where no doc of its own fits.
+    private static bool IsPositional(ISymbol member) => member is IPropertySymbol property
+        && property.ContainingType.InstanceConstructors.Any(constructor => constructor.Parameters.Any(parameter =>
+            parameter.Locations.Any(location => location.IsInSource && property.Locations.Contains(location))));
 
     private static bool HasInheritdoc(ISymbol member, CancellationToken cancellationToken)
     {

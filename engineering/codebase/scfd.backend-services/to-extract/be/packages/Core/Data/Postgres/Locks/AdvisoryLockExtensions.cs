@@ -42,6 +42,7 @@ public static class AdvisoryLockExtensions
     }
 
     /// <summary>Waits for the lock and holds it for the session, until the lease is disposed.</summary>
+    /// <remarks>Take it outside a transaction: a failed one refuses the release, and an idle session keeps the lock.</remarks>
     /// <param name="connection">The open connection whose session holds the lock; it stays the caller's.</param>
     /// <param name="key">The lock.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
@@ -69,6 +70,7 @@ public static class AdvisoryLockExtensions
     }
 
     /// <summary>Takes the session lock, or returns null at once while another session holds it.</summary>
+    /// <remarks>Take it outside a transaction: a failed one refuses the release, and an idle session keeps the lock.</remarks>
     /// <param name="connection">The open connection whose session holds the lock; it stays the caller's.</param>
     /// <param name="key">The lock.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

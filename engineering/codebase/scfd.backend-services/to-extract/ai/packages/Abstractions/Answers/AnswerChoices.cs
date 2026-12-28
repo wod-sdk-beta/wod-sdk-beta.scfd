@@ -4,6 +4,7 @@ namespace WoD.Sdk.Beta.Be.Ai.Answers;
 /// <remarks>Letter case, spaces, <c>-</c> and <c>_</c> do not matter.</remarks>
 public sealed class AnswerChoices
 {
+    private readonly HashSet<string> _allowed;
     private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
 
     /// <summary>Creates the choices.</summary>
@@ -22,8 +23,10 @@ public sealed class AnswerChoices
 
         foreach (var (alias, value) in aliases)
             _values[Key(alias)] = value;
-        foreach (string value in values)
-            _values[Key(value)] = value;
+        _allowed = new HashSet<string>(values, StringComparer.Ordinal);
+        // Values such as "1-1" and "11" share a key: a third spelling of it could mean either, so it means none.
+        foreach (var spelled in _allowed.GroupBy(Key, StringComparer.Ordinal).Where(group => group.Count() == 1))
+            _values[spelled.Key] = spelled.First();
         Fallback = fallback;
     }
 
@@ -36,7 +39,7 @@ public sealed class AnswerChoices
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        return _values.GetValueOrDefault(Key(text));
+        return _allowed.Contains(text) ? text : _values.GetValueOrDefault(Key(text));
     }
 
     private static string Key(string text) =>

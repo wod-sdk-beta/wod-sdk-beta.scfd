@@ -14,6 +14,13 @@ public sealed class EnumWireMapTests
         Sms,
     }
 
+    [JsonConverter(typeof(JsonStringEnumConverter<RenamedType>))]
+    private enum RenamedType
+    {
+        Mail = 1,
+        Letter = 1,
+    }
+
     [Theory]
     [InlineData("e-mail", 0)]
     [InlineData("Sms", 1)]
@@ -23,6 +30,13 @@ public sealed class EnumWireMapTests
 
         EnumWireMap<SampleChannelType>.ToText(value).Should().Be(wire);
         EnumWireMap<SampleChannelType>.Parse(wire).Should().Be(value);
+    }
+
+    [Fact]
+    public void ToTextAndParse_ShouldGiveOneText_WhenTwoNamesShareAValue()
+    {
+        EnumWireMap<RenamedType>.Parse(EnumWireMap<RenamedType>.ToText(RenamedType.Letter)).Should().Be(RenamedType.Letter);
+        EnumWireMap<RenamedType>.ToText(RenamedType.Mail).Should().Be(EnumWireMap<RenamedType>.ToText(RenamedType.Letter));
     }
 
     [Theory]

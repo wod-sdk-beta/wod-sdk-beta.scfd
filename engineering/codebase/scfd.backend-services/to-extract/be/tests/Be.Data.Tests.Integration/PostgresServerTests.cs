@@ -38,6 +38,18 @@ public sealed class PostgresServerTests
         (await EncodingAsync(probe, new NpgsqlConnectionStringBuilder(database).Database!)).Should().BeNull();
     }
 
+    [Fact]
+    public async Task NewDatabase_ShouldRefuseAPrefix_ThatWouldCutTheGeneratedPart()
+    {
+        var server = await PostgresServer.SharedAsync();
+        string longest = new('p', 30);
+
+        await using var one = await server.CreateDatabaseAsync(longest, "UTF8");
+        await using var two = await server.CreateDatabaseAsync(longest, "UTF8");
+
+        FluentActions.Invoking(() => server.NewDatabase(longest + "p")).Should().Throw<ArgumentOutOfRangeException>().WithParameterName("prefix");
+    }
+
     private static async Task<string?> EncodingAsync(NpgsqlConnection connection, string database)
     {
         await using var command = new NpgsqlCommand("SELECT pg_encoding_to_char(encoding) FROM pg_database WHERE datname = @name", connection);
