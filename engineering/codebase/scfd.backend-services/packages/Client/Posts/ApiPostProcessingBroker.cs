@@ -11,6 +11,6 @@ internal sealed class ApiPostProcessingBroker(HttpClient http) : IPostProcessing
     public Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(Guid postId, int limit = 50,
         Guid? contentSourceId = null, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<PostProcessingModel>>(http, HttpMethod.Get,
-            $"{PostRouteConstants.Posts}/{postId}/processing?limit={limit}"
-            + (contentSourceId is { } source ? $"&contentSourceId={source}" : ""), null, cancellationToken);
+            $"{PostRouteConstants.Posts}/{postId}/{PostRouteConstants.Processing}?{PostRouteConstants.LimitParameter}={limit}"
+            + (contentSourceId is { } source ? $"&{PostRouteConstants.ContentSourceIdParameter}={source}" : ""), null, cancellationToken);
 }

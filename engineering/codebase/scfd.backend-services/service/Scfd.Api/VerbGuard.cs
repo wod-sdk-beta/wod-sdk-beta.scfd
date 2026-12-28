@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Meta;
 
 namespace Scfd.Api;
@@ -97,8 +98,8 @@ public sealed class VerbGuard
         {
             // An update error wraps the database's own; that one names what failed.
             var cause = exception is DbUpdateException { InnerException: { } inner } ? inner : exception;
-            string message = string.Join(' ', cause.Message.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-            await error.WriteLineAsync($"{name}: the store failed ({cause.GetType().Name}: {message}); "
+            // The message stays out: it can quote a connection string or a row.
+            await error.WriteLineAsync($"{name}: the store failed ({ExceptionNames.NameOf(cause)}); "
                 + "check the database connection and run `migrate check`.");
 
             return StoreErrorExitCode;

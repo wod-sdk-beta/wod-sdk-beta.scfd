@@ -1,4 +1,4 @@
-namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
+namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Represents the request body for setting a host's reading pace.</summary>
 public sealed record SetReadingPaceRequest

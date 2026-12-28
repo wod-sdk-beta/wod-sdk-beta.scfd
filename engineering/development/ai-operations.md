@@ -4,7 +4,7 @@ Operator controls over SCFD's AI passes — `post-tags` (`post-tags.md`), `extra
 (`extraction.md`) — so a prompt can change and its answers be re-run and re-evaluated safely: a model-processing mode
 per source, re-runs over named posts, listed sources or every source, and eval sets built from stored posts.
 Code: `packages/Module/Reprocessing/` (lead doc `reprocessing.md`) and the spend guard in `packages/Module/Budget/` (lead doc
-`budget.md`); routes and verb in `service/Scfd.Api/Processing/`; the `sources processing` verb in
+`budget.md`) over `to-extract/ai/`; routes and verb in `service/Scfd.Api/Processing/`; the `sources processing` verb in
 `service/Scfd.Api/Sources/`.
 
 ## Model processing per source
@@ -83,12 +83,14 @@ dotnet Scfd.Api.dll processing rerun --sources <id>,<id> --use-case post-tags --
 dotnet Scfd.Api.dll processing rerun --posts <id>,<id> --by operator
 dotnet Scfd.Api.dll processing rerun --all-sources --use-case extract-event --since 2026-11-01
 dotnet Scfd.Api.dll processing status --run <run-id>
+dotnet Scfd.Api.dll processing status
 ```
 
 | Route | Verb | Does |
 |---|---|---|
 | `POST api/processing/reruns` | `processing rerun` | queues a re-run (`202`, with `runId` and its status route), or counts and prices it (`isDryRun`, `200`) |
-| `GET api/processing/reruns/{runId}` | `processing status --run` | the counts the run queued with, and per work kind the rows still waiting, running or retrying with their last errors |
+| `GET api/processing/reruns/{runId}` | `processing status --run` | the counts the run queued with, and per work kind the rows still waiting, running or retrying with their last errors, and the parked posts, which a new run that selects them tries again |
+| `GET api/processing/status` | `processing status` | the parked posts of each use case, whether or not a re-run ever queued them |
 
 Both are operator only (`harvest:manage-storage`: operator only, no scope), as is every `api/processing` control: they
 spend on model calls and rewrite stored answers that every tenant shares; a tenant key gets `403`. Each route is mirrored by a
@@ -197,6 +199,9 @@ input tokens make 600,000 input tokens (about $0.06) soft and a second such call
 - The guard is `off` without a `LimitUsd`, and while shared AI is off: with no model runner nothing calls a model, and the
   reading shows a spend of 0 (§ Shared AI on the host).
 - **Spent** is the cost of every use case and data scope in the window, evals included.
+- **Parallel calls hold their cost first.** Tags, extraction, `rental-terms@2` and search reserve a call's expected cost before it
+  runs and count what it cost as soon as it ends, so the limit is passed by about one call at most. Near the limit a call waits
+  for the ones in flight. A failed or cancelled call gives its hold back.
 - **A model without a price costs nothing**, so its calls never move the spend toward the limit. The reading's `unpricedCalls`
   counts the window's attempts on models with no price in effect, and the host logs one warning per such model and process: add
   the model's price in the AI module. Calls made before a price took effect stay at cost 0, and in the count, until the window ends.
@@ -225,7 +230,7 @@ for every state including `off`, and works through Wheelhouse Run (no listener, 
 `windowStartUtc`, `windowEndUtc` (monthly windows only), `limitMicroUsd`, `softMicroUsd`, `spentMicroUsd`,
 `projectedMicroUsd` (spent ÷ elapsed × the window's length; monthly windows only), `readAtUtc`, the same amounts in USD with
 four places (`limitUsd`, `softUsd`, `spentUsd`, `projectedUsd`), `unpricedCalls` (no value when the host composes no price list
-or could not read it) and `rows`: `{ useCase, model, attempts, costMicroUsd }` per use case and model. The route reuses a reading for `RefreshInterval`; `readAtUtc` says when it was summed.
+or could not read it) and `rows`: `{ useCase, model, attempts, costMicroUsd }` per use case and model. The route reuses a reading for `RefreshInterval`; `readAtUtc` says when it was summed, and `spentMicroUsd` also holds the calls that ended since.
 
 - **Event matching follows the guard and the modes.** The match advisor (`resolve-event-match`) logs each call; at `hard`
   it is not asked and the resolver decides alone (`subjects.md` § Model assistance).

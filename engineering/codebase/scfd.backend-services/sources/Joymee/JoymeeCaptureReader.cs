@@ -56,13 +56,13 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
     private static Result<CaptureReadResult> Discover(FetchedDocument document, JsonElement root)
     {
         int? page = PageNumber(document.FinalUrl);
-        var results = Property(root, "results");
+        var results = SourceJson.Property(root, "results");
 
         if (page is not { } current || current != PageNumber(document.RequestUrl)
-            || Number(root, "page") != current || results.ValueKind != JsonValueKind.Array)
+            || SourceJson.Integer(root, "page") != current || results.ValueKind != JsonValueKind.Array)
             return Invalid("Joymee did not identify the requested catalog page.");
 
-        var found = results.EnumerateArray().Select(item => Number(item, "id")).OfType<long>()
+        var found = results.EnumerateArray().Select(item => SourceJson.Integer(item, "id")).OfType<long>()
             .Where(id => id > 0).Distinct().Select(id => new DiscoveredUrl
             {
                 Url = $"https://{JoymeeSourceAdapter.Host}{JoymeeSourceAdapter.Path}{id}/",
@@ -72,7 +72,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         if (results.GetArrayLength() > 0 && found.Count == 0)
             return Invalid("Joymee returned listing results without IDs.");
 
-        if (Uri.TryCreate(Text(root, "next"), UriKind.Absolute, out var next) && IsSafe(next)
+        if (Uri.TryCreate(SourceJson.TextOrNumber(root, "next"), UriKind.Absolute, out var next) && IsSafe(next)
             && PageNumber(next) == current + 1)
             found.Add(new() { Url = next.AbsoluteUri, IsListing = true });
 
@@ -81,28 +81,28 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
 
     private Result<CaptureReadResult> ReadListing(FetchedDocument document, JsonElement root, long id)
     {
-        if (Number(root, "id") != id || Text(root, "title") is not { } title)
+        if (SourceJson.Integer(root, "id") != id || SourceJson.TextOrNumber(root, "title") is not { } title)
             return Invalid("Joymee did not identify the requested listing.");
 
-        var region = Property(root, "region");
+        var region = SourceJson.Property(root, "region");
 
-        if (Number(root, "status") != Active || Number(root, "deal_type") != LongTermRent
-            || Number(root, "property_type") != Apartment || Number(region, "id") != Tashkent)
+        if (SourceJson.Integer(root, "status") != Active || SourceJson.Integer(root, "deal_type") != LongTermRent
+            || SourceJson.Integer(root, "property_type") != Apartment || SourceJson.Integer(region, "id") != Tashkent)
             return Result<CaptureReadResult>.Ok(new() { IsComplete = false });
 
         string externalKey = id.ToString(CultureInfo.InvariantCulture);
         string url = $"https://joymee.uz/announcements/{externalKey}";
-        var text = Text(root, "description");
-        var price = Property(root, "pricing");
-        var amount = Text(price, "price");
-        var currency = Number(price, "currency") switch { 1 => "UZS", 2 => "USD", _ => null };
+        var text = SourceJson.TextOrNumber(root, "description");
+        var price = SourceJson.Property(root, "pricing");
+        var amount = SourceJson.TextOrNumber(price, "price");
+        var currency = SourceJson.Integer(price, "currency") switch { 1 => "UZS", 2 => "USD", _ => null };
         var priceText = amount is not null ? string.Join(' ', new[] { amount, currency }.OfType<string>()) : null;
-        var district = Text(Property(root, "district"), "name");
-        var seller = Property(root, "seller");
-        var detail = Property(root, "detail");
-        var location = Property(root, "location");
-        var sellerName = string.Join(' ', new[] { Text(seller, "first_name"), Text(seller, "last_name") }.OfType<string>());
-        string? postedAtText = Text(root, "ads_at");
+        var district = SourceJson.TextOrNumber(SourceJson.Property(root, "district"), "name");
+        var seller = SourceJson.Property(root, "seller");
+        var detail = SourceJson.Property(root, "detail");
+        var location = SourceJson.Property(root, "location");
+        var sellerName = string.Join(' ', new[] { SourceJson.TextOrNumber(seller, "first_name"), SourceJson.TextOrNumber(seller, "last_name") }.OfType<string>());
+        string? postedAtText = SourceJson.TextOrNumber(root, "ads_at");
         var published = WoD.Sdk.Beta.Be.Scfd.Sources.ContentSourcePostDates.Instant(postedAtText);
         var attributes = Attributes(detail);
         var (images, media) = ImagesAndMedia(root);
@@ -115,12 +115,12 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
                 schema = JoymeeSourceFields.Schema, parserVersion = ParserVersion,
                 fields = new
                 {
-                    title, description = text, priceText, postedAtText, sellerName, city = Text(region, "name"), district,
+                    title, description = text, priceText, postedAtText, sellerName, city = SourceJson.TextOrNumber(region, "name"), district,
                     imageUrls = images, attributes,
                     externalId = externalKey,
-                    addressLine = String(root, "address_line"),
+                    addressLine = SourceJson.String(root, "address_line"),
                     advertiserType = NumberOrText(root, "advertiser_type"),
-                    publisherVerified = Boolean(seller, "is_verified"),
+                    publisherVerified = SourceJson.Boolean(seller, "is_verified"),
                     previousPrice = NumberOrText(root, "previous_price"),
                     category = NumberOrText(root, "category"),
                     dealType = NumberOrText(root, "deal_type"),
@@ -137,7 +137,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
                     pricing = price.ValueKind == JsonValueKind.Object ? new
                     {
                         currency = NumberOrText(price, "currency"),
-                        currency_display = String(price, "currency_display"),
+                        currency_display = SourceJson.String(price, "currency_display"),
                         price = NumberOrText(price, "price"),
                         price_from = NumberOrText(price, "price_from"),
                         price_to = NumberOrText(price, "price_to"),
@@ -181,7 +181,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
             ("room_quantity", "Количество комнат"), ("area_m2", "Общая площадь, м²"),
             ("floor_number", "Этаж"), ("floors_count", "Этажность дома"),
         })
-            if (Text(detail, key) is { } text)
+            if (SourceJson.TextOrNumber(detail, key) is { } text)
                 result[label] = text;
 
         return result;
@@ -189,7 +189,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
 
     private static (string[] Images, IReadOnlyList<object> Media) ImagesAndMedia(JsonElement root)
     {
-        var items = Property(root, "media");
+        var items = SourceJson.Property(root, "media");
 
         if (items.ValueKind != JsonValueKind.Array)
             return ([], []);
@@ -198,8 +198,8 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         var media = new List<object>();
         foreach (var item in items.EnumerateArray())
         {
-            var file = Property(item, "file");
-            var url = String(file, "url");
+            var file = SourceJson.Property(item, "file");
+            var url = SourceJson.String(file, "url");
 
             if (!Uri.TryCreate(url, UriKind.Absolute, out var image) || image.Scheme != Uri.UriSchemeHttps
                 || image.IdnHost != "cdn.joymeemedia.uz" || image.UserInfo.Length != 0 || !image.IsDefaultPort)
@@ -210,7 +210,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
             {
                 file = new { id = NumberOrText(file, "id"), url },
                 order = NumberOrText(item, "order"),
-                is_cover = Boolean(item, "is_cover"),
+                is_cover = SourceJson.Boolean(item, "is_cover"),
             });
         }
 
@@ -260,34 +260,11 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         return page > 0 ? page : null;
     }
 
-    private static JsonElement Property(JsonElement node, string name) =>
-        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out var value) ? value : default;
-
-    private static string? Text(JsonElement node, string name) => Property(node, name) switch
-    {
-        { ValueKind: JsonValueKind.Number } number => number.GetRawText(),
-        { ValueKind: JsonValueKind.String } value when !string.IsNullOrWhiteSpace(value.GetString()) => value.GetString(),
-        _ => null,
-    };
-
-    private static string? String(JsonElement node, string name) =>
-        Property(node, name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
-
-    private static JsonElement? NumberOrText(JsonElement node, string name) => Property(node, name) switch
+    private static JsonElement? NumberOrText(JsonElement node, string name) => SourceJson.Property(node, name) switch
     {
         { ValueKind: JsonValueKind.Number or JsonValueKind.String } value => value,
         _ => null,
     };
-
-    private static bool? Boolean(JsonElement node, string name) => Property(node, name).ValueKind switch
-    {
-        JsonValueKind.True => true,
-        JsonValueKind.False => false,
-        _ => null,
-    };
-
-    private static long? Number(JsonElement node, string name) =>
-        long.TryParse(Text(node, name), NumberStyles.None, CultureInfo.InvariantCulture, out long value) ? value : null;
 
     private static Result<CaptureReadResult> Invalid(string message) =>
         Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));

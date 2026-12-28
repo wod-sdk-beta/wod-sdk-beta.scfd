@@ -3,6 +3,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
@@ -79,7 +80,7 @@ internal static class PublisherLogoBackfill
                 UpgradeRefusal refusal => refusal.Message,
                 PostgresException { SqlState: PostgresErrorCodes.LockNotAvailable } =>
                     "The publisher table is busy. Stop writers and run preparation again.",
-                _ => exception.GetType().Name,
+                _ => ExceptionNames.NameOf(exception),
             };
             await error.WriteLineAsync($"Publisher logo preparation failed while {stage}. {reason}");
             return 1;

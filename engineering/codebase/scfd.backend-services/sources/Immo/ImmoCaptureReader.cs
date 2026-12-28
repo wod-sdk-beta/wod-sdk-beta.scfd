@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Immo;
@@ -84,7 +85,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         JsonElement state = ImmoNuxtState.Decode(script);
         if (state.ValueKind != JsonValueKind.Object)
             return Invalid("The Immo page carries no readable Nuxt state.");
-        if (Scalar(state, "path") != document.FinalUrl.PathAndQuery)
+        if (SourceJson.Scalar(state, "path") != document.FinalUrl.PathAndQuery)
             return Invalid("The Immo page did not render the requested address.");
 
         ImmoLocaleType? locale = html.DocumentElement?.GetAttribute("lang")?.Trim().ToLowerInvariant() switch
@@ -110,10 +111,10 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
 
         var captures = new List<Capture>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (JsonElement item in Items(Property(result, "data")))
+        foreach (JsonElement item in SourceJson.Items(SourceJson.Property(result, "data")))
         {
-            if (NumericId(Scalar(item, "id")) is not { } id || !seen.Add(id)
-                || Scalar(Property(item, "location"), "slug") != RegionSlug)
+            if (NumericId(SourceJson.Scalar(item, "id")) is not { } id || !seen.Add(id)
+                || SourceJson.Scalar(SourceJson.Property(item, "location"), "slug") != RegionSlug)
                 continue;
 
             if (Apartment(document, item, id, locale) is { } capture)
@@ -138,10 +139,10 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
 
         var discovered = new List<DiscoveredUrl>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (JsonElement item in Items(Property(result, "data")))
+        foreach (JsonElement item in SourceJson.Items(SourceJson.Property(result, "data")))
         {
-            if (NumericId(Scalar(item, "id")) is not { } id || Scalar(item, "slug") is not { } slug
-                || Scalar(Property(item, "location"), "slug") != RegionSlug)
+            if (NumericId(SourceJson.Scalar(item, "id")) is not { } id || SourceJson.Scalar(item, "slug") is not { } slug
+                || SourceJson.Scalar(SourceJson.Property(item, "location"), "slug") != RegionSlug)
                 continue;
 
             string url = ComplexUrl(slug, id);
@@ -165,21 +166,21 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     private Capture? Apartment(FetchedDocument document, JsonElement item, string id, ImmoLocaleType? locale)
     {
         string? title = Text(item, "name", ImmoSourceFields.TitleLimit);
-        string? slug = Scalar(item, "slug");
+        string? slug = SourceJson.Scalar(item, "slug");
         if (title is null || slug is null)
             return null;
 
         var warnings = new List<string>();
-        JsonElement complex = Property(item, "product");
-        JsonElement seller = Property(item, "organization");
-        JsonElement location = Property(item, "location");
-        string? complexId = NumericId(Scalar(complex, "id"));
-        string? complexSlug = Scalar(complex, "slug");
+        JsonElement complex = SourceJson.Property(item, "product");
+        JsonElement seller = SourceJson.Property(item, "organization");
+        JsonElement location = SourceJson.Property(item, "location");
+        string? complexId = NumericId(SourceJson.Scalar(complex, "id"));
+        string? complexSlug = SourceJson.Scalar(complex, "slug");
         Match area = AreaInTitle().Match(title);
         Match rooms = RoomsInTitle().Match(title);
         Match floors = FloorsInTitle().Match(title);
         string url = ApartmentUrl(slug, id);
-        string[] images = new[] { Scalar(item, "image") }.Concat(Items(Property(item, "images")).Select(image => Scalar(image)))
+        string[] images = new[] { SourceJson.Scalar(item, "image") }.Concat(SourceJson.Items(SourceJson.Property(item, "images")).Select(image => SourceJson.Scalar(image)))
             .Select(FileUrl).OfType<string>().Distinct(StringComparer.Ordinal).Take(ImmoSourceFields.ImageLimit).ToArray();
         (string? currencyLabel, ImmoCurrencyType? currency) = Currency(item);
 
@@ -198,13 +199,13 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             PricePerSquareMetre = Price(item, "price_per_meter", "pricePerSquareMetre", warnings),
             CurrencyLabel = currencyLabel,
             CurrencyType = currency,
-            IsPriceFrom = Boolean(item, "is_price_from"),
-            HasMortgage = Boolean(item, "has_mortgage"),
+            IsPriceFrom = SourceJson.Boolean(item, "is_price_from"),
+            HasMortgage = SourceJson.Boolean(item, "has_mortgage"),
             Availability = Text(item, "availability", ImmoSourceFields.LabelLimit),
-            AreaSquareMetres = area.Success ? PositiveDecimal(area.Groups["area"].Value) : null,
-            RoomCount = rooms.Success ? WholeNumber(rooms.Groups["rooms"].Value) : null,
-            Floor = floors.Success && floors.Groups["floor"].Success ? WholeNumber(floors.Groups["floor"].Value) : null,
-            BuildingFloors = floors.Success && WholeNumber(floors.Groups["floors"].Value) is > 0 and var total ? total : null,
+            AreaSquareMetres = area.Success ? SourceNumbers.PositiveDecimal(area.Groups["area"].Value) : null,
+            RoomCount = rooms.Success ? SourceNumbers.WholeNumber(rooms.Groups["rooms"].Value) : null,
+            Floor = floors.Success && floors.Groups["floor"].Success ? SourceNumbers.WholeNumber(floors.Groups["floor"].Value) : null,
+            BuildingFloors = floors.Success && SourceNumbers.WholeNumber(floors.Groups["floors"].Value) is > 0 and var total ? total : null,
             UpdatedText = Text(item, "updated_at", ImmoSourceFields.DateTextLimit),
             ComplexId = complexId,
             ComplexSlug = ImmoSourceFields.ReadText(complexSlug, ImmoSourceFields.LabelLimit),
@@ -212,11 +213,11 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             ComplexUrl = complexId is not null && complexSlug is not null && ComplexPage(new Uri(ComplexUrl(complexSlug, complexId))) is not null
                 ? ComplexUrl(complexSlug, complexId) : null,
             HandoverText = Text(complex, "rental_period", ImmoSourceFields.LabelLimit),
-            SellerId = NumericId(Scalar(seller, "id")),
+            SellerId = NumericId(SourceJson.Scalar(seller, "id")),
             SellerSlug = Text(seller, "slug", ImmoSourceFields.LabelLimit),
-            SellerType = Text(Property(seller, "type"), "slug", ImmoSourceFields.LabelLimit),
-            SellerTypeLabel = Text(Property(seller, "type"), "label", ImmoSourceFields.LabelLimit),
-            SellerLogoUrl = FileUrl(Scalar(seller, "logo")),
+            SellerType = Text(SourceJson.Property(seller, "type"), "slug", ImmoSourceFields.LabelLimit),
+            SellerTypeLabel = Text(SourceJson.Property(seller, "type"), "label", ImmoSourceFields.LabelLimit),
+            SellerLogoUrl = FileUrl(SourceJson.Scalar(seller, "logo")),
             HasPhone = HasPhone(seller),
             RegionSlug = Text(location, "slug", ImmoSourceFields.LabelLimit),
             City = Text(location, "region_name", ImmoSourceFields.LabelLimit),
@@ -225,10 +226,10 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             Address = Text(location, "address", ImmoSourceFields.LabelLimit),
             AddressUz = Text(location, "address_uz", ImmoSourceFields.LabelLimit),
             Landmark = Text(location, "landmark", ImmoSourceFields.LabelLimit),
-            Latitude = Number(location, "latitude"),
-            Longitude = Number(location, "longitude"),
-            MapImageUrl = FileUrl(Scalar(location, "map_image")),
-            Metros = Metros(Property(item, "metros")),
+            Latitude = SourceJson.Number(location, "latitude"),
+            Longitude = SourceJson.Number(location, "longitude"),
+            MapImageUrl = FileUrl(SourceJson.Scalar(location, "map_image")),
+            Metros = Metros(SourceJson.Property(item, "metros")),
             Layouts = [],
             Offers = [],
             Promotions = [],
@@ -257,38 +258,38 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         ImmoLocaleType? locale)
     {
         JsonElement[] entries = Entries(state).ToArray();
-        JsonElement building = entries.Select(entry => Property(entry, "data"))
-            .FirstOrDefault(data => data.ValueKind == JsonValueKind.Object && Scalar(data, "id") == page.Id
-                && Property(data, "location").ValueKind == JsonValueKind.Object);
+        JsonElement building = entries.Select(entry => SourceJson.Property(entry, "data"))
+            .FirstOrDefault(data => data.ValueKind == JsonValueKind.Object && SourceJson.Scalar(data, "id") == page.Id
+                && SourceJson.Property(data, "location").ValueKind == JsonValueKind.Object);
         string? title = Text(building, "name", ImmoSourceFields.TitleLimit);
-        string slug = Scalar(building, "slug") ?? page.Slug;
+        string slug = SourceJson.Scalar(building, "slug") ?? page.Slug;
 
         if (building.ValueKind != JsonValueKind.Object || title is null)
             return Invalid("The page did not identify the requested Immo complex.");
-        if (Scalar(Property(building, "location"), "slug") != RegionSlug)
+        if (SourceJson.Scalar(SourceJson.Property(building, "location"), "slug") != RegionSlug)
             return Invalid("The Immo complex is not in Tashkent.");
 
         var warnings = new List<string>();
-        JsonElement details = entries.Select(entry => Property(entry, "data"))
-            .FirstOrDefault(data => Property(data, "attributes").ValueKind == JsonValueKind.Array
-                && Property(data, "description").ValueKind != JsonValueKind.Undefined);
-        JsonElement gallery = entries.Select(entry => Property(entry, "data"))
-            .FirstOrDefault(data => Property(data, "grouped").ValueKind == JsonValueKind.Array || Scalar(data, "main") is not null);
+        JsonElement details = entries.Select(entry => SourceJson.Property(entry, "data"))
+            .FirstOrDefault(data => SourceJson.Property(data, "attributes").ValueKind == JsonValueKind.Array
+                && SourceJson.Property(data, "description").ValueKind != JsonValueKind.Undefined);
+        JsonElement gallery = entries.Select(entry => SourceJson.Property(entry, "data"))
+            .FirstOrDefault(data => SourceJson.Property(data, "grouped").ValueKind == JsonValueKind.Array || SourceJson.Scalar(data, "main") is not null);
         JsonElement offersPage = entries
             .Where(entry => ApiPath(entry) == $"{BuildingsApi}/{slug}/apartments")
-            .OrderByDescending(entry => WholeNumber(Scalar(Property(entry, "meta"), "per_page")) ?? 0)
+            .OrderByDescending(entry => SourceNumbers.WholeNumber(SourceJson.Scalar(SourceJson.Property(entry, "meta"), "per_page")) ?? 0)
             .FirstOrDefault();
-        JsonElement promotions = entries.Select(entry => Property(entry, "data"))
-            .FirstOrDefault(data => Items(data).Any(item => Scalar(item, "announcement") is not null && Scalar(item, "type") is not null));
-        Dictionary<string, (string Label, string Value)> characteristics = Characteristics(Property(details, "attributes"));
-        JsonElement seller = Property(building, "organization");
-        JsonElement location = Property(building, "location");
+        JsonElement promotions = entries.Select(entry => SourceJson.Property(entry, "data"))
+            .FirstOrDefault(data => SourceJson.Items(data).Any(item => SourceJson.Scalar(item, "announcement") is not null && SourceJson.Scalar(item, "type") is not null));
+        Dictionary<string, (string Label, string Value)> characteristics = Characteristics(SourceJson.Property(details, "attributes"));
+        JsonElement seller = SourceJson.Property(building, "organization");
+        JsonElement location = SourceJson.Property(building, "location");
         JsonElement offer = JsonLdOffer(html);
         string url = ComplexUrl(slug, page.Id);
-        string[] images = new[] { Scalar(gallery, "main") }
-            .Concat(Items(Property(gallery, "grouped")).Select(image => Scalar(image, "src")))
+        string[] images = new[] { SourceJson.Scalar(gallery, "main") }
+            .Concat(SourceJson.Items(SourceJson.Property(gallery, "grouped")).Select(image => SourceJson.Scalar(image, "src")))
             .Select(FileUrl).OfType<string>().Distinct(StringComparer.Ordinal).Take(ImmoSourceFields.ImageLimit).ToArray();
-        string? handover = Scalar(building, "rental_period");
+        string? handover = SourceJson.Scalar(building, "rental_period");
         (string? currencyLabel, ImmoCurrencyType? currency) = Currency(building);
 
         var fields = new ImmoSourceFields
@@ -300,8 +301,8 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             LocaleType = locale,
             Title = title,
             TitleUz = Text(building, "name_uz", ImmoSourceFields.TitleLimit),
-            Description = HtmlText(Scalar(details, "description"), ImmoSourceFields.DescriptionLimit),
-            DescriptionUz = HtmlText(Scalar(details, "description_uz"), ImmoSourceFields.DescriptionLimit),
+            Description = HtmlText(SourceJson.Scalar(details, "description"), ImmoSourceFields.DescriptionLimit),
+            DescriptionUz = HtmlText(SourceJson.Scalar(details, "description_uz"), ImmoSourceFields.DescriptionLimit),
             MinPrice = Price(building, "min_price", "minPrice", warnings),
             MaxPrice = Price(building, "max_price", "maxPrice", warnings),
             MinPricePerSquareMetre = Price(building, "min_price_per_meter", "minPricePerSquareMetre", warnings),
@@ -313,14 +314,14 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
                 ?? (Date(handover) is null ? ImmoSourceFields.ReadText(handover, ImmoSourceFields.LabelLimit) : null),
             HandoverDate = Date(handover),
             ClassName = Text(building, "class_name", ImmoSourceFields.LabelLimit),
-            SellerId = NumericId(Scalar(seller, "id")),
+            SellerId = NumericId(SourceJson.Scalar(seller, "id")),
             SellerSlug = Text(seller, "slug", ImmoSourceFields.LabelLimit),
-            SellerType = Text(Property(seller, "type"), "slug", ImmoSourceFields.LabelLimit),
-            SellerTypeLabel = Text(Property(seller, "type"), "label", ImmoSourceFields.LabelLimit),
-            SellerLogoUrl = FileUrl(Scalar(seller, "logo")),
+            SellerType = Text(SourceJson.Property(seller, "type"), "slug", ImmoSourceFields.LabelLimit),
+            SellerTypeLabel = Text(SourceJson.Property(seller, "type"), "label", ImmoSourceFields.LabelLimit),
+            SellerLogoUrl = FileUrl(SourceJson.Scalar(seller, "logo")),
             DeveloperName = Text(seller, "name", ImmoSourceFields.LabelLimit),
-            DeveloperFinishedProjects = WholeNumber(Scalar(seller, "finished_projects")),
-            DeveloperInProgressProjects = WholeNumber(Scalar(seller, "in_progress_projects")),
+            DeveloperFinishedProjects = SourceNumbers.WholeNumber(SourceJson.Scalar(seller, "finished_projects")),
+            DeveloperInProgressProjects = SourceNumbers.WholeNumber(SourceJson.Scalar(seller, "in_progress_projects")),
             HasPhone = HasPhone(seller),
             RegionSlug = Text(location, "slug", ImmoSourceFields.LabelLimit),
             City = Text(location, "region_name", ImmoSourceFields.LabelLimit),
@@ -329,28 +330,28 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             Address = Text(location, "address", ImmoSourceFields.LabelLimit),
             AddressUz = Text(location, "address_uz", ImmoSourceFields.LabelLimit),
             Landmark = Text(location, "landmark", ImmoSourceFields.LabelLimit),
-            Latitude = Number(location, "latitude"),
-            Longitude = Number(location, "longitude"),
-            MapImageUrl = FileUrl(Scalar(location, "map_image")),
-            Metros = Metros(Property(building, "metros")),
+            Latitude = SourceJson.Number(location, "latitude"),
+            Longitude = SourceJson.Number(location, "longitude"),
+            MapImageUrl = FileUrl(SourceJson.Scalar(location, "map_image")),
+            Metros = Metros(SourceJson.Property(building, "metros")),
             Layouts = Layouts(entries, warnings),
-            Offers = Offers(Property(offersPage, "data"), warnings),
-            OfferCount = WholeNumber(Scalar(Property(offersPage, "meta"), "total")),
+            Offers = Offers(SourceJson.Property(offersPage, "data"), warnings),
+            OfferCount = SourceNumbers.WholeNumber(SourceJson.Scalar(SourceJson.Property(offersPage, "meta"), "total")),
             Promotions = Promotions(promotions),
             WallMaterial = Characteristic(characteristics, "wall"),
             Finishing = Characteristic(characteristics, "finishing"),
             CeilingHeightText = Characteristic(characteristics, "ceiling-height"),
             FloorsText = Characteristic(characteristics, "floors"),
             SiteAreaText = Characteristic(characteristics, "area"),
-            HousingCount = WholeNumber(Characteristic(characteristics, "number-of-housings")),
+            HousingCount = SourceNumbers.WholeNumber(Characteristic(characteristics, "number-of-housings")),
             HasUndergroundParking = IsPresent(Characteristic(characteristics, "underground-parking")),
             HasSecurity = IsPresent(Characteristic(characteristics, "security")),
             HasCommercialRoom = IsPresent(Characteristic(characteristics, "commercial-room")),
             JsonLdLowPrice = Price(offer, "lowPrice", "jsonLdLowPrice", warnings),
             JsonLdHighPrice = Price(offer, "highPrice", "jsonLdHighPrice", warnings),
-            JsonLdOfferCount = WholeNumber(Scalar(offer, "offerCount")),
+            JsonLdOfferCount = SourceNumbers.WholeNumber(SourceJson.Scalar(offer, "offerCount")),
             JsonLdPriceCurrency = Text(offer, "priceCurrency", ImmoSourceFields.LabelLimit),
-            JsonLdPriceValidUntil = Instant(offer, "priceValidUntil"),
+            JsonLdPriceValidUntil = ContentSourcePostDates.Instant(SourceJson.Scalar(offer, "priceValidUntil")),
             ImageUrls = images,
             Attributes = Attributes(characteristics, building, KnownComplexProperties),
         };
@@ -430,16 +431,16 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     private static ImmoLayout[] Layouts(JsonElement[] entries, List<string> warnings)
     {
         static bool IsLayouts(JsonElement data) =>
-            Items(data).Any(item => Scalar(item, "price_range") is not null && Property(item, "rooms_count").ValueKind != JsonValueKind.Undefined);
+            SourceJson.Items(data).Any(item => SourceJson.Scalar(item, "price_range") is not null && SourceJson.Property(item, "rooms_count").ValueKind != JsonValueKind.Undefined);
 
         // The grouped layouts sit at the top of the state or one object deeper, beside the apartments they group.
-        JsonElement groups = entries.Select(entry => Property(entry, "data")).FirstOrDefault(IsLayouts);
+        JsonElement groups = entries.Select(entry => SourceJson.Property(entry, "data")).FirstOrDefault(IsLayouts);
         if (groups.ValueKind == JsonValueKind.Undefined)
             groups = entries.Where(entry => entry.ValueKind == JsonValueKind.Object)
-                .SelectMany(entry => entry.EnumerateObject().Select(property => Property(property.Value, "data")))
+                .SelectMany(entry => entry.EnumerateObject().Select(property => SourceJson.Property(property.Value, "data")))
                 .FirstOrDefault(IsLayouts);
 
-        return Items(groups)
+        return SourceJson.Items(groups)
             .Select(group =>
             {
                 string? name = Text(group, "name", ImmoSourceFields.LabelLimit);
@@ -452,12 +453,12 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
                 return new ImmoLayout
                 {
                     Name = name,
-                    RoomCount = WholeNumber(Scalar(group, "rooms_count")),
+                    RoomCount = SourceNumbers.WholeNumber(SourceJson.Scalar(group, "rooms_count")),
                     OfferCountText = Text(group, "rooms_count_label", ImmoSourceFields.LabelLimit),
                     PriceRangeText = range,
                     LowPrice = NonZero(bounds.ElementAtOrDefault(0), "layouts.lowPrice", warnings),
                     HighPrice = NonZero(bounds.ElementAtOrDefault(1), "layouts.highPrice", warnings),
-                    MinAreaSquareMetres = PositiveDecimal(Scalar(group, "min_area")),
+                    MinAreaSquareMetres = SourceNumbers.PositiveDecimal(SourceJson.Scalar(group, "min_area")),
                 };
             })
             .OfType<ImmoLayout>()
@@ -467,20 +468,20 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
 
     private static ImmoOffer[] Offers(JsonElement offers, List<string> warnings)
     {
-        return Items(offers)
-            .Select(offer => NumericId(Scalar(offer, "id")) is { } id
+        return SourceJson.Items(offers)
+            .Select(offer => NumericId(SourceJson.Scalar(offer, "id")) is { } id
                 ? new ImmoOffer
                 {
                     Id = id,
                     Title = Text(offer, "name", ImmoSourceFields.TitleLimit),
                     PriceAmount = Price(offer, "price", "offers.priceAmount", warnings),
                     PricePerSquareMetre = Price(offer, "price_per_meter", "offers.pricePerSquareMetre", warnings),
-                    IsPriceFrom = Boolean(offer, "is_price_from"),
-                    HasMortgage = Boolean(offer, "has_mortgage"),
-                    AreaSquareMetres = PositiveDecimal(Scalar(offer, "area")),
+                    IsPriceFrom = SourceJson.Boolean(offer, "is_price_from"),
+                    HasMortgage = SourceJson.Boolean(offer, "has_mortgage"),
+                    AreaSquareMetres = SourceNumbers.PositiveDecimal(SourceJson.Scalar(offer, "area")),
                     RoomsText = Text(offer, "rooms_count", ImmoSourceFields.LabelLimit),
                     FloorText = Text(offer, "floor", ImmoSourceFields.LabelLimit),
-                    BuildingFloors = WholeNumber(Scalar(offer, "total_floors")) is > 0 and var floors ? floors : null,
+                    BuildingFloors = SourceNumbers.WholeNumber(SourceJson.Scalar(offer, "total_floors")) is > 0 and var floors ? floors : null,
                     HandoverText = Text(offer, "rental_period", ImmoSourceFields.LabelLimit),
                     Finishing = Text(offer, "finishing_name", ImmoSourceFields.LabelLimit),
                 }
@@ -493,7 +494,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
 
     private static ImmoPromotion[] Promotions(JsonElement promotions)
     {
-        return Items(promotions)
+        return SourceJson.Items(promotions)
             .Select(promotion => Text(promotion, "name", ImmoSourceFields.LabelLimit) is { } name
                 ? new ImmoPromotion
                 {
@@ -511,16 +512,16 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
 
     private static ImmoMetro[] Metros(JsonElement metros)
     {
-        return Items(metros)
+        return SourceJson.Items(metros)
             .Select(metro => Text(metro, "slug", ImmoSourceFields.LabelLimit) is { } slug
                 ? new ImmoMetro
                 {
-                    Id = NumericId(Scalar(metro, "id")),
+                    Id = NumericId(SourceJson.Scalar(metro, "id")),
                     Slug = slug,
                     Name = Text(metro, "name", ImmoSourceFields.LabelLimit),
-                    DistanceMetres = WholeNumber(Scalar(metro, "distance")),
-                    LineNumber = WholeNumber(Scalar(Property(metro, "line"), "value")),
-                    LineName = Text(Property(metro, "line"), "label", ImmoSourceFields.LabelLimit),
+                    DistanceMetres = SourceNumbers.WholeNumber(SourceJson.Scalar(metro, "distance")),
+                    LineNumber = SourceNumbers.WholeNumber(SourceJson.Scalar(SourceJson.Property(metro, "line"), "value")),
+                    LineName = Text(SourceJson.Property(metro, "line"), "label", ImmoSourceFields.LabelLimit),
                 }
                 : null)
             .OfType<ImmoMetro>()
@@ -531,10 +532,10 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     private static Dictionary<string, (string Label, string Value)> Characteristics(JsonElement attributes)
     {
         var values = new Dictionary<string, (string Label, string Value)>(StringComparer.Ordinal);
-        foreach (JsonElement attribute in Items(attributes))
+        foreach (JsonElement attribute in SourceJson.Items(attributes))
         {
-            if (Scalar(attribute, "slug") is { } slug && Scalar(attribute, "name") is { } label
-                && ImmoSourceFields.ReadText(Scalar(attribute, "value"), ImmoSourceFields.AttributeValueLimit) is { } value)
+            if (SourceJson.Scalar(attribute, "slug") is { } slug && SourceJson.Scalar(attribute, "name") is { } label
+                && ImmoSourceFields.ReadText(SourceJson.Scalar(attribute, "value"), ImmoSourceFields.AttributeValueLimit) is { } value)
                 values.TryAdd(slug, (label, value));
         }
 
@@ -559,7 +560,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         if (node.ValueKind == JsonValueKind.Object)
         {
             foreach (JsonProperty property in node.EnumerateObject().Where(property => !known.Contains(property.Name)))
-                Add(attributes, $"property.{property.Name}", Scalar(node, property.Name));
+                Add(attributes, $"property.{property.Name}", SourceJson.Scalar(node, property.Name));
         }
 
         return attributes;
@@ -577,7 +578,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     // A published zero is the site's "0 y.e." placeholder rather than a price, so it becomes null with a warning.
     private static decimal? Price(JsonElement node, string key, string field, List<string> warnings)
     {
-        return NonZero(PositiveOrZero(Scalar(node, key)), field, warnings);
+        return NonZero(PositiveOrZero(SourceJson.Scalar(node, key)), field, warnings);
     }
 
     private static decimal? NonZero(decimal? value, string field, List<string> warnings)
@@ -600,11 +601,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     private static (string? Label, ImmoCurrencyType? Currency) Currency(JsonElement node)
     {
         string? label = Text(node, "currency", ImmoSourceFields.LabelLimit);
-        ImmoCurrencyType? currency = label?.ToLowerInvariant() switch
-        {
-            "y.e." or "у.е." or "usd" or "$" => ImmoCurrencyType.Usd,
-            _ => null,
-        };
+        ImmoCurrencyType? currency = SourceCurrencies.Read(label) == "USD" ? ImmoCurrencyType.Usd : null;
         return (label, currency);
     }
 
@@ -615,7 +612,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
 
     private static bool HasPhone(JsonElement seller)
     {
-        return Items(Property(seller, "phones")).Any(phone => Scalar(phone) is not null) || Scalar(seller, "phone") is not null;
+        return SourceJson.Items(SourceJson.Property(seller, "phones")).Any(phone => SourceJson.Scalar(phone) is not null) || SourceJson.Scalar(seller, "phone") is not null;
     }
 
     private static bool? IsPresent(string? value)
@@ -658,16 +655,16 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     {
         foreach (IElement script in html.QuerySelectorAll("script[type='application/ld+json']"))
         {
-            JsonElement root = Parse(script.TextContent);
-            JsonElement graph = Property(root, "@graph");
+            JsonElement root = SourceJson.Parse(script.TextContent);
+            JsonElement graph = SourceJson.Property(root, "@graph");
             IEnumerable<JsonElement> nodes = graph.ValueKind == JsonValueKind.Array ? graph.EnumerateArray()
                 : root.ValueKind == JsonValueKind.Array ? root.EnumerateArray() : [root];
             foreach (JsonElement node in nodes)
             {
-                JsonElement type = Property(node, "@type");
-                bool product = Scalar(node, "@type") == "Product"
-                    || type.ValueKind == JsonValueKind.Array && type.EnumerateArray().Any(item => Scalar(item) == "Product");
-                JsonElement offers = Property(node, "offers");
+                JsonElement type = SourceJson.Property(node, "@type");
+                bool product = SourceJson.Scalar(node, "@type") == "Product"
+                    || type.ValueKind == JsonValueKind.Array && type.EnumerateArray().Any(item => SourceJson.Scalar(item) == "Product");
+                JsonElement offers = SourceJson.Property(node, "offers");
                 if (product && offers.ValueKind == JsonValueKind.Object)
                     return offers;
             }
@@ -678,26 +675,26 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
 
     private static IEnumerable<JsonElement> Entries(JsonElement state)
     {
-        JsonElement data = Property(state, "data");
+        JsonElement data = SourceJson.Property(state, "data");
         return data.ValueKind == JsonValueKind.Object ? data.EnumerateObject().Select(property => property.Value) : [];
     }
 
     private static JsonElement ApiPage(JsonElement state, string apiPath, int page)
     {
         return Entries(state).FirstOrDefault(entry => ApiPath(entry) == apiPath
-            && Scalar(Property(entry, "meta"), "current_page") == page.ToString(CultureInfo.InvariantCulture)
-            && Property(entry, "data").ValueKind == JsonValueKind.Array);
+            && SourceJson.Scalar(SourceJson.Property(entry, "meta"), "current_page") == page.ToString(CultureInfo.InvariantCulture)
+            && SourceJson.Property(entry, "data").ValueKind == JsonValueKind.Array);
     }
 
     private static string? ApiPath(JsonElement entry)
     {
-        return Uri.TryCreate(Scalar(Property(entry, "meta"), "path"), UriKind.Absolute, out Uri? path) ? path.AbsolutePath : null;
+        return Uri.TryCreate(SourceJson.Scalar(SourceJson.Property(entry, "meta"), "path"), UriKind.Absolute, out Uri? path) ? path.AbsolutePath : null;
     }
 
     private static bool HasNext(JsonElement result, int page)
     {
-        return Scalar(Property(result, "links"), "next") is not null
-            && WholeNumber(Scalar(Property(result, "meta"), "last_page")) is { } last && page < last;
+        return SourceJson.Scalar(SourceJson.Property(result, "links"), "next") is not null
+            && SourceNumbers.WholeNumber(SourceJson.Scalar(SourceJson.Property(result, "meta"), "last_page")) is { } last && page < last;
     }
 
     private static string? FileUrl(string? path)
@@ -782,87 +779,9 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             ? number.ToString(CultureInfo.InvariantCulture) : null;
     }
 
-    private static JsonElement Parse(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-            return default;
-
-        try
-        {
-            using JsonDocument json = JsonDocument.Parse(text);
-            return json.RootElement.Clone();
-        }
-        catch (JsonException)
-        {
-            return default;
-        }
-    }
-
-    private static JsonElement Property(JsonElement node, string key)
-    {
-        return node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) ? value : default;
-    }
-
-    private static string? Scalar(JsonElement value)
-    {
-        return value.ValueKind switch
-        {
-            JsonValueKind.String when value.GetString()?.Trim() is { Length: > 0 } text => text,
-            JsonValueKind.Number => value.GetRawText(),
-            JsonValueKind.True => "true",
-            JsonValueKind.False => "false",
-            _ => null,
-        };
-    }
-
-    private static string? Scalar(JsonElement node, string key)
-    {
-        return Scalar(Property(node, key));
-    }
-
     private static string? Text(JsonElement node, string key, int limit)
     {
-        return ImmoSourceFields.ReadText(Scalar(node, key), limit);
-    }
-
-    private static decimal? Number(JsonElement node, string key)
-    {
-        return decimal.TryParse(Scalar(node, key), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number)
-            ? number : null;
-    }
-
-    private static bool? Boolean(JsonElement node, string key)
-    {
-        return Property(node, key).ValueKind switch
-        {
-            JsonValueKind.True => true,
-            JsonValueKind.False => false,
-            _ => null,
-        };
-    }
-
-    private static DateTimeOffset? Instant(JsonElement node, string key)
-    {
-        return DateTimeOffset.TryParse(Scalar(node, key), CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var instant)
-            ? instant.ToUniversalTime() : null;
-    }
-
-    private static decimal? PositiveDecimal(string? value)
-    {
-        return decimal.TryParse(value?.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
-            out decimal number) && number > 0 ? number : null;
-    }
-
-    private static int? WholeNumber(string? value)
-    {
-        return int.TryParse(value?.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int number)
-            ? number : null;
-    }
-
-    private static IEnumerable<JsonElement> Items(JsonElement array)
-    {
-        return array.ValueKind == JsonValueKind.Array ? array.EnumerateArray() : [];
+        return ImmoSourceFields.ReadText(SourceJson.Scalar(node, key), limit);
     }
 
     private static Result<CaptureReadResult> Invalid(string message)

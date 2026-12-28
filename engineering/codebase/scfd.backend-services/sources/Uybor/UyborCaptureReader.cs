@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Uybor;
 
@@ -66,8 +67,8 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
 
     private Result<CaptureReadResult> Read(FetchedDocument document, JsonElement root, CatalogRef catalog)
     {
-        JsonElement results = Property(root, "results");
-        long? total = Integer(root, "total");
+        JsonElement results = SourceJson.Property(root, "results");
+        long? total = SourceJson.Integer(root, "total");
 
         if (results.ValueKind != JsonValueKind.Array || total is not >= 0)
             return Invalid("Uybor did not return a catalog page.");
@@ -77,7 +78,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
         int identified = 0;
         foreach (JsonElement item in results.EnumerateArray())
         {
-            if (Integer(item, "id") is not { } id || id <= 0)
+            if (SourceJson.Integer(item, "id") is not { } id || id <= 0)
                 continue;
 
             identified++;
@@ -101,54 +102,54 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
     // The request carries the catalog filter; each item must still say Tashkent city, apartments and this operation.
     private static bool IsInScope(JsonElement item, string operation)
     {
-        return Integer(item, "regionId") == Tashkent && Integer(item, "categoryId") == Apartments
-            && Scalar(item, "operationType") == operation;
+        return SourceJson.Integer(item, "regionId") == Tashkent && SourceJson.Integer(item, "categoryId") == Apartments
+            && SourceJson.Scalar(item, "operationType") == operation;
     }
 
     private Capture ReadListing(FetchedDocument document, JsonElement item, string id, string operation)
     {
         string url = "https://" + UyborSourceAdapter.PublicHost + ListingPath + id;
-        UyborMedia[] media = Media(Property(item, "media"));
+        UyborMedia[] media = Media(SourceJson.Property(item, "media"));
         string[] images = [.. media.Select(photo => photo.Url)];
         var fields = new UyborSourceFields
         {
             ExternalId = id,
             Url = url,
             OperationType = operation,
-            CategoryId = Integer(item, "categoryId"),
-            SubCategoryId = Integer(item, "subCategoryId"),
+            CategoryId = SourceJson.Integer(item, "categoryId"),
+            SubCategoryId = SourceJson.Integer(item, "subCategoryId"),
             Description = Text(item, "description", UyborSourceFields.DescriptionLimit),
-            Price = Number(item, "price"),
+            Price = SourceJson.Number(item, "price"),
             PriceCurrency = Text(item, "priceCurrency", UyborSourceFields.LabelLimit),
             PriceType = Text(item, "priceType", UyborSourceFields.LabelLimit),
-            IsPriceAuction = Boolean(item, "isPriceAuction"),
+            IsPriceAuction = SourceJson.Boolean(item, "isPriceAuction"),
             PricePeriodUnit = Text(item, "pricePeriodUnit", UyborSourceFields.LabelLimit),
-            PriceEquivalent = Number(item, "priceEquivalent"),
-            Prices = Prices(Property(item, "prices")),
+            PriceEquivalent = SourceJson.Number(item, "priceEquivalent"),
+            Prices = Prices(SourceJson.Property(item, "prices")),
             Address = Text(item, "address", UyborSourceFields.LabelLimit),
-            CountryId = Integer(item, "countryId"),
-            RegionId = Integer(item, "regionId"),
-            CityId = Integer(item, "cityId"),
-            DistrictId = Integer(item, "districtId"),
-            StreetId = Integer(item, "streetId"),
-            ZoneId = Integer(item, "zoneId"),
-            MetroId = Integer(item, "metroId"),
-            ResidentialComplexId = Integer(item, "residentialComplexId"),
+            CountryId = SourceJson.Integer(item, "countryId"),
+            RegionId = SourceJson.Integer(item, "regionId"),
+            CityId = SourceJson.Integer(item, "cityId"),
+            DistrictId = SourceJson.Integer(item, "districtId"),
+            StreetId = SourceJson.Integer(item, "streetId"),
+            ZoneId = SourceJson.Integer(item, "zoneId"),
+            MetroId = SourceJson.Integer(item, "metroId"),
+            ResidentialComplexId = SourceJson.Integer(item, "residentialComplexId"),
             Room = Text(item, "room", UyborSourceFields.LabelLimit),
-            Lat = Number(item, "lat"),
-            Lng = Number(item, "lng"),
-            Square = Number(item, "square"),
-            Floor = WholeNumber(item, "floor"),
-            FloorTotal = WholeNumber(item, "floorTotal"),
-            IsNewBuilding = Boolean(item, "isNewBuilding"),
+            Lat = SourceJson.Number(item, "lat"),
+            Lng = SourceJson.Number(item, "lng"),
+            Square = SourceJson.Number(item, "square"),
+            Floor = SourceNumbers.WholeNumber(SourceJson.Scalar(item, "floor")),
+            FloorTotal = SourceNumbers.WholeNumber(SourceJson.Scalar(item, "floorTotal")),
+            IsNewBuilding = SourceJson.Boolean(item, "isNewBuilding"),
             Repair = Text(item, "repair", UyborSourceFields.LabelLimit),
             Foundation = Text(item, "foundation", UyborSourceFields.LabelLimit),
-            UserId = Integer(item, "userId"),
+            UserId = SourceJson.Integer(item, "userId"),
             ModerationStatus = Text(item, "moderationStatus", UyborSourceFields.LabelLimit),
-            IsActive = Boolean(item, "isActive"),
-            IsVip = Boolean(item, "isVip"),
-            IsPremium = Boolean(item, "isPremium"),
-            IsUrgently = Boolean(item, "isUrgently"),
+            IsActive = SourceJson.Boolean(item, "isActive"),
+            IsVip = SourceJson.Boolean(item, "isVip"),
+            IsPremium = SourceJson.Boolean(item, "isPremium"),
+            IsUrgently = SourceJson.Boolean(item, "isUrgently"),
             CreatedAt = Instant(item, "createdAt"),
             UpdatedAt = Instant(item, "updatedAt"),
             UpAt = Instant(item, "upAt"),
@@ -157,9 +158,9 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
             VerifiedExpiredAt = Instant(item, "verifiedExpiredAt"),
             PremiumExpiredAt = Instant(item, "premiumExpiredAt"),
             VipExpiredAt = Instant(item, "vipExpiredAt"),
-            Views = WholeNumber(item, "views"),
-            Clicks = WholeNumber(item, "clicks"),
-            Favorites = WholeNumber(item, "favorites"),
+            Views = SourceNumbers.WholeNumber(SourceJson.Scalar(item, "views")),
+            Clicks = SourceNumbers.WholeNumber(SourceJson.Scalar(item, "clicks")),
+            Favorites = SourceNumbers.WholeNumber(SourceJson.Scalar(item, "favorites")),
             Media = media,
             ImageUrls = images,
             Attributes = Attributes(item),
@@ -232,7 +233,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
         if (prices.ValueKind != JsonValueKind.Object)
             return null;
 
-        var converted = new UyborPrices { Usd = Number(prices, "usd"), Uzs = Number(prices, "uzs") };
+        var converted = new UyborPrices { Usd = SourceJson.Number(prices, "usd"), Uzs = SourceJson.Number(prices, "uzs") };
         return converted == new UyborPrices() ? null : converted;
     }
 
@@ -245,7 +246,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
         var media = new List<UyborMedia>();
         foreach (JsonElement item in items.EnumerateArray())
         {
-            if (!Uri.TryCreate(Scalar(item, "url"), UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps
+            if (!Uri.TryCreate(SourceJson.Scalar(item, "url"), UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps
                 || !url.IsDefaultPort || url.UserInfo.Length != 0 || url.AbsoluteUri.Length > UyborSourceFields.UrlLimit
                 || !(url.IdnHost == UyborSourceAdapter.PublicHost
                     || url.IdnHost.EndsWith("." + UyborSourceAdapter.PublicHost, StringComparison.Ordinal))
@@ -254,7 +255,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
 
             media.Add(new()
             {
-                Id = Integer(item, "id"),
+                Id = SourceJson.Integer(item, "id"),
                 FileName = Text(item, "fileName", UyborSourceFields.LabelLimit),
                 Url = url.AbsoluteUri,
             });
@@ -278,7 +279,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
             {
                 JsonValueKind.Object or JsonValueKind.Array => property.Value.GetRawText(),
                 JsonValueKind.Null or JsonValueKind.Undefined => null,
-                _ => Scalar(item, property.Name),
+                _ => SourceJson.Scalar(item, property.Name),
             };
             if (UyborSourceFields.ReadText(value, UyborSourceFields.AttributeValueLimit) is { } text
                 && key.Length <= UyborSourceFields.AttributeNameLimit && !key.Contains('\0'))
@@ -318,64 +319,9 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
         return new(operation, page);
     }
 
-    private static JsonElement Property(JsonElement node, string key)
-    {
-        return node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) ? value : default;
-    }
+    private static string? Text(JsonElement node, string key, int limit) => UyborSourceFields.ReadText(SourceJson.String(node, key), limit);
 
-    private static string? Scalar(JsonElement node, string key)
-    {
-        JsonElement value = Property(node, key);
-        return value.ValueKind switch
-        {
-            JsonValueKind.String when value.GetString()?.Trim() is { Length: > 0 } text => text,
-            JsonValueKind.Number => value.GetRawText(),
-            JsonValueKind.True => "true",
-            JsonValueKind.False => "false",
-            _ => null,
-        };
-    }
-
-    private static string? Text(JsonElement node, string key, int limit)
-    {
-        JsonElement value = Property(node, key);
-        return value.ValueKind == JsonValueKind.String ? UyborSourceFields.ReadText(value.GetString(), limit) : null;
-    }
-
-    private static decimal? Number(JsonElement node, string key)
-    {
-        return decimal.TryParse(Scalar(node, key), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number)
-            ? number : null;
-    }
-
-    private static long? Integer(JsonElement node, string key)
-    {
-        return long.TryParse(Scalar(node, key), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long number)
-            ? number : null;
-    }
-
-    private static int? WholeNumber(JsonElement node, string key)
-    {
-        return int.TryParse(Scalar(node, key), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int number)
-            ? number : null;
-    }
-
-    private static bool? Boolean(JsonElement node, string key)
-    {
-        return Property(node, key).ValueKind switch
-        {
-            JsonValueKind.True => true,
-            JsonValueKind.False => false,
-            _ => null,
-        };
-    }
-
-    private static DateTimeOffset? Instant(JsonElement node, string key)
-    {
-        return Property(node, key).ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(Scalar(node, key),
-            CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var instant)
-            ? instant.ToUniversalTime() : null;
-    }
+    private static DateTimeOffset? Instant(JsonElement node, string key) => ContentSourcePostDates.Instant(SourceJson.String(node, key));
 
     private static Result<CaptureReadResult> Invalid(string message)
     {

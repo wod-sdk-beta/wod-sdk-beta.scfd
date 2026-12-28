@@ -265,6 +265,17 @@ public sealed class ImmoCaptureReaderTests
     }
 
     [Fact]
+    public async Task ReadsATimeWithoutAnOffsetAsTashkentTime()
+    {
+        var result = await reader.ReadAsync(Page(Complex,
+            ComplexPage.Replace("2027-12-30T00:00:00.000Z", "2027-12-30T05:00:00", StringComparison.Ordinal)));
+
+        var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
+        capture.Structured[1].GetProperty("sourceFields").GetProperty("fields").GetProperty("jsonLdPriceValidUntil").GetDateTimeOffset()
+            .Should().Be(new DateTimeOffset(2027, 12, 30, 0, 0, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
     public async Task KeepsZeroComplexPricesNullWithWarnings()
     {
         string html = ComplexPage

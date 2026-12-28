@@ -142,6 +142,16 @@ public sealed class UyborCaptureReaderTests
     }
 
     [Fact]
+    public async Task ReadsTimesWithoutAnOffsetAsTashkentTime()
+    {
+        string local = Full.Replace("2026-11-27T15:15:13.229Z", "2026-11-27T20:15:13.229", StringComparison.Ordinal);
+
+        var read = await Read(UyborSourceAdapter.RentCatalog, Page(10102, local));
+
+        read.Captures.Single().PublishedAtUtc.Should().Be(new DateTimeOffset(2026, 11, 27, 15, 15, 13, 229, TimeSpan.Zero));
+    }
+
+    [Fact]
     public async Task VersionsListingChangesButNotCounterChanges()
     {
         var original = (await Read(UyborSourceAdapter.RentCatalog, Page(1, Full))).Captures.Single();

@@ -141,6 +141,21 @@ public sealed class Realt24CaptureReaderTests
     }
 
     [Fact]
+    public async Task ReadsTimesWithoutAnOffsetAsTashkentTime()
+    {
+        // The page says the ad was added on 27.11.2026: 01:10 in Tashkent that day is still the 26th in UTC.
+        string local = Detail.Replace("2026-11-26T20:10:57+00:00", "2026-11-27T01:10:57", StringComparison.Ordinal)
+            .Replace("2026-11-27T14:13:19.6271+00:00", "2026-11-27T19:13:19.6271", StringComparison.Ordinal);
+
+        var result = await reader.ReadAsync(Page(Listing, local));
+
+        var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
+        var fields = capture.Structured[1].GetProperty("sourceFields").GetProperty("fields");
+        fields.GetProperty("createdAtUtc").GetDateTimeOffset().Should().Be(new DateTimeOffset(2026, 11, 26, 20, 10, 57, TimeSpan.Zero));
+        capture.PublishedAtUtc.Should().Be(new DateTimeOffset(2026, 11, 27, 14, 13, 19, 627, TimeSpan.Zero).AddTicks(1000));
+    }
+
+    [Fact]
     public void PublishesAJsonSchemaThatNamesEveryEnvelopeField()
     {
         var schema = Realt24SourceFields.JsonSchema;

@@ -81,7 +81,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
 
         JsonElement? original = AnonsStructuredData.Event(html);
         string title = Clean(html.QuerySelector(".section-container h1, article h1, h1")?.TextContent
-            ?? AnonsStructuredData.String(original, "name"));
+            ?? SourceJson.String(original ?? default, "name"));
 
         if (title.Length == 0)
             return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The ANONS event has no readable title."));
@@ -90,12 +90,12 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
         if (canonical is null || !AnonsUrls.IsArticle(canonical))
             canonical = document.FinalUrl;
         string identity = AnonsUrls.Identity(canonical);
-        string locale = html.DocumentElement?.GetAttribute("lang") ?? AnonsStructuredData.String(original, "inLanguage")
+        string locale = html.DocumentElement?.GetAttribute("lang") ?? SourceJson.String(original ?? default, "inLanguage")
             ?? canonical.AbsolutePath.Split('/')[1];
         IElement? content = AnonsContent.Read(html);
         string text = Text(content);
         if (text.Length == 0)
-            text = Clean(AnonsStructuredData.String(original, "description"));
+            text = Clean(SourceJson.String(original ?? default, "description"));
         IReadOnlyDictionary<string, string> fields = Fields(html);
         string[] tags = html.QuerySelectorAll(".section-container .tags .tag").Select(element => Clean(element.TextContent))
             .Where(value => value.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
@@ -203,7 +203,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
         raw.Add(html.QuerySelector("meta[property='og:image']")?.GetAttribute("content"));
         if (original is { } node && node.TryGetProperty("image", out JsonElement image))
             raw.Add(image.ValueKind == JsonValueKind.String ? image.GetString()
-                : AnonsStructuredData.String(image, "url") ?? AnonsStructuredData.String(image, "contentUrl"));
+                : SourceJson.String(image, "url") ?? SourceJson.String(image, "contentUrl"));
 
         return raw.Select(value => AnonsUrls.WebUrl(basis, value)).Where(value => value is not null).Cast<string>()
             .Distinct(StringComparer.Ordinal).Select((url, index) => new CaptureMedia { Url = url, Type = MediaType.Image, Position = index }).ToArray();

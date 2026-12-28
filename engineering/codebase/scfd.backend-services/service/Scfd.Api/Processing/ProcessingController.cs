@@ -1,7 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoD.Sdk.Beta.Be.Ai.Budgets;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Web.Contracts;
 using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
@@ -44,6 +44,19 @@ public sealed class ProcessingController(ISender sender) : ControllerBase
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PostRerunStatusModel>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
+    }
+
+    /// <summary>Counts the posts parked in each use case, whether or not a re-run queued them.</summary>
+    /// <param name="ct">The token that cancels the request.</param>
+    [HttpGet(ProcessingRouteConstants.Status)]
+    [ProducesResponseType<ApiResponse<PostProcessingStatusModel>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Parked(CancellationToken ct)
+    {
+        var result = await sender.SendAsync(new ReadProcessingStatusQuery(), ct);
+
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<PostProcessingStatusModel>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
 

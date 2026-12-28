@@ -22,7 +22,7 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
     /// <summary>Lists canonical posts.</summary>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
-    public async Task<IActionResult> List([FromQuery] int limit = 100, CancellationToken ct = default)
+    public async Task<IActionResult> List([FromQuery(Name = PostRouteConstants.LimitParameter)] int limit = 100, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ListPostsQuery(limit, resolvedCaller), ct);
@@ -46,7 +46,7 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
     }
 
     /// <summary>Mirrors in-process capture ingestion for an operator client.</summary>
-    [HttpPost("captures")]
+    [HttpPost(PostRouteConstants.Captures)]
     [Authorize(Policy = AccessPolicies.ManageStorage)]
     public async Task<IActionResult> Capture([FromBody] SaveCaptureRequest request, CancellationToken ct)
     {
@@ -58,7 +58,7 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
     }
 
     /// <summary>Mirrors a known link observation for an operator client.</summary>
-    [HttpPost("observations")]
+    [HttpPost(PostRouteConstants.Observations)]
     [Authorize(Policy = AccessPolicies.ManageStorage)]
     public async Task<IActionResult> Observe([FromBody] LinkObservationRequest request, CancellationToken ct)
     {
@@ -70,7 +70,7 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
     }
 
     /// <summary>Merges two posts and keeps a durable undo record.</summary>
-    [HttpPost("/api/post-merges")]
+    [HttpPost("/" + PostRouteConstants.Merges)]
     [Authorize(Policy = AccessPolicies.ManageStorage)]
     public async Task<IActionResult> Merge([FromBody] MergePostsRequest request, CancellationToken ct)
     {
@@ -84,7 +84,7 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
     }
 
     /// <summary>Restores merged links and keeps the separated pair apart.</summary>
-    [HttpDelete("/api/post-merges/{mergeId:guid}")]
+    [HttpDelete("/" + PostRouteConstants.Merges + "/{mergeId:guid}")]
     [Authorize(Policy = AccessPolicies.ManageStorage)]
     public async Task<IActionResult> Unmerge(Guid mergeId, [FromQuery] CancellationToken ct)
     {

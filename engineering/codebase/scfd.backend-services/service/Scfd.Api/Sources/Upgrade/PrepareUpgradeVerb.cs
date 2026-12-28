@@ -1,19 +1,17 @@
-using System.Data;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Postgres.Locks;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
+using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace Scfd.Api.Sources.Upgrade;
 
 /// <summary>Prepares a quiesced legacy store for the regular migration command. Never runs on startup.</summary>
 internal static class PrepareUpgradeVerb
 {
-    // A session lock spans both SDK transactions and the Files calls. The SDK takes its own set lock per verb.
-    private const string Acquire = "SELECT pg_try_advisory_lock(hashtext('scfd.sources'), hashtext('prepare-upgrade'))";
-    private const string Release = "SELECT pg_advisory_unlock(hashtext('scfd.sources'), hashtext('prepare-upgrade'))";
-
     internal static async Task<int> RunAsync(IServiceProvider services, string database, bool repair037,
         TextWriter output, TextWriter error, CancellationToken ct)
     {
@@ -29,10 +27,9 @@ internal static class PrepareUpgradeVerb
                 throw new UpgradeRefusal("--confirm must match the connected database name.");
 
             stage = "upgrade lock";
-            if (await ScalarAsync(connection, Acquire, ct) is not true)
-                throw new UpgradeRefusal("Another upgrade preparation holds the lock.");
-
-            try
+            // A session lock spans both SDK transactions and the Files calls. The SDK takes its own set lock per verb.
+            await using (await connection.TryAcquireSessionLockAsync(AdvisoryLocks.PrepareUpgrade, ct)
+                ?? throw new UpgradeRefusal("Another upgrade preparation holds the lock."))
             {
                 stage = "journal preflight";
                 var migrations = new UpgradeMigrations(scoped, factory);
@@ -80,11 +77,6 @@ internal static class PrepareUpgradeVerb
 
                 return code;
             }
-            finally
-            {
-                if (connection.State == ConnectionState.Open)
-                    await ScalarAsync(connection, Release, CancellationToken.None);
-            }
         }
         catch (UpgradeRefusal refusal)
         {
@@ -92,7 +84,7 @@ internal static class PrepareUpgradeVerb
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
-            await error.WriteLineAsync($"sources prepare-upgrade failed during {stage} ({exception.GetType().Name}).");
+            await error.WriteLineAsync($"sources prepare-upgrade failed during {stage} ({ExceptionNames.NameOf(exception)}).");
         }
 
         return 1;

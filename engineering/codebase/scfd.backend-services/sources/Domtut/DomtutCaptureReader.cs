@@ -73,12 +73,12 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         JsonElement? original = Original(html, slug);
         JsonElement? originalOffer = original is { } product && product.TryGetProperty("offers", out JsonElement offers)
             ? offers.ValueKind == JsonValueKind.Array ? offers.EnumerateArray().FirstOrDefault() : offers : null;
-        string? title = First(html, ".object[itemprop='name'], h1") ?? Text(original, "name");
+        string? title = First(html, ".object[itemprop='name'], h1") ?? SourceJson.TextOrNumber(original ?? default, "name");
 
         if (string.IsNullOrWhiteSpace(title)) return Invalid("The listing has no identifiable title.");
 
         IElement? description = html.QuerySelector("#description .description .content");
-        string? bodyHtml = description is not null && Clean(description.TextContent).Length > 0 ? description.InnerHtml : Text(original, "description");
+        string? bodyHtml = description is not null && Clean(description.TextContent).Length > 0 ? description.InnerHtml : SourceJson.TextOrNumber(original ?? default, "description");
         IElement? body = bodyHtml is null ? null : new HtmlParser().ParseDocument(bodyHtml).Body;
         string text = body is null ? string.Empty : Lines(body);
 
@@ -89,13 +89,13 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         string? amount = negotiable ? null : Amount(main?.QuerySelector(".price")?.TextContent)
             ?? Amount(block?.QuerySelector("meta[itemprop='lowPrice']")?.GetAttribute("content"))
             ?? Amount(block?.QuerySelector("meta[itemprop='price']")?.GetAttribute("content"))
-            ?? Amount(Text(originalOffer, "lowPrice")) ?? Amount(Text(originalOffer, "price"));
+            ?? Amount(SourceJson.TextOrNumber(originalOffer ?? default, "lowPrice")) ?? Amount(SourceJson.TextOrNumber(originalOffer ?? default, "price"));
         string? currency = WoD.Sdk.Beta.Be.Scfd.Extraction.ListingFieldInput.Currency(NonEmpty(main?.QuerySelector(".price_postfix")))
-            ?? Code(block?.QuerySelector("meta[itemprop='priceCurrency']")?.GetAttribute("content")) ?? Code(Text(originalOffer, "priceCurrency"));
+            ?? Code(block?.QuerySelector("meta[itemprop='priceCurrency']")?.GetAttribute("content")) ?? Code(SourceJson.TextOrNumber(originalOffer ?? default, "priceCurrency"));
         bool from = main?.QuerySelector(".price-from") is not null || priceText?.StartsWith("от ", StringComparison.OrdinalIgnoreCase) == true;
         string? perMeter = block?.Children.Where(child => child.LocalName == "span").Select(child => Clean(child.TextContent))
             .FirstOrDefault(value => value.Contains("м²", StringComparison.Ordinal) || value.Contains("m²", StringComparison.Ordinal));
-        string? availability = block?.QuerySelector("meta[itemprop='availability']")?.GetAttribute("content") ?? Text(originalOffer, "availability");
+        string? availability = block?.QuerySelector("meta[itemprop='availability']")?.GetAttribute("content") ?? SourceJson.TextOrNumber(originalOffer ?? default, "availability");
         string? updated = First(html, ".updated");
         string? seller = First(html, "nav .author a");
         string? authorText = First(html, "nav .author");
@@ -112,7 +112,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         }
         string? street = address is null ? null : Clean(string.Concat(address.ChildNodes.OfType<IText>().Select(node => node.Data))).Trim(',', ' ');
         if (string.IsNullOrEmpty(street))
-            street = original is { } node && node.TryGetProperty("address", out JsonElement postal) ? Text(postal, "streetAddress") : null;
+            street = original is { } node && node.TryGetProperty("address", out JsonElement postal) ? SourceJson.TextOrNumber(postal, "streetAddress") : null;
         if (string.IsNullOrEmpty(street)) street = null;
         Dictionary<string, string>? geo = Geo(html.GetElementById("map")?.GetAttribute("v-bind"));
 
@@ -347,7 +347,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         candidates.AddRange(html.QuerySelectorAll("meta[property='og:image']").Select(node => node.GetAttribute("content")));
         if (original is { } node && node.TryGetProperty("image", out JsonElement image))
             candidates.AddRange((image.ValueKind == JsonValueKind.Array ? image.EnumerateArray().ToArray() : [image])
-                .Select(value => value.ValueKind == JsonValueKind.String ? value.GetString() : Text(value, "url")));
+                .Select(value => value.ValueKind == JsonValueKind.String ? value.GetString() : SourceJson.TextOrNumber(value, "url")));
         var urls = new Dictionary<string, Uri>(StringComparer.Ordinal);
         foreach (string? raw in candidates)
         {
@@ -377,7 +377,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
                         || type.ValueKind == JsonValueKind.Array && type.EnumerateArray().Any(value => value.ValueKind == JsonValueKind.String && value.GetString() == "Product")))
                         continue;
 
-                    string? url = Text(node, "url");
+                    string? url = SourceJson.TextOrNumber(node, "url");
 
                     if (url is not null && (!Uri.TryCreate(url, UriKind.Absolute, out Uri? identity) || DomtutUrls.Slug(identity) != slug)) continue;
 
@@ -403,14 +403,6 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
             if (node.TryGetProperty("@graph", out JsonElement graph))
                 foreach (JsonElement nested in Nodes(graph)) yield return nested;
         }
-    }
-
-    private static string? Text(JsonElement? node, string property)
-    {
-        if (node is not { ValueKind: JsonValueKind.Object } value || !value.TryGetProperty(property, out JsonElement item)) return null;
-
-        return item.ValueKind is JsonValueKind.String ? item.GetString()
-            : item.ValueKind is JsonValueKind.Number ? item.GetRawText() : null;
     }
 
     private static Dictionary<string, string>? Geo(string? binding)

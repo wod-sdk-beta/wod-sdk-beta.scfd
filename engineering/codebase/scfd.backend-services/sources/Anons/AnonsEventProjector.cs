@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Anons;
 
@@ -14,8 +15,8 @@ internal static partial class AnonsEventProjector
         string? rawPrice = Field(fields, "Стоимость", "Narx", "Price");
         string? rawVenue = Field(fields, "Локация", "Адрес", "Manzil", "Joy", "Location", "Address");
         bool free = rawPrice is not null && FreeAdmission().IsMatch(rawPrice);
-        string? start = ValidDate(AnonsStructuredData.String(original, "startDate"));
-        string? end = ValidDate(AnonsStructuredData.String(original, "endDate"));
+        string? start = ValidDate(SourceJson.String(original ?? default, "startDate"));
+        string? end = ValidDate(SourceJson.String(original ?? default, "endDate"));
         // The Event data and the printed time can disagree and neither is provably right, so only the day is kept.
         DateTimeOffset? localStart = Local(start);
         bool hasTimeConflict = localStart is { } begins && PrintedStart(rawTimes) is { } printed

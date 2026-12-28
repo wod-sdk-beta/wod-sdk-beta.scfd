@@ -19,7 +19,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
 
 /// <summary>Exposes runs over HTTP; every caller with the scope reads them, only the operator controls them.</summary>
 [ApiController]
-[Route("api/runs")]
+[Route(RunRouteConstants.Runs)]
 public sealed class RunsController(ISender sender, CallerResolver callers) : ControllerBase
 {
     /// <summary>Queues work in a pipeline; operator only.</summary>
@@ -43,8 +43,8 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    public async Task<IActionResult> List([FromQuery(Name = "pipelineId")] Guid[] pipelineIds, [FromQuery] int limit = RunListConstants.DefaultLimit,
-        CancellationToken ct = default)
+    public async Task<IActionResult> List([FromQuery(Name = RunRouteConstants.PipelineIdParameter)] Guid[] pipelineIds,
+        [FromQuery(Name = RunRouteConstants.LimitParameter)] int limit = RunListConstants.DefaultLimit, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ListRunsQuery(pipelineIds, limit, resolvedCaller), ct);
@@ -66,9 +66,12 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     [HttpGet("/" + RegistrationRouteConstants.ContentSources + "/{contentSourceId:guid}/" + ContentSourceRouteConstants.Runs)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<ContentSourceRunPage>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListByContentSource(Guid contentSourceId, [FromQuery] Guid? pipelineId, [FromQuery] bool? isAttentionNeeded,
-        [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, [FromQuery] string? pageToken, [FromQuery] int? pageSize,
-        CancellationToken ct = default)
+    public async Task<IActionResult> ListByContentSource(Guid contentSourceId,
+        [FromQuery(Name = RunRouteConstants.PipelineIdParameter)] Guid? pipelineId,
+        [FromQuery(Name = RunRouteConstants.IsAttentionNeededParameter)] bool? isAttentionNeeded,
+        [FromQuery(Name = RunRouteConstants.FromParameter)] DateTimeOffset? from, [FromQuery(Name = RunRouteConstants.ToParameter)] DateTimeOffset? to,
+        [FromQuery(Name = RunRouteConstants.PageTokenParameter)] string? pageToken,
+        [FromQuery(Name = RunRouteConstants.PageSizeParameter)] int? pageSize, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var query = new ContentSourceRunQuery
@@ -110,7 +113,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     }
 
     /// <summary>Cancels outstanding work without removing its history; operator only.</summary>
-    [HttpPost("{runId:guid}/cancel")]
+    [HttpPost("{runId:guid}/" + RunRouteConstants.Cancel)]
     [Authorize(Policy = AccessPolicies.Operator)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRun)]
     public async Task<IActionResult> Cancel(Guid runId, CancellationToken ct)
@@ -124,7 +127,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     }
 
     /// <summary>Pauses or resumes a pipeline; operator only.</summary>
-    [HttpPost("/api/pipelines/{pipelineId:guid}/pause")]
+    [HttpPost("/" + RegistrationRouteConstants.Pipelines + "/{pipelineId:guid}/" + RunRouteConstants.Pause)]
     [Authorize(Policy = AccessPolicies.Operator)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
     public async Task<IActionResult> Pause(Guid pipelineId, [FromBody] PausePipelineRequest request, CancellationToken ct)
@@ -138,7 +141,7 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     }
 
     /// <summary>Reads every host's lanes.</summary>
-    [HttpGet("/api/hosts")]
+    [HttpGet("/" + RunRouteConstants.Hosts)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     public async Task<IActionResult> Hosts([FromQuery] CancellationToken ct)
     {

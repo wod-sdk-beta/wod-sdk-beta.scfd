@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Etagi;
@@ -92,25 +93,25 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
     private static Result<CaptureReadResult> Discover(CatalogRef catalog, JsonElement state)
     {
         string list = catalog.TransactionType == EtagiTransactionType.Sale ? "flats" : "rents";
-        JsonElement filter = Property(Property(state, "filters"), list);
-        JsonElement items = Property(Property(state, "lists"), list);
+        JsonElement filter = SourceJson.Property(SourceJson.Property(state, "filters"), list);
+        JsonElement items = SourceJson.Property(SourceJson.Property(state, "lists"), list);
 
-        if (Scalar(Property(state, "settings"), "url") != CatalogPath(catalog.TransactionType) || items.ValueKind != JsonValueKind.Array)
+        if (SourceJson.Scalar(SourceJson.Property(state, "settings"), "url") != CatalogPath(catalog.TransactionType) || items.ValueKind != JsonValueKind.Array)
             return Invalid("The page is not the requested Etagi Tashkent apartment catalog.");
 
-        int limit = WholeNumber(Scalar(filter, "limit")) ?? 0;
-        int offset = WholeNumber(Scalar(filter, "offset")) ?? 0;
+        int limit = SourceNumbers.WholeNumber(SourceJson.Scalar(filter, "limit")) ?? 0;
+        int offset = SourceNumbers.WholeNumber(SourceJson.Scalar(filter, "offset")) ?? 0;
         if (limit <= 0 || offset != (catalog.Page - 1) * limit)
             return Invalid("The Etagi catalog did not return the requested page.");
 
         string deal = DealKey(catalog.TransactionType);
         var discovered = new List<DiscoveredUrl>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (JsonElement item in Items(items))
+        foreach (JsonElement item in SourceJson.Items(items))
         {
-            if (NumericId(Scalar(item, "object_id")) is not { } id || !seen.Add(id)
-                || Scalar(item, "action_sl") is { } itemDeal && itemDeal != deal
-                || Scalar(item, "class") is { } itemClass && itemClass != ApartmentClass)
+            if (NumericId(SourceJson.Scalar(item, "object_id")) is not { } id || !seen.Add(id)
+                || SourceJson.Scalar(item, "action_sl") is { } itemDeal && itemDeal != deal
+                || SourceJson.Scalar(item, "class") is { } itemClass && itemClass != ApartmentClass)
                 continue;
 
             discovered.Add(new() { Url = AdUrl(catalog.TransactionType, id), ExternalKey = id });
@@ -119,7 +120,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         if (discovered.Count == 0)
             return Invalid("The Etagi catalog page lists no ads.");
 
-        if (WholeNumber(Scalar(filter, "count")) is { } count && (long)catalog.Page * limit < count)
+        if (SourceNumbers.WholeNumber(SourceJson.Scalar(filter, "count")) is { } count && (long)catalog.Page * limit < count)
             discovered.Add(new() { Url = CatalogUrl(catalog.TransactionType, catalog.Page + 1), IsListing = true });
 
         return Result<CaptureReadResult>.Ok(new() { Discovered = discovered });
@@ -127,37 +128,37 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
 
     private Result<CaptureReadResult> ReadAd(FetchedDocument document, IDocument html, JsonElement state, AdRef ad)
     {
-        JsonElement objects = Property(state, "objects");
-        JsonElement flat = Property(objects, "flat");
-        JsonElement pageData = Property(objects, "pageData");
-        JsonElement meta = Property(flat, "meta");
-        JsonElement extra = Property(flat, "additional_meta");
+        JsonElement objects = SourceJson.Property(state, "objects");
+        JsonElement flat = SourceJson.Property(objects, "flat");
+        JsonElement pageData = SourceJson.Property(objects, "pageData");
+        JsonElement meta = SourceJson.Property(flat, "meta");
+        JsonElement extra = SourceJson.Property(flat, "additional_meta");
         string id = ad.Id;
         string? pageTitle = Normalized(html.QuerySelector("title")?.TextContent, EtagiSourceFields.TitleLimit);
         string? title = Normalized(html.QuerySelector("[data-testid='object_title']")?.TextContent, EtagiSourceFields.TitleLimit)
             ?? pageTitle;
 
-        if (NumericId(Scalar(flat, "object_id")) != id || Scalar(pageData, "objectId") is { } pageId && NumericId(pageId) != id
+        if (NumericId(SourceJson.Scalar(flat, "object_id")) != id || SourceJson.Scalar(pageData, "objectId") is { } pageId && NumericId(pageId) != id
             || title is null)
             return Invalid("The page did not identify the requested Etagi ad.");
 
-        EtagiTransactionType? transaction = Scalar(flat, "action_sl") switch
+        EtagiTransactionType? transaction = SourceJson.Scalar(flat, "action_sl") switch
         {
             "sale" => EtagiTransactionType.Sale,
             "lease" => EtagiTransactionType.Lease,
             _ => null,
         };
         string? city = Text(meta, "city", EtagiSourceFields.LabelLimit);
-        bool inTashkent = city is not null ? TashkentNames.Contains(city) : Scalar(flat, "city_id") == TashkentCityId;
+        bool inTashkent = city is not null ? TashkentNames.Contains(city) : SourceJson.Scalar(flat, "city_id") == TashkentCityId;
 
-        if (transaction != ad.TransactionType || Scalar(flat, "class") != ApartmentClass || !inTashkent)
+        if (transaction != ad.TransactionType || SourceJson.Scalar(flat, "class") != ApartmentClass || !inTashkent)
             return Invalid("The Etagi ad is not a Tashkent apartment in the catalog's deal type.");
 
         List<(string Label, string Value)> characteristics = Characteristics(html);
         List<(string Label, string Value)> rentalTerms = RentalTerms(html);
         IElement? price = html.QuerySelector("[data-testid='object_current_price']");
         string? period = Normalized(price?.NextElementSibling?.TextContent, EtagiSourceFields.LabelLimit);
-        EtagiCurrencyType? currency = Scalar(Property(Property(state, "ui"), "activeCurrency"), "selected") switch
+        EtagiCurrencyType? currency = SourceJson.Scalar(SourceJson.Property(SourceJson.Property(state, "ui"), "activeCurrency"), "selected") switch
         {
             "UE" => EtagiCurrencyType.Ue,
             "RUB" => EtagiCurrencyType.Rub,
@@ -171,7 +172,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         {
             ExternalId = id,
             Url = url,
-            LocaleType = Scalar(Property(state, "settings"), "lang") switch
+            LocaleType = SourceJson.Scalar(SourceJson.Property(state, "settings"), "lang") switch
             {
                 "ru" => EtagiLocaleType.Ru,
                 "en" => EtagiLocaleType.En,
@@ -181,57 +182,57 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
             Title = title,
             PageTitle = pageTitle,
             Description = EtagiSourceFields.ReadText(
-                Scalar(flat, "notes") is { } notes ? PhoneNumber().Replace(notes, "[phone]") : null,
+                SourceJson.Scalar(flat, "notes") is { } notes ? PhoneNumber().Replace(notes, "[phone]") : null,
                 EtagiSourceFields.DescriptionLimit),
             Status = Text(flat, "status", EtagiSourceFields.LabelLimit),
             TransactionType = transaction.Value,
             RealtyClass = ApartmentClass,
             ObjectType = Text(flat, "type", EtagiSourceFields.LabelLimit),
             ObjectTypeText = Text(flat, "type_text", EtagiSourceFields.LabelLimit),
-            ObjectTypeId = WholeNumber(Scalar(flat, "object_type_id")),
-            TicketTypeId = WholeNumber(Scalar(flat, "ticket_type_id")),
-            PropertyId = NumericId(Scalar(flat, "_object_id")),
-            PriceAmount = Number(flat, "price"),
+            ObjectTypeId = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "object_type_id")),
+            TicketTypeId = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "ticket_type_id")),
+            PropertyId = NumericId(SourceJson.Scalar(flat, "_object_id")),
+            PriceAmount = SourceJson.Number(flat, "price"),
             PriceCurrencyType = currency,
-            PricePerSquareMetre = Number(flat, "price_m2"),
+            PricePerSquareMetre = SourceJson.Number(flat, "price_m2"),
             PriceText = Normalized(price?.TextContent, EtagiSourceFields.PriceTextLimit),
             PricePeriodText = period is not null && period.StartsWith('/') ? Normalized(period[1..], EtagiSourceFields.LabelLimit) : null,
-            Deposit = Number(flat, "deposit"),
-            AreaSquareMetres = PositiveDecimal(Scalar(flat, "square")),
-            TotalAreaSquareMetres = PositiveDecimal(Scalar(flat, "square_total")),
-            KitchenAreaSquareMetres = PositiveDecimal(Scalar(flat, "square_kitchen")),
-            CeilingHeightMetres = PositiveDecimal(Scalar(extra, "ceiling_height")),
-            RoomCount = WholeNumber(Scalar(flat, "rooms")) is >= 0 and var rooms ? rooms : null,
-            Floor = WholeNumber(Scalar(flat, "floor")),
-            BuildingFloors = WholeNumber(Scalar(flat, "floors")) is > 0 and var floors ? floors : null,
-            BuildingYear = WholeNumber(Scalar(flat, "building_year")) is > 0 and var year ? year : null,
-            DeadlineYear = WholeNumber(Scalar(flat, "deadline_y")) is > 0 and var deadline ? deadline : null,
-            OnDeadline = Boolean(flat, "ondeadline"),
+            Deposit = SourceJson.Number(flat, "deposit"),
+            AreaSquareMetres = SourceNumbers.PositiveDecimal(SourceJson.Scalar(flat, "square")),
+            TotalAreaSquareMetres = SourceNumbers.PositiveDecimal(SourceJson.Scalar(flat, "square_total")),
+            KitchenAreaSquareMetres = SourceNumbers.PositiveDecimal(SourceJson.Scalar(flat, "square_kitchen")),
+            CeilingHeightMetres = SourceNumbers.PositiveDecimal(SourceJson.Scalar(extra, "ceiling_height")),
+            RoomCount = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "rooms")) is >= 0 and var rooms ? rooms : null,
+            Floor = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "floor")),
+            BuildingFloors = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "floors")) is > 0 and var floors ? floors : null,
+            BuildingYear = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "building_year")) is > 0 and var year ? year : null,
+            DeadlineYear = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "deadline_y")) is > 0 and var deadline ? deadline : null,
+            OnDeadline = SourceJson.Boolean(flat, "ondeadline"),
             RepairTypeId = Text(flat, "keep", EtagiSourceFields.LabelLimit),
             RepairText = characteristics.Where(row => row.Label == RepairLabel).Select(row => row.Value).FirstOrDefault(),
-            WallId = NumericId(Scalar(flat, "wall_id")),
+            WallId = NumericId(SourceJson.Scalar(flat, "wall_id")),
             WallsText = Text(meta, "walls", EtagiSourceFields.LabelLimit),
-            IsStudio = Boolean(flat, "studio"),
-            StudioTypeId = WholeNumber(Scalar(flat, "studio_type")),
-            IsNewBuilding = Boolean(flat, "isNewBuilding"),
-            Euro = Boolean(flat, "euro"),
-            IsExclusive = Boolean(flat, "is_exclusive"),
-            IsSellOff = Boolean(flat, "is_sell_off"),
-            DebtTransfer = Boolean(flat, "debt_transfer"),
-            ShareSale = Boolean(flat, "share_sale"),
-            HasInstallment = Boolean(flat, "hasInstallment"),
-            WithStuff = Boolean(flat, "with_stuff"),
-            OnlineShowing = Boolean(flat, "online_showing"),
-            RentalPeriodId = WholeNumber(Scalar(flat, "rental_period")),
-            ShortPeriod = Boolean(flat, "short_period"),
-            BedsCount = WholeNumber(Scalar(flat, "beds_count")) is >= 0 and var beds ? beds : null,
-            AnimalsAllowed = Boolean(flat, "animals_allowed"),
-            ChildrenAllowed = Boolean(flat, "children_allowed"),
-            ForStudents = Boolean(flat, "for_students"),
-            WithoutFurniture = Boolean(flat, "without_furniture"),
-            UtilitiesCost = Boolean(flat, "komunal_cost"),
-            UtilitiesMeters = Boolean(flat, "komunal_counts"),
-            UtilitiesHeating = Boolean(flat, "komunal_heating"),
+            IsStudio = SourceJson.Boolean(flat, "studio"),
+            StudioTypeId = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "studio_type")),
+            IsNewBuilding = SourceJson.Boolean(flat, "isNewBuilding"),
+            Euro = SourceJson.Boolean(flat, "euro"),
+            IsExclusive = SourceJson.Boolean(flat, "is_exclusive"),
+            IsSellOff = SourceJson.Boolean(flat, "is_sell_off"),
+            DebtTransfer = SourceJson.Boolean(flat, "debt_transfer"),
+            ShareSale = SourceJson.Boolean(flat, "share_sale"),
+            HasInstallment = SourceJson.Boolean(flat, "hasInstallment"),
+            WithStuff = SourceJson.Boolean(flat, "with_stuff"),
+            OnlineShowing = SourceJson.Boolean(flat, "online_showing"),
+            RentalPeriodId = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "rental_period")),
+            ShortPeriod = SourceJson.Boolean(flat, "short_period"),
+            BedsCount = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "beds_count")) is >= 0 and var beds ? beds : null,
+            AnimalsAllowed = SourceJson.Boolean(flat, "animals_allowed"),
+            ChildrenAllowed = SourceJson.Boolean(flat, "children_allowed"),
+            ForStudents = SourceJson.Boolean(flat, "for_students"),
+            WithoutFurniture = SourceJson.Boolean(flat, "without_furniture"),
+            UtilitiesCost = SourceJson.Boolean(flat, "komunal_cost"),
+            UtilitiesMeters = SourceJson.Boolean(flat, "komunal_counts"),
+            UtilitiesHeating = SourceJson.Boolean(flat, "komunal_heating"),
             City = city,
             CityDistrict = Text(meta, "city_district", EtagiSourceFields.LabelLimit),
             District = Text(meta, "district", EtagiSourceFields.LabelLimit),
@@ -239,24 +240,24 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
             House = Text(flat, "house_num", EtagiSourceFields.LabelLimit) ?? Text(flat, "house_address_number", EtagiSourceFields.LabelLimit),
             NewComplex = Text(meta, "newcomplex", EtagiSourceFields.LabelLimit),
             AddressText = AddressText(html.QuerySelector("[data-testid='object_address']")),
-            Latitude = Number(flat, "la"),
-            Longitude = Number(flat, "lo"),
-            CityId = NumericId(Scalar(flat, "city_id")),
-            CityDistrictId = NumericId(Scalar(flat, "city_district_id")),
-            DistrictId = NumericId(Scalar(flat, "district_id")),
-            StreetId = NumericId(Scalar(flat, "street_id")),
-            AddressId = NumericId(Scalar(flat, "address_id")),
-            NewHousesId = NumericId(Scalar(flat, "newhouses_id")),
-            Metros = Metros(Property(flat, "metro_stations")),
-            TimeToMetroMinutes = WholeNumber(Scalar(flat, "time_to_metro")),
-            MetroDistanceMetres = WholeNumber(Scalar(flat, "metro_distance")),
-            AgentId = NumericId(Scalar(flat, "user_id")),
-            OfficeId = NumericId(Scalar(flat, "office_id")),
-            HasPhone = HasValue(Property(Property(objects, "realtor"), "phone")),
-            PhotoCount = WholeNumber(Scalar(Property(flat, "media"), "photos")),
-            HasVideos = Boolean(flat, "has_videos"),
+            Latitude = SourceJson.Number(flat, "la"),
+            Longitude = SourceJson.Number(flat, "lo"),
+            CityId = NumericId(SourceJson.Scalar(flat, "city_id")),
+            CityDistrictId = NumericId(SourceJson.Scalar(flat, "city_district_id")),
+            DistrictId = NumericId(SourceJson.Scalar(flat, "district_id")),
+            StreetId = NumericId(SourceJson.Scalar(flat, "street_id")),
+            AddressId = NumericId(SourceJson.Scalar(flat, "address_id")),
+            NewHousesId = NumericId(SourceJson.Scalar(flat, "newhouses_id")),
+            Metros = Metros(SourceJson.Property(flat, "metro_stations")),
+            TimeToMetroMinutes = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "time_to_metro")),
+            MetroDistanceMetres = SourceNumbers.WholeNumber(SourceJson.Scalar(flat, "metro_distance")),
+            AgentId = NumericId(SourceJson.Scalar(flat, "user_id")),
+            OfficeId = NumericId(SourceJson.Scalar(flat, "office_id")),
+            HasPhone = HasValue(SourceJson.Property(SourceJson.Property(objects, "realtor"), "phone")),
+            PhotoCount = SourceNumbers.WholeNumber(SourceJson.Scalar(SourceJson.Property(flat, "media"), "photos")),
+            HasVideos = SourceJson.Boolean(flat, "has_videos"),
             UpdatedAtText = UpdatedAtText(html),
-            UpdatedAtUtc = Instant(flat, "ad_updated_at"),
+            UpdatedAtUtc = ContentSourcePostDates.Instant(SourceJson.Scalar(flat, "ad_updated_at")),
             Breadcrumbs = Breadcrumbs(Script(html, AfterSsrPrefix), ad.TransactionType, id),
             ImageUrls = images,
             Attributes = Attributes(characteristics, rentalTerms, extra, flat),
@@ -381,9 +382,9 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
 
     private static string[] Breadcrumbs(JsonElement afterSsr, EtagiTransactionType transaction, string id)
     {
-        JsonElement crumbs = Property(afterSsr, "serverBreadCrumbs");
-        JsonElement trail = Property(crumbs, CatalogPath(transaction) + id + "/");
-        return Items(trail)
+        JsonElement crumbs = SourceJson.Property(afterSsr, "serverBreadCrumbs");
+        JsonElement trail = SourceJson.Property(crumbs, CatalogPath(transaction) + id + "/");
+        return SourceJson.Items(trail)
             .Select(crumb => Text(crumb, "title", EtagiSourceFields.LabelLimit))
             .OfType<string>()
             .Take(EtagiSourceFields.BreadcrumbLimit)
@@ -427,22 +428,22 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
     private static string? Flatten(JsonElement value)
     {
         if (value.ValueKind != JsonValueKind.Array)
-            return ScalarValue(value);
+            return SourceJson.Scalar(value);
 
-        string[] items = value.EnumerateArray().Select(ScalarValue).OfType<string>().ToArray();
+        string[] items = value.EnumerateArray().Select(SourceJson.Scalar).OfType<string>().ToArray();
         return items.Length == value.GetArrayLength() && items.Length > 0 ? string.Join(",", items) : null;
     }
 
     private static EtagiMetro[] Metros(JsonElement metros)
     {
-        return Items(metros)
+        return SourceJson.Items(metros)
             .Select(metro => (Text(metro, "stationName", EtagiSourceFields.LabelLimit)
                 ?? Text(metro, "name", EtagiSourceFields.LabelLimit)) is { } name
                 ? new EtagiMetro
                 {
-                    Id = NumericId(Scalar(metro, "id")),
+                    Id = NumericId(SourceJson.Scalar(metro, "id")),
                     Name = name,
-                    DistanceMetres = WholeNumber(Scalar(metro, "distance")),
+                    DistanceMetres = SourceNumbers.WholeNumber(SourceJson.Scalar(metro, "distance")),
                 }
                 : null)
             .OfType<EtagiMetro>()
@@ -452,13 +453,13 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
 
     private static string[] ImageUrls(JsonElement objects, JsonElement flat)
     {
-        string[] photos = Items(Property(Property(Property(objects, "groupedObjectMedia"), "byType"), "photos"))
-            .Select(photo => PublicImage(Scalar(photo, "fname")))
+        string[] photos = SourceJson.Items(SourceJson.Property(SourceJson.Property(SourceJson.Property(objects, "groupedObjectMedia"), "byType"), "photos"))
+            .Select(photo => PublicImage(SourceJson.Scalar(photo, "fname")))
             .OfType<string>()
             .Distinct(StringComparer.Ordinal)
             .Take(EtagiSourceFields.ImageLimit)
             .ToArray();
-        return photos.Length > 0 ? photos : new[] { PublicImage(Scalar(flat, "main_photo")) }.OfType<string>().ToArray();
+        return photos.Length > 0 ? photos : new[] { PublicImage(SourceJson.Scalar(flat, "main_photo")) }.OfType<string>().ToArray();
     }
 
     private static string? PublicImage(string? image)
@@ -473,7 +474,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         string? text = html.QuerySelectorAll("script")
             .Select(script => script.TextContent.Trim())
             .FirstOrDefault(text => text.StartsWith(prefix, StringComparison.Ordinal));
-        return text is null ? default : Parse(text[prefix.Length..].TrimEnd(';', ' ', '\t', '\r', '\n'));
+        return text is null ? default : SourceJson.Parse(text[prefix.Length..].TrimEnd(';', ' ', '\t', '\r', '\n'));
     }
 
     private static string DealKey(EtagiTransactionType transaction)
@@ -555,44 +556,6 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
             ? number.ToString(CultureInfo.InvariantCulture) : null;
     }
 
-    private static JsonElement Parse(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-            return default;
-
-        try
-        {
-            using JsonDocument json = JsonDocument.Parse(text);
-            return json.RootElement.Clone();
-        }
-        catch (JsonException)
-        {
-            return default;
-        }
-    }
-
-    private static JsonElement Property(JsonElement node, string key)
-    {
-        return node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) ? value : default;
-    }
-
-    private static string? ScalarValue(JsonElement value)
-    {
-        return value.ValueKind switch
-        {
-            JsonValueKind.String when value.GetString()?.Trim() is { Length: > 0 } text => text,
-            JsonValueKind.Number => value.GetRawText(),
-            JsonValueKind.True => "true",
-            JsonValueKind.False => "false",
-            _ => null,
-        };
-    }
-
-    private static string? Scalar(JsonElement node, string key)
-    {
-        return ScalarValue(Property(node, key));
-    }
-
     private static bool HasValue(JsonElement value)
     {
         return value.ValueKind switch
@@ -606,52 +569,12 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
 
     private static string? Text(JsonElement node, string key, int limit)
     {
-        return EtagiSourceFields.ReadText(Scalar(node, key), limit);
+        return EtagiSourceFields.ReadText(SourceJson.Scalar(node, key), limit);
     }
 
     private static string? Normalized(string? text, int limit)
     {
         return text is null ? null : EtagiSourceFields.ReadText(Whitespace().Replace(text, " "), limit);
-    }
-
-    private static decimal? Number(JsonElement node, string key)
-    {
-        return decimal.TryParse(Scalar(node, key), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number)
-            ? number : null;
-    }
-
-    private static bool? Boolean(JsonElement node, string key)
-    {
-        return Property(node, key).ValueKind switch
-        {
-            JsonValueKind.True => true,
-            JsonValueKind.False => false,
-            _ => null,
-        };
-    }
-
-    private static DateTimeOffset? Instant(JsonElement node, string key)
-    {
-        return DateTimeOffset.TryParse(Scalar(node, key), CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var instant)
-            ? instant.ToUniversalTime() : null;
-    }
-
-    private static decimal? PositiveDecimal(string? value)
-    {
-        return decimal.TryParse(value?.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
-            out decimal number) && number > 0 ? number : null;
-    }
-
-    private static int? WholeNumber(string? value)
-    {
-        return int.TryParse(value?.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int number)
-            ? number : null;
-    }
-
-    private static IEnumerable<JsonElement> Items(JsonElement array)
-    {
-        return array.ValueKind == JsonValueKind.Array ? array.EnumerateArray() : [];
     }
 
     private static Result<CaptureReadResult> Invalid(string message)

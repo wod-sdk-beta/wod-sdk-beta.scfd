@@ -4,7 +4,7 @@ using Scfd.Api.Configurations;
 using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
-using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoD.Sdk.Beta.Be.Ai.Budgets;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
 namespace Scfd.Api.Processing;
@@ -19,7 +19,7 @@ public static class ProcessingVerb
     private const string Usage = """
         Usage: processing rerun (--posts <id,id> | --sources <id,id> | --all-sources) [--use-case <post-tags,extract-event,extract-listing>]
                                 [--since <date>] [--prompt-before <version>] [--dry-run] [--by <actor>]
-               processing status --run <id>
+               processing status [--run <id>]
                processing budget
                processing eval-set --set <key> --use-case <use case> [--sources <id,id>] [--sample <n>] [--seed <n>]
                                    [--expected empty|current] [--since <date>] [--score-fields <a,b>] [--note <text>]
@@ -86,7 +86,17 @@ public static class ProcessingVerb
     private static async Task<int> StatusAsync(IPostReprocessingBroker reprocessing, IReadOnlyDictionary<string, string?> options,
         TextWriter output, TextWriter error, CancellationToken ct)
     {
-        if (!VerbArguments.HasOnly(options, "run") || !Guid.TryParseExact(options.GetValueOrDefault("run"), "D", out var runId))
+        if (!VerbArguments.HasOnly(options, "run"))
+            return await UsageAsync(error);
+
+        if (!options.TryGetValue("run", out var run))
+        {
+            await output.WriteLineAsync(JsonSerializer.Serialize(await reprocessing.GetStatusAsync(ct), JsonOptionsConstants.Default));
+
+            return 0;
+        }
+
+        if (!Guid.TryParseExact(run, "D", out var runId))
             return await UsageAsync(error);
 
         var result = await reprocessing.GetRunAsync(runId, ct);

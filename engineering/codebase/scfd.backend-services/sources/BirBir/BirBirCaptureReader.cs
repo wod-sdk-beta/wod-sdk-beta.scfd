@@ -16,7 +16,10 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "birbir-html@1";
-    private static readonly TimeZoneInfo Tashkent = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
+    private static TimeZoneInfo? tashkent;
+
+    // Loaded at first need: a host without zone data then fails only on a date that needs it, naming the zone.
+    private static TimeZoneInfo Tashkent => tashkent ??= TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
 
     /// <inheritdoc />
     public string Key => "birbir-uz";
@@ -69,8 +72,8 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
     private Result<CaptureReadResult> ReadListing(IDocument html, FetchedDocument document, string id)
     {
         var product = Product(html, document.FinalUrl, id);
-        var offer = Property(product, "offers");
-        var title = BirBirSourceFields.ReadText(ElementText(html, "offer-details_title") ?? Text(product, "name"), BirBirSourceFields.TitleLimit);
+        var offer = SourceJson.Property(product, "offers");
+        var title = BirBirSourceFields.ReadText(ElementText(html, "offer-details_title") ?? SourceJson.TextOrNumber(product, "name"), BirBirSourceFields.TitleLimit);
 
         if (product.ValueKind == JsonValueKind.Undefined || title is null
             || ElementText(html, "offer_number", "> :last-child") is { } printedId && printedId.Trim() != id)
@@ -78,10 +81,10 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
 
         var attributes = ReadAttributes(product);
         var rooms = Feature(attributes, "Комнаты", "xonalar");
-        var amount = PositiveDecimal(Text(offer, "price"));
-        var currencyCode = Text(offer, "priceCurrency");
+        var amount = SourceNumbers.PositiveDecimal(SourceJson.TextOrNumber(offer, "price"));
+        var currencyCode = SourceJson.TextOrNumber(offer, "priceCurrency");
         var priceText = BirBirSourceFields.ReadText(ElementText(html, "offer-details_price"), BirBirSourceFields.PriceTextLimit);
-        var place = Property(Property(offer, "availableAtOrFrom"), "address");
+        var place = SourceJson.Property(SourceJson.Property(offer, "availableAtOrFrom"), "address");
         var location = BirBirSourceFields.ReadText(ElementText(html, "offer_delivery_address", "p:last-child"), BirBirSourceFields.LabelLimit);
         var dateText = BirBirSourceFields.ReadText(ElementText(html, "offer_time", "> :last-child"), BirBirSourceFields.DateTextLimit);
         var published = DateTime.TryParseExact(dateText, "dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var local)
@@ -100,40 +103,40 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
             Url = document.FinalUrl.AbsoluteUri,
             LocaleType = BirBirSourceFields.LocaleOf(document.FinalUrl),
             Title = title,
-            Description = BirBirSourceFields.ReadText(Text(product, "description")
+            Description = BirBirSourceFields.ReadText(SourceJson.TextOrNumber(product, "description")
                 ?? ElementText(html, "offer_description", "> p"), BirBirSourceFields.DescriptionLimit),
             PriceText = priceText ?? (amount is { } value && currency is not null
                 ? string.Create(CultureInfo.InvariantCulture, $"{value} {currencyCode}") : null),
             PriceAmount = amount,
             CurrencyType = currency,
-            ConditionType = Text(offer, "itemCondition") switch
+            ConditionType = SourceJson.TextOrNumber(offer, "itemCondition") switch
             {
                 "https://schema.org/NewCondition" => BirBirConditionType.New,
                 "https://schema.org/UsedCondition" => BirBirConditionType.Used,
                 _ => null,
             },
-            AvailabilityType = Text(offer, "availability") switch
+            AvailabilityType = SourceJson.TextOrNumber(offer, "availability") switch
             {
                 "https://schema.org/InStock" => BirBirAvailabilityType.InStock,
                 "https://schema.org/OutOfStock" => BirBirAvailabilityType.OutOfStock,
                 _ => null,
             },
-            AreaSquareMetres = PositiveDecimal(Feature(attributes, "Площадь", "Kvadrat")),
+            AreaSquareMetres = SourceNumbers.PositiveDecimal(Feature(attributes, "Площадь", "Kvadrat")),
             RoomsText = BirBirSourceFields.ReadText(rooms, BirBirSourceFields.LabelLimit),
-            RoomCount = WholeNumber(RoomNumber().Match(rooms ?? string.Empty).Groups["rooms"].Value) is > 0 and var count ? count : null,
-            Floor = WholeNumber(Feature(attributes, "Этаж", "Qavat")),
-            BuildingFloors = WholeNumber(Feature(attributes, "Этажность здания", "Qavatlar soni")) is > 0 and var floors ? floors : null,
-            City = BirBirSourceFields.ReadText(Text(place, "addressLocality")
-                ?? Text(Property(offer, "areaServed"), "name"), BirBirSourceFields.LabelLimit),
-            CountryCode = Text(place, "addressCountry") is { Length: 2 } country && country.All(char.IsAsciiLetterUpper) ? country : null,
+            RoomCount = SourceNumbers.WholeNumber(RoomNumber().Match(rooms ?? string.Empty).Groups["rooms"].Value) is > 0 and var count ? count : null,
+            Floor = SourceNumbers.WholeNumber(Feature(attributes, "Этаж", "Qavat")),
+            BuildingFloors = SourceNumbers.WholeNumber(Feature(attributes, "Этажность здания", "Qavatlar soni")) is > 0 and var floors ? floors : null,
+            City = BirBirSourceFields.ReadText(SourceJson.TextOrNumber(place, "addressLocality")
+                ?? SourceJson.TextOrNumber(SourceJson.Property(offer, "areaServed"), "name"), BirBirSourceFields.LabelLimit),
+            CountryCode = SourceJson.TextOrNumber(place, "addressCountry") is { Length: 2 } country && country.All(char.IsAsciiLetterUpper) ? country : null,
             District = location is not null && DistrictLabel().IsMatch(location) ? location : null,
             LocationText = location,
             AddressText = BirBirSourceFields.ReadText(ElementText(html, "offer_delivery_address", "p:first-child"), BirBirSourceFields.LabelLimit),
-            SellerName = BirBirSourceFields.ReadText(Text(Property(offer, "seller"), "name")
+            SellerName = BirBirSourceFields.ReadText(SourceJson.TextOrNumber(SourceJson.Property(offer, "seller"), "name")
                 ?? ElementText(html, "offer-owner_name"), BirBirSourceFields.LabelLimit),
             PostedAtText = dateText,
             PublishedAtUtc = published,
-            OfferValidFrom = DateOnly.TryParseExact(Text(offer, "validFrom"), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+            OfferValidFrom = DateOnly.TryParseExact(SourceJson.TextOrNumber(offer, "validFrom"), "yyyy-MM-dd", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var validFrom) ? validFrom : null,
             ImageUrls = images,
             Attributes = attributes,
@@ -174,8 +177,8 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
                 using var json = JsonDocument.Parse(tag.TextContent);
                 var product = json.RootElement;
 
-                if (Text(product, "@type") == "Product" && Text(product, "sku") == id
-                    && Uri.TryCreate(basis, Text(Property(product, "offers"), "url"), out var offer)
+                if (SourceJson.TextOrNumber(product, "@type") == "Product" && SourceJson.TextOrNumber(product, "sku") == id
+                    && Uri.TryCreate(basis, SourceJson.TextOrNumber(SourceJson.Property(product, "offers"), "url"), out var offer)
                     && BirBirListingUrls.ListingId(offer) == id)
                     return product.Clone();
             }
@@ -191,15 +194,15 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
     private static SortedDictionary<string, string> ReadAttributes(JsonElement product)
     {
         var attributes = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        var nodes = Property(product, "additionalProperty");
+        var nodes = SourceJson.Property(product, "additionalProperty");
 
         if (nodes.ValueKind != JsonValueKind.Array)
             return attributes;
 
         foreach (var item in nodes.EnumerateArray())
         {
-            var key = Text(item, "name")?.Trim();
-            var value = BirBirSourceFields.ReadText(Text(item, "value"), BirBirSourceFields.AttributeValueLimit);
+            var key = SourceJson.TextOrNumber(item, "name")?.Trim();
+            var value = BirBirSourceFields.ReadText(SourceJson.TextOrNumber(item, "value"), BirBirSourceFields.AttributeValueLimit);
             if (key is { Length: > 0 and <= BirBirSourceFields.AttributeNameLimit } && !key.Contains('\0') && value is not null)
                 attributes.TryAdd(key, value);
 
@@ -216,7 +219,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
 
     private static string[] ReadImages(JsonElement product)
     {
-        var image = Property(product, "image");
+        var image = SourceJson.Property(product, "image");
         var entries = image.ValueKind == JsonValueKind.Array ? image.EnumerateArray().ToArray() : [image];
         return entries.Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()).OfType<string>()
             .Where(BirBirListingUrls.IsImage).Distinct(StringComparer.Ordinal).ToArray();
@@ -228,23 +231,6 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
         string? text = document.QuerySelector(child is null ? selector : $"{selector} {child}")?.TextContent.Trim();
         return string.IsNullOrEmpty(text) ? null : text;
     }
-
-    private static JsonElement Property(JsonElement node, string name) =>
-        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out var value) ? value : default;
-
-    private static string? Text(JsonElement node, string name) => Property(node, name) switch
-    {
-        { ValueKind: JsonValueKind.String } value when !string.IsNullOrWhiteSpace(value.GetString()) => value.GetString(),
-        { ValueKind: JsonValueKind.Number } value => value.GetRawText(),
-        _ => null,
-    };
-
-    private static decimal? PositiveDecimal(string? value) =>
-        decimal.TryParse(value?.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
-        && amount > 0 ? amount : null;
-
-    private static int? WholeNumber(string? value) =>
-        int.TryParse(value?.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number : null;
 
     [GeneratedRegex(@"^(?<rooms>[0-9]+)(?:\s*-\s*комнатная|\s+xonali|\s*)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RoomNumber();

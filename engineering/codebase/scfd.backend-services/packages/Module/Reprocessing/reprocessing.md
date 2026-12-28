@@ -6,7 +6,7 @@ sets from stored posts, so a prompt can change and its answers be re-run and re-
 
 | Implements | Over |
 |---|---|
-| `IPostReprocessingBroker` (re-run, status, eval set) | the Tagging and PostExtraction lanes' queue, gates, options and SQL (`PostgresPostTagsRepository.ModeSql`, `AutoSql`); the shared AI contract's inference log (`IInferencesBroker`) and eval bench (`IEvalsBroker`) |
+| `IPostReprocessingBroker` (re-run, run status, parked counts, eval set) | the Tagging and PostExtraction lanes' queue, gates, options and SQL (`PostgresPostTagsRepository.ModeSql`, `AutoSql`); the shared AI contract's inference log (`IInferencesBroker`) and eval bench (`IEvalsBroker`) |
 
 - Owns: `scfd.processing_runs`, and the `run_id` and `is_explicit` columns of `scfd.post_work` (017).
 - Re-run (`PostgresReprocessingRepository.QueueAsync`): one statement per use case, tags first, inside one transaction that records
@@ -17,8 +17,12 @@ sets from stored posts, so a prompt can change and its answers be re-run and re-
 - Dry run: the same transaction rolled back, so its counts are exact. The estimate prices each use case from the
   newest production inferences of 30 days on its first configured route, summed per subject and averaged.
 - Status: the counts the run queued with (`scfd.processing_runs.counts`) and the run's rows still in the queue per
-  kind — waiting, held, retrying with their last errors. Downstream rows (extraction after tags, subject resolution after
-  extraction) carry the run too; the run is done when none remains.
+  kind — waiting, held, retrying with their last errors, and parked. A parked row was given up after repeated failures:
+  `parked` counts them, `parkedPosts` names 50 at most per kind with the failure count and last reason code, and a new
+  run that selects the post queues it again with its attempts started over. Downstream rows (extraction after tags,
+  subject resolution after extraction) carry the run too; the run is done when none remains.
+- Parked outside a run: `GetStatusAsync` counts the parked rows of each use case, a re-run's or not, at the `infinity`
+  end of `ix_post_work_due`; a row parked before any re-run shows only there.
 - Eval set: creates the set when missing (an existing one of another use case is refused), draws a seeded sample
   (`md5(seed || post id)`) of current posts whose sources are not `off` (for extraction, tagged with the use case's
   subject type; for `current`, with a done answer), and adds one item per post not yet in the set, subject

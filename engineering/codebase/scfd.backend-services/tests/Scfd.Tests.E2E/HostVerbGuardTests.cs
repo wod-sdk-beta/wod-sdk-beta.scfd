@@ -100,10 +100,13 @@ public sealed class HostVerbGuardTests
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
-        int connect = await VerbGuard.GuardAsync("pipelines", _ => throw new NpgsqlException("Failed to connect to 127.0.0.1:1"), error, CancellationToken.None);
-        int timeout = await VerbGuard.GuardAsync("ocharo", _ => throw new TimeoutException("The operation has timed out."), error, CancellationToken.None);
+        // A store message can quote the connection string or a row; neither reaches the operator's terminal.
+        const string leaked = "Host=db;Password=synthetic-secret";
+        int connect = await VerbGuard.GuardAsync("pipelines", _ => throw new NpgsqlException($"Failed to connect with {leaked}"), error, CancellationToken.None);
+        int timeout = await VerbGuard.GuardAsync("ocharo", _ => throw new TimeoutException($"Timed out reading {leaked}"), error, CancellationToken.None);
         int update = await VerbGuard.GuardAsync("marketplace",
-            _ => throw new DbUpdateException("An error occurred while saving the subject changes.", new NpgsqlException("relation scfd.x\ndoes not exist")),
+            _ => throw new DbUpdateException("An error occurred while saving the subject changes.",
+                new PostgresException($"duplicate key value\n{leaked}", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation)),
             error, CancellationToken.None);
         int cancel = await VerbGuard.GuardAsync("sources", ct => Task.FromCanceled<int>(ct), error, cancelled.Token);
         Func<Task> bug = () => VerbGuard.GuardAsync("assets", _ => throw new InvalidOperationException("A bug stays loud."), error, CancellationToken.None);
@@ -111,9 +114,9 @@ public sealed class HostVerbGuardTests
         (connect, timeout, update, cancel).Should().Be((1, 1, 1, 130));
         await bug.Should().ThrowAsync<InvalidOperationException>();
         error.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Should().Equal(
-            "pipelines: the store failed (NpgsqlException: Failed to connect to 127.0.0.1:1); check the database connection and run `migrate check`.",
-            "ocharo: the store failed (TimeoutException: The operation has timed out.); check the database connection and run `migrate check`.",
-            "marketplace: the store failed (NpgsqlException: relation scfd.x does not exist); check the database connection and run `migrate check`.",
+            "pipelines: the store failed (NpgsqlException); check the database connection and run `migrate check`.",
+            "ocharo: the store failed (TimeoutException); check the database connection and run `migrate check`.",
+            "marketplace: the store failed (PostgresException 23505); check the database connection and run `migrate check`.",
             "sources: cancelled.");
     }
 

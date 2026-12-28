@@ -197,6 +197,17 @@ public sealed class EtagiCaptureReaderTests
     }
 
     [Fact]
+    public async Task ReadsAnUpdateTimeWithoutAnOffsetAsTashkentTime()
+    {
+        // The page says the ad changed on 27.11.26; 12:18 in Tashkent is 07:18 UTC.
+        var result = await reader.ReadAsync(Page(SaleAd, SaleDetail.Replace("07:18:18.955Z", "12:18:18.955", StringComparison.Ordinal)));
+
+        var capture = result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
+        capture.Structured[1].GetProperty("sourceFields").GetProperty("fields").GetProperty("updatedAtUtc").GetDateTimeOffset()
+            .Should().Be(new DateTimeOffset(2026, 11, 27, 7, 18, 18, 955, TimeSpan.Zero));
+    }
+
+    [Fact]
     public async Task ReadsTheRentTermsOfARentAd()
     {
         var result = await reader.ReadAsync(Page(RentAd, RentDetail));

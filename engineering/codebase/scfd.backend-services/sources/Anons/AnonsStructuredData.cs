@@ -22,9 +22,6 @@ internal static class AnonsStructuredData
         return null;
     }
 
-    internal static string? String(JsonElement? node, string property) => node is { ValueKind: JsonValueKind.Object } value
-        && value.TryGetProperty(property, out JsonElement field) && field.ValueKind == JsonValueKind.String ? field.GetString() : null;
-
     private static JsonElement? FindEvent(JsonElement node)
     {
         if (node.ValueKind == JsonValueKind.Array)

@@ -79,32 +79,32 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
     private Result<CaptureReadResult> ReadListing(FetchedDocument document, IDocument html, string id)
     {
         JsonElement[] nodes = html.QuerySelectorAll("script[type='application/ld+json']")
-            .Select(script => Parse(script.TextContent)).ToArray();
-        JsonElement listing = nodes.FirstOrDefault(node => Scalar(node, "@type") == "RealEstateListing");
-        JsonElement apartment = Property(listing, "about");
-        JsonElement address = Property(apartment, "address");
-        string? city = Scalar(address, "addressLocality");
-        Uri? url = Resolve(document.FinalUrl, Scalar(listing, "url"));
+            .Select(script => SourceJson.Parse(script.TextContent)).ToArray();
+        JsonElement listing = nodes.FirstOrDefault(node => SourceJson.TextOrNumber(node, "@type") == "RealEstateListing");
+        JsonElement apartment = SourceJson.Property(listing, "about");
+        JsonElement address = SourceJson.Property(apartment, "address");
+        string? city = SourceJson.TextOrNumber(address, "addressLocality");
+        Uri? url = Resolve(document.FinalUrl, SourceJson.TextOrNumber(listing, "url"));
 
-        if (url is null || ListingId(url) != id || Scalar(apartment, "@type") != "Apartment"
+        if (url is null || ListingId(url) != id || SourceJson.TextOrNumber(apartment, "@type") != "Apartment"
             || city is not ("Ташкент" or "Tashkent" or "Toshkent") || !HasRentalBreadcrumb(document.FinalUrl, nodes)
-            || Scalar(listing, "name") is not { } title)
+            || SourceJson.TextOrNumber(listing, "name") is not { } title)
             return Invalid("The detail did not identify the requested Tashkent rental apartment.");
 
         IElement? descriptionHeading = Heading(html, "Описание");
         string? description = descriptionHeading?.NextElementSibling?.TextContent.Trim();
         if (string.IsNullOrEmpty(description))
-            description = Scalar(listing, "description");
-        JsonElement offer = Property(listing, "offers");
-        string? amount = Scalar(offer, "price");
-        string? currency = Scalar(offer, "priceCurrency");
+            description = SourceJson.TextOrNumber(listing, "description");
+        JsonElement offer = SourceJson.Property(listing, "offers");
+        string? amount = SourceJson.TextOrNumber(offer, "price");
+        string? currency = SourceJson.TextOrNumber(offer, "priceCurrency");
         string? priceText = amount is null ? null : string.Join(" ", new[] { amount, currency }.OfType<string>());
-        string? district = Scalar(address, "addressRegion");
-        string? addressLine = Scalar(address, "streetAddress");
-        string? rooms = Scalar(apartment, "numberOfRooms");
-        string? floor = Scalar(apartment, "floorLevel");
-        string? area = Scalar(Property(apartment, "floorSize"), "value");
-        string[] images = Items(Property(apartment, "image")).Select(image => image.ValueKind == JsonValueKind.String
+        string? district = SourceJson.TextOrNumber(address, "addressRegion");
+        string? addressLine = SourceJson.TextOrNumber(address, "streetAddress");
+        string? rooms = SourceJson.TextOrNumber(apartment, "numberOfRooms");
+        string? floor = SourceJson.TextOrNumber(apartment, "floorLevel");
+        string? area = SourceJson.TextOrNumber(SourceJson.Property(apartment, "floorSize"), "value");
+        string[] images = SourceJson.Items(SourceJson.Property(apartment, "image")).Select(image => image.ValueKind == JsonValueKind.String
                 && Uri.TryCreate(image.GetString(), UriKind.Absolute, out var imageUrl)
                 && imageUrl.Scheme == Uri.UriSchemeHttps && imageUrl.IsDefaultPort && imageUrl.UserInfo.Length == 0
                     ? imageUrl.AbsoluteUri : null)
@@ -127,8 +127,8 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
             rooms,
             floor,
             areaM2 = area,
-            yearBuilt = Scalar(apartment, "yearBuilt"),
-            availability = Scalar(offer, "availability"),
+            yearBuilt = SourceJson.TextOrNumber(apartment, "yearBuilt"),
+            availability = SourceJson.TextOrNumber(offer, "availability"),
         };
         JsonElement metadata = JsonSerializer.SerializeToElement(new
         {
@@ -156,7 +156,7 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
             CapturedAtUtc = document.FetchedAtUtc,
             ContentType = document.ContentType,
             Body = document.Body,
-            Locale = Scalar(listing, "inLanguage"),
+            Locale = SourceJson.TextOrNumber(listing, "inLanguage"),
             ContentProjection = JsonSerializer.Serialize(new { parserVersion = ParserVersion, fields, product }),
             Structured = [product, metadata],
             Media = images.Select((image, index) => new CaptureMedia
@@ -197,9 +197,9 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
 
     private static bool HasRentalBreadcrumb(Uri page, IEnumerable<JsonElement> nodes)
     {
-        return nodes.Where(node => Scalar(node, "@type") == "BreadcrumbList")
-            .SelectMany(node => Items(Property(node, "itemListElement")))
-            .Select(item => Resolve(page, Scalar(item, "item")))
+        return nodes.Where(node => SourceJson.TextOrNumber(node, "@type") == "BreadcrumbList")
+            .SelectMany(node => SourceJson.Items(SourceJson.Property(node, "itemListElement")))
+            .Select(item => Resolve(page, SourceJson.TextOrNumber(item, "item")))
             .Any(url => url?.AbsolutePath.StartsWith("/listings/rent/", StringComparison.Ordinal) == true);
     }
 
@@ -239,44 +239,10 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
             ? number.ToString(CultureInfo.InvariantCulture) : null;
     }
 
-    private static JsonElement Parse(string text)
-    {
-        try
-        {
-            using JsonDocument json = JsonDocument.Parse(text);
-            return json.RootElement.Clone();
-        }
-        catch (JsonException)
-        {
-            return default;
-        }
-    }
-
-    private static JsonElement Property(JsonElement node, string key)
-    {
-        return node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) ? value : default;
-    }
-
     private static JsonElement? NullableProperty(JsonElement node, string key)
     {
-        JsonElement value = Property(node, key);
+        JsonElement value = SourceJson.Property(node, key);
         return value.ValueKind == JsonValueKind.Undefined ? null : value;
-    }
-
-    private static string? Scalar(JsonElement node, string key)
-    {
-        JsonElement value = Property(node, key);
-        return value.ValueKind switch
-        {
-            JsonValueKind.String when value.GetString()?.Trim() is { Length: > 0 } text => text,
-            JsonValueKind.Number => value.GetRawText(),
-            _ => null,
-        };
-    }
-
-    private static IEnumerable<JsonElement> Items(JsonElement array)
-    {
-        return array.ValueKind == JsonValueKind.Array ? array.EnumerateArray() : [];
     }
 
     private static Result<CaptureReadResult> Invalid(string message)

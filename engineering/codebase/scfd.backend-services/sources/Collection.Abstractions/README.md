@@ -7,7 +7,7 @@ registry read runs through and the captures it returns. It references `WoD.Sdk.B
 | Namespace | Holds |
 |---|---|
 | `Collection` | `ISourceCollectionBroker` — one registry read on demand; `ISourceCollectionBroker<TRequest>` — what a product injects for one registry, by that registry's request; their requests, pages and errors. A failed read carries a `SourceFailure` (`SourceCollectionErrors.Failure`): `SourceFailureGroupType`, outcome, challenge kind, wait and evidence. Brokers never save |
-| `Readers` | `ICaptureReader`, `ILinkAvailabilityReader` and their output: `Capture`, links, media, `DiscoveredUrl`, `FetchedDocument`, link observations; `SourceLabels` and `SourceCurrencies`, which normalize a stated label and read a stated currency |
+| `Readers` | `ICaptureReader`, `ILinkAvailabilityReader` and their output: `Capture`, links, media, `DiscoveredUrl`, `FetchedDocument`, link observations; `SourceLabels` and `SourceCurrencies`, which normalize a stated label and read a stated currency; `SourceJson` and `SourceNumbers`, which read the values of a source's JSON and the numbers it writes as text |
 | `Fetching` | `IPageFetcher`, `IFetchClientFactory`, transport and destination seams, `FetchRequest` / `FetchResponse`, `FetchOutcomeType`, `FetchResourceUsage`, `RobotsPolicyType`, `RequestPace` |
 | `Challenges` | `IChallengeDetector` — a challenge, block or rate limit seen in place of content |
 | `Rendering` | `IBrowserRenderer`, `RenderRequest` / `RenderResult`, `RenderNeedType` |
@@ -71,7 +71,7 @@ outcome as `code` and a `SourceFailure` under `failure` in its metadata:
 - `SourceLabels.Key` normalizes a label: trimmed, lowercased, single-spaced, `ё` as `е` and every apostrophe as `'`.
 - `SourceCurrencies.Read` reads an ISO code from a code or a sign (`usd`, `$`, `сум`) and from the conventional units
   `у.е.` (also `у. е.`, `уе`, `y.e.`, `ue`, `uye`), which Tashkent listings use for US dollars; a trailing dot is ignored.
-- `IChallengeDetector` only classifies; nothing solves, clears or routes around what it finds. A registry library adds
+- `IChallengeDetector` only classifies, an age or consent gate included; nothing solves, clears or routes around what it finds. A registry library adds
   its own detectors behind the generic one (`AddChallengeDetector` in `Scfd.Collection`): the generic detector reads
   each response first, the added ones read, in the order added, a response it passed as content, and the first verdict wins.
 - `IBrowserRenderer` is declared now and bound once the render companion exists. Each call renders in a fresh context and

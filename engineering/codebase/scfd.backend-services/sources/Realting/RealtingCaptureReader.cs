@@ -85,14 +85,14 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
     private Result<CaptureReadResult> ReadListing(FetchedDocument document, IDocument html, ListingRef listing)
     {
         JsonElement[] nodes = html.QuerySelectorAll("script[type='application/ld+json']")
-            .Select(script => Parse(script.TextContent)).SelectMany(Flatten).ToArray();
+            .Select(script => SourceJson.Parse(script.TextContent)).SelectMany(Flatten).ToArray();
         Graph graph = ReadGraph(nodes);
         JsonElement item = ViewedItem(html, listing.Id);
         IElement? header = html.QuerySelector(".newb-top");
         string? declaredUrl = html.QuerySelector("meta[property='og:url']")?.GetAttribute("content");
-        string? title = RealtingSourceFields.ReadText(Collapse(header?.QuerySelector("h1")?.TextContent) ?? Scalar(graph.Property, "name"),
+        string? title = RealtingSourceFields.ReadText(Collapse(header?.QuerySelector("h1")?.TextContent) ?? SourceJson.TextOrNumber(graph.Property, "name"),
             RealtingSourceFields.TitleLimit);
-        string[] category = Scalar(item, "item_category")?.Split('/', 2) ?? [];
+        string[] category = SourceJson.TextOrNumber(item, "item_category")?.Split('/', 2) ?? [];
 
         if (html.QuerySelector(".newb-object[data-id]")?.GetAttribute("data-id") != listing.Id
             || declaredUrl is not null && (Resolve(document.FinalUrl, declaredUrl) is not { } declared || Listing(declared) != listing)
@@ -113,8 +113,8 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
                 repeated.Add(new($"{spec.Section}: {spec.Label}", spec.Value));
         }
 
-        JsonElement address = Property(graph.Property, "address");
-        string? locality = Scalar(address, "addressLocality");
+        JsonElement address = SourceJson.Property(graph.Property, "address");
+        string? locality = SourceJson.TextOrNumber(address, "addressLocality");
         string? addressLine = Collapse(header?.QuerySelector(".address")?.TextContent);
         string? city = Take(specs, "Город");
 
@@ -129,13 +129,13 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         string? perMetreSpec = Take(specs, "Цена за м²");
         string? currency = new[]
             {
-                Scalar(graph.Offer, "priceCurrency"), microdata?.QuerySelector("meta[itemprop='priceCurrency']")?.GetAttribute("content"),
-                Scalar(item, "currency"),
+                SourceJson.TextOrNumber(graph.Offer, "priceCurrency"), microdata?.QuerySelector("meta[itemprop='priceCurrency']")?.GetAttribute("content"),
+                SourceJson.TextOrNumber(item, "currency"),
             }
             .FirstOrDefault(code => code is { Length: 3 } && code.All(char.IsAsciiLetterUpper));
         (double? latitude, double? longitude) = Coordinates(html, graph.Property);
         (string? sellerType, string? sellerName, string? sellerUrl, string? sellerLanguages) = Seller(html, document.FinalUrl);
-        string? countryCode = Scalar(address, "addressCountry");
+        string? countryCode = SourceJson.TextOrNumber(address, "addressCountry");
         string[] images = Images(html, graph.Property);
 
         var fields = new RealtingSourceFields
@@ -149,11 +149,11 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
             SchemaType = RealtingSourceFields.ReadText(Types(graph.Property).FirstOrDefault(), RealtingSourceFields.CodeLimit),
             Title = title,
             Description = RealtingSourceFields.ReadText(BlockText(html.QuerySelector("#blockDescription .description"))
-                ?? MarkupText(Scalar(graph.Property, "description")), RealtingSourceFields.DescriptionLimit),
+                ?? MarkupText(SourceJson.TextOrNumber(graph.Property, "description")), RealtingSourceFields.DescriptionLimit),
             PriceText = RealtingSourceFields.ReadText(Collapse(price?.TextContent), RealtingSourceFields.PriceTextLimit),
-            PriceAmount = PositiveDecimal(Scalar(graph.Offer, "price"))
+            PriceAmount = PositiveDecimal(SourceJson.TextOrNumber(graph.Offer, "price"))
                 ?? PositiveDecimal(microdata?.QuerySelector("meta[itemprop='price']")?.GetAttribute("content"))
-                ?? PositiveDecimal(Scalar(item, "price")),
+                ?? PositiveDecimal(SourceJson.TextOrNumber(item, "price")),
             Currency = currency,
             PricePeriodText = RealtingSourceFields.ReadText(Collapse(header?.QuerySelector(".price span.fs-medium")?.TextContent),
                 RealtingSourceFields.LabelLimit),
@@ -162,28 +162,28 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
                 RealtingSourceFields.PriceTextLimit),
             PricePerSquareMetreUsd = Money(perMetre?.GetAttribute("data-price-usd")),
             PriceHistory = PriceHistory(html),
-            AreaSquareMetres = TakeArea(specs, "Общая площадь") ?? PositiveDecimal(Scalar(Property(graph.Property, "floorSize"), "value")),
+            AreaSquareMetres = TakeArea(specs, "Общая площадь") ?? PositiveDecimal(SourceJson.TextOrNumber(SourceJson.Property(graph.Property, "floorSize"), "value")),
             LivingAreaSquareMetres = TakeArea(specs, "Жилая площадь"),
-            RoomCount = TakeWhole(specs, "Количество комнат") ?? WholeNumber(Scalar(graph.Property, "numberOfRooms")),
-            BedroomCount = TakeWhole(specs, "Количество спален") ?? WholeNumber(Scalar(graph.Property, "numberOfBedrooms")),
+            RoomCount = TakeWhole(specs, "Количество комнат") ?? WholeNumber(SourceJson.TextOrNumber(graph.Property, "numberOfRooms")),
+            BedroomCount = TakeWhole(specs, "Количество спален") ?? WholeNumber(SourceJson.TextOrNumber(graph.Property, "numberOfBedrooms")),
             BathroomCount = TakeWhole(specs, "Количество ванных") ?? TakeWhole(specs, "Количество ванных комнат")
-                ?? WholeNumber(Scalar(graph.Property, "numberOfFullBathrooms")) ?? WholeNumber(Scalar(graph.Property, "numberOfBathroomsTotal")),
-            Floor = TakeWhole(specs, "Этаж") ?? WholeNumber(Scalar(graph.Property, "floorLevel")),
+                ?? WholeNumber(SourceJson.TextOrNumber(graph.Property, "numberOfFullBathrooms")) ?? WholeNumber(SourceJson.TextOrNumber(graph.Property, "numberOfBathroomsTotal")),
+            Floor = TakeWhole(specs, "Этаж") ?? WholeNumber(SourceJson.TextOrNumber(graph.Property, "floorLevel")),
             BuildingFloors = TakeWhole(specs, "Количество этажей") is > 0 and var floors ? floors : null,
-            YearBuilt = TakeWhole(specs, "Год постройки") ?? WholeNumber(Scalar(graph.Property, "yearBuilt")),
+            YearBuilt = TakeWhole(specs, "Год постройки") ?? WholeNumber(SourceJson.TextOrNumber(graph.Property, "yearBuilt")),
             CountryCode = countryCode is { Length: 2 } && countryCode.All(char.IsAsciiLetterUpper) ? countryCode : null,
             Country = RealtingSourceFields.ReadText(Take(specs, "Страна"), RealtingSourceFields.LabelLimit),
             City = RealtingSourceFields.ReadText(city ?? locality, RealtingSourceFields.LabelLimit),
-            District = RealtingSourceFields.ReadText(Take(specs, "Район") ?? Scalar(address, "addressRegion"), RealtingSourceFields.LabelLimit),
-            StreetAddress = RealtingSourceFields.ReadText(Take(specs, "Адрес") ?? Scalar(address, "streetAddress"), RealtingSourceFields.LabelLimit),
+            District = RealtingSourceFields.ReadText(Take(specs, "Район") ?? SourceJson.TextOrNumber(address, "addressRegion"), RealtingSourceFields.LabelLimit),
+            StreetAddress = RealtingSourceFields.ReadText(Take(specs, "Адрес") ?? SourceJson.TextOrNumber(address, "streetAddress"), RealtingSourceFields.LabelLimit),
             Metro = RealtingSourceFields.ReadText(Take(specs, "Метро"), RealtingSourceFields.LabelLimit),
             AddressLine = RealtingSourceFields.ReadText(addressLine, RealtingSourceFields.LabelLimit),
             Latitude = latitude,
             Longitude = longitude,
-            LocationId = RealtingSourceFields.ReadText(Scalar(item, "location_id"), RealtingSourceFields.CodeLimit),
+            LocationId = RealtingSourceFields.ReadText(SourceJson.TextOrNumber(item, "location_id"), RealtingSourceFields.CodeLimit),
             SellerType = RealtingSourceFields.ReadText(sellerType, RealtingSourceFields.LabelLimit),
-            SellerName = RealtingSourceFields.ReadText(sellerName ?? Scalar(graph.Agent, "name"), RealtingSourceFields.LabelLimit),
-            SellerUrl = sellerUrl ?? SafeUrl(document.FinalUrl, Scalar(graph.Agent, "url")),
+            SellerName = RealtingSourceFields.ReadText(sellerName ?? SourceJson.TextOrNumber(graph.Agent, "name"), RealtingSourceFields.LabelLimit),
+            SellerUrl = sellerUrl ?? SafeUrl(document.FinalUrl, SourceJson.TextOrNumber(graph.Agent, "url")),
             SellerLanguages = RealtingSourceFields.ReadText(sellerLanguages, RealtingSourceFields.LabelLimit),
             AgencyReference = RealtingSourceFields.ReadText(html.QuerySelectorAll(".newb-object-left div")
                 .Where(element => element.ChildElementCount == 0).Select(element => CrmReference().Match(element.TextContent))
@@ -243,18 +243,18 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
 
     private static Graph ReadGraph(JsonElement[] nodes)
     {
-        ILookup<string, JsonElement> byId = nodes.Where(node => Scalar(node, "@id") is not null)
-            .ToLookup(node => Scalar(node, "@id")!, StringComparer.Ordinal);
+        ILookup<string, JsonElement> byId = nodes.Where(node => SourceJson.TextOrNumber(node, "@id") is not null)
+            .ToLookup(node => SourceJson.TextOrNumber(node, "@id")!, StringComparer.Ordinal);
         JsonElement listing = nodes.FirstOrDefault(node => IsType(node, "RealEstateListing"));
-        string? id = Scalar(listing, "@id");
+        string? id = SourceJson.TextOrNumber(listing, "@id");
         IEnumerable<JsonElement> sameId = id is null ? [] : byId[id];
-        JsonElement property = Reference(byId, Property(listing, "about"));
+        JsonElement property = Reference(byId, SourceJson.Property(listing, "about"));
         if (!IsTyped(property))
             property = sameId.FirstOrDefault(node => !IsType(node, "RealEstateListing") && !IsType(node, "Product") && IsTyped(node));
         JsonElement product = sameId.FirstOrDefault(node => IsType(node, "Product"));
         JsonElement offer = new[] { listing, product, property }
-            .Select(node => Reference(byId, Property(node, "offers"))).FirstOrDefault(IsTyped);
-        return new(property, offer, Reference(byId, Property(offer, "offeredBy")));
+            .Select(node => Reference(byId, SourceJson.Property(node, "offers"))).FirstOrDefault(IsTyped);
+        return new(property, offer, Reference(byId, SourceJson.Property(offer, "offeredBy")));
     }
 
     private static JsonElement Reference(ILookup<string, JsonElement> byId, JsonElement node)
@@ -264,7 +264,7 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         if (node.ValueKind != JsonValueKind.Object)
             return default;
 
-        return !IsTyped(node) && Scalar(node, "@id") is { } id && byId[id].FirstOrDefault(IsTyped) is { ValueKind: JsonValueKind.Object } target
+        return !IsTyped(node) && SourceJson.TextOrNumber(node, "@id") is { } id && byId[id].FirstOrDefault(IsTyped) is { ValueKind: JsonValueKind.Object } target
             ? target : node;
     }
 
@@ -283,9 +283,9 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
             int close = open;
             for (int attempt = 0; attempt < 8 && (close = text.IndexOf('}', close + 1)) > 0; attempt++)
             {
-                JsonElement item = Parse(text[open..(close + 1)]);
+                JsonElement item = SourceJson.Parse(text[open..(close + 1)]);
                 if (item.ValueKind == JsonValueKind.Object)
-                    return Scalar(item, "item_id") == id ? item : default;
+                    return SourceJson.TextOrNumber(item, "item_id") == id ? item : default;
             }
         }
 
@@ -306,8 +306,8 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
 
     private static List<string> Breadcrumbs(Uri page, IDocument html, IEnumerable<JsonElement> nodes) =>
         nodes.Where(node => IsType(node, "BreadcrumbList"))
-            .SelectMany(node => Items(Property(node, "itemListElement")))
-            .Select(entry => Property(entry, "item") is { ValueKind: JsonValueKind.Object } target ? Scalar(target, "@id") : Scalar(entry, "item"))
+            .SelectMany(node => SourceJson.Items(SourceJson.Property(node, "itemListElement")))
+            .Select(entry => SourceJson.Property(entry, "item") is { ValueKind: JsonValueKind.Object } target ? SourceJson.TextOrNumber(target, "@id") : SourceJson.TextOrNumber(entry, "item"))
             .Concat(html.QuerySelectorAll("ol.navigation a[href]").Select(anchor => anchor.GetAttribute("href")))
             .Select(href => Resolve(page, href)?.AbsolutePath).OfType<string>().ToList();
 
@@ -403,9 +403,9 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         if (sources.Length == 0)
             sources = html.QuerySelectorAll(".newb-gallery meta[itemprop='contentUrl']").Select(item => item.GetAttribute("content")).ToArray();
         if (sources.Length == 0)
-            sources = Property(property, "image") is { ValueKind: JsonValueKind.Array } list
+            sources = SourceJson.Property(property, "image") is { ValueKind: JsonValueKind.Array } list
                 ? list.EnumerateArray().Select(entry => entry.ValueKind == JsonValueKind.String ? entry.GetString() : null).ToArray()
-                : [Scalar(property, "image")];
+                : [SourceJson.TextOrNumber(property, "image")];
 
         return sources.Select(Image).OfType<string>().Distinct(StringComparer.Ordinal).Take(RealtingSourceFields.ImageLimit).ToArray();
     }
@@ -443,9 +443,9 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
 
     private static (double? Latitude, double? Longitude) Coordinates(IDocument html, JsonElement property)
     {
-        JsonElement geo = Property(property, "geo");
-        double? latitude = Coordinate(Scalar(property, "latitude") ?? Scalar(geo, "latitude"), 90);
-        double? longitude = Coordinate(Scalar(property, "longitude") ?? Scalar(geo, "longitude"), 180);
+        JsonElement geo = SourceJson.Property(property, "geo");
+        double? latitude = Coordinate(SourceJson.TextOrNumber(property, "latitude") ?? SourceJson.TextOrNumber(geo, "latitude"), 90);
+        double? longitude = Coordinate(SourceJson.TextOrNumber(property, "longitude") ?? SourceJson.TextOrNumber(geo, "longitude"), 180);
 
         if (latitude is not null && longitude is not null)
             return (latitude, longitude);
@@ -542,17 +542,13 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
     private static string? Collapse(string? text) =>
         text is null ? null : Spaces().Replace(text, " ").Trim() is { Length: > 0 } value ? value : null;
 
-    private static decimal? PositiveDecimal(string? text) =>
-        decimal.TryParse(text?.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal value)
-        && value > 0 ? value / 1.000000000000000000000000000000000m : null;
+    private static decimal? PositiveDecimal(string? text) => SourceNumbers.PositiveDecimal(text) / 1.000000000000000000000000000000000m;
 
     private static decimal? Money(string? text) =>
         text is not null && MoneyValue().Match(text) is { Success: true } match
             ? PositiveDecimal(Spaces().Replace(match.Value, "")) : null;
 
-    private static int? WholeNumber(string? text) =>
-        int.TryParse(Spaces().Replace(text ?? "", ""), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int number)
-            ? number : null;
+    private static int? WholeNumber(string? text) => SourceNumbers.WholeNumber(Spaces().Replace(text ?? "", ""));
 
     private static string? SafeUrl(Uri page, string? href) =>
         href is { Length: > 0 and <= RealtingSourceFields.UrlLimit } && Uri.TryCreate(page, href, out var url)
@@ -602,25 +598,12 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
     private static IEnumerable<JsonElement> Flatten(JsonElement node) => node.ValueKind switch
     {
         JsonValueKind.Array => node.EnumerateArray().SelectMany(Flatten),
-        JsonValueKind.Object when Property(node, "@graph") is { ValueKind: JsonValueKind.Array } graph => graph.EnumerateArray().SelectMany(Flatten),
+        JsonValueKind.Object when SourceJson.Property(node, "@graph") is { ValueKind: JsonValueKind.Array } graph => graph.EnumerateArray().SelectMany(Flatten),
         JsonValueKind.Object => new[] { node },
         _ => Array.Empty<JsonElement>(),
     };
 
-    private static JsonElement Parse(string text)
-    {
-        try
-        {
-            using JsonDocument json = JsonDocument.Parse(text);
-            return json.RootElement.Clone();
-        }
-        catch (JsonException)
-        {
-            return default;
-        }
-    }
-
-    private static IEnumerable<string> Types(JsonElement node) => Property(node, "@type") switch
+    private static IEnumerable<string> Types(JsonElement node) => SourceJson.Property(node, "@type") switch
     {
         { ValueKind: JsonValueKind.String } type => [type.GetString()!],
         { ValueKind: JsonValueKind.Array } types => types.EnumerateArray()
@@ -631,23 +614,6 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
     private static bool IsType(JsonElement node, string type) => Types(node).Contains(type, StringComparer.Ordinal);
 
     private static bool IsTyped(JsonElement node) => Types(node).Any();
-
-    private static JsonElement Property(JsonElement node, string key) =>
-        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) ? value : default;
-
-    private static string? Scalar(JsonElement node, string key)
-    {
-        JsonElement value = Property(node, key);
-        return value.ValueKind switch
-        {
-            JsonValueKind.String when value.GetString()?.Trim() is { Length: > 0 } text => text,
-            JsonValueKind.Number => value.GetRawText(),
-            _ => null,
-        };
-    }
-
-    private static IEnumerable<JsonElement> Items(JsonElement array) =>
-        array.ValueKind == JsonValueKind.Array ? array.EnumerateArray() : [];
 
     private static Result<CaptureReadResult> Invalid(string message) =>
         Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));

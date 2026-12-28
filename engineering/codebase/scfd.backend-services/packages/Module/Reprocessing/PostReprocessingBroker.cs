@@ -101,6 +101,10 @@ internal sealed partial class PostReprocessingBroker(
     }
 
     /// <inheritdoc />
+    public async Task<PostProcessingStatusModel> GetStatusAsync(CancellationToken cancellationToken = default) =>
+        new() { Parked = await PostgresReprocessingRepository.ParkedAsync(dataSource, cancellationToken) };
+
+    /// <inheritdoc />
     public async Task<Result<PostEvalSetModel>> BuildEvalSetAsync(PostEvalSetRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Anons;
 
@@ -48,20 +49,20 @@ internal static class AnonsContent
                 paragraph.AppendChild(node);
             editor.AppendChild(paragraph);
         }
-        if (AnonsStructuredData.String(block, "type") == "image" && data.TryGetProperty("file", out JsonElement file)
-            && AnonsStructuredData.String(file, "url") is { } image)
+        if (SourceJson.String(block, "type") == "image" && data.TryGetProperty("file", out JsonElement file)
+            && SourceJson.String(file, "url") is { } image)
         {
             IElement element = editor.Owner!.CreateElement("img");
             element.SetAttribute("src", image);
-            element.SetAttribute("alt", AnonsStructuredData.String(data, "caption") ?? string.Empty);
+            element.SetAttribute("alt", SourceJson.String(data, "caption") ?? string.Empty);
             editor.AppendChild(element);
         }
         foreach (string key in new[] { "link", "source" })
-            if (AnonsStructuredData.String(data, key) is { } url)
+            if (SourceJson.String(data, key) is { } url)
             {
                 IElement anchor = editor.Owner!.CreateElement("a");
                 anchor.SetAttribute("href", url);
-                anchor.TextContent = AnonsStructuredData.String(data, "title") ?? url;
+                anchor.TextContent = SourceJson.String(data, "title") ?? url;
                 editor.AppendChild(anchor);
             }
     }

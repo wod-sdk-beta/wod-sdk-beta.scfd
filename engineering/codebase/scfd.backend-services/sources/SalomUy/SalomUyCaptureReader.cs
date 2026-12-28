@@ -56,8 +56,8 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
 
     private static Result<CaptureReadResult> Discover(IDocument html, Uri catalog, int page, IReadOnlyList<JsonElement> structured)
     {
-        var list = structured.FirstOrDefault(node => String(node, "@type") == "ItemList");
-        var items = Property(list, "itemListElement");
+        var list = structured.FirstOrDefault(node => SourceJson.String(node, "@type") == "ItemList");
+        var items = SourceJson.Property(list, "itemListElement");
 
         if (items.ValueKind != JsonValueKind.Array)
             return Invalid("SalomUy did not return a listing catalog.");
@@ -66,15 +66,15 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entry in items.EnumerateArray())
         {
-            var item = Property(entry, "item");
-            if (String(item, "@type") != "Product" || !Uri.TryCreate(catalog, String(item, "url"), out var url)
+            var item = SourceJson.Property(entry, "item");
+            if (SourceJson.String(item, "@type") != "Product" || !Uri.TryCreate(catalog, SourceJson.String(item, "url"), out var url)
                 || ListingId(url) is not { } id || !seen.Add(id))
                 continue;
 
-            discoveries.Add(new() { Url = url.AbsoluteUri, ExternalKey = id, Title = Display(String(item, "name"), 500) });
+            discoveries.Add(new() { Url = url.AbsoluteUri, ExternalKey = id, Title = Display(SourceJson.String(item, "name"), 500) });
         }
 
-        if (discoveries.Count == 0 && (items.GetArrayLength() != 0 || Number(list, "numberOfItems") != 0))
+        if (discoveries.Count == 0 && (items.GetArrayLength() != 0 || SourceJson.Number(list, "numberOfItems") != 0))
             return Invalid("SalomUy did not expose any recognizable apartment links.");
 
         var next = html.QuerySelectorAll("a[href]")
@@ -90,9 +90,9 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
     private Result<CaptureReadResult> ReadListing(
         FetchedDocument document, IDocument html, Uri canonical, string id, IReadOnlyList<JsonElement> structured)
     {
-        var product = structured.FirstOrDefault(node => String(node, "@type") == "Product"
-            && Uri.TryCreate(canonical, String(node, "url"), out var url) && ListingId(url) == id);
-        var title = Display(html.QuerySelector("h1")?.TextContent, 500) ?? Display(String(product, "name"), 500);
+        var product = structured.FirstOrDefault(node => SourceJson.String(node, "@type") == "Product"
+            && Uri.TryCreate(canonical, SourceJson.String(node, "url"), out var url) && ListingId(url) == id);
+        var title = Display(html.QuerySelector("h1")?.TextContent, 500) ?? Display(SourceJson.String(product, "name"), 500);
         var location = Section(html, "Расположение");
         var address = Display(location?.QuerySelector("p")?.TextContent, 1000);
         var place = address?.Split(',', 3, StringSplitOptions.TrimEntries);
@@ -104,14 +104,14 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
         var rooms = RoomCount().Match(title);
         var area = Area().Match(Fact(facts, "Общая площадь") ?? title);
         var floor = Floors().Match(Fact(facts, "Этаж") ?? title);
-        var offers = Property(product, "offers");
-        var photos = Photos(html, Property(product, "image"));
+        var offers = SourceJson.Property(product, "offers");
+        var photos = Photos(html, SourceJson.Property(product, "image"));
         var district = place.Length > 1 && place[1].EndsWith(" район", StringComparison.OrdinalIgnoreCase) ? place[1] : null;
 
-        var fields = new SalomUyListingFields(id, canonical.AbsoluteUri, title, Display(String(product, "description"), 24000),
-            Number(offers, "price") is > 0 and var price ? price : null, Currency(String(offers, "priceCurrency")),
-            Integer(rooms.Groups["rooms"].Value), PositiveArea(area.Groups["area"].Value),
-            Integer(floor.Groups["floor"].Value), Integer(floor.Groups["floors"].Value),
+        var fields = new SalomUyListingFields(id, canonical.AbsoluteUri, title, Display(SourceJson.String(product, "description"), 24000),
+            SourceJson.Number(offers, "price") is > 0 and var price ? price : null, Currency(SourceJson.String(offers, "priceCurrency")),
+            SourceNumbers.WholeNumber(rooms.Groups["rooms"].Value), SourceNumbers.PositiveDecimal(area.Groups["area"].Value),
+            SourceNumbers.WholeNumber(floor.Groups["floor"].Value), SourceNumbers.WholeNumber(floor.Groups["floors"].Value),
             City, district, address, PublishedOn(html), photos);
         var sourceFields = fields.ToEnvelope();
         var listing = JsonSerializer.SerializeToElement(new Dictionary<string, object?>
@@ -229,24 +229,6 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
 
         return text.Length > limit ? text[..(char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit)] : text;
     }
-
-    private static JsonElement Property(JsonElement node, string key) =>
-        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) ? value : default;
-
-    private static string? String(JsonElement node, string key) =>
-        Property(node, key) is { ValueKind: JsonValueKind.String } field ? field.GetString() : null;
-
-    private static decimal? Number(JsonElement node, string key) => Property(node, key) switch
-    {
-        { ValueKind: JsonValueKind.Number } field when field.TryGetDecimal(out var amount) => amount,
-        { ValueKind: JsonValueKind.String } field when decimal.TryParse(field.GetString(), NumberStyles.Number, Invariant, out var amount) => amount,
-        _ => null,
-    };
-
-    private static int? Integer(string input) => int.TryParse(input, NumberStyles.AllowLeadingSign, Invariant, out var value) ? value : null;
-
-    private static decimal? PositiveArea(string input) =>
-        decimal.TryParse(input.Replace(',', '.'), NumberStyles.AllowDecimalPoint, Invariant, out var area) && area > 0 ? area : null;
 
     private static string? Currency(string? input) =>
         input is { Length: 3 } && input.All(char.IsAsciiLetter) ? input.ToUpperInvariant() : null;

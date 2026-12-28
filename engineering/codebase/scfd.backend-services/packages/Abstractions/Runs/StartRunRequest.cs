@@ -1,6 +1,6 @@
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Runs.Controllers;
+namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 
 /// <summary>Represents the request body for queuing a pipeline run.</summary>
 public sealed record StartRunRequest

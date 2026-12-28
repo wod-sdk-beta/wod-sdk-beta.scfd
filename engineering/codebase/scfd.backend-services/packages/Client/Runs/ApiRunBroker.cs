@@ -11,16 +11,15 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Runs;
 /// <summary>Controls durable runs through the same service contract as the in-process module.</summary>
 internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
 {
-    private const string Runs = "api/runs";
-
     /// <inheritdoc />
     public Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default) =>
         !Enum.IsDefined(kind) ? Task.FromResult(Result<RunModel>.Fail(AppErrorFactory.Validation("Unknown work kind.")))
-            : ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, Runs, new { PipelineId = pipelineId, Type = kind }, cancellationToken);
+            : ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, RunRouteConstants.Runs,
+                new StartRunRequest { PipelineId = pipelineId, Type = kind }, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Get, $"{Runs}/{runId}", null, cancellationToken);
+        ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Get, $"{RunRouteConstants.Runs}/{runId}", null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<RunModel>>> ListAsync(IReadOnlyCollection<Guid> pipelineIds, int limit, CancellationToken cancellationToken = default)
@@ -33,9 +32,9 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
         if (RunErrors.ListInvalid(named.Length, limit) is { } invalid)
             return Task.FromResult(Result<IReadOnlyList<RunModel>>.Fail(invalid));
 
-        string query = string.Concat(named.Select(id => $"pipelineId={id:D}&"));
+        string query = string.Concat(named.Select(id => $"{RunRouteConstants.PipelineIdParameter}={id:D}&"));
 
-        return ScfdDataHttp.SendAsync<IReadOnlyList<RunModel>>(http, HttpMethod.Get, $"{Runs}?{query}limit={limit}", null, cancellationToken);
+        return ScfdDataHttp.SendAsync<IReadOnlyList<RunModel>>(http, HttpMethod.Get, $"{RunRouteConstants.Runs}?{query}{RunRouteConstants.LimitParameter}={limit}", null, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -45,18 +44,18 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
 
         var parameters = new List<string>(6);
         if (query.PipelineId is { } pipelineId)
-            parameters.Add($"pipelineId={pipelineId:D}");
+            parameters.Add($"{RunRouteConstants.PipelineIdParameter}={pipelineId:D}");
         if (query.IsAttentionNeeded is { } isAttentionNeeded)
-            parameters.Add(isAttentionNeeded ? "isAttentionNeeded=true" : "isAttentionNeeded=false");
+            parameters.Add(RunRouteConstants.IsAttentionNeededParameter + (isAttentionNeeded ? "=true" : "=false"));
         // ISO-8601 in UTC, the exact instant: the route binds it back to the same moment.
         if (query.From is { } from)
-            parameters.Add("from=" + Uri.EscapeDataString(from.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
+            parameters.Add(RunRouteConstants.FromParameter + "=" + Uri.EscapeDataString(from.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
         if (query.To is { } to)
-            parameters.Add("to=" + Uri.EscapeDataString(to.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
+            parameters.Add(RunRouteConstants.ToParameter + "=" + Uri.EscapeDataString(to.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)));
         if (!string.IsNullOrWhiteSpace(query.PageToken))
-            parameters.Add("pageToken=" + Uri.EscapeDataString(query.PageToken));
+            parameters.Add(RunRouteConstants.PageTokenParameter + "=" + Uri.EscapeDataString(query.PageToken));
         if (query.PageSize is { } pageSize)
-            parameters.Add("pageSize=" + pageSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            parameters.Add(RunRouteConstants.PageSizeParameter + "=" + pageSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         string path = $"{RegistrationRouteConstants.ContentSources}/{contentSourceId:D}/{ContentSourceRouteConstants.Runs}";
 
@@ -66,18 +65,19 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
 
     /// <inheritdoc />
     public Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, $"{Runs}/{runId}/cancel", null, cancellationToken);
+        ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, $"{RunRouteConstants.Runs}/{runId}/{RunRouteConstants.Cancel}", null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool isPaused, CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Post, $"api/pipelines/{pipelineId}/pause", new { IsPaused = isPaused }, cancellationToken);
+        ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Post, $"{RegistrationRouteConstants.Pipelines}/{pipelineId}/{RunRouteConstants.Pause}",
+            new PausePipelineRequest { IsPaused = isPaused }, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<HostHealthModel>>> HostsAsync(CancellationToken cancellationToken = default) =>
-        ScfdDataHttp.SendAsync<IReadOnlyList<HostHealthModel>>(http, HttpMethod.Get, $"api/hosts", null, cancellationToken);
+        ScfdDataHttp.SendAsync<IReadOnlyList<HostHealthModel>>(http, HttpMethod.Get, RunRouteConstants.Hosts, null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<ContentSourceHealthModel>> SetReadingPaceAsync(Guid contentSourceId, int minDelayMs, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<ContentSourceHealthModel>(http, HttpMethod.Put,
-            $"{RegistrationRouteConstants.ContentSources}/{contentSourceId}/{ContentSourceRouteConstants.Reading}", new { MinDelayMs = minDelayMs }, cancellationToken);
+            $"{RegistrationRouteConstants.ContentSources}/{contentSourceId}/{ContentSourceRouteConstants.Reading}", new SetReadingPaceRequest { MinDelayMs = minDelayMs }, cancellationToken);
 }

@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Realt24;
 
@@ -70,7 +71,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         if (html.QuerySelector("#challenge-form, #cf-challenge-running") is not null)
             return Invalid("Realt24 returned an access challenge.");
 
-        JsonElement next = Parse(html.QuerySelector("script#__NEXT_DATA__")?.TextContent);
+        JsonElement next = SourceJson.Parse(html.QuerySelector("script#__NEXT_DATA__")?.TextContent);
         if (next.ValueKind != JsonValueKind.Object)
             return Invalid("The Realt24 page carries no readable __NEXT_DATA__.");
 
@@ -79,12 +80,12 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
 
     private static Result<CaptureReadResult> Discover(CatalogRef catalog, JsonElement next)
     {
-        JsonElement pageProps = Property(Property(next, "props"), "pageProps");
-        JsonElement seoPage = Property(pageProps, "seoPage");
+        JsonElement pageProps = SourceJson.Property(SourceJson.Property(next, "props"), "pageProps");
+        JsonElement seoPage = SourceJson.Property(pageProps, "seoPage");
         string transaction = TransactionKey(catalog.TransactionType);
 
-        if (Scalar(Property(seoPage, "searchRequest"), "categoryType") != transaction
-            || Scalar(Property(seoPage, "address"), "routeKey") != CityRouteKey)
+        if (SourceJson.Scalar(SourceJson.Property(seoPage, "searchRequest"), "categoryType") != transaction
+            || SourceJson.Scalar(SourceJson.Property(seoPage, "address"), "routeKey") != CityRouteKey)
             return Invalid("The page is not the requested Realt24 Tashkent apartment catalog.");
 
         string page = catalog.Page.ToString(CultureInfo.InvariantCulture);
@@ -94,19 +95,19 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
                 && arguments.GetValueOrDefault("categoryType") == transaction
                 && arguments.GetValueOrDefault("addressRouteKey") == CityRouteKey
                 && arguments.GetValueOrDefault("page") == page)
-            .Select(query => Property(Property(query, "state"), "data"))
+            .Select(query => SourceJson.Property(SourceJson.Property(query, "state"), "data"))
             .FirstOrDefault();
-        JsonElement meta = Property(results, "meta");
+        JsonElement meta = SourceJson.Property(results, "meta");
 
-        if (Scalar(meta, "currentPage") != page)
+        if (SourceJson.Scalar(meta, "currentPage") != page)
             return Invalid("The Realt24 catalog did not return the requested page.");
 
         var discovered = new List<DiscoveredUrl>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (JsonElement item in Items(Property(results, "data")))
+        foreach (JsonElement item in SourceJson.Items(SourceJson.Property(results, "data")))
         {
-            if (NumericId(Scalar(item, "id")) is not { } id || !seen.Add(id)
-                || Scalar(Property(item, "categoryType"), "key") is { } key && key != transaction)
+            if (NumericId(SourceJson.Scalar(item, "id")) is not { } id || !seen.Add(id)
+                || SourceJson.Scalar(SourceJson.Property(item, "categoryType"), "key") is { } key && key != transaction)
                 continue;
 
             discovered.Add(new() { Url = ListingUrl(id), ExternalKey = id });
@@ -115,7 +116,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         if (discovered.Count == 0)
             return Invalid("The Realt24 catalog page lists no ads.");
 
-        if (Property(meta, "hasNext").ValueKind == JsonValueKind.True)
+        if (SourceJson.Property(meta, "hasNext").ValueKind == JsonValueKind.True)
             discovered.Add(new() { Url = CatalogUrl(catalog.TransactionType, catalog.Page + 1), IsListing = true });
 
         return Result<CaptureReadResult>.Ok(new() { Discovered = discovered });
@@ -123,29 +124,29 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
 
     private Result<CaptureReadResult> ReadListing(FetchedDocument document, IDocument html, JsonElement next, string id)
     {
-        JsonElement[] queries = Queries(Property(Property(next, "props"), "pageProps")).ToArray();
+        JsonElement[] queries = Queries(SourceJson.Property(SourceJson.Property(next, "props"), "pageProps")).ToArray();
         JsonElement ad = QueryData(queries, $"/properties/{id}");
-        JsonElement address = Property(ad, "address");
+        JsonElement address = SourceJson.Property(ad, "address");
         string? addressText = Text(address, "fullAddress", Realt24SourceFields.LabelLimit);
         string[] parts = addressText?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? [];
         string? city = parts.FirstOrDefault();
         string? root = BreadcrumbRoot(QueryData(queries, "/seo-pages/breadcrumbs"));
         bool inTashkent = root is not null ? root is "toshkent" or "tashkent" : city is not null && TashkentNames.Contains(city);
-        Realt24TransactionType? transaction = Scalar(Property(ad, "categoryType"), "key") switch
+        Realt24TransactionType? transaction = SourceJson.Scalar(SourceJson.Property(ad, "categoryType"), "key") switch
         {
             "rent" => Realt24TransactionType.Rent,
             "sale" => Realt24TransactionType.Sale,
             _ => null,
         };
-        string? subCategory = Scalar(Property(ad, "subCategory"), "key");
+        string? subCategory = SourceJson.Scalar(SourceJson.Property(ad, "subCategory"), "key");
         string? title = Text(ad, "name", Realt24SourceFields.TitleLimit) ?? Text(ad, "secondaryName", Realt24SourceFields.TitleLimit);
 
-        if (Scalar(ad, "id") != id || Scalar(Property(next, "query"), "id") is { } routeId && routeId != id || title is null)
+        if (SourceJson.Scalar(ad, "id") != id || SourceJson.Scalar(SourceJson.Property(next, "query"), "id") is { } routeId && routeId != id || title is null)
             return Invalid("The page did not identify the requested Realt24 ad.");
         if (transaction is null || subCategory is null || !ApartmentSubCategories.Contains(subCategory) || !inTashkent)
             return Invalid("The Realt24 ad is not a Tashkent apartment for rent or sale.");
 
-        Realt24CurrencyType? currency = Scalar(ad, "currency")?.ToLowerInvariant() switch
+        Realt24CurrencyType? currency = SourceJson.Scalar(ad, "currency")?.ToLowerInvariant() switch
         {
             "usd" => Realt24CurrencyType.Usd,
             "uzs" => Realt24CurrencyType.Uzs,
@@ -153,8 +154,8 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
             "rub" => Realt24CurrencyType.Rub,
             _ => null,
         };
-        Realt24Prices? prices = Prices(Property(ad, "price"));
-        Realt24Prices? pricesPerUnit = Prices(Property(ad, "priceByUnit"));
+        Realt24Prices? prices = Prices(SourceJson.Property(ad, "price"));
+        Realt24Prices? pricesPerUnit = Prices(SourceJson.Property(ad, "priceByUnit"));
         decimal? amount = currency switch
         {
             Realt24CurrencyType.Usd => prices?.Usd,
@@ -164,40 +165,40 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
             _ => null,
         };
         Dictionary<string, (string Label, string Value)> characteristics = Characteristics(QueryData(queries, $"/properties/{id}/attributes"));
-        JsonElement geo = Property(address, "geoLocation");
-        JsonElement seller = Property(ad, "propertyUser");
-        JsonElement role = Property(seller, "role");
+        JsonElement geo = SourceJson.Property(address, "geoLocation");
+        JsonElement seller = SourceJson.Property(ad, "propertyUser");
+        JsonElement role = SourceJson.Property(seller, "role");
         string? sellerName = Realt24SourceFields.ReadText(
-            string.Join(" ", new[] { Scalar(seller, "firstName"), Scalar(seller, "lastName") }.OfType<string>()),
+            string.Join(" ", new[] { SourceJson.Scalar(seller, "firstName"), SourceJson.Scalar(seller, "lastName") }.OfType<string>()),
             Realt24SourceFields.LabelLimit);
         DateTimeOffset? published = Instant(ad, "publishedAt") ?? Instant(ad, "createdAt");
-        string[] images = ImageUrls(Property(ad, "imageSets"));
+        string[] images = ImageUrls(SourceJson.Property(ad, "imageSets"));
         string url = ListingUrl(id);
 
         var fields = new Realt24SourceFields
         {
             ExternalId = id,
             Url = url,
-            LocaleType = Scalar(next, "locale") switch { "uz" => Realt24LocaleType.Uz, "ru" => Realt24LocaleType.Ru, _ => null },
+            LocaleType = SourceJson.Scalar(next, "locale") switch { "uz" => Realt24LocaleType.Uz, "ru" => Realt24LocaleType.Ru, _ => null },
             Title = title,
             SecondaryTitle = Text(ad, "secondaryName", Realt24SourceFields.TitleLimit),
             Description = Text(ad, "description", Realt24SourceFields.DescriptionLimit),
             Status = Text(ad, "statusKey", Realt24SourceFields.LabelLimit),
             TransactionType = transaction.Value,
-            CategoryKey = Text(Property(ad, "category"), "key", Realt24SourceFields.LabelLimit),
+            CategoryKey = Text(SourceJson.Property(ad, "category"), "key", Realt24SourceFields.LabelLimit),
             SubCategoryKey = subCategory,
-            SubCategoryName = Text(Property(ad, "subCategory"), "name", Realt24SourceFields.LabelLimit),
+            SubCategoryName = Text(SourceJson.Property(ad, "subCategory"), "name", Realt24SourceFields.LabelLimit),
             PriceAmount = amount,
             CurrencyType = currency,
             Prices = prices,
             PricesPerUnit = pricesPerUnit,
             PriceUnit = Text(ad, "unit", Realt24SourceFields.LabelLimit) is { } unit && unit != "empty" ? unit : null,
-            IsCommissioned = Boolean(ad, "isCommissioned"),
-            AreaSquareMetres = PositiveDecimal(Characteristic(characteristics, AreaAttribute)),
-            RoomCount = WholeNumber(Characteristic(characteristics, RoomsAttribute)) is >= 0 and var rooms ? rooms : null,
-            Floor = WholeNumber(Characteristic(characteristics, FloorAttribute)),
-            BuildingFloors = WholeNumber(Characteristic(characteristics, BuildingFloorsAttribute)) is > 0 and var floors ? floors : null,
-            CeilingHeightMetres = PositiveDecimal(Characteristic(characteristics, CeilingAttribute)),
+            IsCommissioned = SourceJson.Boolean(ad, "isCommissioned"),
+            AreaSquareMetres = SourceNumbers.PositiveDecimal(Characteristic(characteristics, AreaAttribute)),
+            RoomCount = SourceNumbers.WholeNumber(Characteristic(characteristics, RoomsAttribute)) is >= 0 and var rooms ? rooms : null,
+            Floor = SourceNumbers.WholeNumber(Characteristic(characteristics, FloorAttribute)),
+            BuildingFloors = SourceNumbers.WholeNumber(Characteristic(characteristics, BuildingFloorsAttribute)) is > 0 and var floors ? floors : null,
+            CeilingHeightMetres = SourceNumbers.PositiveDecimal(Characteristic(characteristics, CeilingAttribute)),
             City = city,
             District = parts.Skip(1).FirstOrDefault(part => part.EndsWith(" tumani", StringComparison.OrdinalIgnoreCase)
                 || part.EndsWith(" район", StringComparison.OrdinalIgnoreCase)),
@@ -206,16 +207,16 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
             AddressText = addressText,
             LocationRouteKey = Text(address, "addressRouteKey", Realt24SourceFields.LabelLimit),
             LocationTypeKey = Text(address, "addressTypeKey", Realt24SourceFields.LabelLimit),
-            Latitude = Number(geo, "latitude"),
-            Longitude = Number(geo, "longitude"),
-            Metros = Metros(Property(address, "metros")),
+            Latitude = SourceJson.Number(geo, "latitude"),
+            Longitude = SourceJson.Number(geo, "longitude"),
+            Metros = Metros(SourceJson.Property(address, "metros")),
             SellerId = Text(seller, "id", Realt24SourceFields.IdLimit),
             SellerRole = Text(role, "key", Realt24SourceFields.LabelLimit),
             SellerRoleName = Text(role, "name", Realt24SourceFields.LabelLimit),
             SellerName = sellerName,
-            HasPhone = Scalar(ad, "phone") is not null,
+            HasPhone = SourceJson.Scalar(ad, "phone") is not null,
             VideoUrl = Text(ad, "videoLink", Realt24SourceFields.UrlLimit),
-            ViewCount = WholeNumber(Scalar(ad, "viewCount")),
+            ViewCount = SourceNumbers.WholeNumber(SourceJson.Scalar(ad, "viewCount")),
             TariffKey = Text(ad, "tariffKey", Realt24SourceFields.LabelLimit),
             PostedAtText = Realt24SourceFields.ReadText(html.QuerySelector("time[datetime]")?.TextContent,
                 Realt24SourceFields.DateTextLimit),
@@ -223,7 +224,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
             CreatedAtUtc = Instant(ad, "createdAt"),
             UpdatedAtUtc = Instant(ad, "updatedAt"),
             ImageUrls = images,
-            LayoutImageUrls = ImageUrls(Property(ad, "layoutImageSets")),
+            LayoutImageUrls = ImageUrls(SourceJson.Property(ad, "layoutImageSets")),
             Attributes = Attributes(characteristics, ad),
         };
         JsonElement sourceFields = fields.ToEnvelope(ParserVersion);
@@ -287,10 +288,10 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
     private static Dictionary<string, (string Label, string Value)> Characteristics(JsonElement groups)
     {
         var values = new Dictionary<string, (string Label, string Value)>(StringComparer.Ordinal);
-        foreach (JsonElement attribute in Items(groups).SelectMany(group => Items(Property(group, "attributes"))))
+        foreach (JsonElement attribute in SourceJson.Items(groups).SelectMany(group => SourceJson.Items(SourceJson.Property(group, "attributes"))))
         {
-            if (Scalar(attribute, "id") is { } attributeId && Scalar(attribute, "name") is { } label
-                && Realt24SourceFields.ReadText(Scalar(attribute, "value"), Realt24SourceFields.AttributeValueLimit) is { } value)
+            if (SourceJson.Scalar(attribute, "id") is { } attributeId && SourceJson.Scalar(attribute, "name") is { } label
+                && Realt24SourceFields.ReadText(SourceJson.Scalar(attribute, "value"), Realt24SourceFields.AttributeValueLimit) is { } value)
                 values.TryAdd(attributeId, (label, value));
         }
 
@@ -313,7 +314,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         if (ad.ValueKind == JsonValueKind.Object)
         {
             foreach (JsonProperty property in ad.EnumerateObject().Where(property => !KnownProperties.Contains(property.Name)))
-                Add(attributes, $"property.{property.Name}", Scalar(ad, property.Name));
+                Add(attributes, $"property.{property.Name}", SourceJson.Scalar(ad, property.Name));
         }
 
         return attributes;
@@ -335,21 +336,21 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
 
         var prices = new Realt24Prices
         {
-            Uzs = Number(price, "uzs"), Usd = Number(price, "usd"), Eur = Number(price, "eur"), Rub = Number(price, "rub"),
+            Uzs = SourceJson.Number(price, "uzs"), Usd = SourceJson.Number(price, "usd"), Eur = SourceJson.Number(price, "eur"), Rub = SourceJson.Number(price, "rub"),
         };
         return prices == new Realt24Prices() ? null : prices;
     }
 
     private static Realt24Metro[] Metros(JsonElement metros)
     {
-        return Items(metros)
+        return SourceJson.Items(metros)
             .Select(metro => Text(metro, "key", Realt24SourceFields.LabelLimit) is { } key
                 ? new Realt24Metro
                 {
                     Key = key,
                     Name = Text(metro, "name", Realt24SourceFields.LabelLimit),
                     LineKey = Text(metro, "routeKey", Realt24SourceFields.LabelLimit),
-                    DistanceMetres = WholeNumber(Scalar(metro, "distance")),
+                    DistanceMetres = SourceNumbers.WholeNumber(SourceJson.Scalar(metro, "distance")),
                 }
                 : null)
             .OfType<Realt24Metro>()
@@ -359,8 +360,8 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
 
     private static string[] ImageUrls(JsonElement imageSets)
     {
-        return Items(imageSets)
-            .Select(set => Scalar(set, "original"))
+        return SourceJson.Items(imageSets)
+            .Select(set => SourceJson.Scalar(set, "original"))
             .Select(image => Uri.TryCreate(image, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps
                 && url.IsDefaultPort && url.UserInfo.Length == 0 && url.AbsoluteUri.Length <= Realt24SourceFields.UrlLimit
                     ? url.AbsoluteUri : null)
@@ -372,26 +373,26 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
 
     private static string? BreadcrumbRoot(JsonElement breadcrumbs)
     {
-        string? path = Items(breadcrumbs).Select(crumb => Scalar(crumb, "pageUrl")).FirstOrDefault(path => path is not null);
+        string? path = SourceJson.Items(breadcrumbs).Select(crumb => SourceJson.Scalar(crumb, "pageUrl")).FirstOrDefault(path => path is not null);
         string[] segments = path?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
         return segments.Length > 1 && segments[0] == "ru" ? segments[1] : segments.FirstOrDefault();
     }
 
     private static IEnumerable<JsonElement> Queries(JsonElement pageProps)
     {
-        return Items(Property(Property(pageProps, "dehydratedState"), "queries"));
+        return SourceJson.Items(SourceJson.Property(SourceJson.Property(pageProps, "dehydratedState"), "queries"));
     }
 
     private static JsonElement QueryData(IEnumerable<JsonElement> queries, string name)
     {
         return queries.Where(query => QueryName(query) == name)
-            .Select(query => Property(Property(query, "state"), "data"))
+            .Select(query => SourceJson.Property(SourceJson.Property(query, "state"), "data"))
             .FirstOrDefault();
     }
 
     private static string? QueryName(JsonElement query)
     {
-        JsonElement key = Property(query, "queryKey");
+        JsonElement key = SourceJson.Property(query, "queryKey");
         return key.ValueKind == JsonValueKind.Array && key.GetArrayLength() > 0 && key[0].ValueKind == JsonValueKind.String
             ? key[0].GetString() : null;
     }
@@ -399,7 +400,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
     private static Dictionary<string, string> QueryArguments(JsonElement query)
     {
         var arguments = new Dictionary<string, string>(StringComparer.Ordinal);
-        JsonElement key = Property(query, "queryKey");
+        JsonElement key = SourceJson.Property(query, "queryKey");
         if (key.ValueKind != JsonValueKind.Array || key.GetArrayLength() < 2 || key[1].ValueKind != JsonValueKind.String)
             return arguments;
 
@@ -477,84 +478,12 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
             ? number.ToString(CultureInfo.InvariantCulture) : null;
     }
 
-    private static JsonElement Parse(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-            return default;
-
-        try
-        {
-            using JsonDocument json = JsonDocument.Parse(text);
-            return json.RootElement.Clone();
-        }
-        catch (JsonException)
-        {
-            return default;
-        }
-    }
-
-    private static JsonElement Property(JsonElement node, string key)
-    {
-        return node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) ? value : default;
-    }
-
-    private static string? Scalar(JsonElement node, string key)
-    {
-        JsonElement value = Property(node, key);
-        return value.ValueKind switch
-        {
-            JsonValueKind.String when value.GetString()?.Trim() is { Length: > 0 } text => text,
-            JsonValueKind.Number => value.GetRawText(),
-            JsonValueKind.True => "true",
-            JsonValueKind.False => "false",
-            _ => null,
-        };
-    }
-
     private static string? Text(JsonElement node, string key, int limit)
     {
-        return Realt24SourceFields.ReadText(Scalar(node, key), limit);
+        return Realt24SourceFields.ReadText(SourceJson.Scalar(node, key), limit);
     }
 
-    private static decimal? Number(JsonElement node, string key)
-    {
-        return decimal.TryParse(Scalar(node, key), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal number)
-            ? number : null;
-    }
-
-    private static bool? Boolean(JsonElement node, string key)
-    {
-        return Property(node, key).ValueKind switch
-        {
-            JsonValueKind.True => true,
-            JsonValueKind.False => false,
-            _ => null,
-        };
-    }
-
-    private static DateTimeOffset? Instant(JsonElement node, string key)
-    {
-        return DateTimeOffset.TryParse(Scalar(node, key), CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var instant)
-            ? instant.ToUniversalTime() : null;
-    }
-
-    private static decimal? PositiveDecimal(string? value)
-    {
-        return decimal.TryParse(value?.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture,
-            out decimal number) && number > 0 ? number : null;
-    }
-
-    private static int? WholeNumber(string? value)
-    {
-        return int.TryParse(value?.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int number)
-            ? number : null;
-    }
-
-    private static IEnumerable<JsonElement> Items(JsonElement array)
-    {
-        return array.ValueKind == JsonValueKind.Array ? array.EnumerateArray() : [];
-    }
+    private static DateTimeOffset? Instant(JsonElement node, string key) => ContentSourcePostDates.Instant(SourceJson.Scalar(node, key));
 
     private static Result<CaptureReadResult> Invalid(string message)
     {

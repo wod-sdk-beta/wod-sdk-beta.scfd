@@ -9,6 +9,9 @@ public static class ProcessingRouteConstants
     /// <summary>Holds the re-runs: <c>POST</c> queues or dry-runs one, <c>GET {runId}</c> reads its progress.</summary>
     public const string Reruns = Root + "/reruns";
 
+    /// <summary>Holds what waits on an operator: <c>GET</c> counts the parked posts of each use case.</summary>
+    public const string Status = Root + "/status";
+
     /// <summary>Holds the eval sets built from stored posts: <c>POST</c> fills one.</summary>
     public const string EvalSets = Root + "/eval-sets";
 

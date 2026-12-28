@@ -20,6 +20,11 @@ public interface IPostReprocessingBroker
     /// <returns>The run's progress; not found for an unknown run.</returns>
     Task<Result<PostRerunStatusModel>> GetRunAsync(Guid runId, CancellationToken cancellationToken = default);
 
+    /// <summary>Reads what of the AI passes waits on an operator, whether or not a re-run ever queued it.</summary>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>The parked posts of each use case.</returns>
+    Task<PostProcessingStatusModel> GetStatusAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Adds a seeded sample of stored posts to an eval set, creating the set when it is missing.</summary>
     /// <remarks>Use a lowercase set key of letters, digits and internal hyphens.</remarks>
     /// <param name="request">The set, the use case, the sources and the sample.</param>
@@ -128,6 +133,13 @@ public sealed record PostRerunCounts
     public long? EstimatedCostMicroUsd { get; init; }
 }
 
+/// <summary>Represents what of the AI passes waits on an operator.</summary>
+public sealed record PostProcessingStatusModel
+{
+    /// <summary>Gets the posts parked after repeated failures, per use case; zero where there are none.</summary>
+    public required IReadOnlyDictionary<string, long> Parked { get; init; }
+}
+
 /// <summary>Represents a re-run's record and what of it the queues still hold.</summary>
 public sealed record PostRerunStatusModel
 {
@@ -177,6 +189,25 @@ public sealed record PostRerunProgress
 
     /// <summary>Gets the most frequent last errors of the retrying rows, by code.</summary>
     public IReadOnlyDictionary<string, long> Errors { get; init; } = new Dictionary<string, long>();
+
+    /// <summary>Gets the rows given up after repeated failures, until a post edit or a new run queues them.</summary>
+    public long Parked { get; init; }
+
+    /// <summary>Gets the parked posts, the longest queued first, 50 at most.</summary>
+    public IReadOnlyList<PostRerunParkedPost> ParkedPosts { get; init; } = [];
+}
+
+/// <summary>Represents a post whose pass was given up after repeated failures.</summary>
+public sealed record PostRerunParkedPost
+{
+    /// <summary>Gets the post.</summary>
+    public required Guid PostId { get; init; }
+
+    /// <summary>Gets the attempts that failed before the pass was given up.</summary>
+    public required int FailureCount { get; init; }
+
+    /// <summary>Gets the last attempt's reason code, such as <c>badRequest</c>.</summary>
+    public required string Reason { get; init; }
 }
 
 /// <summary>Represents an eval set to fill from stored posts.</summary>

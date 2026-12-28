@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Ai.Evals;
 using WoD.Sdk.Beta.Be.Ai.Prices;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
+using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -255,6 +256,55 @@ public sealed class ReprocessingTests
         done.IsDone.Should().BeTrue();
         done.Remaining.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_relations WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetRun_ShouldShowARowGivenUpAsParked_UntilANewRunQueuesItAgain()
+    {
+        await using var host = await StartAsync();
+        var saved = await host.SaveAsync("fw", Title, Text);
+        var request = new PostRerunRequest { PostIds = [saved.Post.Id], UseCases = [PostTagsConstants.UseCase] };
+        var runId = (await Reruns(host).RerunAsync(request)).ValueOrThrow().RunId!.Value;
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Error(AiErrorKind.BadRequest);
+        for (int day = 0; day < 20; day++)
+        {
+            await host.Tags.ProcessDueAsync();
+            host.Clock.Advance(TimeSpan.FromDays(1.1));
+        }
+
+        var status = (await Reruns(host).GetRunAsync(runId)).ValueOrThrow();
+
+        status.IsDone.Should().BeFalse("the queue still holds the row");
+        var tags = status.Remaining[PostTagsConstants.UseCase];
+        (tags.Waiting, tags.Running, tags.Retrying, tags.Parked).Should().Be((0, 0, 0, 1));
+        tags.Errors.Should().BeEmpty("they are the retrying rows'");
+        tags.ParkedPosts.Should().ContainSingle()
+            .Which.Should().Be(new PostRerunParkedPost { PostId = saved.Post.Id, FailureCount = 12, Reason = "badRequest" });
+
+        var again = (await Reruns(host).RerunAsync(request)).ValueOrThrow().RunId!.Value;
+
+        var renewed = (await Reruns(host).GetRunAsync(again)).ValueOrThrow().Remaining[PostTagsConstants.UseCase];
+        (renewed.Waiting, renewed.Parked).Should().Be((1, 0));
+    }
+
+    [Fact]
+    public async Task GetStatus_ShouldCountAParkedPost_WhenNoRerunEverQueuedIt()
+    {
+        await using var host = await StartAsync();
+        await host.SaveAsync("fw", Title, Text);
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Error(AiErrorKind.BadRequest);
+        for (int day = 0; day < 20; day++)
+        {
+            await host.Tags.ProcessDueAsync();
+            host.Clock.Advance(TimeSpan.FromDays(1.1));
+        }
+
+        var parked = (await Reruns(host).GetStatusAsync()).Parked;
+        string plan = await QueryPlan.ReadAsync(host.ConnectionString, PostgresReprocessingRepository.ParkedSql,
+            ("kinds", PostReprocessingConstants.UseCases.ToArray()));
+
+        parked.Should().BeEquivalentTo(new Dictionary<string, long> { ["post-tags"] = 1, ["extract-event"] = 0, ["extract-listing"] = 0 });
+        plan.Should().Contain("ix_post_work_due");
     }
 
     [Fact]
