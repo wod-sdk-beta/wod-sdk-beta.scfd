@@ -47,7 +47,7 @@ and collects, on the namespace root `WoD.Sdk.Beta.Be.Scfd.Collection` (the contr
 
 | Package | Folder | Layer | References | Holds |
 |---|---|---|---|---|
-| `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` | `sources/Collection.Abstractions` | contract | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions` | `Collection` (`ISourceCollectionBroker`, `ISourceCollectionBroker<TRequest>`, `SourceGetAllRequest<TExternal, TInternal>`, `SourceCollectionItem<TExternal, TInternal>`, `SourceFailure`) · `Readers` (captures, `ICaptureReader`, link observations, `SourceLabels`, `SourceCurrencies`) · `Fetching` (`IPageFetcher`, transports, `FetchOutcomeType`, `FetchResourceUsage`, `RobotsPolicyType`) · `Challenges` · `Rendering` (`IBrowserRenderer`, `RenderNeedType`) |
+| `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` | `sources/Collection.Abstractions` | contract | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions` | `Collection` (`ISourceCollectionBroker`, `ISourceCollectionBroker<TRequest>`, `SourceGetAllRequest<TExternal, TInternal>`, `SourceCollectionItem<TExternal, TInternal>`, `SourceFailure`) · `Readers` (captures, `ICaptureReader`, link observations, `SourceLabels`, `SourceCurrencies`, `SourceJson`, `SourceNumbers`) · `Fetching` (`IPageFetcher`, transports, `FetchOutcomeType`, `FetchResourceUsage`, `RobotsPolicyType`) · `Challenges` · `Rendering` (`IBrowserRenderer`, `RenderNeedType`) |
 | `WoD.Sdk.Beta.Be.Scfd.Collection` | `sources/Collection` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, core `WoD.Sdk.Beta.Be` and its staged pieces in `to-extract/be`, the ASP.NET shared framework | `Collection` (static and browser-rendered collection brokers, page collectors) · `Fetching` (direct, paced, robots-aware fetching with decoding and metering, an in-memory host repository) · `Pipelines` (collection pipelines and checkpoints) · `Rendering` (the fetch host gate) · `AddSourceCollection` |
 | `WoD.Sdk.Beta.Be.Scfd.Collection.Testing` | `sources/Collection.Testing` | test kit | Scfd.Collection.Abstractions, Eca.Abstractions, `WoD.Sdk.Beta.Be.Testing` | `FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance` (the suite every collection broker passes) |
 
@@ -103,8 +103,8 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
 
 | Check | Where | Catches |
 |---|---|---|
-| MSBuild error before references resolve | `B/Directory.Build.targets` | Invalid contract dependencies (`CheckEcaContractReferences`, `CheckCollectionContractReferences`), forbidden ECA dependencies (`CheckEcaIsolation`) or a foreign `InternalsVisibleTo` |
-| `EcaSeparationTests` | `B/to-extract/eca/tests/Eca.Tests.Architecture` | References from ECA to SCFD, forbidden contract dependencies, a public type outside the namespace root or a foreign friend assembly |
+| MSBuild error before references resolve | `B/Directory.Build.targets`, ECA's rules in `B/to-extract/eca/Directory.Build.targets` | Invalid contract dependencies (`CheckEcaContractReferences`, `CheckCollectionContractReferences`), forbidden ECA dependencies (`CheckEcaIsolation`) or a foreign `InternalsVisibleTo` |
+| `EcaSeparationTests` | `B/to-extract/eca/tests/Eca.Tests.Architecture` | References from ECA to SCFD, forbidden contract or test kit dependencies, a public type outside the namespace root or a foreign friend assembly |
 | `CheckDeliveryFamilySeparation` | `B/Directory.Build.targets` | a `Scfd.Delivery.*` project or package reference on an SCFD engine project or package (the earlier families and its own are allowed); a foreign `InternalsVisibleTo`. The Collection check refuses the reverse |
 | `CollectionDependencyTests` | `B/tests/Scfd.Collection.Tests.Architecture` | a Collection assembly reference beyond `Eca.*`, `Scfd.Collection.*`, the kernel, core and the ASP.NET framework (any `Scfd.*` engine package); a Collection contract reference beyond `Eca.Abstractions`, the kernel and the runtime; the Collection family or the OLX source referencing an SCFD engine assembly or opening internals beyond `Scfd.Collection.Tests.*` |
 | `EntityNamingTests`, `MappedEntityNamingTests` | `B/tests/Scfd.Tests.Architecture` | Entity naming in the Module and `Scfd.SourceCollection.Aggregates` assemblies and in the EF model |
@@ -113,8 +113,8 @@ Developer, 2026-12-09: sources must not define how much a query returns; queryin
 ## Architecture tests
 
 - `EcaSeparationTests`: the type rules are NetArchTest; the assembly-reference and `InternalsVisibleTo` rules stay in
-  reflection, which NetArchTest cannot express. It checks the ECA contract and domain assemblies, which `EcaAssemblies`
-  names by type, so a new library is added there.
+  reflection, which NetArchTest cannot express. It checks the ECA contract, domain and test kit assemblies, which
+  `EcaAssemblies` names by type, so a new library is added there.
 - The ECA contract has no SCFD, Collection or social media dependency. The Module architecture tests cover the store.
 - `Scfd.Collection.*` and the OLX source are SCFD's: the ECA tier references neither; their rules (no SCFD engine
   reference, internals open to the Collection tests only) are in `Scfd.Collection.Tests.Architecture`.

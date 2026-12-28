@@ -9,7 +9,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 
 namespace Eca.Tests.Architecture;
 
-/// <summary>Enforces the ECA contracts' layer rules: they reference the SDK and each other only, never SCFD.</summary>
+/// <summary>Enforces the layer rules of ECA's contracts and test kit: they take what lies beneath them alone.</summary>
 public sealed class EcaSeparationTests
 {
     private const string FamilyPrefix = "WoD.Sdk.Beta.Be.Eca.";
@@ -21,6 +21,13 @@ public sealed class EcaSeparationTests
     private const string KernelName = "WoD.Sdk.Beta.Be.Abstractions";
     private const string FilesAbstractionsName = "WoD.Sdk.Beta.Be.Files.Abstractions";
     private const string SocialMediaPrefix = "WoD.Sdk.Beta.Be.Eca.SocialMedia";
+    private const string TestKitName = "WoD.Sdk.Beta.Be.Eca.Testing.ToExtract";
+    // The test kits beneath ECA's: the pending core one, ORE's URL checks and OMD's organization and brand checks.
+    private const string PendingTestKitName = "WoD.Sdk.Beta.Be.Testing.ToExtract";
+    private const string OreTestKitName = "WoD.Sdk.Beta.Be.Ore.Testing.ToExtract";
+    private const string OmdTestKitName = "WoD.Sdk.Beta.Be.Omd.Testing.ToExtract";
+    // The core test kit package brings Verify, whose build stamps an attribute on every assembly that reaches it.
+    private const string VerifyName = "Verify.Xunit";
     // Platforms (the platform instance type) comes before ECA: the contract references it.
     private const string PlatformsAbstractionsName = "WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract";
     // OMD (the organization key) comes before ECA: the contract takes it, it takes nothing of ECA.
@@ -49,7 +56,7 @@ public sealed class EcaSeparationTests
     [Fact]
     public void Family_ShouldDeclareNoEntitiesRepositoriesOrStore()
     {
-        var storage = EcaAssemblies.Contracts
+        var storage = EcaAssemblies.All
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type =>
             {
@@ -65,13 +72,13 @@ public sealed class EcaSeparationTests
     [Fact]
     public void FamilyAssemblies_ShouldReferenceNoScfdAssembly()
     {
-        foreach (var assembly in EcaAssemblies.Contracts.Append(typeof(EcaSeparationTests).Assembly))
+        foreach (var assembly in EcaAssemblies.All.Append(typeof(EcaSeparationTests).Assembly))
         {
             var scfd = assembly.GetReferencedAssemblies()
                 .Select(reference => reference.Name ?? "")
                 .Where(name => ScfdPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)));
 
-            scfd.Should().BeEmpty($"{assembly.GetName().Name} belongs to the registry-neutral ECA contracts, bound for their own repository");
+            scfd.Should().BeEmpty($"{assembly.GetName().Name} belongs to the registry-neutral ECA, bound for its own repository");
         }
     }
 
@@ -87,9 +94,9 @@ public sealed class EcaSeparationTests
     }
 
     [Fact]
-    public void ContractAndDomain_ShouldReferenceNoSocialMediaAssembly()
+    public void Family_ShouldReferenceNoSocialMediaAssembly()
     {
-        var socialMedia = EcaAssemblies.Contracts
+        var socialMedia = EcaAssemblies.All
             .SelectMany(assembly => assembly.GetReferencedAssemblies().Select(reference => reference.Name ?? ""))
             .Where(name => name.StartsWith(SocialMediaPrefix, StringComparison.Ordinal));
 
@@ -116,6 +123,23 @@ public sealed class EcaSeparationTests
             .Should().BeEmpty("the ECA contract takes no store, framework reference, third-party package, DI or options");
 
     [Fact]
+    public void TestKit_ShouldReferenceOnlyTheContractsAndTheTestKitsBeneathIt() =>
+        OtherReferences(TestKitName, ContractName, DomainName, KernelName, PendingKernelName, FilesAbstractionsName,
+                PlatformsAbstractionsName, OmdAbstractionsName, PendingTestKitName, OreTestKitName, OmdTestKitName, VerifyName)
+            .Should().BeEmpty("the ECA test kit takes the contracts it checks and the test kits it builds on");
+
+    [Fact]
+    public void TestKit_ShouldKeepEveryPublicTypeUnderItsNamespace()
+    {
+        var result = Types.InAssembly(EcaAssemblies.TestKit)
+            .That().ArePublic()
+            .Should().ResideInNamespaceStartingWith(FamilyPrefix + "Testing")
+            .GetResult();
+
+        Failing(result).Should().BeEmpty();
+    }
+
+    [Fact]
     public void ContractAndDomain_ShouldKeepEveryPublicTypeUnderTheEcaNamespace()
     {
         var result = Types.InAssemblies(EcaAssemblies.Contracts)
@@ -127,19 +151,19 @@ public sealed class EcaSeparationTests
     }
 
     [Fact]
-    public void ContractAndDomain_ShouldNotUseFrameworkDiOptionsOrOrmTypes()
+    public void Family_ShouldNotUseFrameworkDiOptionsOrOrmTypes()
     {
-        var result = Types.InAssemblies(EcaAssemblies.Contracts)
+        var result = Types.InAssemblies(EcaAssemblies.All)
             .ShouldNot().HaveDependencyOnAny(FrameworkNamespaces)
             .GetResult();
 
-        Failing(result).Should().BeEmpty("the ECA domain and contract take no framework, DI, options or ORM type");
+        Failing(result).Should().BeEmpty("the ECA domain, contract and test kit take no framework, DI, options or ORM type");
     }
 
     [Fact]
     public void FamilyAssemblies_ShouldOpenInternalsToTheFamilyTestsOnly()
     {
-        foreach (var assembly in EcaAssemblies.Contracts)
+        foreach (var assembly in EcaAssemblies.All)
         {
             var friends = assembly.GetCustomAttributes<InternalsVisibleToAttribute>()
                 .Select(attribute => attribute.AssemblyName)
@@ -155,7 +179,7 @@ public sealed class EcaSeparationTests
 
     /// <summary>Reads what a family assembly references beyond the allowed names and the runtime.</summary>
     private static IReadOnlyList<string> OtherReferences(string assemblyName, params string[] allowed) =>
-        EcaAssemblies.Contracts.Single(assembly => assembly.GetName().Name == assemblyName)
+        EcaAssemblies.All.Single(assembly => assembly.GetName().Name == assemblyName)
             .GetReferencedAssemblies()
             .Select(reference => reference.Name ?? "")
             .Where(name => !allowed.Contains(name) && name != "netstandard" && name != "mscorlib"

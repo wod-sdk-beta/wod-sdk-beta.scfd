@@ -6,7 +6,7 @@ under `ContentSources`, keyed by `PlatformInstanceType`. That contract stays ind
 
 ## Platforms
 
-Each platform is its own project beside this one, under `to-extract/eca/packages/SocialMedia/{Platform}/Abstractions/`. It owns the
+Each platform is its own project beside this one, under `packages/SocialMedia/{Platform}/Abstractions/` of the ECA folder. It owns the
 platform's constants, is not packable yet and references only the Platforms contracts (`CheckSocialMediaPlatformIsolation` in
 `Directory.Build.targets`). This project references all eight; a consumer that needs one platform's constants takes it through
 this project.

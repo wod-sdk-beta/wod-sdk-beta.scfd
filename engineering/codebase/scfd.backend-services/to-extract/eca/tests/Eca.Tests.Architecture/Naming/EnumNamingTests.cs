@@ -10,7 +10,7 @@ public sealed class EnumNamingTests
     [Fact]
     public void Enums_ShouldEndInTypeStatusLevelOrMethod()
     {
-        var offenders = EcaAssemblies.Contracts
+        var offenders = EcaAssemblies.All
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type.IsEnum)
             .Where(type => !Suffixes.Any(suffix => type.Name.EndsWith(suffix, StringComparison.Ordinal)))
@@ -18,6 +18,6 @@ public sealed class EnumNamingTests
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        offenders.Should().BeEmpty("every enum ends in Type, Status, Level or Method (naming convention § Classification names)");
+        offenders.Should().BeEmpty("every enum ends in Type, Status, Level or Method (eca.md § Layer rules)");
     }
 }

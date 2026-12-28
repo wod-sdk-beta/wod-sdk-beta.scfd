@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.Platforms.ReadMethods;
 
 /// <summary>Reads the ways each platform's content sources may be read.</summary>
-/// <remarks>Described in <c>to-extract/platforms/platforms.md</c>.</remarks>
+/// <remarks>Described in <c>platforms.md</c>.</remarks>
 public static class PlatformReadMethods
 {
     private static readonly Lazy<ReadMethodMaps> Maps = new(Read);

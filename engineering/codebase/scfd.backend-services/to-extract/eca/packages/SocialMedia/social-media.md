@@ -17,7 +17,6 @@
 | Owner | the organization running it: `IPlatform.OrganizationKey`, `meta` for Instagram (`InstagramConstants.OrganizationKey`) | to add with each record | to add with each record |
 
 - carries only what SCFD maps today; the rest waits in this table's `later` cells (developer, 2026-12-11)
-- the model behind it: [real-world model](../../../../../../architecture/real-world-model/real-world-model.md)
 
 *Last updated: 2026-12-11*
 - part of ECA since 2026-12-12 (developer): it moved into `to-extract/eca/packages/SocialMedia` (its own folder under `to-extract` before), and its ids gained the `Eca.` segment: `WoD.Sdk.Beta.Be.Eca.SocialMedia.*`; see [ECA](../../eca.md)

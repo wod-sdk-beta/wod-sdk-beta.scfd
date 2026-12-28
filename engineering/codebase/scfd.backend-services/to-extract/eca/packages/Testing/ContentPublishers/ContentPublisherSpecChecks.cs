@@ -7,7 +7,7 @@ using WoD.Sdk.Beta.Be.Testing.Texts;
 namespace WoD.Sdk.Beta.Be.Eca.Testing.ContentPublishers;
 
 /// <summary>Checks the content publisher specifications a package declares against the content publisher rules.</summary>
-/// <remarks>Described in <c>to-extract/eca/packages/Testing/README.md</c>.</remarks>
+/// <remarks>Described in <c>packages/Testing/README.md</c>.</remarks>
 public static class ContentPublisherSpecChecks
 {
     /// <summary>Checks every declared specification.</summary>
@@ -42,7 +42,7 @@ public static class ContentPublisherSpecChecks
             Failure(nameof(ContentPublisherSpec.Name), TextChecks.FailureOf(spec.Name, "publisher name", ContentPublisherConstants.MaxNameLength)),
             Failure(nameof(ContentPublisherSpec.Description), TextChecks.FailureOf(spec.Description, "publisher description", ContentPublisherConstants.MaxDescriptionLength)),
             Failure(nameof(ContentPublisherSpec.Logo), logo is null ? "Supply the publisher logo." : null),
-            // TODO: the logo rules, and an SVG parse, belong to WoD.Sdk.Beta.Be.Files.Testing (backlog: publisher logo checks).
+            // TODO: the logo rules, and an SVG parse, belong to WoD.Sdk.Beta.Be.Files.Testing.
             Failure("Logo.Content", logo is not null && logo.Content.Length is < 1 or > ContentPublisherConstants.MaxLogoSizeBytes
                 ? $"Supply between 1 and {ContentPublisherConstants.MaxLogoSizeBytes} bytes for the publisher logo." : null),
             Failure("Logo.ContentType", logo is not null && !string.Equals(logo.ContentType, ContentPublisherConstants.LogoContentType, StringComparison.Ordinal)

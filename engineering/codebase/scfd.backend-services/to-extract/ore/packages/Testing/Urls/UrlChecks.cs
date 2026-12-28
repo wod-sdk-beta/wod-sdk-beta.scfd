@@ -1,7 +1,7 @@
 namespace WoD.Sdk.Beta.Be.Ore.Testing.Urls;
 
 /// <summary>Checks a declared address: an absolute http or https URL in its canonical form, safe to store.</summary>
-/// <remarks>Described in <c>to-extract/ore/packages/Testing/README.md</c>.</remarks>
+/// <remarks>Described in <c>packages/Testing/README.md</c>.</remarks>
 public static class UrlChecks
 {
     /// <summary>Checks a declared address.</summary>

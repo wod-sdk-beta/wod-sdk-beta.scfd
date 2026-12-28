@@ -11,7 +11,7 @@ using WoD.Sdk.Beta.Be.Testing.Texts;
 namespace WoD.Sdk.Beta.Be.Eca.Testing.ContentSources;
 
 /// <summary>Checks the content source specifications a package declares against the content source rules.</summary>
-/// <remarks>Described in <c>to-extract/eca/packages/Testing/README.md</c>.</remarks>
+/// <remarks>Described in <c>packages/Testing/README.md</c>.</remarks>
 public static class ContentSourceSpecChecks
 {
     /// <summary>Checks every declared specification.</summary>

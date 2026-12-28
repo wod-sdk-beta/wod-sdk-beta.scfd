@@ -5,8 +5,8 @@
   </PropertyGroup>
 
   <!--
-    ECA declarations and domain isolation. NetArchTest checks type dependencies, reflection checks
-    assembly references and internals visibility, and Directory.Build.targets rejects SCFD project references.
+    ECA declarations, domain and test kit isolation. NetArchTest checks type dependencies, reflection checks assembly
+    references and internals visibility, and Directory.Build.targets of this folder rejects a wrong project reference.
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\packages\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\..\packages\Testing\WoD.Sdk.Beta.Be.Eca.Testing.ToExtract.csproj" />
   </ItemGroup>
 
   <ItemGroup>

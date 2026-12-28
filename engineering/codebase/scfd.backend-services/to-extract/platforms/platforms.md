@@ -1,6 +1,6 @@
 # Platforms
 
-*Last updated: 2026-12-15*
+*Last updated: 2026-12-29*
 
 > Where content is published -- platforms and their taxonomies -- bound for the
 > `wod-sdk-beta.platforms` repository. Until it exists it lives here, shaped as that repository will be, and SCFD
@@ -19,8 +19,12 @@
 - a platform package's declared data is checked by its own tests before it ships (`tests/Platforms.Tests.Unit`: every `PlatformInstanceType` member declares at least one read method, the table is pinned, and each named platform has an address shape), and consumers never re-validate it at run time
 - not packed: it ships as a package once its contracts settle
 - carries only what SCFD maps today; the rest waits in `## Later` (developer, 2026-12-11)
-- platform records: each named network's package ships its own (`InstagramPlatform` first); SCFD declares its websites -> [social media](../eca/packages/SocialMedia/social-media.md)
-- the model behind it: [real-world model](../../../../architecture/real-world-model/real-world-model.md)
+- platform records: each named network's package ships its own (`InstagramPlatform` first, in ECA's social media family); SCFD declares its websites
+
+## Layer rules
+
+`Directory.Build.targets` of this folder refuses a wrong reference before it resolves: a platforms project references the
+SDK, Platforms' own projects, OMD's and `WoD.Sdk.Beta.Be.Eca.Domain.ToExtract` (one way) only, never SCFD.
 
 ## Later
 

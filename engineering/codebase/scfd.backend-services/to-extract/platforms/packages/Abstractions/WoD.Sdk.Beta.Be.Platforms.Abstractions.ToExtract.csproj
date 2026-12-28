@@ -2,8 +2,7 @@
   <!--
     The platforms contracts: platforms, their taxonomies and the read methods each declares (ContentSourceReadMethod of ECA's
     BCL-only Domain package, one way: ECA's Domain never references Platforms). Bound for the wod-sdk-beta.platforms repository, so it lives under to-extract/platforms/ shaped as that repo will be; SCFD references it
-    as a class library until it ships as a package (wod-ws conventions/development/repo/structure/domain-structure.md
-    § To extract; Directory.Build.targets checks the isolation).
+    as a class library until it ships as a package (Directory.Build.targets of this folder checks the references).
   -->
   <PropertyGroup>
     <RootNamespace>WoD.Sdk.Beta.Be.Platforms</RootNamespace>

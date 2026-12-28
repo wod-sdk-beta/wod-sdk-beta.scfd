@@ -7,7 +7,7 @@ namespace WoD.Sdk.Beta.Be.Eca.Testing.ContentSourceCategories;
 /// <summary>Provides the conformance suite every content source's category tests inherit, with ECA's values.</summary>
 /// <typeparam name="TExternal">The source's external enum, marked <c>[AppendOnly]</c>.</typeparam>
 /// <typeparam name="TInternal">The source's internal enum.</typeparam>
-/// <remarks>Described in <c>to-extract/eca/packages/Testing/README.md</c>.</remarks>
+/// <remarks>Described in <c>packages/Testing/README.md</c>.</remarks>
 public abstract class ContentSourceCategoryConformance<TExternal, TInternal> : EnumRouteMapConformance<TExternal, TInternal>
     where TExternal : struct, Enum
     where TInternal : struct, Enum

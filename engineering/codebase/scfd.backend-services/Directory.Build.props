@@ -12,9 +12,9 @@
                  the SDK and the earlier families only (Directory.Build.targets, engineering/development/sources-family.md)
       to-extract/{target}/packages/{Layer}  packages bound for a repo that does not exist yet, each named for the package it
                  becomes plus .ToExtract (WoD.Sdk.Beta.Be.Eca.*.ToExtract with its social media packages WoD.Sdk.Beta.Be.Eca.SocialMedia.* in
-                 to-extract/eca/packages/SocialMedia, WoD.Sdk.Beta.Be.Countries.*,
+                 to-extract/eca/packages/SocialMedia, WoD.Sdk.Beta.Be.Ai.*, WoD.Sdk.Beta.Be.Countries.*,
                  WoD.Sdk.Beta.Be.Omd.* (OMD, Organization Master Data), WoD.Sdk.Beta.Be.Ore.*, WoD.Sdk.Beta.Be.Platforms.*, WoD.Sdk.Beta.Be.Posts.*, each with the .ToExtract suffix) — not packable until the repo is
-                 refined (IsPackable false below), so no id clashes with a published package, and free of SCFD (Directory.Build.targets); SCFD references them
+                 refined (IsPackable false below), so no id clashes with a published package, and free of SCFD (their Directory.Build.targets); SCFD references them
       service/   the deployable hosts — not packable
       tests/     the test tiers — not packable
     Per-project .csproj files stay minimal: they declare only references and a package description.
@@ -42,7 +42,7 @@
     SCFD namespace compiles unchanged.
   -->
   <PropertyGroup>
-    <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(IsDeliveryFamily)' != 'true' And '$(IsToExtract)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain' And '$(DomainProjectFolder)' != 'service/Scfd.Domain' And '$(DomainProjectFolder)' != 'tools/InterfaceDocumentation'">true</UsesSourcesContract>
+    <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(IsDeliveryFamily)' != 'true' And '$(IsToExtract)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain' And '$(DomainProjectFolder)' != 'service/Scfd.Domain'">true</UsesSourcesContract>
   </PropertyGroup>
   <ItemGroup Condition="'$(UsesSourcesContract)' == 'true'">
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Readers" />
@@ -51,6 +51,25 @@
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Rendering" />
     <Using Include="WoD.Sdk.Beta.Be.Eca.ContentSourceCategories" />
     <Using Include="WoD.Sdk.Beta.Be.Eca.ContentPublishers" />
+  </ItemGroup>
+
+  <!--
+    The pieces staged for the core SDK (to-extract/be/) keep core namespaces. SCFD's engine, its host and the database
+    test tiers used them from SCFD namespaces, so those namespaces are global there and a file compiles unchanged.
+  -->
+  <PropertyGroup>
+    <UsesStagedCore Condition="'$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'service/Scfd.Api' Or ($(DomainProjectFolder.StartsWith('tests/')) And !$(MSBuildProjectName.StartsWith('Scfd.Collection.')))">true</UsesStagedCore>
+    <UsesStagedTestKit Condition="$(DomainProjectFolder.StartsWith('tests/')) And '$(MSBuildProjectName)' != 'Scfd.Collection.Tests.Architecture'">true</UsesStagedTestKit>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UsesStagedCore)' == 'true'">
+    <Using Include="WoD.Sdk.Beta.Be.Data.Postgres.Commands" />
+    <Using Include="WoD.Sdk.Beta.Be.Data.Postgres.Text" />
+    <Using Include="WoD.Sdk.Beta.Be.Foundation.Naming" />
+    <Using Include="WoD.Sdk.Beta.Be.Foundation.Serialization" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsesStagedTestKit)' == 'true'">
+    <Using Include="WoD.Sdk.Beta.Be.Testing.Containers.Postgres" />
+    <Using Include="WoD.Sdk.Beta.Be.Testing.Time" />
   </ItemGroup>
 
   <PropertyGroup Condition="$(DomainProjectFolder.StartsWith('tests/'))">
@@ -89,14 +108,8 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags Condition="'$(IsSourcesFamily)' != 'true' And '$(IsDeliveryFamily)' != 'true' And '$(IsToExtract)' != 'true'">wod;sdk;scfd</PackageTags>
     <PackageTags Condition="'$(IsDeliveryFamily)' == 'true'">wod;sdk;delivery</PackageTags>
-    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/countries/'))">wod;sdk;countries</PackageTags>
-    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/omd/'))">wod;sdk;omd</PackageTags>
-    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/ore/'))">wod;sdk;ore</PackageTags>
-    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/platforms/'))">wod;sdk;platforms</PackageTags>
+    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/ai/'))">wod;sdk;ai</PackageTags>
     <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/posts/'))">wod;sdk;posts</PackageTags>
-    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/'))">wod;sdk;eca</PackageTags>
-    <!-- After the eca line: the social media packages sit under to-extract/eca/ and the last matching line wins. -->
-    <PackageTags Condition="$(DomainProjectFolder.StartsWith('to-extract/eca/packages/SocialMedia/'))">wod;sdk;social-media</PackageTags>
     <PackageTags Condition="'$(IsSourcesFamily)' == 'true'">wod;sdk;sources</PackageTags>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -121,26 +134,27 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
-  <!-- The service layer's infrastructure and persistence projects: XML docs are generated so WODDOC001 sees them (the
-       analyzer reads no docs without it). Warnings stay as the build's -warnaserror makes them. -->
-  <PropertyGroup Condition="'$(DomainProjectFolder)' == 'service/Scfd.Infrastructure' Or '$(DomainProjectFolder)' == 'service/Scfd.Persistence'">
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-  </PropertyGroup>
-
-  <!-- WODDOC001 (.editorconfig) runs only where RequireInheritdoc is true: every implementation of an interface member in the
-       contract projects, their implementers, the source composition and the service layer's infrastructure and persistence
-       carries a root-level <inheritdoc />. The analyzer reads the property through CompilerVisibleProperty. -->
-  <PropertyGroup Condition="'$(DomainProjectFolder)' == 'packages/Abstractions' Or '$(DomainProjectFolder)' == 'packages/SourceCollection.Abstractions' Or '$(DomainProjectFolder)' == 'packages/SourceCollection.Aggregates' Or '$(DomainProjectFolder)' == 'packages/Client' Or '$(DomainProjectFolder)' == 'packages/Module' Or '$(DomainProjectFolder)' == 'delivery/Abstractions' Or '$(DomainProjectFolder)' == 'to-extract/eca/packages/Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection.Abstractions' Or '$(DomainProjectFolder)' == 'sources/Collection' Or '$(DomainProjectFolder)' == 'sources/Instagram' Or '$(DomainProjectFolder)' == 'sources/Integrations' Or '$(DomainProjectFolder)' == 'sources/Module' Or '$(DomainProjectFolder)' == 'service/Scfd.Infrastructure' Or '$(DomainProjectFolder)' == 'service/Scfd.Persistence'">
+  <!-- WODDOC001 (.editorconfig) runs in every project but the test ones: every implementation of an interface member carries
+       a root-level <inheritdoc />. It reads parsed docs, so each of these projects generates its documentation file. The
+       analyzer reads the property through CompilerVisibleProperty. -->
+  <PropertyGroup Condition="!$(DomainProjectFolder.StartsWith('tests/')) And !$(DomainProjectFolder.Contains('/tests/'))">
     <RequireInheritdoc>true</RequireInheritdoc>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="RequireInheritdoc" />
   </ItemGroup>
 
-  <!-- The documentation analyzers load in every project but the analyzer itself. WODDOC002 (.editorconfig) holds each doc
-       tag to one line of 120 characters everywhere; WODDOC001 stays gated by RequireInheritdoc above. -->
-  <ItemGroup Condition="'$(DomainProjectFolder)' != 'tools/InterfaceDocumentation'">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj"
+  <!-- WODNAME001 (.editorconfig): the type names that already ended in a folded suffix when the check arrived. -->
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)SuffixFoldAllowed.txt" />
+  </ItemGroup>
+
+  <!-- The staged analyzers load in every project but their own. WODDOC002 (.editorconfig) holds each doc tag to one line
+       of 120 characters and WODNAME001 refuses a folded type suffix everywhere; WODDOC001 runs where
+       RequireInheritdoc is true above. -->
+  <ItemGroup Condition="'$(DomainProjectFolder)' != 'to-extract/be/packages/Analyzers'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)to-extract/be/packages/Analyzers/WoD.Sdk.Beta.Be.Analyzers.ToExtract.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
 

@@ -11,13 +11,16 @@
 | `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions` | contract | Kernel, `Eca.Abstractions`, `Scfd.Collection.Abstractions` | none | all | SCFD Abstractions and SourceCollection.Aggregates |
 | `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates` | stored model | SourceCollection.Abstractions, core, staged Core and Data.Abstractions | key validation | 1 | SCFD Module |
 | `WoD.Sdk.Beta.Be.Scfd.Abstractions` | contract | SCFD Domain, SourceCollection.Abstractions, `Eca.Abstractions`, `Scfd.Collection.Abstractions`, `Scfd.Delivery.Abstractions`, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` and the kernel `WoD.Sdk.Beta.Be.Abstractions` | none | all | product Domain/Application projects and `sources/*` |
-| `WoD.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, SourceCollection.Aggregates, staged Data.Abstractions, `Scfd.Collection`, ECA social media contracts, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction), AngleSharp, Cronos, ASP.NET shared framework | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
+| `WoD.Sdk.Beta.Be.Scfd.Module` | forms | Abstractions, SourceCollection.Aggregates, staged Data.Abstractions, `Scfd.Collection`, ECA social media contracts, core (Npgsql, EF Core, SQL migrator), Identity.Auth, the AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (post-tags, extraction) and the staged AI packages, AngleSharp, Cronos, ASP.NET shared framework | HTML parser; no browser engine | 1 | products (Form 1), `sources/Module`, both hosts |
 | `WoD.Sdk.Beta.Be.Scfd.Client` | forms | Abstractions, core, Identity.Auth, ASP.NET shared framework | none | 2, 3 | Events, Haven, the ListingShelf view |
 | `WoD.Sdk.Beta.Be.Scfd.Hosting` | hosting | Module, core, Identity.Auth, Identity.Client, Files.Client, ASP.NET shared framework | optional durable BFF session cache; no source or provider dependency | 2, 3 | `service/Scfd.Api`, `service/Scfd.RealEstate.Api` |
 | `WoD.Sdk.Beta.Be.Scfd.Testing` | test kit | Abstractions, `Eca.Testing`, `WoD.Sdk.Beta.Be.Testing`, ASP.NET shared framework; declared exception: core `WoD.Sdk.Beta.Be` for its keyset paging (`Web.Contracts.Paging` in the fakes) | xunit (via be Testing) | all | test projects |
 | `WoD.Sdk.Beta.Be.Eca.Domain.ToExtract` | domain (ECA, to-extract) | BCL | none | all | Eca.Abstractions, `WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract` (the read methods each platform declares, one way) |
 | `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` | contract (ECA, to-extract) | `Eca.Domain`, kernel and staged kernel, Files, OMD and Platforms abstractions | none | all | SCFD Abstractions, `Scfd.Collection.Abstractions`, ECA Testing and packages declaring publishers, sources and category bindings |
-| `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract` | test kit (ECA, to-extract) | Eca.Abstractions, `WoD.Sdk.Beta.Be.Testing.ToExtract`, `WoD.Sdk.Beta.Be.Ore.Testing.ToExtract` (project references, not packed) | xunit (via Testing.ToExtract) | all | `Scfd.Collection.Tests.Unit` (OLX), `Eca.Testing.Tests.Unit`, `Scfd.Testing`, every content source category registry's tests |
+| `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract` | test kit (ECA, to-extract) | Eca.Abstractions, `WoD.Sdk.Beta.Be.Testing.ToExtract`, `WoD.Sdk.Beta.Be.Omd.Testing.ToExtract`, `WoD.Sdk.Beta.Be.Ore.Testing.ToExtract` (project references, not packed) | xunit (via Testing.ToExtract) | all | `Scfd.Collection.Tests.Unit` (OLX), `Eca.Testing.Tests.Unit`, `Scfd.Testing`, every content source category registry's tests |
+| `WoD.Sdk.Beta.Be.Ai.Abstractions.ToExtract` | contract (AI, to-extract) | BCL | none | all | `WoD.Sdk.Beta.Be.Ai.Budgets.ToExtract`, Scfd.Module |
+| `WoD.Sdk.Beta.Be.Ai.Budgets.ToExtract` | edge (AI, to-extract) | `WoD.Sdk.Beta.Be.Ai.Abstractions` and its staged additions, staged Core, ASP.NET shared framework | none | all | Scfd.Module ([AI](../codebase/scfd.backend-services/to-extract/ai/ai.md)) |
+| `WoD.Sdk.Beta.Be.Omd.Testing.ToExtract` | test kit (OMD, to-extract) | `WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract`, `WoD.Sdk.Beta.Be.Testing.ToExtract` | xunit (via Testing.ToExtract) | all | `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract`, `Omd.Testing.Tests.Unit` |
 | `WoD.Sdk.Beta.Be.Ore.Testing.ToExtract` | test kit (ORE, to-extract) | none | none | all | `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract`, `Ore.Testing.Tests.Unit` |
 | `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` | contract (Collection family) | `Eca.Abstractions`, the kernel `WoD.Sdk.Beta.Be.Abstractions` | none | all | SCFD Abstractions, `Scfd.Collection`, `Scfd.Collection.Testing`, `Scfd.Sources.Olx`, registry consumers that read one registry without SCFD |
 | `WoD.Sdk.Beta.Be.Scfd.Collection` | edge (Collection family) | Eca.Abstractions, Scfd.Collection.Abstractions, core, staged Core, ASP.NET shared framework | none | all | Scfd.Module, `Scfd.Sources.Olx`, `ScfdAdapters.Integrations`, products that read one registry without SCFD |
@@ -51,17 +54,18 @@ The eight platform projects are bound for the same social media repo: `WoD.Sdk.B
 (`WoD.Sdk.Beta.Be.Eca.SocialMedia.{Platform}.Abstractions`), one per platform under `to-extract/eca/packages/SocialMedia/{Platform}/Abstractions/`
 (developer, 2026-12-11: "we'll have each platform in a separate package ... we can stop on Abstractions only"). Each holds that platform's
 `{Platform}Constants` (host and the network facts besides the address shape; the address prefix, suffix, handle pattern and compiled regex live in Platforms' `PlatformAddressShapes`). They are not packed yet and reference
-only Platforms (`CheckSocialMediaPlatformIsolation`, an MSBuild error in `Directory.Build.targets`); `SocialMedia.Abstractions` references all eight, and
+only Platforms (`CheckSocialMediaPlatformIsolation`, an MSBuild error in `to-extract/eca/Directory.Build.targets`); `SocialMedia.Abstractions` references all eight, and
 SCFD takes them through it. See `to-extract/eca/packages/SocialMedia/Abstractions/README.md`.
 
 `WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract` is bound for the `wod-sdk-beta.omd` repository: it lives in `to-extract/omd/packages/Abstractions/` and
 holds the organization, `OrganizationKey` and brand contracts. SCFD references it as a class library; it is not packed yet and references no SCFD
-project or package (an MSBuild error in `Directory.Build.targets`). See `to-extract/omd/omd.md`.
+project or package (an MSBuild error in `to-extract/omd/Directory.Build.targets`). Its test kit `WoD.Sdk.Beta.Be.Omd.Testing.ToExtract`
+(`to-extract/omd/packages/Testing/`, not packed) holds the organization and brand spec checks. See `to-extract/omd/omd.md`.
 
 `WoD.Sdk.Beta.Be.Ore.Urls.ToExtract` is bound for the `wod-sdk-beta.ore` repository: it lives in `to-extract/ore/packages/Urls/` and
 holds `UrlParts` (`AbsoluteOf`, `HostOf`, `Normalize`). Nothing references it since ECA's category routes moved to one canonical
 format read by the kernel's `EnumRoutes<TEnum>` (developer, 2026-12-13); it is not packed yet and references no other project or package (`CheckOreIsolation` in
-`Directory.Build.targets`). Its test kit `WoD.Sdk.Beta.Be.Ore.Testing.ToExtract` (`to-extract/ore/packages/Testing/`, not packed) holds the
+`to-extract/ore/Directory.Build.targets`). Its test kit `WoD.Sdk.Beta.Be.Ore.Testing.ToExtract` (`to-extract/ore/packages/Testing/`, not packed) holds the
 URL checks (`UrlChecks`) the ECA test kit runs on a content source's address. See `to-extract/ore/ore.md`.
 
 `WoD.Sdk.Beta.Be.Abstractions.ToExtract` holds the pieces bound for the core kernel package `WoD.Sdk.Beta.Be.Abstractions` (repository
@@ -84,12 +88,12 @@ and xunit alone (`CheckBeTestingIsolation` in `Directory.Build.targets`). See `t
 
 `WoD.Sdk.Beta.Be.Countries.Abstractions.ToExtract` is bound for the `wod-sdk-beta.countries` repository: it lives in `to-extract/countries/packages/Abstractions/` and
 holds the country contract. Only its tests reference it; it is not packed yet and references no SCFD project or package
-(an MSBuild error in `Directory.Build.targets`). See `to-extract/countries/countries.md`.
+(an MSBuild error in `to-extract/countries/Directory.Build.targets`). See `to-extract/countries/countries.md`.
 
 `WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract` is bound for the `wod-sdk-beta.platforms` repository: it lives in `to-extract/platforms/packages/Abstractions/` and
 holds the platform, account and taxonomy contracts and each platform's read methods (`[PlatformReadMethods]` on every `PlatformInstanceType`
 member, read through `PlatformReadMethods`). It references OMD (`OrganizationKey`) and `Eca.Domain` (`ContentSourceReadMethod`, one way), is not packed yet and references no SCFD project or
-package (an MSBuild error in `Directory.Build.targets`). See `to-extract/platforms/platforms.md`.
+package (an MSBuild error in `to-extract/platforms/Directory.Build.targets`). See `to-extract/platforms/platforms.md`.
 
 `WoD.Sdk.Beta.Be.Posts.Abstractions.ToExtract` is bound for the `wod-sdk-beta.posts` repository: it lives in `to-extract/posts/packages/Abstractions/` and
 holds the post contract. It references OMD and Platforms, is not packed yet and references no SCFD project or package

@@ -1,0 +1,35 @@
+<Project>
+
+  <!--
+    OMD's layer rules (omd.md § Layer rules), checked before any reference resolves. They travel with this folder: the
+    import adds the build targets of the solution around it, and finds none once this folder is a repository's root.
+  -->
+  <PropertyGroup>
+    <_OuterBuildTargets>$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))</_OuterBuildTargets>
+  </PropertyGroup>
+  <Import Project="$(_OuterBuildTargets)" Condition="'$(_OuterBuildTargets)' != ''" />
+
+  <PropertyGroup>
+    <PackageTags>wod;sdk;omd</PackageTags>
+  </PropertyGroup>
+
+  <!--
+    Every OMD project, packages and tests, references the SDK, OMD's own packages, Countries and the pieces bound for the
+    core SDK: the kernel ones (the typed string key) and the test kit ones (the text check). Never SCFD.
+  -->
+  <Target Name="CheckOmdIsolation"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Omd.')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Countries.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Testing.ToExtract')"
+           Text="$(MSBuildProjectName): an OMD package references the SDK, its own or earlier layers' packages and the pending core pieces (Abstractions.ToExtract, Testing.ToExtract) only, not the project %(ProjectReference.Identity) (omd.md § Layer rules)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And ($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd')))"
+           Text="$(MSBuildProjectName): an OMD package must not reference the SCFD package %(PackageReference.Identity) (omd.md § Layer rules)." />
+  </Target>
+
+  <Target Name="CheckOmdContractReferences"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Countries.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Abstractions.ToExtract')"
+           Text="$(MSBuildProjectName): the OMD contract takes Countries and the pending core kernel pieces only, never the OMD test kit: %(ProjectReference.Identity) (omd.md § Layer rules)." />
+  </Target>
+
+</Project>

@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The ORE URL helpers: the absolute http address of a text, a host without its www label and a normalized path. Bound for the wod-sdk-beta.ore repository, so it lives under to-extract/ore/ shaped as that repo will be; SCFD references it
-    as a class library until it ships as a package (wod-ws conventions/development/repo/structure/domain-structure.md
-    § To extract; Directory.Build.targets checks the isolation).
+    The ORE URL helpers: the absolute http address of a text, a host without its www label and a normalized path. Bound for the wod-sdk-beta.ore repository, so it lives under to-extract/ore/ shaped as that repo will be; no project
+    references it (Directory.Build.targets of this folder checks its own references).
   -->
   <PropertyGroup>
     <RootNamespace>WoD.Sdk.Beta.Be.Ore.Urls</RootNamespace>

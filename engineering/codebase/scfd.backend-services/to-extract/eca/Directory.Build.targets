@@ -1,0 +1,70 @@
+<Project>
+
+  <!--
+    ECA's layer rules (eca.md § Layer rules), checked before any reference resolves. They travel with this folder: the
+    import adds the build targets of the solution around it, and finds none once this folder is a repository's root.
+  -->
+  <PropertyGroup>
+    <_OuterBuildTargets>$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))</_OuterBuildTargets>
+  </PropertyGroup>
+  <Import Project="$(_OuterBuildTargets)" Condition="'$(_OuterBuildTargets)' != ''" />
+
+  <PropertyGroup>
+    <EcaProjectFolder>$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).Replace('\', '/'))</EcaProjectFolder>
+    <PackageTags>wod;sdk;eca</PackageTags>
+    <PackageTags Condition="$(EcaProjectFolder.StartsWith('packages/SocialMedia/'))">wod;sdk;social-media</PackageTags>
+  </PropertyGroup>
+
+  <!--
+    Every ECA project, packages and tests, social media included (WoD.Sdk.Beta.Be.Eca.SocialMedia.* share the Eca. prefix),
+    takes the SDK, ECA's own packages and these only: the OMD contract and test kit (the organization key and the
+    organization and brand checks), the Platforms contract (the platform a content source publishes on) and the pieces bound
+    for the core SDK and ORE (the enum readers, the append-only enum conformance, the URL checks). ECA stays independent of
+    SCFD, EF Core and the SDK's data packages. The contract and social media packages have narrower rules below.
+  -->
+  <Target Name="CheckEcaIsolation"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Eca.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Omd.Testing.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Testing.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Ore.Testing.ToExtract')"
+           Text="$(MSBuildProjectName): an ECA package references the SDK, its own packages (social media included), Omd.Abstractions, Omd.Testing, Platforms.Abstractions, Abstractions.ToExtract, Testing.ToExtract and Ore.Testing.ToExtract only, not the project %(ProjectReference.Identity) (eca.md § Layer rules)." />
+    <Error Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(PackageReference.Identity)', '(?i)^(WoD\.Sdk\.Beta\.Be\.)?Scfd'))"
+           Text="$(MSBuildProjectName): an ECA package must not reference the SCFD package %(PackageReference.Identity) (eca.md § Layer rules)." />
+    <Error Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(PackageReference.Identity)', '(?i)^(WoD\.Sdk\.Beta\.Be(\.(Testing\.)?Data(\..*)?)?|Microsoft\.EntityFrameworkCore(\..*)?|Npgsql(\..*)?)$'))"
+           Text="$(MSBuildProjectName): ECA declarations and tests must not depend on persistence package %(PackageReference.Identity). The store belongs to the host (eca.md § Layer rules)." />
+    <Error Condition="'%(InternalsVisibleTo.Identity)' != '' And !$([System.String]::Copy('%(InternalsVisibleTo.Identity)').StartsWith('Eca.Tests.'))"
+           Text="$(MSBuildProjectName): an ECA package opens its internals to Eca.Tests.* only, not %(InternalsVisibleTo.Identity)." />
+  </Target>
+
+  <Target Name="CheckEcaContractReferences"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !('%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Eca.Domain.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract' Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Abstractions.ToExtract')"
+           Text="$(MSBuildProjectName): the ECA contract takes no project reference but Eca.Domain, Platforms.Abstractions, Omd.Abstractions and Abstractions.ToExtract (the social media family is no reference): %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Abstractions' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Files.Abstractions'"
+           Text="$(MSBuildProjectName): the ECA contract allows the kernel and Files abstractions. Unexpected package %(PackageReference.Identity)." />
+    <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
+           Text="$(MSBuildProjectName): the ECA contract carries no framework reference: %(FrameworkReference.Identity)." />
+  </Target>
+
+  <Target Name="CheckSocialMediaIsolation"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="$(EcaProjectFolder.StartsWith('packages/SocialMedia/'))">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Eca.SocialMedia.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract')"
+           Text="$(MSBuildProjectName): a social media package references the SDK, its own packages and Platforms only, not the project %(ProjectReference.Identity) (eca.md § Layer rules)." />
+  </Target>
+
+  <!--
+    Each social media platform is its own project (packages/SocialMedia/{Platform}/Abstractions, WoD.Sdk.Beta.Be.Eca.SocialMedia.{Platform}.*)
+    and owns its constants. It references Platforms only: no other project, no package. SocialMedia.Abstractions references
+    the platforms, never the other way. The social media isolation above covers them too; this is the stricter rule, so it
+    skips the shared project (SocialMedia.Abstractions), which shares the prefix.
+  -->
+  <Target Name="CheckSocialMediaPlatformIsolation"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="$(EcaProjectFolder.StartsWith('packages/SocialMedia/')) And $(MSBuildProjectName.StartsWith('WoD.Sdk.Beta.Be.Eca.SocialMedia.')) And '$(MSBuildProjectName)' != 'WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Platforms.Abstractions.ToExtract'"
+           Text="$(MSBuildProjectName): a social media platform project references Platforms only, not the project %(ProjectReference.Identity) (eca.md § Layer rules)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'"
+           Text="$(MSBuildProjectName): a social media platform project references nothing, not the package %(PackageReference.Identity) (eca.md § Layer rules)." />
+  </Target>
+
+</Project>

@@ -5,10 +5,10 @@ using WoD.Sdk.Beta.Be.Omd.Brands.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Testing.Texts;
 
-namespace WoD.Sdk.Beta.Be.Eca.Testing.Brands;
+namespace WoD.Sdk.Beta.Be.Omd.Testing.Brands;
 
 /// <summary>Checks the brand specifications a package declares against the brand rules.</summary>
-/// <remarks>Described in <c>to-extract/eca/packages/Testing/README.md</c>.</remarks>
+/// <remarks>Described in <c>packages/Testing/README.md</c>.</remarks>
 public static class BrandSpecChecks
 {
     /// <summary>Checks one declared specification.</summary>

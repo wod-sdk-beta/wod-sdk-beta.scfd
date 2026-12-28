@@ -1,11 +1,11 @@
 using AwesomeAssertions;
-using Eca.Testing.Tests.Unit.ContentPackages;
-using WoD.Sdk.Beta.Be.Eca.Testing.Brands;
+using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Omd.Brands.Constants;
 using WoD.Sdk.Beta.Be.Omd.Brands.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Omd.Testing.Brands;
 
-namespace Eca.Testing.Tests.Unit.Brands;
+namespace Omd.Testing.Tests.Unit.Brands;
 
 public sealed class BrandSpecChecksTests
 {
@@ -14,7 +14,7 @@ public sealed class BrandSpecChecksTests
         Key = "acme",
         Name = "Acme",
         Description = "The Acme brand.",
-        Logo = SampleDeclarations.Logo(),
+        Logo = new FileContentSpec { ContentType = BrandConstants.LogoContentType, Content = "<svg/>"u8.ToArray() },
         OrganizationKey = new OrganizationKey("acme"),
     };
 

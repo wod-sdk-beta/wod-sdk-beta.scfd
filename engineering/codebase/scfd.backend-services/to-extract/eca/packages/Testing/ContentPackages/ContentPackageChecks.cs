@@ -1,19 +1,19 @@
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
-using WoD.Sdk.Beta.Be.Eca.Testing.Brands;
+using WoD.Sdk.Beta.Be.Eca.Logos;
 using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Eca.Testing.ContentPublishers;
 using WoD.Sdk.Beta.Be.Eca.Testing.ContentSources;
-using WoD.Sdk.Beta.Be.Eca.Testing.Logos;
-using WoD.Sdk.Beta.Be.Eca.Testing.Organizations;
 using WoD.Sdk.Beta.Be.Omd.Brands.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Omd.Testing.Brands;
+using WoD.Sdk.Beta.Be.Omd.Testing.Organizations;
 
 namespace WoD.Sdk.Beta.Be.Eca.Testing.ContentPackages;
 
 /// <summary>Checks the declarations of the packages a consumer registers, as one set.</summary>
-/// <remarks>Described in <c>to-extract/eca/packages/Testing/README.md</c>.</remarks>
+/// <remarks>Described in <c>packages/Testing/README.md</c>.</remarks>
 public static class ContentPackageChecks
 {
     /// <summary>Runs every check over the set.</summary>

@@ -99,14 +99,23 @@
   <Folder Name="/ToExtract/Eca/Packages/SocialMedia/YouTube/">
     <Project Path="to-extract/eca/packages/SocialMedia/YouTube/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.YouTube.Abstractions.ToExtract.csproj" />
   </Folder>
+  <Folder Name="/ToExtract/Ai/Packages/">
+    <Project Path="to-extract/ai/packages/Abstractions/WoD.Sdk.Beta.Be.Ai.Abstractions.ToExtract.csproj" />
+    <Project Path="to-extract/ai/packages/Budgets/WoD.Sdk.Beta.Be.Ai.Budgets.ToExtract.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/Ai/Tests/">
+    <Project Path="to-extract/ai/tests/Ai.Tests.Unit/Ai.Tests.Unit.csproj" />
+  </Folder>
   <Folder Name="/ToExtract/Be/Packages/">
     <Project Path="to-extract/be/packages/Abstractions/WoD.Sdk.Beta.Be.Abstractions.ToExtract.csproj" />
+    <Project Path="to-extract/be/packages/Analyzers/WoD.Sdk.Beta.Be.Analyzers.ToExtract.csproj" />
     <Project Path="to-extract/be/packages/Core/WoD.Sdk.Beta.Be.ToExtract.csproj" />
     <Project Path="to-extract/be/packages/Data.Abstractions/WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract.csproj" />
     <Project Path="to-extract/be/packages/Testing/WoD.Sdk.Beta.Be.Testing.ToExtract.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Be/Tests/">
     <Project Path="to-extract/be/tests/Be.Abstractions.Pending.Tests.Unit/Be.Abstractions.Pending.Tests.Unit.csproj" />
+    <Project Path="to-extract/be/tests/Be.Analyzers.Tests.Unit/Be.Analyzers.Tests.Unit.csproj" />
     <Project Path="to-extract/be/tests/Be.Data.Abstractions.Tests.Unit/Be.Data.Abstractions.Tests.Unit.csproj" />
     <Project Path="to-extract/be/tests/Be.Data.Tests.Integration/Be.Data.Tests.Integration.csproj" />
     <Project Path="to-extract/be/tests/Be.Data.Tests.Unit/Be.Data.Tests.Unit.csproj" />
@@ -120,6 +129,10 @@
   </Folder>
   <Folder Name="/ToExtract/Omd/Packages/">
     <Project Path="to-extract/omd/packages/Abstractions/WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract.csproj" />
+    <Project Path="to-extract/omd/packages/Testing/WoD.Sdk.Beta.Be.Omd.Testing.ToExtract.csproj" />
+  </Folder>
+  <Folder Name="/ToExtract/Omd/Tests/">
+    <Project Path="to-extract/omd/tests/Omd.Testing.Tests.Unit/Omd.Testing.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/ToExtract/Ore/Packages/">
     <Project Path="to-extract/ore/packages/Testing/WoD.Sdk.Beta.Be.Ore.Testing.ToExtract.csproj" />
@@ -148,7 +161,6 @@
     <Project Path="to-extract/eca/tests/Eca.Tests.Architecture/Eca.Tests.Architecture.csproj" />
   </Folder>
   <Folder Name="/Tools/">
-    <Project Path="tools/InterfaceDocumentation/Scfd.InterfaceDocumentation.csproj" />
     <Project Path="tools/ListingReplay/ListingReplay.csproj" />
   </Folder>
 </Solution>

@@ -3,10 +3,10 @@ using WoD.Sdk.Beta.Be.Omd.Organizations.Constants;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Testing.Texts;
 
-namespace WoD.Sdk.Beta.Be.Eca.Testing.Organizations;
+namespace WoD.Sdk.Beta.Be.Omd.Testing.Organizations;
 
 /// <summary>Checks the organization specifications a package declares against the organization rules.</summary>
-/// <remarks>Described in <c>to-extract/eca/packages/Testing/README.md</c>.</remarks>
+/// <remarks>Described in <c>packages/Testing/README.md</c>.</remarks>
 public static class OrganizationSpecChecks
 {
     /// <summary>Checks one declared specification.</summary>

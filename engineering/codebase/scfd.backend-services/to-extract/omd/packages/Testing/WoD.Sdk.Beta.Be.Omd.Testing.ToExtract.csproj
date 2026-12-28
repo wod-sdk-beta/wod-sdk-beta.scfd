@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The OMD test kit: the checks of the organization and brand specifications a package declares. It references the OMD
+    contract and the pending core test kit (WoD.Sdk.Beta.Be.Testing.ToExtract: the text check). Bound with OMD for its own
+    repository, so it lives under to-extract/omd/ (Directory.Build.targets of this folder checks the references).
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Omd.Testing</RootNamespace>
+    <Description>OMD test kit: the checks of declared organization and brand specifications.</Description>
+    <IsPackable>false</IsPackable>
+    <!-- A test-helper library, not a test suite: dotnet test skips it. -->
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Abstractions\WoD.Sdk.Beta.Be.Omd.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\..\..\be\packages\Testing\WoD.Sdk.Beta.Be.Testing.ToExtract.csproj" />
+  </ItemGroup>
+
+</Project>

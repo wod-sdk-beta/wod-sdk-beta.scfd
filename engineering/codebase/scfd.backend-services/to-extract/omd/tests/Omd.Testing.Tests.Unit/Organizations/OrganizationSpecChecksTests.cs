@@ -1,9 +1,9 @@
 using AwesomeAssertions;
-using WoD.Sdk.Beta.Be.Eca.Testing.Organizations;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Constants;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
+using WoD.Sdk.Beta.Be.Omd.Testing.Organizations;
 
-namespace Eca.Testing.Tests.Unit.Organizations;
+namespace Omd.Testing.Tests.Unit.Organizations;
 
 public sealed class OrganizationSpecChecksTests
 {

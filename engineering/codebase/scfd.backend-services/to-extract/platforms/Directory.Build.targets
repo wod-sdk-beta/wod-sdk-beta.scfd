@@ -1,0 +1,24 @@
+<Project>
+
+  <!--
+    The Platforms layer rule (platforms.md § Layer rules), checked before any reference resolves. It travels with this folder:
+    the import adds the build targets of the solution around it, and finds none once this folder is a repository's root.
+  -->
+  <PropertyGroup>
+    <_OuterBuildTargets>$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))</_OuterBuildTargets>
+  </PropertyGroup>
+  <Import Project="$(_OuterBuildTargets)" Condition="'$(_OuterBuildTargets)' != ''" />
+
+  <PropertyGroup>
+    <PackageTags>wod;sdk;platforms</PackageTags>
+  </PropertyGroup>
+
+  <Target Name="CheckPlatformsIsolation"
+          BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false' And !($([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Platforms.')) Or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WoD.Sdk.Beta.Be.Omd.')) Or '%(ProjectReference.Filename)' == 'WoD.Sdk.Beta.Be.Eca.Domain.ToExtract')"
+           Text="$(MSBuildProjectName): a platforms package references the SDK, its own or earlier layers' packages and ECA's BCL-only Eca.Domain (one way) only, not the project %(ProjectReference.Identity) (platforms.md § Layer rules)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And ($([System.String]::Copy('%(PackageReference.Identity)').StartsWith('WoD.Sdk.Beta.Be.Scfd')))"
+           Text="$(MSBuildProjectName): a platforms package must not reference the SCFD package %(PackageReference.Identity) (platforms.md § Layer rules)." />
+  </Target>
+
+</Project>

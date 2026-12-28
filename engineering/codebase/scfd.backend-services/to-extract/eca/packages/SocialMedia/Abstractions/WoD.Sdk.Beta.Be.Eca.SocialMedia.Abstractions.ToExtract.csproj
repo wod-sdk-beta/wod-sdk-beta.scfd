@@ -4,8 +4,8 @@
     content source's platform, read methods and address shapes belong to ECA's contract (Eca.Abstractions, keyed by Platforms'
     PlatformInstanceType), which does not reference this family. Each platform owns its constants and its compiled handle regex in its own project under to-extract/eca/packages/SocialMedia/{Platform}/
     (developer, 2026-12-11), which this project references. Bound for its own repo, so it lives under to-extract/eca/packages/SocialMedia/
-    shaped as that repo will be, is named for it, references no SCFD project and is read by SCFD (wod-ws
-    conventions/development/repo/structure/domain-structure.md § To extract; Directory.Build.targets checks the isolation).
+    shaped as that repo will be, is named for it, references no SCFD project and is read by SCFD (Directory.Build.targets of
+    the ECA folder checks the references).
   -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>

@@ -2,10 +2,10 @@
 
   <!--
     The ECA test kit: ECA's values for the category conformance and the spec checks. It references the ECA contract, the pending
-    core test kit (WoD.Sdk.Beta.Be.Testing.ToExtract: the enum checks, the conformance base, the text check) and the ORE test kit
-    (WoD.Sdk.Beta.Be.Ore.Testing.ToExtract: the URL checks) alone, never an SCFD project
-    or package (CheckEcaIsolation in Directory.Build.targets). Bound with ECA for its own repository, so it lives under to-extract/eca/
-    (wod-ws conventions/development/repo/structure/domain-structure.md § To extract).
+    core test kit (WoD.Sdk.Beta.Be.Testing.ToExtract: the enum checks, the conformance base, the text check), the OMD test kit
+    (WoD.Sdk.Beta.Be.Omd.Testing.ToExtract: the organization and brand checks) and the ORE test kit
+    (WoD.Sdk.Beta.Be.Ore.Testing.ToExtract: the URL checks) alone, never an SCFD project or package (CheckEcaIsolation in
+    Directory.Build.targets of this folder). Bound with ECA for its own repository, so it lives under to-extract/eca/.
   -->
   <PropertyGroup>
     <RootNamespace>WoD.Sdk.Beta.Be.Eca.Testing</RootNamespace>
@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract.csproj" />
     <ProjectReference Include="..\..\..\be\packages\Testing\WoD.Sdk.Beta.Be.Testing.ToExtract.csproj" />
+    <ProjectReference Include="..\..\..\omd\packages\Testing\WoD.Sdk.Beta.Be.Omd.Testing.ToExtract.csproj" />
     <ProjectReference Include="..\..\..\ore\packages\Testing\WoD.Sdk.Beta.Be.Ore.Testing.ToExtract.csproj" />
   </ItemGroup>
 

@@ -1,6 +1,6 @@
 # Countries
 
-*Last updated: 2026-12-11*
+*Last updated: 2026-12-29*
 
 > The states and territories ISO 3166 lists, bound for the `wod-sdk-beta.countries` repository. Until it exists it
 > lives here, shaped as that repository will be; no SCFD project references it.
@@ -11,11 +11,15 @@
 | `CountryType` | the ISO 3166-1 list as reference data, codes in `CountryCodes` attributes; stored by name | -- | 249 |
 
 - references no other layer
-- parked: no SCFD user, as an organization's legal identity waits in OMD's `## Later` (`omd/omd.md`); OMD does not reference it
+- parked: no SCFD user, as an organization's legal identity waits among OMD's later pieces; OMD does not reference it
 - `Countries.Tests.Unit` checks every member carries its codes
 - not packed: it ships as a package once its contracts settle
-- the model behind it: [real-world model](../../../../architecture/real-world-model/real-world-model.md)
 - names, the naming rule and ISO references: [package README](packages/Abstractions/README.md#names)
+
+## Layer rules
+
+`Directory.Build.targets` of this folder refuses a wrong reference before it resolves: a countries project references the
+SDK and countries' own projects only, never another layer and never SCFD.
 
 ## Later
 

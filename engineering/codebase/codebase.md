@@ -11,7 +11,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - `packages/` holds the NuGet family `WoD.Sdk.Beta.Be.Scfd.*`: `Domain` (shared business types),
   `Abstractions` (the contract, by concept:
   `Registration`, `Tenants`, `Sources`, `ContentPublishers`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
-  `Subjects`, `Reads`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Collection.Abstractions` as
+  `Subjects`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Collection.Abstractions` as
   `WoD.Sdk.Beta.Be.Scfd.Collection.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
   2/3), `Hosting` (shared startup and controllers) and `Testing` (fake + conformance suite). `Directory.Build.props`
   makes them packable by path; the core pin in `Directory.Packages.props` is their floor.
@@ -23,7 +23,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `extract-listing`, the demand gate and the evidence check `rental-terms@2` shares), `Subjects/` (the subject layer: events
   with occurrences, cadence and prediction, listings with offers, relations, unsure flags, merge and split; the reads
   `ISubjectsBroker` and the subject change feed), `Reprocessing/` (operator re-runs of the AI passes, their status and eval sets
-  from stored posts), `Budget/` (the AI spend guard over the inference log), `Catalog/` (which registered sources the instance
+  from stored posts), `Budget/` (SCFD's settings and texts for the AI spend guard), `Catalog/` (which registered sources the instance
   turns on), `Search/` (post search and the SCFD reads) and `ApiOperations/` (the mediator handlers behind the HTTP API), each
   with its lead doc (`Store/` and `ApiKeys/` are named in `Persistence/persistence.md`, which also says a lane's raw-SQL read
   shapes sit in its `ReadProjections/` folder beside the repository, and that `Subjects/Entities/` holds the subject, occurrence
@@ -34,6 +34,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   exposes public read models. [SourceCollection.Aggregates](scfd.backend-services/packages/SourceCollection.Aggregates/README.md)
   owns entities, their validators and repository interfaces. [Module](scfd.backend-services/packages/Module/ContentPackages/content-packages.md)
   provides the PostgreSQL implementations and startup sync.
+- [AI](scfd.backend-services/to-extract/ai/ai.md) stages the spend guard and the answer repair bound for the AI repository.
 - [Shared backend packages](scfd.backend-services/to-extract/be/be.md) stage kernel, data, runtime and testing code
   for extraction into the backend SDK, including the range write contracts.
 - `sources/` holds the packable OLX source `Olx` (`WoD.Sdk.Beta.Be.Scfd.Sources.Olx`) and the Collection family `Collection.Abstractions`, `Collection` and `Collection.Testing`
@@ -52,7 +53,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   it is in neither the Dockerfile nor `deploy.yml` (`packages/Module/Search/search.md`).
 - `service/Scfd.Domain` owns the host's source asset and media rule models.
 - Tests include `Scfd.Tests.Unit` (package logic and content syncs), `Scfd.Tests.Architecture` (Module entities and
-  the EF model), `Eca.Tests.Architecture` (contract isolation), `Scfd.Collection.Tests.Architecture` (Collection and OLX
+  the EF model), `Eca.Tests.Architecture` (contract and test kit isolation), `Scfd.Collection.Tests.Architecture` (Collection and OLX
   rules), `Integration` (the module over PostgreSQL: rows, self-test, key
   store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, subject
   resolution, reads and the change feed over scripted extraction rows), `E2E` (`Scfd.Api` in
@@ -63,8 +64,8 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   PostgreSQL) and `ScfdSources.Tests.E2E` (the same `Scfd.Api` with its sources: setup authority, capability metadata, the
   `ocharo`, `rental-terms`, `post-tags`, `extract` and `subjects` verbs, the console on `/` beside `/api`). Collection has
   `Scfd.Collection.Tests.Unit`; the to-extract projects have their own tiers under `to-extract/{target}/tests`
-  (`Architecture` also holds the enum naming rule and the build analyzers' cases). The database tiers run
-  `postgres:19-alpine` in Testcontainers through `tests/Shared/PostgresServer.cs` and `tests/Shared/ContentSourcePostgres.cs`
+  (`Architecture` also holds the enum naming rule; `be/tests` holds the build analyzers' cases). The database tiers run
+  `postgres:19-alpine` in Testcontainers through the staged `PostgresServer` (`to-extract/be/packages/Testing`) and `tests/Shared/ContentSourcePostgres.cs`
   — one server per test assembly, a fresh database per fixture — so they need Docker. Run them with
   `dotnet test Scfd.BackendServices.slnx`; fixtures and fake providers make no live request.
 - `tools/verify-olx-live.py`: a separately requested, bounded capture against a local source host (default
@@ -90,7 +91,7 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
 
 ### Shared helpers and database tiers
 
-- `tests/Shared/PostgresServer.cs`: one throwaway server per test assembly, a fresh database per fixture, so suites run in
+- [`PostgresServer`](scfd.backend-services/to-extract/be/packages/Testing/Containers/Postgres/PostgresServer.cs): one throwaway server per test assembly, a fresh database per fixture, so suites run in
   parallel and never share rows by accident; the container outlives the fixtures and the Testcontainers reaper removes it
   with the test process; every tier that needs a database references it.
 - `PostgresServer.CreateDatabaseAsync(prefix, encoding)` creates a database with an explicit encoding and the C locale, such
@@ -113,7 +114,8 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
 - `tests/Shared/ContentSourceDeclarations.cs`: `ContentSourceDeclarations.Declarer(registry)` reaches a registry's test seeding
   the way the test kit's suites do.
   - The fake seeds for itself (`IContentSourceDeclarer`); `ModuleSourceDeclarer` writes the module's store through the
-    repositories' `UpsertRangeAsync` and the settings repository, and makes the source eligible on its host.
+    startup sync's publisher and source services, gives a new source the settings the case states, and makes it eligible
+    on its host.
   - `HostSourceDeclarer` seeds through an in-process service host, one scope per call; the host's module writes for it.
 - `Engine/ScfdWorkerTests` helpers: the wait helper waits in real time; a worker clock passed in lets one poll interval pass
   for each check that finds the work undone, so no claim waits on a poll that stands still.

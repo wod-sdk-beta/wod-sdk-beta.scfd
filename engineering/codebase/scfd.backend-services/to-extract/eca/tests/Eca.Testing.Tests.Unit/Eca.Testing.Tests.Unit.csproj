@@ -6,8 +6,8 @@
 
   <!--
     Unit tier of the ECA test kit, with zero I/O beyond its own snapshot file: the category registry conformance, run on a sample
-    market's registry, a registry other than OLX's. It references the ECA Abstractions and Testing packages only; the isolation guard
-    rejects any SCFD reference (Directory.Build.targets).
+    market's registry, a registry other than OLX's. It references the ECA Abstractions and Testing packages only
+    (Directory.Build.targets of the ECA folder checks the references).
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
