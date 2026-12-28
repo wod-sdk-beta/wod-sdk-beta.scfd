@@ -5,7 +5,7 @@ using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
-using WoD.Sdk.Beta.Be.Scfd.Module.Search;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 
 namespace Scfd.Tests.Conformance.Posts;
@@ -24,7 +24,7 @@ public sealed class PostModuleFixture : IAsyncLifetime
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
         services.AddFakeFiles();
         services.AddSingleton(PostDeliveryBrokerConformance.TagQuietFilter);
-        services.AddScfdPosts().AddScfdDelivery().AddScfdReads();
+        services.AddScfdPosts().AddScfdDelivery().AddScfdContentSources();
         Services = services.BuildServiceProvider(validateScopes: true);
         await Services.MigrateScfdOnStartupAsync("test");
     }

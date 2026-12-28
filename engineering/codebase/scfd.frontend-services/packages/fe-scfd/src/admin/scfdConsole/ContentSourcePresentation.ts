@@ -1,4 +1,4 @@
-import { type ContentSourceOverviewModel, ContentSourceOverviewState, ContentSourceStatus } from '../../contracts';
+import { type ContentSourceOverviewModel, ContentSourceCollectionStatus, ContentSourceStatus } from '../../contracts';
 import { isActiveRun } from './ConsoleFormat';
 import { readMethodOf, ReadMethod } from './ContentSourceWords';
 
@@ -32,7 +32,6 @@ const NonUpdatableStateWords: Partial<Record<ContentSourceStatus, string>> = {
 
 /** The label of each source state that has its own. @internal */
 const ContentSourceStatusLabels: Partial<Record<ContentSourceStatus, string>> = {
-  [ContentSourceStatus.Paused]: 'Disabled',
   [ContentSourceStatus.Unavailable]: 'Unavailable',
   [ContentSourceStatus.PreviewUnavailable]: 'Preview unavailable',
   [ContentSourceStatus.QuotaExhausted]: 'Quota exhausted',
@@ -40,15 +39,15 @@ const ContentSourceStatusLabels: Partial<Record<ContentSourceStatus, string>> = 
 };
 
 /** The label of each overview state that has its own. @internal */
-const OverviewStateLabels: Partial<Record<ContentSourceOverviewState, string>> = {
-  [ContentSourceOverviewState.NeedsAttention]: 'Needs attention',
-  [ContentSourceOverviewState.Collecting]: 'Running',
-  [ContentSourceOverviewState.Healthy]: 'Idle',
+const OverviewStateLabels: Partial<Record<ContentSourceCollectionStatus, string>> = {
+  [ContentSourceCollectionStatus.NeedsAttention]: 'Needs attention',
+  [ContentSourceCollectionStatus.Collecting]: 'Running',
+  [ContentSourceCollectionStatus.Healthy]: 'Idle',
 };
 
-/** Says why a source's state is not plain enabled or disabled; empty when it is. */
+/** Says why a source's state is not plain enabled; empty when it is. */
 export function contentSourcePauseReason(state: ContentSourceStatus) {
-  if (state === ContentSourceStatus.Active || state === ContentSourceStatus.Paused) return '';
+  if (state === ContentSourceStatus.Active) return '';
   const reason = NonUpdatableStateWords[state];
   return `This source is ${reason}. Its reading state cannot be changed here.`;
 }

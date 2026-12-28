@@ -1,9 +1,9 @@
 import type { ListingPeriodType, ListingTransactionType } from './WireVocabularies';
-import type { BuildYearRole, PropertyType } from './WireVocabularies';
+import type { ListingBuildYearRoleType, ListingPropertyType } from './WireVocabularies';
 
 /** Housing fields shipped with a source's post list. */
 export interface ContentSourceListingSummary {
-  readonly propertyType?: PropertyType;
+  readonly propertyType?: ListingPropertyType;
   readonly rooms?: number;
   readonly totalAreaM2?: number;
   readonly floor?: number;
@@ -48,10 +48,10 @@ export interface ListingMoney {
 export interface ListingProjection {
   readonly schema: 'wod.listing.v1';
   readonly property: {
-    readonly type?: PropertyType;
+    readonly type?: ListingPropertyType;
     readonly marketSegmentType?: string;
     readonly constructionType?: string;
-    readonly buildYear?: { readonly from?: number; readonly to?: number; readonly roleType: BuildYearRole };
+    readonly buildYear?: { readonly from?: number; readonly to?: number; readonly roleType: ListingBuildYearRoleType };
     readonly finishingType?: string;
     readonly renovationType?: string;
   };

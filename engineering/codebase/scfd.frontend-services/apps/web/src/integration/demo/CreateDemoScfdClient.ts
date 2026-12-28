@@ -1,7 +1,7 @@
 import { createScfdClient, type ScfdClient } from '@wod-sdk-beta/fe-scfd/kit';
 import {
-  type CatalogContentSourceHostModel,
-  type CatalogContentSourceKind,
+  type CatalogHost,
+  type CatalogType,
   type CatalogContentSourceModel,
   type PipelineModel,
   type PostModel,
@@ -12,15 +12,15 @@ import {
   type ContentSourceAttentionModel,
   type ContentSourceReadMethod,
   type PlatformInstanceType,
-  type ContentPublisherModel,
+  type ContentPublisherDto,
   type ContentSourceHealthModel,
-  type ContentSourceImagePolicy,
+  type ContentSourceImagePolicyModel,
   type ContentSourceImagePreset,
   type ContentSourceModel,
   type ContentSourceOverviewModel,
   type ContentSourcePostModel,
   type ContentSourcePostQuery,
-  type ContentSourceSectionOverviewModel,
+  type ContentSourceSectionModel,
   type ContentSourceStageSummaryModel,
   type ContentSourceSummaryModel,
   type ContentSourceSummarySectionModel,
@@ -33,13 +33,14 @@ import {
   PipelineStatus,
   SubscriptionStatus,
   SubscriptionType,
-  CatalogContentSourceState,
+  CatalogStatus,
   FetchOutcomeType,
   RunReasonType,
   ContentSourcePostFilterKey,
-  MentionKind,
+  LocationType,
   MediaType,
   PostType,
+  RunSectionStatus,
   RunStatus,
   DiscoveryStatus,
   ContentSourceReadinessType,
@@ -54,6 +55,7 @@ import { demoCursorOf, demoDeliveryLog, readDemoCursor } from './DemoDelivery';
 import { demoDiscoveries, demoDiscoveriesPage } from './DemoDiscoveries';
 import { pageTokenOf, readPageToken } from './DemoPageToken';
 import { DemoResource, DemoItem, DemoSegment, DemoHttpMethod } from './DemoRoute';
+import { createDemoRunFeed } from './DemoRunFeed';
 import { DemoProcessors, scheduleProblem, secondsOf, type DemoScheduleDeclaration } from './DemoScheduleRules';
 
 /** Milliseconds in one day. @internal */
@@ -241,7 +243,7 @@ const DemoContentSources: readonly DemoContentSource[] = [
 ];
 
 /** The catalog entry each publisher's sources belong to, and what the entry collects. */
-const DemoCatalogOf: Readonly<Record<string, { key: string; kind: CatalogContentSourceKind }>> = {
+const DemoCatalogOf: Readonly<Record<string, { key: string; kind: CatalogType }>> = {
   Afisha: { key: 'ocharo.afisha', kind: 'events' },
   Anons: { key: 'ocharo.anons', kind: 'events' },
   Uzexpocentre: { key: 'ocharo.uzexpocentre', kind: 'events' },
@@ -260,8 +262,8 @@ const DemoNewEntries: readonly {
   readonly key: string;
   readonly name: string;
   readonly description: string;
-  readonly type: CatalogContentSourceKind;
-  readonly hosts: readonly CatalogContentSourceHostModel[];
+  readonly type: CatalogType;
+  readonly hosts: readonly CatalogHost[];
   readonly channels: number;
 }[] = [
   {
@@ -346,6 +348,9 @@ const OverviewDays = 14;
 /** A run as the demo stores it; the reply adds what the server computes. @internal */
 type DemoRun = Omit<RunModel, 'isAttentionNeeded'>;
 
+/** How long a started run waits, and then works (milliseconds). @internal */
+const RunStepMs = 2000;
+
 /** The runs that capture post details, as the service's `ContentSourceCollectionSelection.DetailsTypes`. */
 const DemoDetailsKinds: ReadonlySet<RunModel['type']> = new Set(['capture', 'postFollowUpCapture']);
 
@@ -379,7 +384,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   const tenants = [{ id: tenantId, slug: 'ocharo', name: 'Ocharo', status: 'active', createdAtUtc: ago(60 * 24 * 30) }];
   /** A publisher registered at `at` and not saved since. */
   const registeredAt = (at: string) => ({ createdAt: at, updatedAt: at });
-  const publishers: ContentPublisherModel[] = DemoPublishers.map((publisher, index) => ({
+  const publishers: ContentPublisherDto[] = DemoPublishers.map((publisher, index) => ({
     id: fixed(100 + index),
     key: demoKeyOf(publisher.name),
     ...publisher,
@@ -389,7 +394,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   const contentPublisherId = (name: string) => {
     const known = publishers.find((publisher) => publisher.name === name);
     if (known) return known.id;
-    const row: ContentPublisherModel = {
+    const row: ContentPublisherDto = {
       id: id(),
       key: freeDemoKey(
         demoKeyOf(name),
@@ -422,7 +427,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     modelProcessingModeType: 'off',
     retentionClass: 'standard',
     capabilityPolicy: {},
-    status: demo.publisher === 'Kultura' ? 'paused' : 'active',
+    status: 'active',
     stateSinceUtc: ago(60 * 24 * 30),
     createdAtUtc: ago(60 * 24 * 30),
   });
@@ -476,7 +481,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   });
   /** Turns an entry on or off; a `new` entry is set up first, one source per address. */
   function switchCatalogEntry(row: DemoCatalogRow, isTurnedOn: boolean) {
-    if (isTurnedOn && row.status === CatalogContentSourceState.New) {
+    if (isTurnedOn && row.status === CatalogStatus.New) {
       for (const host of row.hosts) {
         const demo: DemoContentSource = {
           name: host.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''),
@@ -496,7 +501,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       if (source.catalogKey === row.key) sources[index] = { ...source, isTurnedOn };
     const next: DemoCatalogRow = {
       ...row,
-      status: (isTurnedOn ? 'on' : 'off') satisfies CatalogContentSourceState,
+      status: (isTurnedOn ? 'on' : 'off') satisfies CatalogStatus,
       updatedAtUtc: now(),
       updatedBy: 'demo-operator',
     };
@@ -561,6 +566,14 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       discovered: 23,
       pages: 5,
       completionReasonType: RunReasonType.PageLimit,
+      sections: [
+        {
+          url: fashion.scope.url!,
+          categoryId: id(),
+          status: RunSectionStatus.Stopped,
+          stopReasonType: RunReasonType.PageLimit,
+        },
+      ],
     }),
     run(exhibitions, 48, 'completed', { captured: 4, discovered: 26, unchanged: 22, pages: 3 }),
     run(fashion, 49, 'completed', { type: 'refresh', captured: 1, unchanged: 3, pages: 1 }),
@@ -779,7 +792,6 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     context: {},
     createdAtUtc: ago(60 * 24 * 10),
   }));
-  const stages = new Map<string, number>();
 
   /** Three more sources run by stages, so every state the Overview reads shows somewhere. */
   const contentSourceByKey = (key: string) => sources.find((source) => source.key === key)!;
@@ -840,12 +852,11 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     completionReasonType: RunReasonType.SourceOutcome,
     message: 'the host answered 429 Too Many Requests',
   };
-  /** The run the demo keeps in progress: it never advances, so the Overview always has a running stage to show. */
+  /** The run the demo keeps in progress: it never ends, so the Overview always has a running stage to show. */
   const inProgress: DemoRun = {
     ...run(anonsExhibitions, 0, 'running', { type: 'postContentProcessing', captured: 6 }),
     finishedAtUtc: undefined,
   };
-  const heldRuns = new Set([inProgress.id]);
   runs.push(
     run(concerts, 35, 'failed', refused),
     run(concerts, 50, 'failed', refused),
@@ -1051,6 +1062,33 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       row.completionReasonType !== RunReasonType.ItemLimit);
   /** A run as the API sends it, with the attention the server computes. */
   const served = (row: DemoRun): RunModel => ({ ...row, isAttentionNeeded: needsAttention(row) });
+  const runFeed = createDemoRunFeed();
+  /** Tells the feed of a run's write, as the service does. */
+  const announceRun = (row: DemoRun) => {
+    const contentSourceId = pipelines.find((pipeline) => pipeline.id === row.pipelineId)!.contentSourceId;
+    runFeed.announce({ runId: row.id, pipelineId: row.pipelineId, contentSourceId, status: row.status });
+  };
+  const updateRun = (row: DemoRun, change: Partial<DemoRun>) => {
+    Object.assign(row, change);
+    announceRun(row);
+  };
+  /** Runs a queued run on its own: it waits, works and completes, unless it is cancelled on the way. */
+  const execute = (row: DemoRun) => {
+    const after = (status: RunModel['status'], next: () => Partial<DemoRun>) =>
+      setTimeout(() => {
+        if (row.status === status) updateRun(row, next());
+      }, RunStepMs);
+    after(RunStatus.Queued, () => {
+      after(RunStatus.Running, () => ({
+        status: RunStatus.Completed,
+        finishedAtUtc: now(),
+        discovered: 12,
+        unchanged: 12,
+        pages: 2,
+      }));
+      return { status: RunStatus.Running, startedAtUtc: now() };
+    });
+  };
   /** Pages a source's synthetic runs as `GET api/content-sources/{id}/runs` does. */
   const contentSourceRuns = (contentSourceId: string, params: URLSearchParams): Response => {
     if (!sources.some((source) => source.id === contentSourceId))
@@ -1135,7 +1173,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   const overviewOf = (source: ContentSourceModel): ContentSourceOverviewModel => {
     const own = pipelines.filter((pipeline) => pipeline.contentSourceId === source.id);
     const ownRuns = runs.filter((row) => own.some((pipeline) => pipeline.id === row.pipelineId));
-    const sectionRows: ContentSourceSectionOverviewModel[] = own.map((pipeline) => {
+    const sectionRows: ContentSourceSectionModel[] = own.map((pipeline) => {
       const capture = enabled(pipeline, 'capture');
       const checkEvery = enabled(pipeline, 'check')?.every;
       const readable =
@@ -1420,8 +1458,8 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         ...(endsAt ? { endsAt } : {}),
         ...(row.base.postedAt ? { postedAt: row.base.postedAt.value } : {}),
         ...(row.base.language ? { language: row.base.language.code } : {}),
-        venue: row.base.location?.mentions.find((mention) => mention.type === MentionKind.Venue)?.text,
-        city: row.base.location?.mentions.find((mention) => mention.type === MentionKind.City)?.text,
+        venue: row.base.location?.mentions.find((mention) => mention.type === LocationType.Venue)?.text,
+        city: row.base.location?.mentions.find((mention) => mention.type === LocationType.City)?.text,
         url: row.links[0]?.url,
         imageUrl: row.base.media?.find((item) => item.type === MediaType.Image)?.url,
         imageUrls: row.base.media?.filter((item) => item.type === MediaType.Image).map((item) => item.url) ?? [],
@@ -1595,7 +1633,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   /** Every media size the policy can hold, in the order Media lists them. */
   const imagePresets: readonly ContentSourceImagePreset[] = ['s1', 's2', 's3', 's4', 's5'];
   /** The demo's media policy, held in memory as the real API holds it in settings: Media reads and saves it. */
-  let imagePolicy: ContentSourceImagePolicy = { postPresets: ['s1', 's3', 's5'], hasFilesConfigured: true };
+  let imagePolicy: ContentSourceImagePolicyModel = { postPresets: ['s1', 's3', 's5'], hasFilesConfigured: true };
 
   const reply = (data: unknown) => Response.json({ data });
   const missing = () => Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
@@ -1754,17 +1792,6 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         const named = url.searchParams.getAll('pipelineId');
         if (named.some((id) => !pipelines.some((pipeline) => pipeline.id === id))) return missing();
         const visible = runs.filter((row) => !named.length || named.includes(row.pipelineId));
-        for (const row of visible) {
-          if (!['queued', 'running'].includes(row.status) || heldRuns.has(row.id)) continue;
-          const stage = (stages.get(row.id) ?? 0) + 1;
-          stages.set(row.id, stage);
-          Object.assign(
-            row,
-            stage === 1
-              ? { status: 'running', startedAtUtc: now() }
-              : { status: 'completed', finishedAtUtc: now(), captured: 0, discovered: 12, unchanged: 12, pages: 2 },
-          );
-        }
         // The newest `limit` runs of each pipeline, newest first over all, as `GET api/runs` answers.
         const limit = Number(url.searchParams.get('limit') ?? DefaultRunsLimit);
         visible.sort((a, b) => b.queuedAtUtc.localeCompare(a.queuedAtUtc) || b.id.localeCompare(a.id));
@@ -1931,12 +1958,14 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         bytes: 0,
       };
       runs.unshift(row);
+      announceRun(row);
+      execute(row);
       return reply(served(row));
     }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Runs && itemId && path[3] === DemoSegment.Cancel) {
       const row = runs.find((item) => item.id === itemId);
       if (!row) return missing();
-      Object.assign(row, { status: 'cancelled', finishedAtUtc: now() });
+      updateRun(row, { status: RunStatus.Cancelled, finishedAtUtc: now() });
       return reply(served(row));
     }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Subscriptions) {
@@ -1970,5 +1999,5 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     }
     return missing();
   };
-  return createScfdClient({ fetch: transport });
+  return createScfdClient({ fetch: transport, runFeed: runFeed.client });
 }

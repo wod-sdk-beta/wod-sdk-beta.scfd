@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Scfd.Application.Media.Commands;
 using Scfd.Application.Media.Queries;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Mediator;
 using WoD.Sdk.Beta.Be.Mediator.Result;
@@ -15,10 +16,11 @@ namespace Scfd.Api.Media;
 
 /// <summary>Exposes the instance image policy to SCFD operators.</summary>
 [ApiController]
-[Route("api/settings/content-source-images")]
+[Route(ContentSourceRouteConstants.ImageSettings)]
 [Authorize(Policy = ScfdScopeConstants.TenantsManage)]
 public sealed class ContentSourceImagePolicyController(ISender sender, CallerResolver callers) : ControllerBase
 {
+    /// <summary>Returns the instance image policy to an operator.</summary>
     [HttpGet]
     public async Task<IActionResult> Read(CancellationToken ct)
     {
@@ -28,6 +30,7 @@ public sealed class ContentSourceImagePolicyController(ISender sender, CallerRes
         return Answer(await sender.SendAsync(new ReadContentSourceImagePolicyQuery(), ct));
     }
 
+    /// <summary>Sets the post image presets for an operator.</summary>
     [HttpPut]
     public async Task<IActionResult> Save([FromBody] ContentSourceImagePolicyUpdate update, CancellationToken ct)
     {

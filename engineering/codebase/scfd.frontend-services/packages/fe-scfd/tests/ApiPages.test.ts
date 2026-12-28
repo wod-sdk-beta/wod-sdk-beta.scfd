@@ -6,16 +6,16 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { createScfdClient, type ScfdClient } from '../src/kit';
 import {
-  AttentionKind,
-  AttentionSeverity,
-  CallErrorKind,
-  CallOutcome,
+  ContentSourceAttentionType,
+  ContentSourceAttentionSeverityLevel,
+  AiErrorKind,
+  AiOutcome,
   CaptureFlag,
-  ContentSourceOverviewState,
+  ContentSourceCollectionStatus,
   ContentSourceStatus,
   DiscoveryWalkType,
   FetchOutcomeType,
-  ProcessedSubjectType,
+  PostSubjectType,
   RunReasonType,
   RunStatus,
   RunTriggerType,
@@ -27,17 +27,13 @@ import {
   type RunModel,
 } from '../src/contracts';
 import { contentSourcePauseReason, contentSourceStateLabel } from '../src/admin/scfdConsole/ContentSourcePresentation';
-import {
-  attentionFact,
-  outcomeWords,
-  RunReasonWords,
-  statusWords,
-  stopReasonWords,
-} from '../src/admin/scfdConsole/ContentSourceWords';
+import { attentionFact } from '../src/admin/scfdConsole/OverviewWords';
+import { outcomeWords, statusWords } from '../src/admin/scfdConsole/RunWords';
+import { RunReasonWords, stopReasonWords } from '../src/admin/scfdConsole/StopReasonWords';
 import { WorkLabels } from '../src/admin/scfdConsole/PipelineActivity';
 import { autoOffWords, scheduleWords, TriggerWords, walkWords } from '../src/admin/scfdConsole/PipelineSchedule';
 import { errorKindWords, OutcomeWords } from '../src/admin/scfdConsole/ProcessingPassWords';
-import { subjectTypeWords } from '../src/admin/scfdConsole/ProcessedWords';
+import { subjectTypeWords } from '../src/admin/scfdConsole/TagWords';
 
 /** One recorded answer of the API; `ConsoleContractPagesTests` in the backend records and pins these pages. */
 interface Page {
@@ -87,13 +83,14 @@ const Reads: Readonly<Record<string, Read>> = {
   'subjects.search': (client) => client.subjects.search(),
 };
 
-/** The kit's calls that change something, and the one that reads bytes: none of them has a recorded page. */
+/** The kit's calls that change something, read bytes or follow the hub: none of them has a recorded page. */
 const Unrecorded = [
   'cancelRun',
   'declarePipeline',
   'getContentSourceAsset',
   'pipelineStages.save',
   'registerTenant',
+  'runFeed.subscribe',
   'saveContentSourceImagePolicy',
   'setCatalogContentSourceTurnedOn',
   'setContentSourceReading',
@@ -251,9 +248,9 @@ describe('words for wire values', () => {
     ['fetch outcome', Object.values(FetchOutcomeType), outcomeWords],
     ['run trigger', Object.values(RunTriggerType), (value: RunTriggerType) => TriggerWords[value]],
     ['work type', Object.values(WorkType), (value: WorkType) => WorkLabels[value]],
-    ['call outcome', Object.values(CallOutcome), (value: CallOutcome) => OutcomeWords[value]],
-    ['call error', Object.values(CallErrorKind), errorKindWords],
-    ['subject type', Object.values(ProcessedSubjectType), subjectTypeWords],
+    ['call outcome', Object.values(AiOutcome), (value: AiOutcome) => OutcomeWords[value]],
+    ['call error', Object.values(AiErrorKind), errorKindWords],
+    ['subject type', Object.values(PostSubjectType), subjectTypeWords],
     ['discovery walk', Object.values(DiscoveryWalkType), walkWords],
     [
       'source state',
@@ -262,14 +259,15 @@ describe('words for wire values', () => {
     ],
     [
       'overview state',
-      Object.values(ContentSourceOverviewState),
-      (value: ContentSourceOverviewState) =>
+      Object.values(ContentSourceCollectionStatus),
+      (value: ContentSourceCollectionStatus) =>
         contentSourceStateLabel({ ...source, contentSourceStatus: ContentSourceStatus.Active, status: value }),
     ],
     [
       'attention row',
-      Object.values(AttentionKind),
-      (value: AttentionKind) => attentionFact({ type: value, severityLevel: AttentionSeverity.Warning, count: 2 }),
+      Object.values(ContentSourceAttentionType),
+      (value: ContentSourceAttentionType) =>
+        attentionFact({ type: value, severityLevel: ContentSourceAttentionSeverityLevel.Warning, count: 2 }),
     ],
   ])('names each %s', (_, values, words) => {
     for (const value of values) expectWords(words(value as never), value);
@@ -280,9 +278,7 @@ describe('words for wire values', () => {
   });
 
   it('says why each state that cannot be switched is so', () => {
-    const fixed = Object.values(ContentSourceStatus).filter(
-      (state) => state !== ContentSourceStatus.Active && state !== ContentSourceStatus.Paused,
-    );
+    const fixed = Object.values(ContentSourceStatus).filter((state) => state !== ContentSourceStatus.Active);
 
     for (const state of fixed) expectWords(contentSourcePauseReason(state), state);
   });

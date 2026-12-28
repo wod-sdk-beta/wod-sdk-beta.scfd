@@ -10,7 +10,7 @@ import AvailableContentSourceItem from './AvailableContentSourceItem.vue';
 import { CatalogKinds, catalogMatches } from './AvailableContentSourceWords';
 import { useScfdConsole } from './ScfdConsole';
 import { plural, ContentSourceListSummaryLabels, GalleryView } from './ContentSourceWords';
-import { CatalogContentSourceState } from '../../contracts';
+import { CatalogStatus } from '../../contracts';
 import { isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
@@ -23,7 +23,7 @@ const session = useScfdConsole();
 const { catalog, catalogState, canOperate } = session;
 const search = ref('');
 
-const available = computed(() => catalog.value.filter((entry) => entry.status !== CatalogContentSourceState.On));
+const available = computed(() => catalog.value.filter((entry) => entry.status !== CatalogStatus.On));
 const query = computed(() => search.value.trim().toLowerCase());
 const matching = computed(() => available.value.filter((entry) => catalogMatches(entry, query.value)));
 /** The matching entries under their kind, each section in name order; a kind with none is left out. */

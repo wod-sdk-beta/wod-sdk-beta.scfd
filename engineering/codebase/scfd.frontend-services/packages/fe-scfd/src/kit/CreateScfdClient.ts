@@ -13,8 +13,8 @@ import {
   type DeliveryEvent,
   type ContentSourceCapabilitiesModel,
   type ContentSourceOverviewModel,
-  type ContentPublisherModel,
-  type ContentSourceReadingUpdate,
+  type ContentPublisherDto,
+  type SetReadingPaceRequest,
   type ContentSourceHealthModel,
   type ContentSourcePostModel,
   type ContentSourcePostPage,
@@ -30,11 +30,11 @@ import {
   type ContentSourceRunQuery,
   type ContentSourceSummaryModel,
   RegistrationRouteConstants,
-  CatalogContentSourceState,
-  CatalogContentSourceKind,
+  CatalogStatus,
+  CatalogType,
   WorkType,
-  StageMode,
-  AttentionSeverity,
+  ContentSourceStageModeType,
+  ContentSourceAttentionSeverityLevel,
   ContentSourceReadinessType,
 } from '../contracts';
 import { createSubjectsClient, cursorPage, type SubjectsClient } from './CreateSubjectsClient';
@@ -45,7 +45,10 @@ import {
   type RegistryClientOptions,
 } from './CreateRegistryClient';
 import type { ScheduleModel } from '../contracts/PipelineModel';
-import type { ContentSourceImagePolicy, ContentSourceImagePreset } from '../contracts/ContentSourceImagePolicy';
+import type {
+  ContentSourceImagePolicyModel,
+  ContentSourceImagePreset,
+} from '../contracts/ContentSourceImagePolicyModel';
 import {
   type DiscoveryStatus,
   type PipelineDiscoveryModel,
@@ -54,6 +57,8 @@ import {
   PipelineStageKind,
 } from '../contracts/PipelineStagesModel';
 import { createApiClientOf } from './CreateApiClientOf';
+import { createRunFeedClient } from './CreateRunFeedClient';
+import type { RunFeedClient } from './RunFeedClient';
 
 /** The service's routes with ids filled in and encoded; fixed ones come from `RegistrationRouteConstants`. @internal */
 const ScfdRoute = {
@@ -119,8 +124,16 @@ export interface PipelineStagesClient {
   ): Promise<Result<readonly RunAttemptModel[], ApiFailure>>;
 }
 
+/** Configures a console client. */
+export interface ScfdClientOptions extends RegistryClientOptions {
+  /** Replaces the hub's run feed; omitted, a client with its own `fetch` has none, as the hub cannot go through it. */
+  readonly runFeed?: RunFeedClient;
+}
+
 /** Exposes console operations under the same contract for an embedded or remote SCFD. */
 export interface ScfdClient extends RegistryClient {
+  /** Tells of run changes as they happen; without it a console asks on a timer. */
+  readonly runFeed?: RunFeedClient;
   readonly pipelineStages: PipelineStagesClient;
   /** Reads the subjects posts are about. */
   readonly subjects: SubjectsClient;
@@ -131,11 +144,11 @@ export interface ScfdClient extends RegistryClient {
     signal?: AbortSignal,
     preset?: ContentSourceImagePreset,
   ): Promise<Result<Blob, ApiFailure>>;
-  getContentSourceImagePolicy(signal?: AbortSignal): Promise<Result<ContentSourceImagePolicy, ApiFailure>>;
+  getContentSourceImagePolicy(signal?: AbortSignal): Promise<Result<ContentSourceImagePolicyModel, ApiFailure>>;
   saveContentSourceImagePolicy(
     postPresets: readonly ContentSourceImagePreset[],
     signal?: AbortSignal,
-  ): Promise<Result<ContentSourceImagePolicy, ApiFailure>>;
+  ): Promise<Result<ContentSourceImagePolicyModel, ApiFailure>>;
   getContentSourceCapabilities(
     id: string,
     signal?: AbortSignal,
@@ -180,7 +193,7 @@ export interface ScfdClient extends RegistryClient {
   /** Reads every source of the pool with its sections, last collection, 14-day trend and health. */
   listContentSourceOverview(signal?: AbortSignal): Promise<Result<readonly ContentSourceOverviewModel[], ApiFailure>>;
   /** Reads the publishers the pool's sources are filed under. */
-  listContentPublishers(signal?: AbortSignal): Promise<Result<readonly ContentPublisherModel[], ApiFailure>>;
+  listContentPublishers(signal?: AbortSignal): Promise<Result<readonly ContentPublisherDto[], ApiFailure>>;
   /** Reads every source the image registers with whether this instance turned it on; operators only. */
   listContentSourceCatalog(signal?: AbortSignal): Promise<Result<readonly CatalogContentSourceModel[], ApiFailure>>;
   /** Turns one catalog entry on or off; a `new` entry is set up first. Answers with the updated entry. */
@@ -192,7 +205,7 @@ export interface ScfdClient extends RegistryClient {
   /** Sets the gap between two page reads of a source's host, from 1000 to 60000 ms. Returns the source's health. */
   setContentSourceReading(
     contentSourceId: string,
-    body: ContentSourceReadingUpdate,
+    body: SetReadingPaceRequest,
     signal?: AbortSignal,
   ): Promise<Result<ContentSourceHealthModel, ApiFailure>>;
   /** Reads a source's posts, newest first. */
@@ -319,8 +332,8 @@ function isCatalogEntry(value: unknown): value is CatalogContentSourceModel {
     typeof row === 'object' &&
     typeof row.key === 'string' &&
     typeof row.name === 'string' &&
-    (Object.values(CatalogContentSourceState) as readonly unknown[]).includes(row.status) &&
-    (Object.values(CatalogContentSourceKind) as readonly unknown[]).includes(row.type) &&
+    (Object.values(CatalogStatus) as readonly unknown[]).includes(row.status) &&
+    (Object.values(CatalogType) as readonly unknown[]).includes(row.type) &&
     typeof row.channels === 'number' &&
     Array.isArray(row.hosts) &&
     Array.isArray(row.contentSources)
@@ -496,7 +509,8 @@ function contentSourceSummary(value: unknown): Result<ContentSourceSummaryModel,
           (stage) =>
             isObject(stage) &&
             stageKinds.includes(stage.type) &&
-            (stage.modeType === StageMode.Scheduled || stage.modeType === StageMode.OnDemand) &&
+            (stage.modeType === ContentSourceStageModeType.Scheduled ||
+              stage.modeType === ContentSourceStageModeType.OnDemand) &&
             typeof stage.isOverdue === 'boolean' &&
             (stage.lastRun === undefined || isObject(stage.lastRun)) &&
             (stage.activeRun === undefined || isObject(stage.activeRun)),
@@ -507,7 +521,8 @@ function contentSourceSummary(value: unknown): Result<ContentSourceSummaryModel,
       (row) =>
         isObject(row) &&
         typeof row.type === 'string' &&
-        (row.severityLevel === AttentionSeverity.Warning || row.severityLevel === AttentionSeverity.Danger),
+        (row.severityLevel === ContentSourceAttentionSeverityLevel.Warning ||
+          row.severityLevel === ContentSourceAttentionSeverityLevel.Danger),
     ) &&
     Array.isArray(summary.days) &&
     summary.days.every((day) => isObject(day) && typeof day.day === 'string');
@@ -517,11 +532,13 @@ function contentSourceSummary(value: unknown): Result<ContentSourceSummaryModel,
 }
 
 /** Builds an authenticated, form-agnostic console client. Credentials stay only in the caller's memory. */
-export function createScfdClient(options: RegistryClientOptions = {}): ScfdClient {
+export function createScfdClient(options: ScfdClientOptions = {}): ScfdClient {
   const api = createApiClientOf(options);
+  const runFeed = options.runFeed ?? (options.fetch ? undefined : createRunFeedClient(options));
   const signalOf = (signal?: AbortSignal) => (signal === undefined ? {} : { signal });
   return {
     ...createRegistryClient(options),
+    ...(runFeed ? { runFeed } : {}),
     subjects: createSubjectsClient(options),
     getContentSourceAsset: (contentSourceId, assetId, signal, preset) =>
       api.get(ScfdRoute.contentSourcesAssetsItem(contentSourceId, assetId), {
@@ -532,13 +549,13 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
     getContentSourceImagePolicy: (signal) =>
       api.get(RegistrationRouteConstants.contentSourceImageSettings, {
         ...signalOf(signal),
-        decode: object<ContentSourceImagePolicy>,
+        decode: object<ContentSourceImagePolicyModel>,
       }),
     saveContentSourceImagePolicy: (postPresets, signal) =>
       api.put(RegistrationRouteConstants.contentSourceImageSettings, {
         body: { postPresets },
         ...signalOf(signal),
-        decode: object<ContentSourceImagePolicy>,
+        decode: object<ContentSourceImagePolicyModel>,
       }),
     pipelineStages: {
       list: (id, signal) =>
@@ -660,7 +677,7 @@ export function createScfdClient(options: RegistryClientOptions = {}): ScfdClien
     listContentPublishers: (signal) =>
       api.get(RegistrationRouteConstants.contentPublishers, {
         ...signalOf(signal),
-        decode: list<ContentPublisherModel>,
+        decode: list<ContentPublisherDto>,
       }),
     listContentSourceCatalog: (signal) =>
       api.get(RegistrationRouteConstants.contentSourceCatalog, { ...signalOf(signal), decode: catalogEntries }),

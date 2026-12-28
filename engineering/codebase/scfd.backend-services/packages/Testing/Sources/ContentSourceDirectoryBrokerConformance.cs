@@ -4,7 +4,6 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
-using WoD.Sdk.Beta.Be.Scfd.Reads;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Search;
@@ -14,10 +13,10 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using Xunit;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Testing.Reads;
+namespace WoD.Sdk.Beta.Be.Scfd.Testing.Sources;
 
-/// <summary>Specifies source discovery and post reads over both broker forms.</summary>
-public abstract class ScfdReadBrokerConformance
+/// <summary>Specifies the directory of available sources over both broker forms.</summary>
+public abstract class ContentSourceDirectoryBrokerConformance
 {
     /// <summary>Gets the registry used to create isolated search data.</summary>
     protected abstract IRegistrationBroker Registry { get; }
@@ -28,8 +27,8 @@ public abstract class ScfdReadBrokerConformance
     /// <summary>Gets the broker used to save the search data.</summary>
     protected abstract IPostBroker Posts { get; }
 
-    /// <summary>Gets the read broker under test.</summary>
-    protected abstract IScfdReadBroker Broker { get; }
+    /// <summary>Gets the directory broker under test.</summary>
+    protected abstract IContentSourceDirectoryBroker Broker { get; }
 
     /// <summary>Gets the implementation's clock.</summary>
     protected abstract IUtcClock Clock { get; }
@@ -38,9 +37,9 @@ public abstract class ScfdReadBrokerConformance
     /// <param name="source">The source the entry covers.</param>
     protected abstract Task TurnOffCatalogEntryAsync(ContentSourceModel source);
 
-    /// <summary>Clients can discover sources before capture and read a post with its original link afterward.</summary>
+    /// <summary>A client finds a source before its first capture, and a saved post names the source it chose.</summary>
     [Fact]
-    public async Task Reads_ShouldDiscoverContentSourcesAndOpenCanonicalPosts()
+    public async Task ListAvailable_ShouldListTheSourcesThatAreOn_WithTheirPublishers()
     {
         string slug = $"post-search-{Guid.NewGuid():N}";
         var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).ValueOrThrow();
@@ -50,7 +49,7 @@ public abstract class ScfdReadBrokerConformance
         await TurnOffCatalogEntryAsync(turnedOff);
         var publisher = (await Registry.ListContentPublishersAsync()).ValueOrThrow().Single(item => item.Id == source.ContentPublisherId);
 
-        var directory = (await Broker.GetAllContentSources()).ValueOrThrow();
+        var directory = (await Broker.ListAvailableContentSourcesAsync()).ValueOrThrow();
         var selected = directory.ContentSources.Should().ContainSingle().Which;
         selected.Id.Should().Be(source.Id);
         selected.ContentPublisherId.Should().Be(publisher.Id);
@@ -58,7 +57,7 @@ public abstract class ScfdReadBrokerConformance
         directory.ContentPublishers.Should().ContainSingle().Which.Should().Be(new PostSearchPublisher(publisher.Id, publisher.Name));
 
         var firstPost = await SaveAsync(source, "opening", "Gallery opening", Clock.UtcNow);
-        var post = (await Broker.GetPostById(firstPost)).ValueOrThrow();
+        var post = (await Posts.GetPostAsync(firstPost)).ValueOrThrow();
 
         post.Id.Should().Be(firstPost);
         post.Base.Title.Should().Be("Gallery opening");

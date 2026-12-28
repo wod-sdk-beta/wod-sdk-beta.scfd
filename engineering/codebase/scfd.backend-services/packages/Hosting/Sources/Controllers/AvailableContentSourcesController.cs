@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
-using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Sources.Queries;
 using WoD.Sdk.Beta.Be.Scfd.Search;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Mediator;
@@ -19,10 +19,10 @@ public sealed class AvailableContentSourcesController(ISender sender, CallerReso
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<PostSearchSources>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAllContentSources([FromQuery] CancellationToken ct)
+    public async Task<IActionResult> ListAvailable([FromQuery] CancellationToken ct)
     {
         var caller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new GetAllSearchContentSourcesQuery(caller), ct);
+        var result = await sender.SendAsync(new ListAvailableContentSourcesQuery(caller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PostSearchSources>.Ok(success.Data)),

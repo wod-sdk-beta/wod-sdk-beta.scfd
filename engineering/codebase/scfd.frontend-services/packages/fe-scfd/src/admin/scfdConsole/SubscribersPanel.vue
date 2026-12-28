@@ -5,17 +5,17 @@ import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import {
   type SubscriptionModel,
-  SubscriptionMode,
+  DeliveryModeType,
   SubscriptionStatus,
   SubscriptionType,
   ScfdScopeConstants,
 } from '../../contracts';
-import ChoicePicker from './ChoicePicker.vue';
+import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import ConsoleLink from './ConsoleLink.vue';
 import { combinedState, isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import { useScfdConsole } from './ScfdConsole';
-import { dateOf } from './ContentSourceWords';
+import { dateOf } from './DateWords';
 import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 import { ReadState } from './ReadState';
@@ -209,7 +209,7 @@ function create() {
               </p>
               <p class="mt-1 text-xs text-muted-foreground">
                 {{ subscriberName(subscription.tenantId) }} ·
-                {{ subscription.modeType === SubscriptionMode.Pull ? 'pulls its posts' : subscription.modeType
+                {{ subscription.modeType === DeliveryModeType.Pull ? 'pulls its posts' : subscription.modeType
                 }}{{ filterWords(subscription.filterKey) }} · since
                 {{ dateOf(subscription.createdAtUtc) }}
               </p>

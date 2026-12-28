@@ -1,13 +1,15 @@
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Search;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 
-internal sealed partial class PostSearchService
+/// <summary>Integrates the directory of available sources over the local registry.</summary>
+internal sealed class ModuleContentSourceDirectoryBroker(IRegistrationBroker registry) : IContentSourceDirectoryBroker
 {
     /// <inheritdoc />
-    public async Task<Result<PostSearchSources>> GetAllContentSources(CancellationToken cancellationToken)
+    public async Task<Result<PostSearchSources>> ListAvailableContentSourcesAsync(CancellationToken cancellationToken = default)
     {
         var contentSourcesResult = await registry.ListContentSourcesAsync(cancellationToken);
 

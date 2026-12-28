@@ -103,10 +103,16 @@ export interface RunAttemptModel {
   readonly httpStatus?: number;
   readonly discovered: number;
   readonly operations?: readonly RunOperationModel[];
+  /** The listing the attempted item was queued for, absent when none was recorded. */
+  readonly sectionUrl?: string;
+  /** The category row of that listing, when it is the one the run selected. */
+  readonly categoryId?: string;
+  /** The category path the ad's own page named, which may differ from the one asked for. */
+  readonly observedCategoryPath?: string;
 }
 
 /** Defines how an operation of a run ended. */
-export const OperationResultStatus = {
+export const StepOperationStatus = {
   /** Refers to the completed status. */
   Completed: 'completed',
   /** Refers to the failed status. */
@@ -117,7 +123,7 @@ export const OperationResultStatus = {
   Interrupted: 'interrupted',
 } as const;
 
-export type OperationResultStatus = (typeof OperationResultStatus)[keyof typeof OperationResultStatus];
+export type StepOperationStatus = (typeof StepOperationStatus)[keyof typeof StepOperationStatus];
 
 /** A single recorded operation inside a page, listing, or saved-capture attempt. */
 export interface RunOperationModel {
@@ -125,7 +131,7 @@ export interface RunOperationModel {
   readonly startedAtUtc: string;
   readonly finishedAtUtc?: string;
   readonly result?: {
-    readonly status: OperationResultStatus;
+    readonly status: StepOperationStatus;
     readonly input?: number;
     readonly output?: number;
     readonly message?: string;

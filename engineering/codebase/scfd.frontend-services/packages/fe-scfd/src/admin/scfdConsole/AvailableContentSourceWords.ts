@@ -1,14 +1,16 @@
-import { type CatalogContentSourceModel, CatalogContentSourceKind } from '../../contracts';
-import { addressOf, dateOf, plural } from './ContentSourceWords';
+import { type CatalogContentSourceModel, CatalogType } from '../../contracts';
+import { addressOf } from './WebAddresses';
+import { dateOf } from './DateWords';
+import { plural } from './ContentSourceWords';
 
 /** The catalog sections of Available, in order, each with its pill and its heading. @internal */
 export const CatalogKinds: readonly {
-  readonly kind: CatalogContentSourceKind;
+  readonly kind: CatalogType;
   readonly pill: string;
   readonly heading: string;
 }[] = [
-  { kind: CatalogContentSourceKind.Events, pill: 'events', heading: 'Events' },
-  { kind: CatalogContentSourceKind.Listings, pill: 'listings', heading: 'Listings' },
+  { kind: CatalogType.Events, pill: 'events', heading: 'Events' },
+  { kind: CatalogType.Listings, pill: 'listings', heading: 'Listings' },
 ];
 
 /** How many addresses a line names before it counts the rest. @internal */

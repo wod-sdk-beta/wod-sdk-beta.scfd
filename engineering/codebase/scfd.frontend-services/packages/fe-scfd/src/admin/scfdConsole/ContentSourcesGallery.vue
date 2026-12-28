@@ -6,7 +6,7 @@ import { Button, ButtonShape, ButtonVariant } from '@wod-sdk-beta/fe/presentatio
 import { EmptyState } from '@wod-sdk-beta/fe/presentation/display';
 import { FilterSummary, SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { type ContentSourceOverviewModel, ContentSourceOverviewState, ContentSourceStatus } from '../../contracts';
+import { type ContentSourceOverviewModel, ContentSourceCollectionStatus, ContentSourceStatus } from '../../contracts';
 import { type GlyphName, Glyph } from './PostGlyphs';
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
 import ContentPublisherSection from './ContentPublisherSection.vue';
@@ -34,26 +34,27 @@ const Filters = [
     label: 'Running',
     icon: Glyph.History,
     keeps: (source: ContentSourceOverviewModel) =>
-      contentSourceRunState(source) === ContentSourceOverviewState.Collecting,
+      contentSourceRunState(source) === ContentSourceCollectionStatus.Collecting,
   },
   {
     key: ContentSourcesFilter.NeedsAttention,
     label: 'Needs attention',
     icon: Glyph.Attention,
     keeps: (source: ContentSourceOverviewModel) =>
-      contentSourceRunState(source) === ContentSourceOverviewState.NeedsAttention,
+      contentSourceRunState(source) === ContentSourceCollectionStatus.NeedsAttention,
   },
   {
     key: ContentSourcesFilter.Healthy,
     label: 'Idle',
     icon: Glyph.Clock,
-    keeps: (source: ContentSourceOverviewModel) => contentSourceRunState(source) === ContentSourceOverviewState.Healthy,
+    keeps: (source: ContentSourceOverviewModel) =>
+      contentSourceRunState(source) === ContentSourceCollectionStatus.Healthy,
   },
   {
     key: ContentSourcesFilter.Idle,
     label: 'Manual or disabled',
     icon: Glyph.Section,
-    keeps: (source: ContentSourceOverviewModel) => contentSourceRunState(source) === ContentSourceOverviewState.Idle,
+    keeps: (source: ContentSourceOverviewModel) => contentSourceRunState(source) === ContentSourceCollectionStatus.Idle,
   },
 ] as const;
 

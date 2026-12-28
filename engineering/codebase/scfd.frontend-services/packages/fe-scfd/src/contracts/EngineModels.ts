@@ -3,8 +3,8 @@ import type { SubjectType } from './SubjectModels';
 import {
   DatePrecisionLevel,
   type FetchOutcomeType,
-  type HostChallengeKind,
-  type LinkCheckOutcome,
+  type ChallengeType,
+  type LinkSignalType,
   type LinkCheckRunKind,
   type PostDuplicateMatchType,
   type RunReasonType,
@@ -19,13 +19,13 @@ import type {
   LinkRoleType,
   LinkStatus,
   MediaType,
-  MentionKind,
+  LocationType,
   PostType,
   PostLinkType,
   PostTimeframeType,
   PriceRoleType,
   SelectorVerdictType,
-  SubscriptionMode,
+  DeliveryModeType,
   SubscriptionStatus,
 } from './WireVocabularies';
 
@@ -81,6 +81,35 @@ export const RunTriggerType = {
 
 export type RunTriggerType = (typeof RunTriggerType)[keyof typeof RunTriggerType];
 
+/** Defines what became of one listing a run was asked to collect. */
+export const RunSectionStatus = {
+  /** Refers to a listing the run is still working on. */
+  Pending: 'pending',
+  /** Refers to a listing read whole. */
+  Read: 'read',
+  /** Refers to a listing the run left unfinished. */
+  Stopped: 'stopped',
+  /** Refers to a listing of which nothing was read, refused by the host or a rule. */
+  Refused: 'refused',
+  /** Refers to a listing none of whose work was started. */
+  NotReached: 'notReached',
+} as const;
+
+export type RunSectionStatus = (typeof RunSectionStatus)[keyof typeof RunSectionStatus];
+
+/** Mirrors one listing a run was asked to collect, and what became of it. */
+export interface RunSectionModel {
+  /** The listing's address as it was asked for. */
+  readonly url: string;
+  /** The category row the listing belongs to, absent for a section that is no category. */
+  readonly categoryId?: string;
+  readonly status: RunSectionStatus;
+  /** Why the run ended short of the listing, absent when it was read or is pending. */
+  readonly stopReasonType?: RunReasonType;
+  /** What a fetch under the listing met, absent when it was read or is pending, or no fetch failed. */
+  readonly fetchOutcomeType?: FetchOutcomeType;
+}
+
 /** Mirrors a durable execution and its progress counters. */
 export interface RunModel {
   readonly id: string;
@@ -105,6 +134,8 @@ export interface RunModel {
   readonly message?: string;
   /** Mirrors `RunModel.IsAttentionNeeded` (`RunAttention.IsMatch`). */
   readonly isAttentionNeeded: boolean;
+  /** The listings the run was asked to collect, on a read of one run only and absent when none was recorded. */
+  readonly sections?: readonly RunSectionModel[];
 }
 
 /** Mirrors the queue and refusal state of one source host lane. */
@@ -113,7 +144,7 @@ export interface HostHealthModel {
   readonly lane: string;
   readonly pausedUntilUtc?: string;
   readonly consecutiveFailures: number;
-  readonly lastChallengeType?: HostChallengeKind;
+  readonly lastChallengeType?: ChallengeType;
   readonly queued: number;
   readonly running: number;
 }
@@ -142,7 +173,7 @@ export interface PostLinkModel {
   readonly lastCheckedAtUtc?: string;
   readonly lastSeenAtUtc?: string;
   readonly nextCheckEligibleAtUtc?: string;
-  readonly lastCheckOutcomeType?: LinkCheckOutcome;
+  readonly lastCheckOutcomeType?: LinkSignalType;
   readonly lastCheckHttpStatus?: number;
   readonly lastCheckRunId?: string;
   readonly lastCheckRunType?: LinkCheckRunKind;
@@ -182,7 +213,7 @@ export interface PostModel {
       readonly raw?: string;
     }[];
     readonly location?: {
-      readonly mentions: readonly { readonly text: string; readonly type: MentionKind }[];
+      readonly mentions: readonly { readonly text: string; readonly type: LocationType }[];
       readonly geo?: { readonly latitude: number; readonly longitude: number };
     };
     readonly contacts?: readonly { readonly type: ContactType; readonly value: string; readonly raw?: string }[];
@@ -263,7 +294,7 @@ export interface SubscriptionModel {
   readonly filterKey?: string;
   /** The longest its posts may go unchecked, as a .NET time span such as `06:00:00`. */
   readonly maxStaleness?: string;
-  readonly modeType: SubscriptionMode;
+  readonly modeType: DeliveryModeType;
   readonly backfillModeType: BackfillModeType;
   readonly status: SubscriptionStatus;
   readonly context: Readonly<Record<string, string>>;

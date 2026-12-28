@@ -4,7 +4,7 @@ import type { FetchOutcomeType, PostType, RunReasonType } from './WireVocabulari
 import type { ContentSourceReadMethod, ContentSourceStatus, PlatformInstanceType, WorkType } from './RegistrationEnums';
 
 /** Defines how a source is doing: a run in flight, a host or collection problem, collecting, or idle. */
-export const ContentSourceOverviewState = {
+export const ContentSourceCollectionStatus = {
   /** Refers to the collecting state. */
   Collecting: 'collecting',
   /** Refers to the healthy state. */
@@ -15,7 +15,8 @@ export const ContentSourceOverviewState = {
   Idle: 'idle',
 } as const;
 
-export type ContentSourceOverviewState = (typeof ContentSourceOverviewState)[keyof typeof ContentSourceOverviewState];
+export type ContentSourceCollectionStatus =
+  (typeof ContentSourceCollectionStatus)[keyof typeof ContentSourceCollectionStatus];
 
 /** Defines where a post event stands in time. */
 export const EventTimingType = {
@@ -53,7 +54,7 @@ export interface ContentSourcePostFollowUpCaptureModel {
 }
 
 /** Mirrors one section of a source that a pipeline follows. */
-export interface ContentSourceSectionOverviewModel {
+export interface ContentSourceSectionModel {
   readonly pipelineId: string;
   /** The pipeline's display name; absent where it was never named. */
   readonly name?: string;
@@ -114,7 +115,7 @@ export interface ContentSourceOverviewModel {
   readonly contentPublisherId?: string;
   /** The catalog entry that set the source up; omitted or null for a source registered by hand. */
   readonly catalogKey?: string | null;
-  readonly status: ContentSourceOverviewState;
+  readonly status: ContentSourceCollectionStatus;
   /** Whether this host loaded the source's package; false means nothing of the source runs here. */
   readonly isAvailable: boolean;
   /** Source master gate. */
@@ -130,15 +131,15 @@ export interface ContentSourceOverviewModel {
   readonly processedCount?: number;
   /** New posts per UTC day over 14 days, oldest first; the last entry is today. */
   readonly newPostsDaily: readonly number[];
-  readonly sections: readonly ContentSourceSectionOverviewModel[];
+  readonly sections: readonly ContentSourceSectionModel[];
   readonly health: ContentSourceHealthModel;
 }
 
 /** The longest publisher key, as `OrganizationKey.MaxLength` of the OMD contract (characters). */
 export const ContentPublisherKeyMaxLength = 64;
 
-/** Mirrors `ContentPublisherModel`: a publisher whose channels or branches are its sources. */
-export interface ContentPublisherModel {
+/** Mirrors `ContentPublisherDto`: a publisher whose channels or branches are its sources. */
+export interface ContentPublisherDto {
   readonly id: string;
   readonly key: string;
   readonly name: string;
@@ -152,7 +153,7 @@ export interface ContentPublisherModel {
 }
 
 /** Sets the gap between two page reads of a source's host. */
-export interface ContentSourceReadingUpdate {
+export interface SetReadingPaceRequest {
   /** The minimum gap in milliseconds. */
   readonly minDelayMs: number;
 }

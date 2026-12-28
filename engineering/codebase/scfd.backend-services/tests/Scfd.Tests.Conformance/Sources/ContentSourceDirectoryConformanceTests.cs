@@ -3,23 +3,23 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
-using WoD.Sdk.Beta.Be.Scfd.Reads;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
-using WoD.Sdk.Beta.Be.Scfd.Testing.Reads;
+using WoD.Sdk.Beta.Be.Scfd.Testing.Sources;
+using Scfd.Tests.Conformance.Posts;
 
-namespace Scfd.Tests.Conformance.Posts;
+namespace Scfd.Tests.Conformance.Sources;
 
-/// <summary>Runs read broker conformance over the PostgreSQL module.</summary>
-public sealed class ModuleScfdReadConformanceTests(PostModuleFixture fixture)
-    : ScfdReadBrokerConformance, IClassFixture<PostModuleFixture>, IDisposable
+/// <summary>Runs source directory conformance over the PostgreSQL module.</summary>
+public sealed class ModuleContentSourceDirectoryConformanceTests(PostModuleFixture fixture)
+    : ContentSourceDirectoryBrokerConformance, IClassFixture<PostModuleFixture>, IDisposable
 {
     private readonly IServiceScope scope = fixture.Services.CreateScope();
 
     protected override IRegistrationBroker Registry => scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
     protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
-    protected override IScfdReadBroker Broker => scope.ServiceProvider.GetRequiredService<IScfdReadBroker>();
+    protected override IContentSourceDirectoryBroker Broker => scope.ServiceProvider.GetRequiredService<IContentSourceDirectoryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     protected override Task TurnOffCatalogEntryAsync(ContentSourceModel source) => CatalogEntrySeedWriter.TurnOffAsync(fixture.ConnectionString, source.Id);
 
@@ -27,13 +27,13 @@ public sealed class ModuleScfdReadConformanceTests(PostModuleFixture fixture)
 }
 
 /// <summary>Runs the same conformance through the HTTP broker.</summary>
-public sealed class ClientScfdReadConformanceTests(PostClientFixture fixture)
-    : ScfdReadBrokerConformance, IClassFixture<PostClientFixture>
+public sealed class ClientContentSourceDirectoryConformanceTests(PostClientFixture fixture)
+    : ContentSourceDirectoryBrokerConformance, IClassFixture<PostClientFixture>
 {
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
-    protected override IScfdReadBroker Broker => fixture.Services.GetRequiredService<IScfdReadBroker>();
+    protected override IContentSourceDirectoryBroker Broker => fixture.Services.GetRequiredService<IContentSourceDirectoryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     protected override Task TurnOffCatalogEntryAsync(ContentSourceModel source) => CatalogEntrySeedWriter.TurnOffAsync(fixture.ConnectionString, source.Id);
 }

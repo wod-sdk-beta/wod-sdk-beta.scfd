@@ -2,7 +2,7 @@ import { computed, shallowRef } from 'vue';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import type {
   CatalogContentSourceModel,
-  ContentPublisherModel,
+  ContentPublisherDto,
   ContentSourceCapabilitiesModel,
   ContentSourceModel,
   ContentSourceOverviewModel,
@@ -12,6 +12,7 @@ import type {
   TenantModel,
 } from '../../contracts';
 import type { ScfdClient } from '../../kit';
+import { createBundledRead } from './BundledRead';
 import { createLatestRead, createReadSlot, settle, timed } from './ConsoleRead';
 import { failureText } from './FailureText';
 import { ReadState } from './ReadState';
@@ -19,13 +20,15 @@ import { ReadState } from './ReadState';
 /** The `document.visibilityState` of a page nobody sees. @internal */
 const HiddenVisibility = 'hidden';
 
-/** How often the pool refreshes unless the host says otherwise (milliseconds). @internal */
+/** How often the pool refreshes without a live run feed, unless the host says otherwise (milliseconds). @internal */
 const DefaultRefreshMs = 5000;
 
 /** Configures the pool's reads. @internal */
 interface ConsolePoolOptions {
   /** Whether the session may read the source catalog, which only operators see. */
   readonly canReadCatalog: () => boolean;
+  /** Whether the session may read runs; the hub refuses one that may not. */
+  readonly canReadRuns: () => boolean;
   /** Called after each finished refresh, with why the workspace could not be read, if it could not. */
   readonly onRefreshed: (failure?: ApiFailure) => void;
   readonly refreshIntervalMs: number | undefined;
@@ -36,28 +39,31 @@ function newestFirst(a: RunModel, b: RunModel) {
   return b.queuedAtUtc.localeCompare(a.queuedAtUtc);
 }
 
-/** Everything the console reads of the open workspace and keeps on screen, refreshed while the tab is visible. */
-export function createConsolePool({ canReadCatalog, onRefreshed, refreshIntervalMs }: ConsolePoolOptions) {
+/** Everything the console reads of the open workspace and keeps on screen: on a run's change, else on a timer. */
+export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, refreshIntervalMs }: ConsolePoolOptions) {
   const tenants = createReadSlot<readonly TenantModel[]>([]);
   const sources = createReadSlot<readonly ContentSourceModel[]>([]);
   const pipelines = createReadSlot<readonly PipelineModel[]>([]);
   const overviews = createReadSlot<readonly ContentSourceOverviewModel[]>([]);
-  const publishers = createReadSlot<readonly ContentPublisherModel[]>([]);
+  const publishers = createReadSlot<readonly ContentPublisherDto[]>([]);
   const subscriptions = createReadSlot<readonly SubscriptionModel[]>([]);
   /** The instance's source catalog: every registered source and whether this instance turned it on. */
   const catalog = createReadSlot<readonly CatalogContentSourceModel[]>([]);
   /** Every pipeline's newest runs, read in one request. */
   const runList = createReadSlot<readonly RunModel[]>([]);
-  const slots = [tenants, sources, pipelines, overviews, publishers, subscriptions, catalog, runList];
+  const refreshed = [tenants, sources, pipelines, overviews, publishers, subscriptions, runList];
   const capabilities = shallowRef<Readonly<Record<string, ContentSourceCapabilitiesModel>>>({});
   const capabilityErrors = shallowRef<Readonly<Record<string, string>>>({});
 
   let api: ScfdClient | null = null;
-  /** Cancels the retries under way once a newer refresh starts: their answers would be older than its own. */
+  /** Cancels the retries and change reads under way once a newer read starts: their answers would be older. */
   let retries = new AbortController();
   /** Cancels what the open connection reads outside a refresh. */
   let connection = new AbortController();
   let timer: ReturnType<typeof setInterval> | undefined;
+  /** Whether the run feed is connected and tells of changes, so nothing is asked on the timer. */
+  let isLive = false;
+  let unsubscribe: (() => void) | undefined;
   const requestedCapabilities = new Set<string>();
 
   /** Every loaded run of the pool, newest first. */
@@ -68,7 +74,38 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
     if (!open) return;
     retries.abort();
     retries = new AbortController();
+    changes.clear();
     const reading = timed(signal);
+    const [failure] = await Promise.all([
+      readRunLists(open, signal, reading),
+      publishers.land(signal, () => open.listContentPublishers(reading)),
+      subscriptions.land(signal, () => open.listSubscriptions(reading)),
+      tenants.land(signal, () => open.listTenants(reading)),
+    ]);
+    if (signal.aborted) return;
+    onRefreshed(failure);
+    // The sidebar counts the available sources, so an operator's session reads the catalog once, outside the poll.
+    if (catalog.state.value === ReadState.Loading) void catalogRead.join();
+  });
+
+  /** Reads again what a run's change moves, once for the changes that arrive together. */
+  const changes = createBundledRead(async () => {
+    const open = api;
+    // A hidden tab asks nothing: it refreshes when it is seen again.
+    if (!open || document.visibilityState === HiddenVisibility) return;
+    const opened = connection.signal;
+    // The refresh under way may have asked before the change.
+    if (poolRead.isReading) await poolRead.join();
+    if (opened.aborted) return;
+    retries.abort();
+    retries = new AbortController();
+    const signal = AbortSignal.any([opened, retries.signal]);
+    const failure = await readRunLists(open, signal, timed(signal));
+    if (!signal.aborted) onRefreshed(failure);
+  });
+
+  /** Reads the runs and the lists they move; resolves to why the workspace could not be read, if it could not. */
+  async function readRunLists(open: ScfdClient, signal: AbortSignal, reading: AbortSignal) {
     // Adapter metadata is asked per source, so it waits for the lists that name them, and no slower list holds it.
     const registryRead = Promise.all([
       sources.land(signal, () => open.listContentSources(reading)),
@@ -80,18 +117,12 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
     const [[sourceResult, pipelineResult], overviewResult] = await Promise.all([
       registryRead,
       overviews.land(signal, () => open.listContentSourceOverview(reading)),
-      publishers.land(signal, () => open.listContentPublishers(reading)),
-      subscriptions.land(signal, () => open.listSubscriptions(reading)),
-      tenants.land(signal, () => open.listTenants(reading)),
       runList.land(signal, () => open.listRuns([], reading)),
     ]);
-    if (signal.aborted) return;
+    if (signal.aborted) return undefined;
     if (!overviewResult.ok && sourceResult.ok) keepSourceStatuses(sourceResult.value);
-    const failed = [sourceResult, pipelineResult, overviewResult].find((result) => !result.ok);
-    onRefreshed(failed?.failure);
-    // The sidebar counts the available sources, so an operator's session reads the catalog once, outside the poll.
-    if (catalog.state.value === ReadState.Loading) void catalogRead.join();
-  });
+    return [sourceResult, pipelineResult, overviewResult].find((result) => !result.ok)?.failure;
+  }
 
   const catalogRead = createLatestRead(async (signal) => {
     const open = api;
@@ -138,14 +169,51 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
     );
   }
 
+  /** Whether a list or a source's metadata failed its last read, so it is asked again without waiting for a change. */
+  function hasFailedRead() {
+    return (
+      refreshed.some((slot) => slot.state.value === ReadState.Stale || slot.state.value === ReadState.Unavailable) ||
+      Object.values(capabilityErrors.value).some(Boolean)
+    );
+  }
+
+  /** The timer's turn: it asks only while no feed tells of changes, or to heal a failed read. */
+  function poll() {
+    if (document.visibilityState === HiddenVisibility || poolRead.isReading) return;
+    if (!isLive || hasFailedRead()) void poolRead.start();
+  }
+
+  /** Reads what the feed does not tell of, such as another operator's edits, when a followed tab is seen again. */
+  function onVisibilityChange() {
+    if (isLive && document.visibilityState !== HiddenVisibility && !poolRead.isReading) void poolRead.start();
+  }
+
+  function follow(client: ScfdClient) {
+    if (!client.runFeed || !canReadRuns()) return;
+    unsubscribe = client.runFeed.subscribe({
+      onRunChanged: changes.note,
+      onResync: changes.note,
+      onConnectionChanged(isConnected) {
+        isLive = isConnected;
+        // What changed before the connection opened was not told.
+        if (isConnected) changes.note();
+      },
+    });
+  }
+
   function close() {
     api = null;
     clearInterval(timer);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    unsubscribe?.();
+    unsubscribe = undefined;
+    isLive = false;
+    changes.clear();
     connection.abort();
     poolRead.cancel();
     catalogRead.cancel();
     requestedCapabilities.clear();
-    for (const slot of slots) slot.reset();
+    for (const slot of [...refreshed, catalog]) slot.reset();
     capabilities.value = {};
     capabilityErrors.value = {};
   }
@@ -167,9 +235,9 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
       close();
       api = client;
       connection = new AbortController();
-      timer = setInterval(() => {
-        if (document.visibilityState !== HiddenVisibility && !poolRead.isReading) void poolRead.start();
-      }, refreshIntervalMs ?? DefaultRefreshMs);
+      timer = setInterval(poll, refreshIntervalMs ?? DefaultRefreshMs);
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      follow(client);
       void poolRead.start();
     },
     /** Stops reading and forgets what was read. */
@@ -196,3 +264,5 @@ export function createConsolePool({ canReadCatalog, onRefreshed, refreshInterval
     },
   };
 }
+
+export type ConsolePool = ReturnType<typeof createConsolePool>;

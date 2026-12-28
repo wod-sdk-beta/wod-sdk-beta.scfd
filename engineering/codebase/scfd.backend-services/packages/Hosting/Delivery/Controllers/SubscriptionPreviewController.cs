@@ -14,7 +14,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Delivery.Controllers;
 
 /// <summary>Counts what a selector would deliver over the stored posts, before a subscription holds it.</summary>
 [ApiController]
-[Route("api/subscriptions/preview")]
+[Route(DeliveryRouteConstants.SubscriptionPreview)]
 public sealed class SubscriptionPreviewController(ISender sender, CallerResolver callers) : ControllerBase
 {
     /// <summary>Judges a window's changed live and suspect posts against a selector, saved or not; writes nothing.</summary>

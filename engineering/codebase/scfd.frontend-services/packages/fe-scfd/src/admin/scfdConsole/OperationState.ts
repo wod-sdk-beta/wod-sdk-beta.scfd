@@ -1,4 +1,4 @@
-import { OperationResultStatus } from '../../contracts';
+import { StepOperationStatus } from '../../contracts';
 
 /** Defines where one operation of a run stands. */
 export const OperationState = {
@@ -8,7 +8,7 @@ export const OperationState = {
   Pending: 'pending',
   /** Refers to the running state. */
   Running: 'running',
-  ...OperationResultStatus,
+  ...StepOperationStatus,
 } as const;
 
 export type OperationState = (typeof OperationState)[keyof typeof OperationState];

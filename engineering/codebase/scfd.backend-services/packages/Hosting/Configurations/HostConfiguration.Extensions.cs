@@ -52,7 +52,7 @@ public static partial class HostConfiguration
         builder.Services.AddScfdDelivery();
         builder.Services.AddScfdSubscriptionPreview();
         builder.Services.AddScfdSubjectReads();
-        builder.Services.AddScfdReads();
+        builder.Services.AddScfdPostSearch();
         builder.Services.AddScfdContentSources();
         builder.Services.AddScfdEngine();
         builder.Services.AddValidatedSettings<ScfdEngineOptions>(builder.Configuration, "Scfd:Worker", options => options

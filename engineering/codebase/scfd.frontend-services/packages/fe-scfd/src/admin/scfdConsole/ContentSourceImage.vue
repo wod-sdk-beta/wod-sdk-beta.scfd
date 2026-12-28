@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { watch, type ImgHTMLAttributes } from 'vue';
-import type { ContentSourceImagePreset } from '../../contracts/ContentSourceImagePolicy';
+import type { ContentSourceImagePreset } from '../../contracts/ContentSourceImagePolicyModel';
 import { useContentSourceImages } from './UseContentSourceImages';
 
 const props = defineProps<{
@@ -11,7 +11,7 @@ const props = defineProps<{
   decoding?: 'async' | 'sync' | 'auto';
   referrerpolicy?: ImgHTMLAttributes['referrerpolicy'];
 }>();
-const emit = defineEmits<{ error: [] }>();
+const emit = defineEmits<{ load: []; error: [] }>();
 const images = useContentSourceImages(
   () => [props.src],
   () => props.preset,
@@ -32,6 +32,7 @@ watch(
     :loading="props.loading"
     :decoding="props.decoding"
     :referrerpolicy="props.referrerpolicy"
+    @load="emit('load')"
     @error="emit('error')"
   />
 </template>

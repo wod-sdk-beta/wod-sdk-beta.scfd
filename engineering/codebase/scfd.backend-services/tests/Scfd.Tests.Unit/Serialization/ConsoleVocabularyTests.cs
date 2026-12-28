@@ -12,6 +12,7 @@ using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -33,43 +34,24 @@ public sealed partial class ConsoleVocabularyTests
 
     private static readonly IReadOnlyDictionary<string, Type> Enums = EnumsByName();
 
-    /// <summary>Holds the vocabularies whose C# source is not the enum of the same name.</summary>
+    /// <summary>Holds the vocabularies whose values are not simply those of the C# enum of the same name.</summary>
     private static readonly IReadOnlyDictionary<string, Func<IEnumerable<string>>> Named = new Dictionary<string, Func<IEnumerable<string>>>
     {
-        ["AccessType"] = Of<EventAccessType>,
-        ["AttentionKind"] = Of<ContentSourceAttentionType>,
-        ["AttentionSeverity"] = Of<ContentSourceAttentionSeverityLevel>,
-        ["BuildYearRole"] = Of<ListingBuildYearRoleType>,
-        ["CallErrorKind"] = () => Of(Enums["AiErrorKind"]),
-        ["CallOutcome"] = () => Of(Enums["AiOutcome"]),
-        ["CatalogContentSourceKind"] = Of<CatalogType>,
-        ["CatalogContentSourceState"] = Of<CatalogStatus>,
-        // A date is stated or estimated; a rental term is present, absent or in conflict.
-        ["Certainty"] = () => Of<DateCertaintyType>().Concat(Of<RentalTermStatus>().Except(Of(RentalTermStatus.Unknown))),
-        ["CommercialType"] = Of<ListingCommercialType>,
-        ["ContentSourceOverviewState"] = Of<ContentSourceCollectionStatus>,
+        ["ChallengeType"] = () => Written<HostHealthModel>("LastChallengeType"),
         ["ContentSourcePostFilterKey"] = () => ContentSourcePostFilterKeys.All,
         ["ExtractionUseCaseType"] = () => Written<ProcessedExtractionModel>("UseCaseType"),
-        ["HostChallengeKind"] = () => Written<HostHealthModel>("LastChallengeType"),
-        ["LinkCheckOutcome"] = () => Written<PostLinkModel>("LastCheckOutcomeType"),
         ["LinkCheckRunKind"] = () => Written<PostLinkModel>("LastCheckRunType"),
-        ["MentionKind"] = Of<LocationType>,
-        ["OfferType"] = Of<ListingOfferType>,
-        ["OperationResultStatus"] = Of<StepOperationStatus>,
+        ["LinkSignalType"] = () => Written<PostLinkModel>("LastCheckOutcomeType"),
         ["PipelineStageKind"] = () => PipelineStageKinds.All.SelectMany(kind => Of(kind)),
-        ["PriceBasis"] = Of<ListingPriceBasisType>,
-        ["ProcessedSubjectType"] = Of<PostSubjectType>,
         ["ProcessingPassType"] = () => Written<ProcessedPassModel>("PassType"),
-        ["PropertyType"] = Of<ListingPropertyType>,
-        ["SpaceUse"] = Of<ListingSpaceUseType>,
-        ["StageMode"] = Of<ContentSourceStageModeType>,
-        ["SubscriptionMode"] = Of<DeliveryModeType>,
+        // An unknown term has no claim to quote, so the API never serves it.
+        ["RentalTermStatus"] = () => Of<RentalTermStatus>().Except(Of(RentalTermStatus.Unknown)),
     };
 
     /// <summary>Holds the vocabularies and members no C# type declares, each with the reason.</summary>
     private static readonly IReadOnlyDictionary<string, string> ConsoleOnly = new Dictionary<string, string>
     {
-        ["AttentionKind.WorkerOff"] = "The console adds this row from the worker switch; the summary sends no such attention.",
+        ["ContentSourceAttentionType.WorkerOff"] = "The console adds this row from the worker switch; the summary sends no such attention.",
         ["CaptureFlag"] = "The server writes these flags as text; ConsoleContractPagesTests records the ones a post carries.",
     };
 
@@ -88,8 +70,19 @@ public sealed partial class ConsoleVocabularyTests
             "contentSourceOverview" => ContentSourceRouteConstants.Overview,
             "contentSourceCatalog" => ContentSourceRouteConstants.Catalog,
             "contentPublishers" => ContentSourceRouteConstants.ContentPublishers,
+            "contentSourceImageSettings" => ContentSourceRouteConstants.ImageSettings,
             "posts" => PostRouteConstants.Posts,
+            "runs" => RunRouteConstants.Runs,
+            "hosts" => RunRouteConstants.Hosts,
+            "subscriptions" => DeliveryRouteConstants.Subscriptions,
             // The server declares these paths on its controllers only.
+            _ => null,
+        },
+        ["ScfdHubConstants"] = member => member switch
+        {
+            "path" => ScfdHubServiceExtensions.HubPath,
+            "runChanged" => nameof(IScfdHubClient.RunChanged),
+            "runsResync" => nameof(IScfdHubClient.RunsResync),
             _ => null,
         },
         ["ScfdScopeConstants"] = member => Constant(typeof(ScfdScopeConstants), member),

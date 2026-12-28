@@ -58,8 +58,8 @@ public sealed class ScfdClientRedirectTests
         using var provider = services.BuildServiceProvider();
         var factory = provider.GetRequiredService<IHttpMessageHandlerFactory>();
 
-        // The read broker shares the registration broker's client.
-        foreach (var broker in brokers.Except(["IScfdReadBroker"]))
+        // The source directory broker shares the registration broker's client.
+        foreach (var broker in brokers.Except(["IContentSourceDirectoryBroker"]))
         {
             var handler = factory.CreateHandler(broker);
             while (handler is DelegatingHandler delegating)

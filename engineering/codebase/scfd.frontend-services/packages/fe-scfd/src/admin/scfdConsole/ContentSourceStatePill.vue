@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed } from 'vue';
-import { type ContentSourceOverviewModel, ContentSourceOverviewState } from '../../contracts';
+import { type ContentSourceOverviewModel, ContentSourceCollectionStatus } from '../../contracts';
 import {
   contentSourceRunState,
   contentSourceStateLabel,
@@ -16,7 +16,7 @@ const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const reason = computed(() => contentSourceUnavailableReason(props.source));
 const label = computed(() => contentSourceStateLabel(props.source).toLowerCase());
 const variant = computed(() =>
-  contentSourceRunState(props.source) === ContentSourceOverviewState.NeedsAttention
+  contentSourceRunState(props.source) === ContentSourceCollectionStatus.NeedsAttention
     ? InertPillVariant.Warning
     : InertPillVariant.Neutral,
 );
@@ -26,9 +26,10 @@ const variant = computed(() =>
   <Tooltip v-if="reason" :content="reason" :open-delay="200">
     <InertPill
       :variant="variant"
+      is-focusable
       class="relative z-10"
-      :class="[CoarseHitArea.After, FocusRing.Default]"
-      v-bind="{ tabindex: 0, 'data-source-unavailable': '' }"
+      :class="CoarseHitArea.After"
+      v-bind="{ 'data-source-unavailable': '' }"
     >
       {{ label }}
       <span class="sr-only">. {{ reason }}</span>

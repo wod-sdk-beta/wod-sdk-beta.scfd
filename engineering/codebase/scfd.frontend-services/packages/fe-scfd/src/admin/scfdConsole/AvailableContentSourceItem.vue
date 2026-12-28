@@ -6,7 +6,7 @@ import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type CatalogContentSourceModel,
-  CatalogContentSourceState,
+  CatalogStatus,
   PlatformInstanceType,
   ScfdScopeConstants,
 } from '../../contracts';
@@ -32,7 +32,7 @@ const isRow = computed(() => props.view === GalleryView.Rows);
 const canTurnOn = computed(() => session.canOperate.value && session.can(ScfdScopeConstants.contentSourcesManage));
 const platformInstanceType = computed(() => props.entry.hosts[0]?.platformInstanceType ?? PlatformInstanceType.Other);
 const kind = computed(() => CatalogKinds.find((item) => item.kind === props.entry.type)?.pill ?? props.entry.type);
-const isOff = computed(() => props.entry.status === CatalogContentSourceState.Off);
+const isOff = computed(() => props.entry.status === CatalogStatus.Off);
 
 async function turnOn() {
   if (!canTurnOn.value || pending.value) return;

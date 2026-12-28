@@ -1,5 +1,5 @@
 import { computed, inject, onScopeDispose, shallowRef, watch } from 'vue';
-import type { ContentSourceImagePreset } from '../../contracts/ContentSourceImagePolicy';
+import type { ContentSourceImagePreset } from '../../contracts/ContentSourceImagePolicyModel';
 import { ScfdConsoleKey } from './ScfdConsole';
 
 /** Bytes in one mebibyte. @internal */

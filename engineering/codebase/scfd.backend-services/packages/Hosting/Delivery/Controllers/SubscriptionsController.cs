@@ -15,7 +15,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Delivery.Controllers;
 
 /// <summary>Exposes tenant-owned pipeline and selector subscriptions and resumable pull delivery.</summary>
 [ApiController]
-[Route("api/subscriptions")]
+[Route(DeliveryRouteConstants.Subscriptions)]
 public sealed class SubscriptionsController(ISender sender, CallerResolver callers) : ControllerBase
 {
     /// <summary>Subscribes a tenant to a pipeline, or with a selector to Layer 1 tags and sources.</summary>
@@ -34,7 +34,7 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
     /// <summary>Lists subscriptions owned by the caller.</summary>
     [HttpGet]
     [Authorize(Policy = AccessPolicies.AnyCaller)]
-    public async Task<IActionResult> List([FromQuery] Guid? tenantId, CancellationToken ct)
+    public async Task<IActionResult> List([FromQuery(Name = DeliveryRouteConstants.TenantIdParameter)] Guid? tenantId, CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ListSubscriptionsQuery(tenantId, resolvedCaller), ct);
@@ -58,9 +58,10 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
     }
 
     /// <summary>Reads a snapshot-stable event page, returning a cursor suitable for a later poll.</summary>
-    [HttpGet("{subscriptionId:guid}/events")]
+    [HttpGet("{subscriptionId:guid}/" + DeliveryRouteConstants.Events)]
     [Authorize(Policy = ScfdScopeConstants.EventsRead)]
-    public async Task<IActionResult> Pull(Guid subscriptionId, [FromQuery] string? cursor, [FromQuery] int limit = 100, CancellationToken ct = default)
+    public async Task<IActionResult> Pull(Guid subscriptionId, [FromQuery(Name = DeliveryRouteConstants.CursorParameter)] string? cursor,
+        [FromQuery(Name = DeliveryRouteConstants.LimitParameter)] int limit = 100, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new PullSubscriptionEventsQuery(subscriptionId, cursor, limit, resolvedCaller), ct);
@@ -71,7 +72,7 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
     }
 
     /// <summary>Replaces a selector subscription's selector and re-judges its window on the same cursor.</summary>
-    [HttpPut("{subscriptionId:guid}/selector")]
+    [HttpPut("{subscriptionId:guid}/" + DeliveryRouteConstants.Selector)]
     [Authorize(Policy = ScfdScopeConstants.SubscriptionsManage)]
     public async Task<IActionResult> SetSelector(Guid subscriptionId, [FromBody] SelectorUpdate update, CancellationToken ct)
     {
@@ -84,7 +85,7 @@ public sealed class SubscriptionsController(ISender sender, CallerResolver calle
     }
 
     /// <summary>Moves a subscription between active and suspended, or to archived, which is final.</summary>
-    [HttpPut("{subscriptionId:guid}/state")]
+    [HttpPut("{subscriptionId:guid}/" + DeliveryRouteConstants.State)]
     [Authorize(Policy = ScfdScopeConstants.SubscriptionsManage)]
     public async Task<IActionResult> SetState(Guid subscriptionId, [FromBody] SubscriptionStateUpdate update, CancellationToken ct)
     {

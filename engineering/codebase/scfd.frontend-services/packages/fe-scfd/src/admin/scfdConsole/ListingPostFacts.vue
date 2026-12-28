@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { BuildYearRole, type ListingProjection } from '../../contracts';
+import { ListingBuildYearRoleType, type ListingProjection } from '../../contracts';
 import { areaOf, floorOf, textOf, wordOf, yearOf } from './ListingWords';
 
 /** A JSON pointer escape for a slash. @internal */
@@ -31,9 +31,9 @@ function entriesOf<Entry>(list: readonly Entry[] | undefined): Entry[] {
 
 const buildYearLabel = computed(() => {
   switch (props.listing.property.buildYear?.roleType) {
-    case BuildYearRole.BuiltOrHandover:
+    case ListingBuildYearRoleType.BuiltOrHandover:
       return 'Built or handed over';
-    case BuildYearRole.Handover:
+    case ListingBuildYearRoleType.Handover:
       return 'Handover';
     default:
       return 'Year built';

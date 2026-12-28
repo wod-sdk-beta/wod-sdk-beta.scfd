@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { OfferType, type ListingProjection } from '../../contracts';
+import { ListingOfferType, type ListingProjection } from '../../contracts';
 import { listPriceOf, textOf } from './ListingWords';
 
 /** A listing's first offer: the rent or asking price, then its terms. Renders nothing for a listing with no offer. */
@@ -11,9 +11,9 @@ const price = computed(() => listPriceOf(offer.value?.price, offer.value?.period
 const previous = computed(() => listPriceOf(offer.value?.previousPrice));
 const heading = computed(() => {
   switch (offer.value?.transactionType) {
-    case OfferType.Rent:
+    case ListingOfferType.Rent:
       return 'Rent';
-    case OfferType.Sale:
+    case ListingOfferType.Sale:
       return 'Asking price';
     default:
       return 'Offer';

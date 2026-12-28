@@ -13,7 +13,7 @@ dotnet add package WoD.Sdk.Beta.Be.Scfd.Module --prerelease
 ```csharp
 services.AddScfd().Configure(options => options.ConnectionString = "Host=…;Database=app;…");
 services.AddScfdFetching();
-services.AddScfdReaders();
+services.AddScfdReaders().BindGenericReaders(ContentSourceReadMethod.Feed); // the read methods the generic readers serve
 services.AddScfdExtraction();
 services.AddScfdPosts();
 services.AddScfdDelivery();
@@ -46,6 +46,7 @@ A publisher or source the loaded packages do not declare stays exactly as stored
 - `IPostBroker` — immutable captures, deduplication, field provenance, deletion checks and reviewed merges.
 - `IDeliveryBroker` — pipeline subscriptions and resumable pull events with immutable revision payloads.
 - `IContentSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.
+- `IContentSourceDirectoryBroker` — the sources that are on and their publishers; `AddScfdContentSources()` adds both.
 - `IPostTagsBroker` — the Layer 1 `post-tags` pass over the shared AI contract: `AddScfdPostTags()` and
   `AddScfdPostTagsWorker()`; post writes queue it only when `PostTagsOptions.Enabled` is set and the host composes
   the AI module. Its taxonomy is IAB Tech Lab Content Taxonomy 3.1 (CC BY 3.0).

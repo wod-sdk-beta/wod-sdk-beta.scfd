@@ -5,8 +5,8 @@ import type { ContentSourceFilteredPage, ContentSourcePostQuery } from './Conten
 import type { PostType } from './WireVocabularies';
 import {
   type AiFailureReasonType,
-  type CallErrorKind,
-  type CallOutcome,
+  type AiErrorKind,
+  type AiOutcome,
   DateCertaintyType,
   DatePrecisionLevel,
   type ExtractionStatus,
@@ -16,7 +16,7 @@ import {
 } from './WireVocabularies';
 
 /** Defines the subject types a `post-tags` answer names. */
-export const ProcessedSubjectType = {
+export const PostSubjectType = {
   /** Refers to the event type. */
   Event: 'event',
   /** Refers to the listing type. */
@@ -27,7 +27,7 @@ export const ProcessedSubjectType = {
   Unsure: 'unsure',
 } as const;
 
-export type ProcessedSubjectType = (typeof ProcessedSubjectType)[keyof typeof ProcessedSubjectType];
+export type PostSubjectType = (typeof PostSubjectType)[keyof typeof PostSubjectType];
 
 /** Mirrors `ProcessedAnswerModel`: who answered, with which prompt, at what cost, how fast and with how many tokens. */
 export interface ProcessedAnswerModel {
@@ -70,9 +70,13 @@ export interface ProcessedTagsModel {
   /** `done`, `failed` or `unavailable`. */
   readonly status: ExtractionStatus;
   readonly errorType?: AiFailureReasonType;
+  /** Whether SCFD gave the pass up after repeated failures; a new text, re-run or backfill queues it again. */
+  readonly isParked: boolean;
+  /** The tries counted against the pass's queued work; 0 when nothing waits or nothing failed. */
+  readonly failureCount: number;
   /** Whether the answer is about the post's current title and text. */
   readonly isCurrent: boolean;
-  readonly subjectType?: ProcessedSubjectType;
+  readonly subjectType?: PostSubjectType;
   /** The nodes the answer kept, the primary one first. */
   readonly domains: readonly ProcessedDomainModel[];
   readonly topics: readonly string[];
@@ -142,6 +146,10 @@ export interface ProcessedExtractionModel {
   readonly useCaseType: ExtractionUseCaseType;
   readonly status: ExtractionStatus;
   readonly errorType?: AiFailureReasonType;
+  /** Whether SCFD gave the pass up after repeated failures; a new text, re-run or backfill queues it again. */
+  readonly isParked: boolean;
+  /** The tries counted against the pass's queued work; 0 when nothing waits or nothing failed. */
+  readonly failureCount: number;
   /** `announcement`, `update`, `report`, `mention` or `unsure`. */
   readonly roleType?: SubjectRoleType;
   readonly event?: ProcessedEventSummary;
@@ -194,6 +202,10 @@ export interface ProcessedPassModel {
   /** `done`, `failed` or `unavailable`. */
   readonly status: ExtractionStatus;
   readonly errorType?: AiFailureReasonType;
+  /** Whether SCFD gave the pass up after repeated failures; a new text, re-run or backfill queues it again. */
+  readonly isParked: boolean;
+  /** The tries counted against the pass's queued work; 0 when nothing waits or nothing failed. */
+  readonly failureCount: number;
   /** The AI module's inference id the answer ran as — its run in the inference log. */
   readonly inferenceId?: string;
   readonly answer: ProcessedAnswerModel;
@@ -213,9 +225,9 @@ export interface ProcessedAttemptModel {
   /** The call's number within its run, from 1, when the AI module retried it. */
   readonly attempt: number;
   /** How the call ended. */
-  readonly outcome: CallOutcome;
+  readonly outcome: AiOutcome;
   /** The error's kind for a call that did not succeed. */
-  readonly errorKind?: CallErrorKind;
+  readonly errorKind?: AiErrorKind;
   readonly error?: string;
   readonly costMicroUsd: number;
   /** Whether the route had a price, so `costMicroUsd` is a real cost rather than zero. */

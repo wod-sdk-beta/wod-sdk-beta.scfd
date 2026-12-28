@@ -7,11 +7,15 @@ using System.Text.Json;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Console;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using Scfd.Tests.Shared;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -199,6 +203,68 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         (await PostAsync(client, "/api/tenants", """{"slug":"console-created","name":"Console"}""")).StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
+    [Fact]
+    public async Task Hub_ShouldPushRunChanged_OverAWebSocket_ToASessionThatMayReadRuns()
+    {
+        using var admin = await SessionAsync(Guid.NewGuid(), [], _operator);
+        admin.DefaultRequestHeaders.Add("X-Csrf-Token", await CsrfAsync(admin));
+        using var reader = await SessionAsync(_organization, "pipelines:read");
+        using var postsOnly = await SessionAsync(_organization, "posts:read");
+        using var anonymous = Client();
+        var source = await new HostSourceDeclarer(_host.Services).DeclareSiteAsync("feed.example");
+        var pipeline = await DataAsync(await PostAsync(admin, "/api/pipelines", $$"""{"contentSourceId":"{{source.Id}}"}"""));
+        var pipelineId = pipeline.GetProperty("id").GetString()!;
+        // A run queued before the listener holds its LISTEN would announce nothing.
+        await _host.Services.GetRequiredService<PostgresRunChangeFeed>().Listening.WaitAsync(TimeSpan.FromSeconds(10));
+        var received = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var connection = BrowserHub(reader);
+        connection.On<JsonElement>("RunChanged", message => received.TrySetResult(message.Clone()));
+        await connection.StartAsync();
+
+        var run = await DataAsync(await PostAsync(admin, "/api/runs", $$"""{"pipelineId":"{{pipelineId}}"}"""));
+        var message = await received.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        message.GetProperty("runId").GetGuid().Should().Be(run.GetProperty("id").GetGuid());
+        message.GetProperty("pipelineId").GetString().Should().Be(pipelineId);
+        await using var forbidden = BrowserHub(postsOnly);
+        await using var signedOut = BrowserHub(anonymous);
+        await forbidden.Invoking(hub => hub.StartAsync()).Should().ThrowAsync<Exception>().WithMessage("*403*");
+        await signedOut.Invoking(hub => hub.StartAsync()).Should().ThrowAsync<Exception>().WithMessage("*401*");
+    }
+
+    /// <summary>A browser adds a same-site cookie to no socket another site opens; without it the hub refuses.</summary>
+    [Fact]
+    public async Task SessionCookie_ShouldBeSameSite_SoAnotherSitesPageOpensNoHubSocketWithIt()
+    {
+        var attributes = (await SetCookieAsync(_organization, ["pipelines:read"], _operator)).Split("; ").Skip(1);
+
+        attributes.Should().Contain(["samesite=lax", "secure", "httponly"]);
+    }
+
+    /// <summary>Connects as the console's page does: one WebSocket with no negotiate, the session's cookie on it.</summary>
+    /// <param name="session">The client whose cookie the socket carries, if it holds one.</param>
+    private HubConnection BrowserHub(HttpClient session)
+    {
+        var server = _host.GetTestServer();
+        var cookie = session.DefaultRequestHeaders.TryGetValues("Cookie", out var values) ? values.Single() : null;
+
+        return new HubConnectionBuilder().WithUrl(new Uri(session.BaseAddress!, ScfdHubServiceExtensions.HubPath), options =>
+        {
+            options.Transports = HttpTransportType.WebSockets;
+            options.SkipNegotiation = true;
+            options.WebSocketFactory = async (context, cancellationToken) =>
+            {
+                var socket = server.CreateWebSocketClient();
+                socket.ConfigureRequest = request =>
+                {
+                    if (cookie is not null)
+                        request.Headers.Cookie = cookie;
+                };
+                return await socket.ConnectAsync(context.Uri, cancellationToken);
+            };
+        }).Build();
+    }
+
     private HttpClient Client()
     {
         var client = _host.GetTestClient();
@@ -212,6 +278,14 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
 
     private async Task<HttpClient> SessionAsync(Guid organization, string[] scopes, string subject)
     {
+        var client = Client();
+        client.DefaultRequestHeaders.Add("Cookie", (await SetCookieAsync(organization, scopes, subject)).Split(';')[0]);
+        return client;
+    }
+
+    /// <summary>Signs a session in and returns the cookie as the host sets it, attributes included.</summary>
+    private async Task<string> SetCookieAsync(Guid organization, string[] scopes, string subject)
+    {
         using var services = _host.Services.CreateScope();
         var context = new DefaultHttpContext { RequestServices = services.ServiceProvider };
         context.Request.Scheme = "https";
@@ -224,9 +298,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
         claims.AddRange(scopes.Select(scope => new Claim("org_permission", organization.ToString("D") + ":harvest:" + scope)));
         await context.SignInAsync(BffAuthenticationSchemeConstants.Cookie,
             new ClaimsPrincipal(new ClaimsIdentity(claims, BffAuthenticationSchemeConstants.Cookie)), new AuthenticationProperties());
-        var client = Client();
-        client.DefaultRequestHeaders.Add("Cookie", context.Response.Headers.SetCookie.Single()!.Split(';')[0]);
-        return client;
+        return context.Response.Headers.SetCookie.Single()!;
     }
 
     private static async Task<string> CsrfAsync(HttpClient client) =>

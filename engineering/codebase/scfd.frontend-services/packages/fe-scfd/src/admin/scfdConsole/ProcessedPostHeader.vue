@@ -8,9 +8,10 @@ import {
   type ContentSourceOverviewModel,
   type ContentSourceProcessedPostModel,
   PostStatus,
-  ProcessedSubjectType,
+  PostSubjectType,
   ExtractionStatus,
 } from '../../contracts';
+import { OverMediaStyle } from '../../to-extract/presentation/display/overMedia';
 import type { ConsolePlace } from './ScfdConsole';
 import ConsoleLink from './ConsoleLink.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
@@ -26,11 +27,12 @@ import ProviderMark from './ProviderMark.vue';
 import ContentSourceIcon from './ContentSourceIcon.vue';
 import ContentSourceImage from './ContentSourceImage.vue';
 import { kindGlyphOf, Glyph, ReportedKind } from './PostGlyphs';
-import { cardAnswer, subjectTypeWords, provenanceLines } from './ProcessedWords';
-import { imageSrcOf, webUrlOf } from './ContentSourceWords';
+import { cardAnswer, provenanceLines } from './ModelAnswerWords';
+import { subjectTypeWords } from './TagWords';
+import { imageSrcOf, webUrlOf } from './WebAddresses';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { UndeterminedLanguage } from './ContentSourceSections';
-import { ExtendedPlacement } from './ExtendedPlacement';
+import { ExtendedPlacement } from '../../to-extract/foundation/primitives/anchoredPositioner/ExtendedPlacement';
 
 /** The Processed card's image head, and the detail page's bounded photo frame under the badges. */
 defineOptions({ name: 'ProcessedPostHeader' });
@@ -54,6 +56,9 @@ const extraction = computed(() => props.post.extraction);
 const answer = computed(() => cardAnswer(tags.value, extraction.value));
 const failedImage = ref(false);
 const image = computed(() => (failedImage.value ? undefined : imageSrcOf(props.post.imageUrl)));
+/** The photo the card has drawn; until it loads, the card is as pale as one with none. */
+const drawnImage = ref<string>();
+const isPictured = computed(() => !!image.value && drawnImage.value === image.value);
 const photos = computed(() => {
   const urls = props.imageUrls?.map(imageSrcOf).filter((url): url is string => !!url);
   const first = imageSrcOf(props.post.imageUrl);
@@ -72,7 +77,7 @@ const postLanguage = computed(() => (props.post.language !== UndeterminedLanguag
 const subjectHelp = computed(() => {
   if (tags.value.status !== ExtractionStatus.Done)
     return [`Tagging ${tags.value.status}`, tags.value.errorType].filter(Boolean).join(' · ');
-  return tags.value.subjectType === ProcessedSubjectType.None
+  return tags.value.subjectType === PostSubjectType.None
     ? 'The tagging pass found no event or listing in this post.'
     : undefined;
 });
@@ -99,8 +104,9 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
           ? 'bg-muted'
           : 'bg-card'
         : 'bg-gradient-to-br from-primary-soft to-muted',
-      props.to && !image ? imagelessCardPillClass : undefined,
+      props.to && imagelessCardPillClass,
     ]"
+    v-bind="{ 'data-pictured': isPictured ? '' : undefined }"
   >
     <ul
       class="z-10 flex min-w-0 flex-wrap items-center gap-1.5 pe-10"
@@ -111,12 +117,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
       </li>
       <li v-else class="flex min-w-0">
         <Tooltip :content="subjectHelp" :is-disabled="!subjectHelp" :open-delay="150">
-          <InertPill
-            :variant="variant"
-            :size="Size.Md"
-            is-shrinkable
-            v-bind="{ tabindex: subjectHelp ? 0 : undefined }"
-          >
+          <InertPill :variant="variant" :size="Size.Md" is-shrinkable :is-focusable="!!subjectHelp">
             <template #leading><PillIcon :name="kindGlyphOf(tags.subjectType ?? ReportedKind.Other)" /></template>
             {{ StringExtensions.toLowerCase(subjectLabel) }}
           </InertPill>
@@ -148,6 +149,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
       decoding="async"
       referrerpolicy="no-referrer"
       v-bind="{ 'data-post-image': '' }"
+      @load="drawnImage = image"
       @error="failedImage = true"
     />
     <PhotoGallery v-else-if="!props.to && photos.length" :images="photos" :is-muted="removed" fixed-height />
@@ -162,8 +164,10 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
     </div>
     <div v-if="props.to" class="relative isolate grid min-w-0 gap-2">
       <div
-        class="pointer-events-none absolute -inset-x-4 -top-8 -bottom-4 -z-10 bg-gradient-to-t from-black/80 via-black/45 to-transparent backdrop-blur-xl [-webkit-mask-image:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)] [mask-image:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)]"
+        class="pointer-events-none absolute -inset-x-4 -top-8 -bottom-4 -z-10"
+        :class="OverMediaStyle.Fade"
         aria-hidden="true"
+        v-bind="{ 'data-media-fade': '' }"
       ></div>
       <ConsoleLink
         :to="props.to"

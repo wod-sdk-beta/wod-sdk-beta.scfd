@@ -88,21 +88,17 @@ export const AiFailureReasonType = {
 
 export type AiFailureReasonType = (typeof AiFailureReasonType)[keyof typeof AiFailureReasonType];
 
-/** Defines how sure a stated fact is. */
-export const Certainty = {
-  /** Refers to the stated certainty. */
-  Stated: 'stated',
-  /** Refers to the estimated certainty. */
-  Estimated: 'estimated',
-  /** Refers to the present certainty. */
-  Present: 'present',
-  /** Refers to the absent certainty. */
+/** Defines whether a post states a rental term. */
+export const RentalTermStatus = {
+  /** Refers to a term the post does not have. */
   Absent: 'absent',
-  /** Refers to the conflict certainty. */
+  /** Refers to a term the post states. */
+  Present: 'present',
+  /** Refers to a term the post states in conflicting ways. */
   Conflict: 'conflict',
 } as const;
 
-export type Certainty = (typeof Certainty)[keyof typeof Certainty];
+export type RentalTermStatus = (typeof RentalTermStatus)[keyof typeof RentalTermStatus];
 
 /** Defines how exactly a date is known. */
 export const DatePrecisionLevel = {
@@ -151,7 +147,7 @@ export const CadenceType = {
 export type CadenceType = (typeof CadenceType)[keyof typeof CadenceType];
 
 /** Defines what a listing offers. */
-export const OfferType = {
+export const ListingOfferType = {
   /** Refers to the rent type. */
   Rent: 'rent',
   /** Refers to the sale type. */
@@ -166,10 +162,10 @@ export const OfferType = {
   Unsure: 'unsure',
 } as const;
 
-export type OfferType = (typeof OfferType)[keyof typeof OfferType];
+export type ListingOfferType = (typeof ListingOfferType)[keyof typeof ListingOfferType];
 
 /** Defines what kind of property a listing offers. */
-export const PropertyType = {
+export const ListingPropertyType = {
   /** Refers to the apartment kind. */
   Apartment: 'apartment',
   /** Refers to the house kind. */
@@ -196,18 +192,18 @@ export const PropertyType = {
   Other: 'other',
 } as const;
 
-export type PropertyType = (typeof PropertyType)[keyof typeof PropertyType];
+export type ListingPropertyType = (typeof ListingPropertyType)[keyof typeof ListingPropertyType];
 
 /** Defines what a listing price is counted per. */
-export const PriceBasis = {
+export const ListingPriceBasisType = {
   /** Refers to the per-square-meter basis. */
   PerSquareMeter: 'per-square-meter',
 } as const;
 
-export type PriceBasis = (typeof PriceBasis)[keyof typeof PriceBasis];
+export type ListingPriceBasisType = (typeof ListingPriceBasisType)[keyof typeof ListingPriceBasisType];
 
 /** Defines what a listed space is used for. */
-export const SpaceUse = {
+export const ListingSpaceUseType = {
   /** Refers to the residential use. */
   Residential: 'residential',
   /** Refers to the commercial use. */
@@ -216,10 +212,10 @@ export const SpaceUse = {
   Mixed: 'mixed',
 } as const;
 
-export type SpaceUse = (typeof SpaceUse)[keyof typeof SpaceUse];
+export type ListingSpaceUseType = (typeof ListingSpaceUseType)[keyof typeof ListingSpaceUseType];
 
 /** Defines the kind of a commercial space. */
-export const CommercialType = {
+export const ListingCommercialType = {
   /** Refers to the office kind. */
   Office: 'office',
   /** Refers to the retail kind. */
@@ -232,10 +228,10 @@ export const CommercialType = {
   FoodService: 'food-service',
 } as const;
 
-export type CommercialType = (typeof CommercialType)[keyof typeof CommercialType];
+export type ListingCommercialType = (typeof ListingCommercialType)[keyof typeof ListingCommercialType];
 
 /** Defines how an event is entered. */
-export const AccessType = {
+export const EventAccessType = {
   /** Refers to the free kind. */
   Free: 'free',
   /** Refers to the ticketed kind. */
@@ -246,7 +242,7 @@ export const AccessType = {
   Unknown: 'unknown',
 } as const;
 
-export type AccessType = (typeof AccessType)[keyof typeof AccessType];
+export type EventAccessType = (typeof EventAccessType)[keyof typeof EventAccessType];
 
 /** Defines where an event occurrence stands. */
 export const OccurrenceStatus = {
@@ -307,7 +303,7 @@ export const MediaType = {
 export type MediaType = (typeof MediaType)[keyof typeof MediaType];
 
 /** Defines the kind of a location mention. */
-export const MentionKind = {
+export const LocationType = {
   /** Refers to the venue kind. */
   Venue: 'venue',
   /** Refers to the city kind. */
@@ -322,7 +318,7 @@ export const MentionKind = {
   Address: 'address',
 } as const;
 
-export type MentionKind = (typeof MentionKind)[keyof typeof MentionKind];
+export type LocationType = (typeof LocationType)[keyof typeof LocationType];
 
 /** Defines what a subscription follows, mirroring the backend `SubscriptionType`. */
 export const SubscriptionType = {
@@ -363,7 +359,7 @@ export const SelectorVerdictType = {
 export type SelectorVerdictType = (typeof SelectorVerdictType)[keyof typeof SelectorVerdictType];
 
 /** Defines how a subscription gets its posts. */
-export const SubscriptionMode = {
+export const DeliveryModeType = {
   /** Refers to the pull mode. */
   Pull: 'pull',
   /** Refers to the webhook mode. */
@@ -372,7 +368,7 @@ export const SubscriptionMode = {
   Both: 'both',
 } as const;
 
-export type SubscriptionMode = (typeof SubscriptionMode)[keyof typeof SubscriptionMode];
+export type DeliveryModeType = (typeof DeliveryModeType)[keyof typeof DeliveryModeType];
 
 /** Defines how a source read ended, mirroring the backend `FetchOutcomeType`. */
 export const FetchOutcomeType = {
@@ -495,7 +491,7 @@ export const CaptureFlag = {
 export type CaptureFlag = (typeof CaptureFlag)[keyof typeof CaptureFlag];
 
 /** Defines what a listing's build year states. */
-export const BuildYearRole = {
+export const ListingBuildYearRoleType = {
   /** Refers to the year the building was built or handed over. */
   BuiltOrHandover: 'builtOrHandover',
   /** Refers to the year the building is handed over. */
@@ -504,10 +500,10 @@ export const BuildYearRole = {
   Built: 'built',
 } as const;
 
-export type BuildYearRole = (typeof BuildYearRole)[keyof typeof BuildYearRole];
+export type ListingBuildYearRoleType = (typeof ListingBuildYearRoleType)[keyof typeof ListingBuildYearRoleType];
 
 /** Defines how a model call ended. */
-export const CallOutcome = {
+export const AiOutcome = {
   /** Refers to the succeeded outcome. */
   Succeeded: 'succeeded',
   /** Refers to the failed outcome. */
@@ -518,10 +514,10 @@ export const CallOutcome = {
   SchemaInvalid: 'schemaInvalid',
 } as const;
 
-export type CallOutcome = (typeof CallOutcome)[keyof typeof CallOutcome];
+export type AiOutcome = (typeof AiOutcome)[keyof typeof AiOutcome];
 
 /** Defines what kind of error ended a model call, as the AI contract's `AiErrorKind` names it. */
-export const CallErrorKind = {
+export const AiErrorKind = {
   /** Refers to an error of no known kind. */
   Unknown: 'unknown',
   /** Refers to a connection that failed. */
@@ -546,7 +542,7 @@ export const CallErrorKind = {
   NotConfigured: 'notConfigured',
 } as const;
 
-export type CallErrorKind = (typeof CallErrorKind)[keyof typeof CallErrorKind];
+export type AiErrorKind = (typeof AiErrorKind)[keyof typeof AiErrorKind];
 
 /** Defines how two posts' content matches. */
 export const PostDuplicateMatchType = {
@@ -559,7 +555,7 @@ export const PostDuplicateMatchType = {
 export type PostDuplicateMatchType = (typeof PostDuplicateMatchType)[keyof typeof PostDuplicateMatchType];
 
 /** Defines what a link check saw, as the be contract's `LinkSignalType` names it. */
-export const LinkCheckOutcome = {
+export const LinkSignalType = {
   /** Refers to a link that was seen. */
   Present: 'Present',
   /** Refers to a weak sign the link is gone. */
@@ -568,7 +564,7 @@ export const LinkCheckOutcome = {
   StrongNegative: 'StrongNegative',
 } as const;
 
-export type LinkCheckOutcome = (typeof LinkCheckOutcome)[keyof typeof LinkCheckOutcome];
+export type LinkSignalType = (typeof LinkSignalType)[keyof typeof LinkSignalType];
 
 /** Defines the kind of run that checked a link, in the stored snake_case names of `WorkType`. */
 export const LinkCheckRunKind = {
@@ -597,7 +593,7 @@ export const LinkCheckRunKind = {
 export type LinkCheckRunKind = (typeof LinkCheckRunKind)[keyof typeof LinkCheckRunKind];
 
 /** Defines the challenge a host last raised, as the Sources contract's `ChallengeType` names it. */
-export const HostChallengeKind = {
+export const ChallengeType = {
   /** Refers to a script interstitial. */
   JsInterstitial: 'JsInterstitial',
   /** Refers to a reCAPTCHA. */
@@ -616,9 +612,13 @@ export const HostChallengeKind = {
   WaitingRoom: 'WaitingRoom',
   /** Refers to a login wall. */
   LoginWall: 'LoginWall',
+  /** Refers to a page blocked for this country or region. */
+  GeoBlock: 'GeoBlock',
+  /** Refers to a legal restriction (451) that names no region. */
+  LegalRestriction: 'LegalRestriction',
 } as const;
 
-export type HostChallengeKind = (typeof HostChallengeKind)[keyof typeof HostChallengeKind];
+export type ChallengeType = (typeof ChallengeType)[keyof typeof ChallengeType];
 
 /** Defines where a post link stands at its source. */
 export const LinkStatus = {

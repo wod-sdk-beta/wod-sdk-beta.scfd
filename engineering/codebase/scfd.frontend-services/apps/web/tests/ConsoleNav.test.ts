@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import type { ContentPublisherModel, ContentSourceOverviewModel } from '@wod-sdk-beta/fe-scfd/contracts';
+import type { ContentPublisherDto, ContentSourceOverviewModel } from '@wod-sdk-beta/fe-scfd/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -9,7 +9,7 @@ type Overview = Pick<
   ContentSourceOverviewModel,
   'contentSourceId' | 'name' | 'platformInstanceType' | 'contentPublisherId' | 'sections'
 >;
-type Publisher = Pick<ContentPublisherModel, 'id' | 'name'>;
+type Publisher = Pick<ContentPublisherDto, 'id' | 'name'>;
 
 /** The console's sources and publishers the mocked session serves. */
 const world = vi.hoisted(() => ({ overviews: [] as Overview[], publishers: [] as Publisher[] }));

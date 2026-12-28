@@ -2,8 +2,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Scfd.Client.Reads;
 using WoD.Sdk.Beta.Be.Scfd.Client.Registration;
-using WoD.Sdk.Beta.Be.Scfd.Reads;
+using WoD.Sdk.Beta.Be.Scfd.Client.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Client;
 
@@ -12,7 +13,7 @@ public static class ScfdClientServiceCollectionExtensions
 {
     private const string RealEstateOptionsName = "ScfdRealEstate";
 
-    /// <summary>Registers <see cref="IScfdReadBroker"/> and <see cref="IRegistrationBroker"/> over SCFD.</summary>
+    /// <summary>Registers the registration and source directory brokers over SCFD.</summary>
     /// <remarks>Every other <c>AddScfd…Client</c> call takes its credential, before or after this one.</remarks>
     /// <param name="services">The service collection to configure.</param>
     /// <param name="configure">Sets the service's root URL and the API key or the Identity client.</param>
@@ -29,7 +30,7 @@ public static class ScfdClientServiceCollectionExtensions
 
         return services.AddHttpClient<IRegistrationBroker, ApiRegistrationBroker>(ScfdHttp.Configure)
             .WithCredentials()
-            .AddTypedClient<IScfdReadBroker, ApiScfdReadBroker>();
+            .AddTypedClient<IContentSourceDirectoryBroker, ApiContentSourceDirectoryBroker>();
     }
 
     /// <summary>Registers the listing broker with the real-estate service's URL and credential.</summary>

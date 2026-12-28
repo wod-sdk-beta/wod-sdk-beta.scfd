@@ -1,6 +1,10 @@
-import { type ContentSourceSummaryModel, AttentionSeverity, AttentionKind } from '../../contracts';
+import {
+  type ContentSourceSummaryModel,
+  ContentSourceAttentionSeverityLevel,
+  ContentSourceAttentionType,
+} from '../../contracts';
 import { WorkLabels } from './PipelineActivity';
-import { attentionFact, OverviewWords } from './ContentSourceWords';
+import { attentionFact, OverviewWords } from './OverviewWords';
 import { ContentSourceTab } from './ContentSourceTab';
 
 /** The source tabs that own a problem. */
@@ -10,8 +14,8 @@ export type AttentionTab =
 /** One row of the attention list, ready to draw: its glyph's severity, its fact, its time and the tab that owns it. */
 export interface AttentionRow {
   readonly key: string;
-  readonly kind: AttentionKind;
-  readonly severity: AttentionSeverity;
+  readonly kind: ContentSourceAttentionType;
+  readonly severity: ContentSourceAttentionSeverityLevel;
   readonly fact: string;
   readonly at?: string;
   readonly tab: AttentionTab;
@@ -30,23 +34,25 @@ export interface AttentionGroup {
 }
 
 /** The tab each problem belongs to: a stage's to Pipelines, a run's to Runs, the host's to Settings. */
-export function attentionTab(kind: AttentionKind): AttentionTab {
-  if (kind === AttentionKind.StageFailed || kind === AttentionKind.Backlog) return ContentSourceTab.Pipelines;
-  if (kind === AttentionKind.HostPaused || kind === AttentionKind.Refusal) return ContentSourceTab.Settings;
+export function attentionTab(kind: ContentSourceAttentionType): AttentionTab {
+  if (kind === ContentSourceAttentionType.StageFailed || kind === ContentSourceAttentionType.Backlog)
+    return ContentSourceTab.Pipelines;
+  if (kind === ContentSourceAttentionType.HostPaused || kind === ContentSourceAttentionType.Refusal)
+    return ContentSourceTab.Settings;
   return ContentSourceTab.Runs;
 }
 
 /** The rows about the whole source, whatever section the server names; a row without a section is one too. */
-const ContentSourceWideKinds: ReadonlySet<AttentionKind> = new Set([
-  AttentionKind.WorkerOff,
-  AttentionKind.HostPaused,
-  AttentionKind.Refusal,
-  AttentionKind.RunsNeedAttention,
+const ContentSourceWideKinds: ReadonlySet<ContentSourceAttentionType> = new Set([
+  ContentSourceAttentionType.WorkerOff,
+  ContentSourceAttentionType.HostPaused,
+  ContentSourceAttentionType.Refusal,
+  ContentSourceAttentionType.RunsNeedAttention,
 ]);
 
 const SeverityRank: Readonly<Record<AttentionRow['severity'], number>> = {
-  [AttentionSeverity.Danger]: 0,
-  [AttentionSeverity.Warning]: 1,
+  [ContentSourceAttentionSeverityLevel.Danger]: 0,
+  [ContentSourceAttentionSeverityLevel.Warning]: 1,
 };
 
 /** A row's time for ordering, newest highest; a row without one sorts after those with one. @internal */
@@ -64,7 +70,8 @@ interface Ranked {
 function byRow(a: Ranked, b: Ranked) {
   return (
     SeverityRank[a.row.severity] - SeverityRank[b.row.severity] ||
-    Number(b.row.kind === AttentionKind.WorkerOff) - Number(a.row.kind === AttentionKind.WorkerOff) ||
+    Number(b.row.kind === ContentSourceAttentionType.WorkerOff) -
+      Number(a.row.kind === ContentSourceAttentionType.WorkerOff) ||
     timeOf(b.row.at) - timeOf(a.row.at) ||
     a.index - b.index
   );
@@ -78,9 +85,9 @@ export function attentionGroups(
   const rows: AttentionRow[] = options.workerOff
     ? [
         {
-          key: AttentionKind.WorkerOff,
-          kind: AttentionKind.WorkerOff,
-          severity: AttentionSeverity.Warning,
+          key: ContentSourceAttentionType.WorkerOff,
+          kind: ContentSourceAttentionType.WorkerOff,
+          severity: ContentSourceAttentionSeverityLevel.Warning,
           fact: OverviewWords.WorkerOff,
           tab: ContentSourceTab.Runs,
         },
@@ -92,7 +99,10 @@ export function attentionGroups(
     rows.push({
       key: `${row.type}:${row.pipelineId ?? ''}:${row.stageType ?? ''}:${index}`,
       kind: row.type,
-      severity: row.severityLevel === AttentionSeverity.Danger ? AttentionSeverity.Danger : AttentionSeverity.Warning,
+      severity:
+        row.severityLevel === ContentSourceAttentionSeverityLevel.Danger
+          ? ContentSourceAttentionSeverityLevel.Danger
+          : ContentSourceAttentionSeverityLevel.Warning,
       fact: attentionFact(row, {
         ...(row.stageType ? { stage: WorkLabels[row.stageType] } : {}),
         ...(stage?.pending !== undefined ? { pending: stage.pending } : {}),

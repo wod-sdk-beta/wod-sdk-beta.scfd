@@ -24,20 +24,20 @@ export interface ContentSourceSummarySectionModel {
 }
 
 /** Defines how a stage is driven. */
-export const StageMode = {
+export const ContentSourceStageModeType = {
   /** Refers to the scheduled mode. */
   Scheduled: 'scheduled',
   /** Refers to the on demand mode. */
   OnDemand: 'onDemand',
 } as const;
 
-export type StageMode = (typeof StageMode)[keyof typeof StageMode];
+export type ContentSourceStageModeType = (typeof ContentSourceStageModeType)[keyof typeof ContentSourceStageModeType];
 
 /** Mirrors `ContentSourceStageSummaryModel`: one stage's last result, its active run and its next run. */
 export interface ContentSourceStageSummaryModel {
   readonly type: PipelineStageKind;
   /** `scheduled` when an enabled schedule drives the stage, `onDemand` otherwise. */
-  readonly modeType: StageMode;
+  readonly modeType: ContentSourceStageModeType;
   /** The enabled schedule's interval. Omitted on demand. */
   readonly every?: string;
   /** The stage's newest finished run (completed, partial, failed, cancelled, interrupted). */
@@ -54,17 +54,18 @@ export interface ContentSourceStageSummaryModel {
 }
 
 /** Defines how urgent an attention row is: a warning, or a danger. */
-export const AttentionSeverity = {
+export const ContentSourceAttentionSeverityLevel = {
   /** Refers to the warning severity. */
   Warning: 'warning',
   /** Refers to the danger severity. */
   Danger: 'danger',
 } as const;
 
-export type AttentionSeverity = (typeof AttentionSeverity)[keyof typeof AttentionSeverity];
+export type ContentSourceAttentionSeverityLevel =
+  (typeof ContentSourceAttentionSeverityLevel)[keyof typeof ContentSourceAttentionSeverityLevel];
 
 /** Defines what a row of the Overview's attention list is about. */
-export const AttentionKind = {
+export const ContentSourceAttentionType = {
   /** Refers to the stage failed kind. */
   StageFailed: 'stageFailed',
   /** Refers to the backlog kind. */
@@ -81,12 +82,12 @@ export const AttentionKind = {
   WorkerOff: 'workerOff',
 } as const;
 
-export type AttentionKind = (typeof AttentionKind)[keyof typeof AttentionKind];
+export type ContentSourceAttentionType = (typeof ContentSourceAttentionType)[keyof typeof ContentSourceAttentionType];
 
 /** Mirrors `ContentSourceAttentionModel`: one problem that needs the operator. */
 export interface ContentSourceAttentionModel {
-  readonly type: AttentionKind;
-  readonly severityLevel: AttentionSeverity;
+  readonly type: ContentSourceAttentionType;
+  readonly severityLevel: ContentSourceAttentionSeverityLevel;
   readonly pipelineId?: string;
   readonly stageType?: PipelineStageKind;
   /** When the problem happened or was last seen. */

@@ -1,6 +1,6 @@
 import {
-  CallErrorKind,
-  CallOutcome,
+  AiErrorKind,
+  AiOutcome,
   PostStatus,
   type PostType,
   type CadenceType,
@@ -23,9 +23,10 @@ import {
   AiFailureReasonType,
   ExtractionUseCaseType,
   PostTimeframeType,
-  ProcessedSubjectType,
+  PostSubjectType,
   ProcessingPassType,
   SubjectRoleType,
+  type PostRerunStatusModel,
 } from '@wod-sdk-beta/fe-scfd/contracts';
 
 /** The demo page size when a query names none (items). @internal */
@@ -72,6 +73,9 @@ export interface DemoPost {
   readonly imageUrl?: string;
 }
 
+/** The attempts after which the service parks a failing pass. @internal */
+const ParkingAttempts = 12;
+
 /** A local day `offset` days from today, as `yyyy-MM-dd`. @internal */
 function day(offset: number, years = 0) {
   const date = new Date();
@@ -111,6 +115,8 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
   const at = post.firstSeenAt;
   const tags = (value: Partial<ProcessedTagsModel> & Pick<ProcessedTagsModel, 'answer'>): ProcessedTagsModel => ({
     status: ExtractionStatus.Done,
+    isParked: false,
+    failureCount: 0,
     isCurrent: true,
     domains: [],
     topics: [],
@@ -122,7 +128,7 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
     case DemoPostTitle.FashionShowLine:
       return {
         tags: tags({
-          subjectType: ProcessedSubjectType.Event,
+          subjectType: PostSubjectType.Event,
           domains: [{ key: 'style-fashion/womens-fashion', label: "Women's Fashion", isPrimary: true }, fashion],
           topics: ['fashion-show', 'runway', 'autumn-collections'],
           about: 'a runway show of Tashkent designers’ autumn collections',
@@ -134,6 +140,8 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
         extraction: {
           useCaseType: ExtractionUseCaseType.ExtractEvent,
           status: ExtractionStatus.Done,
+          isParked: false,
+          failureCount: 0,
           roleType: SubjectRoleType.Announcement,
           event: {
             name: 'The Fashion Show Line',
@@ -155,7 +163,7 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
     case DemoPostTitle.AutumnShowroom:
       return {
         tags: tags({
-          subjectType: ProcessedSubjectType.Event,
+          subjectType: PostSubjectType.Event,
           domains: [{ key: 'style-fashion/designer-clothing', label: 'Designer Clothing', isPrimary: true }, fashion],
           topics: ['showroom', 'autumn-collections'],
           about: 'a showroom presents autumn collections',
@@ -167,6 +175,8 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
         extraction: {
           useCaseType: ExtractionUseCaseType.ExtractEvent,
           status: ExtractionStatus.Done,
+          isParked: false,
+          failureCount: 0,
           roleType: SubjectRoleType.Mention,
           event: {
             name: 'Autumn collections showroom',
@@ -185,7 +195,7 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
     case DemoPostTitle.SeasonFabrics:
       return {
         tags: tags({
-          subjectType: ProcessedSubjectType.None,
+          subjectType: PostSubjectType.None,
           domains: [fashion],
           topics: post.title === DemoPostTitle.FiveDesigners ? ['designers', 'local-brands'] : ['fabrics', 'textiles'],
           about:
@@ -200,7 +210,7 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
     case DemoPostTitle.RishtanCeramics:
       return {
         tags: tags({
-          subjectType: ProcessedSubjectType.Event,
+          subjectType: PostSubjectType.Event,
           domains: [{ key: 'hobbies-interests/arts-and-crafts', label: 'Arts and Crafts', isPrimary: true }],
           topics: ['ceramics', 'rishtan', 'retrospective'],
           about: 'a retrospective of Rishtan ceramics',
@@ -213,7 +223,7 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
     case DemoPostTitle.TwoYearExhibition:
       return {
         tags: tags({
-          subjectType: ProcessedSubjectType.Unsure,
+          subjectType: PostSubjectType.Unsure,
           domains: [],
           topics: ['exhibition'],
           about: 'an exhibition across two years',
@@ -230,7 +240,9 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
       return {
         tags: tags({
           status: ExtractionStatus.Failed,
-          errorType: AiFailureReasonType.RateLimited,
+          errorType: AiFailureReasonType.BadRequest,
+          isParked: true,
+          failureCount: ParkingAttempts,
           answer: answer(Haiku, 0, 30000, 2, at),
         }),
       };
@@ -238,7 +250,7 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
     case DemoPostTitle.MuseumThisMonth:
       return {
         tags: tags({
-          subjectType: ProcessedSubjectType.None,
+          subjectType: PostSubjectType.None,
           domains: [{ key: 'fine-art/photography', label: 'Photography', isPrimary: true }],
           topics: ['museum', 'photography'],
           about: 'a guide to museum exhibitions',
@@ -250,7 +262,7 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
     case DemoPostTitle.RentalFlat:
       return {
         tags: tags({
-          subjectType: ProcessedSubjectType.Listing,
+          subjectType: PostSubjectType.Listing,
           topics: ['apartment', 'rent'],
           about: 'a two-room flat for rent by the month',
           titleEn: 'Two-room flat for rent in Chilanzar',
@@ -370,7 +382,7 @@ function attemptsOf(answer: ProcessedAnswerModel, finalId: string, failedId?: st
     id: finalId,
     atUtc: new Date(answered - latencyMs).toISOString(),
     attempt: 1,
-    outcome: CallOutcome.Succeeded,
+    outcome: AiOutcome.Succeeded,
     costMicroUsd: answer.costMicroUsd ?? 0,
     latencyMs,
     inputTokens: answer.inputTokens ?? 0,
@@ -382,8 +394,8 @@ function attemptsOf(answer: ProcessedAnswerModel, finalId: string, failedId?: st
     id: failedId,
     atUtc: new Date(answered - latencyMs - 120_000).toISOString(),
     attempt: 1,
-    outcome: CallOutcome.Failed,
-    errorKind: CallErrorKind.RateLimited,
+    outcome: AiOutcome.Failed,
+    errorKind: AiErrorKind.RateLimited,
     error: 'The provider answered 429: too many requests.',
     costMicroUsd: Math.round((answer.costMicroUsd ?? 0) * 0.4),
     latencyMs: 30_000,
@@ -408,7 +420,9 @@ export function demoProcessedPost(
     {
       passType: ProcessingPassType.PostTags,
       status: post.tags.status,
-      ...(post.tags.errorType ? { error: post.tags.errorType } : {}),
+      ...(post.tags.errorType ? { errorType: post.tags.errorType } : {}),
+      isParked: post.tags.isParked,
+      failureCount: post.tags.failureCount,
       inferenceId: tagsId,
       answer: post.tags.answer,
       // The tags pass hit a rate limit once, so the page shows a previous attempt beside the final one.
@@ -419,7 +433,9 @@ export function demoProcessedPost(
           {
             passType: post.extraction.useCaseType,
             status: post.extraction.status,
-            ...(post.extraction.errorType ? { error: post.extraction.errorType } : {}),
+            ...(post.extraction.errorType ? { errorType: post.extraction.errorType } : {}),
+            isParked: post.extraction.isParked,
+            failureCount: post.extraction.failureCount,
             inferenceId: extractionId,
             answer: post.extraction.answer,
             attempts: attemptsOf(post.extraction.answer, extractionId),
@@ -428,6 +444,29 @@ export function demoProcessedPost(
       : []),
   ];
   return { post, evidence: post.extraction?.status === ExtractionStatus.Done ? evidenceOf(post) : [], passes };
+}
+
+/**
+ * A re-run of the tags pass over the demo posts, as `GET api/processing/reruns/{runId}` answers it, with the posts whose
+ * tags pass is parked. The console reads no re-run yet.
+ */
+export function demoRerunStatus(posts: readonly DemoPost[]): PostRerunStatusModel {
+  const processed = processedPostsOf(posts);
+  const parkedPosts = processed.flatMap(({ postId, tags }) =>
+    tags.isParked && tags.errorType ? [{ postId, failureCount: tags.failureCount, reason: tags.errorType }] : [],
+  );
+  const progress = { waiting: 0, running: 0, retrying: 0, errors: {}, parked: parkedPosts.length, parkedPosts };
+  const counts = { queued: processed.length, skipped: 0, manual: 0, inFlight: 0, notEligible: 0, refused: 0 };
+
+  return {
+    runId: '00000000-0000-4000-8000-000000009000',
+    scope: 'all',
+    useCases: [ProcessingPassType.PostTags],
+    createdAtUtc: processed[0]?.firstSeenAt ?? new Date().toISOString(),
+    requested: { [ProcessingPassType.PostTags]: { ...counts, costBasis: 0 } },
+    remaining: parkedPosts.length ? { [ProcessingPassType.PostTags]: progress } : {},
+    isDone: !parkedPosts.length,
+  };
 }
 
 /** One synthetic subject with its occurrences and posts, the years and counts derived. @internal */

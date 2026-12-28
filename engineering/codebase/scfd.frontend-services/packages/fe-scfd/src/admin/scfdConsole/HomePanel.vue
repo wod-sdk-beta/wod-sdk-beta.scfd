@@ -6,7 +6,7 @@ import {
   type ContentSourceOverviewModel,
   type RunModel,
   RunStatus,
-  ContentSourceOverviewState,
+  ContentSourceCollectionStatus,
   ContentSourceStatus,
   SubscriptionStatus,
 } from '../../contracts';
@@ -28,7 +28,9 @@ import {
   contentSourceStateLabel,
 } from './ContentSourcePresentation';
 
-import { outcomeWords, plural, statusWords, whenOf } from './ContentSourceWords';
+import { outcomeWords, statusWords } from './RunWords';
+import { plural } from './ContentSourceWords';
+import { whenOf } from './DateWords';
 import { ReadState } from './ReadState';
 
 import { PlaceKind } from './PlaceKind';
@@ -75,7 +77,7 @@ function foundWords(run: RunModel) {
 }
 const failedRuns = computed(() => runs.value.filter(isFailedRun).length);
 const attention = computed(() =>
-  overviews.value.filter((source) => contentSourceRunState(source) === ContentSourceOverviewState.NeedsAttention),
+  overviews.value.filter((source) => contentSourceRunState(source) === ContentSourceCollectionStatus.NeedsAttention),
 );
 const collected = computed(() =>
   overviews.value.filter((source) => source.isAvailable && source.sections.some((row) => row.isCollecting)),
@@ -104,10 +106,7 @@ function pendingWords(state: ReadState) {
 function reasonsOf(source: ContentSourceOverviewModel): AttentionReason[] {
   const { pausedUntil, pauseReasonType: pauseReason, consecutiveFailures = 0 } = source.health;
   const reasons: AttentionReason[] = [];
-  const unreadable =
-    source.contentSourceStatus !== ContentSourceStatus.Active &&
-    source.contentSourceStatus !== ContentSourceStatus.Paused;
-  if (unreadable)
+  if (source.contentSourceStatus !== ContentSourceStatus.Active)
     reasons.push({
       key: AttentionReasonKey.State,
       text: contentSourceStateLabel(source).toLowerCase(),

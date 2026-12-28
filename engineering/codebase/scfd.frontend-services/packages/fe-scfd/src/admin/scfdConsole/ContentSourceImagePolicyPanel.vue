@@ -3,7 +3,10 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { ScfdScopeConstants } from '../../contracts';
-import type { ContentSourceImagePolicy, ContentSourceImagePreset } from '../../contracts/ContentSourceImagePolicy';
+import type {
+  ContentSourceImagePolicyModel,
+  ContentSourceImagePreset,
+} from '../../contracts/ContentSourceImagePolicyModel';
 import { isUnansweredWrite, timed, UnansweredWrite, writeDeadline } from './ConsoleRead';
 import { failureText } from './FailureText';
 import ReadFailure from './ReadFailure.vue';
@@ -23,7 +26,7 @@ const presets: readonly { name: ContentSourceImagePreset; label: string }[] = [
   { name: 's4', label: 'Wide card' },
   { name: 's5', label: 'Detail' },
 ];
-const policy = shallowRef<ContentSourceImagePolicy>();
+const policy = shallowRef<ContentSourceImagePolicyModel>();
 const selection = ref<ContentSourceImagePreset[]>([]);
 const failure = ref('');
 const loadState = ref<ReadState>(ReadState.Loading);
@@ -38,7 +41,7 @@ const isDirty = computed(() =>
 );
 let request: AbortController | undefined;
 
-function apply(value: ContentSourceImagePolicy) {
+function apply(value: ContentSourceImagePolicyModel) {
   policy.value = value;
   selection.value = [...value.postPresets];
 }

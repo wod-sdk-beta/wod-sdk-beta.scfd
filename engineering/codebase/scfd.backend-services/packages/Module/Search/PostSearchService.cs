@@ -5,16 +5,16 @@ using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Domain.Pagination.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
-using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Search;
+using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
-internal sealed partial class PostSearchService(PostgresPostSearchRepository repository, PostSearchAi ai, IUtcClock clock,
-    IRegistrationBroker registry) : IPostSearchService
+internal sealed class PostSearchService(PostgresPostSearchRepository repository, PostSearchAi ai, IUtcClock clock)
+    : IPostSearchService
 {
     private static readonly string InvalidPagination = FormattableString.Invariant(
-        $"Search requires a nonnegative page token and a page size from {PaginationConstants.MinPageSize} to {PaginationConstants.MaxPageSize}.");
+        $"Search requires a nonnegative page token and a page size from {PagingConstants.MinPageSize} to {PaginationConstants.MaxPageSize}.");
     private static readonly TimeSpan SnapshotLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan RankingReuseWindow = TimeSpan.FromMinutes(1);
 
@@ -172,8 +172,8 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
     }
 
     private static bool IsValidPage(int? pageSize, int pageIndex) =>
-        pageIndex >= PaginationConstants.FirstPageIndex
-        && pageSize is not (< PaginationConstants.MinPageSize or > PaginationConstants.MaxPageSize);
+        pageIndex >= PagingConstants.FirstPageIndex
+        && pageSize is not (< PagingConstants.MinPageSize or > PaginationConstants.MaxPageSize);
 
     private static AppError? Validate(PostSearchStartQuery query)
     {
@@ -189,9 +189,9 @@ internal sealed partial class PostSearchService(PostgresPostSearchRepository rep
         if (lists.Any(list => list is null || list.Contains(Guid.Empty)))
             return AppErrorFactory.Validation("Source and publisher filters must contain valid IDs.");
 
-        if (query.Pagination.PageIndex != PaginationConstants.FirstPageIndex)
+        if (query.Pagination.PageIndex != PagingConstants.FirstPageIndex)
             return AppErrorFactory.Validation(FormattableString.Invariant(
-                $"A new search starts at page token {PaginationConstants.FirstPageIndex}. Later pages require a search ID."));
+                $"A new search starts at page token {PagingConstants.FirstPageIndex}. Later pages require a search ID."));
 
         bool requiresText = query.RealEstate is null || query.ModeType != PostSearchModeType.Text;
         if ((requiresText && string.IsNullOrWhiteSpace(query.SearchText)) || query.SearchText.Length > 400 || query.SearchText.Contains('\0')

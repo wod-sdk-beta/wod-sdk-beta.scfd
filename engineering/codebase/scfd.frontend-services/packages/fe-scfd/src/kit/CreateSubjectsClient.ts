@@ -5,7 +5,7 @@ import {
   type CursorPage,
   type SubjectCalendarEntryModel,
   type SubjectCalendarQuery,
-  type SubjectEventModel,
+  type SubjectEvent,
   type SubjectEventsQuery,
   type SubjectPostModel,
   type SubjectPostsQuery,
@@ -34,7 +34,7 @@ export interface SubjectsClient {
     signal?: AbortSignal,
   ): Promise<Result<readonly SubjectCalendarEntryModel[], ApiFailure>>;
   /** Reads one page of the pool's subject change feed. */
-  events(query?: SubjectEventsQuery, signal?: AbortSignal): Promise<Result<CursorPage<SubjectEventModel>, ApiFailure>>;
+  events(query?: SubjectEventsQuery, signal?: AbortSignal): Promise<Result<CursorPage<SubjectEvent>, ApiFailure>>;
 }
 
 /** Accepts a list whose items carry the string field `key`. @internal */
@@ -127,7 +127,7 @@ export function createSubjectsClient(options: RegistryClientOptions = {}): Subje
           domain: query.domain,
         }),
         ...signalOf(signal),
-        decode: cursorPage<SubjectEventModel>('eventId'),
+        decode: cursorPage<SubjectEvent>('eventId'),
       }),
   };
 }

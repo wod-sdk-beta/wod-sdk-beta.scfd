@@ -25,7 +25,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Search;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
-using WoD.Sdk.Beta.Be.Scfd.Reads;
+using WoD.Sdk.Beta.Be.Scfd.Client.Reads;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Search;
@@ -36,6 +36,7 @@ using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Testing;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 using static Scfd.Tests.Shared.ApiResponses;
 using RealEstateProgram = Scfd.RealEstate.Api.Program;
 
@@ -51,7 +52,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         await using var database = (await PostgresServer.SharedAsync()).NewDatabase("estate_search");
         // The deployed packages would store sources of their own; the directory below must hold only the test's.
         await using var collector = ScfdApiFixture.CreateHost(database,
-            services: services => services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>());
+            services: services => services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>().RemoveAll<SourceReaderBinding>());
         using var collectorClient = collector.CreateClient();
         collectorClient.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
         using var scope = collector.Services.CreateScope();
@@ -155,9 +156,9 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         clientServices.AddScfdRealEstateClient(options => { options.BaseAddress = reader.BaseAddress; options.ApiKey = tenantKey; })
             .ConfigurePrimaryHttpMessageHandler(() => realEstate.Server.CreateHandler());
         using var clients = clientServices.BuildServiceProvider();
-        var directory = (await clients.GetRequiredService<IScfdReadBroker>().GetAllContentSources()).ValueOrThrow();
+        var directory = (await clients.GetRequiredService<IContentSourceDirectoryBroker>().ListAvailableContentSourcesAsync()).ValueOrThrow();
         var broker = clients.GetRequiredService<IRealEstateSearchBroker>();
-        var savedPage = (await broker.SearchListings(new(RealEstateListingType.Apartment), new PostSearchQuery
+        var savedPage = (await broker.SearchListingsAsync(new(RealEstateListingType.Apartment), new PostSearchQuery
         {
             SearchId = searchId, PageToken = 1, PageSize = 1,
         })).ValueOrThrow();
@@ -626,7 +627,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var services = scope.ServiceProvider;
         var work = await RegisterAsync(services);
         await SaveAsync(services, work, "Watercolor workshop", "Learn to paint landscapes.");
-        (await ContentSourceRunControls.SetAsync(services, work.ContentSourceId, mode: ModelProcessingModeType.Off)).ValueOrThrow();
+        await fixture.Host.Services.SetModelProcessingAsync(work.ContentSourceId, ModelProcessingModeType.Off);
         using var admin = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var request = Request(work, "watercolor") with { ContentSourceFilter = new() { IncludeContentSourceIds = [work.ContentSourceId] } };
 
@@ -666,7 +667,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         caller.Requests.Should().HaveCount(3);
         caller.Requests[^1].User.Should().StartWith("Question:");
 
-        (await ContentSourceRunControls.SetAsync(services, work.ContentSourceId, mode: ModelProcessingModeType.Off)).ValueOrThrow();
+        await host.Services.SetModelProcessingAsync(work.ContentSourceId, ModelProcessingModeType.Off);
         var insufficient = (await DataAsync(await SearchAsync(admin, request))).GetProperty("answer");
 
         insufficient.GetProperty("claims").GetArrayLength().Should().Be(0);

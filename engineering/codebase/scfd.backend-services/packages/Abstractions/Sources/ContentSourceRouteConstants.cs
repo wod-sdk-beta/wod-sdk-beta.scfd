@@ -12,6 +12,9 @@ public static class ContentSourceRouteConstants
     /// <summary>Holds the instance's source catalog, <c>api/content-sources/catalog/{key}</c> for one entry.</summary>
     public const string Catalog = "api/content-sources/catalog";
 
+    /// <summary>Holds the instance's image policy: the sizes kept of a source's images.</summary>
+    public const string ImageSettings = "api/settings/content-source-images";
+
     /// <summary>Holds a source's Overview tab summary, under <c>api/content-sources/{contentSourceId}</c>.</summary>
     public const string Summary = "summary";
 
@@ -26,9 +29,6 @@ public static class ContentSourceRouteConstants
 
     /// <summary>Holds the paged Processed query, shaped as <see cref="PostQuery"/>.</summary>
     public const string ProcessedQuery = Processed + "/query";
-
-    /// <summary>Holds the opaque cursor parameter.</summary>
-    public const string CursorParameter = "cursor";
 
     /// <summary>Holds a source's reading pace, under <c>api/content-sources/{contentSourceId}</c>.</summary>
     public const string Reading = "reading";

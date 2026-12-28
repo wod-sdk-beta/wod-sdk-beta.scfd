@@ -43,9 +43,9 @@ renews every token. The resource defaults to `BaseAddress` with its trailing sla
 
 Every other `AddScfd…Client` call takes the settings and credential of `AddScfdClient`, before or after it.
 
-- `IScfdReadBroker` — `GetAllContentSources` and `GetPostById`. Registered by `AddScfdClient` and
-  available with the `posts:read` scope.
-- `IRealEstateSearchBroker` — `SearchListings` on the real-estate host's category routes. Registered by
+- `IContentSourceDirectoryBroker` — the sources that are on and their publishers, as search filters. Registered by
+  `AddScfdClient` and available with the `posts:read` scope.
+- `IRealEstateSearchBroker` — `SearchListingsAsync` on the real-estate host's category routes. Registered by
   `AddScfdRealEstateClient` with its own URL and credential.
 - `IRegistrationBroker` — tenants, API keys, sources, publishers, pipelines; sent with the key in
   `X-Api-Key`. It maps the service's problems back onto the contract: 400 `Validation`, 401 `Unauthorized`, 403

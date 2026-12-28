@@ -2,20 +2,28 @@
 import { InertPill, InertPillShape, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { FocusRing, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed } from 'vue';
-import { type ProcessedAttemptModel, type ProcessedPassModel, CallOutcome, ExtractionStatus } from '../../contracts';
+import { type ProcessedAttemptModel, type ProcessedPassModel, AiOutcome, ExtractionStatus } from '../../contracts';
 
+import ParkedPassPill from './ParkedPassPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
-import { costText, latencyText, markAttrsOf, markLabel, PassWords, shortRunId, tokensDetail } from './ProcessedWords';
+import { costText, latencyText, markAttrsOf, markLabel, tokensDetail } from './ModelAnswerWords';
+import {
+  PassWords,
+  shortRunId,
+  attemptCostText,
+  attemptsOf,
+  errorKindWords,
+  OutcomeWords,
+  totalCostText,
+} from './ProcessingPassWords';
 
-import { attemptCostText, attemptsOf, errorKindWords, OutcomeWords, totalCostText } from './ProcessingPassWords';
-
-import { agoOf, dateTimeOf } from './ContentSourceWords';
+import { agoOf, dateTimeOf } from './DateWords';
 import { Glyph } from './PostGlyphs';
 
 /** One pass over a processed post: its mark, model and final call's figures, with its other calls folded away. */
 defineOptions({ name: 'ProcessingPassRow' });
-const props = defineProps<{ pass: ProcessedPassModel }>();
+const props = defineProps<{ postId: string; pass: ProcessedPassModel }>();
 
 const answer = computed(() => props.pass.answer);
 const label = computed(() => markLabel(answer.value.provider, answer.value.model, answer.value.rule));
@@ -83,6 +91,14 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
         >
           {{ props.pass.status }}
         </InertPill>
+        <ParkedPassPill
+          v-if="props.pass.isParked"
+          :post-id="props.postId"
+          :pass-type="props.pass.passType"
+          :status="props.pass.status"
+          :failure-count="props.pass.failureCount"
+          :error-type="props.pass.errorType"
+        />
         <InertPill v-if="calls.total > 1" :variant="InertPillVariant.Outline" v-bind="{ 'data-final-attempt': '' }">
           final attempt {{ calls.number }} of {{ calls.total }}
         </InertPill>
@@ -113,7 +129,7 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
               {{ dateTimeOf(attempt.atUtc) }}
             </time>
             <InertPill
-              :variant="attempt.outcome === CallOutcome.Succeeded ? InertPillVariant.Success : InertPillVariant.Warning"
+              :variant="attempt.outcome === AiOutcome.Succeeded ? InertPillVariant.Success : InertPillVariant.Warning"
               class="w-fit"
             >
               {{ OutcomeWords[attempt.outcome] }}

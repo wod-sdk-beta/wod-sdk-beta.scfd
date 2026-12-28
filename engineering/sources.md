@@ -1,7 +1,7 @@
 # Source inventory
 
 SCFD uses generic readers and named adapters. Each installation chooses which catalog entries to register and run.
-Consumer clients can get the sources available to their collection through `GetAllContentSources`.
+Consumer clients can get the sources available to their collection through `ListAvailableContentSourcesAsync`.
 [Catalog states](development/source-catalog.md)
 The deployed host registers only Afisha and OLX; no other reader listed here, Instagram's included, runs there
 ([source readers](architecture/package-registry.md#source-readers)).
@@ -27,7 +27,7 @@ The deployed host registers only Afisha and OLX; no other reader listed here, In
 | SalomUy | Tashkent resale apartments in the Listings profile. [SalomUy reader](codebase/scfd.backend-services/sources/SalomUy/salomuy.md) |
 | Uybor | Tashkent apartments for rent and sale from the public listing API. [Uybor reader](codebase/scfd.backend-services/sources/Uybor/uybor.md) |
 
-Generic readers cover examples such as Spot.uz RSS, Idem ICS and the Ichkari and Texworld sitemaps.
+A host binds the generic readers to the read methods it leaves to them; the deployed one binds none. They cover examples such as Spot.uz RSS, Idem ICS and the Ichkari and Texworld sitemaps.
 [Generic readers](codebase/scfd.backend-services/packages/Module/Readers/readers.md) · [Reviewed entry points](research/ocharo-source-registry.md)
 
 ## Telegram publishers
@@ -57,10 +57,13 @@ plans declare, in one transaction. A host
 syncs exactly the packages it loads. The [package lead doc](codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md)
 holds the steps and counts. The host runs them after the store migration and verification:
 
-1. Check the loaded packages as one set; a broken composition rule stops the sync before Files or any SQL.
+1. Check the loaded packages, their pipeline plans and the [reader bindings](codebase/scfd.backend-services/packages/Module/Engine/engine.md#reader-binding)
+   as one set; a broken rule stops the sync before Files or any SQL.
 2. Upload or reuse each publisher's logo in Files, outside the transaction.
 3. Begin the transaction and take the sync's own lock, then upsert publishers, sources and categories in that order.
-4. Seed default settings for each inserted source and check that every accepted source has a settings row.
+4. Seed default settings for each inserted source and check that every accepted source has a settings row. Model
+   processing starts at `Scfd:ContentSources:DefaultModelProcessingMode`, and at `off` for an import source (`/import`),
+   which marketplace setup refuses otherwise. A stored row keeps its mode.
 5. Write the declared [pipeline plans](codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md#pipeline-plans):
    new targets start with their schedules off, and every value or switch an operator set stays.
 6. Commit, then publish the accepted source ids as the host's eligible set.
@@ -77,7 +80,7 @@ holds the steps and counts. The host runs them after the store migration and ver
   after their arguments parse; on a failure they write one line with the error type and stop before provisioning, starting a
   run or switching an entry on. Every other command of these verbs and a bad command line never sync.
 - Logos go to Files before the transaction. A lookup outage or a failed upload stops the sync before any write; only a
-  file Files reports as missing is uploaded again.
+  file Files reports as missing or cannot serve is uploaded again.
 - A broken composition rule, a changed publisher, platform or URL on a stored source, a parent the store does not hold, a
   name or address another key holds, a stored source without settings, or a deferred route conflict at the commit fails the whole
   sync. It rolls back and the serving host does not start: startup throws before the catalog and pipeline steps.

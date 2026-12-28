@@ -1,8 +1,8 @@
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
-import type { ContentPublisherModel, ContentSourceOverviewModel } from '../../contracts';
+import type { ContentPublisherDto, ContentSourceOverviewModel } from '../../contracts';
 
 import { contentSourceLastCollection } from './ContentSourcePresentation';
-import { statusWords } from './ContentSourceWords';
+import { statusWords } from './RunWords';
 
 /** The fewest days a publisher trend draws (days). @internal */
 const MinTrendDays = 14;
@@ -18,7 +18,7 @@ export interface GalleryPublisher {
   /** What the publisher is. */
   readonly description: string;
   /** The stored publisher; absent for `Other`. */
-  readonly model?: ContentPublisherModel;
+  readonly model?: ContentPublisherDto;
   /** Every source of the publisher. */
   readonly sources: readonly ContentSourceOverviewModel[];
 }
@@ -33,7 +33,7 @@ export function publisherElementId(key: string) {
 
 /** Files sources under their publishers, the rest in a last entry: `Other`, or `All sources` with none read. */
 export function galleryPublishersOf(
-  publishers: readonly ContentPublisherModel[],
+  publishers: readonly ContentPublisherDto[],
   sources: readonly ContentSourceOverviewModel[],
   arePublishersRead: boolean,
 ) {

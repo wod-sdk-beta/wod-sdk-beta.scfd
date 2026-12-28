@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
-using WoD.Sdk.Beta.Be.Scfd.Reads;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
@@ -19,13 +18,5 @@ public static class ScfdPostSearchServiceCollectionExtensions
         services.TryAddScoped<IPostSearchService, PostSearchService>();
         services.AddScfdProcessingBudget();
         return services.AddOptions<PostSearchOptions>();
-    }
-
-    /// <summary>Registers the source directory and post broker for an in-process SCFD consumer.</summary>
-    public static IServiceCollection AddScfdReads(this IServiceCollection services)
-    {
-        services.AddScfdPostSearch();
-        services.TryAddScoped<IScfdReadBroker, ModuleScfdReadBroker>();
-        return services;
     }
 }

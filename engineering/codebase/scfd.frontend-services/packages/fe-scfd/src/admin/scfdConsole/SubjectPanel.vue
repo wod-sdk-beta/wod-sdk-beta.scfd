@@ -2,7 +2,7 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card, EmptyState, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
-import { type SubjectPostModel, type SubjectTimelineModel, Certainty, SubjectStatus } from '../../contracts';
+import { type SubjectPostModel, type SubjectTimelineModel, DateCertaintyType, SubjectStatus } from '../../contracts';
 
 import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
@@ -20,9 +20,9 @@ import {
   roleWords,
 } from './SubjectWords';
 
-import { placeText } from './ProcessedWords';
+import { placeText } from './EventWords';
 
-import { dateOf } from './ContentSourceWords';
+import { dateOf } from './DateWords';
 import { useScfdConsole } from './ScfdConsole';
 
 import ReadFailure from './ReadFailure.vue';
@@ -31,7 +31,7 @@ import { ReadState } from './ReadState';
 import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
-import { HttpStatus } from './HttpStatus';
+import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 
 import { ContentSourceTab } from './ContentSourceTab';
 
@@ -237,7 +237,7 @@ function postPlace(post: SubjectPostModel) {
                     {{ occurrenceStatusWords(occurrence) }}
                   </InertPill>
                   <span
-                    v-if="occurrence.certaintyType === Certainty.Estimated && !occurrence.isPredicted"
+                    v-if="occurrence.certaintyType === DateCertaintyType.Estimated && !occurrence.isPredicted"
                     class="text-muted-foreground"
                   >
                     estimated

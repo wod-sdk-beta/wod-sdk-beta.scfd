@@ -2,10 +2,10 @@ import {
   type ListingMoney,
   type ListingProjection,
   type ListingCardSummary,
-  PriceBasis,
-  SpaceUse,
-  OfferType,
-  CommercialType,
+  ListingPriceBasisType,
+  ListingSpaceUseType,
+  ListingOfferType,
+  ListingCommercialType,
 } from '../../contracts';
 import { CardPriceKind } from './CardPriceKind';
 
@@ -125,7 +125,7 @@ export function currencyNameOf(currency: string) {
 }
 
 export function priceBasisOf(basis?: string) {
-  return basis === PriceBasis.PerSquareMeter ? 'm²' : undefined;
+  return basis === ListingPriceBasisType.PerSquareMeter ? 'm²' : undefined;
 }
 
 export function floorOf(floor?: number, floors?: number) {
@@ -142,7 +142,7 @@ export function factsOf(listing: ListingCardSummary) {
   const floorConflict = isNumber(floor) && isNumber(buildingFloors) && floor > buildingFloors;
   const subtype = commercialTypeOf(space?.commercialType);
   return [
-    space?.useType === SpaceUse.Commercial && subtype ? undefined : spaceUseOf(space?.useType),
+    space?.useType === ListingSpaceUseType.Commercial && subtype ? undefined : spaceUseOf(space?.useType),
     subtype,
     isNumber(listing.rooms) ? `${listing.rooms} ${listing.rooms === 1 ? 'room' : 'rooms'}` : undefined,
     areaOf(listing.totalAreaM2),
@@ -151,24 +151,24 @@ export function factsOf(listing: ListingCardSummary) {
 }
 
 export function spaceUseOf(use?: string) {
-  return use === SpaceUse.Mixed ? 'Mixed use' : wordOf(use);
+  return use === ListingSpaceUseType.Mixed ? 'Mixed use' : wordOf(use);
 }
 
 export function commercialTypeOf(kind?: string) {
-  return kind === CommercialType.FoodService ? 'Food service' : wordOf(kind);
+  return kind === ListingCommercialType.FoodService ? 'Food service' : wordOf(kind);
 }
 
 export function listingOfferOf(transaction?: string) {
   switch (transaction) {
-    case OfferType.Rent:
+    case ListingOfferType.Rent:
       return 'for rent';
-    case OfferType.Sale:
+    case ListingOfferType.Sale:
       return 'for sale';
-    case OfferType.Exchange:
+    case ListingOfferType.Exchange:
       return 'for exchange';
-    case OfferType.RentOrSale:
+    case ListingOfferType.RentOrSale:
       return 'rent or sale';
-    case OfferType.RentToOwn:
+    case ListingOfferType.RentToOwn:
       return 'rent to own';
   }
 }

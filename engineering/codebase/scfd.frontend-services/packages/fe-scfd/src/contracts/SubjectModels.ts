@@ -142,7 +142,7 @@ export interface SubjectCalendarEntryModel {
 }
 
 /** Mirrors `SubjectEvent`: one change of the subject change feed. */
-export interface SubjectEventModel {
+export interface SubjectEvent {
   readonly eventId: string;
   /** `subject.created`, `occurrence.added` and the other `SubjectEventType` values. */
   readonly type: SubjectEventType;

@@ -5,10 +5,10 @@ import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vu
 import ContentPublishersDialog from '../src/admin/scfdConsole/ContentPublishersDialog.vue';
 import ContentSourceSettingsTab from '../src/admin/scfdConsole/ContentSourceSettingsTab.vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
-import type { ContentPublisherModel, ContentSourceOverviewModel } from '../src/contracts';
+import type { ContentPublisherDto, ContentSourceOverviewModel } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
 
-const teplo: ContentPublisherModel = {
+const teplo: ContentPublisherDto = {
   id: 'publisher-teplo',
   key: 'teplo',
   name: 'Teplo',

@@ -6,7 +6,10 @@ import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import ContentSourceImagePolicyPanel from '../src/admin/scfdConsole/ContentSourceImagePolicyPanel.vue';
-import type { ContentSourceImagePolicy, ContentSourceImagePreset } from '../src/contracts/ContentSourceImagePolicy';
+import type {
+  ContentSourceImagePolicyModel,
+  ContentSourceImagePreset,
+} from '../src/contracts/ContentSourceImagePolicyModel';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -22,7 +25,7 @@ beforeEach(() => {
     ResultExtensions.ok({ postPresets: ['s1', 's3'], hasFilesConfigured: true }),
   );
   saveContentSourceImagePolicy.mockImplementation(async (postPresets: readonly ContentSourceImagePreset[]) =>
-    ResultExtensions.ok<ContentSourceImagePolicy>({ postPresets, hasFilesConfigured: true }),
+    ResultExtensions.ok<ContentSourceImagePolicyModel>({ postPresets, hasFilesConfigured: true }),
   );
   session = {
     client: shallowRef({ getContentSourceImagePolicy, saveContentSourceImagePolicy }),

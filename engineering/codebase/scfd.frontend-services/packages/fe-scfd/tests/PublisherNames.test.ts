@@ -4,7 +4,7 @@ import ContentPublisherSection from '../src/admin/scfdConsole/ContentPublisherSe
 import ContentPublisherTile from '../src/admin/scfdConsole/ContentPublisherTile.vue';
 import { galleryPublishersOf } from '../src/admin/scfdConsole/ContentPublishers';
 import { PillIcon, readMethodOf, platformInstanceTypeLabel } from '../src/admin';
-import type { ContentPublisherModel } from '../src/contracts';
+import type { ContentPublisherDto } from '../src/contracts';
 
 describe('admin export', () => {
   it('carries what the console trail draws a crumb with', () => {
@@ -22,7 +22,7 @@ describe('publisher names on the Sources page', () => {
     createdAt: '2026-11-10T08:00:00Z',
     updatedAt: '2026-11-10T08:00:00Z',
   };
-  const publishers: ContentPublisherModel[] = [
+  const publishers: ContentPublisherDto[] = [
     { id: 'afisha', key: 'afisha', name: 'Afisha Media Group', ...declared },
     { id: 'teplo', key: 'teplo', name: 'Teplo Home Bakery', ...declared },
   ];
