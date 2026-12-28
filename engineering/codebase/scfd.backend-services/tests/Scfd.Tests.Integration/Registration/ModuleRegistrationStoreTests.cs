@@ -11,6 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -79,10 +80,10 @@ public sealed class ModuleRegistrationStoreTests
         var intruder = await declarer.PublisherKeyAsync("intruder.uz");
         var before = Value(await Broker(host).GetContentSourceAsync(source.Id));
 
-        var refused = Error(await declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { ContentPublisherKey = intruder }, IsPaused = true }));
+        var refused = Error(await declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { ContentPublisherKey = intruder } }));
 
         refused.Type.Should().Be(AppErrorType.Conflict);
-        refused.Message.Should().Contain("'held_uz_source'");
+        refused.Message.Should().Contain("held_uz_source");
         var after = Value(await Broker(host).GetContentSourceAsync(source.Id));
         after.Status.Should().Be(ContentSourceStatus.Active).And.Be(before.Status);
         after.ContentPublisherId.Should().Be(before.ContentPublisherId).And.Be(source.ContentPublisherId);
@@ -90,7 +91,8 @@ public sealed class ModuleRegistrationStoreTests
         after.CatalogKey.Should().Be(before.CatalogKey);
         after.IsTurnedOn.Should().Be(before.IsTurnedOn);
         after.Should().BeEquivalentTo(before, "the refused declaration changed nothing on the source");
-        Value(await declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec, IsPaused = true })).Status.Should().Be(ContentSourceStatus.Paused);
+        Value(await declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { Name = "Renamed" } }))
+            .Should().Match<ContentSourceModel>(model => model.Name == "Renamed" && model.Status == ContentSourceStatus.Active);
     }
 
     [Fact]
@@ -126,11 +128,9 @@ public sealed class ModuleRegistrationStoreTests
         (await host.ScalarAsync<DateTime>(sourceTime)).Should().Be(declaredAt);
 
         host.Clock.Advance(TimeSpan.FromHours(1));
-        Value(await Broker(host).Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
-        {
-            Spec = ContentSourceSpecs.Web("afisha.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Broker(host).Declarer().PublisherKeyAsync("afisha.uz") },
-            IsPaused = true,
-        }));
+        using (var scope = host.Services.CreateScope())
+            (await scope.ServiceProvider.GetRequiredService<IContentSourceModeService>()
+                .UpdateModelProcessingModeAsync(source.Id, ModelProcessingModeType.Manual)).Should().BeOfType<Result.Success>();
         (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
 
         host.Clock.Advance(TimeSpan.FromHours(1));
@@ -150,7 +150,7 @@ public sealed class ModuleRegistrationStoreTests
         host.Clock.Advance(TimeSpan.FromHours(1));
         var repository = new PostgresContentSourceCatalogRepository(
             host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), new UtcClock(host.Clock));
-        await repository.StampAsync("test.afisha", [source.Id]);
+        await repository.StampRangeAsync("test.afisha", [source.Id]);
         (await host.ScalarAsync<DateTime>(sourceTime)).Should().BeCloseTo(host.Clock.GetUtcNow().UtcDateTime, TimeSpan.FromMilliseconds(1));
 
         host.Clock.Advance(TimeSpan.FromHours(1));
@@ -245,7 +245,7 @@ public sealed class ModuleRegistrationStoreTests
     }
 
     [Fact]
-    public async Task DeclareContentSource_ShouldRefuseAPublisherKeyNoCodeDeclared_NamingTheContentSourceTheRuleAndTheKey()
+    public async Task DeclareContentSource_ShouldRefuseAPublisherKeyNoCodeDeclared_NamingTheContentSourceAndTheKey()
     {
         await using var host = await ModuleHost.StartAsync();
         var declarer = Broker(host).Declarer();
@@ -255,8 +255,8 @@ public sealed class ModuleRegistrationStoreTests
         await declarer.PublisherIdAsync("other.uz");
         var wrong = Error(await declarer.DeclareContentSourceAsync(declaration));
 
-        new[] { unknown, wrong }.Should().OnlyContain(error => error.Type == AppErrorType.NotFound && error.Message.Contains("'olx_uz_source'")
-            && error.Message.Contains("'publisher-naming'") && error.Message.Contains("'olx_uz'") && error.Message.Contains("content source"));
+        new[] { unknown, wrong }.Should().OnlyContain(error => error.Type == AppErrorType.Conflict
+            && error.Message.Contains("olx_uz_source") && error.Message.Contains("publisher olx_uz,"));
         Value(await Broker(host).ListContentSourcesAsync()).Should().BeEmpty();
 
         var filed = Value(await declarer.DeclareContentSourceAsync(declaration with { Spec = declaration.Spec with { ContentPublisherKey = await declarer.PublisherKeyAsync("olx.uz") } }));

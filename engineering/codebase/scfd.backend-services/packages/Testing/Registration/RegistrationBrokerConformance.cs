@@ -35,6 +35,12 @@ public abstract class RegistrationBrokerConformance
     /// <summary>Gets the clock the implementation stamps rows with.</summary>
     protected abstract IUtcClock Clock { get; }
 
+    /// <summary>Writes a schedule row's next due time, as a scheduler does.</summary>
+    /// <param name="pipelineId">The pipeline.</param>
+    /// <param name="kind">The row's work kind.</param>
+    /// <param name="due">The time the row is next due.</param>
+    protected abstract Task SetNextDueAsync(Guid pipelineId, WorkType kind, DateTimeOffset due);
+
     /// <summary>A tenant registers under its trimmed, lowercased slug and reads back.</summary>
     [Fact]
     public async Task RegisterTenant_ShouldNormalizeTheSlugAndReadBack_WhenTheSlugIsFree()
@@ -182,18 +188,16 @@ public abstract class RegistrationBrokerConformance
         Error(await Broker.GetApiKeyAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
-    /// <summary>A web source is stored at its declared address, with the permissive posture switches.</summary>
+    /// <summary>A web source is stored at its declared address and starts active under the standard settings.</summary>
     [Fact]
-    public async Task DeclareContentSource_ShouldStoreTheUrlAsGivenAndApplyPermissiveDefaults_WhenOnlyTheRequiredFieldsAreGiven()
+    public async Task DeclareContentSource_ShouldStoreTheUrlAsGiven_WhenTheSpecStatesNothingElse()
     {
-
         var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("https://www.mstar.uz/events?page=2") with { ContentPublisherKey = await Declarer.PublisherKeyAsync("mstar_uz") },
         }));
 
         source.Should().Match<ContentSourceModel>(model => model.Url.OriginalString == "https://www.mstar.uz/events?page=2"
-            && model.IsAiAllowed
             && model.RobotsPolicyType == RobotsPolicyType.Obey
             && model.RetentionClass == RegistrationConstants.StandardRetentionClass && model.Status == ContentSourceStatus.Active);
         Value(await Broker.GetContentSourceAsync(source.Id)).Should().BeEquivalentTo(source);
@@ -217,18 +221,9 @@ public abstract class RegistrationBrokerConformance
     public async Task GetContentSource_ShouldReturnNotFound_WhenTheContentSourceIsUnknown() =>
         Error(await Broker.GetContentSourceAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
 
-    /// <summary>An unseeded retention class fails validation.</summary>
+    /// <summary>A read gives the settings the source's row holds, and the older switch reads true unless off.</summary>
     [Fact]
-    public async Task DeclareContentSource_ShouldFailValidation_WhenTheRetentionClassIsNotSeeded()
-    {
-        var declaration = await ContentSource("example.com");
-
-        Error(await Declarer.DeclareContentSourceAsync(declaration with { RetentionClass = "forever" })).Type.Should().Be(AppErrorType.Validation);
-    }
-
-    /// <summary>A source's posture switches and capability policy read back as registered.</summary>
-    [Fact]
-    public async Task DeclareContentSource_ShouldKeepThePostureAndCapabilityPolicy_WhenTheyAreGiven()
+    public async Task GetContentSource_ShouldReadBackTheSettings_TheSourceHolds()
     {
         var policy = new CapabilityPolicy
         {
@@ -239,23 +234,26 @@ public abstract class RegistrationBrokerConformance
             },
             MonthUsd = 30m,
         };
-
-        var declaration = await ContentSource("olx.uz", ContentSourceReadMethod.Sitemap);
-        var source = Value(await Declarer.DeclareContentSourceAsync(declaration with
+        var declaration = await ContentSource($"closed-{Unique()}.example", ContentSourceReadMethod.Sitemap);
+        var closed = Value(await Declarer.DeclareContentSourceAsync(declaration with
         {
-            Spec = declaration.Spec with { Name = "OLX" },
+            Spec = declaration.Spec with { Name = "Closed" },
             ModelProcessingModeType = ModelProcessingModeType.Off,
             RetentionClass = "telegram",
             CapabilityPolicy = policy,
         }));
+        var manual = Value(await Declarer.DeclareContentSourceAsync(
+            await ContentSource($"manual-{Unique()}.example") with { ModelProcessingModeType = ModelProcessingModeType.Manual }));
 
-        source.Should().Match<ContentSourceModel>(model => !model.IsAiAllowed
+        var stored = Value(await Broker.GetContentSourceAsync(closed.Id));
+
+        stored.Should().Match<ContentSourceModel>(model => model.Name == "Closed" && model.Status == ContentSourceStatus.Active
+            && model.ModelProcessingModeType == ModelProcessingModeType.Off && !model.IsAiAllowed
             && model.RobotsPolicyType == RobotsPolicyType.Obey && model.RetentionClass == "telegram");
-        source.CapabilityPolicy.Should().BeEquivalentTo(policy);
-        source.Name.Should().Be("OLX");
-        var stored = Value(await Broker.GetContentSourceAsync(source.Id));
-        stored.Name.Should().Be(source.Name);
         stored.CapabilityPolicy.Should().BeEquivalentTo(policy);
+        Value(await Broker.GetContentSourceAsync(manual.Id)).Should().Match<ContentSourceModel>(
+            model => model.ModelProcessingModeType == ModelProcessingModeType.Manual && model.IsAiAllowed,
+            "a manual content source may still reach a model on an operator run");
     }
 
     /// <summary>A whole-site pipeline keys on <c>*</c> and starts active over an open source.</summary>
@@ -433,6 +431,10 @@ public abstract class RegistrationBrokerConformance
             ([Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 4, GapMs = -1 })], "The request gap must be 0–60000 ms."),
             ([capture with { Window = new() { Start = new(1, 0), End = new(1, 0) } }], "A schedule window must not open and close at the same time."),
             ([capture with { Every = TimeSpan.FromMinutes(1) }], "An interval schedule runs every 5 minutes or more."),
+            ([new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Cron, Cron = "99 * * * *" }],
+                "The capture schedule's cron expression '99 * * * *' cannot be read."),
+            ([Scheduled(WorkType.PostContentProcessing, new() { BatchSize = 4, Processor = "missing@1" })],
+                "Select a registered capture processor."),
         ];
 
         foreach (var (schedules, problem) in refused)
@@ -557,6 +559,23 @@ public abstract class RegistrationBrokerConformance
         Value(await Broker.GetPipelineAsync(original.Id)).Should().BeEquivalentTo(updated);
     }
 
+    /// <summary>An update keeps a row's next due time unless it changes when the row runs.</summary>
+    [Fact]
+    public async Task UpdatePipeline_ShouldKeepTheDueTime_WhileTheCadenceStays()
+    {
+        var source = await ContentSourceAsync();
+        var row = new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) };
+        var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = [row] }));
+        var due = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        await SetNextDueAsync(declared.Id, WorkType.Capture, due);
+
+        async Task<DateTimeOffset?> SaveAsync(ScheduleDeclaration schedule) => Value(await Broker.UpdatePipelineAsync(declared.Id,
+            new PipelineUpdate { Name = "Renamed", Scope = declared.Scope, Schedules = [schedule] })).Schedules.Single().NextDueAtUtc;
+
+        (await SaveAsync(row)).Should().Be(due, "a rename does not move the cadence");
+        (await SaveAsync(row with { Every = TimeSpan.FromHours(12) })).Should().BeNull("a new cadence is due afresh");
+    }
+
     /// <summary>A schedule names the moment it was turned off, so setup can tell it from one that never ran.</summary>
     [Fact]
     public async Task UpdatePipeline_ShouldKeepWhenAScheduleWasTurnedOff_UntilItIsOnAgain()
@@ -648,26 +667,28 @@ public abstract class RegistrationBrokerConformance
         source.Url.Should().Be(atLimit);
     }
 
-    /// <summary>A declared publisher carries the Files identifier of its logo; a repeat declaration keeps that logo.</summary>
+    /// <summary>A held key keeps its row and takes what is declared now; a new logo is a new file.</summary>
     [Fact]
-    public async Task DeclareContentPublisher_ShouldKeepALogoFile_AndNotReplaceItOnARepeat()
+    public async Task DeclareContentPublisher_ShouldUpdateTheRow_WhenTheKeyIsHeld()
     {
         var key = ContentSourceKeys.PublisherKey($"logo-{Unique()}");
         var spec = new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = key, Name = key.Value, Description = "A publisher with a logo." };
-
         var declared = Value(await Declarer.DeclareContentPublisherAsync(spec));
         declared.LogoFileId.Should().NotBeEmpty("a declared publisher always has its logo's file");
 
+        var same = Value(await Declarer.DeclareContentPublisherAsync(spec));
         var otherLogo = new FileContentSpec
         {
             ContentType = ContentPublisherConstants.LogoContentType,
             Content = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4"/></svg>"""u8.ToArray(),
         };
-        var repeated = Value(await Declarer.DeclareContentPublisherAsync(spec with { Logo = otherLogo }));
+        var changed = Value(await Declarer.DeclareContentPublisherAsync(
+            spec with { Name = $"Renamed {key.Value}", Description = "A new description.", Logo = otherLogo }));
 
-        repeated.Id.Should().Be(declared.Id);
-        repeated.LogoFileId.Should().Be(declared.LogoFileId, "a publisher that exists keeps its logo; a new logo is not uploaded");
-        Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Id == declared.Id).LogoFileId.Should().Be(declared.LogoFileId);
+        (same.Id, same.LogoFileId).Should().Be((declared.Id, declared.LogoFileId), "an unchanged logo keeps its file");
+        changed.Should().Match<ContentPublisherDto>(publisher => publisher.Id == declared.Id && publisher.LogoFileId != declared.LogoFileId
+            && publisher.Name == $"Renamed {key.Value}" && publisher.Description == "A new description.");
+        Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Id == declared.Id).Should().BeEquivalentTo(changed);
     }
 
     /// <summary>A content source files under the publisher its specification's key names, whatever its handle.</summary>
@@ -696,7 +717,7 @@ public abstract class RegistrationBrokerConformance
         {
             Spec = ContentSourceSpecs.Web(host) with { ContentPublisherKey = unknownKey },
         }));
-        unknown.Type.Should().Be(AppErrorType.NotFound);
+        unknown.Type.Should().Be(AppErrorType.Conflict);
         unknown.Message.Should().Contain(unknownKey.Value, "the refusal names the key no publisher holds");
         Value(await Broker.ListContentSourcesAsync()).Where(source => source.Url.IdnHost == host).Select(source => source.Id).Should().Equal(site.Id);
     }
@@ -712,7 +733,7 @@ public abstract class RegistrationBrokerConformance
         var host = $"keyed-{Unique()}.example";
 
         var undeclared = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = ContentSourceSpecs.Web(host) }));
-        undeclared.Type.Should().Be(AppErrorType.NotFound);
+        undeclared.Type.Should().Be(AppErrorType.Conflict);
         undeclared.Message.Should().Contain(ContentSourceKeys.PublisherKey(host).Value, "the refusal names the key the specification carries");
         Value(await Broker.ListContentSourcesAsync()).Should().NotContain(source => source.Key == ContentSourceKeys.SourceKey(host).Value);
 
@@ -733,7 +754,7 @@ public abstract class RegistrationBrokerConformance
         var intruder = await Declarer.PublisherKeyAsync($"intruder-{Unique()}.example");
         var before = Value(await Broker.GetContentSourceAsync(source.Id));
 
-        var refused = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { ContentPublisherKey = intruder }, IsPaused = true }));
+        var refused = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { ContentPublisherKey = intruder } }));
 
         refused.Type.Should().Be(AppErrorType.Conflict);
         var after = Value(await Broker.GetContentSourceAsync(source.Id));
@@ -745,80 +766,31 @@ public abstract class RegistrationBrokerConformance
         after.Should().BeEquivalentTo(before, "the refused declaration changed nothing on the source");
     }
 
-    /// <summary>A source whose specification names no publisher is refused; none is derived from its handle.</summary>
+    /// <summary>A held key takes the new name and read method; its settings and pipelines stay.</summary>
     [Fact]
-    public async Task DeclareContentSource_ShouldFail_WhenNoPublisherIsNamed()
+    public async Task DeclareContentSource_ShouldKeepTheRunControls_WhenTheKeyIsHeld()
     {
-        var handle = $"unnamed-{Unique()}.example";
-
-        var refused = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
-        {
-            Spec = ContentSourceSpecs.Web(handle) with { ContentPublisherKey = new OrganizationKey(string.Empty) },
-        }));
-
-        refused.Type.Should().Be(AppErrorType.NotFound);
-        Value(await Broker.ListContentPublishersAsync()).Should().NotContain(publisher => publisher.Name == handle);
-        Value(await Broker.ListContentSourcesAsync()).Should().NotContain(source => source.Key == ContentSourceKeys.SourceKey(handle).Value);
-    }
-
-    /// <summary>A declaration sets the source's mode and pause; the older switch reads true unless off.</summary>
-    [Fact]
-    public async Task DeclareContentSource_ShouldSetTheRunControls_FromTheDeclaration()
-    {
-        var manual = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("manual", ModelProcessingModeType.Manual, isPaused: true)));
-
-        manual.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
-        manual.IsAiAllowed.Should().BeTrue("a manual content source may still reach a model on an operator run");
-        manual.Status.Should().Be(ContentSourceStatus.Paused);
-
-        var closed = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("closed", ModelProcessingModeType.Off)));
-
-        closed.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
-        closed.IsAiAllowed.Should().BeFalse();
-        closed.Status.Should().Be(ContentSourceStatus.Active);
-        Value(await Broker.GetContentSourceAsync(manual.Id)).Should().BeEquivalentTo(manual);
-    }
-
-    /// <summary>A repeated declaration of a held key overwrites its pause and mode and keeps the source.</summary>
-    [Fact]
-    public async Task DeclareContentSource_ShouldOverwriteTheRunControls_WhenTheKeyIsHeld()
-    {
-        var held = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Auto)));
+        var host = $"held-{Unique()}.example";
+        var spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
+        var held = Value(await Declarer.DeclareContentSourceAsync(
+            new ContentSourceRegistration { Spec = spec, ModelProcessingModeType = ModelProcessingModeType.Manual }));
         var pipeline = Value(await Broker.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = held.Id,
             Schedules = [new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
         }));
 
-        var paused = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Off, isPaused: true)));
+        var again = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        {
+            Spec = spec with { Name = "Renamed", ReadMethod = ContentSourceReadMethod.Page },
+        }));
+        var moved = await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { Url = new Uri($"https://{host}/moved") } });
 
-        paused.Id.Should().Be(held.Id);
-        paused.Status.Should().Be(ContentSourceStatus.Paused);
-        paused.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
-        Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Off, isPaused: true)))
-            .StateSinceUtc.Should().Be(paused.StateSinceUtc);
-        Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
-
-        var resumed = Value(await Declarer.DeclareContentSourceAsync(await RunControlsAsync("held", ModelProcessingModeType.Manual, isPaused: false)));
-
-        resumed.Status.Should().Be(ContentSourceStatus.Active);
-        resumed.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
+        again.Should().BeEquivalentTo(held with { Name = "Renamed", ReadMethod = ContentSourceReadMethod.Page });
+        Error(moved).Type.Should().Be(AppErrorType.Conflict);
+        Value(await Broker.GetContentSourceAsync(held.Id)).Should().BeEquivalentTo(again);
         Value(await Broker.ListContentSourcesAsync()).Count(source => source.Key == held.Key).Should().Be(1);
         Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
-    }
-
-    private readonly Dictionary<string, string> controlHandles = [];
-
-    private async Task<ContentSourceRegistration> RunControlsAsync(string name, ModelProcessingModeType mode, bool isPaused = false)
-    {
-        var handle = controlHandles.TryGetValue(name, out var known) ? known : controlHandles[name] = $"{name}-{Unique()}.example";
-
-        return new ContentSourceRegistration
-        {
-            Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
-            ModelProcessingModeType = mode,
-            IsPaused = isPaused,
-        };
     }
 
     /// <summary>Returns twelve lowercase hex characters, unique per call.</summary>

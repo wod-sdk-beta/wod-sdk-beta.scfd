@@ -31,6 +31,9 @@ public sealed class ServiceFixture : IAsyncLifetime
     /// <summary>Gets the clock the service stamps rows with.</summary>
     public TimeProvider Clock => host?.Clock ?? TimeProvider.System;
 
+    /// <summary>Gets the in-process host's connection string; a running host has none, so a seeding case skips.</summary>
+    public string ConnectionString => database is { } inProcess ? inProcess : throw new ImageRunSkipException();
+
     /// <summary>Gets the consumer's container.</summary>
     public ServiceProvider Services { get; private set; } = null!;
 
@@ -63,7 +66,7 @@ public sealed class ServiceFixture : IAsyncLifetime
                     ["Scfd:Worker:Enabled"] = "false",
                     ["Logging:LogLevel:Default"] = "Warning",
                 }),
-                ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
+                ConfigureServicesHook = own => own.AddFakeFiles().BindEveryGenericReader(),
             };
             var testServer = host.Server;
             services.AddScfdClient(options =>

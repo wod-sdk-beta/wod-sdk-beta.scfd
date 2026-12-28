@@ -270,6 +270,23 @@ internal sealed class UpsertRangeConformance<TRepository, TEntity>
             (UpsertActionType.Inserted, rows[2].Id));
     }
 
+    internal async Task ReportTheRivalsUpdateAsUnchangedAsync()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var rows = await NewRowsAsync(host);
+        (await UpsertAsync(host, [rows[0]])).Outcomes().Should().ContainSingle();
+        var changed = WithChange(rows[0]);
+
+        // The write waits on the rival's row, finds it holds what it proposes and reads the stored row back.
+        var result = await UpsertRangeRival.RaceAsync(
+            host,
+            async rival => (await rival.GetRequiredService<TRepository>().UpsertRangeAsync([changed]))
+                .Outcomes().Should().Equal((UpsertActionType.Updated, rows[0].Id)),
+            () => UpsertAsync(host, [WithNewId(changed), rows[1]]));
+
+        result.Outcomes().Should().Equal((UpsertActionType.Unchanged, rows[0].Id), (UpsertActionType.Inserted, rows[1].Id));
+    }
+
     internal async Task UndoTheRangeWhenTheReadbackMissesARowAsync()
     {
         await using var host = await RepositoryHost.StartAsync();

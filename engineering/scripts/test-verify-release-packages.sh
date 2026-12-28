@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Exercises dependency-family boundaries with throwaway packages and repositories; no restore or publish occurs.
+# Exercises dependency-family boundaries with throwaway packages and repositories, then verifies a real local pack
+# of a restored backend; no restore or publish occurs.
 set -euo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/verify-release-packages.sh"
@@ -340,3 +341,34 @@ printf '<Project><PropertyGroup><IsPackable>false</IsPackable></PropertyGroup></
   > "$repo/engineering/codebase/scfd.backend-services/packages/Internal/WoD.Sdk.Beta.Be.Scfd.Internal.csproj"
 pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.Internal=$version"
 rejects 'depends on a project that does not pack' 'a packed package on a project with IsPackable false is rejected'
+
+# The invented packages above say nothing about what dotnet pack writes, so a restored checkout also packs the release
+# projects and verifies them. A checkout with no restore, as CI's release-scripts check has, skips this.
+root=$(cd "$(dirname "$script")/../.." && pwd)
+git init -q "$fixture/real"
+export GIT_DIR="$fixture/real/.git" GIT_WORK_TREE="$root" # a copy of the tree with no .git still has a root
+projects=$(bash "$(dirname "$script")/packable-projects.sh")
+while IFS= read -r project; do
+  [ -f "$(dirname "$project")/obj/project.assets.json" ] || { echo "skip the real pack: restore the backend first"; exit 0; }
+done <<< "$projects"
+while IFS= read -r project; do
+  dotnet pack "$project" -c Release --no-restore -v quiet -o "$fixture/real/packages" \
+    -p:Version="$version" -p:RepositoryCommit="$commit" > "$fixture/result" 2>&1 \
+    || { cat "$fixture/result"; echo "FAIL real pack of $project" >&2; exit 1; }
+done <<< "$projects"
+
+# A dependency on a to-extract project stops a release today. Each is listed and dropped from the copy, so that every
+# other rule still judges the real packages.
+for package in "$fixture/real/packages"/*.nupkg; do
+  nuspec="$(basename "${package%".$version.nupkg"}").nuspec"
+  unzip -p "$package" "$nuspec" > "$fixture/real/$nuspec"
+  staged=$(sed -n 's|.*dependency id="\([^"]*\.ToExtract\)".*|\1|p' "$fixture/real/$nuspec")
+  [ -n "$staged" ] || continue
+  echo "note no release passes while ${nuspec%.nuspec} depends on ${staged//$'\n'/ and }"
+  sed '/dependency id="[^"]*\.ToExtract"/d' "$fixture/real/$nuspec" > "$fixture/real/stripped"
+  mv "$fixture/real/stripped" "$fixture/real/$nuspec"
+  (cd "$fixture/real" && zip -q "$package" "$nuspec")
+done
+bash "$script" "$fixture/real/packages" "$version" "$commit" > "$fixture/result" 2>&1 \
+  || { cat "$fixture/result"; echo "FAIL the real packages" >&2; exit 1; }
+echo "ok   the real packages pass every other rule ($(grep -c '^verified' "$fixture/result") packed)"

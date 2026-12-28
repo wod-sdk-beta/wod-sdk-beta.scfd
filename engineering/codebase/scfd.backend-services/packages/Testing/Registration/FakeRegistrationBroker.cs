@@ -1,5 +1,6 @@
+using Cronos;
 using WoD.Sdk.Beta.Be.Foundation.Time;
-using WoD.Sdk.Beta.Be.Platforms.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Time.Parsers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -23,25 +24,28 @@ using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 /// <summary>Integrates an in-memory stand-in for SCFD's registry.</summary>
-/// <remarks>Only the module judges whether a cron parses and falls due, and whether a processor can run.</remarks>
+/// <remarks>Only the module judges whether a cron ever falls due, and whether a registered processor can run.</remarks>
 /// <param name="clock">The clock rows are stamped with.</param>
 public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroker, IContentSourceDeclarer
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-    /// <summary>Holds the retention classes the fake accepts; it has no table for them.</summary>
-    private static readonly HashSet<string> SeededRetentionClasses = ["standard", "youtube", "meta", "x", "telegram", "intake"];
+    private static readonly ICronExpressionParser CronParser = new CronExpressionParser();
 
     private readonly Lock gate = new();
     private readonly List<TenantModel> tenants = [];
     private readonly List<(ApiKeyModel Key, string Hash)> keys = [];
     private readonly List<ContentSourceModel> sources = [];
     private readonly List<ContentPublisherDto> publishers = [];
+    private readonly Dictionary<Guid, string> logoHashes = [];
     private readonly List<PipelineModel> pipelines = [];
     private readonly HashSet<Guid> unloaded = [];
 
     /// <summary>Gets every issued secret by key identifier, in place of a consumer's secret store.</summary>
     public IDictionary<Guid, string> IssuedSecrets { get; } = new Dictionary<Guid, string>();
+
+    /// <summary>Gets the keys of the capture processors the host registers beside the default one; none at first.</summary>
+    public ISet<string> CaptureProcessorKeys { get; } = new HashSet<string>(StringComparer.Ordinal);
 
     /// <inheritdoc />
     public Task<Result<TenantModel>> RegisterTenantAsync(TenantRegistration registration, CancellationToken cancellationToken = default)
@@ -167,19 +171,17 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
     public Task<Result<ContentSourceModel>> DeclareContentSourceAsync(ContentSourceRegistration registration, CancellationToken cancellationToken = default)
     {
         var spec = registration.Spec;
-        if (!SeededRetentionClasses.Contains(registration.RetentionClass))
-            return Fail<ContentSourceModel>(RegistrationErrors.Invalid($"The retention class '{registration.RetentionClass}' is not seeded."));
-
         lock (gate)
         {
             if (publishers.Find(item => item.Key == spec.ContentPublisherKey.Value) is not { } publisher)
-                return Fail<ContentSourceModel>(RegistrationErrors.ContentPublisherKeyNotFound(spec.ContentPublisherKey.Value));
+                return Fail<ContentSourceModel>(AppErrorFactory.Conflict(
+                    $"Content source {spec.Key.Value} names publisher {spec.ContentPublisherKey.Value}, which the registry does not hold."));
 
             var platformInstanceType = spec.PlatformInstanceType;
             var held = sources.FindIndex(source => source.Key == spec.Key.Value);
 
             if (held >= 0)
-                return Redeclare(held, registration, platformInstanceType, publisher.Id);
+                return Redeclare(held, spec, publisher.Id);
 
             if (sources.Any(source => source.PlatformInstanceType == platformInstanceType && source.Url.AbsoluteUri == spec.Url.AbsoluteUri))
                 return Fail<ContentSourceModel>(RegistrationErrors.ContentSourceAddressTaken(platformInstanceType, spec.Url.AbsoluteUri));
@@ -198,7 +200,7 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
                 RobotsPolicyType = registration.RobotsPolicyType,
                 RetentionClass = registration.RetentionClass,
                 CapabilityPolicy = registration.CapabilityPolicy ?? new CapabilityPolicy(),
-                Status = registration.IsPaused ? ContentSourceStatus.Paused : ContentSourceStatus.Active,
+                Status = ContentSourceStatus.Active,
                 StateSinceUtc = now,
                 CreatedAtUtc = now,
             };
@@ -226,49 +228,60 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
         }
     }
 
-    private Task<Result<ContentSourceModel>> Redeclare(int held, ContentSourceRegistration registration, PlatformInstanceType platformInstanceType, Guid publisherId)
+    /// <summary>Takes a held key's new name and read method, as the sync does; its settings stay as they are.</summary>
+    private Task<Result<ContentSourceModel>> Redeclare(int held, ContentSourceSpec spec, Guid publisherId)
     {
         var source = sources[held];
 
-        if (source.PlatformInstanceType != platformInstanceType || source.Url.AbsoluteUri != registration.Spec.Url.AbsoluteUri || source.ContentPublisherId != publisherId)
-            return Fail<ContentSourceModel>(RegistrationErrors.ContentSourceExists(registration.Spec.Key.Value));
+        if (source.PlatformInstanceType != spec.PlatformInstanceType || source.Url.AbsoluteUri != spec.Url.AbsoluteUri || source.ContentPublisherId != publisherId)
+            return Fail<ContentSourceModel>(RegistrationErrors.ContentSourceExists(spec.Key.Value));
 
-        var status = registration.IsPaused ? ContentSourceStatus.Paused : ContentSourceStatus.Active;
-
-        if (source.Status is ContentSourceStatus.Active or ContentSourceStatus.Paused && source.Status != status)
-            source = source with { Status = status, StateSinceUtc = clock.UtcNow };
-        source = source with { ModelProcessingModeType = registration.ModelProcessingModeType };
-        sources[held] = source;
-
-        return Ok(source);
+        sources[held] = source with { Name = spec.Name, ReadMethod = spec.ReadMethod };
+        return Ok(sources[held]);
     }
 
     /// <inheritdoc />
     public Task<Result<ContentPublisherDto>> DeclareContentPublisherAsync(ContentPublisherSpec spec, CancellationToken cancellationToken = default)
     {
+        var logo = Convert.ToHexStringLower(SHA256.HashData(spec.Logo.Content.Span));
         lock (gate)
         {
-            var existing = publishers.Find(publisher => publisher.Key == spec.Key.Value)
-                ?? publishers.Find(publisher => string.Equals(publisher.Name, spec.Name, StringComparison.OrdinalIgnoreCase));
-
-            if (existing is not null)
-                return existing.Key == spec.Key.Value
-                    ? Ok(existing)
-                    : Fail<ContentPublisherDto>(RegistrationErrors.ContentPublisherNameTaken(spec.Name, existing.Key, spec.Key.Value));
+            if (publishers.Find(publisher => publisher.Key != spec.Key.Value
+                    && string.Equals(publisher.Name, spec.Name, StringComparison.OrdinalIgnoreCase)) is { } holder)
+                return Fail<ContentPublisherDto>(RegistrationErrors.ContentPublisherNameTaken(spec.Name, holder.Key, spec.Key.Value));
 
             var now = clock.UtcNow;
-            var publisher = new ContentPublisherDto
+            var held = publishers.FindIndex(publisher => publisher.Key == spec.Key.Value);
+            if (held < 0)
             {
-                Id = Guid.CreateVersion7(now),
-                Key = spec.Key.Value,
-                Name = spec.Name,
-                Description = spec.Description,
-                LogoFileId = Guid.CreateVersion7(now),
-                CreatedAt = now,
-                UpdatedAt = now,
-            };
-            publishers.Add(publisher);
-            return Ok(publisher);
+                var publisher = new ContentPublisherDto
+                {
+                    Id = Guid.CreateVersion7(now),
+                    Key = spec.Key.Value,
+                    Name = spec.Name,
+                    Description = spec.Description,
+                    LogoFileId = Guid.CreateVersion7(now),
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                };
+                publishers.Add(publisher);
+                logoHashes[publisher.Id] = logo;
+                return Ok(publisher);
+            }
+
+            var current = publishers[held];
+            var isNewLogo = logoHashes[current.Id] != logo;
+            if (isNewLogo || current.Name != spec.Name || current.Description != spec.Description)
+            {
+                publishers[held] = current with
+                {
+                    Name = spec.Name, Description = spec.Description,
+                    LogoFileId = isNewLogo ? Guid.CreateVersion7(now) : current.LogoFileId, UpdatedAt = now,
+                };
+                logoHashes[current.Id] = logo;
+            }
+
+            return Ok(publishers[held]);
         }
     }
 
@@ -395,13 +408,15 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
             foreach (var spec in update.Schedules)
             {
                 var previous = schedules.GetValueOrDefault(spec.Type);
+                var stage = spec.Stage is { } options ? PipelineScheduleRules.KeepSwitch(options, previous?.Stage) : null;
                 schedules[spec.Type] = new ScheduleModel
                 {
                     Id = previous?.Id ?? Guid.CreateVersion7(clock.UtcNow),
                     Type = spec.Type, ModeType = spec.ModeType, Every = spec.Every, MaxEvery = spec.MaxEvery,
                     Cron = spec.Cron?.Trim(), TimeZone = spec.TimeZone, Window = spec.Window, IsEnabled = spec.IsEnabled,
-                    Stage = spec.Stage is { } options ? PipelineScheduleRules.KeepSwitch(options, previous?.Stage) : previous?.Stage,
+                    Stage = stage ?? previous?.Stage,
                     TurnedOffAtUtc = TurnedOffAt(previous, spec.IsEnabled),
+                    NextDueAtUtc = previous is null || IsCadenceChanged(previous, spec, stage) ? null : previous.NextDueAtUtc,
                 };
             }
             pipelines[index] = pipeline with
@@ -463,6 +478,14 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
                     CreatedAtUtc = now,
                 });
         }
+    }
+
+    /// <summary>Replaces a stored source, for a status or a model mode no call of the contract sets.</summary>
+    /// <param name="source">The source as it is stored from now on, found by its id.</param>
+    public void SeedContentSource(ContentSourceModel source)
+    {
+        lock (gate)
+            sources[sources.FindIndex(stored => stored.Id == source.Id)] = source;
     }
 
     /// <summary>Sets whether this host loads a source's package; a declared source starts loaded.</summary>
@@ -586,8 +609,29 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
     }
 
     /// <summary>Returns the module's refusal of the rows by what they state, or null.</summary>
-    private static AppError? ScheduleError(IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlySet<WorkType>? disabledStages) =>
-        PipelineScheduleRules.Validate(schedules, hasProcessor: _ => true, canReadCron: _ => true, checkFirstSlot: _ => null, disabledStages);
+    private AppError? ScheduleError(IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlySet<WorkType>? disabledStages) =>
+        PipelineScheduleRules.Validate(schedules, CaptureProcessorKeys.Contains, CanReadCron, checkFirstSlot: _ => null, disabledStages);
+
+    private static bool CanReadCron(string? expression)
+    {
+        try
+        {
+            CronParser.Parse(expression!.Trim());
+            return true;
+        }
+        catch (CronFormatException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Tells whether the scheduler recomputes a row's next due time, as the module's update does.</summary>
+    private static bool IsCadenceChanged(ScheduleModel previous, ScheduleDeclaration spec, PipelineStageOptions? stage) =>
+        previous.ModeType != spec.ModeType || previous.Every != spec.Every || previous.MaxEvery != spec.MaxEvery
+        || previous.Cron != spec.Cron?.Trim() || previous.TimeZone != spec.TimeZone
+        || previous.Window != spec.Window || previous.IsEnabled != spec.IsEnabled
+        || (stage is not null && (previous.Stage?.StartsOn != stage.StartsOn
+            || (previous.Stage?.IsDisabled is true) != (stage.IsDisabled is true)));
 
     private static bool IsValid(IReadOnlyDictionary<string, StepOverride> steps) =>
         steps.All(pair => StepKeyRegex().IsMatch(pair.Key) && IsStep(pair.Value.Lane, pair.Value.MaxUsdPerMonth));

@@ -42,6 +42,8 @@ public sealed class ModuleContentSourceOverviewConformanceTests : ContentSourceO
     protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed) => ProcessedAnswerSeedWriter.WriteAsync(fixture.ConnectionString, seed);
     protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable) =>
         HostPackage.SetAsync(fixture.Services, source.Id, isAvailable);
+    protected override Task SetContentSourceStatusAsync(ContentSourceModel source, ContentSourceStatus status) =>
+        ContentSourceRunControls.SetAsync(fixture.Services, source.Id, status);
     protected override Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until) =>
         HostPause.WriteAsync(fixture.ConnectionString, source.Url.IdnHost, until);
     protected override Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) =>
@@ -70,6 +72,8 @@ public sealed class ClientContentSourceOverviewConformanceTests(ContentSourceCli
     protected override Task SeedAnswersAsync(ProcessedAnswerSeed seed) => ProcessedAnswerSeedWriter.WriteAsync(fixture.ConnectionString, seed);
     protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable) =>
         HostPackage.SetAsync(fixture.HostServices, source.Id, isAvailable);
+    protected override Task SetContentSourceStatusAsync(ContentSourceModel source, ContentSourceStatus status) =>
+        ContentSourceRunControls.SetAsync(fixture.HostServices, source.Id, status);
     protected override Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until) =>
         HostPause.WriteAsync(fixture.ConnectionString, source.Url.IdnHost, until);
     protected override Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) =>
@@ -120,6 +124,12 @@ public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOve
     protected override Task SetAvailableAsync(ContentSourceModel source, bool isAvailable)
     {
         overview.SeedAvailability(source.Id, isAvailable);
+        return Task.CompletedTask;
+    }
+
+    protected override Task SetContentSourceStatusAsync(ContentSourceModel source, ContentSourceStatus status)
+    {
+        registry.SeedContentSource(source with { Status = status });
         return Task.CompletedTask;
     }
 

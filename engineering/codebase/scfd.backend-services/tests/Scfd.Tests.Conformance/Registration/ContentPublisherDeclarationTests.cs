@@ -47,21 +47,22 @@ public abstract class ContentPublisherDeclarationRules
         Value(await Broker.ListContentPublishersAsync()).Should().NotContain(item => item.Key == $"other_{unique}");
     }
 
-    /// <summary>A stated key identifies the publisher: declaring it again returns its holder under any name.</summary>
+    /// <summary>A stated key identifies the publisher: declared again it takes the new words, but no other's name.</summary>
     [Fact]
-    public async Task DeclareContentPublisher_ShouldReturnTheHolder_WhenTheKeyIsTaken()
+    public async Task DeclareContentPublisher_ShouldUpdateTheHolder_WhenTheKeyIsTaken()
     {
         var unique = Unique();
-        var publisher = Value(await DeclareAsync(new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey($"keyed_{unique}"), Name = $"Keyed {unique}x", Description = "A test publisher." }));
+        var spec = new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey($"keyed_{unique}"), Name = $"Keyed {unique}x", Description = "A test publisher." };
+        var publisher = Value(await DeclareAsync(spec));
+        var other = Value(await DeclareAsync(spec with { Key = new OrganizationKey($"other_{unique}"), Name = $"Other {unique}" }));
 
-        var byKey = Value(await DeclareAsync(new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey(publisher.Key), Name = $"Renamed {unique}", Description = "A test publisher." }));
-        var other = Value(await DeclareAsync(new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey($"other_{unique}"), Name = $"Other {unique}", Description = "Another publisher." }));
-        var byBoth = Value(await DeclareAsync(new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey(publisher.Key), Name = other.Name, Description = "A revised description." }));
+        var renamed = Value(await DeclareAsync(spec with { Name = $"Renamed {unique}", Description = "A revised description." }));
+        var refused = Error(await DeclareAsync(spec with { Name = other.Name.ToUpperInvariant() }));
 
-        publisher.Key.Should().Be($"keyed_{unique}");
-        byKey.Should().BeEquivalentTo(publisher);
-        byBoth.Should().BeEquivalentTo(publisher);
-        Value(await Broker.ListContentPublishersAsync()).Should().ContainSingle(item => item.Key == publisher.Key).Which.Id.Should().Be(publisher.Id);
+        renamed.Should().Match<ContentPublisherDto>(value => value.Id == publisher.Id && value.Name == $"Renamed {unique}"
+            && value.Description == "A revised description.");
+        refused.Type.Should().Be(AppErrorType.Conflict);
+        Value(await Broker.ListContentPublishersAsync()).Should().ContainSingle(item => item.Key == publisher.Key).Which.Should().BeEquivalentTo(renamed);
     }
 
     /// <summary>A publisher's strings take a value as long as their column and read back as declared.</summary>

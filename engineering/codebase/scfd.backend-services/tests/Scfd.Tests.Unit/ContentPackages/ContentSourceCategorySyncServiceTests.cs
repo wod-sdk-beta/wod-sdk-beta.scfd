@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
@@ -47,7 +48,7 @@ public sealed class ContentSourceCategorySyncServiceTests
     {
         var missing = new ContentSourceKey("missing_website");
 
-        var failed = await Sync().SyncAsync([Binding(), ContentSourceCategoryBinding.Of<SyncCategoryType>(missing)], Accepted());
+        var failed = await Sync().SyncAsync([Binding(), ContentSourceCategoryBinding.Of<SyncCategoryType>(missing, "market_categories")], Accepted());
 
         var error = Failed(failed);
         error.StageType.Should().Be(ContentPackageSyncStageType.Categories);
@@ -64,7 +65,7 @@ public sealed class ContentSourceCategorySyncServiceTests
         var sources = Accepted();
         sources[otherKey] = source with { Id = Guid.CreateVersion7(), Key = otherKey };
 
-        Applied(await Sync().SyncAsync([Binding(), ContentSourceCategoryBinding.Of<SyncCategoryType>(otherKey)], sources));
+        Applied(await Sync().SyncAsync([Binding(), ContentSourceCategoryBinding.Of<SyncCategoryType>(otherKey, "market_categories")], sources));
 
         store.Rows.Select(row => row.ContentSourceKey).Should().Equal(Key, Key, otherKey, otherKey);
     }
@@ -101,8 +102,8 @@ public sealed class ContentSourceCategorySyncServiceTests
     [Fact]
     public async Task SyncAsync_ShouldCountAndStoreTheRoute_WhenItChanged_KeepingTheRowId()
     {
-        var stale = new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), source, SyncCategoryType.Fruit) { Route = "/old-fruit/" };
-        store.Rows.AddRange([new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), source, SyncCategoryType.Stalls), stale]);
+        var stale = Stored(SyncCategoryType.Fruit) with { Route = "/old-fruit/" };
+        store.Rows.AddRange([Stored(SyncCategoryType.Stalls), stale]);
 
         var outcome = Applied(await Sync().SyncAsync([Binding()], Accepted()));
 
@@ -112,10 +113,23 @@ public sealed class ContentSourceCategorySyncServiceTests
     }
 
     [Fact]
+    public async Task SyncAsync_ShouldClearTheStoredRouteOfAMemberThatLostIt_AndLeaveARetiredMembersRoute()
+    {
+        var lost = ContentSourceCategoryEntity<LostCategoryType>.AsDeclared(Guid.CreateVersion7(), source, LostCategoryType.Lost) with { Route = "/lost/" };
+        var gone = ContentSourceCategoryEntity<LostCategoryType>.AsDeclared(Guid.CreateVersion7(), source, LostCategoryType.Gone) with { Route = "/gone/" };
+        store.Rows.AddRange([lost, gone]);
+
+        var outcome = Applied(await Sync().SyncAsync([ContentSourceCategoryBinding.Of<LostCategoryType>(Key, "market_categories")], Accepted()));
+
+        outcome.Updated.Should().Be(1);
+        outcome.Added.Should().Be(0);
+        store.Rows.Select(row => row.Route).Should().Equal(null, "/gone/");
+    }
+
+    [Fact]
     public async Task SyncAsync_ShouldCountNothingAndWriteNothing_WhenEveryMemberIsStoredUnchanged()
     {
-        store.Rows.AddRange([new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), source, SyncCategoryType.Stalls),
-            new ContentSourceCategoryEntity<SyncCategoryType>(Guid.CreateVersion7(), source, SyncCategoryType.Fruit)]);
+        store.Rows.AddRange([Stored(SyncCategoryType.Stalls), Stored(SyncCategoryType.Fruit)]);
 
         var outcome = Applied(await Sync().SyncAsync([Binding()], Accepted()));
 
@@ -130,7 +144,7 @@ public sealed class ContentSourceCategorySyncServiceTests
         var sources = Accepted();
         sources[invalid] = source with { Id = Guid.CreateVersion7(), Key = invalid };
 
-        var failed = await Sync().SyncAsync([Binding(), ContentSourceCategoryBinding.Of<SyncCategoryType>(invalid)], sources);
+        var failed = await Sync().SyncAsync([Binding(), ContentSourceCategoryBinding.Of<SyncCategoryType>(invalid, "market_categories")], sources);
 
         var error = Failed(failed);
         error.StageType.Should().Be(ContentPackageSyncStageType.Categories);
@@ -158,12 +172,24 @@ public sealed class ContentSourceCategorySyncServiceTests
         var outcome = Applied(await Sync().SyncAsync([], Accepted()));
 
         (outcome.Added + outcome.Updated).Should().Be(0);
-        store.Writes.Should().Be(0);
+        store.UpsertCalls.Should().BeEmpty();
     }
+
+    private enum LostCategoryType
+    {
+        Lost,
+
+        [Retired]
+        Gone,
+    }
+
+    // A row as an earlier sync left it.
+    private ContentSourceCategoryEntity<SyncCategoryType> Stored(SyncCategoryType member) =>
+        new(Guid.CreateVersion7(), source, member) { CategorySetKey = "market_categories" };
 
     private ContentSourceCategorySyncService Sync() => new(store, new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
 
-    private static ContentSourceCategoryBinding Binding() => ContentSourceCategoryBinding.Of<SyncCategoryType>(Key);
+    private static ContentSourceCategoryBinding Binding() => ContentSourceCategoryBinding.Of<SyncCategoryType>(Key, "market_categories");
 
     private Dictionary<ContentSourceKey, ContentSourceEntity> Accepted() => new() { [Key] = source };
 

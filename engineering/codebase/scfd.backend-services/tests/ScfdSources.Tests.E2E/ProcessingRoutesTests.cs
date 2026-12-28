@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Providers;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
@@ -121,6 +122,40 @@ public sealed class ProcessingRoutesTests
             .Should().Be(HttpStatusCode.Conflict);
     }
 
+    [Fact]
+    public async Task Processing_status_counts_the_parked_posts_without_a_rerun()
+    {
+        await using var host = await StartAsync(ai: true);
+        using var client = Client(host, OperatorKey);
+        using var reader = Client(host, await TenantKeyAsync(client));
+        var postId = await SeedAsync(host.Services);
+        await ParkAsync(host.Configuration["DB_CONNECTION"]!, postId);
+
+        (await reader.GetAsync("/api/processing/status")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var parked = (await DataAsync(await client.GetAsync("/api/processing/status"))).GetProperty("parked");
+        var verb = await VerbAsync(host.Services, "status");
+
+        verb.Exit.Should().Be(0, verb.Error);
+        using var line = JsonDocument.Parse(verb.Output);
+        foreach (var counts in new[] { parked, line.RootElement.GetProperty("parked") })
+            (counts.GetProperty("post-tags").GetInt64(), counts.GetProperty("extract-event").GetInt64(), counts.GetProperty("extract-listing").GetInt64())
+                .Should().Be((1, 0, 0));
+    }
+
+    /// <summary>Leaves a post's tags row as twelve charged failures do: never due again, in no re-run.</summary>
+    private static async Task ParkAsync(string database, Guid postId)
+    {
+        await using var connection = new NpgsqlConnection(database);
+        await connection.OpenAsync();
+        await using var park = new NpgsqlCommand("""
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,attempts,last_error)
+            SELECT id,'post-tags',sha256('parked'),now(),'infinity',12,'badRequest' FROM scfd.posts WHERE id=@post
+            ON CONFLICT (post_id,kind) DO UPDATE SET not_before='infinity',attempts=12,last_error='badRequest',run_id=NULL
+            """, connection);
+        park.Parameters.AddWithValue("post", postId);
+        (await park.ExecuteNonQueryAsync()).Should().Be(1);
+    }
+
     private static async Task<WebApplication> StartAsync(bool ai)
     {
         var database = await ContentSourcePostgres.NewDatabaseAsync();
@@ -194,7 +229,7 @@ public sealed class ProcessingRoutesTests
         };
         var saved = (await scope.ServiceProvider.GetRequiredService<IPostBroker>()
             .SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow();
-        (await registry.Declarer().DeclareContentSourceAsync(declaration with { ModelProcessingModeType = ModelProcessingModeType.Auto })).ValueOrThrow();
+        (await ContentSourceRunControls.SetAsync(services, source.Id, mode: ModelProcessingModeType.Auto)).ValueOrThrow();
 
         return saved.Post.Id;
     }

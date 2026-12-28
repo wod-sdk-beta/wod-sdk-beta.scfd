@@ -15,6 +15,9 @@ public sealed class ModuleFixture : IAsyncLifetime
     /// <summary>Gets the consumer's container.</summary>
     public ServiceProvider Services { get; private set; } = null!;
 
+    /// <summary>Gets the database's connection string, for what only a scheduler writes.</summary>
+    public string ConnectionString => database;
+
     private TestDatabase database = null!;
 
     async Task IAsyncLifetime.InitializeAsync()

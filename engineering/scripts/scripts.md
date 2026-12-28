@@ -9,7 +9,7 @@ repository.
 | `test-next-version.sh` | tests the version logic in throwaway repositories (CI: the delivery workflow's release-scripts check) |
 | `packable-projects.sh` | Lists the SCFD, Sources, Collection and Delivery release projects. Excludes `to-extract/`, `*.ToExtract.csproj` and explicit `IsPackable=false` projects. The pack loop and both verifiers use this list. |
 | `verify-release-packages.sh <dir> <version> <commit>` | checks each project's nupkg and snupkg, metadata, README, assembly, `BackendSdkVersion` pin and shared release version. ECA must stay independent of SCFD, EF Core and the SDK data packages. The social media packages have additional dependency limits. |
-| `test-verify-release-packages.sh` | tests version and dependency rules with throwaway packages, including rejection of persistence dependencies in ECA and acceptance in `Scfd.Module` |
+| `test-verify-release-packages.sh` | tests version and dependency rules with throwaway packages, including rejection of persistence dependencies in ECA and acceptance in `Scfd.Module`; on a restored backend it also packs the release projects into a folder it removes and verifies them, listing each `.ToExtract` dependency that still stops a release |
 | `verify-published-packages.sh <version> \| --list` | polls GitHub Packages (`gh api` versions of each id, `GH_TOKEN`, 300 s by default) until every id shows the version; `--list` prints the ids and calls nothing |
 | `pack-smoke.sh <dir> <version>` | restores the exact SCFD version from local artifacts only in a throwaway consumer, supplies the host's Files brokers from the pinned Files test kit, resolves both forms and checks that `Scfd.Module` ships the content package sync entry point and summary |
 | [`brand/`](brand/brand.md) | SCFD's brand scripts: rebuild the SVG masters, export the product icons and rasters, verify both |
@@ -28,7 +28,7 @@ Package publishing is paused (developer, 2026-12-11): `publish-packages.yml` run
 
 - A line runs only when its sources changed since its newest tag. The be line's sources are the folders
   `packable-projects.sh` prints, `Directory.*.props`, `Directory.Build.targets`, `global.json` and
-  `tools/InterfaceDocumentation`; a source reader change releases nothing.
+  `to-extract/be/packages/Analyzers`; a source reader change releases nothing.
 - `{be,fe}-build` versions, builds, tests, packs and checks with read-only rights and uploads the archive.
   `{be,fe}-release`, not the build job, holds the tag-push and `packages: write` rights; it runs no build or install, pushes
   the tag, then publishes exactly that archive.

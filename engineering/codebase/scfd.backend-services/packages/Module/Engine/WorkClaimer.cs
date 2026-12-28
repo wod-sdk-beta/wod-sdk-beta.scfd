@@ -31,15 +31,15 @@ internal sealed partial class WorkClaimer(
     /// <summary>Holds the maximum number of counted claims per work item.</summary>
     internal const int MaxAttemptsPerItem = 5;
 
-    /// <summary>Holds the maximum number of work items one claim call ends without claiming them.</summary>
-    private const int MaxEndedClaimsPerCall = 20;
+    /// <summary>Holds the maximum number of work items one claim call passes without claiming them.</summary>
+    private const int MaxPassedItemsPerCall = 20;
 
     // A run r of an active pipeline p whose source s this host loaded and the instance keeps on.
     private const string RunCanWork = $"""
         r.status IN ('queued','running','paused')
           AND (r.status<>'paused' OR (r.type IN ('capture','sweep') AND r.fetch_outcome_type='rate_limited'))
           AND NOT r.is_cancellation_requested AND p.status='active' AND p.content_source_id=ANY(@eligible)
-          AND (s.status='active' OR (s.status='paused' AND r.status IN ('running','paused')))
+          AND s.status='active'
           AND NOT {CatalogGate.ContentSourceOff}
         """;
 
@@ -57,10 +57,11 @@ internal sealed partial class WorkClaimer(
             AND {ParallelFetches("busy_run")}<=1)
         """;
 
+    // Each running item is about to spend a request, so the last of a run's budget is not claimed twice; one may always run.
     private static readonly string ParallelRun = $"""
         {ParallelFetches("r")}>1
           AND (SELECT count(*) FROM scfd.work_item busy WHERE busy.run_id=r.id
-            AND busy.state='running' AND busy.lease_until>@now)<{ParallelFetches("r")}
+            AND busy.state='running' AND busy.lease_until>@now)<LEAST({ParallelFetches("r")},GREATEST(1,{MaxRequests}-r.requests))
         """;
 
     /// <summary>Holds the shared pool's claim.</summary>
@@ -68,6 +69,10 @@ internal sealed partial class WorkClaimer(
 
     /// <summary>Holds the parallel pool's claim.</summary>
     internal static readonly string ParallelClaimSql = ClaimSql(ParallelRun);
+
+    // The request budget a run r froze, or the host's when it froze none.
+    private const string MaxRequests =
+        "CASE WHEN r.frozen->'pipeline'->'limits'->>'maxRequests' ~ '^[0-9]{1,9}$' THEN (r.frozen->'pipeline'->'limits'->>'maxRequests')::int ELSE @requests END";
 
     // A value that is no small whole number counts as one: a failed cast would stop every claim, not fail one item.
     private static string ParallelFetches(string run) =>
@@ -103,24 +108,24 @@ internal sealed partial class WorkClaimer(
         if (loaded.Length == 0)
             return null;
 
-        // An item ended here is no longer claimable, so each pass reaches the item behind it.
-        for (int ended = 0; ended < MaxEndedClaimsPerCall; ended++)
+        // An item ended here is no longer claimable, nor is one whose limit another worker filled: each pass reaches the next.
+        for (int count = 0; count < MaxPassedItemsPerCall; count++)
         {
-            (WorkClaim? claim, StepItem? endedOne, string? verdict) = await TryClaimAsync(pool, loaded, ct);
-            if (endedOne is null)
+            (WorkClaim? claim, StepItem? passed, string? verdict) = await TryClaimAsync(pool, loaded, ct);
+            if (passed is null)
                 return claim;
 
             // After the commit, as a run's own completion does, and with the claim's connection given back.
             if (verdict == "failed")
-                await autoOff.AfterFailedRunAsync(endedOne.PipelineId, ct);
+                await autoOff.AfterFailedRunAsync(passed.PipelineId, ct);
         }
 
         return null;
     }
 
     /// <summary>Claims the first due item of a pool, or ends it without a claim.</summary>
-    /// <returns>The claim, or the ended item with the verdict of the run it finished; none when nothing is due.</returns>
-    private async Task<(WorkClaim? Claim, StepItem? EndedOne, string? Verdict)> TryClaimAsync(ClaimPoolType pool, Guid[] loaded, CancellationToken ct)
+    /// <returns>The claim, or the item it passed with the verdict of the run it ended; none when nothing is due.</returns>
+    private async Task<(WorkClaim? Claim, StepItem? Passed, string? Verdict)> TryClaimAsync(ClaimPoolType pool, Guid[] loaded, CancellationToken ct)
     {
         DateTimeOffset now = clock.UtcNow;
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
@@ -136,7 +141,8 @@ internal sealed partial class WorkClaimer(
             SET LOCAL enable_sort=off;
             {(pool == ClaimPoolType.Shared ? SharedClaimSql : ParallelClaimSql)};
             SET LOCAL enable_sort TO DEFAULT
-            """, ("now", now), ("reachable", now + fetching.Value.MaximumStartWait), ("eligible", loaded), ("runs", runs), ("lanes", lanes));
+            """, ("now", now), ("reachable", now + fetching.Value.MaximumStartWait), ("eligible", loaded), ("runs", runs), ("lanes", lanes),
+            ("requests", options.Value.MaxRequests));
         WorkClaim? claim = null;
         string? unrunnable = null;
         StepItem item;
@@ -186,6 +192,10 @@ internal sealed partial class WorkClaimer(
             return (null, item, verdict);
         }
 
+        // The claim read its limit before it took the locks; a claim that committed in between counts only now.
+        if (!await FitsAsync(connection, transaction, pool, item, now, ct))
+            return (null, item, null);
+
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.work_item SET state='running',attempts=attempts+1,lease_owner=@owner,lease_until=@until,
@@ -205,7 +215,7 @@ internal sealed partial class WorkClaimer(
 
     /// <summary>Reads the runs of a pool that can work now and the open lanes with unfinished work.</summary>
     /// <remarks>Without either no item can be claimed, and the claim would read the whole queue to find that.</remarks>
-    private static async Task<(Guid[] Runs, string[] Lanes)> ReadOpenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    private async Task<(Guid[] Runs, string[] Lanes)> ReadOpenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         ClaimPoolType pool, Guid[] loaded, DateTimeOffset now, TimeSpan startWait, CancellationToken ct)
     {
         bool isShared = pool == ClaimPoolType.Shared;
@@ -220,12 +230,22 @@ internal sealed partial class WorkClaimer(
                 WHERE {LaneIsOpen} AND (h.lane=@process OR {HostIsOpen}){(isShared ? " AND " + SharedLane : "")}
                   AND (EXISTS(SELECT 1 FROM scfd.work_item w WHERE w.host_key=h.host_key AND w.lane=h.lane AND w.state='queued')
                     OR EXISTS(SELECT 1 FROM scfd.work_item w WHERE w.host_key=h.host_key AND w.lane=h.lane AND w.state='running' AND w.lease_until<=@now)))
-            """, ("now", now), ("reachable", now + startWait), ("eligible", loaded), ("process", PostgresProcessingRepository.Step));
+            """, ("now", now), ("reachable", now + startWait), ("eligible", loaded), ("process", PostgresProcessingRepository.Step),
+            ("requests", options.Value.MaxRequests));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
         await reader.ReadAsync(ct);
 
         return (reader.GetFieldValue<Guid[]>(0), reader.GetFieldValue<string[]>(1));
     }
+
+    /// <summary>Tells whether the pool's limit still has room for an item whose run and lane are locked.</summary>
+    private async Task<bool> FitsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, ClaimPoolType pool, StepItem item,
+        DateTimeOffset now, CancellationToken ct) =>
+        await connection.ScalarAsync(transaction, $"""
+            SELECT 1 FROM scfd.runs r CROSS JOIN scfd.host_lane h
+            WHERE r.id=@run AND h.host_key=@host AND h.lane=@lane AND {(pool == ClaimPoolType.Shared ? SharedLane : ParallelRun)}
+            """, ct, ("run", item.RunId), ("host", item.HostKey), ("lane", item.Lane), ("now", now),
+                ("requests", options.Value.MaxRequests)) is not null;
 
     /// <summary>Reads a stored JSON document, or returns why it does not read.</summary>
     private static Exception? Read<T>(string json, out T? value) where T : class

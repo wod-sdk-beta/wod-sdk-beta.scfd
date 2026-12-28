@@ -54,6 +54,11 @@ public abstract class ContentSourceOverviewBrokerConformance
     /// <param name="isAvailable">Whether the host has the package.</param>
     protected abstract Task SetAvailableAsync(ContentSourceModel source, bool isAvailable);
 
+    /// <summary>Sets a source's status in the implementation's store.</summary>
+    /// <param name="source">The source.</param>
+    /// <param name="status">The status it takes.</param>
+    protected abstract Task SetContentSourceStatusAsync(ContentSourceModel source, ContentSourceStatus status);
+
     /// <summary>Pauses a source's host until a moment, as a refused request would, in the store.</summary>
     /// <param name="source">The source whose host pauses.</param>
     /// <param name="until">When the pause ends.</param>
@@ -713,6 +718,38 @@ public abstract class ContentSourceOverviewBrokerConformance
         Value(await Overview.GetContentSourceProcessedPostAsync(other.Id, foreign)).Post.PostId.Should().Be(foreign);
     }
 
+    /// <summary>A pass with waiting work says its failed tries, and whether it was given up, wherever it is read.</summary>
+    [Fact]
+    public async Task GetContentSourceProcessedPost_ShouldSayAPassWasGivenUp_InTheListThePostAndItsPasses()
+    {
+        var context = await ContextAsync();
+        var parked = await SavePostAsync(context, "parked", "Parked fair");
+        var waiting = await SavePostAsync(context, "waiting", "Waiting fair");
+        await SeedAnswersAsync(new ProcessedAnswerSeed
+        {
+            PostId = parked, Domains = ["style-fashion"], AnsweredAtUtc = Clock.UtcNow,
+            Extraction = new ProcessedExtractionSeed { Status = ExtractionStatus.Failed, IsParked = true, FailureCount = 12 },
+        });
+        await SeedAnswersAsync(new ProcessedAnswerSeed
+        {
+            PostId = waiting, Domains = ["style-fashion"], AnsweredAtUtc = Clock.UtcNow, FailureCount = 2,
+            Extraction = new ProcessedExtractionSeed(),
+        });
+
+        var listed = Value(await Overview.QueryContentSourceProcessedAsync(context.ContentSource.Id, new())).Items;
+        var details = Value(await Overview.GetContentSourceProcessedPostAsync(context.ContentSource.Id, parked));
+
+        var givenUp = listed.Single(post => post.PostId == parked);
+        (givenUp.Tags.IsParked, givenUp.Tags.FailureCount).Should().Be((false, 0));
+        (givenUp.Extraction!.IsParked, givenUp.Extraction.FailureCount).Should().Be((true, 12));
+        var retried = listed.Single(post => post.PostId == waiting);
+        (retried.Tags.IsParked, retried.Tags.FailureCount).Should().Be((false, 2));
+        (retried.Extraction!.IsParked, retried.Extraction.FailureCount).Should().Be((false, 0));
+        details.Post.Should().BeEquivalentTo(givenUp);
+        details.Passes.Select(pass => (pass.PassType, pass.IsParked, pass.FailureCount)).Should()
+            .Equal((ProcessingPassType.PostTags, false, 0), (ProcessingPassType.ExtractEvent, true, 12));
+    }
+
     /// <summary>A post's creation and each revision rise are recorded with the base fields that changed.</summary>
     [Fact]
     public async Task ListPostRevisions_ShouldRecordCreationAndChangedFields_WhenThePostChanges()
@@ -734,9 +771,9 @@ public abstract class ContentSourceOverviewBrokerConformance
         Error(await Overview.ListPostRevisionsAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
-    /// <summary>Stage schedules and the source master pause produce the same overview in every form.</summary>
+    /// <summary>Stage schedules and a source that does not answer produce the same overview in every form.</summary>
     [Fact]
-    public async Task ListOverview_ShouldRepresentStageSchedulesAndMasterPause()
+    public async Task ListOverview_ShouldRepresentStageSchedulesAndAnUnavailableSource()
     {
         var context = await ContextAsync();
         var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
@@ -756,15 +793,15 @@ public abstract class ContentSourceOverviewBrokerConformance
         after.Sections.Single().LastRun.Should().Match<ContentSourceSectionRunModel>(last => last.RunId == run.Id && last.Type == WorkType.PostContentProcessing);
         after.LastPostFollowUpCapture.Should().BeNull("a processing run captures no post details");
 
-        await SetPausedAsync(context.ContentSource, true);
-        var paused = Single(await Overview.ListOverviewAsync());
+        await SetContentSourceStatusAsync(context.ContentSource, ContentSourceStatus.Unavailable);
+        var unavailable = Single(await Overview.ListOverviewAsync());
 
-        paused.ContentSourceStatus.Should().Be(ContentSourceStatus.Paused);
-        paused.Status.Should().Be(ContentSourceCollectionStatus.Idle);
-        paused.NextPostFollowUpCaptureAt.Should().BeNull();
-        paused.Sections.Single().Should().Match<ContentSourceSectionModel>(section => !section.IsCollecting && !section.IsPaused && section.PostFollowUpCaptureType == null);
+        unavailable.ContentSourceStatus.Should().Be(ContentSourceStatus.Unavailable);
+        unavailable.Status.Should().Be(ContentSourceCollectionStatus.NeedsAttention);
+        unavailable.NextPostFollowUpCaptureAt.Should().BeNull();
+        unavailable.Sections.Single().Should().Match<ContentSourceSectionModel>(section => !section.IsCollecting && !section.IsPaused && section.PostFollowUpCaptureType == null);
 
-        await SetPausedAsync(context.ContentSource, false);
+        await SetContentSourceStatusAsync(context.ContentSource, ContentSourceStatus.Active);
 
         Single(await Overview.ListOverviewAsync()).Sections.Single().IsCollecting.Should().BeTrue();
     }
@@ -1126,17 +1163,6 @@ public abstract class ContentSourceOverviewBrokerConformance
         }));
         ownContentSources.Add(source.Id);
         return source;
-    }
-
-    private async Task SetPausedAsync(ContentSourceModel source, bool isPaused)
-    {
-        var handle = source.Url.IdnHost;
-
-        Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
-        {
-            Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
-            IsPaused = isPaused,
-        }));
     }
 
     /// <summary>The overviews of this case's own sources: the shared pool holds the other cases' sources too.</summary>

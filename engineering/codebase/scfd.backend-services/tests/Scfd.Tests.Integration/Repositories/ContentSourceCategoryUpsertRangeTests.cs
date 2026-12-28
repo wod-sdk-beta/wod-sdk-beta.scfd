@@ -32,7 +32,7 @@ public sealed class ContentSourceCategoryUpsertRangeTests
         WithNewId = static row => row with { Id = Guid.CreateVersion7() },
         WithChange = static row => row with { Route = $"/moved{row.Route}" },
         WithInvalidField = static row => row with { ContentSourceId = Guid.Empty },
-        OwnValues = static row => [row.Id, row.ExternalKey, row.Route],
+        OwnValues = static row => [row.Id, row.ExternalKey, row.Route!],
     };
 
     [Fact]
@@ -74,6 +74,10 @@ public sealed class ContentSourceCategoryUpsertRangeTests
     [Fact]
     public Task UpsertRangeAsync_ShouldReturnTheWinnersIds_WhenARivalInsertsTheSameKeysFirst() =>
         Shared.ReturnTheWinnersIdsAsync();
+
+    [Fact]
+    public Task UpsertRangeAsync_ShouldReportUnchanged_WhenARivalWritesTheSameValuesFirst() =>
+        Shared.ReportTheRivalsUpdateAsUnchangedAsync();
 
     [Fact]
     public Task UpsertRangeAsync_ShouldUndoTheRange_WhenTheReadbackMissesARow() =>
@@ -255,5 +259,5 @@ public sealed class ContentSourceCategoryUpsertRangeTests
 
     private static async Task<Dictionary<string, string>> RoutesAsync(RepositoryHost host) =>
         (await host.RunAsync<IContentSourceCategoryRepository, IReadOnlyList<ContentSourceCategoryEntity>>(
-            categories => categories.GetAllAsync())).ToDictionary(row => row.ExternalKey, row => row.Route);
+            categories => categories.GetAllAsync())).ToDictionary(row => row.ExternalKey, row => row.Route!);
 }

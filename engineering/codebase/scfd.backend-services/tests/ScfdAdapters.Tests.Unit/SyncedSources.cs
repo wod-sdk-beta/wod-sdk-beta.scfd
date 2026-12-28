@@ -65,14 +65,16 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sources to provision, or none for the instance's set.</param>
     internal OcharoContentSourceProvisioner Ocharo(IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null,
-        OcharoRegisteredSources? registered = null) => new(registry, Eligible, Modes, Schedules, delivery, records, registered);
+        OcharoRegisteredSources? registered = null) =>
+        new(registry, Eligible, Modes, Schedules, delivery, [AfishaPipelinePlan.Declaration], records, registered);
 
     /// <summary>Composes the marketplace provisioner over what this host accepted so far.</summary>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sites to provision, or none for the instance's set.</param>
     internal MarketplaceProvisioner Marketplace(IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null,
-        MarketplaceRegisteredSites? registered = null) => new(registry, Eligible, Modes, Schedules, delivery, records, registered);
+        MarketplaceRegisteredSites? registered = null) =>
+        new(registry, Eligible, Modes, Schedules, delivery, [OlxPipelinePlan.Declaration], records, registered);
 
     /// <summary>Stores and accepts every source of the registered Ocharo routes, each under its publisher.</summary>
     /// <param name="registered">The sources to store.</param>
@@ -176,22 +178,8 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
             if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
                 return Result.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
-            var publisher = Value(await registry.ListContentPublishersAsync(cancellationToken)).Single(item => item.Id == source.ContentPublisherId);
-            var written = await registry.DeclareContentSourceAsync(new ContentSourceRegistration
-            {
-                Spec = new ContentSourceSpec
-                {
-                    Key = new ContentSourceKey(source.Key), ContentPublisherKey = new OrganizationKey(publisher.Key), Name = source.Name,
-                    PlatformInstanceType = source.PlatformInstanceType, Url = source.Url, ReadMethod = source.ReadMethod,
-                },
-                IsPaused = source.Status == ContentSourceStatus.Paused,
-                ModelProcessingModeType = modelProcessingModeType,
-                RobotsPolicyType = source.RobotsPolicyType,
-                RetentionClass = source.RetentionClass,
-                CapabilityPolicy = source.CapabilityPolicy,
-            }, cancellationToken);
-
-            return written is Result<ContentSourceModel>.Failure failure ? Result.Fail(failure.Error) : Result.Ok();
+            registry.SeedContentSource(source with { ModelProcessingModeType = modelProcessingModeType });
+            return Result.Ok();
         }
     }
 }

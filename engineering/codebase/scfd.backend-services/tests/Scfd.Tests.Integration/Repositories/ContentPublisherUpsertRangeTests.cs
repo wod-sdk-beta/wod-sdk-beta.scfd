@@ -67,6 +67,10 @@ public sealed class ContentPublisherUpsertRangeTests
         Shared.ReturnTheWinnersIdsAsync();
 
     [Fact]
+    public Task UpsertRangeAsync_ShouldReportUnchanged_WhenARivalWritesTheSameValuesFirst() =>
+        Shared.ReportTheRivalsUpdateAsUnchangedAsync();
+
+    [Fact]
     public Task UpsertRangeAsync_ShouldUndoTheRange_WhenTheReadbackMissesARow() =>
         Shared.UndoTheRangeWhenTheReadbackMissesARowAsync();
 

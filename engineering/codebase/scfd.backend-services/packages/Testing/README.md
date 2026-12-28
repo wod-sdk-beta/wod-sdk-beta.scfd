@@ -3,10 +3,11 @@
 The SCFD test kit. A fake that stamps time takes the `IUtcClock` it stamps with:
 
 - `FakeRegistrationBroker` — an in-memory `IRegistrationBroker` for a consumer's unit tests; it passes the conformance
-  suite, and `IssuedSecrets` keeps every key it minted.
-- `RegistrationBrokerConformance` — the registry's suite: derive a test class, supply the broker and its `IUtcClock`, and every
-  rule of the contract runs against that implementation. Cases make their own tenants and sources, so a shared store is
-  fine; the one pool is reused when it exists.
+  suite, `IssuedSecrets` keeps every key it minted and `CaptureProcessorKeys` names the processors the host registers
+  beside the default one, none at first.
+- `RegistrationBrokerConformance` — the registry's suite: derive a test class, supply the broker, its `IUtcClock` and
+  `SetNextDueAsync`, and every rule of the contract runs against that implementation. Cases make their own tenants and
+  sources, so a shared store is fine; the one pool is reused when it exists.
 - `FakePostBroker` and `FakeDeliveryBroker` — captures, provenance, merges and pull delivery over the same registry fake.
 - `PostDeliveryBrokerConformance` — runs the shared post/delivery contract against the module, HTTP clients and fakes;
   each host under test registers its `TagQuietFilter`.
@@ -20,8 +21,8 @@ The SCFD test kit. A fake that stamps time takes the `IUtcClock` it stamps with:
   fakes; `Seed(SubjectSeed)` stands in for resolution and `Append` adds a change event of the test's own.
 - `SourceAdapterConformance` and `CaptureProcessorConformance` (`Testing.Steps`) — the engine's step seams: derive a
   class and supply the adapter, the host's step brokers and sample sources it serves (or the registered processors).
-  The cases are the rules the engine enforces at run time (the adapter serves its samples and is the one the engine
-  selects, unique pattern-valid step keys, defined work kinds, plans
+  The cases are the rules the engine enforces at run time (the adapter can read its samples and no other has its key,
+  unique pattern-valid step keys, defined work kinds, plans
   naming declared steps, a valid source address and host key, an Enumerate step behind a preview plan and a required
   Detail step behind a follow-up plan, a stable `Describe`, the default processor, processor keys that fit the stage
   setting) plus two guards against silent shadowing: one broker per declared step and unique processor keys. They do
@@ -34,15 +35,16 @@ run-attributed ingest.
 
 ## Declarations and seeds
 
-- `IContentSourceDeclarer` seeds publishers and sources; no contract member or route registers a source, so each
-  implementation reaches its own store — the module's tests write through the repositories' `UpsertRangeAsync` and make
-  the source eligible on their host, the client's tests do the same through the in-process service host, and
-  `FakeRegistrationBroker` implements it. Production writes them only in the startup sync.
-- `DeclareContentPublisherAsync` returns the holder of a taken key and answers `Conflict` for a new key under a name any key
-  holds in any case. Over the module's store it answers `Validation` for a blank or long name or description and a missing or
-  malformed key; `FakeRegistrationBroker` checks none of these.
-- `DeclareContentSourceAsync` answers `Validation` for an unknown retention class, `NotFound` for a publisher no code
-  declared and `Conflict` for a taken address, or for a held key with another platform, address or publisher.
+- `IContentSourceDeclarer` seeds publishers and sources as the startup sync, their only production writer, writes them;
+  no contract member or route registers one, so each implementation reaches its own store — the module's tests call the
+  sync's publisher and source services and make the source eligible on their host, the client's tests do the same
+  through the in-process service host, and `FakeRegistrationBroker` implements it.
+- `DeclareContentPublisherAsync` of a held key takes the new name, description and logo, and answers `Conflict` for a
+  name another key holds in any case. Neither implementation runs the sync's composition rules, which refuse blank or
+  long values first.
+- `DeclareContentSourceAsync` starts a new source with the settings its registration states; a held key takes the new
+  name and read method and keeps its settings. It answers `Conflict` for a publisher no code declared, a taken address
+  or a held key with another platform, address or publisher.
 - `ContentSourceKeys.PublisherKey` keeps lowercase letters and digits joined by single underscores, cut to the key limit,
   and throws `InvalidOperationException` when none is left; `SourceKey` is that key, an underscore and `source`, cut to
   the source key limit.
@@ -62,6 +64,9 @@ run-attributed ingest.
 
 ## Fakes
 
+- `FakeRegistrationBroker.SeedContentSource` replaces a stored source, for a pause or a model mode that no call sets.
+- `FakeRegistrationBroker` refuses a cron it cannot read and keeps a schedule row's due time until an update changes when
+  the row runs; whether a readable cron ever falls due is the module's alone to judge.
 - `FakeRunBroker` seeds history as a worker would have left it — finished, failed or partial, at its own queue times;
   its host health shows only the pace and the source's refused runs, as its hosts never pause or fail.
 - `FakeDeliveryBroker` runs channels over one pipeline and selectors over Layer 1 tags and sources, by the module's rules.
@@ -100,8 +105,11 @@ run-attributed ingest.
 - Registry: a whole-site pipeline reads back with its rows; an address is refused, never rewritten, and stores nothing.
 - Registry: a content source files under the publisher its specification's key names, whatever its handle; the key alone
   resolves it, so a key no declared publisher holds is refused and the refusal names it, and none is derived from a handle.
-- Registry: a declaration sets a source's pause and model mode; declaring a held key again overwrites both and keeps the source.
+- Registry: declaring a held key again updates the name and read method and keeps the status, the model mode and the
+  pipelines; a publisher declared again keeps its row and takes the new words, with a new file for a changed logo.
+- Registry: an update keeps a schedule row's next due time unless it changes when the row runs.
 - Registry: `isAiAllowed` reads true unless the processing mode is off; the older switch maps to auto or off.
+- Runs: an import source, one at `/import`, starts no run.
 - Runs: a store gives each seeded run its own schedule slot; at most one run per pipeline and kind is queued, running or
   paused.
 - Runs: queue times shared within or across pipelines follow the run id, so a token's round trip neither skips nor
@@ -179,8 +187,8 @@ dotnet add package WoD.Sdk.Beta.Be.Scfd.Testing --prerelease
 
 ## Step conformance notes
 
-- the engine picks the last registered adapter that serves a source, so a later adapter that also serves one of this adapter's samples shadows it; the suite fails that
-- the engine runs the last broker registered for an adapter's key and step key (`WorkExecutor`); with none the run is unavailable, with several the earlier ones are shadowed
+- the engine finds a step's broker by the adapter's key, so two registered adapters with one key would mix their steps; the suite fails that. Which source an adapter serves is its [binding](../Module/Engine/engine.md#reader-binding), not the suite's subject
+- the engine runs the one broker registered for an adapter's key and step key (`WorkExecutor`); with none the run is unavailable, and several stop the start
 - the engine starts a Post Preview Capture run from an Enumerate step and runs a Post Follow-Up Capture through a non-optional Detail step, so a plan the adapter offers must name them
 - the descriptor's source address and host key must give a request origin before a run starts (`ContentSourceAddress.Resolve`); the suite reports why one does not
 - the engine freezes one description and later readers describe the source again, so two `Describe` calls must agree on each step's key, role, optionality, lane and requirements, the source address, the host key and the plans

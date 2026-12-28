@@ -1,6 +1,10 @@
+using AwesomeAssertions;
+using Scfd.Tests.Conformance.Sources;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
@@ -24,6 +28,9 @@ public sealed class ModuleRegistrationConformanceTests : RegistrationBrokerConfo
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
 
     public void Dispose() => scope.Dispose();
+
+    protected override async Task SetNextDueAsync(Guid pipelineId, WorkType kind, DateTimeOffset due) =>
+        (await ScheduleDue.WriteAsync(fixture.ConnectionString, pipelineId, kind, due)).Should().BeTrue();
 }
 
 /// <summary>Forms 2 and 3: the contract's suite through the HTTP client against the service host.</summary>
@@ -34,6 +41,9 @@ public sealed class ClientRegistrationConformanceTests(ServiceFixture fixture)
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
 
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
+
+    protected override async Task SetNextDueAsync(Guid pipelineId, WorkType kind, DateTimeOffset due) =>
+        (await ScheduleDue.WriteAsync(fixture.ConnectionString, pipelineId, kind, due)).Should().BeTrue();
 }
 
 /// <summary>The test kit's fake keeps the contract too, so a consumer's tests can rely on it.</summary>
@@ -45,4 +55,10 @@ public sealed class FakeRegistrationConformanceTests : RegistrationBrokerConform
     protected override IContentSourceDeclarer Declarer => Shared;
 
     protected override IUtcClock Clock => SystemUtcClock.Instance;
+
+    protected override Task SetNextDueAsync(Guid pipelineId, WorkType kind, DateTimeOffset due)
+    {
+        Shared.SetNextDue(pipelineId, kind, due).Should().BeOfType<Result<PipelineModel>.Success>();
+        return Task.CompletedTask;
+    }
 }
