@@ -22,7 +22,8 @@ sets from stored posts, so a prompt can change and its answers be re-run and re-
   run that selects the post queues it again with its attempts started over. Downstream rows (extraction after tags,
   subject resolution after extraction) carry the run too; the run is done when none remains.
 - Parked outside a run: `GetStatusAsync` counts the parked rows of each use case, a re-run's or not, at the `infinity`
-  end of `ix_post_work_due`; a row parked before any re-run shows only there.
+  end of `ix_post_work_due`; a row parked before any re-run shows only there. A row whose post was merged, purged or
+  edited since is left out: no worker claims a parked row to remove it, and no re-run could try it again.
 - Eval set: creates the set when missing (an existing one of another use case is refused), draws a seeded sample
   (`md5(seed || post id)`) of current posts whose sources are not `off` (for extraction, tagged with the use case's
   subject type; for `current`, with a done answer), and adds one item per post not yet in the set, subject

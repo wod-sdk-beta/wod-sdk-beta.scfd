@@ -26,4 +26,5 @@ services.AddProcessingBudget("Ai:Budget").BindConfiguration("Ai:Budget").Validat
   starts inside the window leaves the calls made before it in the count until the window ends; a price dated before them hides them.
 - **Log**: each change of state once, at the next sum. A failed read is one warning at the start of a streak, then one line when
   a read succeeds again (`FailureStreak`).
-- Reservations hold for one host. Hosts that share a provider key need limits that add up to the credit.
+- Reservations hold for one host. Hosts that share a provider key need limits that add up to the credit; hosts over one log
+  see each other's calls from their next sum on.

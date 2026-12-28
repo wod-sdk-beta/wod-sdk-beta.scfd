@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Npgsql;
+using Scfd.Tests.Integration.Budget;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
 using Scfd.Tests.Shared;
@@ -297,6 +298,26 @@ public sealed class PostExtractionQueueTests
         await PostExtractionTests.Extraction(host).ProcessDueAsync();
 
         (await RowAsync(host, post)).Should().Be("2:-:second:due", "the late answer neither removes nor releases the second worker's row");
+    }
+
+    [Fact]
+    public async Task Process_ShouldAskNothing_WhenItLostTheRowWhileItWaitedForTheLimit()
+    {
+        var budget = new WaitingBudget();
+        await using var host = await PostExtractionTests.StartAsync(true, services => services.AddSingleton<IProcessingBudget>(budget),
+            PostExtractionTests.Want("event", "style-fashion"));
+        var post = await TaggedAsync(host, "fw");
+        budget.Wait = async () =>
+        {
+            host.Clock.Advance(new PostExtractionOptions().LeaseDuration + TimeSpan.FromSeconds(1));
+            (await ClaimAsync(host, "second")).Should().ContainSingle();
+        };
+
+        await PostExtractionTests.Extraction(host).ProcessDueAsync();
+
+        Asked(host).Should().Be(0, "the second worker asks from here on");
+        (await RowAsync(host, post)).Should().Be("2:-:second:due");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_extractions")).Should().Be(0, "nothing was asked, so there is no answer to store");
     }
 
     [Fact]

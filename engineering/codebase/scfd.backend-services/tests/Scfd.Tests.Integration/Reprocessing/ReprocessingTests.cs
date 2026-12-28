@@ -308,6 +308,34 @@ public sealed class ReprocessingTests
     }
 
     [Fact]
+    public async Task GetStatus_ShouldCountNoParkedPass_ThatItsPostNeedsNoMore()
+    {
+        await using var host = await StartAsync(wanted: new PostExtractionWant { SubjectType = "event", Domain = "style-fashion" });
+        var edited = await host.SaveAsync("fw", Title, Text);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+        var merged = await host.SaveAsync("copy", "Book fair", "Kitob yarmarkasi 3 dekabr kuni bo'ladi.");
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Error(AiErrorKind.BadRequest);
+        for (int day = 0; day < 20; day++)
+        {
+            await host.Tags.ProcessDueAsync();
+            await Extraction(host).ProcessDueAsync();
+            host.Clock.Advance(TimeSpan.FromDays(1.1));
+        }
+        (await Reruns(host).GetStatusAsync()).Parked.Should().BeEquivalentTo(
+            new Dictionary<string, long> { ["post-tags"] = 1, ["extract-event"] = 1, ["extract-listing"] = 0 });
+
+        PostHost.Value(await host.Posts.MergeAsync(edited.Post.Id, merged.Post.Id));
+        await host.SaveAsync("fw", "2-room flat", "Ijaraga 2 xonali kvartira.");
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate", primary = true }]));
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+
+        (await Reruns(host).GetStatusAsync()).Parked.Should().BeEquivalentTo(
+            new Dictionary<string, long> { ["post-tags"] = 0, ["extract-event"] = 0, ["extract-listing"] = 0 },
+            "one post is merged away and the other's text is another one now, so no re-run could try either pass again");
+    }
+
+    [Fact]
     public async Task Rerun_ShouldQueueAWantedPair_ForEveryPostWhoseTagsMatch()
     {
         var demand = new SwitchableDemand();

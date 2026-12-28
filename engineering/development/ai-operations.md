@@ -201,7 +201,9 @@ input tokens make 600,000 input tokens (about $0.06) soft and a second such call
 - **Spent** is the cost of every use case and data scope in the window, evals included.
 - **Parallel calls hold their cost first.** Tags, extraction, `rental-terms@2` and search reserve a call's expected cost before it
   runs and count what it cost as soon as it ends, so the limit is passed by about one call at most. Near the limit a call waits
-  for the ones in flight. A failed or cancelled call gives its hold back.
+  for the ones in flight. A failed or cancelled call gives its hold back. A worker whose row was taken over during such a
+  wait asks nothing. The holds live in one host: two hosts over one database see each other's calls only when they sum the
+  log again, so together they can pass the limit by what the others spend in one `RefreshInterval`.
 - **A model without a price costs nothing**, so its calls never move the spend toward the limit. The reading's `unpricedCalls`
   counts the window's attempts on models with no price in effect, and the host logs one warning per such model and process: add
   the model's price in the AI module. Calls made before a price took effect stay at cost 0, and in the count, until the window ends.

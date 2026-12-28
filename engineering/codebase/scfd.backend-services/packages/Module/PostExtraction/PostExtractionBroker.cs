@@ -144,11 +144,6 @@ internal sealed partial class PostExtractionBroker(
         string owner = $"{Environment.MachineName}:{Environment.ProcessId}:{RandomNumberGenerator.GetHexString(32, lowercase: true)}";
         var claims = await PostgresPostWorkRepository.ClaimAsync(dataSource, PostExtractionConstants.UseCases, owner, clock.UtcNow,
             settings.LeaseDuration, settings.BatchSize, cancellationToken);
-
-        if (claims.Count == 0)
-            return 0;
-
-        var wanted = await gate.WantedAsync(cancellationToken);
         foreach (var claim in claims)
         {
             using var scope = logger.BeginClaimScope(claim);
@@ -166,7 +161,7 @@ internal sealed partial class PostExtractionBroker(
                 // A re-run's row needs only its subject type's tags; any other row needs a wanted pair.
                 if (subject is not { IsCurrent: true } || !subject.IsAllowed(claim.IsExplicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
                     || (claim.RunId is null
-                        ? PostExtractionDemand.Match(wanted, tags.SubjectType, tags.Domains)
+                        ? PostExtractionDemand.Match(await ReadWantedAsync(cancellationToken), tags.SubjectType, tags.Domains)
                         : PostExtractionConstants.UseCaseFor(tags.SubjectType)) != claim.Kind)
                 {
                     await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
@@ -192,6 +187,14 @@ internal sealed partial class PostExtractionBroker(
         }
 
         return claims.Count;
+    }
+
+    /// <summary>Reads the pairs wanted now: a selector may have asked again for a row since its batch was claimed.</summary>
+    private async Task<IReadOnlyList<PostExtractionWant>> ReadWantedAsync(CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+
+        return await gate.WantedAsync(connection, ct);
     }
 
     /// <summary>Lists the routes the row's text may still ask with this prompt and these models; null once given up.</summary>
@@ -225,7 +228,7 @@ internal sealed partial class PostExtractionBroker(
             Role = call.Answer?.Role, Answer = call.Answer?.Answer,
         };
 
-        if (dryRun)
+        if (dryRun || call.IsRowLost)
             return model;
 
         int attempts = claim?.Attempts ?? 1;
@@ -277,6 +280,9 @@ internal sealed partial class PostExtractionBroker(
         using var reservation = await budget.ReserveAsync(useCase, ct);
         if (reservation is null)
             return CallResult.Unavailable(AiFailureReasonType.BudgetExhausted);
+        // The wait for room may have outlasted the lease, and another worker may hold the row by now.
+        if (claim is not null && !await RenewAsync(claim, ct))
+            return CallResult.Unavailable(AiFailureReasonType.BudgetExhausted) with { IsRowLost = true };
 
         var asked = await ModelRoutes.AskAsync(runner, request, askable, output => IsReadable(useCase, output),
             async () => claim is null || await RenewAsync(claim, ct), ct);
@@ -360,6 +366,9 @@ internal sealed partial class PostExtractionBroker(
 
     private sealed record CallResult(ExtractionStatus Status, string? Reason, AiRunModel? Run, ValidatedExtraction? Answer, long CostMicroUsd)
     {
+        /// <summary>Gets whether another worker took the row before the call, so nothing is asked or stored.</summary>
+        internal bool IsRowLost { get; init; }
+
         internal static CallResult Unavailable(AiFailureReasonType reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null, 0);
     }
 

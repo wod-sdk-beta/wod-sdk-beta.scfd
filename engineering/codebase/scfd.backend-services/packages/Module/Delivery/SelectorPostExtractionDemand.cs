@@ -25,19 +25,16 @@ public sealed class SelectorPostExtractionDemand(
     private int generation;
 
     /// <inheritdoc />
-    public ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default) =>
-        WantedAsync(null, cancellationToken);
-
-    /// <summary>Lists the pairs wanted now, reading over <paramref name="connection"/> when the caller holds one.</summary>
-    internal async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(NpgsqlConnection? connection, CancellationToken ct)
+    public async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken cancellationToken = default)
     {
-        var selectorPairs = await SelectorPairsAsync(connection, ct);
+        var selectorPairs = await SelectorPairsAsync(cancellationToken);
 
         return PostExtractionDemand.Normalize([.. options.CurrentValue.Wanted, .. selectorPairs]);
     }
 
-    /// <summary>Lists the pairs wanted once the caller's transaction commits, past the cache.</summary>
-    internal async Task<IReadOnlyList<PostExtractionWant>> ReadWantedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct)
+    /// <summary>Lists the pairs of the selectors as the caller's transaction sees them, past the cache.</summary>
+    /// <remarks>What queues or removes a row asks here: nothing looks again for a post that older pairs left out.</remarks>
+    internal async Task<IReadOnlyList<PostExtractionWant>> ReadWantedAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken ct)
     {
         await using var command = connection.Command(transaction, ActiveSelectorsSql);
 
@@ -54,7 +51,7 @@ public sealed class SelectorPostExtractionDemand(
         }
     }
 
-    private async ValueTask<IReadOnlyList<PostExtractionWant>> SelectorPairsAsync(NpgsqlConnection? connection, CancellationToken ct)
+    private async ValueTask<IReadOnlyList<PostExtractionWant>> SelectorPairsAsync(CancellationToken ct)
     {
         int seen;
 
@@ -66,7 +63,7 @@ public sealed class SelectorPostExtractionDemand(
             seen = generation;
         }
 
-        await using var command = connection?.Command(null, ActiveSelectorsSql) ?? dataSource.CreateCommand(ActiveSelectorsSql);
+        await using var command = dataSource.CreateCommand(ActiveSelectorsSql);
         var read = await ReadPairsAsync(command, ct);
 
         lock (gate)

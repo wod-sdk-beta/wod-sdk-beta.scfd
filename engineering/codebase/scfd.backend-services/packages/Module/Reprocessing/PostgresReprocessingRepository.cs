@@ -26,8 +26,11 @@ internal sealed record SampledPost(Guid PostId, int Revision, string? Current);
 internal static class PostgresReprocessingRepository
 {
     /// <summary>Counts each kind's parked rows at the end of <c>ix_post_work_due</c>, where they sit.</summary>
-    internal const string ParkedSql = """
-        SELECT k.kind,(SELECT count(*) FROM scfd.post_work w WHERE w.kind=k.kind AND w.not_before='infinity')
+    /// <remarks>No worker removes a parked row whose post was merged, purged or edited since, so it is left out here.</remarks>
+    internal static readonly string ParkedSql = $"""
+        SELECT k.kind,(SELECT count(*) FROM scfd.post_work w JOIN scfd.posts p ON p.id=w.post_id
+            WHERE w.kind=k.kind AND w.{PostgresPostWorkRepository.ParkedSql} AND p.merged_into IS NULL AND p.purged_at IS NULL
+              AND w.content_hash={PostTagsContent.SqlHash("p.base")})
         FROM unnest(CAST(@kinds AS text[])) k(kind)
         """;
 

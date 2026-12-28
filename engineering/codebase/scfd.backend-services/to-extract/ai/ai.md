@@ -54,8 +54,9 @@
 
 ## Limits
 
-- Reservations live in one host's memory. Two hosts that share a provider key count only their own calls: their limits must
-  add up to the credit.
+- Reservations live in one host's memory. Two hosts that share a provider key and not a log count only their own calls:
+  their limits must add up to the credit. Two hosts over one log count each other's calls, but only from their next sum on,
+  so together they can pass the limit by what the others spend in one refresh interval.
 - A call is expected to cost its use case's dearest average in the window. With no call in the window yet nothing is expected,
   so the first calls of a new window run side by side unheld; their cost counts once they end.
 - A call that costs more than expected can pass the limit by the difference, once per call in flight.

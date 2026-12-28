@@ -108,11 +108,11 @@ internal sealed class PostExtractionGate(IServiceProvider services, IServiceProv
             ? PostExtractionDemand.Normalize(await demand.WantedAsync(ct))
             : [];
 
-    /// <summary>Lists the wanted pairs for a caller that holds a connection: the module's demand reads over it.</summary>
+    /// <summary>Lists the pairs wanted at this moment: the module's demand reads them over the caller's connection.</summary>
     internal async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(NpgsqlConnection connection, CancellationToken ct) =>
         IsEnabled && services.GetService<IPostExtractionDemand>() is { } demand
             ? PostExtractionDemand.Normalize(demand is SelectorPostExtractionDemand selectors
-                ? await selectors.WantedAsync(connection, ct)
+                ? await selectors.ReadWantedAsync(connection, null, ct)
                 : await demand.WantedAsync(ct))
             : [];
 }

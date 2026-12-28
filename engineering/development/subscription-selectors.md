@@ -33,17 +33,18 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
   `SelectorExtractionHook`.
 - A selector's pair reaches every post of the one shared pool. `except` lists and topics add nothing (`PostExtractionWant`
   has no topic field); a post under an excepted node is still extracted, so the answer is ready the day the exception is
-  removed. The configured list keeps serving pairs no selector names, such as another product's listing pair. The selectors
-  are read at most every ten seconds; a selector change calls `Invalidate`, so its own extraction backfill sees the new
-  pairs at once.
+  removed. The configured list keeps serving pairs no selector names, such as another product's listing pair. A write that
+  stores tags and a worker that judges a claimed row read the stored selectors, so a selector another host just changed
+  counts at once. Every other reader keeps the pairs for ten seconds, until a change on its own host calls `Invalidate`.
 - `SelectorExtractionHook` queues the stored posts whose done tags match a wanted pair and have no done answer: the posts
   since the change's window, or since the backfill date (any age without one) for a new subscription, at most 1,000 at
   once, newest first. They are due 20 seconds later, when no host still holds the older cached pairs. It queues them in the
   change's own transaction, so a host that stops right after the commit leaves them to the next pass of any worker, and a
-  failure there fails the change. After the commit it calls `Invalidate` and queues them once more, for a post tagged in
-  between; a failure there is logged and never fails the selector write. When more match, a warning names the count left
-  and the command that queues them, `extract backfill [--since <date>] --limit <matching>`. A host without extraction
-  leaves the hook idle.
+  failure there fails the change. A row already queued for the same text stays as it is: a change gives a failing or given
+  up extraction no new tries, for the edits of one tenant would pay for it again and again. After the commit it calls
+  `Invalidate` and queues what is still missing; a failure there is logged and never fails the selector write. When more
+  match, a warning names the count left and the command that queues them,
+  `extract backfill [--since <date>] --limit <matching>`. A host without extraction leaves the hook idle.
 - The host composes the operations broker behind the `subscriptions` verb (diff, explain, adopt) and the selectors as a
   source of Layer 2 extraction demand beside `Scfd:Processing:Extraction:Wanted`; both are inert on a host without AI:
   the demand is read only by extraction, and the hook that queues a changed selector's extractions finds no extraction

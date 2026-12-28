@@ -147,9 +147,9 @@ public sealed class ProcessingRoutesTests
     {
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
-        await using var park = new NpgsqlCommand("""
+        await using var park = new NpgsqlCommand($"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,attempts,last_error)
-            SELECT id,'post-tags',sha256('parked'),now(),'infinity',12,'badRequest' FROM scfd.posts WHERE id=@post
+            SELECT id,'post-tags',{PostTagsContent.SqlHash("base")},now(),'infinity',12,'badRequest' FROM scfd.posts WHERE id=@post
             ON CONFLICT (post_id,kind) DO UPDATE SET not_before='infinity',attempts=12,last_error='badRequest',run_id=NULL
             """, connection);
         park.Parameters.AddWithValue("post", postId);

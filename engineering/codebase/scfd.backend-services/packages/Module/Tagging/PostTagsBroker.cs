@@ -199,7 +199,7 @@ internal sealed partial class PostTagsBroker(
             Answer = call.Tags is null ? null : PostgresPostTagsRepository.Element(call.Tags),
         };
 
-        if (dryRun)
+        if (dryRun || call.IsRowLost)
             return model;
 
         bool isLast = call.Status == ExtractionStatus.Done || claim is not null && await OpenRoutesAsync(subject, claim, ct) is null;
@@ -249,6 +249,9 @@ internal sealed partial class PostTagsBroker(
         using var reservation = await budget.ReserveAsync(PostTagsConstants.UseCase, ct);
         if (reservation is null)
             return CallResult.Unavailable(AiFailureReasonType.BudgetExhausted);
+        // The wait for room may have outlasted the lease, and another worker may hold the row by now.
+        if (claim is not null && !await RenewAsync(claim, ct))
+            return CallResult.Unavailable(AiFailureReasonType.BudgetExhausted) with { IsRowLost = true };
 
         var asked = await ModelRoutes.AskAsync(runner, request, askable, IsReadable,
             async () => claim is null || await RenewAsync(claim, ct), ct);
@@ -294,6 +297,9 @@ internal sealed partial class PostTagsBroker(
 
     private sealed record CallResult(ExtractionStatus Status, string? Reason, AiRunModel? Run, ValidatedPostTags? Tags, long CostMicroUsd)
     {
+        /// <summary>Gets whether another worker took the row before the call, so nothing is asked or stored.</summary>
+        internal bool IsRowLost { get; init; }
+
         internal static CallResult Unavailable(AiFailureReasonType reason) => new(ExtractionStatus.Unavailable, AiFailureReasons.Text(reason), null, null, 0);
     }
 

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Scfd.Tests.Integration.Budget;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Subjects;
 using Scfd.Tests.Shared;
@@ -626,6 +627,25 @@ public sealed class PostTagsQueueTests
         (await RowAsync(host, saved.Post.Id)).Should().Be("2:-:second:due");
     }
 
+    [Fact]
+    public async Task Process_ShouldAskNothing_WhenItLostTheRowWhileItWaitedForTheLimit()
+    {
+        var budget = new WaitingBudget();
+        await using var host = await TagsHost.StartAsync(configure: services => services.AddSingleton<IProcessingBudget>(budget));
+        var saved = await host.SaveAsync("fw", Title, First);
+        budget.Wait = async () =>
+        {
+            host.Clock.Advance(new PostTagsOptions().LeaseDuration + TimeSpan.FromSeconds(1));
+            (await ClaimAsync(host, "second")).Should().ContainSingle();
+        };
+
+        await host.Tags.ProcessDueAsync();
+
+        host.Caller.Requests.Should().BeEmpty("the second worker asks from here on");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("2:-:second:due");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags")).Should().Be(0, "nothing was asked, so there is no answer to store");
+    }
+
     [Theory]
     [InlineData(2)]
     [InlineData(3)]
@@ -733,6 +753,22 @@ public sealed class PostTagsQueueTests
         await PostgresPostWorkRepository.SettleAsync(Data(host), claim, null, null, CancellationToken.None);
 
         (await RowAsync(host, held.Post.Id)).Should().Be("none");
+    }
+
+    [Fact]
+    public async Task Run_ShouldLeaveARowGivenUp_WhenTheDirectCallFailsToo()
+    {
+        await using var host = await TagsHost.StartAsync();
+        var saved = await host.SaveAsync("fw", Title, First);
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Error(AiErrorKind.Timeout);
+        await PassDaysAsync(host, 20);
+        host.Caller.Requests.Should().HaveCount(12, "the twelfth failure parks the row");
+
+        (await host.Tags.RunAsync(saved.Post.Id)).ValueOrThrow().Status.Should().Be(ExtractionStatus.Failed);
+        await PassDaysAsync(host, 3);
+
+        host.Caller.Requests.Should().HaveCount(13, "only the operator's own call was paid");
+        (await RowAsync(host, saved.Post.Id)).Should().Be("12:timeout:free:waiting");
     }
 
     /// <summary>The longest one route's call lasts at the AI module's defaults: every try times out.</summary>

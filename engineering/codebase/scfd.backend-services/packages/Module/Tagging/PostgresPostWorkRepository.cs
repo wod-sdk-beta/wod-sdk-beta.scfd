@@ -119,13 +119,14 @@ internal static class PostgresPostWorkRepository
         error is null || claim.Kind == SubjectConstants.WorkKind ? null : !UnchargedErrors.Contains(error);
 
     /// <summary>Settles the waiting row of an operator's direct call, by content; a row a worker holds stays.</summary>
-    /// <remarks>A row queued after <paramref name="readAt"/>, when the call read the post, stays as it is.</remarks>
+    /// <remarks>A row queued after <paramref name="readAt"/> stays as it is; a failure leaves a parked one parked.</remarks>
     internal static Task<int> SettleUnclaimedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string kind,
         byte[] contentHash, DateTimeOffset readAt, DateTimeOffset? retryAt, string? error, CancellationToken ct) =>
-        connection.ExecuteAsync(transaction, """
+        connection.ExecuteAsync(transaction, $"""
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND queued_at<=@read
                 AND (lease_until IS NULL OR lease_until<@read) AND CAST(@retry AS timestamptz) IS NULL;
-            UPDATE scfd.post_work SET not_before=@retry,last_error=@error,lease_owner=NULL,lease_until=NULL
+            UPDATE scfd.post_work SET not_before=CASE WHEN {ParkedSql} THEN not_before ELSE CAST(@retry AS timestamptz) END,
+                last_error=@error,lease_owner=NULL,lease_until=NULL
             WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND queued_at<=@read
                 AND (lease_until IS NULL OR lease_until<@read)
             """, ct, ("post", postId), ("kind", kind), ("hash", contentHash), ("read", readAt), ("retry", retryAt), ("error", error));

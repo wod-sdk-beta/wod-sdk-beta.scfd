@@ -176,8 +176,9 @@ internal static class PostgresSelectorRepository
     private static IEnumerable<SelectorContentSourceRef> Refs(SubscriptionSelector selector) =>
         (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
 
-    /// <summary>Queues, or queues again, the newest posts that match a wanted pair and have no done answer.</summary>
-    /// <returns>The number of such posts within the limit; a row a worker holds counts and stays as it is.</returns>
+    /// <summary>Queues the newest posts that match a wanted pair and have no done answer.</summary>
+    /// <remarks>A row already queued for the same text keeps its tries and its wait, a given up one included.</remarks>
+    /// <returns>The number of such posts within the limit, those already queued included.</returns>
     internal static async Task<long> QueueExtractionsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IReadOnlyList<PostExtractionWant> wanted,
         DateTimeOffset? since, int limit, DateTimeOffset now, DateTimeOffset dueAt, CancellationToken ct)
     {
@@ -191,12 +192,15 @@ internal static class PostgresSelectorRepository
             queued AS (
                 INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
                 SELECT id,kind,content_hash,@now,@due FROM due
-                ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
+                ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
+                    queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
                     not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
-                WHERE scfd.post_work.lease_owner IS NULL)
+                WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash AND @locked)
             SELECT count(*) FROM due
             """, ("types", wanted.Select(want => want.SubjectType).ToArray()), ("domains", wanted.Select(want => want.Domain).ToArray()),
-            ("since", since?.ToUniversalTime()), ("limit", limit), ("now", now), ("due", dueAt));
+            ("since", since?.ToUniversalTime()), ("limit", limit), ("now", now), ("due", dueAt),
+            // Without the change's posts lock a post may have moved on since the read, so its row names the newer text.
+            ("locked", transaction is not null));
         // It reads every tagged post, and a timeout would fail the change it is part of.
         command.CommandTimeout = 0;
 
