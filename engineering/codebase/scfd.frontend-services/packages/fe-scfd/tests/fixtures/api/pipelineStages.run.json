@@ -21,6 +21,15 @@
       "fetchOutcomeType": "blocked",
       "completionReasonType": "sourceOutcome",
       "message": "The host refused the request.",
+      "sections": [
+        {
+          "url": "https://events.example.test/archive",
+          "categoryId": "00000000-0000-7000-8000-000000000003",
+          "status": "refused",
+          "stopReasonType": "sourceOutcome",
+          "fetchOutcomeType": "blocked"
+        }
+      ],
       "isAttentionNeeded": true
     }
   }

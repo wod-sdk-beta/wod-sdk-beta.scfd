@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -23,7 +24,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <summary>Reads and updates the staged source console over the shared SCFD schema.</summary>
 public sealed class PipelineStages(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
-    IEnumerable<ISourceAdapter> adapters,
+    SourceReaders readers,
     IEnumerable<IStepBroker> brokers,
     IUtcClock clock, IServiceProvider services, IServiceProviderIsKeyedService keyedServices)
 {
@@ -81,7 +82,7 @@ public sealed class PipelineStages(
     /// <remarks>A source this host did not load has no available stage and no next due time.</remarks>
     public async Task<IReadOnlyList<PipelineStageModel>> ListAsync(PipelineModel pipeline, ContentSourceModel source, CancellationToken ct)
     {
-        var adapter = adapters.LastOrDefault(item => item.CanServe(source));
+        var adapter = readers.Of(source);
         var descriptor = Describe(adapter, source);
         await using var connection = await database.OpenConnectionAsync(ct);
         var recent = new List<RunModel>();
@@ -151,7 +152,7 @@ public sealed class PipelineStages(
         var operations = new List<string>();
         foreach (var step in steps)
         {
-            var broker = brokers.LastOrDefault(row => row.AdapterKey == adapterKey && row.StepKey == step);
+            var broker = brokers.SingleOrDefault(row => row.AdapterKey == adapterKey && row.StepKey == step);
             operations.AddRange(broker?.OperationKeys is { Count: > 0 } keys ? keys : [step]);
         }
 
@@ -229,7 +230,7 @@ public sealed class PipelineStages(
                 if (reader.GetBoolean(2))
                     return seedOnly ? Result<bool>.Ok(false) : Invalid(RegistrationRules.SchedulePathConflict);
                 if (schedule.Type == WorkType.PostPreviewCapture
-                    && RunPlanner.DiscoverySection(adapters.LastOrDefault(adapter => adapter.CanServe(source)), source, pipeline.Scope) is null)
+                    && RunPlanner.DiscoverySection(readers.Of(source), source, pipeline.Scope) is null)
                     return Invalid("This pipeline has no published discovery catalog.");
             }
         }
@@ -340,8 +341,10 @@ public sealed class PipelineStages(
             : "a.started_at,a.work_item_id,a.attempt";
         await using var command = connection.Command(null, $"""
             SELECT a.work_item_id,w.step,COALESCE(w.payload->>'url',w.target),a.attempt,a.started_at,a.finished_at,
-                a.outcome,a.message,a.retry_at,a.http_status,a.discovered,a.operations
+                a.outcome,a.message,a.retry_at,a.http_status,a.discovered,a.operations,w.section_url,c.id,a.observed_category_path
             FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id=a.work_item_id
+            JOIN scfd.runs r ON r.id=a.run_id JOIN scfd.pipelines p ON p.id=r.pipeline_id
+            {PostgresRunRepository.SectionCategoryJoin}
             WHERE a.run_id=@run ORDER BY {ordering} LIMIT @limit OFFSET @offset
             """, ("run", runId), ("limit", limit), ("offset", offset));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -363,7 +366,11 @@ public sealed class PipelineStages(
                 }
             rows.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3),
                 reader.GetFieldValue<DateTimeOffset>(4), finished, String(reader, 6) is { } outcome ? SnakeCaseEnum<RunAttemptOutcomeType>.Parse(outcome) : null, String(reader, 7), Date(reader, 8),
-                reader.IsDBNull(9) ? null : reader.GetInt16(9), reader.GetInt32(10)) { Operations = operations });
+                reader.IsDBNull(9) ? null : reader.GetInt16(9), reader.GetInt32(10))
+            {
+                Operations = operations, SectionUrl = String(reader, 12), CategoryId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
+                ObservedCategoryPath = String(reader, 14),
+            });
         }
 
         return rows;

@@ -73,12 +73,49 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         await connectionString.DisposeAsync();
     }
 
+    /// <summary>A run stored before 115 has no record of its listing, whatever its selection and addresses say.</summary>
+    [Fact]
+    public async Task ApplyPending_ShouldReadStoredRunsAsNotRecorded_WhenRunSectionsAreAdded()
+    {
+        var provider = await StartAsync(collection => collection.AddScfdEngine());
+        var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
+        (await runner.RollbackAsync(targetOrdinal: 108, CancellationToken.None)).ValueOrThrow()
+            .Should().Equal(ScfdTestMigrations.Names.Skip(108).Reverse());
+        Guid source = Guid.NewGuid(), pipeline = Guid.NewGuid(), run = Guid.NewGuid(), item = Guid.NewGuid();
+        await ExecuteAsync($$$"""
+            SET session_replication_role = replica;
+            INSERT INTO scfd.pipelines(id,content_source_id,scope_key,status,state_since,created_at)
+                VALUES('{{{pipeline}}}','{{{source}}}','flats','active',now(),now());
+            INSERT INTO scfd.content_source_categories(id,content_source_id,content_source_key,external_key,route,created_at,updated_at)
+                VALUES(gen_random_uuid(),'{{{source}}}','example_website','flats','/flats/',now(),now());
+            INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,finished_at,status,frozen)
+                VALUES('{{{run}}}','{{{pipeline}}}','post_follow_up_capture','manual',now(),now(),now(),'completed',
+                    '{"selection":{"externalCategoryKey":"flats"}}');
+            INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at,state,attempts)
+                VALUES('{{{item}}}','{{{run}}}','{{{pipeline}}}','example.uz','detail','default','https://example.uz/flats/1',
+                    now(),now(),now(),'done',1);
+            INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,outcome)
+                VALUES('{{{run}}}','{{{item}}}',1,now(),now(),'ok');
+            SET session_replication_role = origin;
+            """);
+
+        (await runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow()
+            .Should().Equal(ScfdTestMigrations.Names.Skip(108));
+
+        using var scope = provider.CreateScope();
+        var stored = (await scope.ServiceProvider.GetRequiredService<IRunBroker>().GetAsync(run)).ValueOrThrow();
+        stored.Sections.Should().BeNull("no listing was recorded for the run");
+        var attempt = (await scope.ServiceProvider.GetRequiredService<PipelineStages>().AuditAsync(run, 0, 10, CancellationToken.None))
+            .Should().ContainSingle().Subject;
+        (attempt.SectionUrl, attempt.CategoryId, attempt.ObservedCategoryPath).Should().Be(((string?)null, (Guid?)null, (string?)null));
+    }
+
     [Fact]
     public async Task ApplyPending_ShouldLeaveMigratedRowsReadableByTheApp_AndRollbackShouldRestoreTheOldShape()
     {
         var provider = await StartAsync(collection =>
         {
-            collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
+            collection.AddScfdReaders().BindEveryGenericReader().AddScfdExtraction().AddScfdPosts().AddScfdDelivery();
             collection.AddScfdFetching();
             collection.AddScfdEngine();
             collection.AddScfdSubjectReads();
@@ -275,7 +312,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var reverted = applied.Reverse();
         var provider = await StartAsync(collection =>
         {
-            collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources();
+            collection.AddScfdReaders().BindEveryGenericReader().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources();
             collection.AddScfdFetching();
             collection.AddScfdEngine();
             collection.AddScfdSubjectReads();
@@ -438,7 +475,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
     {
         var applied = ScfdTestMigrations.Names.Skip(73);
         var reverted = applied.Reverse();
-        var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources());
+        var provider = await StartAsync(collection => collection.AddScfdReaders().BindEveryGenericReader().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         using var scope = provider.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -531,7 +568,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var reverted = applied.Reverse();
         string[] newKeys = ["isReviewRequired", "wasEdited"];
         string[] oldKeys = ["priceNegotiable", "timeConflict", "requiresReview", "edited"];
-        var provider = await StartAsync(collection => collection.AddScfdReaders().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources());
+        var provider = await StartAsync(collection => collection.AddScfdReaders().BindEveryGenericReader().AddScfdExtraction().AddScfdPosts().AddScfdDelivery().AddScfdContentSources());
         var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         using var scope = provider.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -934,7 +971,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         rows[0].Certainty = "stated";
         events.AddRange(SubjectEventLog.Diff(predicted, subject, rows, postId, seen, changes));
         await PostgresSubjectRepository.SaveSubjectAsync(connection, transaction, subject, seen, CancellationToken.None);
-        await PostgresSubjectRepository.SaveOccurrencesAsync(connection, transaction, rows, changes, seen, CancellationToken.None);
+        await PostgresSubjectRepository.SaveOccurrenceRangeAsync(connection, transaction, rows, changes, seen, CancellationToken.None);
         await using (var relation = new NpgsqlCommand("""
             INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,occurrence_id,role_type,updates,confidence,created_at,updated_at)
             VALUES(@post,@subject,decode(repeat('ab',32),'hex'),'extract-event',@occurrence,'announcement','{}',1,now(),now())

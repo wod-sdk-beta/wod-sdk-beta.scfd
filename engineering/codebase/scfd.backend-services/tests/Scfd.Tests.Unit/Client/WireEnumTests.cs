@@ -38,6 +38,7 @@ public sealed class WireEnumTests
     [InlineData(typeof(StepOperationStatus), "interrupted")]
     [InlineData(typeof(PostSearchHitType), "unknown")]
     [InlineData(typeof(RunAttemptOutcomeType), "rateLimited")]
+    [InlineData(typeof(RunSectionStatus), "notReached")]
     public void Read_ShouldRoundTripTheWireValue(Type type, string wire)
     {
         var value = JsonSerializer.Deserialize($"\"{wire}\"", type, JsonOptionsConstants.Default);
@@ -60,6 +61,7 @@ public sealed class WireEnumTests
     [InlineData(typeof(StepOperationStatus))]
     [InlineData(typeof(PostSearchHitType))]
     [InlineData(typeof(RunAttemptOutcomeType))]
+    [InlineData(typeof(RunSectionStatus))]
     public void Read_ShouldRejectAnUnknownValue(Type type)
     {
         var read = () => JsonSerializer.Deserialize("\"nope\"", type, JsonOptionsConstants.Default);

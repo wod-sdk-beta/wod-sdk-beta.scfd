@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
@@ -102,6 +103,7 @@ internal sealed class WorkCompletion(
                 if (saved is null)
                 {
                     refusals.Add(refusal!);
+                    trace.Refuse(capture, refusal!);
                     continue;
                 }
 
@@ -139,7 +141,7 @@ internal sealed class WorkCompletion(
                     observation with { ExternalKey = key }, claim.Item.RunId, ct);
 
                 if (observed is Result<PostModel>.Failure failure)
-                    throw new StoreRefusalException(failure.Error.Message);
+                    throw new StoreRefusalException(failure.Error);
             }
 
         // A link that could not be read moves on in the queue, so the links behind it are reached.
@@ -221,7 +223,10 @@ internal sealed class WorkCompletion(
             now = clock.UtcNow;
         bool rateLimitedCapture = resumableCapture && result.OutcomeType == FetchOutcomeType.RateLimited;
         bool gatedByExistingCooldown = rateLimitedCapture && result.ResourceUsage.Requests == 0 && result.RetryAfter is not null;
-        if (refused && !gatedByExistingCooldown)
+        // An error pauses the lane as long as the fetch paused the host for it, which it names; a refusal always does.
+        bool pausesHost = !isNotYet && (refused || result.RetryAfter is not null)
+            && HostPauseRules.ShouldPauseHost(result.OutcomeType, httpStatus, result.RetryAfter);
+        if (pausesHost && !gatedByExistingCooldown)
             await BackoffAsync(connection, transaction, claim, result, now, ct);
         else if (ok && claim.Frozen.Type != WorkType.PostContentProcessing)
             await ClearBackoffAsync(connection, transaction, claim, result.OutcomeType == FetchOutcomeType.Ok && IsDetail(claim), now, ct);
@@ -229,15 +234,15 @@ internal sealed class WorkCompletion(
             ? await RateLimitedCaptureResumeAtAsync(connection, transaction, claim, result.RetryAfter, gatedByExistingCooldown, now, ct)
             : null;
         bool deferred = resumeAt is not null;
-        bool stopForHost = refused && !deferred || result.OutcomeType == FetchOutcomeType.NetworkError;
+        bool stopForHost = refused && pausesHost && !deferred || result.OutcomeType == FetchOutcomeType.NetworkError;
         if (storeOperation is int index)
         {
             var measurement = claim.Frozen.Type switch
             {
-                WorkType.PostPreviewCapture => new StepOperationResult(Input: result.Next.Count, Output: discovered),
+                WorkType.PostPreviewCapture => new StepOperationResult(Input: result.Next.Count, Output: discovered, Message: trace.Refused),
                 WorkType.PostContentProcessing => new StepOperationResult(Input: 1, Output: savedResults),
                 _ => new StepOperationResult(Input: readings.Count, Output: captured + unchanged,
-                    Message: result.OutcomeType is FetchOutcomeType.Gone ? "Marked the detail as gone." : null),
+                    Message: result.OutcomeType is FetchOutcomeType.Gone ? "Marked the detail as gone." : trace.Refused),
             };
             trace.End(index, isFull ? new(StepOperationStatus.Skipped, Message: "The run reached its limit before saving.") : measurement);
         }
@@ -254,7 +259,7 @@ internal sealed class WorkCompletion(
                 SELECT GREATEST(s.paused_until,s.retry_after_until,l.paused_until)
                 FROM scfd.host_state s JOIN scfd.host_lane l ON l.host_key=s.host_key
                 WHERE s.host_key=@host AND l.lane=@lane AND NOT @ok AND @network)),
-              http_status=@http,discovered=@discovered,operations=@operations::jsonb
+              http_status=@http,discovered=@discovered,operations=@operations::jsonb,observed_category_path=@observed
               WHERE work_item_id=@id AND attempt=@attempt;
             UPDATE scfd.runs SET pages=pages+CASE WHEN @deferred THEN 0 ELSE 1 END,
               captured=captured+@captured,new_posts=new_posts+@created,unchanged=unchanged+@unchanged,
@@ -271,7 +276,7 @@ internal sealed class WorkCompletion(
             ("attempt", claim.Item.Attempt+1), ("operations", trace.Snapshot()),
             ("failed", (ok || deferred ? 0 : 1) + refusals.Count), ("requests", checked((int)Math.Min(result.ResourceUsage.Requests, int.MaxValue))),
             ("bytes", result.ResourceUsage.Bytes), ("cost", result.ResourceUsage.EstimatedUsd), ("complete", result.IsEnumerationComplete && limit is null), ("ok", ok),
-            ("notyet", isNotYet));
+            ("notyet", isNotYet), ("observed", IsDetail(claim) ? StoredText.Clean(PublishedCategoryPath(result.Captures)) : null));
         foreach ((string resource, long units) in new[] { ("requests", result.ResourceUsage.Requests), ("bytes", result.ResourceUsage.Bytes) })
         {
             if (units <= 0)
@@ -338,7 +343,7 @@ internal sealed class WorkCompletion(
                 return (success.Value, null);
             }
 
-            refusal = new StoreRefusalException(((Result<CaptureSaveResult>.Failure)saved).Error.Message);
+            refusal = new StoreRefusalException(((Result<CaptureSaveResult>.Failure)saved).Error);
         }
         catch (PostgresException error) when (EngineExceptions.IsRejectedData(error))
         {
@@ -429,15 +434,36 @@ internal sealed class WorkCompletion(
         DateTimeOffset now,
         CancellationToken ct)
     {
+        int before = await connection.ScalarAsync(transaction,
+            "SELECT consecutive_failures FROM scfd.host_lane WHERE host_key=@host AND lane=@lane FOR NO KEY UPDATE", ct,
+            ("host", claim.Item.HostKey), ("lane", claim.Item.Lane)) is int failures ? failures : 0;
+        // A read that only met the host's running pause asked for nothing: it waits that pause out and is no new failure.
+        bool isReplay = result.ResourceUsage.Requests == 0 && result.RetryAfter is not null;
+        TimeSpan first = options.Value.RefusalBackoff;
+        TimeSpan pause = result.RetryAfter is { } named && (isReplay || !IsRefusal(result.OutcomeType)) ? named
+            : HostPauseRules.PauseFor(before, first, first * 64, result.RetryAfter);
         await connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.host_lane SET consecutive_failures=consecutive_failures+1,last_challenge_type=@challenge,
-              paused_until=greatest(coalesce(paused_until,@now),@now+greatest(@retry,
-                @backoff*power(2::double precision,least(consecutive_failures,6)))),updated_at=@now
+            UPDATE scfd.host_lane SET consecutive_failures=@failures,
+              last_challenge_type=CASE WHEN @replay THEN COALESCE(@challenge,last_challenge_type) ELSE @challenge END,
+              paused_until=greatest(coalesce(paused_until,@now),@now+@pause),updated_at=@now
             WHERE host_key=@host AND lane=@lane
-            """, ct, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("now", now),
-            ("retry", result.RetryAfter ?? TimeSpan.Zero), ("backoff", options.Value.RefusalBackoff),
-            ("challenge", result.ChallengeType?.ToString()));
+            """, ct, ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("now", now), ("pause", pause),
+            ("failures", isReplay ? Math.Max(before, 1) : before + 1), ("replay", isReplay), ("challenge", result.ChallengeType?.ToString()));
+    }
+
+    /// <summary>Reads what an item's page calls its own category, where its reader publishes it.</summary>
+    /// <remarks>The reader convention is <c>sourceFields.fields.categoryPath</c> in a structured node.</remarks>
+    private static string? PublishedCategoryPath(IReadOnlyList<Capture> captures)
+    {
+        foreach (JsonElement node in captures.SelectMany(capture => capture.Structured))
+            if (node.ValueKind == JsonValueKind.Object && node.TryGetProperty("sourceFields", out JsonElement source)
+                && source.ValueKind == JsonValueKind.Object && source.TryGetProperty("fields", out JsonElement fields)
+                && fields.ValueKind == JsonValueKind.Object && fields.TryGetProperty("categoryPath", out JsonElement path)
+                && path.ValueKind == JsonValueKind.String)
+                return path.GetString();
+
+        return null;
     }
 
     /// <summary>Tells whether the claim read one item's own page, not a results page or a check.</summary>
@@ -474,5 +500,9 @@ internal sealed class WorkCompletion(
         outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited;
 
     /// <summary>Carries the post store's refusal of a capture or an observation, with its message.</summary>
-    internal sealed class StoreRefusalException(string message) : Exception(message);
+    internal sealed class StoreRefusalException(AppError error) : Exception(error.Message)
+    {
+        /// <summary>Gets the kind of the store's error.</summary>
+        internal AppErrorType ErrorType => error.Type;
+    }
 }

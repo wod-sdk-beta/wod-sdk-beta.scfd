@@ -2,13 +2,21 @@ using System.Security.Cryptography;
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ScfdAdapters.Tests.Integration.Setup;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 
 namespace ScfdAdapters.Tests.Integration.Marketplace;
 
@@ -225,6 +233,114 @@ public sealed class OlxScheduledStagesTests
         (await host.PostsAsync()).Should().HaveCount(2);
         (await host.EventsAsync(section.SubscriptionId)).Should().HaveCount(2).And.OnlyContain(item => item.Type == DeliveryEventType.PostNew);
     }
+
+    [Fact]
+    public async Task FollowUp_ShouldRecordOneSectionReadAndOneRefused_WhenItsAdsCameFromTwoListings()
+    {
+        var clock = SetupHost.NewClock();
+        var origin = new FakeOrigin(clock);
+        await using var host = await SetupHost.StartAsync(clock, services =>
+        {
+            services.AddScfdListingContentSources();
+            services.AddSingleton<IPageFetcher>(origin);
+            // Without the plan no pipeline holds a published section, so an operator's own one can move between two.
+            services.RemoveAll<PipelinePlanDeclaration>();
+        });
+        var olx = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<ContentSourceModel>>(registry => registry.ListContentSourcesAsync()))
+            .Single(source => source.Url.Host == "www.olx.uz");
+        var pipeline = await host.ValueAsync<IRegistrationBroker, PipelineModel>(registry => registry.DeclarePipelineAsync(new()
+        {
+            ContentSourceId = olx.Id, Name = "OLX rent", Scope = new() { Url = OlxSection.Catalog },
+        }));
+        const string houses = OlxSourceAdapter.HouseRentCatalog;
+        string flat = OlxSection.AdUrl("Aa001"), house = OlxSection.AdUrl("Bb002");
+        origin.Serve(OlxSection.Catalog, OlxSection.Grid(flat));
+        origin.Serve(houses, OlxSection.Grid(house));
+        origin.Serve(flat, OlxSection.Ad("Aa001"));
+        // A robots rule ends its own item alone, so the other ad is read whichever of the two is claimed first.
+        origin.Refuse(house, FetchOutcomeType.RobotsDisallowed);
+
+        await host.EnableStageAsync(pipeline.Id, WorkType.PostPreviewCapture, CollectedSection.PreviewEvery);
+        await host.TickAsync();
+        await host.DrainAsync();
+        // The operator moves the pipeline to the houses listing while the flat it listed is still to be read.
+        await host.ValueAsync<IRegistrationBroker, PipelineModel>(registry => registry.UpdatePipelineAsync(pipeline.Id,
+            new() { Name = pipeline.Name, Scope = new() { Url = houses }, Schedules = [] }));
+        await host.EnableStageAsync(pipeline.Id, WorkType.PostPreviewCapture, CollectedSection.PreviewEvery);
+        host.Clock.Advance(CollectedSection.PreviewEvery);
+        await host.TickAsync();
+        await host.DrainAsync();
+        await host.EnableStageAsync(pipeline.Id, WorkType.PostFollowUpCapture, TimeSpan.FromMinutes(1));
+        await host.TickAsync();
+        await host.DrainAsync();
+
+        var followUp = await RunOfAsync(host, pipeline.Id, WorkType.PostFollowUpCapture);
+        (followUp.Status, followUp.Captured, followUp.Failed).Should().Be((RunStatus.Partial, 1, 1));
+        // The run's pipeline selects no category, so each listing keeps its address alone.
+        followUp.Sections.Should().Equal(
+            new RunSectionModel
+            {
+                Url = houses, Status = RunSectionStatus.Refused, StopReasonType = RunReasonType.DetailFailures,
+                FetchOutcomeType = FetchOutcomeType.RobotsDisallowed,
+            },
+            new RunSectionModel { Url = OlxSection.Catalog, Status = RunSectionStatus.Read });
+        (await AuditAsync(host, followUp.Id)).Select(attempt => (attempt.Target, attempt.SectionUrl)).Should().BeEquivalentTo(
+            [(flat, OlxSection.Catalog), (house, houses)]);
+    }
+
+    [Fact]
+    public async Task FollowUp_ShouldKeepTheRequestedCategoryApartFromTheOneTheAdNames()
+    {
+        await using var section = await OlxSection.StartAsync();
+        var host = section.Host;
+        section.Origin.Serve(OlxSection.Catalog, OlxSection.Grid(OlxSection.AdUrl("Aa001")));
+        // The apartments listing shows an ad whose own page files it under houses.
+        section.Origin.Serve(OlxSection.AdUrl("Aa001"), OlxSection.Ad("Aa001")
+            .Replace("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/", "/nedvizhimost/doma/arenda-dolgosrochnaya/", StringComparison.Ordinal));
+
+        await section.RunPreviewAsync();
+        await section.QueueFollowUpAsync();
+        await host.DrainAsync();
+
+        var category = await host.ScalarAsync<Guid>(
+            "SELECT id FROM scfd.content_source_categories WHERE external_key = 'real_estate_apartments_long_term_rent'");
+        var preview = await RunOfAsync(host, section.PipelineId, WorkType.PostPreviewCapture);
+        var followUp = await RunOfAsync(host, section.PipelineId, WorkType.PostFollowUpCapture);
+        var expected = new RunSectionModel { Url = OlxSection.Catalog, CategoryId = category, Status = RunSectionStatus.Read };
+        preview.Sections.Should().Equal(expected);
+        followUp.Sections.Should().Equal(expected);
+        var attempt = (await AuditAsync(host, followUp.Id)).Should().ContainSingle().Subject;
+        (attempt.SectionUrl, attempt.CategoryId, attempt.ObservedCategoryPath)
+            .Should().Be((OlxSection.Catalog, category, "/nedvizhimost/doma/arenda-dolgosrochnaya"));
+        (await AuditAsync(host, preview.Id)).Should().ContainSingle().Which.ObservedCategoryPath.Should().BeNull("a results page is no ad");
+    }
+
+    [Fact]
+    public async Task Preview_ShouldRecordItsSectionAsStopped_WhenTheHostRefusesItsSecondPage()
+    {
+        await using var section = await OlxSection.StartAsync();
+        var host = section.Host;
+        section.Origin.Serve(OlxSection.Catalog, OlxSection.GridWithNextPage(OlxSection.AdUrl("Aa001")));
+        section.Origin.Refuse(OlxSection.SecondPage, FetchOutcomeType.Blocked);
+
+        await section.RunPreviewAsync();
+
+        var preview = await RunOfAsync(host, section.PipelineId, WorkType.PostPreviewCapture);
+        preview.Sections.Should().ContainSingle().Which.Should().Match<RunSectionModel>(listing =>
+            listing.Url == OlxSection.Catalog && listing.Status == RunSectionStatus.Stopped
+            && listing.StopReasonType == RunReasonType.SourceOutcome && listing.FetchOutcomeType == FetchOutcomeType.Blocked);
+    }
+
+    private static async Task<RunModel> RunOfAsync(SetupHost host, Guid pipelineId, WorkType type)
+    {
+        var listed = await host.ValueAsync<IRunBroker, IReadOnlyList<RunModel>>(runs => runs.ListAsync([pipelineId], 50));
+        var newest = listed.First(run => run.Type == type);
+
+        return await host.ValueAsync<IRunBroker, RunModel>(runs => runs.GetAsync(newest.Id));
+    }
+
+    private static Task<IReadOnlyList<RunAttemptModel>> AuditAsync(SetupHost host, Guid runId) =>
+        host.RunAsync<PipelineStages, IReadOnlyList<RunAttemptModel>>(stages => stages.AuditAsync(runId, 0, 50, CancellationToken.None));
 
     private static string Mention(PostModel post, LocationType type) => post.Base.Location!.Mentions.Single(mention => mention.Type == type).Text;
 

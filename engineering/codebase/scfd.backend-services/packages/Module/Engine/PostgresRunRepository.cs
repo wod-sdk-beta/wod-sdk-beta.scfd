@@ -1,6 +1,8 @@
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
@@ -129,6 +131,59 @@ internal static class PostgresRunRepository
             ("pipeline", query.PipelineId), ("attention", query.IsAttentionNeeded), ("from", from), ("to", to));
 
         return (int)(await command.ExecuteScalarAsync(ct))!;
+    }
+
+    /// <summary>Reads the listings a run's items were queued for and what became of each; null when none is recorded.</summary>
+    /// <remarks>The run's category describes its own listing alone; another listing keeps its address.</remarks>
+    internal static async Task<IReadOnlyList<RunSectionModel>?> ReadSectionsAsync(NpgsqlConnection connection, Guid runId,
+        CancellationToken ct)
+    {
+        List<RunSectionModel> sections = await connection.ListAsync(null, $"""
+            SELECT w.section_url,c.id,r.status IN ('queued','running','paused'),r.type,r.completion_reason_type,
+                count(*) FILTER (WHERE w.state IN ('queued','running')),count(*) FILTER (WHERE w.state IN ('done','gone')),
+                count(*) FILTER (WHERE w.state NOT IN ('done','gone')),bool_or(w.attempts>0),
+                array_agg(w.outcome ORDER BY w.finished_at DESC,w.id) FILTER (WHERE w.state NOT IN ('done','gone') AND w.outcome IS NOT NULL)
+            FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id JOIN scfd.pipelines p ON p.id=r.pipeline_id
+            {SectionCategoryJoin}
+            WHERE w.run_id=@run AND w.section_url IS NOT NULL
+            GROUP BY w.section_url,c.id,r.id
+            ORDER BY w.section_url
+            """, ToSection, ct, ("run", runId));
+
+        return sections.Count == 0 ? null : sections;
+    }
+
+    /// <summary>Joins the category row of work item <c>w</c>'s listing, when it is the one run <c>r</c> selected.</summary>
+    internal const string SectionCategoryJoin = """
+        LEFT JOIN scfd.content_source_categories c ON c.content_source_id=p.content_source_id
+            AND c.external_key=r.frozen->'selection'->>'externalCategoryKey' AND w.section_url=r.frozen->>'sectionUrl'
+        """;
+
+    private static RunSectionModel ToSection(NpgsqlDataReader reader)
+    {
+        bool isActive = reader.GetBoolean(2);
+        long open = reader.GetInt64(5), read = reader.GetInt64(6), unread = reader.GetInt64(7);
+        RunReasonType? reason = reader.IsDBNull(4) ? null : SnakeCaseEnum<RunReasonType>.Parse(reader.GetString(4));
+        FetchOutcomeType[] outcomes = reader.IsDBNull(9) ? []
+            : [.. reader.GetFieldValue<string[]>(9).Select(SnakeCaseEnum<FetchOutcomeType>.Parse)];
+        FetchOutcomeType? refusal = outcomes.Where(WorkCompletion.IsRefusal).Select(outcome => (FetchOutcomeType?)outcome).FirstOrDefault();
+        // A walk queues its pages as it goes, so a limit can cut it with every queued item read. A follow-up queues all at once.
+        bool isWalkCut = reader.GetString(3) != SnakeCaseEnum<WorkType>.ToText(WorkType.PostFollowUpCapture)
+            && reason is not (null or RunReasonType.Exhausted or RunReasonType.NoItems or RunReasonType.DetailFailures);
+
+        RunSectionStatus status = isActive && open > 0 ? RunSectionStatus.Pending
+            : !reader.GetBoolean(8) ? RunSectionStatus.NotReached
+            : read == 0 && refusal is not null ? RunSectionStatus.Refused
+            : unread > 0 || isWalkCut ? RunSectionStatus.Stopped
+            : RunSectionStatus.Read;
+        bool isShort = status is RunSectionStatus.Stopped or RunSectionStatus.Refused or RunSectionStatus.NotReached;
+
+        return new RunSectionModel
+        {
+            Url = reader.GetString(0), CategoryId = reader.IsDBNull(1) ? null : reader.GetGuid(1), Status = status,
+            StopReasonType = isShort ? reason : null,
+            FetchOutcomeType = isShort ? refusal ?? outcomes.Select(outcome => (FetchOutcomeType?)outcome).FirstOrDefault() : null,
+        };
     }
 
     /// <summary>Takes the scheduler's advisory lock until the transaction ends.</summary>

@@ -5,6 +5,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -30,7 +31,7 @@ internal static class RunPlanner
     /// <param name="transaction">The queue transaction.</param>
     /// <param name="pipeline">The pipeline to run.</param>
     /// <param name="source">The pipeline's source.</param>
-    /// <param name="adapters">The registered source adapters.</param>
+    /// <param name="readers">Which reader serves each source.</param>
     /// <param name="services">The host's services.</param>
     /// <param name="kind">The kind of work to queue.</param>
     /// <param name="now">The clock's time.</param>
@@ -45,7 +46,7 @@ internal static class RunPlanner
         NpgsqlTransaction transaction,
         PipelineModel pipeline,
         ContentSourceModel source,
-        IReadOnlyList<ISourceAdapter> adapters,
+        SourceReaders readers,
         IServiceProvider services,
         WorkType kind,
         DateTimeOffset now,
@@ -94,7 +95,7 @@ internal static class RunPlanner
                 return Result<Guid>.Ok(existing);
         }
 
-        ISourceAdapter? adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source));
+        ISourceAdapter? adapter = readers.Of(source);
         AdapterDescriptor descriptor = adapter?.Describe(source) ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
 
         if (ContentSourceAddress.Resolve(source, descriptor) is null)
@@ -154,11 +155,20 @@ internal static class RunPlanner
         if (RegistrationRules.ValidateLimits(limits) is { } limitError)
             return Result<Guid>.Fail(limitError);
 
+        // The listing the pipeline's selection describes; a follow-up reads ads that listings showed earlier.
+        string? section = kind switch
+        {
+            WorkType.Capture or WorkType.PostPreviewCapture or WorkType.Sweep => initialTarget,
+            WorkType.PostFollowUpCapture => DiscoverySection(adapter, source, pipeline.Scope)?.Url,
+            _ => null,
+        };
+
         var frozen = new FrozenRun(pipeline with { Limits = limits }, source, adapter?.Key ?? "unavailable", descriptor)
         {
             Type = kind, Stage = stage,
             CatalogEntry = kind == WorkType.PostPreviewCapture && initialTarget is not null ? PostgresDiscoveryRepository.Address(initialTarget) : null,
             Selection = selection,
+            SectionUrl = section is null ? null : PostgresDiscoveryRepository.Address(section),
         };
         Guid runId = Guid.CreateVersion7(now);
         int inserted = await connection.ExecuteAsync(transaction,
@@ -238,7 +248,7 @@ internal static class RunPlanner
         var links = new List<(Guid Id, string Url, string ExternalKey)>();
         for (int read = DueLinkPage, skip = 0; read == DueLinkPage && links.Count < limit; skip += read)
         {
-            // Several pipelines of one source share its links: a link another active one's run still holds is left to it.
+            // The source's pipelines share its links: one that another active one's run holds, or a worker reads, is left to it.
             await using NpgsqlCommand known = connection.Command(transaction,
                 """
                 SELECT l.id,l.url,l.external_key FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
@@ -248,7 +258,8 @@ internal static class RunPlanner
                   AND NOT EXISTS (
                     SELECT 1 FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id JOIN scfd.pipelines p ON p.id=w.pipeline_id
                     WHERE w.state IN ('queued','running') AND r.type IN ('check','refresh')
-                      AND p.status='active' AND p.content_source_id=@source AND w.payload->>'linkId'=l.id::text)
+                      AND (p.status='active' OR w.state='running' AND w.lease_until>@now)
+                      AND p.content_source_id=@source AND w.payload->>'linkId'=l.id::text)
                 ORDER BY s.next_check_at NULLS FIRST,l.id LIMIT @page OFFSET @skip
                 """, ("source", frozen.ContentSource.Id), ("refresh", frozen.Type == WorkType.Refresh),
                 ("now", now), ("page", DueLinkPage), ("skip", skip));
@@ -428,14 +439,16 @@ internal static class RunPlanner
             INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES(@host,@now,@now) ON CONFLICT DO NOTHING;
             INSERT INTO scfd.host_lane(host_key,lane) SELECT DISTINCT @host,lane FROM unnest(@lanes) lane ON CONFLICT DO NOTHING;
             INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,plan_ref,route,target,payload,
-                priority,due_at,not_before,created_at)
-            SELECT id,@run,@pipeline,@host,step,lane,plan::jsonb,'static',target,payload::jsonb,priority,@now,@now,@now
+                priority,due_at,not_before,created_at,section_url)
+            SELECT id,@run,@pipeline,@host,step,lane,plan::jsonb,'static',target,payload::jsonb,priority,@now,@now,@now,@section
             FROM unnest(@ids,@steps,@lanes,@plans,@targets,@payloads,@priorities) WITH ORDINALITY
                 AS item(id,step,lane,plan,target,payload,priority,position)
             ORDER BY position
             ON CONFLICT(run_id,step,target) DO NOTHING
             RETURNING id
             """, ("run", runId), ("pipeline", frozen.Pipeline.Id), ("host", rows[0].HostKey), ("now", now),
+            // A follow-up's ads each take the listing that showed them, which its seed writes.
+            ("section", frozen.Type == WorkType.PostFollowUpCapture ? null : frozen.SectionUrl),
             ("ids", rows.Select(row => row.Id).ToArray()), ("steps", rows.Select(row => row.Step).ToArray()),
             ("lanes", rows.Select(row => row.Lane).ToArray()), ("plans", rows.Select(row => row.Plan).ToArray()),
             ("targets", rows.Select(row => row.Target).ToArray()), ("payloads", rows.Select(row => row.Payload).ToArray()),

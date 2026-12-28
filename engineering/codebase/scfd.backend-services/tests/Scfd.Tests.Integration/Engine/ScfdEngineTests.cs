@@ -14,6 +14,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
@@ -353,6 +354,36 @@ public sealed class ScfdEngineTests
         run.Pages.Should().Be(3);
         run.NewPosts.Should().Be(1);
         host.Fetcher.Calls.Should().Equal("https://mstar.uz/sitemap.xml", "https://mstar.uz/first.xml", "https://mstar.uz/events/1");
+        // Every item it queued was read, and the limit still left pages of the listing out.
+        run.Sections.Should().Equal(new RunSectionModel
+        {
+            Url = "https://mstar.uz/sitemap.xml", Status = RunSectionStatus.Stopped, StopReasonType = RunReasonType.PageLimit,
+        });
+    }
+
+    [Fact]
+    public async Task Run_ShouldSayWhatBecameOfItsListing_FromTheQueueToItsEnd()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        Fixtures(host, "mstar.uz", count: 1);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        const string listing = "https://mstar.uz/sitemap.xml";
+
+        var queued = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+        queued.Sections.Should().Equal(new RunSectionModel { Url = listing, Status = RunSectionStatus.Pending });
+        var cancelled = EngineHost.Data(await runs.CancelAsync(queued.Id));
+        cancelled.Sections.Should().Equal(new RunSectionModel
+        {
+            Url = listing, Status = RunSectionStatus.NotReached, StopReasonType = RunReasonType.Cancelled,
+        });
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        var next = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+        await host.DrainAsync();
+
+        EngineHost.Data(await runs.GetAsync(next.Id)).Sections.Should().Equal(
+            new RunSectionModel { Url = listing, Status = RunSectionStatus.Read });
     }
 
     [Fact]
@@ -1011,7 +1042,7 @@ public sealed class ScfdEngineTests
     [Fact]
     public async Task Start_ShouldReturnThePausedRun_WhenACaptureWaitsForItsCooldown()
     {
-        await using var host = await EngineHost.StartAsync(services => services.AddSingleton<IStepBroker>(new RateLimitedEnumerate()));
+        await using var host = await EngineHost.StartAsync(services => services.ReplaceStepBrokers(_ => new RateLimitedEnumerate()));
         var registration = await host.RegisterAsync();
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();

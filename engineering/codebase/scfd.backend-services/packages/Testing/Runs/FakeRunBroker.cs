@@ -41,6 +41,8 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
             return Result<RunModel>.Fail(ContentSourceCatalogConstants.TurnedOff());
         if (source.Status != ContentSourceStatus.Active)
             return Result<RunModel>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
+        if (ContentSourceImportConstants.IsImport(source))
+            return Result<RunModel>.Fail(AppErrorFactory.Forbidden("An import source takes submitted listings and has nothing to read."));
         if (!registry.IsLoaded(source.Id))
             return Result<RunModel>.Fail(AppErrorFactory.Conflict("This host has not loaded the package of the source."));
         if (pipeline.Schedules.FirstOrDefault(row => row.Type == kind)?.Stage?.IsDisabled is true)
@@ -113,7 +115,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
                 .SelectMany(pipeline => pipeline.OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Take(limit))
                 .OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id);
 
-            return Result<IReadOnlyList<RunModel>>.Ok(history.ToArray());
+            return Result<IReadOnlyList<RunModel>>.Ok(history.Select(Listed).ToArray());
         }
     }
 
@@ -152,9 +154,12 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
         };
         var page = matching.ToTokenPage(run => run.QueuedAtUtc, run => run.Id, request, descending: true, maxPageSize: ContentSourceRunQuery.MaxPageSize);
 
-        return Result<ContentSourceRunPage>.Ok(new ContentSourceRunPage(page.Items, page.PageSize, page.NextPageToken,
+        return Result<ContentSourceRunPage>.Ok(new ContentSourceRunPage([.. page.Items.Select(Listed)], page.PageSize, page.NextPageToken,
             ranged ? matching.Count : counts.Matching(query.PipelineId, query.IsAttentionNeeded), counts));
     }
+
+    // Only a read of one run carries its sections; the fake runs no work, so only a seeded run holds any.
+    private static RunModel Listed(RunModel run) => run with { Sections = null };
 
     /// <summary>Adds runs to the history as a worker would have left them; a run with a held id replaces it.</summary>
     /// <param name="history">The runs to add; each names a pipeline of the registry fake.</param>

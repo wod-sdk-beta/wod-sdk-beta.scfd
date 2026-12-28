@@ -10,7 +10,7 @@ public interface IRunBroker
 {
     /// <summary>Queues a manual execution; concurrent requests join an existing active run.</summary>
     Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default);
-    /// <summary>Reads a run.</summary>
+    /// <summary>Reads a run with the listings it was asked to collect.</summary>
     Task<Result<RunModel>> GetAsync(Guid runId, CancellationToken cancellationToken = default);
     /// <summary>Lists the newest runs of each named pipeline, or of every pipeline when none is named.</summary>
     /// <param name="pipelineIds">At most <see cref="RunListConstants.MaxNamedPipelines"/>; empty reads all.</param>

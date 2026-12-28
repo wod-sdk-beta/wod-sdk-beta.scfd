@@ -1101,6 +1101,7 @@ runs.frozen: pipeline.steps{}.isEnabled
 runs.frozen: pipeline.steps{}.lane
 runs.frozen: pipeline.steps{}.maxUsdPerMonth
 runs.frozen: pipeline.targetKey
+runs.frozen: sectionUrl
 runs.frozen: selection
 runs.frozen: selection.externalCategoryKey
 runs.frozen: selection.locale

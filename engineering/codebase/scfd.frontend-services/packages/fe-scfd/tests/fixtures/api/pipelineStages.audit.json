@@ -27,7 +27,10 @@
               "httpStatus": 1
             }
           }
-        ]
+        ],
+        "sectionUrl": "https://events.example.test/archive",
+        "categoryId": "00000000-0000-7000-8000-000000000003",
+        "observedCategoryPath": "/archive/fairs"
       }
     ]
   }

@@ -36,10 +36,12 @@ internal static class PostgresDiscoveryRepository
     private const string ListingWakes = "(" + ListingChanged
         + " OR (saved.detail_state='gone' AND saved.next_detail_at<=excluded.next_detail_at))";
 
-    // A listing is left to the run that reserved it while its pipeline is active: a paused one holds nothing back.
+    // A listing is left to the run that reserved it while its pipeline is active, or a worker still reads the listing.
     private const string IsReserved = """
         EXISTS (SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
-            WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused') AND p.status='active')
+            WHERE r.id=d.reserved_run_id AND r.status IN ('queued','running','paused') AND (p.status='active' OR EXISTS (
+                SELECT 1 FROM scfd.work_item w WHERE w.run_id=r.id AND w.state='running' AND w.lease_until>@now
+                  AND w.payload->>'discoveryId'=d.id::text)))
         """;
 
     /// <summary>Returns the wait after a discovery's <paramref name="attempt"/>th failed detail fetch.</summary>
@@ -111,10 +113,12 @@ internal static class PostgresDiscoveryRepository
     {
         await CompletePageAsync(connection, transaction, item, now, ct);
         await connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,first_seen_at,last_seen_at)
-            SELECT DISTINCT @pipeline,id,@catalog,@now,@now FROM unnest(@listings) id
-            ON CONFLICT(pipeline_id,discovery_id) DO UPDATE SET catalog_url=excluded.catalog_url,last_seen_at=excluded.last_seen_at
-            """, ct, ("pipeline", item.PipelineId), ("listings", listings.Ids.ToArray()), ("catalog", item.Target), ("now", now));
+            INSERT INTO scfd.discovery_scopes(pipeline_id,discovery_id,catalog_url,first_seen_at,last_seen_at,section_url)
+            SELECT DISTINCT @pipeline,id,@catalog,@now,@now,@section FROM unnest(@listings) id
+            ON CONFLICT(pipeline_id,discovery_id) DO UPDATE SET catalog_url=excluded.catalog_url,last_seen_at=excluded.last_seen_at,
+                section_url=excluded.section_url
+            """, ct, ("pipeline", item.PipelineId), ("listings", listings.Ids.ToArray()), ("catalog", item.Target), ("now", now),
+            ("section", frozen.CatalogEntry));
 
         // A walk for new listings stops at a page that holds none, before it queues the next page.
         if (frozen.Stage?.WalkType == DiscoveryWalkType.New && !listings.HasNew)
@@ -223,6 +227,11 @@ internal static class PostgresDiscoveryRepository
         })], now, ct);
         await connection.ExecuteAsync(transaction, "UPDATE scfd.discoveries SET reserved_run_id=@run WHERE id=ANY(@ids)", ct,
             ("run", run), ("ids", candidates.Where((_, index) => queued[index]).Select(candidate => candidate.Id).ToArray()));
+        // The listing that last showed an ad, which may not be the one the pipeline reads now.
+        await connection.ExecuteAsync(transaction, """
+            UPDATE scfd.work_item w SET section_url=s.section_url FROM scfd.discovery_scopes s
+            WHERE w.run_id=@run AND s.pipeline_id=@pipeline AND s.discovery_id=(w.payload->>'discoveryId')::uuid
+            """, ct, ("run", run), ("pipeline", frozen.Pipeline.Id));
     }
 
     /// <summary>Reads whether <see cref="SeedDetailsAsync"/> would queue at least one detail now.</summary>

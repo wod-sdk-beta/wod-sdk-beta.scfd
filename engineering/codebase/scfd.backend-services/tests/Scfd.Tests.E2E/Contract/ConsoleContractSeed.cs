@@ -41,10 +41,10 @@ internal sealed class ConsoleContractSeed(
         var declarer = new HostSourceDeclarer(host.Services);
         var events = (await declarer.DeclareSiteAsync(EventsHost)).Id;
         var listings = (await declarer.DeclareAsync(
-            ContentSourceSpecs.Web(ConsoleFixtureAdapter.Host, ContentSourceReadMethod.Sitemap), ConsoleFixtureAdapter.Host)).Id;
+            ContentSourceSpecs.Web(ConsoleFixtureAdapter.Host, ContentSourceReadMethod.Page), ConsoleFixtureAdapter.Host)).Id;
         var absent = (await declarer.DeclareSiteAsync("absent.example.test")).Id;
         catalog.Link(events, listings);
-        (await ContentSourceRunControls.SetAsync(host.Services, events, isAiAllowed: true)).ValueOrThrow();
+        await host.Services.SetModelProcessingAsync(events, ModelProcessingModeType.Auto);
         await RegisterPromptsAsync();
         var tenant = await PostAsync("/api/tenants", new { slug = "console-pages", name = "Console pages" });
 
@@ -311,12 +311,18 @@ internal sealed class ConsoleContractSeed(
             ("processing", processing), ("now", now), ("later", now.AddHours(1)));
 
         var item = Guid.NewGuid();
+        // The failed run was asked for a category's listing, which its host refused.
         await SqlAsync("""
-            INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
+            INSERT INTO scfd.content_source_categories(id,content_source_id,content_source_key,external_key,route,created_at,updated_at)
+                SELECT gen_random_uuid(),id,key,'archive','/archive',@now,@now FROM scfd.content_sources WHERE id=@events;
+            UPDATE scfd.runs SET frozen=@frozen::jsonb WHERE id=@run;
+            INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at,state,attempts,
+                    outcome,finished_at,section_url)
                 VALUES(@item,@run,(SELECT pipeline_id FROM scfd.runs WHERE id=@run),'events.example.test','detail','default',
-                    'https://events.example.test/archive/1',@now,@now,@now);
-            INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,outcome,message,retry_at,http_status,discovered,operations)
-                VALUES(@run,@item,1,@now,@later,'blocked','The host refused the request.',@later,403,1,@operations::jsonb);
+                    'https://events.example.test/archive/1',@now,@now,@now,'failed',1,'blocked',@later,@section);
+            INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,outcome,message,retry_at,http_status,discovered,
+                    operations,observed_category_path)
+                VALUES(@run,@item,1,@now,@later,'blocked','The host refused the request.',@later,403,1,@operations::jsonb,'/archive/fairs');
             INSERT INTO scfd.host_state(host_key,min_delay_ms,next_allowed_at,updated_at,paused_until,pause_reason,consecutive_failures)
                 VALUES('events.example.test',2000,@now,@now,@later,'blocked',3)
                 ON CONFLICT(host_key) DO UPDATE SET paused_until=excluded.paused_until,pause_reason=excluded.pause_reason,
@@ -325,7 +331,13 @@ internal sealed class ConsoleContractSeed(
                 VALUES('events.example.test','default',@later,3,'JsInterstitial',@now)
                 ON CONFLICT(host_key,lane) DO UPDATE SET paused_until=excluded.paused_until,
                     consecutive_failures=excluded.consecutive_failures,last_challenge_type=excluded.last_challenge_type
-            """, ("run", failed), ("item", item), ("now", now), ("later", now.AddHours(1)), ("operations", JsonSerializer.Serialize(new[]
+            """, ("run", failed), ("item", item), ("now", now), ("later", now.AddHours(1)), ("events", events),
+            ("section", $"https://{EventsHost}/archive"),
+            ("frozen", JsonSerializer.Serialize(new
+            {
+                selection = new { externalCategoryKey = "archive" }, sectionUrl = $"https://{EventsHost}/archive",
+            })),
+            ("operations", JsonSerializer.Serialize(new[]
         {
             new
             {

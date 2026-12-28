@@ -44,6 +44,8 @@ public sealed record RunModel
     public RunReasonType? CompletionReasonType { get; init; }
     /// <summary>Gets the latest progress message.</summary>
     public string? Message { get; init; }
+    /// <summary>Gets the listings the run was asked to collect; null in a list read and when none was recorded.</summary>
+    public IReadOnlyList<RunSectionModel>? Sections { get; init; }
     /// <summary>Gets whether the run needs a person's attention, by <see cref="RunAttention.IsMatch"/>.</summary>
     public bool IsAttentionNeeded => RunAttention.IsMatch(Status, CompletionReasonType);
 }

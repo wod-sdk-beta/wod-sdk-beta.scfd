@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -23,7 +24,7 @@ internal sealed class ModuleRunBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     ScfdDbContext db,
     IRegistrationBroker registry,
-    IEnumerable<ISourceAdapter> adapters,
+    SourceReaders readers,
     EligibleContentSources eligible,
     IUtcClock clock, IServiceProvider services) : IRunBroker
 {
@@ -44,7 +45,7 @@ internal sealed class ModuleRunBroker(
         if (await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
             return Result<RunModel>.Fail(RegistrationErrors.ContentSourceNotFound(pipeline.ContentSourceId));
 
-        Result<Guid> queued = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, [.. adapters], services, kind,
+        Result<Guid> queued = await RunPlanner.QueueAsync(connection, transaction, pipeline, source, readers, services, kind,
             clock.UtcNow, null, null, eligible.Ids, cancellationToken);
 
         if (queued is Result<Guid>.Failure failure)
@@ -60,8 +61,10 @@ internal sealed class ModuleRunBroker(
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
 
-        return await PostgresRunRepository.ReadAsync(connection, runId, cancellationToken) is { } run ? Result<RunModel>.Ok(run)
-            : Result<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));
+        if (await PostgresRunRepository.ReadAsync(connection, runId, cancellationToken) is not { } run)
+            return Result<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));
+
+        return Result<RunModel>.Ok(run with { Sections = await PostgresRunRepository.ReadSectionsAsync(connection, runId, cancellationToken) });
     }
 
     /// <inheritdoc />
@@ -182,7 +185,7 @@ internal sealed class ModuleRunBroker(
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
             return Result<ContentSourceHealthModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
-        var descriptor = adapters.LastOrDefault(adapter => adapter.CanServe(source))?.Describe(source);
+        var descriptor = readers.Of(source)?.Describe(source);
 
         if (ContentSourceAddress.Resolve(source, descriptor) is not { } address)
             return Result<ContentSourceHealthModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));

@@ -288,7 +288,9 @@ public abstract class RunBrokerConformance
         joined.TriggerType.Should().Be(RunTriggerType.Manual, "a started run was asked for by hand");
         joined.Requests.Should().Be(0);
         Value(await Runs.GetAsync(first.Id)).Id.Should().Be(first.Id);
-        Value(await ListAsync(context.Pipeline)).Should().ContainSingle().Which.Id.Should().Be(first.Id);
+        var listed = Value(await ListAsync(context.Pipeline)).Should().ContainSingle().Subject;
+        listed.Id.Should().Be(first.Id);
+        listed.Sections.Should().BeNull("only a read of one run carries its sections");
     }
 
     /// <summary>A cancellation can be repeated without discarding the run history.</summary>
@@ -334,6 +336,26 @@ public abstract class RunBrokerConformance
         Value(await ListAsync(context.Pipeline)).Should().ContainSingle("the history stays readable").Which.Id.Should().Be(queued.Id);
         SetLoaded(context.ContentSource, true);
         Value(await Runs.StartAsync(context.Pipeline)).Id.Should().Be(queued.Id);
+    }
+
+    /// <summary>An import source takes submitted listings, so no run has an address of it to read.</summary>
+    [Fact]
+    public async Task Start_ShouldAnswerForbidden_WhenTheContentSourceIsAnImport()
+    {
+        string host = $"import-{Guid.NewGuid():N}.example";
+        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        {
+            Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with
+            {
+                ContentPublisherKey = await Declarer.PublisherKeyAsync(host), Url = new Uri($"https://{host}/import"),
+            },
+        }));
+        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source.Id }));
+
+        var refused = Error(await Runs.StartAsync(pipeline.Id));
+
+        (refused.Type, refused.Message).Should().Be((AppErrorType.Forbidden, "An import source takes submitted listings and has nothing to read."));
+        Value(await ListAsync(pipeline.Id)).Should().BeEmpty();
     }
 
     /// <summary>A stage that is turned off starts no run; the pipeline's other work still starts.</summary>

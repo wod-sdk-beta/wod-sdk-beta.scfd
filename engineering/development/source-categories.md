@@ -225,7 +225,8 @@ removes is never deleted, renamed or marked `[Obsolete]`: it is retired, so stor
   answer for them, and a leaf's `[MapsFrom]` keeps naming a retired member.
 - the test kit reports a member carrying both attributes, a member naming itself and a successor loop; a retired leaf with 1+
   successors may be uncovered, a leaf retired with no successor must stay covered.
-- the category sync upserts a row for every external member, retired ones included, and never deletes one.
+- the category sync upserts a row for every external member, retired ones included, and never deletes one. A member the
+  declaration gives no route is stored without one, which frees its route; a retired member without a route is left as it is.
 - each source's external members snapshot file (OLX: `tests/Scfd.Collection.Tests.Unit/Olx/Snapshots/olx-external-category-members.txt`)
   stays in the registry's own test project. The registry's tests inherit `ContentSourceCategoryConformance` (the ECA test
   kit `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract`), which builds on `AppendOnlyEnumConformance<TEnum>` (the pending core test kit
@@ -255,18 +256,24 @@ An internal tree only maps externals and keeps queries short, so it changes free
   - `ContentSourceCategoryEntity<TExternal>`, a sealed generic record, owns the source's external member, `External`. The closed generic type
     over a source's external enum is that source's entity (`ContentSourceCategoryEntity<OlxExternalCategoryType>` for OLX); no class is
     written per source.
+- every binding names its enum's category set (`CategorySetKey`, such as `olx_uz_categories`), and every row stores it. A
+  source whose rows hold another key is refused, so another enum cannot give stored member names a new meaning; renaming
+  the enum keeps the key ([content source categories § Category set](../codebase/scfd.backend-services/packages/Module/ContentSourceCategories/content-source-categories.md#category-set)).
 - a row's identity is its source and external member (`ux_content_source_categories_source_external`, `087`): the route is the row's
   current address and may move while the member stays, and two members of one source never share a route. The internal category is not
-  stored: its mapping is logged for telemetry later (developer, 2026-12-13). Links from run rows to category rows come later.
+  stored: its mapping is logged for telemetry later (developer, 2026-12-13). No run row stores a link to it: a run's read joins
+  the row of its own listing by the selection's external key.
 - a row is built with `new ContentSourceCategoryEntity<TExternal>(id, source, external)`, which takes `Route` from `EnumRoutes<TExternal>`, so a
-  new row's route never disagrees with its member; a member that declares no route is refused (developer, 2026-12-14).
+  new row's route never disagrees with its member; a member that declares no route is refused (developer, 2026-12-14). The
+  startup sync builds its rows with `ContentSourceCategoryEntity<TExternal>.AsDeclared`, which stores no route for such a
+  member, so a route a declaration dropped does not stay on the row.
 - a host composes one enum per source key and one key per enum: `AddScfdContentSourceCategories` throws when a key is registered with a
   second enum or an enum under a second key, and the context refuses the same conflict at model build (developer, 2026-12-14).
 - a typed read goes through `ScfdDbContext.CategoriesOf<TExternal>()`, which filters by the composed source's key: with one source composed
   EF omits the discriminator filter, so an unfiltered typed query reads and cleans every source's rows (developer, 2026-12-14).
 - one table, `scfd.content_source_categories` (`086-content-source-categories`), maps the whole family: EF table-per-hierarchy, whose
   discriminator is the mapped `content_source_key` itself (no shadow property); a row reads back as the closed type of its source.
-  - `route` (`text`) holds `Route` as declared. The unique constraint on (`content_source_key`, `route`),
+  - `route` (`text`, null for a member without one since `112`) holds `Route` as declared. The unique constraint on (`content_source_key`, `route`),
     `ux_content_source_categories_source_route`, is checked at commit since migration 091. Member uniqueness stays immediate.
   - `external_key` (`text`) holds `External`: the member's name in snake_case, such as `real_estate_apartments_long_term_rent`; the pair
     (`content_source_key`, `external_key`) is unique, `ux_content_source_categories_source_external` (`087`). The converter is

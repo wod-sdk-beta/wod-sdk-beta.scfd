@@ -13,6 +13,9 @@ internal sealed record FrozenRun(PipelineModel Pipeline, ContentSourceModel Cont
 
     public string? CatalogEntry { get; init; }
 
+    /// <summary>Gets the address of the pipeline's listing the run was queued to collect; null when it collects none.</summary>
+    public string? SectionUrl { get; init; }
+
     /// <summary>Gets what the pipeline's plan target selects; null for a pipeline no plan declared.</summary>
     public PipelineTargetSelection? Selection { get; init; }
 }
