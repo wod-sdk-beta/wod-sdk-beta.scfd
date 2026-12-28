@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppRoot from '../src/bootstrap/AppRoot.vue';
 import { useGalleryView } from '../src/application/preferences/UseGalleryView';
 import { createWebRouter } from '../src/bootstrap/router/Routes';
+import { spokenText } from './SpokenText';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 
@@ -230,9 +231,9 @@ describe('console routes', () => {
     await wrapper.get(link).trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('pipeline-stage'));
     await vi.waitFor(() => expect(wrapper.get('h1').text()).toBe('Post Preview Capture pipeline'));
-    const stageCrumb = wrapper.get('[data-app-frame-bar] .trail-initials');
+    const stageCrumb = wrapper.get('[data-app-frame-bar] [data-trail="full"] [aria-current="page"]');
     expect(stageCrumb.get('[aria-hidden="true"]').text()).toBe('PPC');
-    expect(stageCrumb.get('.sr-only').text()).toBe('Post Preview Capture');
+    expect(spokenText(stageCrumb.element)).toBe('Post Preview Capture');
     const settings = 'button[aria-label="Schedule for Post Preview Capture"]';
     await vi.waitFor(() => expect(wrapper.find(settings).exists()).toBe(true));
     expect(wrapper.get(settings).element.closest('article')?.querySelector('input[type="number"]')).toBeNull();

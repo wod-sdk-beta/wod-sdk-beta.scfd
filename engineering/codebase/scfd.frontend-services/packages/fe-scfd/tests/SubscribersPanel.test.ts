@@ -172,16 +172,3 @@ describe('subscribers page while loading', () => {
     expect(wrapper.text()).toContain('Loading subscriptions…');
   });
 });
-
-describe('subscribers cards', () => {
-  it('pad both cards through the SDK card step', () => {
-    const wrapper = show([]);
-    const cards = wrapper.findAll('h2').map((heading) => heading.element.parentElement!);
-    expect(cards).toHaveLength(2);
-    for (const card of cards) {
-      expect([...card.classList]).toContain('p-6');
-      expect([...card.classList]).not.toContain('p-5');
-      expect([...card.classList]).not.toContain('sm:p-6');
-    }
-  });
-});

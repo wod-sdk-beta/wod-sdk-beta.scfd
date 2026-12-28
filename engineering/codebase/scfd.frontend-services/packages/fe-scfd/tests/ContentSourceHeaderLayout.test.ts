@@ -5,6 +5,7 @@ import { ref } from 'vue';
 import ContentSourceHeader from '../src/admin/scfdConsole/ContentSourceHeader.vue';
 import { ScfdConsoleKey } from '../src/admin/scfdConsole/ScfdConsole';
 import type { ContentSourceOverviewModel } from '../src/contracts';
+import { spokenText } from './SpokenText';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
@@ -80,7 +81,7 @@ describe('source header layout', () => {
     expect(wrapper.find('[aria-label="Collection timing"]').exists()).toBe(false);
     expect(wrapper.find('[data-variant]').exists()).toBe(false);
     expect(strip(wrapper).text()).not.toContain('Website');
-    expect(wrapper.get('[data-source-state] .sr-only').text()).toBe('Website ·');
+    expect(spokenText(wrapper.get('[data-source-state]').element)).toMatch(/^Website · /);
   });
 
   it('lays out the identity, the trend, then the last collection beside the run control', () => {

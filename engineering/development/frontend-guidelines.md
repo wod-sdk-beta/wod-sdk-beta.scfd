@@ -188,6 +188,8 @@ Defer to `wod-ws/conventions/development/frontend/`.
   `4 processed · 2 unchanged`, a legacy collection `4 new of 23 found · 2 updated` (`2 updated` only when it changed
   posts it had); then `3 failed` when items failed. `withReason` appends why the run stopped when that says more than
   its status: `page limit`, `rate limited`.
+- A value of a newer server, such as a run's kind or a source's state, reads as its own code in words (`workLabelOf`,
+  `codeToWords`), so a page drawn by an older console never breaks on it.
 - A run's kind reads lowercase in a sentence and by the stage's initials when `compact` suits a row, a cell or a chip;
   a kind without initials keeps its lowercase words either way, and a legacy full collection is `collection`. Headings
   and sentences keep the full pipeline name.
@@ -392,10 +394,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - The `N new` pill sticks under the open tab's filter bar (under the tab row too on a phone); its sticky `top` is
   important, as it overrides the pill's own `top-2`. `ContentSourcePanel` measures the drawn heights of the tab row and the
   open tab's filter bar into variables for them; a part with no box measures 0 and sets no variable.
-- `ContentSourceStickySpacing` reads the stack's spacing from the classes the way Tailwind applies them: a step is 4px;
-  `phone:` overrides the base on a phone (375px wide); `not-phone:`, `desktop:` and `in-data-page-locked:` apply on a
-  desktop (1280px wide, page locked). `names` lists the utilities that set a side, most specific first (`pt`, `py`,
-  `p`): an applying variant beats the base, a specific name a general one.
+- `SourceSticky.browser.ts` measures the stack on a desktop and a phone: what stays while the tab scrolls, and the
+  space between its parts.
 
 ### Source header
 
@@ -528,8 +528,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   behind the `N new` pill while the reader is away from the top.
 - Touch on Posts: a finger has no hover, so under `(hover: none)` a card's image arrows and photo dots show at rest
   (`data-touch-change="reveal"`, opacity only); the arrows keep their 32px look and reach 44px through
-  `CoarseHitArea`. A card's date pills grow by half their gap only (`--coarse-hit-gap-y: 8px`), which keeps them off
-  the title link above. Everything else looks as under a mouse at the same width.
+  `CoarseHitArea`. A card's date pills reach 44px, set 6px low: half their gap above, which keeps them off the title
+  link, and the rest down to the card's foot, where the card's text box now ends so nothing clips it. Everything else
+  looks as under a mouse at the same width.
 - `ContentSourceProcessedTab` is what the AI passes made of the posts, one card per tagged post under the same filter bar;
   its summary counts the matches against every processed post. Pages load through `useLoadMore`, 30 to 90 cards at a
   time: the first page ends in `Show more`, and once pressed the grid loads on by scroll. The tab reads again when it
@@ -554,9 +555,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   is 44px high in itself, so opening a run does not depend on a finger finding the time pill. It, the section and the
   finding sit 4px apart: every hit area grows by half the gap only, so neighbours never overlap, and each keeps at least
   a 24px reach (WCAG 2.5.8 by spacing). The table's 48px rows leave room for the full
-  44px. The stage's initials, a tooltip's focusable target right under the section link, widen to 44px and never grow
-  upward (`--coarse-hit-gap-y: 0`), so they take nothing from the link above. The target is 20px high, 4px of it below
-  the text, and sits above the finding's hit area.
+  44px. The stage's initials, a tooltip's focusable target right under the section link, widen to 44px and grow
+  downward only, so they take nothing from the link above: the target is 24px high, 4px of it below their box. In the
+  card layout the finding's targets sit 6px lower, under that reach.
 - `ContentSourceSettingsTab`, for operators only, holds every section the adapter lists (collecting on or off, how often it
   is collected and checked for changes, where it stops), how the source is read (on or off and its model processing mode
   as text, its pace, and the pause, failures in a row and last refusal that hold it back), and its publisher and name as
@@ -668,9 +669,16 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   pipelines, overviews): 250 ms after the first, once for all that arrive together, then at most every three seconds,
   which is 80 requests a minute under a steady stream. A change that arrives during a read gets the next one.
 - The other lists (publishers, subscriptions, subscribers) and other operators' edits are read again when the browser tab
-  is seen again and after every write. A hidden tab asks nothing. A failed read brings the timer back until one succeeds.
+  is seen again and after every write. A hidden tab asks nothing. A failed read brings the timer back until one succeeds;
+  one the server refused (401, 403) does not, since another try cannot change it.
+- A scheduled slot with nothing to do moves its schedule on and starts no run, so the feed does not tell of it. Once a
+  loaded schedule's time has passed, the four lists are read again, at most every 30 seconds.
+- Ages and pauses on screen move with the clock, not with a read: the pool's timer draws them again while the tab is
+  seen (`ConsoleClock`), so a word that depends on the time takes `consoleNow()`.
 - A lost connection says nothing to the user: the pool polls every five seconds until the feed is back, then reads the
-  four lists once to catch up. The feed tries again after about a second, then ever later, up to a minute.
+  four lists once to catch up. The feed tries again after about a second, then ever later, up to a minute; the waits
+  start over once a connection held for a minute. A connection that goes silent, as after a sleep, counts as lost after
+  30 seconds without a word from the hub, so a finished run reads as running for about 35 seconds at the longest.
 - A full refresh makes seven requests on every page, however many pipelines there are: 84 a minute while polling. One of
   them, `listRuns([])`, reads the newest runs of every pipeline and waits for no other list. A pipeline the answer holds
   no run of has none, and a failed read keeps every pipeline's last good rows. The read has one state, `runsState`, and
@@ -824,9 +832,13 @@ them away and drops the demo client and its data.
 the demo on its own port and stops it after. The package build must exist first (`pnpm build:packages`), as for
 `dev:demo`. `KeyRoutes.browser.ts` opens every key route at the sizes of `widths-automated.md`, and its assertions are
 generic only. `LiveRuns.browser.ts` shows a started run move on by itself while a quiet console asks nothing.
-`ConsoleLayout.browser.ts` measures the console's own layout, so component tests need not assert classes;
-`ConsoleControls.browser.ts` drives the carousel, the picker, the calendar and the search by mouse, keys and finger, and
-checks that every control has a name. SDK components are tested in the SDK.
+
+A component test asserts what an operator sees or does -- a role, a name, words, a state -- never a class. What only a
+browser can measure is measured here: `ConsoleLayout.browser.ts` (the source page's header, filter bar and cards, the
+reach on Runs and Posts), `ConsoleLooks.browser.ts` (focus rings, reach, card padding, columns and trims across the
+console; `Harness.ts` draws a part in a state the demo never shows) and `SourceSticky.browser.ts` (what stays while
+the source page scrolls). `ConsoleControls.browser.ts` drives the carousel, the picker, the calendar and the search by
+mouse, keys and finger, and checks that every control has a name. SDK components are tested in the SDK.
 
 `Pages.browser.ts` opens a page of every route at 320, 768 and 1440 px, one test a page, and fails one that scrolls
 sideways, cuts words or controls (`cutBoxes`), lets one control take part of another's central 24px square, leaves a

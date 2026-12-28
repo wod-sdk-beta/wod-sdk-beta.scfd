@@ -46,13 +46,21 @@ import {
   contentSourceNewItemsClass,
 } from './ContentSourceHeadStyles';
 
-import { runCountParts, runKindWords, RunTones, WorkInitials, WorkLabels, type RunCountPart } from './PipelineActivity';
+import {
+  runCountParts,
+  runKindWords,
+  RunTones,
+  WorkInitials,
+  workLabelOf,
+  type RunCountPart,
+} from './PipelineActivity';
 
 import { contentSourceStateLabel } from './ContentSourcePresentation';
 import { ageOf, dateTimeOf, tookWords, utcDayOf, whenOf } from './DateWords';
 import { outcomeWords, runProblem, statusWords } from './RunWords';
 import { CoarseHitArea, Size, Tone, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
+import { consoleNow } from './ConsoleClock';
 import { timed } from './ConsoleRead';
 
 import { ContentSourceTab } from './ContentSourceTab';
@@ -95,6 +103,8 @@ const expanded = ref<string>();
 const table = useTemplateRef<HTMLTableElement>('table');
 /** A run's targets: the full 44px reach in the table layout, the card layout's 4px gap split between neighbours. */
 const denseHitArea = `relative ${CoarseHitArea.After} @max-[46rem]:pointer-coarse:after:min-h-0! @max-[46rem]:pointer-coarse:after:h-[calc(100%+4px)]!`;
+/** A finding's targets: the same, set 6px lower in the card layout, under the stage label's reach. */
+const findingHitArea = `${denseHitArea} @max-[46rem]:pointer-coarse:after:mt-1.5`;
 /** The last counts the server sent, kept across a filter change; until the first land the chips show a stand-in. */
 const counts = shallowRef<ContentSourceRunCounts>();
 
@@ -203,7 +213,7 @@ const filterModel = computed({
 /** The pause the server reports for the source: until when and why while it lasts, else only that it is paused. */
 function pauseParts(): RunCountPart[] {
   const { pausedUntil, pauseReasonType } = props.source.health;
-  if (!pausedUntil || !(Date.parse(pausedUntil) > Date.now())) return [{ text: 'paused' }];
+  if (!pausedUntil || !(Date.parse(pausedUntil) > consoleNow().getTime())) return [{ text: 'paused' }];
   const until = { text: `paused until ${whenOf(pausedUntil)}` };
   return pauseReasonType ? [until, { text: outcomeWords(pauseReasonType).toLowerCase() }] : [until];
 }
@@ -379,7 +389,7 @@ const countingRuns = computed(
                   </Tooltip>
                 </td>
                 <td
-                  class="min-w-0 truncate @min-[46rem]:px-3 @max-[46rem]:order-3 @max-[46rem]:col-span-full @max-[46rem]:overflow-visible"
+                  class="min-w-0 truncate overflow-visible @min-[46rem]:px-3 @max-[46rem]:order-3 @max-[46rem]:col-span-full"
                   role="cell"
                 >
                   <Tooltip :content="session.sectionLabel(run.pipelineId)" :open-delay="200">
@@ -391,19 +401,19 @@ const countingRuns = computed(
                       <span class="block truncate">{{ session.sectionLabel(run.pipelineId) }}</span>
                     </ConsoleLink>
                   </Tooltip>
-                  <!-- The bottom padding keeps the target's middle clear of the link above; the text does not move. -->
-                  <Tooltip :content="WorkLabels[run.type]" :open-delay="200">
+                  <!-- The target is 24px high and grows downward only, clear of the link above; no text moves. -->
+                  <Tooltip :content="workLabelOf(run.type)" :open-delay="200">
                     <span
-                      class="relative z-[1] -mb-1 block w-fit max-w-full rounded pb-1 text-xs text-muted-foreground [--coarse-hit-gap-y:0px]"
+                      class="relative z-[1] -mb-1 block w-fit max-w-full rounded pb-1 text-xs text-muted-foreground [--coarse-hit-gap-y:4px] pointer-coarse:after:mt-0.5"
                       :class="[CoarseHitArea.After, FocusRing.Flush]"
                       v-bind="{ tabindex: 0, 'data-run-stage': run.type }"
                     >
                       <span class="block truncate">
                         <template v-if="WorkInitials[run.type]">
                           <span aria-hidden="true">{{ WorkInitials[run.type] }}</span>
-                          <span class="sr-only">{{ WorkLabels[run.type] }}</span>
+                          <span class="sr-only">{{ workLabelOf(run.type) }}</span>
                         </template>
-                        <template v-else>{{ WorkLabels[run.type] }}</template>
+                        <template v-else>{{ workLabelOf(run.type) }}</template>
                       </span>
                     </span>
                   </Tooltip>
@@ -422,7 +432,7 @@ const countingRuns = computed(
                       v-if="problem?.sentence"
                       type="button"
                       class="inline-flex max-w-[60%] shrink-0 items-center gap-1.5 rounded py-1 text-start font-medium text-primary hover:underline"
-                      :class="denseHitArea"
+                      :class="findingHitArea"
                       :aria-expanded="expanded === run.id"
                       :aria-controls="`run-detail-${run.id}`"
                       @click="expanded = expanded === run.id ? undefined : run.id"
@@ -437,7 +447,7 @@ const countingRuns = computed(
                       <span
                         tabindex="0"
                         class="block min-w-0 flex-1 rounded"
-                        :class="[denseHitArea, FocusRing.Flush]"
+                        :class="[findingHitArea, FocusRing.Flush]"
                         v-bind="{ 'data-run-found': '' }"
                       >
                         <span class="block truncate">

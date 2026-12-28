@@ -56,6 +56,7 @@ import {
   MinutesPerHour,
   MinutesPerWeek,
 } from '../../to-extract/foundation/datetime/TimeUnits';
+import { consoleNow } from './ConsoleClock';
 import { isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import { scheduleWords } from './PipelineSchedule';
@@ -170,7 +171,7 @@ const pace = computed(() => String(Math.round(props.source.health.minDelayMs / 1
 /* What holds the reading back: a pause still running, failures in a row, the newest refusal. */
 const pause = computed(() => {
   const { pausedUntil, pauseReasonType: pauseReason } = props.source.health;
-  if (!pausedUntil || !(Date.parse(pausedUntil) > Date.now())) return undefined;
+  if (!pausedUntil || !(Date.parse(pausedUntil) > consoleNow().getTime())) return undefined;
   return {
     until: whenOf(pausedUntil),
     due: dueInWords(pausedUntil),
@@ -228,7 +229,7 @@ const publisherName = computed(() => {
     <div
       class="grid min-w-0 items-start gap-5"
       :class="twoColumns && '@5xl/settings:grid-cols-[minmax(0,1fr)_22rem]'"
-      v-bind="{ 'data-settings-grid': '' }"
+      v-bind="{ 'data-settings-grid': '', 'data-columns': twoColumns ? 2 : 1 }"
     >
       <Card
         v-if="canManagePipelines"

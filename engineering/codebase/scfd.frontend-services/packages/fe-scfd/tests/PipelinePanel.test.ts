@@ -8,6 +8,7 @@ import type { RunModel } from '../src/contracts';
 import type { PipelineStageKind, PipelineStageModel } from '../src/contracts/PipelineStagesModel';
 import { createScfdClient } from '../src/kit';
 import { FetchOutcomeType } from '../src/contracts';
+import { spokenText } from './SpokenText';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
@@ -145,11 +146,11 @@ async function show(
 }
 
 describe('section page', () => {
-  it('lays the stage cards out in a grid in their run order, with a back link above the page header', async () => {
+  it('lays the stage cards out in their run order, with a back link above the page header', async () => {
+    // `ConsoleLooks.browser.ts` measures the grid and the stage page's side column.
     const { wrapper, places } = await show({});
     await vi.waitFor(() => expect(wrapper.findAll('article')).toHaveLength(3));
     const grid = wrapper.get('[aria-label="Section pipelines"]');
-    expect(grid.classes()).toContain('@4xl:grid-cols-3');
     expect(grid.findAll('article').map((card) => card.attributes('aria-label'))).toEqual([
       'Post Preview Capture',
       'Post FollowUp Capture',
@@ -181,10 +182,9 @@ describe('a source this host has not loaded', () => {
 });
 
 describe('stage page', () => {
-  it('puts the stage card in a side column and draws the model on its model call', async () => {
+  it('puts the stage card in its own column and draws the model on its model call', async () => {
     const { wrapper } = await show({ stage: 'postContentProcessing' });
     await vi.waitFor(() => expect(wrapper.find('[aria-label="Stage"] article').exists()).toBe(true));
-    expect(wrapper.get('[aria-label="Stage"]').classes()).toContain('@5xl:col-start-2');
     await vi.waitFor(() => expect(wrapper.find('[data-operation="call-model"]').exists()).toBe(true));
     expect(wrapper.get('[data-operation="call-model"]').find('[data-step-brand]').exists()).toBe(true);
     expect(wrapper.get('[data-operation="load-capture"]').find('[data-step-brand]').exists()).toBe(false);
@@ -228,7 +228,7 @@ describe('run history', () => {
     await vi.waitFor(() => expect(wrapper.get('[aria-label="Run history"]').find('li').exists()).toBe(true));
     const stage = wrapper.get('[aria-label="Run history"] li [data-run-stage="postPreviewCapture"]');
     expect(stage.get('[aria-hidden="true"]').text()).toBe('PPC');
-    expect(stage.get('.sr-only').text()).toBe('Post Preview Capture');
+    expect(spokenText(stage.element)).toBe('Post Preview Capture');
     await stage.trigger('pointerenter');
     await vi.waitFor(() =>
       expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe('Post Preview Capture'),

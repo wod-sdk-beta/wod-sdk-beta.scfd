@@ -161,6 +161,8 @@ function showImage(post: ContentSourcePostModel, index: number) {
 }
 /** The page a post opens, `/sources/{id}/posts/{postId}`. */
 const FallbackTileClass = 'absolute inset-0 grid place-items-center bg-gradient-to-br from-primary-soft to-muted';
+/** The card's text box ends at the card's foot, so a date pill's reach below it is not clipped; nothing moves. */
+const DateReachClass = '[&_[data-media-card-text]]:-mb-4 [&_[data-media-card-text]]:pb-4';
 // Retain a failed image's fallback when virtualization remounts the card.
 const failedImages = reactive(new Set<string>());
 /** A post's usable images in order. */
@@ -356,7 +358,7 @@ function sectionOf(post: ContentSourcePostModel) {
             class="min-w-0"
           >
             <MediaCard
-              :class="imagelessCardPillClass"
+              :class="[imagelessCardPillClass, DateReachClass]"
               v-bind="{ 'data-post-card': '', 'data-pictured': isPictured(post) ? '' : undefined }"
               :is-dimmed="post.status === PostStatus.Gone"
               panel-height="100%"
@@ -384,9 +386,9 @@ function sectionOf(post: ContentSourcePostModel) {
                 <Icon :icon="MapPin" :size="12" />
                 {{ contentSourcePostPlace(post.venue, post.city) }}
               </p>
-              <!-- The pills' touch reach stops at half their gap, short of the card's title link above. -->
+              <!-- The pills' 44px reach sits 6px low: half their gap above, the card's foot below. -->
               <PostCardDates
-                class="[--coarse-hit-gap-y:8px]"
+                class="pointer-coarse:[&_[data-post-age]]:after:mt-1.5"
                 :posted-at="post.postedAt"
                 :collected-at="post.firstSeenAt"
                 :last-updated-at="post.lastUpdatedAt"

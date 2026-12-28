@@ -40,15 +40,13 @@ function show() {
 }
 
 describe('Post Content Processing on an Instagram source', () => {
-  it('is an SDK content card like the Capture card beside it, never hand-padded', () => {
+  it('is an SDK content card like the Capture card beside it', () => {
     const wrapper = show();
     const card = wrapper
       .findAllComponents(Card)
       .find((item) => item.findAll('h2').some((heading) => heading.text() === 'Post Content Processing'));
     expect(card).toBeDefined();
     expect(card!.props()).toMatchObject({ padding: 'xl', radius: '2xl' });
-    expect(card!.classes()).not.toContain('p-4');
-    expect(card!.classes()).not.toContain('sm:p-5');
     expect(card!.element.closest('article')).not.toBeNull();
     expect(card!.text()).toContain('New posts are queued for tagging automatically.');
   });

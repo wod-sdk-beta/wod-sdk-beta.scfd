@@ -636,6 +636,5 @@ describe('stored source profiles', () => {
     const own = cardsAround(pipelines.wrapper);
     expect(own).toHaveLength(1);
     expect(own[0]!.props()).toMatchObject({ padding: 'xl', radius: '2xl' });
-    expect(own[0]!.classes()).not.toEqual(expect.arrayContaining(['p-4', 'sm:p-5']));
   });
 });

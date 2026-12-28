@@ -1,4 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { DollarSign, Euro, House, RussianRuble } from 'lucide-vue-next';
+import { hasIcon } from './Icons';
+import { spokenText } from './SpokenText';
 import { describe, expect, it, vi } from 'vitest';
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import ListingCardFacts from '../src/admin/scfdConsole/ListingCardFacts.vue';
@@ -76,40 +79,35 @@ describe('apartment listing views', () => {
   });
 
   it('puts the currency glyph in the pill’s leading slot before the exact amount, and says Negotiable with no glyph for a price with no number', () => {
+    const priceCardOf = (price: { amount?: number; currency?: string; raw?: string }, period?: string) => {
+      const card = mount(ListingCardFacts, { props: { variant: 'outline', listing: { price, periodType: period } } });
+      return { card, price: card.get('[data-listing-price]') };
+    };
     const priceOf = (price: { amount?: number; currency?: string; raw?: string }, period?: string) =>
-      mount(ListingCardFacts, { props: { variant: 'outline', listing: { price, periodType: period } } }).get(
-        '[data-listing-price]',
-      );
+      priceCardOf(price, period).price;
+    // `ConsoleLooks.browser.ts` shows the currency's name takes no room beside its glyph.
     for (const [currency, glyph] of [
-      ['USD', 'dollar-sign'],
-      ['UYE', 'dollar-sign'],
-      ['EUR', 'euro'],
-      ['RUB', 'russian-ruble'],
+      ['USD', DollarSign],
+      ['UYE', DollarSign],
+      ['EUR', Euro],
+      ['RUB', RussianRuble],
     ] as const) {
-      const pill = priceOf({ amount: 12500, currency }, 'month');
+      const { card, price: pill } = priceCardOf({ amount: 12500, currency }, 'month');
       const icon = pill.get('[data-pill-leading] > svg[data-currency]');
-      expect(icon.classes()).toContain(`lucide-${glyph}-icon`);
+      expect(hasIcon(card, icon.element, glyph)).toBe(true);
       expect(icon.attributes('aria-label')).toBeUndefined();
       expect(icon.attributes('aria-hidden')).toBe('true');
-      expect(pill.get('[data-pill-row] .sr-only').text()).toBeTruthy();
+      // A screen reader hears the currency's name, the amount and the period; no glyph sits among the words.
+      expect(spokenText(pill.get('[data-pill-row]').element)).toMatch(/^\D+12,500\/ month$/);
       expect(pill.find('[data-pill-label] svg').exists()).toBe(false);
-      const parts = [...pill.get('[data-pill-row]').element.children].filter(
-        (part) => !part.classList.contains('sr-only'),
-      );
-      expect(parts.map((part) => part.textContent)).toEqual(['12,500', '/ month']);
     }
     const som = priceOf({ amount: 3300000, currency: 'UZS' });
     expect(som.get('svg[data-currency="UZS"]').attributes('data-som-glyph')).toBe('');
-    const currencyName = som.get('[data-pill-row] .sr-only').text();
-    expect(currencyName).toBeTruthy();
     expect(som.get('svg[data-currency="UZS"]').attributes('aria-label')).toBeUndefined();
-    expect(som.text()).toBe(`${currencyName}3,300,000`);
+    expect(spokenText(som.element)).toMatch(/^\D+3,300,000$/);
     expect(som.attributes('title')).toBe('3,300,000 UZS');
-    const priceRow = som.get('[data-pill-row]');
-    expect(priceRow.classes()).toEqual(expect.arrayContaining(['flex', 'items-center', 'min-w-0']));
     expect(som.find('[data-pill-leading] > svg[data-currency]').exists()).toBe(true);
-    expect(priceRow.find('[data-currency]').exists()).toBe(false);
-    expect(priceRow.get('.tabular-nums').classes()).toContain('truncate');
+    expect(som.get('[data-pill-row]').find('[data-currency]').exists()).toBe(false);
     const negotiable = priceOf({ raw: 'Договорная' }, 'month');
     expect(negotiable.text()).toBe('Negotiable');
     expect(negotiable.attributes('data-listing-price')).toBe('negotiable');
@@ -134,7 +132,7 @@ describe('apartment listing views', () => {
     const category = row.get('[data-listing-category]');
     expect(category.text()).toBe('real estate');
     expect(category.attributes('data-variant')).toBe(InertPillVariant.Outline);
-    expect(category.get('svg').classes()).toContain('lucide-house-icon');
+    expect(hasIcon(row, category.get('svg').element, House)).toBe(true);
     expect(category.element.previousElementSibling).toBe(row.get('[data-listing-price]').element);
     expect(
       mount(ListingCardFacts, { props: { variant: 'outline', listing: {} } })
@@ -147,7 +145,8 @@ describe('apartment listing views', () => {
     expect(processed.findAll('[data-listing-place]')).toHaveLength(2);
   });
 
-  it('shows the district and the city as two pills that truncate apart, each with its full name', () => {
+  it('shows the district and the city as two pills, each with its full name', () => {
+    // `ConsoleLooks.browser.ts` shows that each truncates apart and that a row is one pill high.
     const card = mount(ListingCardFacts, {
       props: {
         variant: 'frost',
@@ -165,16 +164,10 @@ describe('apartment listing views', () => {
     expect(city!.attributes('title')).toBe('Ташкент');
     expect(city!.get('[data-pill-label]').text()).toBe('Ташкент');
     expect(city!.find('svg').exists()).toBe(false);
-    expect(district!.get('[data-pill-label]').classes()).toEqual(expect.arrayContaining(['min-w-0', 'truncate']));
-    for (const pill of [district!, city!]) expect(pill.element.parentElement!.classList.contains('min-w-0')).toBe(true);
-    // The pill is a flex item of its <li>, so the row is exactly the pill's height.
-    for (const pill of [district!, city!]) expect(pill.element.parentElement!.classList.contains('flex')).toBe(true);
     const withFacts = mount(ListingCardFacts, {
       props: { variant: 'frost', listing: { rooms: 2, city: 'Ташкент' }, processed: true },
     });
-    const factItems = withFacts.findAll('[aria-label="Property facts"] > li');
-    expect(factItems.length).toBeGreaterThan(0);
-    for (const item of factItems) expect(item.classes()).toContain('flex');
+    expect(withFacts.findAll('[aria-label="Property facts"] > li').length).toBeGreaterThan(0);
     const cityOnly = mount(ListingCardFacts, {
       props: { variant: 'outline', listing: { city: 'Ташкент' }, processed: true },
     });
@@ -209,12 +202,12 @@ describe('captured post photos', () => {
     }
   });
 
-  it('shows whole previews and opens the overflow tile at its photo', async () => {
+  it('shows five previews of six and opens the overflow tile at its photo', async () => {
+    // `ConsoleLooks.browser.ts` shows each preview whole, never cropped.
     const images = Array.from({ length: 6 }, (_, index) => `/test/photos/${index + 1}.png`);
     const gallery = mount(PhotoGallery, { props: { images }, attachTo: document.body });
     try {
       expect(gallery.findAll('button')).toHaveLength(5);
-      expect(gallery.findAll('img').every((image) => image.classes().includes('object-contain'))).toBe(true);
       const last = gallery.get('button[aria-label="View all 6 photos"]');
       expect(last.text()).toBe('+1');
       await last.trigger('click');

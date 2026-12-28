@@ -416,3 +416,30 @@ export function cutBoxes(): string[] {
   }
   return cut;
 }
+
+/**
+ * How high a finger's reach on a target is, and how far it runs above and below the box, down the target's middle. Only
+ * the page's scroller moves: `scrollIntoView` would also scroll a box with hidden overflow and undo a finger's clip.
+ */
+export function reachDown(element: Element) {
+  const scrolls = (box: Element) =>
+    box.scrollHeight > box.clientHeight && /(auto|scroll)/.test(getComputedStyle(box).overflowY);
+  let region: Element | null = element.parentElement;
+  while (region && !scrolls(region)) region = region.parentElement;
+  region ??= document.querySelector('main')!;
+  const { top: startTop, height: startHeight } = element.getBoundingClientRect();
+  region.scrollTop += startTop + startHeight / 2 - (region.getBoundingClientRect().top + region.clientHeight * 0.6);
+  const box = element.getBoundingClientRect();
+  const x = box.left + Math.min(box.width / 2, 40);
+  const owns = (y: number) => element.contains(document.elementFromPoint(x, y));
+  const edge = (step: number) => {
+    let y = box.top + box.height / 2;
+    while (owns(y + step)) y += step;
+    return y;
+  };
+  const [top, bottom] = [edge(-0.25), edge(0.25)];
+  return { height: bottom - top, above: box.top - top, below: bottom - box.bottom };
+}
+
+/** What hit testing may gain or lose to device pixels at one edge of a reach. */
+export const Snap = 0.5;

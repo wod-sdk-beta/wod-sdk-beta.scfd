@@ -254,8 +254,6 @@ describe('attention', () => {
     expect(failed.text()).toContain('Post Preview Capture failed · rate limited');
     expect(failed.text()).toContain('35 min');
     const link = failed.get('a');
-    // A finger reaches 44px around the link; the row's 12px padding holds that reach.
-    expect(link.classes()).toEqual(expect.arrayContaining(['relative', 'pointer-coarse:after:absolute']));
     expect(link.attributes('href')).toBe('/sources/anons/pipelines');
     await link.trigger('click');
     expect(session.focusedPipelineId.value).toBe('concerts');
@@ -265,37 +263,19 @@ describe('attention', () => {
 });
 
 describe('layout', () => {
-  it('sets Categories then Activity in a main column beside a 22rem Attention column from 64rem, Attention first below', async () => {
+  it('puts Attention first, then Categories and Activity together in the main column', async () => {
+    // `ConsoleLooks.browser.ts` measures the two columns and the stacked order.
     const wrapper = await mountOverview({ contentSourceId: 'anons', sections: [], attention: [], days: [] });
     const row = wrapper.get('[data-overview-row]');
-    expect(row.element.parentElement!.classList).toContain('@container/overview');
-    // Below the breakpoint the row is one column, so the panels stack in their order, Attention first.
-    expect(row.classes()).toEqual(
-      expect.arrayContaining([
-        'grid',
-        '@5xl/overview:grid-cols-[minmax(0,1fr)_22rem]',
-        'gap-3',
-        'sm:gap-6',
-        'xl:gap-8',
-      ]),
-    );
-    expect(row.classes().some((name) => /^(sm|md|lg|xl|2xl):grid-cols|^grid-cols-/.test(name))).toBe(false);
     const [side, main] = Array.from(row.element.children);
     expect(side!.tagName).toBe('ASIDE');
     expect(side!.getAttribute('data-overview-panel')).toBe('attention');
-    expect(Array.from(side!.classList)).toEqual(
-      expect.arrayContaining(['@5xl/overview:col-start-2', '@5xl/overview:row-start-1']),
-    );
-    expect(Array.from(main!.classList)).toEqual(
-      expect.arrayContaining(['@5xl/overview:col-start-1', '@5xl/overview:row-start-1']),
-    );
     expect(Array.from(main!.children).map((panel) => panel.getAttribute('data-overview-panel'))).toEqual([
       'categories',
       'activity',
     ]);
     // Attention carries a visible heading, as its two siblings do.
     expect(wrapper.get('[aria-label="Attention"] h2').text()).toBe('Attention');
-    expect(wrapper.get('[aria-label="Attention"] h2').classes()).not.toContain('sr-only');
     expect(row.get('[data-overview-panel="categories"] h2').text()).toBe('Categories');
     expect(wrapper.findAll('[data-overview-panel]').map((panel) => panel.attributes('data-overview-panel'))).toEqual([
       'attention',

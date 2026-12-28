@@ -60,24 +60,19 @@ function mountSettings(health: Partial<ContentSourceHealthModel> = {}) {
 }
 
 describe('settings layout', () => {
-  it('puts Sections in the main column and stacks Reading and Publisher in a 22rem side column from 5xl', () => {
+  it('puts Sections in the main column and Reading then Publisher in the side column', () => {
+    // `ConsoleLooks.browser.ts` measures the columns at each width.
     const wrapper = mountSettings();
     const grid = wrapper.get('[data-settings-grid]');
-    expect(grid.element.parentElement!.classList).toContain('@container/settings');
-    expect(grid.classes()).toEqual(
-      expect.arrayContaining(['grid', 'items-start', '@5xl/settings:grid-cols-[minmax(0,1fr)_22rem]']),
-    );
+    expect(grid.attributes('data-columns')).toBe('2');
     const [main, side] = Array.from(grid.element.children);
     expect(main!.getAttribute('aria-label')).toBe('Sections');
     expect(side!.tagName).toBe('ASIDE');
     const aside = grid.get('aside');
-    // Narrow the two short panels share a row; beside the sections they stack in one column.
-    expect(aside.classes()).toEqual(expect.arrayContaining(['@2xl/settings:grid-cols-2', '@5xl/settings:grid-cols-1']));
     expect(Array.from(aside.element.children).map((panel) => panel.getAttribute('aria-label'))).toEqual([
       'Reading',
       'Publisher',
     ]);
-    expect(wrapper.html()).not.toContain('@min-[54rem]');
   });
 
   it('keeps one column with no empty side track when only the source panels show', () => {
@@ -85,19 +80,17 @@ describe('settings layout', () => {
     const wrapper = mountSettings();
     const grid = wrapper.get('[data-settings-grid]');
     expect(wrapper.find('[aria-label="Sections"]').exists()).toBe(false);
-    expect(grid.classes().some((name) => name.startsWith('@5xl/'))).toBe(false);
-    expect(grid.get('aside').classes()).toContain('@2xl/settings:grid-cols-2');
-    expect(grid.get('aside').classes()).not.toContain('@5xl/settings:grid-cols-1');
+    expect(grid.attributes('data-columns')).toBe('1');
+    expect(grid.element.children).toHaveLength(1);
   });
 
-  it('pads every panel through the SDK Card content step, never a padding class of its own', () => {
+  it('pads every panel through the SDK Card content step', () => {
     const wrapper = mountSettings();
     const cards = wrapper.findAllComponents(Card);
     expect(cards.map((card) => card.attributes('aria-label'))).toEqual(['Sections', 'Reading', 'Publisher']);
     for (const card of cards) {
       expect(card.props()).toMatchObject({ padding: 'xl', radius: '2xl' });
       expect(card.attributes('role')).toBe('region');
-      expect(String(card.vm.$attrs.class)).not.toMatch(/(^|\s)(sm:)?p[xyts]?-\d/);
     }
   });
 });

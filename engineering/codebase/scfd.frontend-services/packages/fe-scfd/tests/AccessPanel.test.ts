@@ -24,14 +24,13 @@ afterEach(() => {
 });
 
 describe('access panels', () => {
-  it('pads the card through the SDK content step, never a padding class of their own', () => {
+  it('pads the card through the SDK content step', () => {
     const wrapper = mount(AccessPanel);
     wrappers.push(wrapper);
     const cards = wrapper.findAllComponents(Card);
     expect(cards.map((card) => card.attributes('aria-label'))).toEqual(['This session']);
     for (const card of cards) {
       expect(card.props('padding')).toBe('xl');
-      expect(String(card.vm.$attrs.class)).not.toMatch(/(^|\s)(sm:)?p[xyts]?-\d/);
     }
   });
 

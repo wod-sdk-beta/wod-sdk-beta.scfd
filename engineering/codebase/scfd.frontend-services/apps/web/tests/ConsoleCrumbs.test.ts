@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import AppLayout from '../src/bootstrap/AppLayout.vue';
 import ConsoleTrail from '../src/presentation/shell/ConsoleTrail.vue';
 import { publisherCrumbOf, showsNameBesideGlyph, contentSourceCrumbOf } from '../src/presentation/shell/ConsoleCrumbs';
+import { spokenText } from './SpokenText';
 
 type Overview = Pick<
   ContentSourceOverviewModel,
@@ -107,19 +108,20 @@ type Frame = Awaited<ReturnType<typeof frameAt>>;
 
 /** The trail's crumbs left to right, as the breadcrumb draws them. */
 function crumbsOf(wrapper: Frame) {
-  return wrapper.findAll('nav.phone\\:hidden li:not([aria-hidden])').map((item) => {
-    const glyph = item.find('.trail-glyph');
+  return wrapper.findAll('[data-trail="full"] li:not([aria-hidden])').map((item) => {
+    const glyph = item.find('svg');
     return {
       text: item.text(),
       glyph: glyph.exists(),
-      title: glyph.exists() ? glyph.attributes('title') : undefined,
+      // The words behind a glyph crumb are the title of the element that holds the glyph.
+      title: glyph.exists() ? glyph.element.parentElement!.getAttribute('title') : undefined,
     };
   });
 }
 
 /** The glyph path a crumb draws. */
 function pathOf(wrapper: Frame, index: number) {
-  return wrapper.findAll('nav.phone\\:hidden li:not([aria-hidden])')[index]?.find('svg path').attributes('d');
+  return wrapper.findAll('[data-trail="full"] li:not([aria-hidden])')[index]?.find('svg path').attributes('d');
 }
 
 /** The path `PillIcon` draws for a glyph name. */
@@ -129,12 +131,12 @@ function glyphPath(name: 'site' | 'telegram' | 'instagram' | 'publisher') {
 
 /** The phone bar's plain title. */
 function phoneTitleOf(wrapper: Frame) {
-  return wrapper.get('p.not-phone\\:hidden');
+  return wrapper.get('p[data-trail="short"]');
 }
 
 /** The phone bar's crumbs left to right. */
 function phoneCrumbsOf(wrapper: Frame) {
-  return wrapper.findAll('nav.not-phone\\:hidden li:not([aria-hidden])').map((item) => item.text());
+  return wrapper.findAll('nav[data-trail="short"] li:not([aria-hidden])').map((item) => item.text());
 }
 
 describe('trail crumb rules', () => {
@@ -205,8 +207,8 @@ describe('console trail glyphs', () => {
     wrappers.push(wrapper);
     const link = wrapper.get('a[href="/sources/afisha-site"]');
     expect(link.text()).toBe('Website');
-    expect(link.find('.sr-only').exists()).toBe(false);
-    expect(link.get('.trail-glyph').attributes('title')).toBe('Afisha.uz');
+    expect(spokenText(link.element)).toBe('Website');
+    expect(link.get('[title]').attributes('title')).toBe('Afisha.uz');
     expect(link.get('svg').attributes('aria-hidden')).toBe('true');
     await link.get('svg').trigger('click');
     expect(wrapper.emitted('navigate')).toEqual([['/sources/afisha-site']]);
@@ -238,7 +240,6 @@ describe('console trail on a tablet or desktop', () => {
     expect(pathOf(wrapper, 2)).toBe(glyphPath('site'));
     expect(wrapper.get('a[href="/sources/afisha-site"]').text()).toBe('Website');
     expect(wrapper.get('a[href="/sources#publisher-afisha"]').text()).toBe('Afisha Media Group');
-    expect(wrapper.find('nav.phone\\:hidden .sr-only').exists()).toBe(false);
     const telegram = await frameAt('/sources/afisha-tg/posts');
     expect(crumbsOf(telegram)[2]).toEqual({ text: 'Telegram', glyph: true, title: 'Afisha on Telegram' });
     expect(pathOf(telegram, 2)).toBe(glyphPath('telegram'));
@@ -303,7 +304,7 @@ describe('console trail on a tablet or desktop', () => {
       { text: 'Afisha Media Group', glyph: true, title: 'Afisha Media Group' },
       { text: 'Website', glyph: true, title: 'Afisha.uz' },
     ]);
-    expect(wrapper.get('nav.phone\\:hidden [aria-current="page"]').text()).toBe('Website');
+    expect(wrapper.get('[data-trail="full"] [aria-current="page"]').text()).toBe('Website');
   });
 });
 
@@ -318,8 +319,8 @@ describe('console trail on a phone', () => {
     ] as const) {
       const wrapper = await frameAt(path);
       expect(phoneCrumbsOf(wrapper)).toEqual(trail);
-      expect(wrapper.get('nav.not-phone\\:hidden [aria-current="page"]').text()).toBe(trail[trail.length - 1]);
-      expect(wrapper.find('p.not-phone\\:hidden').exists()).toBe(false);
+      expect(wrapper.get('nav[data-trail="short"] [aria-current="page"]').text()).toBe(trail[trail.length - 1]);
+      expect(wrapper.find('p[data-trail="short"]').exists()).toBe(false);
     }
   });
 

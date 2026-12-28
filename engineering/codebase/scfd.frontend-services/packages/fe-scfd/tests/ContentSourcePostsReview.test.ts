@@ -318,7 +318,6 @@ describe('post list review refinements', () => {
     const bar = wrapper.get('[data-source-filter-bar]');
     const row = bar.get('[role="group"][aria-label="Filter posts"]');
     expect(row.element.lastElementChild?.lastElementChild).toBe(wrapper.get('[data-filter-summary]').element);
-    expect(bar.classes()).toContain('@container');
     await wrapper.get('[data-filter-summary-filters]').trigger('click');
     await flushPromises();
     await wrapper.get('[data-filter-option="live"]').trigger('click');

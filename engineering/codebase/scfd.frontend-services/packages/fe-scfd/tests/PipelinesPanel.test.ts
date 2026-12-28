@@ -5,6 +5,7 @@ import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { ContentSourceOverviewModel, PipelineModel, RunModel } from '../src/contracts';
 import PipelinesPanel from '../src/admin/scfdConsole/PipelinesPanel.vue';
 import { FetchOutcomeType, RunReasonType } from '../src/contracts';
+import { spokenText } from './SpokenText';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -175,7 +176,7 @@ describe('stage chips', () => {
     ]);
     const stage = rowOf(wrapper, 'busy').get('[data-run-stage]');
     expect(stage.get('[aria-hidden="true"]').text()).toBe('PFC');
-    expect(stage.get('.sr-only').text()).toBe('Post FollowUp Capture');
+    expect(spokenText(stage.element)).toBe('Post FollowUp Capture');
     expect(stage.attributes('aria-label')).toBeUndefined();
     expect(stage.attributes('tabindex')).toBe('0');
     expect(rowOf(wrapper, 'busy').text()).toContain('running');
@@ -183,7 +184,7 @@ describe('stage chips', () => {
     expect(rowOf(wrapper, 'busy').find('[data-run-facts] [data-fact="ran"]').exists()).toBe(true);
     const nextStage = rowOf(wrapper, 'busy').get('[data-next-stage]');
     expect(nextStage.get('[aria-hidden="true"]').text()).toBe('PCP');
-    expect(nextStage.get('.sr-only').text()).toBe('Post Content Processing');
+    expect(spokenText(nextStage.element)).toBe('Post Content Processing');
     expect(nextStage.attributes('tabindex')).toBe('0');
     expect(rowOf(wrapper, 'idle').text()).toContain('Nothing in flight');
     await stage.trigger('focus');
@@ -206,7 +207,11 @@ describe('auto-off and state', () => {
       }),
     ]);
     const autoOff = rowOf(wrapper, 'p1').get('[data-auto-off]');
-    expect(autoOff.element.closest('td')!.classList.contains('hidden')).toBe(false);
+    // It sits under `Last run`, the column every width keeps (`ConsoleLooks.browser.ts`), never under `Next run`.
+    const column = rowOf(wrapper, 'p1')
+      .findAll('th, td')
+      .findIndex((cell) => cell.element.contains(autoOff.element));
+    expect(wrapper.findAll('thead th')[column]!.text()).toBe('Last run');
     expect(autoOff.text()).toContain('Turned off after 3 failed runs');
     expect(autoOff.text()).toContain('Last run ended rate limited');
     expect(JSON.parse(autoOff.get('a').attributes('data-to')!)).toEqual({ kind: 'pipeline', id: 'p1', run: 'r-off' });

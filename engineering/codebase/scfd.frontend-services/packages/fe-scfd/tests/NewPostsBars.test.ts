@@ -42,25 +42,9 @@ describe('NewPostsBars', () => {
     expect(strip.attributes('aria-valuetext')).toMatch(/· 4 new posts$/);
   });
 
-  it('keeps its drawn height and reaches 44px under a coarse pointer through a pseudo-element hit area', () => {
-    const strip = render().get('[role="slider"]');
-    expect(strip.classes()).not.toContain('pointer-coarse:min-h-11');
-    expect(strip.classes()).toEqual(
-      expect.arrayContaining([
-        'relative',
-        'touch-pan-y',
-        'pointer-coarse:after:absolute',
-        'pointer-coarse:after:inset-x-0',
-        "pointer-coarse:after:content-['']",
-        'pointer-coarse:after:-inset-y-2',
-      ]),
-    );
-  });
-
+  // `ConsoleLooks.browser.ts` measures the strip: a 44px reach under touch, its drawn box unmoved.
   it('sizes the hit area from a height other than 28px', () => {
     const strip = render({ height: 20 }).get('[role="slider"]');
-    expect(strip.classes()).not.toContain('pointer-coarse:min-h-11');
-    expect(strip.classes()).toContain('pointer-coarse:after:inset-y-(--posts-hit)');
     expect((strip.element as HTMLElement).style.getPropertyValue('--posts-hit')).toBe('-12px');
   });
 

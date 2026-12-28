@@ -129,21 +129,8 @@ describe('subjects list count', () => {
   });
 });
 
-describe('subjects row links', () => {
-  const ring = [
-    'focus-visible:after:outline-2',
-    'focus-visible:after:-outline-offset-2',
-    'focus-visible:after:outline-ring',
-  ];
-
-  it('keep a visible focus ring over the whole row in the list', async () => {
-    const wrapper = await show([subjectOf('a', 2026)]);
-    const link = wrapper.get('[aria-label="Subjects"] a[data-to]');
-    expect(link.classes()).toEqual(expect.arrayContaining(ring));
-    expect(link.classes()).toContain('after:inset-0');
-  });
-
-  it('keep it on the calendar too, under month headings one level below the page title', async () => {
+describe('subjects calendar', () => {
+  it('heads each month one level below the page title, its entries linking on', async () => {
     const wrapper = await show([]);
     await wrapper
       .findAll('button')
@@ -153,6 +140,6 @@ describe('subjects row links', () => {
     const month = wrapper.get('section[aria-label="November 2026"]');
     expect(month.get('h2').text()).toBe('November 2026');
     expect(wrapper.find('h3').exists()).toBe(false);
-    expect(month.get('a[data-to]').classes()).toEqual(expect.arrayContaining(ring));
+    expect(month.find('a[data-to]').exists()).toBe(true);
   });
 });

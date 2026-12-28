@@ -1,7 +1,6 @@
 import { shallowRef } from 'vue';
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import type { ConsoleNavigation, ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import BackLink from '../src/admin/scfdConsole/BackLink.vue';
 
@@ -26,12 +25,6 @@ describe('back link', () => {
     expect(link.attributes('href')).toBe('/#/subjects');
     expect(link.text()).toBe('All subjects');
     expect(link.get('svg').attributes('aria-hidden')).toBe('true');
-  });
-
-  it('keeps a visible focus ring for the keyboard', () => {
-    const link = show({ href: () => '/x', go: vi.fn() }).get('a');
-    expect(link.classes()).toEqual(expect.arrayContaining(FocusRing.Default.split(' ')));
-    expect(link.classes()).not.toContain('outline-none');
   });
 
   it('opens the place in the app on a plain click, and leaves a modified click to the browser', async () => {

@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import ContentSourceIcon from '../src/admin/scfdConsole/ContentSourceIcon.vue';
+import { spokenText } from './SpokenText';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 
@@ -25,9 +26,9 @@ describe('ContentSourceIcon', () => {
   });
 
   it('keeps the read method for a screen reader, and hides it when nearby text says the same', () => {
-    expect(render().get('.sr-only').text()).toBe('read from its website');
+    expect(spokenText(render().element)).toBe('read from its website');
     const decorative = render({ decorative: true });
-    expect(decorative.find('.sr-only').exists()).toBe(false);
+    expect(decorative.text()).toBe('');
     expect(decorative.get('[data-read-method]').attributes('aria-hidden')).toBe('true');
   });
 });

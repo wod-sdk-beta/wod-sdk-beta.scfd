@@ -45,17 +45,18 @@ function routerOf(names: string[]) {
 }
 
 describe('console trail', () => {
-  it('shows the breadcrumb outside the phone class and a plain item as the phone title on it', async () => {
+  it('draws the full breadcrumb, and a plain item as the phone title beside it', async () => {
     const router = routerOf(['sources']);
     const wrapper = mount(ConsoleTrail, {
       props: { crumbs, phoneCrumbs: [{ label: 'Olx' }] },
       global: { plugins: [router] },
     });
     wrappers.push(wrapper);
-    expect(wrapper.get('nav').classes()).toEqual(expect.arrayContaining(['phone:hidden', 'flex-1']));
-    const title = wrapper.get('p');
+    // `ConsoleLooks.browser.ts` shows which of the two each screen class draws.
+    expect(wrapper.get('nav[data-trail="full"]').text()).toContain('Sources');
+    const title = wrapper.get('p[data-trail="short"]');
     expect(title.text()).toBe('Olx');
-    expect(title.classes()).toEqual(expect.arrayContaining(['not-phone:hidden', 'truncate', 'flex-1']));
+    expect(title.attributes('title')).toBe('Olx');
   });
 
   it('hands a plain click on a trail link to the router and leaves a modified click alone', async () => {
@@ -104,26 +105,23 @@ describe('console trail on a phone', () => {
   it('draws glyph crumbs with one separator, the group a link and the source the current page', async () => {
     const wrapper = mount(ConsoleTrail, { props: { crumbs, phoneCrumbs: [group, website] } });
     wrappers.push(wrapper);
-    const nav = wrapper.get('nav.not-phone\\:hidden');
+    const nav = wrapper.get('nav[data-trail="short"]');
     expect(nav.attributes('aria-label')).toBe('Breadcrumb');
     expect(nav.findAll('li[aria-hidden="true"]')).toHaveLength(1);
     const items = nav.findAll('li:not([aria-hidden])');
     expect(items.map((item) => item.text())).toEqual(['OLX', 'Website']);
     const link = items[0]!.get('a');
     expect(link.attributes('href')).toBe('/sources#publisher-olx');
-    // An earlier crumb keeps its words up to half the bar; the current page takes the rest and trims.
-    expect(items[0]!.classes()).toEqual(expect.arrayContaining(['shrink-0', 'max-w-1/2']));
-    expect(items[1]!.classes()).toEqual(expect.arrayContaining(['min-w-0', 'shrink']));
     expect(items[1]!.find('a').exists()).toBe(false);
     expect(items[1]!.get('[aria-current="page"]').text()).toBe('Website');
-    expect(wrapper.find('p.not-phone\\:hidden').exists()).toBe(false);
+    expect(wrapper.find('p[data-trail="short"]').exists()).toBe(false);
     await link.trigger('click');
     expect(wrapper.emitted('navigate')).toEqual([['/sources#publisher-olx']]);
   });
 });
 
 describe('console frame on a phone', () => {
-  it('keeps the bar controls off the phone class and repeats them as a row above the page', async () => {
+  it('draws the gallery switch in the top bar and once more above the page', async () => {
     const router = routerOf(['source-posts', 'source', 'sources', 'home']);
     await router.push('/source-posts');
     await router.isReady();
@@ -143,13 +141,10 @@ describe('console frame on a phone', () => {
     });
     wrappers.push(wrapper);
     await flushPromises();
-    const row = wrapper.get('div.empty\\:hidden');
-    expect(row.classes()).toEqual(expect.arrayContaining(['not-phone:hidden', 'empty:hidden']));
-    expect(row.find('[data-gallery]').exists()).toBe(true);
-    const barEnd = wrapper.findAll('[data-gallery]').filter((node) => !row.element.contains(node.element));
-    expect(barEnd).toHaveLength(1);
-    expect(barEnd[0]?.element.parentElement?.classList.contains('phone:hidden')).toBe(true);
-    const phone = wrapper.get('nav.not-phone\\:hidden');
+    // Each screen class shows one of the two; `ConsoleLooks.browser.ts` measures which.
+    expect(wrapper.findAll('[data-gallery]')).toHaveLength(2);
+    expect(wrapper.findAll('[data-app-frame-bar] [data-gallery]')).toHaveLength(1);
+    const phone = wrapper.get('nav[data-trail="short"]');
     expect(phone.findAll('li:not([aria-hidden])').map((item) => item.text())).toEqual(['Marketplaces', 'Website']);
   });
 });

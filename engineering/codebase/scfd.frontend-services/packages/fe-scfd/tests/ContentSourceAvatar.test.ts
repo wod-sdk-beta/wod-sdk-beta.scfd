@@ -21,16 +21,6 @@ describe('ContentSourceAvatar', () => {
     const tile = render({ platformInstanceType: 'other' }).get('[data-source-avatar]');
     expect(tile.text()).toBe('A');
     expect(tile.find('img').exists()).toBe(false);
-    expect(tile.classes()).toEqual(
-      expect.arrayContaining([
-        'size-10',
-        'rounded-xl',
-        'bg-card',
-        'from-primary-soft',
-        'to-primary-soft',
-        'text-primary',
-      ]),
-    );
     expect(tile.attributes('aria-hidden')).toBe('true');
   });
 
@@ -39,7 +29,8 @@ describe('ContentSourceAvatar', () => {
       const wrapper = render({ platformInstanceType });
       expect(wrapper.find('[data-channel]').exists()).toBe(false);
       expect(wrapper.find('svg').exists()).toBe(false);
-      expect(wrapper.find('.sr-only').exists()).toBe(false);
+      // The initial is every word it holds, so it names no channel to anyone.
+      expect(wrapper.text()).toBe('A');
     }
   });
 

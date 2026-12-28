@@ -2,6 +2,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import type { LoadMore } from '@wod-sdk-beta/fe/foundation/virtualization';
+import { LoadMoreButton } from '@wod-sdk-beta/fe/presentation/actions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, shallowRef, type ShallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
@@ -144,9 +145,10 @@ function scrollNearEnd(scroller: HTMLElement) {
 
 const frames = () => new Promise((resolve) => setTimeout(resolve, 80));
 const showMoreButton = (wrapper: VueWrapper) => wrapper.get('[data-load-more] button');
+/** Shown to the eye while the list waits for a press; once it loads on, the SDK keeps it for a screen reader alone. */
 const isButtonShown = (wrapper: VueWrapper) =>
   wrapper.find('[data-load-more] button').exists() &&
-  !wrapper.get('[data-load-more] > div:not([aria-hidden])').classes().includes('sr-only');
+  wrapper.findComponent(LoadMoreButton).props('loader').state.value === 'gated';
 const rowCount = (wrapper: VueWrapper) => wrapper.findAll('[role="rowgroup"] > [role="row"]').length;
 
 describe('Posts load more', () => {

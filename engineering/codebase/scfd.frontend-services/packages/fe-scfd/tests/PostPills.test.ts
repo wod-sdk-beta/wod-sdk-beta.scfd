@@ -28,13 +28,6 @@ describe('post pills', () => {
     expect(pillsOf(mountPills())).toEqual(['event', 'events', 'english', 'uzexpocentre']);
   });
 
-  it('keeps a card’s pills on one line, and lets the detail page’s row wrap', () => {
-    expect(mountPills().classes()).toContain('flex-nowrap');
-    expect(mountPills().classes()).not.toContain('flex-wrap');
-    expect(mountPills({ wrap: true }).classes()).toContain('flex-wrap');
-    expect(mountPills({ wrap: true }).classes()).not.toContain('flex-nowrap');
-  });
-
   it('draws no pill for a blank section or source name', () => {
     expect(pillsOf(mountPills({ sourceName: '   ' }, '  '))).toEqual(['event', 'english']);
   });

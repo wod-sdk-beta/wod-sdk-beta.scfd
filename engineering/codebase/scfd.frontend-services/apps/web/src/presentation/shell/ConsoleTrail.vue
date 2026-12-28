@@ -30,11 +30,24 @@ function onClick(event: MouseEvent): void {
 </script>
 
 <template>
-  <Breadcrumb v-if="crumbs.length > 0" :items="crumbs" is-single-line class="phone:hidden flex-1" @click="onClick">
+  <Breadcrumb
+    v-if="crumbs.length > 0"
+    :items="crumbs"
+    is-single-line
+    class="phone:hidden flex-1"
+    v-bind="{ 'data-trail': 'full' }"
+    @click="onClick"
+  >
     <template #label="{ item, index }"><TrailLabel :item="crumbs[index] ?? item" /></template>
   </Breadcrumb>
   <span v-else class="phone:hidden flex-1"></span>
-  <nav v-if="hasPhoneGlyphs" aria-label="Breadcrumb" class="min-w-0 flex-1 not-phone:hidden" @click="onClick">
+  <nav
+    v-if="hasPhoneGlyphs"
+    aria-label="Breadcrumb"
+    class="min-w-0 flex-1 not-phone:hidden"
+    v-bind="{ 'data-trail': 'short' }"
+    @click="onClick"
+  >
     <ol class="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
       <template v-for="(item, index) in phoneCrumbs" :key="item.href ?? `${index}-${item.label}`">
         <li v-if="index > 0" aria-hidden="true" class="shrink-0 text-muted-foreground">
@@ -64,7 +77,12 @@ function onClick(event: MouseEvent): void {
       </template>
     </ol>
   </nav>
-  <p v-else class="min-w-0 flex-1 truncate text-sm font-semibold not-phone:hidden" :title="phoneTitle">
+  <p
+    v-else
+    class="min-w-0 flex-1 truncate text-sm font-semibold not-phone:hidden"
+    :title="phoneTitle"
+    v-bind="{ 'data-trail': 'short' }"
+  >
     {{ phoneTitle }}
   </p>
 </template>

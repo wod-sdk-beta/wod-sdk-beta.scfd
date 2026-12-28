@@ -46,7 +46,7 @@ async function mountPanel() {
 }
 
 describe('media sizes', () => {
-  it('names each size in words on an outlined tile, its preset code beside the words as small muted text', async () => {
+  it('names each size in words on its tile, its preset code beside the words', async () => {
     const wrapper = await mountPanel();
     const group = wrapper.get('[role="group"][aria-label="Post image sizes"]');
     const tiles = group.findAll('button[data-tile]');
@@ -58,7 +58,6 @@ describe('media sizes', () => {
       'detail',
     ]);
     expect(tiles.map((tile) => tile.get('[data-tile-code]').text())).toEqual(['s1', 's2', 's3', 's4', 's5']);
-    expect(tiles.every((tile) => tile.get('[data-tile-code]').classes().includes('text-muted-foreground'))).toBe(true);
     expect(tiles.map((tile) => tile.attributes('aria-pressed'))).toEqual(['true', 'false', 'true', 'false', 'false']);
     expect(group.attributes('data-columns')).toBe('2');
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
@@ -171,6 +170,5 @@ describe('media sizes', () => {
     const wrapper = await mountPanel();
     const card = wrapper.getComponent(Card);
     expect(card.props('padding')).toBe('xl');
-    expect(String(card.vm.$attrs.class)).not.toMatch(/(^|\s)p[xyts]?-\d/);
   });
 });

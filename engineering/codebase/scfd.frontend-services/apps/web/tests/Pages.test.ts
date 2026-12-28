@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import AppRoot from '../src/bootstrap/AppRoot.vue';
 import GalleryViewSwitch from '../src/presentation/shell/GalleryViewSwitch.vue';
 import { createWebRouter } from '../src/bootstrap/router/Routes';
+import { spokenText } from './SpokenText';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 
@@ -44,7 +45,9 @@ describe('console route', () => {
     const wrapper = await renderAt('/');
 
     expect(wrapper.get('svg[aria-label="SCFD"]').attributes('role')).toBe('img');
-    expect(wrapper.findAll('svg.scfd-symbol path')).toHaveLength(2);
+    // The symbol is the decorative drawing beside the named lettering, in the same logo.
+    const logo = wrapper.get('svg[aria-label="SCFD"]').element.parentElement!;
+    expect(logo.querySelectorAll('svg[aria-hidden="true"] path')).toHaveLength(2);
     expect(wrapper.get('[aria-label="App version"]').text()).toBe('app test');
     expect(wrapper.get('[aria-label="API version"]').text()).toBe('api 0.1.4');
     expect(wrapper.get('[aria-label="API version"]').attributes('title')).toBe('0.1.4+abc1234');
@@ -55,11 +58,12 @@ describe('console route', () => {
 });
 
 describe('gallery view switch', () => {
-  it('names Cards and Rows but shows only their icons at phone width', () => {
+  it('names both choices Cards and Rows, their icons hidden from a screen reader', () => {
+    // `ConsoleLooks.browser.ts` shows that a phone draws the icons alone.
     const wrapper = mount(GalleryViewSwitch);
     wrappers.push(wrapper);
-    const labels = wrapper.findAll('span.ml-1');
-    expect(labels.map((label) => label.text())).toEqual(['Cards', 'Rows']);
-    for (const label of labels) expect(label.classes()).toContain('max-sm:sr-only');
+    const choices = wrapper.findAll('button');
+    expect(choices.map((choice) => spokenText(choice.element))).toEqual(['Cards', 'Rows']);
+    for (const choice of choices) expect(choice.get('svg').attributes('aria-hidden')).toBe('true');
   });
 });

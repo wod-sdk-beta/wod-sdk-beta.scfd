@@ -129,22 +129,14 @@ describe('subject page header', () => {
 });
 
 describe('subject page layout', () => {
-  it('puts the facts in a 22rem side column beside the years, the facts first on a narrow page', async () => {
+  it('puts the facts ahead of the years, in a column of their own', async () => {
+    // `ConsoleLooks.browser.ts` measures the side column and the stacked order.
     const wrapper = await show(readOk(), pageOk([post('p1', 2025, 'Fashion week: the collections')]));
-    expect(wrapper.classes()).toContain('@container');
     const aside = wrapper.get('aside[aria-label="Subject facts"]');
-    const grid = aside.element.parentElement!;
-    expect([...grid.classList]).toContain('@5xl:grid-cols-[minmax(0,1fr)_22rem]');
-    expect(aside.classes()).toEqual(expect.arrayContaining(['@5xl:col-start-2', '@5xl:row-start-1']));
-
-    const main = wrapper.get('.\\@container\\/main');
-    expect(main.classes()).toEqual(expect.arrayContaining(['@5xl:col-start-1', '@5xl:row-start-1']));
-    expect(main.find('aside').exists()).toBe(false);
-    expect(main.findAll('section[aria-label]').map((section) => section.attributes('aria-label'))).toEqual([
-      '2027',
-      '2025',
-    ]);
-    expect(aside.element.compareDocumentPosition(main.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(aside.find('section[aria-label]').exists()).toBe(false);
+    const years = wrapper.findAll('section[aria-label]');
+    expect(years.map((section) => section.attributes('aria-label'))).toEqual(['2027', '2025']);
+    expect(aside.element.compareDocumentPosition(years[0]!.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     const facts = aside.text();
     expect(facts).toContain('Every year');
@@ -156,16 +148,8 @@ describe('subject page layout', () => {
     expect(facts).toContain('Ташкентская неделя моды · Toshkent moda haftaligi');
   });
 
-  it('pads every card through the SDK card and keeps heading levels in order', async () => {
+  it('keeps heading levels in order', async () => {
     const wrapper = await show(readOk(), pageOk([post('p1', 2025, 'Fashion week: the collections')]));
-    const cards = [
-      wrapper.get('aside[aria-label="Subject facts"] > div'),
-      wrapper.get('section[aria-label="2025"] > div'),
-    ];
-    for (const card of cards) {
-      expect(card.classes()).toContain('p-6');
-      expect(card.classes()).not.toContain('p-5');
-    }
     expect(wrapper.findAll('h1')).toHaveLength(1);
     expect(wrapper.find('h3').exists()).toBe(false);
     expect(wrapper.findAll('h2').map((heading) => heading.text())).toEqual([

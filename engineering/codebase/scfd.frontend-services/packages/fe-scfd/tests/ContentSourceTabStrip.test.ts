@@ -117,7 +117,8 @@ async function mountPanel(tab: ContentSourceTab) {
 const strip = (wrapper: ReturnType<typeof mount>) => wrapper.find('[role="tablist"]').element as HTMLElement;
 
 describe('source tab strip', () => {
-  it('lists the six tabs, with no count in a label, in a strip that scrolls on its own with a hidden scrollbar', async () => {
+  it('lists the six tabs, with no count in a label', async () => {
+    // `ConsoleLooks.browser.ts` measures the strip: it scrolls on its own, bar hidden, and a phone's labels are smaller.
     const { wrapper } = await mountPanel('overview');
     expect(wrapper.findAll('[role="tab"]').map((tab) => tab.text().replace(/\s+/g, ' '))).toEqual([
       'Overview',
@@ -127,18 +128,6 @@ describe('source tab strip', () => {
       'Runs',
       'Settings',
     ]);
-    const classes = wrapper.find('[role="tablist"]').classes();
-    expect(classes).toEqual(
-      expect.arrayContaining(['relative', 'overflow-x-auto', 'overflow-y-hidden', '[scrollbar-width:none]']),
-    );
-    expect(classes).toContain('[&::-webkit-scrollbar]:hidden');
-  });
-
-  it('draws the labels one step smaller on a phone, keeping the six tabs and their size from tablets up', async () => {
-    const { wrapper } = await mountPanel('overview');
-    const tabs = wrapper.findAll('[role="tab"]');
-    expect(tabs).toHaveLength(6);
-    for (const tab of tabs) expect(tab.classes()).toEqual(expect.arrayContaining(['text-sm', 'phone:text-xs']));
   });
 
   it('centers a far open tab by setting the strip scrollLeft on mount, and never scrolls the page', async () => {

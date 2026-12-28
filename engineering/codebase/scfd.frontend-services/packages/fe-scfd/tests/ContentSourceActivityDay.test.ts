@@ -212,31 +212,6 @@ describe('the Runs tab on one day', () => {
     expect(go).toHaveBeenCalledWith({ kind: 'source', id: 'anons', tab: 'runs', filter: 'attention' });
   });
 
-  it('opens a run from a target 44px high in the card layout, not from the time pill alone', async () => {
-    const run: ContentSourceRunPage['items'][number] = {
-      id: 'run-1',
-      pipelineId: 'concerts',
-      type: 'capture',
-      triggerType: 'schedule',
-      status: 'completed',
-      isAttentionNeeded: false,
-      queuedAtUtc: '2026-11-20T08:00:00Z',
-      finishedAtUtc: '2026-11-20T08:05:00Z',
-      captured: 0,
-      unchanged: 0,
-      discovered: 0,
-      failed: 0,
-      pages: 1,
-      requests: 1,
-      bytes: 0,
-    };
-    const { wrapper } = await mountRuns(undefined, [run]);
-    const open = wrapper.get('[aria-label$="run audit"]');
-    expect(open.classes()).toEqual(
-      expect.arrayContaining(['inline-flex', '@max-[46rem]:min-h-11', '@max-[46rem]:items-center']),
-    );
-  });
-
   it('reads every day without one, and ignores a malformed day', async () => {
     for (const day of [undefined, '2026-02-30']) {
       const { wrapper, listContentSourceRuns } = await mountRuns(day);

@@ -1,4 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { ZoomIn } from 'lucide-vue-next';
+import { hasIcon } from './Icons';
+import { spokenText } from './SpokenText';
 import { createFeedbackBus, NoticeTone } from '@wod-sdk-beta/fe/feedback';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
@@ -1067,17 +1070,6 @@ describe('Sources gallery', () => {
     expect(wrapper.findAll('section header')).toHaveLength(2);
   });
 
-  it('wraps the filter bar at every width, so no state filter sits off screen', async () => {
-    const wrapper = mountConsole({
-      options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(ContentSourcesGallery),
-    });
-    await flushPromises();
-    const bar = wrapper.get('[aria-label="Filter by state"]').element.parentElement!.parentElement!;
-    expect(bar.classList).toContain('flex-wrap');
-    expect(Array.from(bar.classList).filter((name) => name.endsWith('flex-nowrap'))).toEqual([]);
-  });
-
   it('filters by state with counts and searches by name', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
@@ -1388,7 +1380,7 @@ describe('a source', () => {
     const table = wrapper.get('table[aria-label="Runs"]');
     const stage = table.get('[data-run-stage="postPreviewCapture"]');
     expect(stage.get('[aria-hidden="true"]').text()).toBe('PPC');
-    expect(stage.get('.sr-only').text()).toBe('Post Preview Capture');
+    expect(spokenText(stage.element)).toBe('Post Preview Capture');
     expect(stage.attributes('tabindex')).toBe('0');
     expect(table.find('[aria-label="Open post preview capture run audit"]').exists()).toBe(true);
     expect(table.get('[data-run-stage="capture"]').text()).toBe('Full collection');
@@ -1516,7 +1508,7 @@ describe('a source', () => {
     const header = wrapper.get('header[aria-label="Source"]');
     const last = header.get('[data-source-reading]');
     const next = header.get('[data-source-run]');
-    expect(header.get('[data-source-state] .sr-only').text()).toBe('Website ·');
+    expect(spokenText(header.get('[data-source-state]').element)).toMatch(/^Website · /);
     expect(header.findAll('[data-variant="outline"]').some((pill) => pill.text() === 'Website')).toBe(false);
     expect(last?.text()).toMatch(/3 h$/);
     expect(next?.text()).toMatch(/2 h 12 min$/);
@@ -1524,7 +1516,7 @@ describe('a source', () => {
     await vi.waitFor(() =>
       expect(document.body.querySelector('[role="tooltip"]')?.textContent).toContain('Last successful collection'),
     );
-    const lines = [...document.body.querySelectorAll('[role="tooltip"] span.block')];
+    const lines = [...document.body.querySelectorAll('[role="tooltip"] [data-tooltip-line]')];
     expect(lines.map((line) => line.textContent?.trim())).toEqual([
       'Last successful collection',
       expect.stringMatching(/ · 4 new$/),
@@ -1716,17 +1708,6 @@ describe('post page and cards', () => {
     expect(live.querySelector('h1')?.textContent).toBe('Fashion Show Line 2026');
   });
 
-  it('keeps the post heading clear of the original link and lets its pills wrap on a narrow screen', async () => {
-    const live = await openPost('post-1');
-    const column = live.querySelector('h1')!.parentElement!;
-    // The title column asks for 16rem, so a narrower header row drops the link below it instead of beside it.
-    expect(column.classList.contains('basis-64')).toBe(true);
-    expect(column.classList.contains('flex-1')).toBe(false);
-    expect(live.querySelector('h1')?.classList.contains('wrap-anywhere')).toBe(true);
-    // The pills break onto more lines, so none is squeezed down to its padding.
-    expect(column.querySelector(':scope > .flex-wrap')).not.toBeNull();
-  });
-
   it('fills a post card with its first image, and gives a card without one a soft tile', async () => {
     const wrapper = mountConsole({
       options: { client: createScfdClient({ fetch: fixtureFetch() }) },
@@ -1812,7 +1793,7 @@ describe('post page and cards', () => {
     expect(cards).toHaveLength(2);
     for (const card of cards) {
       expect(card.findAll('[data-post-age]').map((pill) => pill.attributes('data-post-age'))).toEqual(['collected']);
-      expect(card.get('[data-post-age="collected"] svg').classes()).toContain('lucide-zoom-in-icon');
+      expect(hasIcon(wrapper, card.get('[data-post-age="collected"] svg').element, ZoomIn)).toBe(true);
     }
     expect(cards[0]!.text()).not.toContain('21 Nov 2099');
   });
@@ -2010,17 +1991,6 @@ describe('access and home', () => {
     expect(health.text()).toContain('Failed collections');
     expect(health.text()).toContain('Active subscriptions');
     expect(wrapper.get('[aria-label="Latest collections"]').text()).toContain('Afisha.uz · Fashion');
-  });
-
-  it('keeps the home cards inside a phone-width column', async () => {
-    const wrapper = mountConsole({
-      options: { client: createScfdClient({ fetch: fixtureFetch() }) },
-      panels: () => h(HomePanel),
-    });
-    await flushPromises();
-    const columns = wrapper.get('[aria-label="Latest collections"]').element.closest('.grid');
-    // One shrinkable column below the wide layout, so a long collection name truncates rather than widening the card.
-    expect(columns?.classList.contains('grid-cols-[minmax(0,1fr)]')).toBe(true);
   });
 });
 

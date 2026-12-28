@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Locator } from '@playwright/test';
+import { reachDown, Snap } from './Probe';
 
 /** What the source page's header, filter bar and post cards measure in a browser: the layout no unit test can see. */
 
@@ -181,6 +182,9 @@ test('post cards: the whole card opens the post, and its controls and arrows sta
       };
     }, link);
     expect(hits, path).toEqual({ middle: true, original: true });
+    const [outer, control] = [await card.boundingBox(), await card.locator('[data-open-original]').boundingBox()];
+    const corner = [control!.y - outer!.y, outer!.x + outer!.width - control!.x - control!.width];
+    for (const inset of corner) expect(inset, `${path} original link's corner`).toBeLessThanOrEqual(16);
     await page.context().close();
   }
 });
@@ -194,5 +198,51 @@ test('post rows: the section and dates columns leave by the tab’s own width', 
   expect(await shown()).toEqual([true, true, true, true]);
   await page.locator('[data-source-filter-bar]').evaluate((bar) => (bar.parentElement!.style.width = '600px'));
   await expect.poll(shown).toEqual([true, true, false, false]);
+  await page.context().close();
+});
+
+async function openUnderTouch(browser: Browser, path: string, width: number) {
+  const context = await browser.newContext({
+    viewport: { width, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+  });
+  await context.clock.setFixedTime(Now);
+  const page = await context.newPage();
+  await page.goto(path);
+  await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+
+test('runs: a finger reaches the stage label and the finding 24px high, a card’s run link 44px', async ({
+  browser,
+}) => {
+  for (const width of [390, 1280]) {
+    const page = await openUnderTouch(browser, `${SourcePath}/runs`, width);
+    const row = page.getByRole('table', { name: 'Runs' }).getByRole('row').nth(1);
+    const stage = await row.locator('[data-run-stage]').evaluate(reachDown);
+    expect(stage.height, `stage label at ${width}px`).toBeGreaterThanOrEqual(24 - Snap);
+    expect(stage.above, `nothing taken from the section link at ${width}px`).toBeLessThanOrEqual(1);
+    const finding = await row.getByRole('cell').last().locator('[tabindex="0"]').evaluate(reachDown);
+    expect(finding.height, `finding at ${width}px`).toBeGreaterThanOrEqual(24 - Snap);
+    // In the card layout the run's own link is 44px high in itself, not the time pill alone.
+    if (width === 390) {
+      const link = await row.getByRole('link', { name: /run audit$/ }).boundingBox();
+      expect(link!.height, 'the run audit link').toBeGreaterThanOrEqual(44);
+    }
+    await page.context().close();
+  }
+});
+
+test('post cards: a finger reaches a date pill 44px high, and no more than half the gap above it', async ({
+  browser,
+}) => {
+  const page = await openUnderTouch(browser, `${SourcePath}/posts`, 390);
+  const pill = page.locator('[data-post-card] [data-post-age]').first();
+  await pill.waitFor();
+  const { height, above } = await pill.evaluate(reachDown);
+  expect(height).toBeGreaterThanOrEqual(44 - Snap);
+  expect(above, 'the title link above keeps its words').toBeLessThanOrEqual(4 + 2 * Snap);
   await page.context().close();
 });

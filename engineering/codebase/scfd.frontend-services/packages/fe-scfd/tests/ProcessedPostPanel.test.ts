@@ -198,7 +198,8 @@ const sectionNames = (wrapper: ReturnType<typeof mount>) =>
   wrapper.findAll('section').map((section) => section.attributes('aria-label'));
 
 describe('processed post page', () => {
-  it('shows the centered uncropped photo before the post metadata and sections', async () => {
+  it('shows the photo before the post metadata and sections', async () => {
+    // `ConsoleLooks.browser.ts` shows the photo uncropped with no blur over it, and the sizes of this page's words.
     const { wrapper, read, pageTitle } = open(runwayDetails);
     expect(wrapper.text()).toContain('Reading the processed post…');
     await flushPromises();
@@ -213,14 +214,12 @@ describe('processed post page', () => {
     expect(header.find('h1').exists()).toBe(false);
     expect(header.find('a[data-to]').exists()).toBe(false);
     expect(header.get('img').attributes('src')).toBe('https://www.afisha.uz/media/runway.jpg');
-    expect(header.get('img').classes()).toContain('object-contain');
     expect(header.getComponent(PhotoGallery).props('fixedHeight')).toBe(true);
     expect(header.get('ul[aria-label="Subject type and processing method"]').text()).toBe('event');
     expect(header.find('p').exists()).toBe(false);
     expect(header.find('[data-post-metadata]').exists()).toBe(false);
     expect(header.get('a[target="_blank"]').attributes('href')).toBe('https://www.afisha.uz/ru/fashion/1');
     expect(header.get('[data-provider-pill]').attributes('aria-label')).toBe('Claude Haiku 5.5');
-    expect(header.find('[class*="backdrop-blur-xl"]').exists()).toBe(false);
     expect(pageTitle.value).toBe(runway.title);
     expect(JSON.parse(wrapper.get('a[data-to]').attributes('data-to')!)).toEqual({
       kind: 'source',
@@ -236,9 +235,6 @@ describe('processed post page', () => {
 
     const title = wrapper.get('header[data-post-title]');
     expect(title.get('h1').text()).toBe(runway.title);
-    expect(title.get('h1').classes()).toEqual(
-      expect.arrayContaining(['text-2xl', 'font-semibold', 'tracking-tight', 'wrap-anywhere']),
-    );
     expect(title.get('p').text()).toBe('Fashion show: The Fashion Show Line 2026');
     const metadata = title.get('[data-post-metadata]');
     expect(metadata.findAll('[data-post-age]').map((age) => age.attributes('data-post-age'))).toEqual(['collected']);
@@ -340,7 +336,6 @@ describe('processed post page', () => {
     expect(dates.get('[data-flag="occurrences[0].ends"]').text()).toContain('the post states no end → 2026-11-23');
     const quote = dates.get('blockquote[data-evidence]');
     expect(quote.text()).toBe('“The show runs on 21–23 November”');
-    expect(quote.classes()).toEqual(expect.arrayContaining(['italic', 'text-muted-foreground', 'border-s-2']));
     expect(section.get('li[data-field="prices[0]"]').text()).toContain('150,000 UZS entry');
     expect(section.get('li[data-field="prices[0]"] blockquote').text()).toContain("Tickets from 150 000 so'm");
     expect(section.get('li[data-field="registration.deadline"]').text()).toContain('2026-11-10');
@@ -420,7 +415,6 @@ describe('processed post page', () => {
     expect(wrapper.find('ul[aria-label="Other domains"]').exists()).toBe(false);
     expect(wrapper.find('ul[aria-label="Topics"]').exists()).toBe(false);
     const header = wrapper.get('[aria-label="Post header"] header');
-    expect(header.classes()).toEqual(expect.arrayContaining(['min-h-32']));
     expect(header.find('img').exists()).toBe(false);
 
     const none = open({ ...bare, passes: [] });

@@ -19,7 +19,7 @@ describe('open the original button', () => {
   it('links the original in a new tab with a lucide arrow, its name and the caller’s placement', () => {
     const wrapper = mountButton(
       { href: 'https://www.afisha.uz/ru/fashion/1', label: 'Open the original of Runway' },
-      { class: 'absolute top-3 right-3 z-20' },
+      { style: 'top: 12px' },
     );
     const link = wrapper.get('a');
     expect(link.attributes()).toMatchObject({
@@ -29,7 +29,8 @@ describe('open the original button', () => {
       'aria-label': 'Open the original of Runway',
       'data-open-original': 'link',
     });
-    expect(link.classes()).toEqual(expect.arrayContaining(['absolute', 'top-3', 'right-3', 'z-20']));
+    // The caller places the control; `ConsoleLayout.browser.ts` finds it in the card's corner.
+    expect(link.attributes('style')).toContain('top: 12px');
     expect(wrapper.findComponent(ArrowUpRight).exists()).toBe(true);
     expect(link.get('svg').attributes('aria-hidden')).toBe('true');
     expect(wrapper.getComponent(Tooltip).props('content')).toBe('Open the original');

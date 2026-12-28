@@ -4,6 +4,7 @@ import { ArrowUpRight, Calendar, Megaphone, ZoomIn } from 'lucide-vue-next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { useLoadMore } from '@wod-sdk-beta/fe/foundation/virtualization';
+import { LoadMoreButton } from '@wod-sdk-beta/fe/presentation/actions';
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type {
@@ -15,6 +16,7 @@ import type {
 import { createScfdClient } from '../src/kit';
 import ContentSourceProcessedTab from '../src/admin/scfdConsole/ContentSourceProcessedTab.vue';
 import { hasIcon } from './Icons';
+import { eventKindIcons } from '../src/admin/scfdConsole/EventKindIcons';
 import ProcessedPostCard from '../src/admin/scfdConsole/ProcessedPostCard.vue';
 import ProcessedPostPanel from '../src/admin/scfdConsole/ProcessedPostPanel.vue';
 import ProviderMark from '../src/admin/scfdConsole/ProviderMark.vue';
@@ -427,7 +429,9 @@ describe('processed tab', () => {
     expect(card.get('[aria-label="Event extraction"]').text()).toContain('announcement');
     expect(card.get('[data-line="place"]').text()).toBe('Youth Creativity Palace, Tashkent, UZ');
     expect(card.get('[data-line="terms"]').text()).toContain('150,000 UZS');
-    expect(card.get('[data-line="terms"] svg.lucide-runway-show').attributes('aria-hidden')).toBe('true');
+    const kind = card.get('[data-line="terms"] svg');
+    expect(hasIcon(wrapper, kind.element, eventKindIcons.runway)).toBe(true);
+    expect(kind.attributes('aria-hidden')).toBe('true');
     const mark = card.get('header [role="img"][aria-label="Claude Haiku 5.5"]');
     expect(mark.get('[data-ai-brand]').attributes('data-ai-brand')).toBe('claude');
     expect(card.find('footer').exists()).toBe(false);
@@ -456,7 +460,6 @@ describe('processed tab', () => {
     const filters = bar.get('[role="group"][aria-label="Filter processed posts"]');
     const summary = filters.get('[data-filter-summary]');
     expect(filters.element.lastElementChild?.lastElementChild).toBe(summary.element);
-    expect(bar.classes()).toContain('@container');
     expect(filters.find('input[aria-label="Search processed posts"]').exists()).toBe(true);
     expect(filters.findAll('[data-filter-option]').map((pill) => pill.attributes('data-filter-option'))).toEqual([
       'event',
@@ -546,6 +549,9 @@ describe('processed tab', () => {
     wrapper.findAll('button').find((item) => item.text() === text);
   const titles = (wrapper: ReturnType<typeof mount>) =>
     wrapper.findAll('article [data-processed-link]').map((link) => link.text());
+  /** `gated`: Show more is on show; `automatic`: the list loads on, its button kept for a screen reader alone. */
+  const loadingOf = (wrapper: ReturnType<typeof mount>) =>
+    wrapper.findComponent(LoadMoreButton).props('loader').state.value;
 
   it('asks the SDK for a grid of 30 to 90 cards a page, keyed by post, each card an item of the window', async () => {
     const { wrapper, query } = show([{ items: [runway, essay], matched: 2, total: 2, ignored: [], facets }]);
@@ -609,7 +615,7 @@ describe('processed tab', () => {
     await vi.waitFor(() => expect(query).toHaveBeenLastCalledWith('afisha', asked, expect.any(AbortSignal)));
     await flushPromises();
     expect(titles(wrapper)).toEqual([runway.tags.about]);
-    expect(button(wrapper, 'Show more')!.element.closest('.sr-only')).toBeNull();
+    expect(loadingOf(wrapper)).toBe('gated');
 
     await button(wrapper, 'Show more')!.trigger('click');
     await flushPromises();
@@ -636,7 +642,8 @@ describe('processed tab', () => {
     expect(titles(wrapper)[0]).toBe(runway.tags.about);
     const kept = button(wrapper, 'Show more');
     expect(kept).toBeDefined();
-    expect(kept!.element.closest('.sr-only')).not.toBeNull();
+    // Automatic: the SDK button stays for a screen reader alone.
+    expect(loadingOf(wrapper)).toBe('automatic');
   });
 
   it('tells the console toast of a failed next page once, keeps the cards and offers Show more again', async () => {
@@ -655,7 +662,8 @@ describe('processed tab', () => {
     expect(session.reportReadFailure).toHaveBeenCalledWith('Could not load more processed posts.', { kind: 'offline' });
     expect(titles(wrapper)).toEqual([runway.tags.about]);
     expect(wrapper.text()).not.toContain('Could not load');
-    expect(button(wrapper, 'Show more')!.element.closest('.sr-only')).toBeNull();
+    expect(button(wrapper, 'Show more')).toBeDefined();
+    expect(loadingOf(wrapper)).toBe('gated');
 
     failing = false;
     await button(wrapper, 'Show more')!.trigger('click');
@@ -723,20 +731,17 @@ describe('processed card', () => {
     return wrapper;
   };
 
-  it.each([
-    ['trade-fair', 'trade-fair'],
-    ['market', 'market-stall'],
-    ['exhibition', 'exhibition-dress-form'],
-    ['competition', 'competition-trophy'],
-    ['festival', 'festival-bunting'],
-    ['conference', 'conference-lectern'],
-    ['other', 'other-event'],
-  ])('shows the custom icon for the %s event format', (formatType, glyph) => {
-    const extraction = runway.extraction!;
-    const wrapper = card({ ...runway, extraction: { ...extraction, event: { ...extraction.event!, formatType } } });
+  it.each(['trade-fair', 'market', 'exhibition', 'competition', 'festival', 'conference', 'other'] as const)(
+    'shows the custom icon for the %s event format',
+    (formatType) => {
+      const extraction = runway.extraction!;
+      const wrapper = card({ ...runway, extraction: { ...extraction, event: { ...extraction.event!, formatType } } });
 
-    expect(wrapper.get(`[data-line="terms"] svg.lucide-${glyph}`).attributes('aria-hidden')).toBe('true');
-  });
+      const glyph = wrapper.get('[data-line="terms"] svg');
+      expect(hasIcon(wrapper, glyph.element, eventKindIcons[formatType])).toBe(true);
+      expect(glyph.attributes('aria-hidden')).toBe('true');
+    },
+  );
 
   it('puts the processed title over the image', () => {
     const wrapper = card(runway);
@@ -885,7 +890,6 @@ describe('processed card', () => {
     expect(mark.attributes('data-variant')).toBe(InertPillVariant.Tint);
     expect(mark.get('[data-ai-brand]').attributes('data-ai-brand')).toBe('claude');
     expect(wrapper.findAll('[role="img"][aria-label="Claude Haiku 5.5"]')).toHaveLength(1);
-    expect(wrapper.get('header').find('.end-3').exists()).toBe(false);
     expect(card(essay).get('[data-provider-pill]').attributes('data-variant')).toBe(InertPillVariant.Tint);
     expect(row.findAll('li')).toHaveLength(3);
   });
@@ -950,19 +954,6 @@ describe('processed card', () => {
       const ages = header.get('[data-post-metadata]').findAll('[data-post-age]');
       expect(ages.length).toBeGreaterThan(0);
       for (const pill of ages) expect(pill.attributes('data-variant')).toBe(InertPillVariant.Frost);
-    }
-  });
-
-  it('draws every pill on a processed card at the SDK md size, with no height, padding or text size of its own', () => {
-    const listing = card({ ...flat, imageUrl: 'https://olx.example/flat.jpg', status: 'gone' });
-    for (const wrapper of [card(runway), card(essay), card(mystery), card(showroom), listing]) {
-      const pills = wrapper.findAll('[data-pill-label], [data-provider-pill]').map((label) => label.element);
-      const boxes = wrapper.findAll('[data-variant]:not(svg)').map((pill) => pill.element);
-      expect(boxes.length).toBeGreaterThan(0);
-      for (const pill of new Set([...boxes, ...pills.map((label) => label.closest('[data-variant]:not(svg)')!)])) {
-        const classes = [pill, ...pill.querySelectorAll('*')].flatMap((element) => [...element.classList]);
-        expect(classes.filter((name) => /^min-h-|^px-3$|^text-sm$/.test(name))).toEqual([]);
-      }
     }
   });
 
@@ -1141,7 +1132,6 @@ describe('processed card', () => {
     } satisfies ContentSourceProcessedPostModel;
     const dates = card(post).get('[data-line="dates"]');
     expect(dates.text()).toContain('5 Mar 2026 – 10 Jun 2027');
-    expect(dates.find('.truncate').exists()).toBe(false);
   });
 
   it('lists the model, cost, latency, tokens and prompt in the mark tooltip', async () => {
@@ -1182,7 +1172,8 @@ describe('processed post kind icons', () => {
       extraction: { ...extraction, event: { ...extraction.event!, formatType: 'market' } },
     });
 
-    expect(wrapper.find('[data-field="formatType"] svg.lucide-market-stall').exists()).toBe(true);
+    const field = wrapper.get('[data-field="formatType"]');
+    expect(hasIcon(wrapper, field.get('svg').element, eventKindIcons.market)).toBe(true);
   });
 
   it('leaves an unrecognized event format without an event glyph', async () => {
