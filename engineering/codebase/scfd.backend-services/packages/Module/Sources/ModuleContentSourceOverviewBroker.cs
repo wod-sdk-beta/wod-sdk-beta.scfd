@@ -9,6 +9,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -27,7 +28,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IRegistrationBroker registry,
     IUtcClock clock,
-    IEnumerable<ISourceAdapter> adapters,
+    SourceReaders readers,
     ListingFieldMaps listingMaps,
     EligibleContentSources eligible,
     IServiceProvider services) : IContentSourceOverviewBroker
@@ -56,15 +57,14 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
         var lastSuccessfulPostFollowUpCaptures = await PostgresContentSourceOverviewReadRepository.LastPostFollowUpCapturesAsync(connection, ContentSourceCollectionSelection.DetailsTypes, successful: true, cancellationToken);
         var active = await PostgresContentSourceOverviewReadRepository.ActiveContentSourcesAsync(connection, cancellationToken);
         var daily = await PostgresContentSourceOverviewReadRepository.DailyAsync(connection, now, cancellationToken);
-        var (contentSourcePosts, sectionPosts) = await PostgresContentSourceOverviewReadRepository.PostCountsAsync(connection, cancellationToken);
-        var processed = await PostgresContentSourceOverviewReadRepository.ProcessedCountsAsync(connection, cancellationToken);
+        var (postCounts, sectionPosts) = await CountPostsAsync(connection, cancellationToken);
         var subscribers = await PostgresContentSourceOverviewReadRepository.SubscribersAsync(connection, cancellationToken);
         var favicons = await PostgresContentSourceOverviewReadRepository.FaviconsAsync(connection, cancellationToken);
         var addresses = new Dictionary<Guid, ContentSourceAddress>();
         var served = new Dictionary<Guid, ISourceAdapter?>();
         foreach (var source in sources)
         {
-            var adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source));
+            var adapter = readers.Of(source);
 
             if (ContentSourceAddress.Resolve(source, adapter?.Describe(source)) is not { } address)
                 return Result<IReadOnlyList<ContentSourceOverviewModel>>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
@@ -107,14 +107,14 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
                 FaviconUrl = favicons.TryGetValue(source.Id, out Guid icon) ? ContentSourceRouteConstants.AssetUrl(source.Id, icon) : null,
                 ContentPublisherId = source.ContentPublisherId,
                 Status = readable ? ContentSourceOverviewRules.State(active.Contains(source.Id), health, lastCollection, sections, stages)
-                    : source.Status == ContentSourceStatus.Paused ? ContentSourceCollectionStatus.Idle : ContentSourceCollectionStatus.NeedsAttention,
+                    : ContentSourceCollectionStatus.NeedsAttention,
                 ContentSourceStatus = source.Status,
                 IsAvailable = loaded.Contains(source.Id),
                 LastPostFollowUpCapture = lastPostFollowUpCaptures.GetValueOrDefault(source.Id),
                 LastSuccessfulPostFollowUpCapture = lastSuccessfulPostFollowUpCaptures.GetValueOrDefault(source.Id),
                 NextPostFollowUpCaptureAt = sections.Where(section => section.IsCollecting && section.NextDueAt is not null).Min(section => section.NextDueAt),
-                PostCount = contentSourcePosts.GetValueOrDefault(source.Id),
-                ProcessedCount = processed.GetValueOrDefault(source.Id),
+                PostCount = postCounts.GetValueOrDefault(source.Id).Posts,
+                ProcessedCount = postCounts.GetValueOrDefault(source.Id).Processed,
                 NewPostsDaily = ContentSourceOverviewRules.DailySeries(daily.GetValueOrDefault(source.Id) ?? [], now),
                 Sections = sections,
                 Health = health,
@@ -123,6 +123,18 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
 
         return Result<IReadOnlyList<ContentSourceOverviewModel>>.Ok([.. overviews
             .OrderBy(overview => overview.Name, StringComparer.OrdinalIgnoreCase).ThenBy(overview => overview.ContentSourceId)]);
+    }
+
+    /// <summary>Counts the posts per source and per section at once: each count reads every link.</summary>
+    private async Task<(Dictionary<Guid, (int Posts, int Processed)> ContentSources, Dictionary<Guid, int> Sections)> CountPostsAsync(
+        NpgsqlConnection connection, CancellationToken cancellationToken)
+    {
+        await using var second = await dataSource.OpenConnectionAsync(cancellationToken);
+        var contentSources = PostgresContentSourceOverviewReadRepository.PostCountsAsync(connection, cancellationToken);
+        var sections = PostgresContentSourceOverviewReadRepository.SectionPostsAsync(second, cancellationToken);
+        await Task.WhenAll(contentSources, sections);
+
+        return (await contentSources, await sections);
     }
 
     /// <inheritdoc />
@@ -147,7 +159,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourcePostPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
-        var adapter = adapters.LastOrDefault(candidate => candidate.CanServe(source)) as IContentSourceConfigurationProvider;
+        var adapter = readers.Of(source) as IContentSourceConfigurationProvider;
         var started = ContentSourcePostQuerySelection.Start(source, query, clock.UtcNow, pipelines, adapter);
 
         if (started is Result<ContentSourcePostQuerySelection>.Failure { Error: var error })

@@ -190,7 +190,7 @@ public sealed class ContentSourceOverviewStoreTests
     {
         await using var store = await ScfdTestDatabase.CreateMigratedAsync("sources");
 
-        (await QueryPlan.ReadAsync(store, PostgresContentSourceOverviewReadRepository.PostCountsSql))
+        (await QueryPlan.ReadAsync(store, PostgresContentSourceOverviewReadRepository.SectionPostsSql))
             .Should().Contain("post_link_pipelines").And.NotContain("captures");
     }
 
@@ -199,8 +199,20 @@ public sealed class ContentSourceOverviewStoreTests
     {
         await using var store = await ScfdTestDatabase.CreateMigratedAsync("sources");
 
+        foreach (string sql in new[] { PostgresContentSourceOverviewReadRepository.PostCountsSql, PostgresContentSourceOverviewReadRepository.SectionPostsSql })
+            (await QueryPlan.ReadAsync(store, sql))
+                .Should().Contain("ix_posts_merged_into").And.NotContain("pk_posts").And.NotContain("ix_posts_last_updated");
+    }
+
+    [Fact]
+    public async Task PostCounts_ShouldReadTheLinksAndTheirFindsFromIndexesAlone()
+    {
+        await using var store = await ScfdTestDatabase.CreateMigratedAsync("sources");
+
         (await QueryPlan.ReadAsync(store, PostgresContentSourceOverviewReadRepository.PostCountsSql))
-            .Should().Contain("ix_posts_merged_into").And.NotContain("pk_posts").And.NotContain("ix_posts_last_updated");
+            .Should().Contain("Index Only Scan using ix_post_links_post_content_source").And.Contain("Index Only Scan using ix_post_tags_done");
+        (await QueryPlan.ReadAsync(store, PostgresContentSourceOverviewReadRepository.SectionPostsSql))
+            .Should().Contain("Index Only Scan using ix_post_link_pipelines_first");
     }
 
     [Fact]

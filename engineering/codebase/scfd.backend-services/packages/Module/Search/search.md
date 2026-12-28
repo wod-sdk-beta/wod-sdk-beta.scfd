@@ -14,6 +14,10 @@ source discovery and full post reads.
 - `text` is the default. With no `searchText`, it browses matching listings by newest publication first unless a
   date filter sets the sort. Full-text search retrieves word matches. An exact title scores 1. Other results combine
   the share of query terms matched, a phrase boost and weighted proximity. Text search makes no provider calls.
+- A search ranks up to 10,000 matches exactly. Of more, it ranks the 10,000 that come first by the exact title, the share of
+  terms, the phrase and how much weight the places of a word carry, which is the same order unless a post repeats a word.
+  Where filters leave fewer than a search saves, it takes more, down to the last match. A search by the day of an event ranks
+  every match, since that day is known only once a post is read.
 - `ai` reranks a shortlist of up to twice the initial page size, with a minimum shortlist capacity of 64.
   The shortlist is the head of the keyword ranking. The response indicates when ranking was limited to a
   shortlist. Haiku scores every candidate against a fixed relevance rubric in batches
@@ -27,18 +31,25 @@ source discovery and full post reads.
 
 ## Query shape
 
+- A match is found and ordered by its row in `scfd.post_search_terms` (migration `109`): the text vector, the title and the
+  listing facts the post states, built once per write, never per search. A trigger on `scfd.posts` keeps the row for every
+  writer, and only for a live, unmerged and unpurged post, so a post without a row is one no search returns.
+- `PoolSql` takes the first matches from those rows with a cheap order (`ts_rank`), and `MatchSql` opens the posts of that pool
+  alone: links, provenance, tags, duplicates and the exact closeness (`ts_rank_cd`, too slow to run for every match of a common
+  word). `SearchKeywordsAsync` asks for a larger pool while the filters `PoolSql` leaves out keep too few.
+- The words reach the statement as values the planner sees, so it knows a common word from a rare one; `TermsSql` splits the text
+  in a call of its own.
 - `PostgresPostSearchRepository` reads the stored `p.base` once per row: every expression over it would fetch and decompress
-  the JSON again, so `PostContent` takes `#> '{}'`, the whole base detoasted, and the content hash, the tag filter and the
-  listing facts the post states come from that copy. Each `OFFSET 0` keeps the planner from inlining a value back into every
-  reader; the field is declared before the fields built from it, because static fields initialize in textual order.
+  the JSON again, so `PostContent` takes `#> '{}'`, the whole base detoasted, and the content hash and the tag filter come from
+  that copy. Each `OFFSET 0` keeps the planner from inlining a value back into every reader; the field is declared before the
+  fields built from it, because static fields initialize in textual order.
 - A saved page always reads the tag row `t`, so it always needs the content hash. A real-estate match reads the content hash
-  and the listing facts once in `PostContent`; any other match skips it, so `t`, often unused there, drops out of the plan
-  and the base read with it.
-- The listing facts a post states itself (`StatedListing`) are the native projection's kind and offered transactions, else a
-  BirBir apartment rental's (the source-fields schema of a BirBir ad marks it); null where the post states none, and the
-  current extraction answer fills them in `RealEstateJoin`. The answer joins on the hash `PostContent` computed; the facts
-  the post states outrank it, and the rest come from one detoasted copy of the answer, each computed once per row behind
-  its `OFFSET 0`.
+  once in `PostContent`; any other match skips it, so `t`, often unused there, drops out of the plan and the base read with it.
+- The listing facts a post states itself (`scfd.stated_listing`) are the native projection's kind and offered transactions,
+  else a BirBir apartment rental's (the source-fields schema of a BirBir ad marks it); null where the post states none, and
+  the current extraction answer fills them in `RealEstateJoin`. `StatedListingAllowed` keeps a post that states another
+  category or transaction out of the pool. The answer joins on the hash `PostContent` computed; the facts the post states
+  outrank it, and the rest come from one detoasted copy of the answer, each computed once per row behind its `OFFSET 0`.
 - The base may combine links: every recorded contributor to a returned field, one other than the requested source included,
   passes the same visibility and processing rules as the citation.
 - A post of another kind matches only through a done tag of the requested kind: the `EXISTS` drops a post with none before
@@ -48,8 +59,8 @@ source discovery and full post reads.
 
 | Operation | Request | Access and purpose |
 | --- | --- | --- |
-| `GetAllContentSources` | `GET /api/content-sources/available` on SCFD | `posts:read`. Returns the filter IDs in `data.contentSources` and `data.contentPublishers`. |
-| `GetPostById` | `GET /api/posts/<postId>` | `posts:read`. Returns the canonical post and its links. |
+| `ListAvailableContentSourcesAsync` | `GET /api/content-sources/available` on SCFD | `posts:read`. Returns the filter IDs in `data.contentSources` and `data.contentPublishers`. |
+| `GetPostAsync` | `GET /api/posts/<postId>` | `posts:read`. Returns the canonical post and its links. |
 | Category search | `GET /api/apartments/search`, `GET /api/houses/search`, and the other routes below | `posts:read`. Starts a listing search or reads a numbered page. |
 
 Each category has its own route under `/api`: `apartments`, `houses`, `rooms`, `townhouses`, `cottages`, `villas`,
@@ -104,9 +115,10 @@ GET /api/apartments/search?searchId=<search-id>&pageToken=1
 ## Broker
 
 Register `AddScfdRealEstateClient(…)` with the real-estate host's URL and inject `IRealEstateSearchBroker`.
-`SearchListings` takes a typed category and filters. The client uses camelCase model names and repeated source
+`SearchListingsAsync` takes a typed category and filters. The client uses camelCase model names and repeated source
 restrictions. The SDK requires a concrete `PageSize`. Use the previous response's size to keep page boundaries.
-`AddScfdClient(…)` continues to register `IScfdReadBroker` for source discovery and post detail on the collector.
+`AddScfdClient(…)` continues to register `IContentSourceDirectoryBroker` for source discovery on the collector;
+`IPostBroker` (`AddScfdDataClient`) reads a post.
 The two registrations accept independent URLs and credentials in the same application.
 
 ## Local configuration
@@ -119,7 +131,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project service/Scfd.RealEstate.
 ```
 
 Use `DB_CONNECTION` or `DatabaseSettings:ConnectionString` and the same SCFD tenant keys or Identity grants with
-`posts:read`. The database needs the search migrations through `029-search-request-hashes`. The local host applies
+`posts:read`. The database needs the search migrations through `109-post-search-terms`. The local host applies
 pending migrations and a deployed host verifies the migration level on boot.
 
 To enable AI search,

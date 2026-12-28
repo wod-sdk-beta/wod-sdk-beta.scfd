@@ -16,11 +16,20 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
 internal sealed record SearchMatch(Guid PostId, Guid LinkId, int Revision, Guid DuplicateGroup, double Closeness, DateTimeOffset? SortDate);
 
+/// <summary>Represents a search text as PostgreSQL reads it.</summary>
+/// <param name="Words">Each word, as a full-text query of its own.</param>
+/// <param name="Phrase">The query that finds the words side by side.</param>
+/// <param name="AnyTerm">The query that finds any of the words.</param>
+internal sealed record SearchTerms(string[] Words, string Phrase, string AnyTerm);
+
 internal sealed record SearchEvidence(int Position, PostSearchHit? Hit);
 
 internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     ListingFieldMaps listingMaps, ILogger<PostgresPostSearchRepository> logger)
 {
+    /// <summary>Holds how many matches are read and ranked first, about twice what a search saves.</summary>
+    private const int PoolSize = 10_000;
+
     private const string EvidenceFields = "'title','text','tags','location','dates','type','postedAt'";
 
     private const string LinkAllowed = $"""
@@ -34,14 +43,21 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         AND cs.content_publisher_id <> ALL(@excludePublishers)
         """;
 
+    /// <summary>Selects the links of a post <c>p</c> the search may cite.</summary>
+    private const string AllowedLink = $"""
+        SELECT l.id, l.content_source_id, l.url
+        FROM scfd.post_links l
+        JOIN scfd.content_source_settings s ON s.content_source_id = l.content_source_id
+        JOIN scfd.content_sources cs ON cs.id = s.content_source_id
+        WHERE l.post_id = p.id AND ({LinkAllowed})
+        """;
+
     // One detoasted read of p.base per row; declared before the fields built from it, as statics initialize in order.
     private static readonly string PostContent = $$"""
         CROSS JOIN LATERAL (
             SELECT {{PostTagsContent.SqlHash("post_base.base")}} AS hash,
-                   post_base.base->'tags' @> jsonb_build_array(jsonb_build_object('tag', @tag)) AS tagged,
-                   stated.kind AS listing_kind, stated.transactions AS listing_transactions
+                   post_base.base->'tags' @> jsonb_build_array(jsonb_build_object('tag', @tag)) AS tagged
             FROM (SELECT p.base #> '{}' AS base OFFSET 0) post_base
-            CROSS JOIN LATERAL ({{StatedListing}}) stated
             OFFSET 0
         ) content
         """;
@@ -51,19 +67,16 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
     // A saved page always reads t, so it always needs the content hash.
     private static readonly string WithSavedEvidence = EvidenceSql(savedLinks: true, content: true);
 
-    // A real-estate match reads the content hash and the listing facts once in PostContent; any other match skips it.
+    // A real-estate match reads the content hash once in PostContent; any other match skips it.
     private static string Evidence(bool realEstate) => realEstate ? WithContentEvidence : WithEvidence;
     private static string EligibleFor(bool realEstate) => realEstate ? Eligible : EligibleWithoutContent;
 
     private static string EvidenceSql(bool savedLinks, bool content) => $"""
         FROM scfd.posts p
+        JOIN scfd.post_search_terms doc ON doc.post_id = p.id
         {(savedLinks ? "JOIN refs saved ON p.id = saved.post_id AND p.revision = saved.revision" : "")}
         JOIN LATERAL (
-            SELECT l.id, l.content_source_id, l.url
-            FROM scfd.post_links l
-            JOIN scfd.content_source_settings s ON s.content_source_id = l.content_source_id
-            JOIN scfd.content_sources cs ON cs.id = s.content_source_id
-            WHERE l.post_id = p.id AND ({LinkAllowed})
+            {AllowedLink}
               {(savedLinks ? "AND l.id = saved.link_id" : "")}
             ORDER BY (l.id::text = coalesce(p.field_prov->>'text', p.field_prov->>'title')) DESC NULLS LAST,
                      (l.role_type = 'primary') DESC, l.id
@@ -84,13 +97,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         AND NOT EXISTS (
             SELECT 1 FROM jsonb_each_text(p.field_prov) f
             WHERE (f.key IN ({EvidenceFields}) OR (@listingType IS NOT NULL AND f.key = 'extras'))
-              AND NOT EXISTS(
-                  SELECT 1 FROM scfd.post_links l
-                  JOIN scfd.content_source_settings s ON s.content_source_id = l.content_source_id
-                  JOIN scfd.content_sources cs ON cs.id = s.content_source_id
-                  WHERE l.post_id = p.id
-                    AND l.id::text = f.value AND ({LinkAllowed})
-              )
+              AND NOT EXISTS({AllowedLink} AND l.id::text = f.value)
         )
         AND (@kind IS NULL OR p.kind = @kind OR EXISTS(
             SELECT 1 FROM scfd.post_tags kind_tag
@@ -121,16 +128,18 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         """;
     private const string RelevanceOrder = "closeness DESC, published_at DESC NULLS LAST, post_id";
     private static string RankedMatches(PostSearchSortType sort) => $"""
-        SELECT post_id, link_id, revision, duplicate_group, closeness, sort_date
-        FROM (
+        SELECT post_id, link_id, revision, duplicate_group, closeness, sort_date, pooled
+        FROM (SELECT count(*) AS pooled FROM pool) pool_size
+        LEFT JOIN (
             SELECT DISTINCT ON (duplicate_group) * FROM ranked
             ORDER BY duplicate_group, {DateOrder(sort)}{RelevanceOrder}
-        ) unique_matches
+        ) unique_matches ON true
         ORDER BY {DateOrder(sort)}{RelevanceOrder}
         LIMIT @limit
         """;
 
-    private static string KeywordSql(PostSearchSortType sort, bool realEstate) => $"""
+    /// <summary>Splits a search into its words and its phrase, and builds the query that finds any of the words.</summary>
+    private const string TermsSql = """
         WITH tokens AS (
             SELECT term FROM unnest(tsvector_to_array(to_tsvector('simple', @query))) term
         ), terms AS (
@@ -138,43 +147,55 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
                 'a','an','the','and','for','of','in','is','what','where','when','how','will','can','could',
                 'with','have','this','that','are','about','и','в','на','va')), array_agg(term), ARRAY[]::text[]) AS words
             FROM tokens
-        ), queries AS (
-            SELECT words, phraseto_tsquery('simple', @query) AS phrase,
-                to_tsquery('simple', coalesce(
-                    (SELECT string_agg(quote_literal(word), ' | ') FROM unnest(words) word), '')) AS any_term
-            FROM terms
-        ), documents AS MATERIALIZED (
-            SELECT p.id, scfd.search_terms(p.base) AS terms
-            FROM scfd.posts p CROSS JOIN queries q
+        )
+        SELECT ARRAY(SELECT '''' || replace(replace(word, '\', '\\'), '''', '''''') || '''' FROM unnest(words) word),
+            phraseto_tsquery('simple', @query)::text,
+            to_tsquery('simple', coalesce((SELECT string_agg(quote_literal(word), ' | ') FROM unnest(words) word), ''))::text
+        FROM terms
+        """;
+
+    /// <summary>Returns the SQL of a post's closeness to the search, over alias <c>doc</c>.</summary>
+    /// <param name="wordCount">How many words the search has.</param>
+    /// <param name="weight">The SQL of the weight of the words found, from 0 to 1.</param>
+    private static string Closeness(int wordCount, string weight) => $"""
+        CASE WHEN doc.title = lower(@query) THEN 1.0
+             ELSE 0.50::double precision * ({string.Join(" + ", Enumerable.Range(1, wordCount).Select(word => $"(doc.terms @@ (@words)[{word}]::tsquery)::integer"))}) / {wordCount}
+                + CASE WHEN doc.terms @@ @phrase::tsquery THEN 0.30 ELSE 0 END
+                + 0.20 * {weight}
+        END
+        """;
+
+    /// <summary>Selects the posts to rank: the first of the search's order, or every one when the pool has no size.</summary>
+    /// <remarks>Described in <c>search.md</c> § Query shape.</remarks>
+    private static string PoolSql(PostSearchSortType sort, bool realEstate, int wordCount, bool hasSourceFilter)
+    {
+        bool hasPostDate = sort is PostSearchSortType.PostDate or PostSearchSortType.CollectedDate;
+        string dateOrder = hasPostDate ? $"{SortDate(sort)} DESC NULLS LAST, " : "";
+        string wordOrder = wordCount > 0 ? $"{Closeness(wordCount, "words.weight / (words.weight + 1)")} DESC, " : "";
+        return $"""
+            SELECT p.id
+            FROM scfd.posts p JOIN scfd.post_search_terms doc ON doc.post_id = p.id
+            CROSS JOIN LATERAL (SELECT {(wordCount > 0 ? $"ts_rank(doc.terms, @anyTerm::tsquery) * {wordCount} * pi() * pi() / 6" : "0")} AS weight) words
             WHERE p.status = 'live' AND p.merged_into IS NULL AND p.purged_at IS NULL
-              AND scfd.search_terms(p.base) @@ q.any_term
+                {(wordCount > 0 ? "AND doc.terms @@ @anyTerm::tsquery" : "")} {(realEstate ? $"AND {StatedListingAllowed}" : "")}
+                {(hasPostDate ? DateFilter(sort) : "")} {(hasSourceFilter ? $"AND EXISTS ({AllowedLink})" : "")}
+            ORDER BY {dateOrder}{wordOrder}p.published_at DESC NULLS LAST, p.id
+            LIMIT @pool
+            """;
+    }
+
+    private static string MatchSql(PostSearchSortType sort, bool realEstate, int wordCount, bool hasSourceFilter) => $"""
+        WITH pool AS MATERIALIZED (
+            {PoolSql(sort, realEstate, wordCount, hasSourceFilter)}
         ), ranked AS (
             SELECT {MatchFields(sort)},
-                CASE WHEN lower(btrim(p.base->>'title')) = lower(@query) THEN 1.0
-                     ELSE 0.50 * (SELECT count(*)::double precision / cardinality(q.words)
-                                  FROM unnest(q.words) word WHERE word = ANY(tsvector_to_array(doc.terms)))
-                        + CASE WHEN doc.terms @@ q.phrase THEN 0.30 ELSE 0 END
-                        + 0.20 * ts_rank_cd(doc.terms, q.any_term, 32)
-                END AS closeness
+                {(wordCount > 0 ? Closeness(wordCount, "ts_rank_cd(doc.terms, @anyTerm::tsquery, 32)") : "0::double precision")} AS closeness
             {Evidence(realEstate)}
             {Duplicates}
-            JOIN documents doc ON doc.id = p.id
-            CROSS JOIN queries q
+            JOIN pool ON pool.id = p.id
             {(realEstate ? RealEstateJoin : "")}
             {DateJoin(sort)}
             WHERE {EligibleFor(realEstate)} {DateFilter(sort)} {(realEstate ? RealEstateMatch : "")}
-        )
-        {RankedMatches(sort)}
-        """;
-
-    private static string BrowseListingsSql(PostSearchSortType sort) => $"""
-        WITH ranked AS (
-            SELECT {MatchFields(sort)}, 0::double precision AS closeness
-            {WithContentEvidence}
-            {Duplicates}
-            {RealEstateJoin}
-            {DateJoin(sort)}
-            WHERE {Eligible} {DateFilter(sort)} {RealEstateMatch}
         )
         {RankedMatches(sort)}
         """;
@@ -183,23 +204,59 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         bool modelOnly, bool allowManual, int? limit, CancellationToken ct)
     {
         var sort = PostSearchDates.SortBy(query);
-        var sql = query.SearchText.Length == 0 && query.RealEstate is not null
-            ? BrowseListingsSql(sort) : KeywordSql(sort, query.RealEstate is not null);
-        await using var command = CreateCommand(sql, query, modelOnly, allowManual, limit);
-        command.Parameters.AddWithValue("query", query.SearchText);
+        bool isBrowse = query.SearchText.Length == 0 && query.RealEstate is not null;
+        var terms = isBrowse ? new SearchTerms([], "", "") : await ReadTermsAsync(query.SearchText, ct);
 
-        return await ReadMatchesAsync(command, ct);
+        if (!isBrowse && terms.Words.Length == 0)
+            return [];
+
+        bool hasSourceFilter = query.IncludeContentSourceIds.Count + query.ExcludeContentSourceIds.Count
+            + query.IncludeContentPublisherIds.Count + query.ExcludeContentPublisherIds.Count > 0;
+        string sql = MatchSql(sort, query.RealEstate is not null, terms.Words.Length, hasSourceFilter);
+        // The day of an event is known only once its post is read, so a search by it ranks every match.
+        long? pool = limit is null || sort == PostSearchSortType.EventDate ? null : PoolSize;
+        while (true)
+        {
+            await using var command = CreateCommand(sql, query, modelOnly, allowManual, limit);
+            command.Parameters.AddWithValue("query", query.SearchText);
+            command.Parameters.AddWithValue("words", terms.Words);
+            command.Parameters.AddWithValue("phrase", terms.Phrase);
+            command.Parameters.AddWithValue("anyTerm", terms.AnyTerm);
+            command.Parameters.AddWithValue("pool", NpgsqlDbType.Bigint, (object?)pool ?? DBNull.Value);
+            var (matches, pooled) = await ReadMatchesAsync(command, ct);
+
+            if (matches.Count >= limit || pool is not { } size || pooled < size)
+                return matches;
+
+            // The filters left too few, so the next pool takes what the share that passed asks for, and half as much again.
+            pool = matches.Count == 0 ? null : size * limit * 3 / (matches.Count * 2) + 1;
+        }
     }
 
-    private static async Task<IReadOnlyList<SearchMatch>> ReadMatchesAsync(NpgsqlCommand command, CancellationToken ct)
+    private async Task<SearchTerms> ReadTermsAsync(string text, CancellationToken ct)
+    {
+        await using var command = dataSource.CreateCommand(TermsSql);
+        command.Parameters.AddWithValue("query", text);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        await reader.ReadAsync(ct);
+
+        return new(reader.GetFieldValue<string[]>(0), reader.GetString(1), reader.GetString(2));
+    }
+
+    private static async Task<(IReadOnlyList<SearchMatch> Matches, long Pooled)> ReadMatchesAsync(NpgsqlCommand command, CancellationToken ct)
     {
         await using var reader = await command.ExecuteReaderAsync(ct);
         var matches = new List<SearchMatch>();
+        long pooled = 0;
         while (await reader.ReadAsync(ct))
-            matches.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2), reader.GetGuid(3), reader.GetDouble(4),
-                reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5)));
+        {
+            pooled = reader.GetInt64(6);
+            if (!reader.IsDBNull(0))
+                matches.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetInt32(2), reader.GetGuid(3), reader.GetDouble(4),
+                    reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5)));
+        }
 
-        return matches;
+        return (matches, pooled);
     }
 
     private async Task<IReadOnlyList<SearchEvidence>> ReadHitsAsync(NpgsqlCommand command, CancellationToken ct)

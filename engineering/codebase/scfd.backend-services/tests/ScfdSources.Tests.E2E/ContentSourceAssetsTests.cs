@@ -20,7 +20,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
@@ -39,6 +41,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using static Scfd.Tests.Shared.ApiResponses;
 
 namespace ScfdSources.Tests.E2E;
@@ -61,9 +64,8 @@ public sealed partial class ContentSourceAssetsTests
             var hash = Convert.ToHexStringLower(SHA256.HashData(publisher.Logo.Content.Span));
             return $"eca:content-publisher-logo:{publisher.Key.Value}:{hash}";
         });
-        fixture.Files.StartupLogoUploads.Select(upload => upload.IdempotencyKey).Should().BeEquivalentTo(logoKeys);
-        fixture.Files.StartupLogoUploads.Should().OnlyContain(upload => upload.Visibility == FileVisibility.Public);
-        fixture.Files.LogoUploads.Should().BeEmpty();
+        fixture.Files.LogoUploads.Select(upload => upload.IdempotencyKey).Should().BeEquivalentTo(logoKeys);
+        fixture.Files.LogoUploads.Should().OnlyContain(upload => upload.Visibility == FileVisibility.Public);
         fixture.Files.Uploads.Should().BeEmpty();
 
         await using var scope = fixture.Host.Services.CreateAsyncScope();
@@ -169,7 +171,6 @@ public sealed partial class ContentSourceAssetsTests
         fixture.Files.Uploads.Should().HaveCount(2).And.OnlyContain(upload => upload.Visibility == FileVisibility.Private);
         fixture.Files.Uploads.Should().OnlyContain(upload => upload.VariantPresets!.SequenceEqual(DefaultPresets));
         fixture.Files.Uploads.Select(upload => upload.IdempotencyKey).Should().OnlyHaveUniqueItems();
-        fixture.Files.StartupLogoUploads.Should().BeEmpty();
         var logo = fixture.Files.LogoUploads.Should().ContainSingle().Which;
         logo.Name.Should().Be("publisher.svg");
         logo.Visibility.Should().Be(FileVisibility.Public, "a publisher's logo is shown to anyone");
@@ -333,7 +334,7 @@ public sealed partial class ContentSourceAssetsTests
 
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets")).Should().Be(3);
 
-        await fixture.ExecuteAsync("UPDATE scfd.content_source_settings SET status='paused' WHERE content_source_id=@source", ("source", Guid.Parse(web.ContentSource)));
+        await fixture.ExecuteAsync("UPDATE scfd.content_source_settings SET status='unavailable' WHERE content_source_id=@source", ("source", Guid.Parse(web.ContentSource)));
         await fixture.ExecuteAsync("INSERT INTO scfd.host_state(host_key,paused_until) VALUES ('www.instagram.com',@until) ON CONFLICT(host_key) DO UPDATE SET paused_until=excluded.paused_until",
             ("until", fixture.Now.AddHours(1)));
 
@@ -345,7 +346,7 @@ public sealed partial class ContentSourceAssetsTests
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
         await fixture.ExecuteAsync("UPDATE scfd.host_state SET retry_after_until=NULL WHERE host_key='www.instagram.com'");
-        await fixture.ExecuteAsync("UPDATE scfd.content_source_settings SET status='paused' WHERE content_source_id=@source OR content_source_id=@unofficial", ("source", Guid.Parse(instagram.ContentSource)), ("unofficial", Guid.Parse(unofficial.ContentSource)));
+        await fixture.ExecuteAsync("UPDATE scfd.content_source_settings SET status='unavailable' WHERE content_source_id=@source OR content_source_id=@unofficial", ("source", Guid.Parse(instagram.ContentSource)), ("unofficial", Guid.Parse(unofficial.ContentSource)));
 
         (await fixture.ClaimAssetAsync()).Should().BeNull();
 
@@ -660,23 +661,22 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task The_last_installed_adapter_that_serves_a_source_decides_its_media_rules_and_they_are_read_once_a_minute()
+    public async Task The_reader_that_serves_a_source_decides_its_media_rules_and_they_are_read_once_a_minute()
     {
         var declared = new ContentSourceMediaHosts { Domains = [".CDN.Example", "localhost", "not a host.example"], Limit = 3, MinDelay = TimeSpan.FromSeconds(5) };
         await using var fixture = await Fixture.CreateAsync(
-            new MediaAdapter("shadowed.example.test", declared), new MediaAdapter("shadowed.example.test", null),
-            new MediaAdapter("shop.example.test", null), new MediaAdapter("shop.example.test", declared),
-            new MediaAdapter("late.example.test", declared));
-        var shadowed = await fixture.ContentSourceAsync("site", "shadowed.example.test", "ownFetch");
+            new MediaAdapter("twice.example.test", declared), new MediaAdapter("twice.example.test", declared),
+            new MediaAdapter("shop.example.test", declared), new MediaAdapter("late.example.test", declared));
+        var twice = await fixture.ContentSourceAsync("site", "twice.example.test", "ownFetch");
         var shop = await fixture.ContentSourceAsync("site", "shop.example.test", "ownFetch");
         var clock = fixture.Clock;
         var rules = new ContentSourceMediaRules(fixture.Host.Services.GetRequiredService<IServiceScopeFactory>(),
-            fixture.Host.Services.GetServices<ISourceAdapter>(), new UtcClock(clock));
+            fixture.Host.Services.GetRequiredService<SourceReaders>(), new UtcClock(clock));
 
         var found = await rules.ListAsync(default);
 
         found.Should().ContainSingle().Which.Should().BeEquivalentTo(new { ContentSourceId = Guid.Parse(shop.ContentSource), Domains = new[] { "cdn.example" }, Limit = 3, MinDelay = TimeSpan.FromSeconds(5) });
-        (await rules.FindAsync(Guid.Parse(shadowed.ContentSource), default)).Should().BeNull();
+        (await rules.FindAsync(Guid.Parse(twice.ContentSource), default)).Should().BeNull("two readers are bound to it, so none serves it");
 
         // The answer is cached for one scan interval, then resolved again.
         var late = await fixture.ContentSourceAsync("site", "late.example.test", "ownFetch");
@@ -685,8 +685,8 @@ public sealed partial class ContentSourceAssetsTests
         clock.Advance(TimeSpan.FromSeconds(2));
         (await rules.ListAsync(default)).Select(rule => rule.ContentSourceId).Should().BeEquivalentTo([Guid.Parse(shop.ContentSource), Guid.Parse(late.ContentSource)]);
 
-        // A paused source or a retired one holds no rule.
-        await fixture.ExecuteAsync("UPDATE scfd.content_source_settings SET status='paused' WHERE content_source_id=@source", ("source", Guid.Parse(late.ContentSource)));
+        // An unavailable source or a retired one holds no rule.
+        await fixture.ExecuteAsync("UPDATE scfd.content_source_settings SET status='unavailable' WHERE content_source_id=@source", ("source", Guid.Parse(late.ContentSource)));
         await fixture.ExecuteAsync("UPDATE scfd.content_source_settings SET status='retired' WHERE content_source_id=@source", ("source", Guid.Parse(shop.ContentSource)));
         clock.Advance(TimeSpan.FromMinutes(2));
         (await rules.ListAsync(default)).Should().BeEmpty();
@@ -731,6 +731,7 @@ public sealed partial class ContentSourceAssetsTests
     private sealed class Fixture(WebApplication host, string database, FixtureFetcher fetcher, FixtureFiles files) : IAsyncDisposable
     {
         public WebApplication Host { get; } = host;
+        public string Database => database;
         public FixtureFetcher Fetcher { get; } = fetcher;
         public FixtureFiles Files { get; } = files;
         public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
@@ -753,7 +754,7 @@ public sealed partial class ContentSourceAssetsTests
             });
             // Synthetic scenarios own the whole queue. Startup packages add media rules and favicon jobs.
             if (!useStartupPackages)
-                builder.Services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>();
+                builder.Services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>().RemoveAll<SourceReaderBinding>();
             // Drive the actual durable worker one item at a time, without timers or any outbound HTTP.
             foreach (var service in builder.Services.Where(service => service.ServiceType == typeof(IHostedService)
                 && service.ImplementationType == typeof(ContentSourceAssetWorker)).ToArray()) builder.Services.Remove(service);
@@ -763,8 +764,7 @@ public sealed partial class ContentSourceAssetsTests
             builder.Services.RemoveAll<IFileUploadsBroker>();
             builder.Services.RemoveAll<IFileStoreBroker>();
             builder.Services.AddSingleton<IPageFetcher>(fetcher).AddSingleton<IFileUploadsBroker>(files).AddSingleton<IFileStoreBroker>(files);
-            // Added after the host's own adapters, so the last one that serves a source is the fixture's.
-            foreach (var adapter in adapters) builder.Services.AddSingleton(adapter);
+            foreach (var adapter in adapters) builder.Services.AddSharedReader(adapter);
             builder.Services.Replace(ServiceDescriptor.Singleton<IUtcClock>(new UtcClock(time)));
             var host = builder.BuildOwning(database);
             await host.ConfigureAsync();
@@ -791,9 +791,13 @@ public sealed partial class ContentSourceAssetsTests
             return await Host.Services.GetRequiredService<IContentSourceAssetRepository>().ClaimAsync(rules, Eligible.Ids, default);
         }
 
-        public ContentSourceAssetWorker Worker() => new(Host.Services.GetRequiredService<IContentSourceAssetRepository>(),
-            Host.Services.GetRequiredService<IContentSourceImagePolicyRepository>(), Host.Services.GetRequiredService<ContentSourceMediaRules>(),
-            Eligible, Fetcher, Files, new UtcClock(Clock), Clock, new ContentSourceAssetWorkerOptions(), NullLogger<ContentSourceAssetWorker>.Instance);
+        public ContentSourceAssetWorker Worker() => Worker(NullLogger<ContentSourceAssetWorker>.Instance);
+
+        public ContentSourceAssetWorker Worker(ILogger<ContentSourceAssetWorker> logger) =>
+            new(Host.Services.GetRequiredService<IContentSourceAssetRepository>(),
+                Host.Services.GetRequiredService<IContentSourceImagePolicyRepository>(),
+                Host.Services.GetRequiredService<ContentSourceMediaRules>(),
+                Eligible, Fetcher, Files, new UtcClock(Clock), Clock, new ContentSourceAssetWorkerOptions(), logger);
 
         public async Task<Lane> ContentSourceAsync(string family, string handle, string posture)
         {
@@ -935,9 +939,7 @@ public sealed partial class ContentSourceAssetsTests
     {
         /// <summary>Gets the worker's source asset uploads.</summary>
         public List<UploadSpec> Uploads { get; } = [];
-        /// <summary>Gets the logos uploaded by the host's package sync.</summary>
-        public List<UploadSpec> StartupLogoUploads { get; } = [];
-        /// <summary>Gets the logos uploaded by the test source declarer.</summary>
+        /// <summary>Gets the publisher logos uploaded, by the host's package sync or a test's declaration.</summary>
         public List<UploadSpec> LogoUploads { get; } = [];
         public List<string> RequestedPresets { get; } = [];
         public bool IsDeclining { get; set; }
@@ -952,8 +954,6 @@ public sealed partial class ContentSourceAssetsTests
             var id = new FileId(Guid.NewGuid());
             content[id] = bytes.ToArray();
             if (spec.IdempotencyKey?.StartsWith("eca:content-publisher-logo:", StringComparison.Ordinal) == true)
-                StartupLogoUploads.Add(spec);
-            else if (spec.IdempotencyKey?.StartsWith("scfd:test-publisher-logo:", StringComparison.Ordinal) == true)
                 LogoUploads.Add(spec);
             else
                 Uploads.Add(spec);

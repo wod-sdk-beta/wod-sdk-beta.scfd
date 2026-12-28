@@ -20,6 +20,9 @@ public sealed class MigrationMarkerTests
         ["104-subject-names"] = "v0.4.30",
         ["106-stored-member-names"] = "v0.4.1",
         ["108-subject-name-index"] = "v0.4.30",
+        ["109-post-search-terms"] = "v0.4.32",
+        ["111-overview-count-indexes"] = "v0.4.32",
+        ["114-drop-source-pause"] = "v0.4.32",
     };
 
     [Fact]

@@ -9,7 +9,7 @@ using WoD.Sdk.Beta.Be.Scfd.Search;
 
 namespace Scfd.Tests.Integration.Posts;
 
-/// <summary>What a saved text search keeps of a large pool.</summary>
+/// <summary>What a text search ranks and saves when more posts match than it keeps.</summary>
 public sealed class PostSearchSnapshotTests
 {
     [Fact]
@@ -22,11 +22,11 @@ public sealed class PostSearchSnapshotTests
         var search = scope.ServiceProvider.GetRequiredService<IPostSearchService>();
 
         await SeedAsync(host, source, 1, 5000);
-        var whole = await StartAsync(search);
+        var whole = await StartAsync(search, tag: null);
 
         await SeedAsync(host, source, 5001, 5001);
         host.Clock.Advance(TimeSpan.FromMinutes(2));
-        var capped = await StartAsync(search);
+        var capped = await StartAsync(search, tag: null);
         var last = EngineHost.Data(await search.ReadSavedPageAsync(new PostSearchReadSavedPageQuery
         {
             SearchId = capped.SearchId, PageToken = 9, HasInitialSearchInputs = false, HasRepeatedDateFields = false,
@@ -38,11 +38,37 @@ public sealed class PostSearchSnapshotTests
         (last.Hits.Count, last.HasMore, last.IsCandidateLimitReached).Should().Be((500, false, true));
     }
 
-    private static async Task<PostSearchResult> StartAsync(IPostSearchService search) =>
+    [Fact]
+    public async Task StartSearch_ShouldFindTheBestAndTheFiltered_WhenTheyRankBehindMoreMatchesThanItReadsFirst()
+    {
+        await using var host = await EngineHost.StartAsync(services => services.AddScfdPostSearch());
+        var registration = await host.RegisterAsync();
+        var source = await host.ScalarAsync<Guid>("SELECT content_source_id FROM scfd.pipelines WHERE id=@id", ("id", registration.PipelineId));
+        using var scope = host.Services.CreateScope();
+        var search = scope.ServiceProvider.GetRequiredService<IPostSearchService>();
+        await SeedAsync(host, source, 1, 10_050);
+        await host.ExecuteAsync("""
+            UPDATE scfd.posts SET published_at = CASE WHEN base->>'title' LIKE 'Exhibition 100%' THEN date '2026-06-01' ELSE date '2025-06-01' END;
+            UPDATE scfd.posts SET published_at = '2019-06-01', base = jsonb_set(base, '{title}', '" EXHIBITION "') WHERE base->>'title' = 'Exhibition 7';
+            UPDATE scfd.posts SET base = base || '{"title":"Shown once","text":"An exhibition","tags":[{"tag":"topic:rare","tierLevel":"rules"}]}'
+            WHERE base->>'title' IN ('Exhibition 8','Exhibition 9');
+            """);
+
+        var best = (await StartAsync(search, tag: null)).Hits;
+        var tagged = await StartAsync(search, tag: "topic:rare");
+
+        (best[0].Title, best[0].Closeness).Should().Be((" EXHIBITION ", 1), "an exact title comes first, however old");
+        best.Skip(1).Should().OnlyContain(hit => hit.Closeness < 1).And.BeInDescendingOrder(hit => hit.Closeness);
+        best.Skip(1).Take(60).Should().OnlyContain(hit => hit.PublishedAtUtc!.Value.Year == 2026, "posts equally close are ranked newest first");
+        tagged.Hits.Select(hit => hit.Title).Should().Equal("Shown once", "Shown once");
+        tagged.IsCandidateLimitReached.Should().BeFalse("the search went on to the last match");
+    }
+
+    private static async Task<PostSearchResult> StartAsync(IPostSearchService search, string? tag) =>
         EngineHost.Data(await search.StartSearchAsync(new PostSearchStartQuery
         {
             SearchText = "exhibition", ModeType = PostSearchModeType.Text, Pagination = new IndexedPaginationModel { PageIndex = 0, PageSize = 500 },
-            ShouldIncludeAnswer = false, ContentSourceFilter = new PostSearchSourceFilter(), HasRepeatedDateFields = false,
+            Tag = tag, ShouldIncludeAnswer = false, ContentSourceFilter = new PostSearchSourceFilter(), HasRepeatedDateFields = false,
         }, tenantId: null, CancellationToken.None));
 
     /// <summary>Writes the numbered posts of a source, each matching the search, with its one link.</summary>

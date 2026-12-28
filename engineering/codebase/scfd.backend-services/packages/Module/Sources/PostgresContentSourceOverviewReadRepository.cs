@@ -184,8 +184,11 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     internal static async Task<Dictionary<Guid, ContentSourceSectionRunModel>> LastRunsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         var runs = new Dictionary<Guid, ContentSourceSectionRunModel>();
-        await using var command = connection.Command(null,
-            $"SELECT DISTINCT ON (r.pipeline_id) {RunColumns} FROM scfd.runs r  ORDER BY r.pipeline_id,r.queued_at DESC,r.id DESC");
+        await using var command = connection.Command(null, $"""
+            SELECT {RunColumns} FROM scfd.pipelines p CROSS JOIN LATERAL (
+                SELECT x.* FROM scfd.runs x WHERE x.pipeline_id=p.id ORDER BY x.queued_at DESC,x.id DESC LIMIT 1
+            ) r
+            """);
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
@@ -206,9 +209,11 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         var collects = new Dictionary<Guid, ContentSourcePostFollowUpCaptureModel>();
         await using var command = connection.Command(null, $"""
             SELECT DISTINCT ON (p.content_source_id) p.content_source_id,{RunColumns}
-            FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
-            WHERE r.type=ANY(@kinds)
-              AND (NOT @successful OR r.status IN ('completed','partial'))
+            FROM scfd.pipelines p CROSS JOIN LATERAL (
+                SELECT x.* FROM scfd.runs x
+                WHERE x.pipeline_id=p.id AND x.type=ANY(@kinds) AND (NOT @successful OR x.status IN ('completed','partial'))
+                ORDER BY x.queued_at DESC,x.id DESC LIMIT 1
+            ) r
             ORDER BY p.content_source_id,r.queued_at DESC,r.id DESC
             """, ("kinds", kinds.Select(SnakeCaseEnum<WorkType>.ToText).ToArray()), ("successful", successful));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -262,52 +267,63 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         return counts;
     }
 
-    /// <summary>Holds the counts of posts per source, and per pipeline that found one of their links first.</summary>
-    /// <remarks>Pipelines that found a post at the same moment, as an import does, are none of them first.</remarks>
+    /// <summary>Holds the counts of each source's posts, and of those with a finished tags answer.</summary>
+    /// <remarks>A link always names a stored post, so the merged ones are all there is to leave out.</remarks>
     internal const string PostCountsSql = """
-        SELECT first.content_source_id,first.pipeline_id,count(*)::int FROM (
-            SELECT DISTINCT ON (found.post_id,found.content_source_id) found.post_id,found.content_source_id,
-                CASE WHEN lead(found.at) OVER (PARTITION BY found.post_id,found.content_source_id ORDER BY found.at)=found.at
-                    THEN NULL ELSE found.pipeline_id END AS pipeline_id
-            FROM (
-                SELECT l.post_id,l.content_source_id,f.pipeline_id,min(f.first_seen_at) AS at
-                FROM scfd.post_links l LEFT JOIN scfd.post_link_pipelines f ON f.link_id=l.id
-                GROUP BY l.post_id,l.content_source_id,f.pipeline_id
-            ) found
-            ORDER BY found.post_id,found.content_source_id,found.at
-        ) first
-        -- A link always names a stored post, so the merged ones, a partial index, are all there is to leave out.
-        WHERE NOT EXISTS (SELECT 1 FROM scfd.posts p WHERE p.id=first.post_id AND p.merged_into IS NOT NULL)
-        GROUP BY GROUPING SETS ((first.content_source_id),(first.pipeline_id))
+        SELECT l.content_source_id,count(*)::int,count(t.post_id)::int
+        FROM (SELECT DISTINCT post_id,content_source_id FROM scfd.post_links) l
+        LEFT JOIN (SELECT DISTINCT post_id FROM scfd.post_tags WHERE status='done') t ON t.post_id=l.post_id
+        WHERE NOT EXISTS (SELECT 1 FROM scfd.posts p WHERE p.id=l.post_id AND p.merged_into IS NOT NULL)
+        GROUP BY l.content_source_id
         """;
 
-    /// <summary>Counts each source's posts, and each section's by the pipeline that found them first.</summary>
-    internal static async Task<(Dictionary<Guid, int> ContentSources, Dictionary<Guid, int> Sections)> PostCountsAsync(
-        NpgsqlConnection connection, CancellationToken ct)
+    /// <summary>Holds the counts of posts per pipeline that found one of their links in its source first.</summary>
+    /// <remarks>Pipelines that found a post at the same moment, as an import does, are none of them first.</remarks>
+    internal const string SectionPostsSql = """
+        WITH shared AS MATERIALIZED (
+            SELECT l.id,l.post_id,l.content_source_id
+            FROM (SELECT post_id,content_source_id FROM scfd.post_links GROUP BY post_id,content_source_id HAVING count(*)>1) several
+            JOIN scfd.post_links l ON l.post_id=several.post_id AND l.content_source_id=several.content_source_id
+        ), apart AS MATERIALIZED (
+            SELECT id FROM shared
+            UNION ALL
+            SELECT l.id FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id WHERE p.merged_into IS NOT NULL
+        ), first AS (
+            -- Nearly every post has one link in a source: its finds come from an index in this order, unsorted.
+            SELECT link.pipeline_id,link.finders FROM (
+                SELECT DISTINCT ON (f.link_id) f.link_id,any_value(f.pipeline_id) AS pipeline_id,count(*) AS finders
+                FROM scfd.post_link_pipelines f GROUP BY f.link_id,f.first_seen_at ORDER BY f.link_id,f.first_seen_at
+            ) link WHERE NOT EXISTS (SELECT 1 FROM apart WHERE apart.id=link.link_id)
+            UNION ALL
+            SELECT post.pipeline_id,post.finders FROM (
+                SELECT DISTINCT ON (found.post_id,found.content_source_id) found.post_id,any_value(found.pipeline_id) AS pipeline_id,count(*) AS finders
+                FROM (
+                    SELECT s.post_id,s.content_source_id,f.pipeline_id,min(f.first_seen_at) AS at
+                    FROM shared s JOIN scfd.post_link_pipelines f ON f.link_id=s.id
+                    GROUP BY s.post_id,s.content_source_id,f.pipeline_id
+                ) found
+                GROUP BY found.post_id,found.content_source_id,found.at ORDER BY found.post_id,found.content_source_id,found.at
+            ) post WHERE NOT EXISTS (SELECT 1 FROM scfd.posts p WHERE p.id=post.post_id AND p.merged_into IS NOT NULL)
+        )
+        SELECT pipeline_id,(count(*) FILTER (WHERE finders=1))::int FROM first GROUP BY pipeline_id
+        """;
+
+    /// <summary>Counts each source's posts, and those of them with a finished tags answer.</summary>
+    internal static async Task<Dictionary<Guid, (int Posts, int Processed)>> PostCountsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         await using var command = connection.Command(null, PostCountsSql);
-        var sources = new Dictionary<Guid, int>();
-        var sections = new Dictionary<Guid, int>();
+        var counts = new Dictionary<Guid, (int, int)>();
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-        {
-            if (!reader.IsDBNull(0)) sources.Add(reader.GetGuid(0), reader.GetInt32(2));
-            if (!reader.IsDBNull(1)) sections.Add(reader.GetGuid(1), reader.GetInt32(2));
-        }
+            counts.Add(reader.GetGuid(0), (reader.GetInt32(1), reader.GetInt32(2)));
 
-        return (sources, sections);
+        return counts;
     }
 
-    /// <summary>Counts each source's non-merged posts with a completed tags row, as the processed total does.</summary>
-    internal static async Task<Dictionary<Guid, int>> ProcessedCountsAsync(NpgsqlConnection connection, CancellationToken ct)
+    /// <summary>Counts each section's posts, by the pipeline that found them first.</summary>
+    internal static async Task<Dictionary<Guid, int>> SectionPostsAsync(NpgsqlConnection connection, CancellationToken ct)
     {
-        await using var command = connection.Command(null, """
-            SELECT l.content_source_id,count(DISTINCT l.post_id)::int
-            FROM scfd.post_links l
-            JOIN scfd.posts p ON p.id=l.post_id AND p.merged_into IS NULL
-            WHERE EXISTS (SELECT 1 FROM scfd.post_tags t WHERE t.post_id=l.post_id AND t.status='done')
-            GROUP BY l.content_source_id
-            """);
+        await using var command = connection.Command(null, SectionPostsSql);
 
         return await CountsAsync(command, ct);
     }
@@ -494,7 +510,9 @@ internal static partial class PostgresContentSourceOverviewReadRepository
                 t.prompt_hash AS t_prompt_hash,
                 e.use_case,e.status AS e_status,e.error AS e_error,e.role,e.answer::text AS e_answer,e.flags::text AS e_flags,
                 e.model AS e_model,e.prompt_version AS e_prompt,e.inference_id AS e_inference,e.updated_at AS e_at,
-                e.revision AS e_revision
+                e.revision AS e_revision,
+                {PostgresPostWorkRepository.FailureColumns("tw", "t")},
+                {PostgresPostWorkRepository.FailureColumns("ew", "e")}
             FROM candidates c
             JOIN LATERAL (
                 SELECT * FROM scfd.post_tags t WHERE t.post_id=c.id AND t.status='done'
@@ -505,11 +523,14 @@ internal static partial class PostgresContentSourceOverviewReadRepository
                     AND e.use_case=CASE t.subject_type WHEN 'event' THEN 'extract-event' WHEN 'listing' THEN 'extract-listing' END
                 ORDER BY e.status='done' DESC,e.updated_at DESC LIMIT 1
             ) e ON true
+            LEFT JOIN scfd.post_work tw ON tw.post_id=c.id AND tw.kind='{PostTagsConstants.WorkKind}'
+            LEFT JOIN scfd.post_work ew ON ew.post_id=c.id AND ew.kind=e.use_case
         )
         SELECT id,revision,first_seen_at,title,url,t_status,t_error,t_current,subject_type,t_domains,
             topics,about,timeframe_type,title_en,confidence,t_flags,t_model,t_prompt,t_inference,t_at,t_revision,
             use_case,e_status,e_error,role,e_answer,e_flags,e_model,e_prompt,e_inference,e_at,e_revision,
-            kind,status,posted_at,language,pipeline_id,image_url,gone_at,t_prompt_hash
+            kind,status,posted_at,language,pipeline_id,image_url,gone_at,t_prompt_hash,
+            t_parked,t_failures,e_parked,e_failures
         FROM processed ORDER BY first_seen_at DESC,id DESC
         """;
 

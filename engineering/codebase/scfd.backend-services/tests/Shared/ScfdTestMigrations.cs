@@ -114,6 +114,13 @@ public static class ScfdTestMigrations
         "106-stored-member-names",
         "107-post-year-index",
         "108-subject-name-index",
+        "109-post-search-terms",
+        "110-image-queue-stamps",
+        "111-overview-count-indexes",
+        "112-category-declaration",
+        "113-host-pause-challenge-type",
+        "114-drop-source-pause",
+        "115-run-sections",
     ];
 
     /// <summary>Gets every non-partition table expected after the last migration.</summary>
@@ -136,6 +143,7 @@ public static class ScfdTestMigrations
         "scfd.nested_name_rewrites", "scfd.copied_listing_rewrites", "scfd.reader_key_rewrites", "scfd.opengraph_key_rewrites",
         "scfd.publisher_description_fills", "scfd.content_source_categories", "scfd.content_sources", "scfd.content_key_rewrites",
         "scfd.post_link_pipelines", "scfd.subject_names", "scfd.start_address_rewrites", "scfd.stored_member_rewrites",
+        "scfd.post_search_terms",
     ];
 
     /// <summary>Lists SCFD tables, including any left over under their pre-032 public names.</summary>

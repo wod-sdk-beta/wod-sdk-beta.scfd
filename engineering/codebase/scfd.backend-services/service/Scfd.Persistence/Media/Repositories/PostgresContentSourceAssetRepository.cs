@@ -32,6 +32,42 @@ public sealed class PostgresContentSourceAssetRepository(
     /// <summary>Holds how many due jobs one claim checks against their posts.</summary>
     private const int JudgedPerClaim = 20;
 
+    /// <summary>Holds how many images one pass queues; a pass that finds more leaves the rest to the next.</summary>
+    private const int QueuedPerPass = 500;
+
+    /// <summary>Holds where the next pass starts; a new host has no pass yet, and its first one reads every link.</summary>
+    private QueuePass? lastPass;
+
+    /// <summary>Holds the active ones of <c>@sources</c>, each with its host and image limit read once.</summary>
+    /// <remarks>The terms change with whatever else decides which images of a source are queued.</remarks>
+    private static readonly string SourcesSql = $"""
+        WITH rules AS (
+            SELECT r.content_source_id,r.domain,r.max_images
+            FROM unnest(@rule_sources,@rule_domains,@rule_limits) AS r(content_source_id,domain,max_images)
+        ), sources AS MATERIALIZED (
+            SELECT s.content_source_id,cs.platform_instance_type,sh.host,declared.max_images,policy.collect_after,
+                concat_ws(' ',cs.platform_instance_type,sh.host,declared.max_images,declared.domains,policy.collect_after) AS terms
+            FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
+            JOIN scfd.source_image_policy policy ON policy.is_singleton
+            CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
+            CROSS JOIN LATERAL (SELECT COALESCE(min(r.max_images),@images) AS max_images,string_agg(r.domain,',' ORDER BY r.domain) AS domains
+                FROM rules r WHERE r.content_source_id=s.content_source_id) declared
+            WHERE s.status='active' AND s.content_source_id=ANY(@sources)
+        )
+        """;
+
+    /// <summary>Selects the links the last pass has not read: those a later transaction changed, or their posts.</summary>
+    /// <remarks>A restored store may hold ids its new server has not reached; those are no change.</remarks>
+    private const string ChangedLinks = """
+        (
+            SELECT l.id FROM scfd.post_links l
+            WHERE l.images_tx>=@read_from AND l.images_tx<pg_snapshot_xmax(pg_current_snapshot())
+            UNION
+            SELECT l.id FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
+            WHERE p.images_tx>=@read_from AND p.images_tx<pg_snapshot_xmax(pg_current_snapshot())
+        ) changed JOIN scfd.post_links l ON l.id=changed.id
+        """;
+
     /// <inheritdoc />
     public async Task QueueMissingAsync(IReadOnlyCollection<ContentSourceMediaRule> rules,
         IReadOnlyCollection<Guid> eligibleContentSourceIds, CancellationToken ct)
@@ -39,60 +75,108 @@ public sealed class PostgresContentSourceAssetRepository(
         if (eligibleContentSourceIds.Count == 0)
             return;
 
-        // A declared domain matches only a plain https authority; userinfo or a port never reads as a host.
         await using var connection = await database.OpenConnectionAsync(ct);
+        var pass = await StartPassAsync(connection, rules, eligibleContentSourceIds, ct);
+        var isRead = pass.Terms.ToLookup(source => lastPass?.Terms.GetValueOrDefault(source.Key) == source.Value, source => source.Key);
+        int whole = await QueueImagesAsync(connection, rules, [.. isRead[false]], readFrom: null, ct);
+        int changed = await QueueImagesAsync(connection, rules, [.. isRead[true]], lastPass?.NextFrom, ct);
+
+        // A pass cut short is read again: what it queued is no longer missing.
+        if (whole < QueuedPerPass && changed < QueuedPerPass)
+            lastPass = pass;
+    }
+
+    /// <summary>Queues the missing favicons and reads what the sources' images are judged by.</summary>
+    private async Task<QueuePass> StartPassAsync(NpgsqlConnection connection, IReadOnlyCollection<ContentSourceMediaRule> rules,
+        IReadOnlyCollection<Guid> sources, CancellationToken ct)
+    {
+        // A declared domain matches only a plain https authority; userinfo or a port never reads as a host.
         await using var command = new NpgsqlCommand($"""
             INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
             SELECT scfd.new_uuid_v7(),s.content_source_id,'favicon','https://' || sh.host || '/',@now
             FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
             CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
             WHERE cs.platform_instance_type='other' AND sh.host IS NOT NULL AND s.status='active'
-                AND s.content_source_id=ANY(@eligible)
+                AND s.content_source_id=ANY(@sources)
                 AND {SourceOn}
                 AND EXISTS (SELECT 1 FROM scfd.pipelines p WHERE p.content_source_id=s.content_source_id)
             ON CONFLICT DO NOTHING;
 
-            WITH rules AS (
-                SELECT r.content_source_id,r.domain,r.max_images
-                FROM unnest(@rule_sources,@rule_domains,@rule_limits) AS r(content_source_id,domain,max_images)
-            ), sources AS MATERIALIZED (
-                -- One row per source, so its host and image limit are read once, not once per image.
-                SELECT s.content_source_id,cs.platform_instance_type,sh.host,
-                    COALESCE((SELECT min(r.max_images) FROM rules r WHERE r.content_source_id=s.content_source_id),@images) AS max_images
-                FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
-                CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
-                WHERE s.status='active' AND s.content_source_id=ANY(@eligible)
-            ), missing AS MATERIALIZED (
+            {SourcesSql}
+            SELECT pg_snapshot_xmin(pg_current_snapshot()),content_source_id,terms FROM sources
+            """, connection);
+        AddSources(command, rules, sources);
+        var terms = new Dictionary<Guid, string>();
+        ulong nextFrom = 0;
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            nextFrom = reader.GetFieldValue<ulong>(0);
+            terms.Add(reader.GetGuid(1), reader.GetString(2));
+        }
+
+        return new(nextFrom, terms);
+    }
+
+    /// <summary>Queues the images of the sources' posts that have no job yet.</summary>
+    /// <param name="connection">The open connection.</param>
+    /// <param name="rules">The media rules the sources declare.</param>
+    /// <param name="sources">The sources; none queues nothing.</param>
+    /// <param name="readFrom">The first transaction whose changes are read, or <see langword="null"/> for every post.</param>
+    /// <param name="ct">Cancels the write.</param>
+    /// <returns>How many images were found, <see cref="QueuedPerPass"/> at most.</returns>
+    private async Task<int> QueueImagesAsync(NpgsqlConnection connection, IReadOnlyCollection<ContentSourceMediaRule> rules,
+        IReadOnlyCollection<Guid> sources, ulong? readFrom, CancellationToken ct)
+    {
+        if (sources.Count == 0)
+            return 0;
+
+        await using var command = new NpgsqlCommand($"""
+            {SourcesSql}, missing AS MATERIALIZED (
                 -- The images with no job yet come first: the URL checks below are slow and then run for these alone.
                 SELECT DISTINCT l.content_source_id,m.value->>'url' AS url
-                FROM sources s JOIN scfd.post_links l ON l.content_source_id=s.content_source_id
+                FROM {(readFrom is null ? "scfd.post_links l" : ChangedLinks)}
+                JOIN sources s ON s.content_source_id=l.content_source_id
                 JOIN scfd.posts p ON p.id=l.post_id
                 CROSS JOIN LATERAL {Images("p")} m(value,position)
-                WHERE l.content_source_id=ANY(@eligible) AND p.merged_into IS NULL AND p.status<>'gone' AND l.retired_at IS NULL
-                    AND l.first_seen_at >= (SELECT collect_after FROM scfd.source_image_policy WHERE is_singleton)
+                WHERE l.content_source_id=ANY(@sources) AND p.merged_into IS NULL AND p.status<>'gone' AND l.retired_at IS NULL
+                    AND l.first_seen_at>=s.collect_after
                     AND m.position<=s.max_images
                     AND length(m.value->>'url')<=2000
                     AND NOT EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.content_source_id=l.content_source_id
                         AND a.kind='image' AND a.origin_url=m.value->>'url')
+            ), found AS MATERIALIZED (
+                SELECT u.content_source_id,u.url
+                FROM missing u JOIN sources s ON s.content_source_id=u.content_source_id
+                CROSS JOIN LATERAL (SELECT lower(substring(u.url from '^https://([A-Za-z0-9.-]+)/')) AS host) h
+                WHERE (s.platform_instance_type<>'instagram' AND s.host IS NOT NULL
+                        AND (starts_with(u.url,'https://' || s.host || '/')
+                            OR EXISTS (SELECT 1 FROM rules r WHERE r.content_source_id=u.content_source_id
+                                AND (h.host=r.domain OR right(h.host,length(r.domain)+1)='.' || r.domain))))
+                    OR (s.platform_instance_type='instagram' AND u.url ~* '{InstagramMediaPattern}'
+                        AND position('access_token' in lower(u.url))=0)
+                ORDER BY u.content_source_id,u.url LIMIT @queued
+            ), added AS (
+                INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
+                SELECT scfd.new_uuid_v7(),content_source_id,'image',url,@now FROM found ORDER BY content_source_id,url
+                ON CONFLICT DO NOTHING
             )
-            INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
-            SELECT scfd.new_uuid_v7(),u.content_source_id,'image',u.url,@now
-            FROM missing u JOIN sources s ON s.content_source_id=u.content_source_id
-            CROSS JOIN LATERAL (SELECT lower(substring(u.url from '^https://([A-Za-z0-9.-]+)/')) AS host) h
-            WHERE (s.platform_instance_type<>'instagram' AND s.host IS NOT NULL
-                    AND (starts_with(u.url,'https://' || s.host || '/')
-                        OR EXISTS (SELECT 1 FROM rules r WHERE r.content_source_id=u.content_source_id
-                            AND (h.host=r.domain OR right(h.host,length(r.domain)+1)='.' || r.domain))))
-                OR (s.platform_instance_type='instagram' AND u.url ~* '{InstagramMediaPattern}'
-                    AND position('access_token' in lower(u.url))=0)
-            ORDER BY u.content_source_id,u.url LIMIT 500
-            ON CONFLICT DO NOTHING
+            SELECT count(*)::int FROM found
             """, connection);
+        AddSources(command, rules, sources);
+        command.Parameters.AddWithValue("queued", QueuedPerPass);
+        if (readFrom is { } from)
+            command.Parameters.AddWithValue("read_from", NpgsqlTypes.NpgsqlDbType.Xid8, from);
+
+        return (int)(await command.ExecuteScalarAsync(ct))!;
+    }
+
+    private void AddSources(NpgsqlCommand command, IReadOnlyCollection<ContentSourceMediaRule> rules, IReadOnlyCollection<Guid> sources)
+    {
         command.Parameters.AddWithValue("images", PostMediaCopyConstants.MaxImagesPerPost);
-        command.Parameters.AddWithValue("eligible", eligibleContentSourceIds.ToArray());
+        command.Parameters.AddWithValue("sources", sources.ToArray());
         command.Parameters.AddWithValue("now", clock.UtcNow);
         AddRules(command, rules);
-        await command.ExecuteNonQueryAsync(ct);
     }
 
     /// <inheritdoc />
@@ -212,4 +296,9 @@ public sealed class PostgresContentSourceAssetRepository(
 
         return await reader.ReadAsync(ct) ? (reader.GetGuid(0), reader.GetString(1) == "favicon") : null;
     }
+
+    /// <summary>Represents a finished pass over the posts of the sources it read.</summary>
+    /// <param name="NextFrom">The oldest transaction open then: what it or a later one changes is read next.</param>
+    /// <param name="Terms">What the images of each source were judged by: its host, its declared rule and the cutoff.</param>
+    private sealed record QueuePass(ulong NextFrom, IReadOnlyDictionary<Guid, string> Terms);
 }

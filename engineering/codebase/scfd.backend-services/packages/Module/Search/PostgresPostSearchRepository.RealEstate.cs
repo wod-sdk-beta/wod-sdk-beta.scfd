@@ -10,36 +10,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
 internal sealed partial class PostgresPostSearchRepository
 {
-    /// <summary>The source-fields schema of a BirBir ad, whose native fields mark an apartment rental.</summary>
-    private const string BirBirSchema = "birbir.ad.v1";
-
-    /// <summary>The listing facts a post states itself, from the base of <see cref="PostContent"/>.</summary>
-    private const string StatedListing = $$"""
-        SELECT coalesce(
-                   CASE WHEN native.kind IN (
-                       'apartment','house','room','townhouse','cottage','villa','land','office','retail','warehouse','parking')
-                        THEN native.kind END,
-                   CASE WHEN native.birbir_rental THEN 'apartment' END) AS kind,
-               CASE WHEN cardinality(native.transactions) > 0 THEN native.transactions
-                    WHEN native.birbir_rental THEN ARRAY['rent'] END AS transactions
-        FROM (
-            SELECT listing_input.native #>> '{property,type}' AS kind,
-                   ARRAY(SELECT DISTINCT offer->>'transactionType'
-                         FROM jsonb_array_elements(CASE WHEN jsonb_typeof(listing_input.native->'offers') = 'array'
-                              THEN listing_input.native->'offers' ELSE '[]'::jsonb END) offer
-                         WHERE offer->>'transactionType' IN ('sale','rent','exchange','other') ORDER BY 1) AS transactions,
-                   listing_input.birbir_rental
-            FROM (
-                SELECT CASE WHEN post_base.base #>> '{extras,listing,schema}' = '{{PostEnvelopeConstants.ListingSchema}}'
-                            THEN post_base.base #> '{extras,listing}' END AS native,
-                       (p.kind = 'listing' AND post_base.base #>> '{extras,source,schema}' = '{{BirBirSchema}}'
-                            AND post_base.base #>> '{extras,source,fields,propertyType}' = 'apartment'
-                            AND post_base.base #>> '{extras,source,fields,transactionType}' = 'rent') AS birbir_rental
-                OFFSET 0
-            ) listing_input
-            OFFSET 0
-        ) native
-        OFFSET 0
+    /// <summary>Holds the condition that the listing facts row <c>doc</c> states fit the search.</summary>
+    private const string StatedListingAllowed = """
+        (doc.listing_type IS NULL OR doc.listing_type = @listingType OR @listingType = 'commercial')
+        AND (@transaction IS NULL OR doc.transaction_types IS NULL OR @transaction = ANY(doc.transaction_types))
         """;
 
     // The answer joins on PostContent's hash; the facts the post states outrank it, the rest are read once per row.
@@ -55,13 +29,13 @@ internal sealed partial class PostgresPostSearchRepository
                                 THEN 'residential'
                             WHEN listing_kind.kind IN ('commercial','office','retail','warehouse','industrial','foodService')
                                 THEN 'commercial' END) AS property_use,
-                   coalesce(content.listing_transactions, CASE listing_kind.answer->>'offerType'
+                   coalesce(doc.transaction_types, CASE listing_kind.answer->>'offerType'
                        WHEN 'sale' THEN ARRAY['sale'] WHEN 'rent' THEN ARRAY['rent']
                        WHEN 'rent-or-sale' THEN ARRAY['rent','sale']
                        WHEN 'exchange' THEN ARRAY['exchange'] ELSE ARRAY[]::text[] END) AS transactions,
                    listing_kind.answer->>'invalidReasonType' AS invalid
             FROM (
-                SELECT coalesce(content.listing_kind, CASE estate.answer->>'propertyType'
+                SELECT coalesce(doc.listing_type, CASE estate.answer->>'propertyType'
                            WHEN 'commercial' THEN CASE estate.answer #>> '{space,commercialType}'
                                WHEN 'office' THEN 'office' WHEN 'retail' THEN 'retail' WHEN 'warehouse' THEN 'warehouse'
                                WHEN 'industrial' THEN 'industrial' WHEN 'food-service' THEN 'foodService' ELSE 'commercial' END
