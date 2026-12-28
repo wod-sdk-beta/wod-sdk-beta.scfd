@@ -14,6 +14,8 @@ public static class InstagramCollectionLimits
     /// <summary>Holds the maximum number of provider pages per run.</summary>
     public const int MaximumPages = PipelineConstants.MaxPagesCap;
 
+    /// <summary>Holds the percentage of a Meta app quota at which requests pause.</summary>
+    internal const int QuotaPausePercent = 80;
     /// <summary>Holds the default provider request rate in requests per hour.</summary>
     internal const int DefaultRequestsPerHour = 120;
     /// <summary>Holds the maximum allowed provider request rate in requests per hour.</summary>

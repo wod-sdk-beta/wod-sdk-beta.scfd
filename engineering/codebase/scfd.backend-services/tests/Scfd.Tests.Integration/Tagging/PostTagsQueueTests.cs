@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Scfd.Tests.Integration.Posts;
@@ -122,6 +123,22 @@ public sealed class PostTagsQueueTests
         (await RowAsync(host, saved.Post.Id)).Should().Be("2:PostgresException:free:waiting");
         host.Caller.Requests.Should().ContainSingle("the stored answer is reused");
         logs.Text.Should().Contain("Post tagging failed for post").And.NotContain("12-14 dekabr");
+    }
+
+    [Fact]
+    public async Task Process_ShouldLogWithinTheClaimsIds_WhenATaggingFails()
+    {
+        var logs = new FakeLogCollector();
+        await using var host = await TagsHost.StartAsync(configure: services => services.AddSingleton<ILoggerProvider>(new FakeLoggerProvider(logs)));
+        var saved = await host.SaveAsync("fw", Title, First);
+        // The NUL character makes the store refuse the answer, which fails the claim.
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(TagsHost.Answer(flags: [new { field = "about", reason = "a\0", proposed = (string?)null }]));
+
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+
+        var failed = logs.GetSnapshot().Should().ContainSingle(record => record.Id.Id == 1406).Which;
+        failed.Scopes.OfType<IReadOnlyDictionary<string, object?>>().Should().ContainSingle()
+            .Which.Should().Contain("PostId", saved.Post.Id).And.ContainKeys("ReprocessingRunId", "LeaseOwner");
     }
 
     [Fact]

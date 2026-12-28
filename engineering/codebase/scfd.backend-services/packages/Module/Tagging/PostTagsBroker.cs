@@ -122,6 +122,7 @@ internal sealed partial class PostTagsBroker(
             settings.LeaseDuration, settings.BatchSize, cancellationToken);
         foreach (var claim in claims)
         {
+            using var scope = logger.BeginClaimScope(claim);
             try
             {
                 // The rows before this one may have used up the batch's lease, and another worker may hold the row by now.
@@ -244,8 +245,14 @@ internal sealed partial class PostTagsBroker(
             // The answer's parse maps an out-of-list value to its fallback and flags it (AnswerNormalizer).
             CheckEnums = false,
         };
+        // Calls in other passes count against the limit too, so this one holds its cost before it asks.
+        using var reservation = await budget.ReserveAsync(PostTagsConstants.UseCase, ct);
+        if (reservation is null)
+            return CallResult.Unavailable(AiFailureReasonType.BudgetExhausted);
+
         var asked = await ModelRoutes.AskAsync(runner, request, askable, IsReadable,
             async () => claim is null || await RenewAsync(claim, ct), ct);
+        reservation.Settle(asked.CostMicroUsd);
 
         return Read(asked, taxonomy.Value.Keys);
     }

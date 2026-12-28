@@ -151,6 +151,7 @@ internal sealed partial class PostExtractionBroker(
         var wanted = await gate.WantedAsync(cancellationToken);
         foreach (var claim in claims)
         {
+            using var scope = logger.BeginClaimScope(claim);
             try
             {
                 // The rows before this one may have used up the batch's lease, and another worker may hold the row by now.
@@ -272,8 +273,14 @@ internal sealed partial class PostExtractionBroker(
             CheckEnums = false,
         };
         var corpus = PostExtractionContent.Corpus(post.Base, listingMaps, settings.MaxTextChars);
+        // Calls in other passes count against the limit too, so this one holds its cost before it asks.
+        using var reservation = await budget.ReserveAsync(useCase, ct);
+        if (reservation is null)
+            return CallResult.Unavailable(AiFailureReasonType.BudgetExhausted);
+
         var asked = await ModelRoutes.AskAsync(runner, request, askable, output => IsReadable(useCase, output),
             async () => claim is null || await RenewAsync(claim, ct), ct);
+        reservation.Settle(asked.CostMicroUsd);
 
         return Read(asked, useCase, corpus, tags);
     }

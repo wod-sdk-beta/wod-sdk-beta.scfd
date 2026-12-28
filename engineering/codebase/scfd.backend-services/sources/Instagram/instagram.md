@@ -44,7 +44,8 @@ byte and duration budgets use the generic engine. Provider transport retains fix
 The client performs one transport attempt. A successful response reporting at least 80% in any `X-App-Usage` field
 pauses the shared connection for at least five minutes. A throttle uses Meta's retry delay or a 15-minute fallback,
 and the run resumes its saved cursor after the host cooldown. The run audit records retry times, HTTP status and
-numeric Meta error codes. The host log and request trace record the reported percentages.
+numeric Meta error codes. Each answer's percentages are the metric `scfd.instagram.quota.usage` (meter
+`WoD.Scfd.Instagram`) and tags on the request trace; the host log records only the crossing of 80% and the way back.
 
 An Instagram source's address names its account as the first path segment of `https://www.instagram.com/{account}/`; an address
 with no path is a legacy multi-publisher source and names the host; no absolute address, or a path with more than the account,

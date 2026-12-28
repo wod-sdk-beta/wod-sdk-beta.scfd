@@ -8,7 +8,6 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 /// <summary>Applies SCFD publisher policy and translates the reusable provider client into pipeline outcomes.</summary>
 public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<InstagramOptions> configuration) : IInstagramMediaBroker
 {
-    private const int QuotaPausePercent = 80;
     private static readonly TimeSpan QuotaPause = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan RateLimitPause = TimeSpan.FromMinutes(15);
 
@@ -50,7 +49,7 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
             Username = username, PageSize = pageSize, After = after,
         }, cancellationToken)), sample => sample.Result.Match(
             success => new StepOperationResult(Input: checked((int)success.Diagnostics.Requests), Output: success.Media.Count,
-                HttpStatus: success.Diagnostics.HttpStatus, Message: sample.AppUsagePercent >= QuotaPausePercent
+                HttpStatus: success.Diagnostics.HttpStatus, Message: sample.AppUsagePercent >= InstagramCollectionLimits.QuotaPausePercent
                     ? $"Meta app quota reached {sample.AppUsagePercent}%. Pausing queued requests for at least 5 minutes." : null),
             failure => new StepOperationResult(StepOperationStatus.Failed, Input: checked((int)failure.Diagnostics.Requests),
                 HttpStatus: failure.Diagnostics.HttpStatus, Message: failure.Diagnostics.ProviderCode is int code
@@ -60,7 +59,7 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
             success => FromDiagnostics(success.Diagnostics) with
             {
                 OutcomeType = FetchOutcomeType.Ok, Media = success.Media, After = success.After,
-                RetryAfter = appUsage >= QuotaPausePercent && success.Diagnostics.RetryAfter.GetValueOrDefault() < QuotaPause
+                RetryAfter = appUsage >= InstagramCollectionLimits.QuotaPausePercent && success.Diagnostics.RetryAfter.GetValueOrDefault() < QuotaPause
                     ? QuotaPause : success.Diagnostics.RetryAfter,
             },
             failure => FromDiagnostics(failure.Diagnostics) with

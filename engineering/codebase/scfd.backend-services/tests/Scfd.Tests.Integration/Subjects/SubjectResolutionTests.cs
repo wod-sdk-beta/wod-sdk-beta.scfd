@@ -5,6 +5,8 @@ using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -145,6 +147,25 @@ public sealed class SubjectResolutionTests
         (await working.WaitAsync(TimeSpan.FromSeconds(30))).Should().Be(1);
         (await RelationsAsync(host, post)).Should().Be("extract-event", "the resolver decides alone, and no second host may claim the row yet");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='subject-resolve'")).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Process_ShouldLogWithinTheClaimsIds_WhenTheAdvisorFails()
+    {
+        var logs = new FakeLogCollector();
+        await using var host = await StartAdvisedAsync(new FailingAdvisor(),
+            services => services.AddSingleton<ILoggerProvider>(new FakeLoggerProvider(logs)));
+        await host.EventAsync("poetry-invite", Event("She'riyat Kechasi", null, [Run("2026-11-13")], venue: "Teplo Store"));
+        var post = await host.PostAsync("recap", "Recap of the evening.");
+        await host.ExtractAsync(post, "extract-event", Event("Poetry Evening at Teplo Store", null, [Run("2026-11-13")], role: "report",
+            status: "held", venue: "Teplo Store"), "style-fashion/womens-fashion");
+        (await host.Subjects().BackfillAsync(new SubjectBackfillRequest())).ValueOrThrow().Should().Be(1);
+
+        (await host.Subjects().ProcessDueAsync()).Should().Be(1);
+
+        var failed = logs.GetSnapshot().Should().ContainSingle(record => record.Id.Id == 1608).Which;
+        failed.Scopes.OfType<IReadOnlyDictionary<string, object?>>().Should().ContainSingle()
+            .Which.Should().Contain("PostId", post).And.ContainKeys("ReprocessingRunId", "LeaseOwner");
     }
 
     private const string Runs = """
@@ -393,6 +414,13 @@ public sealed class SubjectResolutionTests
             await Task.Delay(Timeout.Infinite, cancellationToken);
             return null;
         }
+    }
+
+    private sealed class FailingAdvisor : IEventMatchAdvisor
+    {
+        public Task<EventMatchDecision?> AdviseAsync(EventMatchEvidence evidence,
+            Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The advisor is down.");
     }
 
     private sealed class FixedBudget(BudgetStatus status) : IProcessingBudget

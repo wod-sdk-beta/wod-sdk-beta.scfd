@@ -1,5 +1,6 @@
 using System.Net;
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Testing;
 using Scfd.Infrastructure.Media.BackgroundServices;
 
 namespace ScfdSources.Tests.E2E;
@@ -31,6 +32,24 @@ public sealed partial class ContentSourceAssetsTests
         await RunPassesAsync(worker, 4);
 
         (await CopiedKindsAsync(fixture, away)).Should().Be("favicon,image");
+    }
+
+    [Fact]
+    public async Task RunPassAsync_ShouldLogWithinTheAssetsIds_WhenFilesDeclinesACopy()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await TwoSitesAsync(fixture);
+        await fixture.QueueAssetsAsync();
+        fixture.Files.IsDeclining = true;
+        var logger = new FakeLogger<ContentSourceAssetWorker>();
+        using var worker = fixture.Worker(logger);
+
+        await RunPassesAsync(worker, 1);
+
+        var declined = logger.Collector.GetSnapshot().Should().ContainSingle(record => record.Id.Id == 4003).Which;
+        var ids = declined.Scopes.OfType<IReadOnlyDictionary<string, object?>>().Should().ContainSingle().Which;
+        $"{ids["AssetId"]}".Should().Be(declined.GetStructuredStateValue("AssetId"));
+        ids.Should().ContainKey("ContentSourceId");
     }
 
     [Fact]

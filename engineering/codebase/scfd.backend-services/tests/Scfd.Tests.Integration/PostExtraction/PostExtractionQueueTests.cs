@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Npgsql;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
@@ -49,6 +50,25 @@ public sealed class PostExtractionQueueTests
         (await RowAsync(host, post)).Should().Be("2:PostgresException:free:waiting");
         host.Caller.Requests.Should().HaveCount(2, "tagging and extraction were each paid for once");
         logs.Text.Should().Contain("Post extraction extract-event failed for post").And.NotContain("12-14 dekabr").And.NotContain("Moda haftaligi");
+    }
+
+    [Fact]
+    public async Task Process_ShouldLogWithinTheClaimsIds_WhenAnExtractionFails()
+    {
+        var logs = new FakeLogCollector();
+        await using var host = await PostExtractionTests.StartAsync(true,
+            services => services.AddSingleton<ILoggerProvider>(new FakeLoggerProvider(logs)), PostExtractionTests.Want("event", "style-fashion"));
+        var post = await TaggedAsync(host, "fw");
+        // The NUL character makes the store refuse the answer, which fails the claim.
+        var answer = JsonNode.Parse(PostExtractionTests.EventAnswer())!.AsObject();
+        answer["name"]!["original"] = "a\0";
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(answer.ToJsonString());
+
+        (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
+
+        var failed = logs.GetSnapshot().Should().ContainSingle(record => record.Id.Id == 1405).Which;
+        failed.Scopes.OfType<IReadOnlyDictionary<string, object?>>().Should().ContainSingle()
+            .Which.Should().Contain("PostId", post).And.ContainKeys("ReprocessingRunId", "LeaseOwner");
     }
 
     [Fact]

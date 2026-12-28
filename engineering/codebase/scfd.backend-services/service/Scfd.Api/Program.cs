@@ -10,6 +10,10 @@ using Scfd.Api.Processing;
 using Scfd.Api.Sources;
 using Scfd.Api.Subscriptions;
 using Scfd.Api.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Logging;
+
+// First, so a start that fails is reported as types and frames, without the exception's message.
+ExceptionOutput.ReportCrashesWithoutMessages();
 
 return await Verbs.RunAsync(args, builder => builder.Configure(), app => app.ConfigureAsync());
 

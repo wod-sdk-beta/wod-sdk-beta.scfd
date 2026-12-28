@@ -97,6 +97,11 @@ internal sealed partial class ContentSourceAssetWorker(
 
     internal async Task CopyAsync(ContentSourceAsset asset, CancellationToken ct)
     {
+        using var scope = logger.BeginScope(new Dictionary<string, object?>
+        {
+            ["AssetId"] = asset.Id,
+            ["ContentSourceId"] = asset.ContentSourceId,
+        });
         var rule = asset.IsFavicon || asset.IsInstagram ? null : await mediaRules.FindAsync(asset.ContentSourceId, ct);
         var policy = new ContentSourceAssetDestination(asset.Host, asset.IsInstagram, rule?.Domains);
 

@@ -1,6 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Console;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Logging;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Meta;
@@ -49,6 +50,8 @@ public static partial class HostConfiguration
             options.TrustProxiesFrom(builder.Configuration.GetSection("Deployment"));
             defaults?.Invoke(options);
         });
+        // After the defaults, which register the logger factory this wraps.
+        builder.KeepExceptionMessagesOut();
 
         builder.Services
             .AddMediator(typeof(ScfdModuleAssembly).Assembly)

@@ -168,8 +168,7 @@ public sealed class InstagramPipelineTests
         throttled.RetryAtUtc.Should().Be(throttled.FinishedAtUtc!.Value.AddMinutes(20));
         throttled.HttpStatus.Should().Be((short)400);
         throttled.Operations.Single(row => row.Key == "fetch").Result!.Message.Should().Contain("Meta error code 4");
-        fixture.LogRecords.Should().Contain(record => record.Id.Id == 5101 && record.GetStructuredStateValue("CallCountPercent") == "77"
-            && record.GetStructuredStateValue("CpuTimePercent") == "33" && record.GetStructuredStateValue("TotalTimePercent") == "66");
+        fixture.LogRecords.Should().NotContain(record => record.Id.Id == 5102, "77% stays below the pause threshold");
         fixture.LogRecords.Should().NotContain(record => record.Message.Contains("private-header-value", StringComparison.Ordinal));
 
         fixture.Clock.Advance(TimeSpan.FromMinutes(19));
