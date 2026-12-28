@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -39,6 +40,10 @@ internal sealed class ContentSourceSettingsEntityConfiguration : IEntityTypeConf
         builder
             .Property(row => row.CapabilityPolicy)
             .HasColumnType("jsonb");
+
+        builder
+            .Property(row => row.CatalogKey)
+            .HasMaxLength(ContentSourceSettingsConstants.MaxCatalogKeyLength);
 
         builder
             .HasOne(row => row.ContentSource)

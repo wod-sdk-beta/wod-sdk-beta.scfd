@@ -10,6 +10,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -2801,14 +2802,27 @@ public sealed class MigrationTests : IAsyncLifetime
     {
         const string route = "ux_content_source_categories_source_route";
         const string member = "ux_content_source_categories_source_external";
+        const string rows = "SELECT string_agg(external_key || ' ' || route, ',' ORDER BY external_key) FROM scfd.content_source_categories";
+        const string swap = "UPDATE scfd.content_source_categories SET route = '/b/' WHERE external_key = 'a'; "
+            + "UPDATE scfd.content_source_categories SET route = '/a/' WHERE external_key = 'b'";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         (await ConstraintAsync(route)).Should().Be("UNIQUE (content_source_key, route) DEFERRABLE INITIALLY DEFERRED");
         (await ConstraintAsync(member)).Should().Be("UNIQUE (content_source_key, external_key)");
+        await ExecuteAsync($$"""
+            {{FixturePublisher}}
+            {{FixtureSource(Guid.Parse("00000000-0000-7000-8000-000000000091"), "swap.example")}}
+            INSERT INTO scfd.content_source_categories(id,content_source_id,content_source_key,external_key,route,created_at,updated_at)
+            SELECT gen_random_uuid(),id,key,part,'/' || part || '/',now(),now() FROM scfd.content_sources, unnest(ARRAY['a','b']) AS part;
+            """);
+        await ExecuteAsync(swap);
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 90, CancellationToken.None));
         (await ConstraintAsync(route)).Should().Be("UNIQUE (content_source_key, route)");
+        (await ScalarAsync<string>(rows)).Should().Be("a /b/,b /a/", "the rows of a finished swap stand under the immediate constraint");
+        await FailsAsync(swap.Replace("'/b/'", "'/a/'"), route);
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         (await ConstraintAsync(route)).Should().Be("UNIQUE (content_source_key, route) DEFERRABLE INITIALLY DEFERRED");
+        (await ScalarAsync<string>(rows)).Should().Be("a /b/,b /a/");
     }
 
     [Fact]
@@ -2910,6 +2924,46 @@ public sealed class MigrationTests : IAsyncLifetime
         await ExecuteAsync(MigrationSql("095-read-path-indexes", "Rollback"));
         (await ScalarAsync<long>(built)).Should().Be(0, "a second rollback changes nothing");
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(92));
+    }
+
+    [Fact]
+    public async Task ReadListingByLink_ShouldTakeTheListingFromTheOfferIndex_WhenManyOffersStand()
+    {
+        const int offers = 3000;
+        const string source = "00000000-0000-7000-8000-000000000095";
+        static string Id(string key) => $"md5('{key}' || i)::uuid";
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+        await ExecuteAsync($$"""
+            INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at)
+            SELECT {{Id("post")}},'listing',now(),now(),now() FROM generate_series(1,{{offers}}) i;
+            INSERT INTO scfd.subjects(id,subject_type,name,name_key,first_seen_at,last_seen_at,created_at,updated_at)
+            SELECT {{Id("subject")}},'listing','Flat ' || i,'flat ' || i,now(),now(),now(),now() FROM generate_series(1,{{offers}}) i;
+            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,role_type,offer,confidence,created_at,updated_at)
+            SELECT {{Id("post")}},{{Id("subject")}},decode(repeat('01',32),'hex'),'extract-listing','announcement',
+                jsonb_build_object('contentSourceId','{{source}}','externalKey','ad-' || i),1,now(),now() FROM generate_series(1,{{offers}}) i;
+            ANALYZE scfd.posts, scfd.subjects, scfd.subject_relations;
+            """);
+        var expected = await ScalarAsync<Guid>("SELECT md5('subject7')::uuid");
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        // The server sends back the plan of the statement the repository itself runs.
+        await using (var explain = new NpgsqlCommand("LOAD 'auto_explain'; SET LOCAL auto_explain.log_min_duration = 0; "
+            + "SET LOCAL auto_explain.log_level = 'notice'", connection, transaction))
+            await explain.ExecuteNonQueryAsync();
+        var plans = new List<string>();
+        connection.Notice += (_, received) => plans.Add(received.Notice.MessageText);
+
+        var found = await PostgresSubjectRepository.ReadListingByLinkAsync(connection, transaction, Guid.Parse(source), "ad-7", Guid.NewGuid(), default);
+        // The plan is sent when the statement's portal closes, which the commit does.
+        await transaction.CommitAsync();
+
+        found.Should().Be(expected);
+        var plan = plans.Should().ContainSingle().Which;
+        plan.Should().Contain("ix_subject_relations_offer").And.NotContain("Seq Scan on subject_relations");
+        plan.Split('\n').Should().Contain(line => line.Contains("Index Cond:") && line.Contains("'contentSourceId'") && line.Contains("'externalKey'"),
+            "the index 095 keyed for the lookup takes both keys of an offer:\n{0}", plan);
     }
 
     [Fact]
@@ -3103,6 +3157,54 @@ public sealed class MigrationTests : IAsyncLifetime
         await ExecuteAsync(MigrationSql("109-post-search-terms", "Rollback"));
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(108));
         (await ScalarAsync<string>(rows)).Should().Be("a2:дом культуры:-:-:true,a4:ушедший дом:-:-:true,a6:слитый дом:-:-:true");
+    }
+
+    [Fact]
+    public async Task PostSearchTerms_ShouldBeFilled_WhenAWriterOfAPostNotYetReadWritesOneThatWas()
+    {
+        const string rows = "SELECT string_agg(title, ',' ORDER BY post_id) FROM scfd.post_search_terms";
+        const string post = "00000000-0000-7000-8000-0000000109";
+        await ApplyThroughAsync("108-subject-name-index");
+        await ExecuteAsync($$"""
+            INSERT INTO scfd.posts(id,kind,status,state_since,first_seen_at,last_updated_at,base)
+            SELECT CAST('{{post}}b' || n AS uuid),'listing','live',now(),now(),now(),jsonb_build_object('title','old ' || n) FROM generate_series(1,3) n
+            """);
+        string script = MigrationSql("109-post-search-terms", "Apply");
+        int fill = script.IndexOf("INSERT INTO scfd.post_search_terms (post_id", StringComparison.Ordinal);
+        await ExecuteAsync(script[..fill]);
+
+        await using var writer = new NpgsqlConnection(connectionString);
+        await writer.OpenAsync();
+        await using var transaction = await writer.BeginTransactionAsync();
+        await WriteAsync(2);
+        var filling = FillAsync();
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (await ScalarAsync<long>("SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE a.datname = current_database() AND NOT l.granted") == 0)
+        {
+            (DateTime.UtcNow < deadline).Should().BeTrue("the fill waits for the writer of the post in the middle");
+            await Task.Delay(20);
+        }
+        // Whichever way the fill reads the posts, it has passed one of the two others.
+        await WriteAsync(1);
+        await WriteAsync(3);
+        await transaction.CommitAsync();
+        await filling.WaitAsync(TimeSpan.FromSeconds(30));
+
+        (await ScalarAsync<string>(rows)).Should().Be("new 1,new 2,new 3");
+
+        // As the runner does: each statement by itself.
+        async Task FillAsync()
+        {
+            foreach (string statement in script[fill..].Split(";\n", StringSplitOptions.RemoveEmptyEntries))
+                await ExecuteAsync(statement);
+        }
+
+        async Task WriteAsync(int number)
+        {
+            await using var write = new NpgsqlCommand(
+                $$"""UPDATE scfd.posts SET base = '{"title":"new {{number}}"}' WHERE id = '{{post}}b{{number}}'""", writer, transaction);
+            await write.ExecuteNonQueryAsync();
+        }
     }
 
     [Fact]
@@ -3723,14 +3825,16 @@ public sealed class MigrationTests : IAsyncLifetime
 
     /// <summary>Reads the embedded migrations through one name, as the release that shipped it last did.</summary>
     /// <param name="last">The last migration the release shipped, such as <c>032-scfd-schema</c>.</param>
-    private sealed class ThroughBroker(string last) : IMigrationBroker
+    internal sealed class ThroughBroker(string last) : IMigrationBroker
     {
         private readonly EmbeddedResourceMigrationBroker _embedded = new(typeof(ScfdModuleAssembly).Assembly);
+
+        public string Last { get; set; } = last;
 
         public Result<IReadOnlyList<RawMigration>> Read() => _embedded.Read() switch
         {
             Result<IReadOnlyList<RawMigration>>.Success success => Result<IReadOnlyList<RawMigration>>.Ok(
-                success.Value.Where(migration => string.CompareOrdinal(migration.Name, last) <= 0).ToList()),
+                success.Value.Where(migration => string.CompareOrdinal(migration.Name, Last) <= 0).ToList()),
             var failure => failure,
         };
     }

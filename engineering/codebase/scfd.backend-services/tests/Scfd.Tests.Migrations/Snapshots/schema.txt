@@ -1,0 +1,1375 @@
+enum scfd.content_source_read_method: page, sitemap, feed, api
+enum scfd.content_source_status: active, unavailable, preview_unavailable, quota_exhausted, retired
+enum scfd.platform_instance_type: other, telegram, instagram, x, facebook, whats_app, you_tube, threads, tik_tok
+enum scfd.robots_policy_type: obey, ignore
+extension pg_trgm in public
+function scfd.ensure_capture_partitions(months_ahead integer)
+  CREATE OR REPLACE FUNCTION scfd.ensure_capture_partitions(months_ahead integer)
+   RETURNS integer
+   LANGUAGE plpgsql
+   SET lock_timeout TO '5s'
+  AS $function$
+  DECLARE
+      first_month date := date_trunc('month', now() AT TIME ZONE 'UTC')::date;
+      month_start date;
+      partition_name text;
+      created     integer := 0;
+  BEGIN
+      IF NOT pg_try_advisory_xact_lock(hashtextextended('scfd:capture-partitions', 0)) THEN
+          RETURN 0;
+      END IF;
+      FOR offset_months IN 0..months_ahead LOOP
+          month_start := (first_month + make_interval(months => offset_months))::date;
+          partition_name := format('captures_y%sm%s', to_char(month_start, 'YYYY'), to_char(month_start, 'MM'));
+          IF to_regclass(format('scfd.%I', partition_name)) IS NULL THEN
+              BEGIN
+                  EXECUTE format('CREATE TABLE scfd.%I PARTITION OF scfd.captures FOR VALUES FROM (%L) TO (%L)',
+                      partition_name,
+                      month_start::timestamp AT TIME ZONE 'UTC',
+                      (month_start + interval '1 month')::timestamp AT TIME ZONE 'UTC');
+                  created := created + 1;
+              EXCEPTION
+                  WHEN check_violation THEN
+                      RAISE WARNING 'captures_default already holds captures of %, so the month gets no partition of its own',
+                          to_char(month_start, 'YYYY-MM');
+                  -- The build needs captures for itself, so it gives up before a long read holds every writer back, and
+                  -- stops: one more try for each month left would hold the writers back that many times over.
+                  WHEN lock_not_available THEN
+                      RAISE WARNING 'captures stayed in use, so the partitions from % on wait for the next call',
+                          to_char(month_start, 'YYYY-MM');
+                      EXIT;
+              END;
+          END IF;
+      END LOOP;
+      RETURN created;
+  END
+  $function$
+function scfd.new_uuid_v7()
+  CREATE OR REPLACE FUNCTION scfd.new_uuid_v7()
+   RETURNS uuid
+   LANGUAGE plpgsql
+  AS $function$
+  DECLARE
+      bytes bytea := uuid_send(gen_random_uuid());
+      milliseconds bigint := floor(extract(epoch FROM clock_timestamp()) * 1000);
+  BEGIN
+      bytes := overlay(bytes PLACING substring(int8send(milliseconds) FROM 3) FROM 1 FOR 6);
+      bytes := set_byte(bytes, 6, (get_byte(bytes, 6) & 15) | 112);
+      RETURN encode(bytes, 'hex')::uuid;
+  END
+  $function$
+function scfd.notify_run_changed()
+  CREATE OR REPLACE FUNCTION scfd.notify_run_changed()
+   RETURNS trigger
+   LANGUAGE plpgsql
+  AS $function$
+  BEGIN
+      PERFORM pg_notify('scfd_run_changed', json_build_object(
+          'runId', NEW.id,
+          'pipelineId', NEW.pipeline_id,
+          'contentSourceId', (SELECT content_source_id FROM scfd.pipelines WHERE id = NEW.pipeline_id),
+          'status', NEW.status)::text);
+      RETURN NULL;
+  END
+  $function$
+function scfd.search_date_boundary(value text, upper_bound boolean)
+  CREATE OR REPLACE FUNCTION scfd.search_date_boundary(value text, upper_bound boolean)
+   RETURNS date
+   LANGUAGE sql
+   IMMUTABLE PARALLEL SAFE
+  AS $function$
+      WITH candidate AS (
+          SELECT btrim(value) AS original
+      ), normalized AS (
+          SELECT length(original) AS precision_length, CASE
+              WHEN original ~ '^[0-9]{4}$' THEN original || '-01-01'
+              WHEN original ~ '^[0-9]{4}-[0-9]{2}$' THEN original || '-01'
+              WHEN original ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}($|[T ][0-9]{2}:[0-9]{2})' THEN left(original, 10)
+          END AS iso
+          FROM candidate
+      ), valid AS (
+          SELECT precision_length, CASE WHEN pg_input_is_valid(iso, 'date') THEN iso::date END AS first_day
+          FROM normalized
+      )
+      SELECT CASE
+          WHEN upper_bound AND precision_length = 4 THEN (first_day + interval '1 year' - interval '1 day')::date
+          WHEN upper_bound AND precision_length = 7 THEN (first_day + interval '1 month' - interval '1 day')::date
+          ELSE first_day
+      END
+      FROM valid;
+  $function$
+function scfd.search_event_spans(source_dates jsonb, occurrences jsonb)
+  CREATE OR REPLACE FUNCTION scfd.search_event_spans(source_dates jsonb, occurrences jsonb)
+   RETURNS TABLE(starts date, ends date)
+   LANGUAGE sql
+   IMMUTABLE PARALLEL SAFE
+  AS $function$
+      WITH dates AS MATERIALIZED (
+          SELECT item->>'roleType' AS role,
+              scfd.search_date_boundary(item->>'value', false) AS first_day,
+              scfd.search_date_boundary(item->>'value', true) AS last_day,
+              scfd.search_date_boundary(item->>'end', true) AS explicit_end
+          FROM jsonb_array_elements(CASE WHEN jsonb_typeof(source_dates) = 'array' THEN source_dates ELSE '[]'::jsonb END) item
+          WHERE item->>'roleType' IN ('start', 'end') AND coalesce(item->>'certaintyType', 'stated') = 'stated'
+      ), source_starts AS MATERIALIZED (
+          SELECT * FROM dates WHERE role = 'start' AND first_day IS NOT NULL
+      ), paired_end AS (
+          SELECT max(last_day) AS last_day FROM dates
+          WHERE role = 'end' AND last_day IS NOT NULL
+          HAVING count(*) = 1 AND (SELECT count(*) FROM source_starts) = 1
+      )
+      SELECT first_day,
+          coalesce(CASE WHEN explicit_end >= first_day THEN explicit_end END,
+                   (SELECT last_day FROM paired_end WHERE last_day >= first_day), last_day)
+      FROM source_starts
+      UNION ALL
+      SELECT first_day, coalesce(CASE WHEN explicit_end >= first_day THEN explicit_end END, last_day)
+      FROM (
+          SELECT scfd.search_date_boundary(item->>'starts', false) AS first_day,
+              scfd.search_date_boundary(item->>'starts', true) AS last_day,
+              scfd.search_date_boundary(item->>'ends', true) AS explicit_end
+          FROM jsonb_array_elements(CASE WHEN jsonb_typeof(occurrences) = 'array' THEN occurrences ELSE '[]'::jsonb END) item
+          WHERE coalesce(item->>'certaintyType', 'stated') = 'stated'
+      ) extraction
+      WHERE first_day IS NOT NULL AND NOT EXISTS (SELECT 1 FROM source_starts);
+  $function$
+function scfd.search_metadata(doc jsonb)
+  CREATE OR REPLACE FUNCTION scfd.search_metadata(doc jsonb)
+   RETURNS text
+   LANGUAGE sql
+   IMMUTABLE PARALLEL SAFE
+  RETURN ((((COALESCE("left"((doc #>> '{extras,postTags,titleEn}'::text[]), 400), ''::text) || ' '::text) || "left"(array_to_string(ARRAY(SELECT (item.value ->> 'text'::text) FROM jsonb_array_elements(CASE WHEN (jsonb_typeof((search_metadata.doc #> '{location,mentions}'::text[])) = 'array'::text) THEN (search_metadata.doc #> '{location,mentions}'::text[]) ELSE '[]'::jsonb END) item(value) LIMIT 8), ' '::text), 500)) || ' '::text) || "left"(array_to_string(ARRAY(SELECT replace(replace(split_part((item.value ->> 'tag'::text), ':'::text, 2), '/'::text, ' '::text), '-'::text, ' '::text) AS replace FROM jsonb_array_elements(CASE WHEN (jsonb_typeof((search_metadata.doc -> 'tags'::text)) = 'array'::text) THEN (search_metadata.doc -> 'tags'::text) ELSE '[]'::jsonb END) item(value) WHERE (split_part((item.value ->> 'tag'::text), ':'::text, 1) = ANY (ARRAY['type'::text, 'domain'::text, 'topic'::text])) LIMIT 64), ' '::text), 800))
+function scfd.search_terms(doc jsonb)
+  CREATE OR REPLACE FUNCTION scfd.search_terms(doc jsonb)
+   RETURNS tsvector
+   LANGUAGE sql
+   IMMUTABLE PARALLEL SAFE
+  RETURN ((setweight(to_tsvector('simple'::regconfig, COALESCE("left"((doc ->> 'title'::text), 600), ''::text)), 'A'::"char") || setweight(to_tsvector('simple'::regconfig, scfd.search_metadata(doc)), 'B'::"char")) || setweight(to_tsvector('simple'::regconfig, COALESCE("left"((doc ->> 'text'::text), 5000), ''::text)), 'C'::"char"))
+function scfd.search_text(doc jsonb, summary text)
+  CREATE OR REPLACE FUNCTION scfd.search_text(doc jsonb, summary text)
+   RETURNS text
+   LANGUAGE sql
+   IMMUTABLE PARALLEL SAFE
+  RETURN ((((((COALESCE("left"((doc ->> 'title'::text), 600), ''::text) || '
+  '::text) || COALESCE("left"(summary, 600), ''::text)) || '
+  '::text) || scfd.search_metadata(doc)) || '
+  '::text) || COALESCE("left"((doc ->> 'text'::text), 5000), ''::text))
+function scfd.stamp_images_tx()
+  CREATE OR REPLACE FUNCTION scfd.stamp_images_tx()
+   RETURNS trigger
+   LANGUAGE plpgsql
+  AS $function$
+  BEGIN
+      NEW.images_tx := pg_current_xact_id();
+      RETURN NEW;
+  END
+  $function$
+function scfd.stated_listing(post_kind text, doc jsonb, OUT listing_type text, OUT transaction_types text[])
+  CREATE OR REPLACE FUNCTION scfd.stated_listing(post_kind text, doc jsonb, OUT listing_type text, OUT transaction_types text[])
+   RETURNS record
+   LANGUAGE sql
+   IMMUTABLE PARALLEL SAFE
+  AS $function$
+      SELECT coalesce(
+              CASE WHEN native.type IN (
+                  'apartment','house','room','townhouse','cottage','villa','land','office','retail','warehouse','parking')
+                  THEN native.type END,
+              CASE WHEN native.is_birbir_rental THEN 'apartment' END),
+          CASE WHEN cardinality(native.transactions) > 0 THEN native.transactions
+              WHEN native.is_birbir_rental THEN ARRAY['rent'] END
+      FROM (
+          SELECT listing #>> '{property,type}' AS type,
+              ARRAY(SELECT DISTINCT offer->>'transactionType'
+                  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(listing->'offers') = 'array'
+                      THEN listing->'offers' ELSE '[]'::jsonb END) offer
+                  WHERE offer->>'transactionType' IN ('sale','rent','exchange','other') ORDER BY 1) AS transactions,
+              post_kind = 'listing' AND doc #>> '{extras,source,schema}' = 'birbir.ad.v1'
+                  AND doc #>> '{extras,source,fields,propertyType}' = 'apartment'
+                  AND doc #>> '{extras,source,fields,transactionType}' = 'rent' AS is_birbir_rental
+          FROM (SELECT CASE WHEN doc #>> '{extras,listing,schema}' = 'wod.listing.v1' THEN doc #> '{extras,listing}' END) input(listing)
+      ) native
+  $function$
+function scfd.write_post_search_terms()
+  CREATE OR REPLACE FUNCTION scfd.write_post_search_terms()
+   RETURNS trigger
+   LANGUAGE plpgsql
+  AS $function$
+  DECLARE
+      -- Each read of the column would open the stored document again.
+      doc jsonb;
+  BEGIN
+      IF NEW.status = 'live' AND NEW.merged_into IS NULL AND NEW.purged_at IS NULL THEN
+          doc := NEW.base #> '{}';
+          INSERT INTO scfd.post_search_terms AS stored (post_id, listing_type, transaction_types, title, terms)
+          SELECT NEW.id, stated.listing_type, stated.transaction_types, lower(btrim(doc->>'title')), scfd.search_terms(doc)
+          FROM scfd.stated_listing(NEW.kind, doc) stated
+          ON CONFLICT (post_id) DO UPDATE SET listing_type = EXCLUDED.listing_type,
+              transaction_types = EXCLUDED.transaction_types, title = EXCLUDED.title, terms = EXCLUDED.terms
+          WHERE (stored.listing_type, stored.transaction_types, stored.title, stored.terms)
+              IS DISTINCT FROM (EXCLUDED.listing_type, EXCLUDED.transaction_types, EXCLUDED.title, EXCLUDED.terms);
+      ELSE
+          DELETE FROM scfd.post_search_terms WHERE post_id = NEW.id;
+      END IF;
+      RETURN NULL;
+  END
+  $function$
+function scfd.write_subject_names()
+  CREATE OR REPLACE FUNCTION scfd.write_subject_names()
+   RETURNS trigger
+   LANGUAGE plpgsql
+  AS $function$
+  BEGIN
+      DELETE FROM scfd.subject_names stored WHERE stored.subject_id = NEW.id
+          AND stored.name <> ALL (CASE WHEN stored.is_key THEN NEW.alias_keys || NEW.name_key
+              ELSE ARRAY(SELECT lower(n.name) FROM unnest(NEW.aliases || NEW.name) AS n(name)) END);
+      INSERT INTO scfd.subject_names (subject_id, is_key, name)
+      SELECT NEW.id, true, k.name FROM unnest(NEW.alias_keys || NEW.name_key) AS k(name) WHERE k.name <> ''
+      UNION
+      SELECT NEW.id, false, lower(n.name) FROM unnest(NEW.aliases || NEW.name) AS n(name)
+      ON CONFLICT DO NOTHING;
+      RETURN NULL;
+  END
+  $function$
+schema public
+schema scfd
+sequence scfd.subject_events_id_seq
+sequence scfd.subscription_event_id_seq
+table scfd.api_keys
+  column created_at timestamp with time zone not null
+  column expires_at timestamp with time zone
+  column hash text not null
+  column id uuid not null
+  column last_used_at timestamp with time zone
+  column name text not null
+  column prefix text not null
+  column revoked_at timestamp with time zone
+  column rotated_from uuid
+  column scopes text[] not null default '{}'::text[]
+  column tenant_id uuid not null
+  constraint fk_api_keys_rotated_from FOREIGN KEY (rotated_from) REFERENCES scfd.api_keys(id)
+  constraint fk_api_keys_tenant FOREIGN KEY (tenant_id) REFERENCES scfd.tenants(id)
+  constraint pk_api_keys PRIMARY KEY (id)
+  constraint ux_api_keys_hash UNIQUE (hash)
+  index CREATE INDEX ix_api_keys_tenant ON scfd.api_keys USING btree (tenant_id, created_at)
+table scfd.captures partitioned by RANGE (captured_at)
+  column body_bytes integer not null default 0
+  column body_inline bytea
+  column body_ref text
+  column captured_at timestamp with time zone not null
+  column content_hash bytea not null
+  column content_source_id uuid not null
+  column content_type text
+  column expires_at timestamp with time zone
+  column final_url text not null
+  column http_status smallint
+  column id uuid not null
+  column is_logged_out boolean
+  column link_id uuid
+  column outcome text not null default 'ok'::text
+  column provider text
+  column raw_hash bytea not null
+  column request_url text not null
+  column retention_class text not null
+  column route text
+  column run_id uuid
+  column scrub_reason text
+  column scrubbed_at timestamp with time zone
+  column terms_version text
+  column warnings jsonb not null default '[]'::jsonb
+  partition captures_default default
+  constraint ck_captures_hashes CHECK (((octet_length(raw_hash) = 32) AND (octet_length(content_hash) = 32)))
+  constraint ck_captures_outcome CHECK ((outcome = 'ok'::text))
+  constraint pk_captures PRIMARY KEY (captured_at, id)
+  index CREATE INDEX ix_captures_body_expiry ON ONLY scfd.captures USING btree (expires_at) WHERE ((scrubbed_at IS NULL) AND (body_inline IS NOT NULL))
+  index CREATE INDEX ix_captures_link ON ONLY scfd.captures USING btree (link_id, captured_at DESC)
+table scfd.catalog_pages
+  column completed_at timestamp with time zone
+  column entry_url text not null
+  column payload jsonb
+  column pipeline_id uuid not null
+  column queued_at timestamp with time zone not null
+  column target text not null
+  column target_key text not null
+  constraint catalog_pages_pipeline_id_fkey FOREIGN KEY (pipeline_id) REFERENCES scfd.pipelines(id) ON DELETE CASCADE
+  constraint catalog_pages_pkey PRIMARY KEY (pipeline_id, target_key)
+  index CREATE INDEX ix_catalog_pages_pending ON scfd.catalog_pages USING btree (pipeline_id, queued_at, target_key) WHERE (completed_at IS NULL)
+table scfd.catalog_sources
+  column is_turned_on boolean not null
+  column key text not null
+  column updated_at timestamp with time zone not null default now()
+  column updated_by text not null
+  constraint ck_catalog_sources_key CHECK (((char_length(key) >= 1) AND (char_length(key) <= 200)))
+  constraint ck_catalog_sources_updated_by CHECK (((char_length(updated_by) >= 1) AND (char_length(updated_by) <= 200)))
+  constraint pk_catalog_sources PRIMARY KEY (key)
+table scfd.check_policies
+  column description text not null
+  column id uuid not null
+  column key text not null
+  column methods text[] not null
+  column policy jsonb not null
+  constraint pk_check_policies PRIMARY KEY (id)
+  constraint ux_check_policies_key UNIQUE (key)
+table scfd.content_key_rewrites
+  column new_key character varying(200) not null
+  column old_key character varying(200) not null
+  column row_ref character varying(200) not null
+  column target character varying(32) not null
+  constraint pk_content_key_rewrites PRIMARY KEY (target, row_ref, old_key)
+table scfd.content_publishers
+  column created_at timestamp with time zone not null
+  column description character varying(1000) not null
+  column id uuid not null
+  column key character varying(64) not null
+  column logo_file_id uuid not null
+  column name character varying(200) not null
+  column updated_at timestamp with time zone not null
+  constraint ck_content_publishers_description CHECK ((btrim((description)::text) <> ''::text))
+  constraint ck_content_publishers_key CHECK (((key)::text ~ '^[a-z0-9]+(_[a-z0-9]+)*$'::text))
+  constraint ck_content_publishers_name CHECK ((btrim((name)::text) <> ''::text))
+  constraint pk_content_publishers PRIMARY KEY (id)
+  constraint ux_content_publishers_id_key UNIQUE (id, key)
+  index CREATE UNIQUE INDEX ux_content_publishers_key ON scfd.content_publishers USING btree (key)
+  index CREATE UNIQUE INDEX ux_content_publishers_name ON scfd.content_publishers USING btree (lower((name)::text))
+table scfd.content_source_categories
+  column category_set_key text
+  column content_source_id uuid not null
+  column content_source_key character varying(64) not null
+  column created_at timestamp with time zone not null
+  column external_key text not null
+  column id uuid not null
+  column route text
+  column updated_at timestamp with time zone not null
+  constraint fk_content_source_categories_content_source FOREIGN KEY (content_source_id, content_source_key) REFERENCES scfd.content_sources(id, key) ON UPDATE CASCADE
+  constraint pk_content_source_categories PRIMARY KEY (id)
+  constraint ux_content_source_categories_source_external UNIQUE (content_source_key, external_key)
+  constraint ux_content_source_categories_source_route UNIQUE (content_source_key, route) DEFERRABLE INITIALLY DEFERRED
+table scfd.content_source_settings
+  column capability_policy jsonb not null
+  column catalog_key character varying(200)
+  column content_source_id uuid not null
+  column created_at timestamp with time zone not null
+  column id uuid not null
+  column model_processing_mode_type text not null
+  column retention_class text not null
+  column robots_policy_type scfd.robots_policy_type not null
+  column state_since timestamp with time zone not null
+  column status scfd.content_source_status not null
+  column updated_at timestamp with time zone not null
+  constraint ck_content_source_settings_model_processing CHECK ((model_processing_mode_type = ANY (ARRAY['off'::text, 'manual'::text, 'auto'::text])))
+  constraint fk_content_source_settings_content_source FOREIGN KEY (content_source_id) REFERENCES scfd.content_sources(id)
+  constraint fk_content_source_settings_retention FOREIGN KEY (retention_class) REFERENCES scfd.retention_policies(key)
+  constraint pk_content_source_settings PRIMARY KEY (id)
+  constraint ux_content_source_settings_content_source UNIQUE (content_source_id)
+  index CREATE INDEX ix_content_source_settings_catalog_key ON scfd.content_source_settings USING btree (catalog_key) WHERE (catalog_key IS NOT NULL)
+table scfd.content_sources
+  column content_publisher_id uuid not null
+  column content_publisher_key character varying(64) not null
+  column created_at timestamp with time zone not null
+  column id uuid not null
+  column key character varying(64) not null
+  column name character varying(200) not null
+  column platform_instance_type scfd.platform_instance_type not null
+  column read_method scfd.content_source_read_method not null
+  column updated_at timestamp with time zone not null
+  column url character varying(2048) not null
+  constraint ck_content_sources_key CHECK (((key)::text ~ '^[a-z0-9]+(_[a-z0-9]+)*$'::text))
+  constraint ck_content_sources_name CHECK ((char_length((name)::text) >= 1))
+  constraint fk_content_sources_content_publisher FOREIGN KEY (content_publisher_id, content_publisher_key) REFERENCES scfd.content_publishers(id, key) ON UPDATE CASCADE
+  constraint pk_content_sources PRIMARY KEY (id)
+  constraint ux_content_sources_address UNIQUE (platform_instance_type, url)
+  constraint ux_content_sources_id_key UNIQUE (id, key)
+  constraint ux_content_sources_key UNIQUE (key)
+table scfd.copied_listing_rewrites
+  column capture_id uuid not null
+  column new_name text not null
+  column old_name text
+  column path text[] not null
+  column processor text not null
+  constraint pk_copied_listing_rewrites PRIMARY KEY (capture_id, processor, path)
+table scfd.discoveries
+  column content_source_id uuid not null
+  column detail_attempts integer not null default 0
+  column detail_state text not null default 'pending'::text
+  column external_key text not null
+  column first_seen_at timestamp with time zone not null
+  column id uuid not null
+  column last_seen_at timestamp with time zone not null
+  column link_id uuid
+  column native_fields jsonb
+  column next_detail_at timestamp with time zone not null
+  column published_at timestamp with time zone
+  column refused_at timestamp with time zone
+  column reserved_run_id uuid
+  column revision bigint not null default 1
+  column source_modified_at timestamp with time zone
+  column title text
+  column url text not null
+  constraint discoveries_content_source_id_external_key_key UNIQUE (content_source_id, external_key)
+  constraint discoveries_content_source_id_fkey FOREIGN KEY (content_source_id) REFERENCES scfd.content_sources(id)
+  constraint discoveries_detail_state_check CHECK ((detail_state = ANY (ARRAY['pending'::text, 'captured'::text, 'failed'::text, 'gone'::text])))
+  constraint discoveries_link_id_fkey FOREIGN KEY (link_id) REFERENCES scfd.post_links(id)
+  constraint discoveries_pkey PRIMARY KEY (id)
+  index CREATE INDEX ix_discoveries_due ON scfd.discoveries USING btree (content_source_id, next_detail_at, id) WHERE (detail_state = ANY (ARRAY['pending'::text, 'failed'::text]))
+  index CREATE INDEX ix_discoveries_link ON scfd.discoveries USING btree (link_id) WHERE (link_id IS NOT NULL)
+  index CREATE INDEX ix_discoveries_published ON scfd.discoveries USING btree (published_at DESC, id) WHERE (published_at IS NOT NULL)
+table scfd.discovery_scopes
+  column catalog_url text not null
+  column discovery_id uuid not null
+  column first_seen_at timestamp with time zone not null
+  column last_seen_at timestamp with time zone not null
+  column pipeline_id uuid not null
+  column section_url text
+  constraint discovery_scopes_discovery_id_fkey FOREIGN KEY (discovery_id) REFERENCES scfd.discoveries(id) ON DELETE CASCADE
+  constraint discovery_scopes_pipeline_id_fkey FOREIGN KEY (pipeline_id) REFERENCES scfd.pipelines(id) ON DELETE CASCADE
+  constraint discovery_scopes_pkey PRIMARY KEY (pipeline_id, discovery_id)
+  index CREATE INDEX ix_discovery_scopes_first_seen ON scfd.discovery_scopes USING btree (pipeline_id, first_seen_at DESC, discovery_id DESC)
+table scfd.enumerations
+  column content_source_id uuid not null
+  column finished_at timestamp with time zone
+  column id uuid not null
+  column is_complete boolean not null default false
+  column is_guard_tripped boolean not null default false
+  column item_count integer not null default 0
+  column kind text not null
+  column previous_count integer
+  column run_id uuid
+  column started_at timestamp with time zone not null
+  constraint fk_enumerations_content_source FOREIGN KEY (content_source_id) REFERENCES scfd.content_sources(id)
+  constraint fk_enumerations_run FOREIGN KEY (run_id) REFERENCES scfd.runs(id)
+  constraint pk_enumerations PRIMARY KEY (id)
+  index CREATE INDEX ix_enumerations_content_source ON scfd.enumerations USING btree (content_source_id, started_at DESC)
+table scfd.fetch_validators
+  column body bytea
+  column content_type text
+  column etag text
+  column last_modified timestamp with time zone
+  column updated_at timestamp with time zone not null
+  column url text not null
+  constraint fetch_validators_pkey PRIMARY KEY (url)
+table scfd.host_lane
+  column consecutive_failures integer not null default 0
+  column host_key text not null
+  column in_flight integer not null default 0
+  column lane text not null
+  column last_challenge_type text
+  column max_concurrency smallint not null default 1
+  column paused_until timestamp with time zone
+  column recovered_at timestamp with time zone
+  column success_ewma double precision not null default 1
+  column updated_at timestamp with time zone not null default now()
+  constraint ck_host_lane_concurrency CHECK (((max_concurrency > 0) AND (in_flight >= 0)))
+  constraint fk_host_lane_host FOREIGN KEY (host_key) REFERENCES scfd.host_state(host_key) ON DELETE CASCADE
+  constraint pk_host_lane PRIMARY KEY (host_key, lane)
+table scfd.host_policies
+  column content_signals jsonb
+  column content_signals_mode text not null default 'record'::text
+  column host_key text not null
+  column note text
+  column updated_at timestamp with time zone not null
+  constraint ck_host_policies_signals CHECK ((content_signals_mode = ANY (ARRAY['record'::text, 'enforce'::text])))
+  constraint pk_host_policies PRIMARY KEY (host_key)
+table scfd.host_state
+  column adaptive_delay_ms integer not null default 2000
+  column consecutive_failures integer not null default 0
+  column crawl_delay_s integer
+  column host_key text not null
+  column in_flight integer not null default 0
+  column max_concurrency smallint not null default 1
+  column min_delay_ms integer not null default 2000
+  column next_allowed_at timestamp with time zone not null default now()
+  column pause_challenge_type text
+  column pause_reason text
+  column paused_until timestamp with time zone
+  column retry_after_until timestamp with time zone
+  column robots jsonb not null default '{}'::jsonb
+  column updated_at timestamp with time zone not null default now()
+  column window_end time without time zone
+  column window_start time without time zone
+  column window_time_zone text
+  constraint ck_host_state_concurrency CHECK (((max_concurrency > 0) AND (in_flight >= 0)))
+  constraint ck_host_state_window CHECK (((window_start IS NULL) = (window_end IS NULL)))
+  constraint pk_host_state PRIMARY KEY (host_key)
+  index CREATE INDEX ix_host_state_gate ON scfd.host_state USING btree (next_allowed_at)
+table scfd.link_check_log
+  column checked_at timestamp with time zone not null
+  column evidence jsonb not null default '{}'::jsonb
+  column http_status smallint
+  column id uuid not null
+  column link_id uuid not null
+  column method text not null
+  column outcome text not null
+  column run_id uuid
+  column work_item_id uuid
+  constraint fk_link_check_log_link FOREIGN KEY (link_id) REFERENCES scfd.post_links(id) ON DELETE CASCADE
+  constraint pk_link_check_log PRIMARY KEY (id)
+  index CREATE INDEX ix_link_check_log_age ON scfd.link_check_log USING btree (checked_at)
+  index CREATE INDEX ix_link_check_log_link ON scfd.link_check_log USING btree (link_id, checked_at DESC)
+  index CREATE UNIQUE INDEX ux_link_check_run ON scfd.link_check_log USING btree (link_id, run_id) WHERE (run_id IS NOT NULL)
+table scfd.link_events
+  column actor text
+  column at timestamp with time zone not null
+  column evidence jsonb not null default '{}'::jsonb
+  column from_state text
+  column id uuid not null
+  column link_id uuid not null
+  column reason text not null
+  column run_id uuid
+  column to_state text not null
+  constraint ck_link_events_reason CHECK ((reason = ANY (ARRAY['direct_410'::text, 'direct_404'::text, 'named_redirect'::text, 'soft_404'::text, 'node_vanished'::text, 'absent_from_enumeration'::text, 'embed_not_found'::text, 'mtproto_empty'::text, 'delete_update'::text, 'provider_error_item'::text, 'compliance_delete'::text, 'api_missing'::text, 'seen_again'::text, 'manual'::text])))
+  constraint ck_link_events_to CHECK ((to_state = ANY (ARRAY['live'::text, 'suspect'::text, 'gone'::text, 'relisted'::text])))
+  constraint fk_link_events_link FOREIGN KEY (link_id) REFERENCES scfd.post_links(id) ON DELETE CASCADE
+  constraint pk_link_events PRIMARY KEY (id)
+  index CREATE INDEX ix_link_events_at ON scfd.link_events USING btree (at)
+  index CREATE INDEX ix_link_events_link ON scfd.link_events USING btree (link_id, at)
+table scfd.link_readings
+  column body text
+  column capture_id uuid not null
+  column captured_at timestamp with time zone not null
+  column contacts jsonb
+  column extractor_version text not null
+  column fields jsonb not null default '{}'::jsonb
+  column link_id uuid not null
+  column locale text
+  column tier_map jsonb not null default '{}'::jsonb
+  column title text
+  column updated_at timestamp with time zone not null
+  constraint fk_link_readings_link FOREIGN KEY (link_id) REFERENCES scfd.post_links(id) ON DELETE CASCADE
+  constraint pk_link_readings PRIMARY KEY (link_id)
+table scfd.link_schedule with (fillfactor=70, autovacuum_vacuum_scale_factor=0.02, autovacuum_analyze_scale_factor=0.02)
+  column check_count integer not null default 0
+  column check_level smallint not null default 0
+  column consecutive_missing integer not null default 0
+  column fail_count integer not null default 0
+  column is_due boolean not null default true
+  column last_checked_at timestamp with time zone
+  column last_enumerated_at timestamp with time zone
+  column last_outcome text
+  column last_read_at timestamp with time zone
+  column last_seen_at timestamp with time zone
+  column link_id uuid not null
+  column next_check_at timestamp with time zone
+  constraint fk_link_schedule_link FOREIGN KEY (link_id) REFERENCES scfd.post_links(id) ON DELETE CASCADE
+  constraint pk_link_schedule PRIMARY KEY (link_id)
+  index CREATE INDEX ix_link_schedule_is_due ON scfd.link_schedule USING btree (next_check_at) WHERE is_due
+table scfd.nested_name_rewrites
+  column new_name text not null
+  column path text[] not null
+  column row_id uuid not null
+  column row_part text not null default ''::text
+  column target character varying(64) not null
+  constraint pk_nested_name_rewrites PRIMARY KEY (target, row_id, row_part, path)
+table scfd.opengraph_key_rewrites
+  column new_name text not null
+  column path text[] not null
+  column row_id uuid not null
+  column target character varying(64) not null
+  constraint pk_opengraph_key_rewrites PRIMARY KEY (target, row_id, path)
+table scfd.pipelines
+  column ai_mode_type text not null default 'off'::text
+  column auto_off_after integer
+  column auto_off_at timestamp with time zone
+  column auto_off_failures integer
+  column auto_off_reason text
+  column auto_off_run_id uuid
+  column content_source_id uuid not null
+  column created_at timestamp with time zone not null
+  column created_by text
+  column failures_since timestamp with time zone
+  column id uuid not null
+  column is_pinned boolean not null default false
+  column limits jsonb not null default '{}'::jsonb
+  column name text
+  column pause_reason_type text
+  column plan jsonb
+  column scope jsonb not null default '{}'::jsonb
+  column scope_key text not null
+  column state_since timestamp with time zone not null
+  column status text not null
+  column step_overrides jsonb not null default '{}'::jsonb
+  column target_key text
+  constraint ck_pipelines_ai CHECK ((ai_mode_type = ANY (ARRAY['off'::text, 'gaps'::text, 'full'::text])))
+  constraint ck_pipelines_auto_off_after CHECK (((auto_off_after >= 0) AND (auto_off_after <= 1000)))
+  constraint ck_pipelines_pause CHECK ((((status = 'paused'::text) = (pause_reason_type IS NOT NULL)) AND ((pause_reason_type IS NULL) OR (pause_reason_type = ANY (ARRAY['operator'::text, 'budget_hard'::text, 'idle'::text])))))
+  constraint ck_pipelines_state CHECK ((status = ANY (ARRAY['proposed'::text, 'active'::text, 'paused'::text, 'archived'::text])))
+  constraint ck_pipelines_target CHECK ((((target_key IS NULL) = (plan IS NULL)) AND ((target_key IS NULL) OR ((target_key ~ '^[a-z0-9]+(_[a-z0-9]+)*$'::text) AND (char_length(target_key) <= 64)))))
+  constraint fk_pipelines_content_source FOREIGN KEY (content_source_id) REFERENCES scfd.content_sources(id)
+  constraint pk_pipelines PRIMARY KEY (id)
+  constraint ux_pipelines_identity UNIQUE (content_source_id, scope_key)
+  index CREATE UNIQUE INDEX ux_pipelines_content_source_target ON scfd.pipelines USING btree (content_source_id, target_key) WHERE (target_key IS NOT NULL)
+table scfd.post_duplicates
+  column link_id uuid not null
+  column match text not null
+  column matched_at timestamp with time zone not null
+  column reference_link_id uuid not null
+  column similarity real not null
+  constraint ck_duplicates_distinct_links CHECK ((link_id <> reference_link_id))
+  constraint fk_duplicates_copy FOREIGN KEY (link_id) REFERENCES scfd.post_links(id) ON DELETE CASCADE
+  constraint fk_duplicates_reference FOREIGN KEY (reference_link_id) REFERENCES scfd.post_links(id) ON DELETE CASCADE
+  constraint post_duplicates_match_check CHECK ((match = ANY (ARRAY['exact'::text, 'similar'::text])))
+  constraint post_duplicates_pkey PRIMARY KEY (link_id)
+  constraint post_duplicates_similarity_check CHECK (((similarity >= (0)::double precision) AND (similarity <= (1)::double precision)))
+  index CREATE INDEX ix_duplicates_reference ON scfd.post_duplicates USING btree (reference_link_id)
+table scfd.post_extractions
+  column answer jsonb
+  column attempts integer not null default 1
+  column content_hash bytea not null
+  column created_at timestamp with time zone not null
+  column error text
+  column flags jsonb not null default '[]'::jsonb
+  column inference_id uuid
+  column model text
+  column post_id uuid not null
+  column prompt_hash text
+  column prompt_version integer
+  column revision integer not null
+  column role text
+  column status text not null
+  column updated_at timestamp with time zone not null
+  column use_case text not null
+  constraint ck_post_extractions_answer CHECK (((answer IS NULL) OR (jsonb_typeof(answer) = 'object'::text)))
+  constraint ck_post_extractions_attempts CHECK ((attempts >= 1))
+  constraint ck_post_extractions_done CHECK (((status <> 'done'::text) OR ((answer IS NOT NULL) AND (role IS NOT NULL))))
+  constraint ck_post_extractions_flags CHECK ((jsonb_typeof(flags) = 'array'::text))
+  constraint ck_post_extractions_hash CHECK ((octet_length(content_hash) = 32))
+  constraint ck_post_extractions_role CHECK (((role IS NULL) OR (role = ANY (ARRAY['announcement'::text, 'update'::text, 'report'::text, 'mention'::text, 'unsure'::text]))))
+  constraint ck_post_extractions_status CHECK ((status = ANY (ARRAY['done'::text, 'failed'::text, 'unavailable'::text])))
+  constraint ck_post_extractions_use_case CHECK ((use_case = ANY (ARRAY['extract-event'::text, 'extract-listing'::text])))
+  constraint fk_post_extractions_post FOREIGN KEY (post_id) REFERENCES scfd.posts(id) ON DELETE CASCADE
+  constraint pk_post_extractions PRIMARY KEY (post_id, content_hash, use_case)
+  index CREATE INDEX ix_post_extractions_done ON scfd.post_extractions USING btree (post_id, use_case, updated_at DESC) WHERE (status = 'done'::text)
+  index CREATE INDEX ix_post_extractions_updated ON scfd.post_extractions USING btree (updated_at)
+table scfd.post_keep_apart
+  column created_at timestamp with time zone not null
+  column left_post_id uuid not null
+  column right_post_id uuid not null
+  constraint post_keep_apart_check CHECK ((left_post_id < right_post_id))
+  constraint post_keep_apart_left_post_id_fkey FOREIGN KEY (left_post_id) REFERENCES scfd.posts(id)
+  constraint post_keep_apart_pkey PRIMARY KEY (left_post_id, right_post_id)
+  constraint post_keep_apart_right_post_id_fkey FOREIGN KEY (right_post_id) REFERENCES scfd.posts(id)
+table scfd.post_link_pipelines
+  column first_seen_at timestamp with time zone not null
+  column is_imported boolean not null default false
+  column link_id uuid not null
+  column pipeline_id uuid not null
+  constraint fk_post_link_pipelines_link FOREIGN KEY (link_id) REFERENCES scfd.post_links(id) ON DELETE CASCADE
+  constraint fk_post_link_pipelines_pipeline FOREIGN KEY (pipeline_id) REFERENCES scfd.pipelines(id) ON DELETE CASCADE
+  constraint pk_post_link_pipelines PRIMARY KEY (link_id, pipeline_id)
+  index CREATE INDEX ix_post_link_pipelines_first ON scfd.post_link_pipelines USING btree (link_id, first_seen_at, pipeline_id)
+  index CREATE INDEX ix_post_link_pipelines_pipeline ON scfd.post_link_pipelines USING btree (pipeline_id)
+table scfd.post_links
+  column check_capability text not null default 'full'::text
+  column consent_id uuid
+  column content_source_id uuid not null
+  column external_key text not null
+  column first_seen_at timestamp with time zone not null
+  column gone_at timestamp with time zone
+  column id uuid not null
+  column images_tx xid8
+  column last_updated_at timestamp with time zone not null
+  column latest_capture_id uuid
+  column latest_captured_at timestamp with time zone
+  column latest_content_hash bytea
+  column locale text
+  column origin_key text
+  column parent_link_id uuid
+  column post_id uuid not null
+  column relist_count integer not null default 0
+  column retired_at timestamp with time zone
+  column retired_reason text
+  column role_type text not null default 'primary'::text
+  column state_since timestamp with time zone not null
+  column status text not null default 'live'::text
+  column url text not null
+  column url_key bytea not null
+  constraint ck_post_links_check CHECK ((check_capability = ANY (ARRAY['full'::text, 'weak'::text, 'none'::text])))
+  constraint ck_post_links_retired CHECK ((((retired_at IS NULL) = (retired_reason IS NULL)) AND ((retired_reason IS NULL) OR (retired_reason = ANY (ARRAY['moved'::text, 'merged_duplicate'::text, 'covered_by_pool'::text, 'source_removed'::text])))))
+  constraint ck_post_links_role CHECK ((role_type = ANY (ARRAY['primary'::text, 'alternate'::text, 'copy'::text, 'part'::text, 'reply'::text])))
+  constraint ck_post_links_state CHECK ((status = ANY (ARRAY['live'::text, 'suspect'::text, 'gone'::text, 'relisted'::text])))
+  constraint ck_post_links_url_key CHECK ((octet_length(url_key) = 16))
+  constraint fk_post_links_content_source FOREIGN KEY (content_source_id) REFERENCES scfd.content_sources(id)
+  constraint fk_post_links_parent FOREIGN KEY (parent_link_id) REFERENCES scfd.post_links(id)
+  constraint fk_post_links_post FOREIGN KEY (post_id) REFERENCES scfd.posts(id)
+  constraint pk_post_links PRIMARY KEY (id)
+  constraint ux_post_links_identity UNIQUE (content_source_id, external_key)
+  index CREATE INDEX ix_links_duplicate_hash ON scfd.post_links USING btree (latest_content_hash) WHERE ((retired_at IS NULL) AND (latest_content_hash IS NOT NULL))
+  index CREATE INDEX ix_post_links_first_seen ON scfd.post_links USING btree (content_source_id, first_seen_at)
+  index CREATE INDEX ix_post_links_images_tx ON scfd.post_links USING btree (images_tx) WHERE (images_tx IS NOT NULL)
+  index CREATE INDEX ix_post_links_origin_key ON scfd.post_links USING btree (origin_key) WHERE (origin_key IS NOT NULL)
+  index CREATE INDEX ix_post_links_post_content_source ON scfd.post_links USING btree (post_id, content_source_id)
+  index CREATE INDEX ix_post_links_url_key ON scfd.post_links USING btree (url_key)
+  trigger CREATE TRIGGER trg_post_links_stamp_images_added BEFORE INSERT ON scfd.post_links FOR EACH ROW EXECUTE FUNCTION scfd.stamp_images_tx()
+  trigger CREATE TRIGGER trg_post_links_stamp_images_changed BEFORE UPDATE OF post_id, content_source_id, retired_at, first_seen_at ON scfd.post_links FOR EACH ROW WHEN (((((old.post_id IS DISTINCT FROM new.post_id) OR (old.content_source_id IS DISTINCT FROM new.content_source_id)) OR (old.retired_at IS DISTINCT FROM new.retired_at)) OR (old.first_seen_at IS DISTINCT FROM new.first_seen_at))) EXECUTE FUNCTION scfd.stamp_images_tx()
+table scfd.post_merges
+  column created_at timestamp with time zone not null
+  column id uuid not null
+  column link_ids uuid[] not null
+  column loser_id uuid not null
+  column survivor_id uuid not null
+  column undone_at timestamp with time zone
+  constraint post_merges_check CHECK ((survivor_id <> loser_id))
+  constraint post_merges_loser_id_fkey FOREIGN KEY (loser_id) REFERENCES scfd.posts(id)
+  constraint post_merges_pkey PRIMARY KEY (id)
+  constraint post_merges_survivor_id_fkey FOREIGN KEY (survivor_id) REFERENCES scfd.posts(id)
+table scfd.post_revisions
+  column at timestamp with time zone not null
+  column content_hash bytea
+  column post_id uuid not null
+  column prices_hash bytea
+  column revision integer not null
+  column updated_fields text[] not null default '{}'::text[]
+  constraint fk_post_revisions_post FOREIGN KEY (post_id) REFERENCES scfd.posts(id) ON DELETE CASCADE
+  constraint pk_post_revisions PRIMARY KEY (post_id, revision)
+table scfd.post_search_terms with (toast_tuple_target=8160)
+  column listing_type text
+  column post_id uuid not null
+  column terms tsvector not null
+  column title text
+  column transaction_types text[]
+  constraint fk_post_search_terms_post FOREIGN KEY (post_id) REFERENCES scfd.posts(id) ON DELETE CASCADE
+  constraint pk_post_search_terms PRIMARY KEY (post_id)
+  index CREATE INDEX ix_post_search_terms_terms ON scfd.post_search_terms USING gin (terms)
+table scfd.post_tags
+  column about text
+  column confidence numeric(4,3)
+  column content_hash bytea not null
+  column created_at timestamp with time zone not null
+  column domains jsonb not null default '[]'::jsonb
+  column error text
+  column flags jsonb not null default '[]'::jsonb
+  column inference_id uuid
+  column items integer
+  column language text
+  column model text
+  column post_id uuid not null
+  column prompt_hash text
+  column prompt_version integer
+  column revision integer not null
+  column status text not null
+  column subject_type text
+  column timeframe_type text
+  column title_en text
+  column topics text[] not null default '{}'::text[]
+  constraint ck_post_tags_confidence CHECK (((confidence IS NULL) OR ((confidence >= (0)::numeric) AND (confidence <= (1)::numeric))))
+  constraint ck_post_tags_domains CHECK ((jsonb_typeof(domains) = 'array'::text))
+  constraint ck_post_tags_done CHECK (((status <> 'done'::text) OR ((subject_type IS NOT NULL) AND (timeframe_type IS NOT NULL))))
+  constraint ck_post_tags_flags CHECK ((jsonb_typeof(flags) = 'array'::text))
+  constraint ck_post_tags_hash CHECK ((octet_length(content_hash) = 32))
+  constraint ck_post_tags_items CHECK (((items IS NULL) OR (items >= 0)))
+  constraint ck_post_tags_status CHECK ((status = ANY (ARRAY['done'::text, 'failed'::text, 'unavailable'::text])))
+  constraint ck_post_tags_subject_type CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY['event'::text, 'listing'::text, 'none'::text, 'unsure'::text]))))
+  constraint ck_post_tags_timeframe CHECK (((timeframe_type IS NULL) OR (timeframe_type = ANY (ARRAY['upcoming'::text, 'ongoing'::text, 'past'::text, 'evergreen'::text, 'unsure'::text]))))
+  constraint fk_post_tags_post FOREIGN KEY (post_id) REFERENCES scfd.posts(id) ON DELETE CASCADE
+  constraint pk_post_tags PRIMARY KEY (post_id, content_hash)
+  index CREATE INDEX ix_post_tags_created ON scfd.post_tags USING btree (created_at)
+  index CREATE INDEX ix_post_tags_done ON scfd.post_tags USING btree (post_id, created_at DESC) WHERE (status = 'done'::text)
+table scfd.post_texts
+  column body text
+  column link_id uuid
+  column locale text not null
+  column match_text text not null default ''::text
+  column num_sig bytea
+  column post_id uuid not null
+  column text_norm_hash bytea
+  column title text
+  column updated_at timestamp with time zone not null
+  constraint ck_post_texts_hashes CHECK ((((text_norm_hash IS NULL) OR (octet_length(text_norm_hash) = 16)) AND ((num_sig IS NULL) OR (octet_length(num_sig) = 16))))
+  constraint ck_post_texts_match CHECK ((char_length(match_text) <= 1000))
+  constraint fk_post_texts_post FOREIGN KEY (post_id) REFERENCES scfd.posts(id) ON DELETE CASCADE
+  constraint pk_post_texts PRIMARY KEY (post_id, locale)
+  index CREATE INDEX ix_post_texts_match ON scfd.post_texts USING gin (match_text gin_trgm_ops)
+  index CREATE INDEX ix_post_texts_norm_hash ON scfd.post_texts USING btree (text_norm_hash) WHERE (text_norm_hash IS NOT NULL)
+table scfd.post_work
+  column attempts integer not null default 0
+  column content_hash bytea not null
+  column is_explicit boolean not null default false
+  column kind text not null
+  column last_error text
+  column lease_owner text
+  column lease_until timestamp with time zone
+  column not_before timestamp with time zone not null
+  column post_id uuid not null
+  column queued_at timestamp with time zone not null
+  column run_id uuid
+  constraint ck_post_work_attempts CHECK ((attempts >= 0))
+  constraint ck_post_work_hash CHECK ((octet_length(content_hash) = 32))
+  constraint ck_post_work_kind CHECK ((kind = ANY (ARRAY['post-tags'::text, 'extract-event'::text, 'extract-listing'::text, 'subject-resolve'::text])))
+  constraint ck_post_work_lease CHECK (((lease_owner IS NULL) = (lease_until IS NULL)))
+  constraint fk_post_work_post FOREIGN KEY (post_id) REFERENCES scfd.posts(id) ON DELETE CASCADE
+  constraint pk_post_work PRIMARY KEY (post_id, kind)
+  index CREATE INDEX ix_post_work_due ON scfd.post_work USING btree (kind, not_before, post_id)
+table scfd.posts
+  column alias_of uuid
+  column base jsonb not null default '{}'::jsonb
+  column dedup_state text not null default 'pending'::text
+  column field_prov jsonb not null default '{}'::jsonb
+  column first_seen_at timestamp with time zone not null
+  column id uuid not null
+  column images_tx xid8
+  column is_verifiable boolean not null default true
+  column kind text not null
+  column last_updated_at timestamp with time zone not null
+  column merged_into uuid
+  column primary_locale text
+  column published_at timestamp with time zone
+  column purged_at timestamp with time zone
+  column relist_count integer not null default 0
+  column relisted_at timestamp with time zone
+  column revision integer not null default 1
+  column state_since timestamp with time zone not null
+  column status text not null default 'live'::text
+  constraint ck_posts_dedup CHECK ((dedup_state = ANY (ARRAY['pending'::text, 'settled'::text])))
+  constraint ck_posts_state CHECK ((status = ANY (ARRAY['live'::text, 'suspect'::text, 'gone'::text])))
+  constraint fk_posts_alias_of FOREIGN KEY (alias_of) REFERENCES scfd.posts(id)
+  constraint fk_posts_merged_into FOREIGN KEY (merged_into) REFERENCES scfd.posts(id)
+  constraint pk_posts PRIMARY KEY (id)
+  index CREATE INDEX ix_posts_alias_of ON scfd.posts USING btree (alias_of) WHERE (alias_of IS NOT NULL)
+  index CREATE INDEX ix_posts_images_tx ON scfd.posts USING btree (images_tx) WHERE (images_tx IS NOT NULL)
+  index CREATE INDEX ix_posts_kind ON scfd.posts USING btree (kind, first_seen_at DESC)
+  index CREATE INDEX ix_posts_last_updated ON scfd.posts USING btree (last_updated_at DESC, id DESC) WHERE (merged_into IS NULL)
+  index CREATE INDEX ix_posts_merged_into ON scfd.posts USING btree (merged_into) WHERE (merged_into IS NOT NULL)
+  index CREATE INDEX ix_posts_state ON scfd.posts USING btree (status, state_since)
+  index CREATE INDEX ix_posts_year ON scfd.posts USING btree (COALESCE(
+    CASE
+    WHEN (((base -> 'postedAt'::text) ->> 'value'::text) ~ '^[0-9]{4}'::text) THEN ("left"(((base -> 'postedAt'::text) ->> 'value'::text), 4))::integer
+    ELSE NULL::integer
+    END, (EXTRACT(year FROM (first_seen_at AT TIME ZONE 'UTC'::text)))::integer))
+  trigger CREATE TRIGGER trg_posts_move_search_terms AFTER UPDATE OF status, merged_into, purged_at ON scfd.posts FOR EACH ROW WHEN ((((old.status IS DISTINCT FROM new.status) OR (old.merged_into IS DISTINCT FROM new.merged_into)) OR (old.purged_at IS DISTINCT FROM new.purged_at))) EXECUTE FUNCTION scfd.write_post_search_terms()
+  trigger CREATE TRIGGER trg_posts_stamp_images_added BEFORE INSERT ON scfd.posts FOR EACH ROW EXECUTE FUNCTION scfd.stamp_images_tx()
+  trigger CREATE TRIGGER trg_posts_stamp_images_changed BEFORE UPDATE OF base, status, merged_into ON scfd.posts FOR EACH ROW WHEN ((((old.status IS DISTINCT FROM new.status) OR (old.merged_into IS DISTINCT FROM new.merged_into)) OR ((old.base -> 'media'::text) IS DISTINCT FROM (new.base -> 'media'::text)))) EXECUTE FUNCTION scfd.stamp_images_tx()
+  trigger CREATE TRIGGER trg_posts_write_search_terms AFTER INSERT OR UPDATE OF base, kind ON scfd.posts FOR EACH ROW EXECUTE FUNCTION scfd.write_post_search_terms()
+table scfd.predicate_key_rewrites
+  column new_key character varying(32) not null
+  column path text[] not null
+  column row_id uuid not null
+  column target character varying(64) not null
+  constraint pk_predicate_key_rewrites PRIMARY KEY (target, row_id, path)
+table scfd.processing_results
+  column capture_id uuid not null
+  column link_id uuid not null
+  column next_ready_at timestamp with time zone not null
+  column processed_at timestamp with time zone
+  column processor text not null
+  column result jsonb
+  column run_id uuid not null
+  constraint processing_results_link_id_fkey FOREIGN KEY (link_id) REFERENCES scfd.post_links(id)
+  constraint processing_results_pkey PRIMARY KEY (capture_id, processor)
+  constraint processing_results_run_id_fkey FOREIGN KEY (run_id) REFERENCES scfd.runs(id) ON DELETE CASCADE
+  index CREATE INDEX ix_processing_results_link ON scfd.processing_results USING btree (link_id)
+table scfd.processing_runs
+  column content_source_ids uuid[] not null default '{}'::uuid[]
+  column counts jsonb not null default '{}'::jsonb
+  column created_at timestamp with time zone not null
+  column id uuid not null
+  column post_ids uuid[] not null default '{}'::uuid[]
+  column prompt_before integer
+  column requested_by text
+  column scope text not null
+  column since timestamp with time zone
+  column use_cases text[] not null
+  constraint ck_processing_runs_counts CHECK ((jsonb_typeof(counts) = 'object'::text))
+  constraint ck_processing_runs_prompt_before CHECK (((prompt_before IS NULL) OR (prompt_before > 0)))
+  constraint ck_processing_runs_scope CHECK ((scope = ANY (ARRAY['posts'::text, 'sources'::text, 'all'::text])))
+  constraint ck_processing_runs_use_cases CHECK (((cardinality(use_cases) > 0) AND (use_cases <@ ARRAY['post-tags'::text, 'extract-event'::text, 'extract-listing'::text])))
+  constraint pk_processing_runs PRIMARY KEY (id)
+  index CREATE INDEX ix_processing_runs_created ON scfd.processing_runs USING btree (created_at)
+table scfd.publisher_description_fills
+  column id uuid not null
+  column key character varying(64) not null
+  column old_value text
+  constraint ck_publisher_description_fills_old_value CHECK ((old_value IS NULL))
+  constraint pk_publisher_description_fills PRIMARY KEY (id)
+table scfd.reader_key_rewrites
+  column new_name text not null
+  column path text[] not null
+  column row_id uuid not null
+  column target character varying(64) not null
+  constraint pk_reader_key_rewrites PRIMARY KEY (target, row_id, path)
+table scfd.resource_usage
+  column at timestamp with time zone not null
+  column host_key text
+  column id uuid not null
+  column lane text
+  column pipeline_id uuid
+  column provider_account text
+  column resource text not null
+  column run_id uuid
+  column source text not null
+  column subscription_id uuid
+  column tenant_id uuid
+  column units numeric(18,4) not null
+  column usd_billed numeric(12,6)
+  column usd_estimated numeric(12,6)
+  column work_item_id uuid
+  constraint ck_resource_usage_resource CHECK ((resource = ANY (ARRAY['requests'::text, 'bytes'::text, 'render_seconds'::text, 'provider_results'::text, 'api_units'::text, 'llm_tokens'::text])))
+  constraint ck_resource_usage_source CHECK ((source = ANY (ARRAY['provider_reported'::text, 'estimate'::text])))
+  constraint pk_resource_usage PRIMARY KEY (id)
+  index CREATE INDEX ix_resource_usage_pipeline ON scfd.resource_usage USING btree (pipeline_id, at)
+  index CREATE INDEX ix_resource_usage_run ON scfd.resource_usage USING btree (run_id)
+  index CREATE INDEX ix_resource_usage_tenant ON scfd.resource_usage USING btree (tenant_id, at)
+table scfd.retention_policies
+  column delete_request_sla interval
+  column description text not null
+  column is_mandatory boolean not null default false
+  column key text not null
+  column media_ttl interval
+  column metric_ttl interval
+  column raw_ttl interval
+  column reading_ttl interval
+  column refresh_every interval
+  constraint pk_retention_policies PRIMARY KEY (key)
+table scfd.runs
+  column bytes bigint not null default 0
+  column captured integer not null default 0
+  column completion_reason_type text
+  column cost_usd_billed numeric(12,4)
+  column cost_usd_est numeric(12,4) not null default 0
+  column discovered integer not null default 0
+  column errors jsonb not null default '[]'::jsonb
+  column failed integer not null default 0
+  column fetch_outcome_type text
+  column finished_at timestamp with time zone
+  column frozen jsonb not null default '{}'::jsonb
+  column gone integer not null default 0
+  column heartbeat_at timestamp with time zone
+  column id uuid not null
+  column is_cancellation_requested boolean not null default false
+  column is_enumeration_complete boolean not null default false
+  column lease_owner text
+  column lease_until timestamp with time zone
+  column message text
+  column new_posts integer
+  column pages integer not null default 0
+  column pipeline_id uuid not null
+  column queued_at timestamp with time zone not null
+  column requests integer not null default 0
+  column revision integer not null default 1
+  column schedule_id uuid
+  column scheduled_for timestamp with time zone not null
+  column skipped integer not null default 0
+  column stage text
+  column started_at timestamp with time zone
+  column status text not null default 'queued'::text
+  column steps jsonb not null default '[]'::jsonb
+  column trigger_type text not null
+  column type text not null
+  column unchanged integer not null default 0
+  constraint ck_runs_kind CHECK ((type = ANY (ARRAY['capture'::text, 'post_preview_capture'::text, 'refresh'::text, 'sweep'::text, 'check'::text, 'metrics'::text, 'link'::text, 'intake'::text, 'post_follow_up_capture'::text, 'post_content_processing'::text])))
+  constraint ck_runs_status CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'completed'::text, 'partial'::text, 'failed'::text, 'cancelled'::text, 'interrupted'::text, 'paused'::text])))
+  constraint ck_runs_trigger CHECK ((trigger_type = ANY (ARRAY['manual'::text, 'schedule'::text, 'continuation'::text, 'join'::text, 'intake'::text, 'link'::text])))
+  constraint fk_runs_pipeline FOREIGN KEY (pipeline_id) REFERENCES scfd.pipelines(id)
+  constraint fk_runs_schedule FOREIGN KEY (schedule_id) REFERENCES scfd.schedules(id) ON DELETE SET NULL
+  constraint pk_runs PRIMARY KEY (id)
+  constraint runs_new_posts_check CHECK ((new_posts >= 0))
+  constraint ux_runs_slot UNIQUE (pipeline_id, type, scheduled_for)
+  index CREATE INDEX ix_runs_lease ON scfd.runs USING btree (lease_until) WHERE (status = 'running'::text)
+  index CREATE INDEX ix_runs_pipeline_finished ON scfd.runs USING btree (pipeline_id, finished_at) INCLUDE (type, status, completion_reason_type) WHERE (finished_at IS NOT NULL)
+  index CREATE INDEX ix_runs_pipeline_keyset ON scfd.runs USING btree (pipeline_id, queued_at DESC, id DESC)
+  index CREATE UNIQUE INDEX ux_runs_active ON scfd.runs USING btree (pipeline_id, type) WHERE (status = ANY (ARRAY['queued'::text, 'running'::text, 'paused'::text]))
+  trigger CREATE TRIGGER trg_runs_notify_changed AFTER INSERT OR UPDATE ON scfd.runs FOR EACH ROW EXECUTE FUNCTION scfd.notify_run_changed()
+table scfd.schedules
+  column created_at timestamp with time zone not null
+  column cron text
+  column every_interval interval
+  column id uuid not null
+  column is_enabled boolean not null default true
+  column last_queued_at timestamp with time zone
+  column max_interval interval
+  column mode_type text not null
+  column next_due_at timestamp with time zone
+  column pipeline_id uuid not null
+  column stage_options jsonb
+  column time_zone text not null default 'Asia/Tashkent'::text
+  column turned_off_at timestamp with time zone
+  column type text not null
+  column window_end time without time zone
+  column window_start time without time zone
+  constraint ck_schedules_kind CHECK ((type = ANY (ARRAY['capture'::text, 'post_preview_capture'::text, 'refresh'::text, 'check'::text, 'metrics'::text, 'post_follow_up_capture'::text, 'post_content_processing'::text])))
+  constraint ck_schedules_mode CHECK (((mode_type = 'manual'::text) OR ((mode_type = 'interval'::text) AND (every_interval IS NOT NULL)) OR ((mode_type = 'cron'::text) AND (cron IS NOT NULL)) OR ((mode_type = 'adaptive'::text) AND (every_interval IS NOT NULL) AND (max_interval IS NOT NULL) AND (max_interval >= every_interval))))
+  constraint ck_schedules_window CHECK (((window_start IS NULL) = (window_end IS NULL)))
+  constraint fk_schedules_pipeline FOREIGN KEY (pipeline_id) REFERENCES scfd.pipelines(id) ON DELETE CASCADE
+  constraint pk_schedules PRIMARY KEY (id)
+  constraint ux_schedules_kind UNIQUE (pipeline_id, type)
+  index CREATE INDEX ix_schedules_due ON scfd.schedules USING btree (next_due_at) WHERE is_enabled
+table scfd.search_matches
+  column closeness double precision not null
+  column link_id uuid not null
+  column position integer not null
+  column post_id uuid not null
+  column revision integer not null
+  column search_id uuid not null
+  constraint search_matches_closeness_check CHECK (((closeness >= (0)::double precision) AND (closeness <= (1)::double precision)))
+  constraint search_matches_pkey PRIMARY KEY (search_id, "position")
+  constraint search_matches_position_check CHECK (("position" > 0))
+  constraint search_matches_search_id_fkey FOREIGN KEY (search_id) REFERENCES scfd.search_snapshots(id) ON DELETE CASCADE
+table scfd.search_snapshots
+  column criteria jsonb not null
+  column expires_at timestamp with time zone not null
+  column id uuid not null
+  column is_candidate_limit_reached boolean not null
+  column method jsonb not null
+  column page_size integer not null
+  column request_hash bytea
+  column reusable_until timestamp with time zone
+  column tenant_id uuid
+  constraint search_snapshots_page_size_check CHECK (((page_size >= 1) AND (page_size <= 500)))
+  constraint search_snapshots_pkey PRIMARY KEY (id)
+  index CREATE INDEX ix_search_snapshots_expiry ON scfd.search_snapshots USING btree (expires_at)
+  index CREATE INDEX ix_search_snapshots_reuse ON scfd.search_snapshots USING btree (request_hash, reusable_until DESC, id DESC) WHERE (request_hash IS NOT NULL)
+table scfd.source_assets
+  column bytes bigint
+  column content_source_id uuid not null
+  column file_id uuid
+  column finished_at timestamp with time zone
+  column id uuid not null
+  column kind text not null
+  column origin_url text not null
+  column outcome text
+  column retry_at timestamp with time zone not null default now()
+  constraint ck_source_assets_bytes CHECK ((bytes >= 0))
+  constraint source_assets_content_source_id_fkey FOREIGN KEY (content_source_id) REFERENCES scfd.content_sources(id) ON DELETE CASCADE
+  constraint source_assets_content_source_id_kind_origin_url_key UNIQUE (content_source_id, kind, origin_url)
+  constraint source_assets_kind_check CHECK ((kind = ANY (ARRAY['favicon'::text, 'image'::text])))
+  constraint source_assets_pkey PRIMARY KEY (id)
+  index CREATE INDEX ix_source_assets_pending ON scfd.source_assets USING btree (retry_at, id) WHERE (file_id IS NULL)
+  index CREATE UNIQUE INDEX ux_source_assets_favicon ON scfd.source_assets USING btree (content_source_id) WHERE (kind = 'favicon'::text)
+table scfd.source_image_policy
+  column collect_after timestamp with time zone not null default now()
+  column is_singleton boolean not null default true
+  column post_presets text[] not null default ARRAY['s1'::text, 's2'::text, 's3'::text, 's4'::text, 's5'::text]
+  constraint source_image_policy_is_singleton_check CHECK (is_singleton)
+  constraint source_image_policy_pkey PRIMARY KEY (is_singleton)
+  constraint source_image_policy_post_presets_check CHECK (((cardinality(post_presets) <= 5) AND (post_presets <@ ARRAY['s1'::text, 's2'::text, 's3'::text, 's4'::text, 's5'::text])))
+table scfd.stage_kind_rewrites
+  column event_id uuid not null
+  column old_value character varying(32) not null
+  column path text[] not null
+  constraint pk_stage_kind_rewrites PRIMARY KEY (event_id, path)
+table scfd.start_address_rewrites
+  column new_scope_key text not null
+  column old_scope_key text not null
+  column old_url text not null
+  column pipeline_id uuid not null
+  constraint pk_start_address_rewrites PRIMARY KEY (pipeline_id)
+table scfd.step_attempts
+  column attempt integer not null
+  column discovered integer not null default 0
+  column finished_at timestamp with time zone
+  column http_status smallint
+  column message text
+  column observed_category_path text
+  column operations jsonb not null default '[]'::jsonb
+  column outcome text
+  column retry_at timestamp with time zone
+  column run_id uuid not null
+  column started_at timestamp with time zone not null
+  column work_item_id uuid not null
+  constraint step_attempts_pkey PRIMARY KEY (work_item_id, attempt)
+  constraint step_attempts_run_id_fkey FOREIGN KEY (run_id) REFERENCES scfd.runs(id) ON DELETE CASCADE
+  constraint step_attempts_work_item_id_fkey FOREIGN KEY (work_item_id) REFERENCES scfd.work_item(id) ON DELETE CASCADE
+  index CREATE INDEX ix_step_attempts_run ON scfd.step_attempts USING btree (run_id, started_at, work_item_id, attempt)
+table scfd.stored_member_rewrites
+  column new_hash uuid not null
+  column original jsonb
+  column part text not null
+  column row_id uuid not null
+  column target character varying(64) not null
+  constraint pk_stored_member_rewrites PRIMARY KEY (target, row_id, part)
+table scfd.stored_name_rewrites
+  column new_name text not null
+  column old_name text
+  column path text[] not null
+  column row_id uuid not null
+  column target character varying(64) not null
+  constraint pk_stored_name_rewrites PRIMARY KEY (target, row_id, path)
+table scfd.subject_events
+  column domain text
+  column event_id uuid not null
+  column id bigint not null identity always
+  column occurred_at timestamp with time zone not null
+  column occurrence_id uuid
+  column payload jsonb not null default '{}'::jsonb
+  column post_id uuid
+  column subject_id uuid not null
+  column subject_type text not null
+  column tx xid8 not null default pg_current_xact_id()
+  column type text not null
+  constraint ck_subject_events_payload CHECK ((jsonb_typeof(payload) = 'object'::text))
+  constraint ck_subject_events_subject_type CHECK ((subject_type = ANY (ARRAY['event'::text, 'listing'::text])))
+  constraint ck_subject_events_type CHECK ((type = ANY (ARRAY['subject.created'::text, 'subject.updated'::text, 'subject.merged'::text, 'subject.split'::text, 'occurrence.added'::text, 'occurrence.updated'::text, 'occurrence.confirmed'::text, 'occurrence.predicted'::text, 'occurrence.removed'::text])))
+  constraint fk_subject_events_subject FOREIGN KEY (subject_id) REFERENCES scfd.subjects(id) ON DELETE CASCADE
+  constraint pk_subject_events PRIMARY KEY (id)
+  constraint ux_subject_events_event_id UNIQUE (event_id)
+  index CREATE INDEX ix_subject_events_cursor ON scfd.subject_events USING btree (tx, id)
+  index CREATE INDEX ix_subject_events_subject ON scfd.subject_events USING btree (subject_id, id)
+table scfd.subject_flags
+  column candidate_id uuid
+  column confidence numeric(4,3)
+  column content_hash bytea not null
+  column created_at timestamp with time zone not null
+  column field text not null
+  column post_id uuid not null
+  column reason text not null
+  column resolved_at timestamp with time zone
+  column use_case text not null
+  constraint ck_subject_flags_confidence CHECK (((confidence IS NULL) OR ((confidence >= (0)::numeric) AND (confidence <= (1)::numeric))))
+  constraint ck_subject_flags_field CHECK ((field = ANY (ARRAY['match'::text, 'name'::text])))
+  constraint ck_subject_flags_hash CHECK ((octet_length(content_hash) = 32))
+  constraint ck_subject_flags_use_case CHECK ((use_case = ANY (ARRAY['extract-event'::text, 'extract-listing'::text])))
+  constraint fk_subject_flags_candidate FOREIGN KEY (candidate_id) REFERENCES scfd.subjects(id) ON DELETE SET NULL
+  constraint fk_subject_flags_post FOREIGN KEY (post_id) REFERENCES scfd.posts(id) ON DELETE CASCADE
+  constraint pk_subject_flags PRIMARY KEY (post_id, content_hash, use_case, field)
+  index CREATE INDEX ix_subject_flags_open ON scfd.subject_flags USING btree (created_at) WHERE (resolved_at IS NULL)
+table scfd.subject_keep_apart
+  column created_at timestamp with time zone not null
+  column left_subject_id uuid not null
+  column right_subject_id uuid not null
+  constraint ck_subject_keep_apart_order CHECK ((left_subject_id < right_subject_id))
+  constraint fk_subject_keep_apart_left FOREIGN KEY (left_subject_id) REFERENCES scfd.subjects(id) ON DELETE CASCADE
+  constraint fk_subject_keep_apart_right FOREIGN KEY (right_subject_id) REFERENCES scfd.subjects(id) ON DELETE CASCADE
+  constraint pk_subject_keep_apart PRIMARY KEY (left_subject_id, right_subject_id)
+table scfd.subject_names
+  column is_key boolean not null
+  column name text not null
+  column subject_id uuid not null
+  constraint fk_subject_names_subject FOREIGN KEY (subject_id) REFERENCES scfd.subjects(id) ON DELETE CASCADE
+  constraint pk_subject_names PRIMARY KEY (subject_id, is_key, name)
+  index CREATE INDEX ix_subject_names_key ON scfd.subject_names USING gin (name gin_trgm_ops) WHERE is_key
+  index CREATE INDEX ix_subject_names_name ON scfd.subject_names USING gin (name gin_trgm_ops) WHERE (NOT is_key)
+table scfd.subject_occurrences
+  column certainty_type text not null
+  column created_at timestamp with time zone not null
+  column ends date
+  column history jsonb not null default '[]'::jsonb
+  column id uuid not null
+  column is_predicted boolean not null default false
+  column label text not null
+  column place jsonb
+  column precision_level text not null
+  column starts date not null
+  column status text not null default 'scheduled'::text
+  column subject_id uuid not null
+  column updated_at timestamp with time zone not null
+  constraint ck_subject_occurrences_certainty CHECK ((certainty_type = ANY (ARRAY['stated'::text, 'estimated'::text])))
+  constraint ck_subject_occurrences_dates CHECK (((ends IS NULL) OR (ends >= starts)))
+  constraint ck_subject_occurrences_history CHECK ((jsonb_typeof(history) = 'array'::text))
+  constraint ck_subject_occurrences_is_predicted CHECK (((NOT is_predicted) OR (certainty_type = 'estimated'::text)))
+  constraint ck_subject_occurrences_label CHECK (((char_length(label) >= 1) AND (char_length(label) <= 40)))
+  constraint ck_subject_occurrences_place CHECK (((place IS NULL) OR (jsonb_typeof(place) = 'object'::text)))
+  constraint ck_subject_occurrences_precision CHECK ((precision_level = ANY (ARRAY['year'::text, 'month'::text, 'day'::text, 'hour'::text, 'minute'::text, 'second'::text])))
+  constraint ck_subject_occurrences_status CHECK ((status = ANY (ARRAY['scheduled'::text, 'cancelled'::text, 'postponed'::text, 'held'::text, 'unknown'::text])))
+  constraint fk_subject_occurrences_subject FOREIGN KEY (subject_id) REFERENCES scfd.subjects(id) ON DELETE CASCADE
+  constraint pk_subject_occurrences PRIMARY KEY (id)
+  index CREATE INDEX ix_subject_occurrences_subject ON scfd.subject_occurrences USING btree (subject_id, starts)
+table scfd.subject_relations
+  column confidence numeric(4,3) not null
+  column content_hash bytea not null
+  column created_at timestamp with time zone not null
+  column occurrence_id uuid
+  column offer jsonb
+  column post_id uuid not null
+  column role_type text not null
+  column subject_id uuid not null
+  column updated_at timestamp with time zone not null
+  column updates text[] not null default '{}'::text[]
+  column use_case text not null
+  constraint ck_subject_relations_confidence CHECK (((confidence >= (0)::numeric) AND (confidence <= (1)::numeric)))
+  constraint ck_subject_relations_hash CHECK ((octet_length(content_hash) = 32))
+  constraint ck_subject_relations_offer CHECK (((offer IS NULL) OR (jsonb_typeof(offer) = 'object'::text)))
+  constraint ck_subject_relations_role CHECK ((role_type = ANY (ARRAY['announcement'::text, 'update'::text, 'report'::text, 'mention'::text, 'unsure'::text])))
+  constraint ck_subject_relations_updates CHECK (((role_type = 'update'::text) OR (cardinality(updates) = 0)))
+  constraint ck_subject_relations_use_case CHECK ((use_case = ANY (ARRAY['extract-event'::text, 'extract-listing'::text])))
+  constraint fk_subject_relations_occurrence FOREIGN KEY (occurrence_id) REFERENCES scfd.subject_occurrences(id) ON DELETE SET NULL
+  constraint fk_subject_relations_post FOREIGN KEY (post_id) REFERENCES scfd.posts(id) ON DELETE CASCADE
+  constraint fk_subject_relations_subject FOREIGN KEY (subject_id) REFERENCES scfd.subjects(id) ON DELETE CASCADE
+  constraint pk_subject_relations PRIMARY KEY (post_id, subject_id)
+  index CREATE INDEX ix_subject_relations_occurrence ON scfd.subject_relations USING btree (occurrence_id) WHERE (occurrence_id IS NOT NULL)
+  index CREATE INDEX ix_subject_relations_offer ON scfd.subject_relations USING btree (((offer ->> 'contentSourceId'::text)), ((offer ->> 'externalKey'::text))) WHERE (offer IS NOT NULL)
+  index CREATE INDEX ix_subject_relations_subject ON scfd.subject_relations USING btree (subject_id, created_at)
+table scfd.subject_type_rewrites
+  column old_value text not null
+  column path text[] not null
+  column row_key text[] not null
+  column row_stamp timestamp with time zone
+  column target character varying(64) not null
+  constraint pk_subject_type_rewrites PRIMARY KEY (target, row_key, path)
+table scfd.subjects
+  column alias_keys text[] not null default '{}'::text[]
+  column aliases text[] not null default '{}'::text[]
+  column cadence_confidence numeric(4,3) not null default 0
+  column cadence_type text not null default 'unknown'::text
+  column created_at timestamp with time zone not null
+  column facts jsonb not null default '{}'::jsonb
+  column first_seen_at timestamp with time zone not null
+  column id uuid not null
+  column last_seen_at timestamp with time zone not null
+  column merged_into uuid
+  column name text not null
+  column name_key text not null
+  column primary_domain text
+  column status text not null default 'active'::text
+  column subject_type text not null
+  column updated_at timestamp with time zone not null
+  constraint ck_subjects_cadence CHECK ((cadence_type = ANY (ARRAY['annual'::text, 'semiannual'::text, 'quarterly'::text, 'monthly'::text, 'irregular'::text, 'unknown'::text])))
+  constraint ck_subjects_cadence_confidence CHECK (((cadence_confidence >= (0)::numeric) AND (cadence_confidence <= (1)::numeric)))
+  constraint ck_subjects_facts CHECK ((jsonb_typeof(facts) = 'object'::text))
+  constraint ck_subjects_merge CHECK (((merged_into IS NULL) OR (merged_into <> id)))
+  constraint ck_subjects_name CHECK (((char_length(name) >= 1) AND (char_length(name) <= 300)))
+  constraint ck_subjects_name_key CHECK ((char_length(name_key) <= 300))
+  constraint ck_subjects_status CHECK ((status = ANY (ARRAY['active'::text, 'sold'::text, 'withdrawn'::text])))
+  constraint ck_subjects_type CHECK ((subject_type = ANY (ARRAY['event'::text, 'listing'::text])))
+  constraint fk_subjects_merged_into FOREIGN KEY (merged_into) REFERENCES scfd.subjects(id)
+  constraint pk_subjects PRIMARY KEY (id)
+  index CREATE INDEX ix_subjects_merged_into ON scfd.subjects USING btree (merged_into) WHERE (merged_into IS NOT NULL)
+  index CREATE INDEX ix_subjects_open ON scfd.subjects USING btree (subject_type, last_seen_at DESC) WHERE (merged_into IS NULL)
+  trigger CREATE TRIGGER trg_subjects_write_names AFTER INSERT OR UPDATE OF name, name_key, aliases, alias_keys ON scfd.subjects FOR EACH ROW EXECUTE FUNCTION scfd.write_subject_names()
+table scfd.subscription_event
+  column attempts integer not null default 0
+  column capture_id uuid
+  column delivered_at timestamp with time zone
+  column delivery_state text not null default 'pending'::text
+  column event_id uuid not null
+  column id bigint not null identity always
+  column item_id text not null
+  column last_error text
+  column last_status smallint
+  column link_id uuid
+  column matched jsonb
+  column next_attempt_at timestamp with time zone
+  column occurred_at timestamp with time zone not null
+  column payload jsonb
+  column post_id uuid
+  column post_key text
+  column reason text
+  column revision integer
+  column run_id uuid
+  column subscription_id uuid not null
+  column tx xid8 not null default pg_current_xact_id()
+  column type text not null
+  constraint ck_subscription_event_delivery CHECK ((delivery_state = ANY (ARRAY['pending'::text, 'sending'::text, 'retrying'::text, 'delivered'::text, 'dead'::text, 'skipped'::text])))
+  constraint ck_subscription_event_matched CHECK (((matched IS NULL) OR (jsonb_typeof(matched) = 'object'::text)))
+  constraint ck_subscription_event_reason CHECK (((reason IS NULL) OR (reason = ANY (ARRAY['ingest'::text, 'backfill'::text, 'resync'::text]))))
+  constraint ck_subscription_event_type CHECK ((type = ANY (ARRAY['post.new'::text, 'post.changed'::text, 'post.extracted'::text, 'link.state'::text, 'pipeline.run'::text, 'pipeline.health'::text, 'post.merged'::text, 'post.unmerged'::text, 'post.purged'::text, 'post.relisted'::text, 'post.unmatched'::text])))
+  constraint fk_subscription_event_subscription FOREIGN KEY (subscription_id) REFERENCES scfd.subscriptions(id) ON DELETE CASCADE
+  constraint pk_subscription_event PRIMARY KEY (id)
+  constraint ux_subscription_event_event_id UNIQUE (event_id)
+  index CREATE INDEX ix_subscription_event_cursor ON scfd.subscription_event USING btree (subscription_id, tx, id)
+  index CREATE INDEX ix_subscription_event_post ON scfd.subscription_event USING btree (subscription_id, post_key, id) WHERE (post_key IS NOT NULL)
+  index CREATE INDEX ix_subscription_event_push ON scfd.subscription_event USING btree (next_attempt_at) WHERE (delivery_state = ANY (ARRAY['pending'::text, 'retrying'::text]))
+  index CREATE INDEX ix_subscription_post_history ON scfd.subscription_event USING btree (subscription_id, post_id, id DESC) WHERE (post_id IS NOT NULL)
+  index CREATE UNIQUE INDEX ux_subscription_item_type ON scfd.subscription_event USING btree (subscription_id, item_id, type)
+table scfd.subscription_selectors
+  column counts jsonb not null default '{}'::jsonb
+  column created_at timestamp with time zone not null
+  column selector jsonb not null
+  column subscription_id uuid not null
+  column updated_by text
+  column version integer not null
+  column window_since timestamp with time zone
+  constraint ck_subscription_selectors_counts CHECK ((jsonb_typeof(counts) = 'object'::text))
+  constraint ck_subscription_selectors_updated_by CHECK (((updated_by IS NULL) OR (char_length(updated_by) <= 200)))
+  constraint ck_subscription_selectors_version CHECK ((version > 0))
+  constraint fk_subscription_selectors_subscription FOREIGN KEY (subscription_id) REFERENCES scfd.subscriptions(id) ON DELETE CASCADE
+  constraint pk_subscription_selectors PRIMARY KEY (subscription_id, version)
+table scfd.subscriptions
+  column backfill_mode_type text not null default 'live'::text
+  column backfill_since timestamp with time zone
+  column context jsonb not null default '{}'::jsonb
+  column created_at timestamp with time zone not null
+  column endpoint_state text not null default 'healthy'::text
+  column filter_key text
+  column id uuid not null
+  column is_ai_wanted boolean not null default false
+  column last_read_at timestamp with time zone
+  column max_staleness interval
+  column mode_type text not null
+  column name text
+  column pipeline_id uuid
+  column rules jsonb not null default '[]'::jsonb
+  column schema text
+  column selector jsonb
+  column selector_version integer
+  column status text not null default 'active'::text
+  column tenant_id uuid not null
+  column type text not null
+  column webhook_secret text
+  column webhook_url text
+  constraint ck_subscription_filter_key CHECK (((filter_key IS NULL) OR ((length(filter_key) >= 1) AND (length(filter_key) <= 200))))
+  constraint ck_subscriptions_backfill CHECK ((((backfill_mode_type = 'since'::text) = (backfill_since IS NOT NULL)) AND (backfill_mode_type = ANY (ARRAY['live'::text, 'none'::text, 'since'::text]))))
+  constraint ck_subscriptions_channel CHECK (((type = 'channel'::text) = (pipeline_id IS NOT NULL)))
+  constraint ck_subscriptions_endpoint CHECK ((endpoint_state = ANY (ARRAY['healthy'::text, 'degraded'::text, 'suspended'::text])))
+  constraint ck_subscriptions_kind CHECK ((type = ANY (ARRAY['channel'::text, 'tag'::text, 'keyword'::text, 'selector'::text])))
+  constraint ck_subscriptions_mode CHECK ((mode_type = ANY (ARRAY['webhook'::text, 'pull'::text, 'both'::text])))
+  constraint ck_subscriptions_name CHECK (((name IS NULL) OR (name ~ '^[a-z0-9][a-z0-9-]{0,63}$'::text)))
+  constraint ck_subscriptions_selector CHECK ((((type = 'selector'::text) = (selector IS NOT NULL)) AND ((selector IS NULL) = (selector_version IS NULL)) AND ((selector_version IS NULL) OR (selector_version > 0)) AND ((type <> 'selector'::text) OR ((name IS NOT NULL) AND (filter_key IS NULL)))))
+  constraint ck_subscriptions_selector_object CHECK (((selector IS NULL) OR (jsonb_typeof(selector) = 'object'::text)))
+  constraint ck_subscriptions_state CHECK ((status = ANY (ARRAY['active'::text, 'suspended'::text, 'archived'::text])))
+  constraint ck_subscriptions_webhook CHECK (((mode_type = 'pull'::text) OR (webhook_url IS NOT NULL)))
+  constraint fk_subscriptions_pipeline FOREIGN KEY (pipeline_id) REFERENCES scfd.pipelines(id)
+  constraint fk_subscriptions_tenant FOREIGN KEY (tenant_id) REFERENCES scfd.tenants(id)
+  constraint pk_subscriptions PRIMARY KEY (id)
+  index CREATE INDEX ix_subscriptions_pipeline ON scfd.subscriptions USING btree (pipeline_id) WHERE (pipeline_id IS NOT NULL)
+  index CREATE INDEX ix_subscriptions_tenant ON scfd.subscriptions USING btree (tenant_id)
+  index CREATE UNIQUE INDEX ux_subscriptions_tenant_name ON scfd.subscriptions USING btree (tenant_id, name) WHERE ((name IS NOT NULL) AND (status <> 'archived'::text))
+table scfd.taxonomy_nodes
+  column iab_id text
+  column is_active boolean not null default true
+  column is_extension boolean not null default false
+  column key text not null
+  column label text not null
+  column parent_key text
+  column tier smallint not null
+  constraint ck_taxonomy_nodes_key CHECK ((key ~ '^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$'::text))
+  constraint ck_taxonomy_nodes_label CHECK (((length(label) >= 1) AND (length(label) <= 200)))
+  constraint ck_taxonomy_nodes_parent CHECK (((parent_key IS NULL) OR ("left"(key, (length(parent_key) + 1)) = (parent_key || '/'::text))))
+  constraint ck_taxonomy_nodes_source CHECK ((is_extension OR (iab_id IS NOT NULL)))
+  constraint ck_taxonomy_nodes_tier CHECK ((((tier >= 1) AND (tier <= 6)) AND ((tier = 1) = (parent_key IS NULL))))
+  constraint fk_taxonomy_nodes_parent FOREIGN KEY (parent_key) REFERENCES scfd.taxonomy_nodes(key)
+  constraint pk_taxonomy_nodes PRIMARY KEY (key)
+  index CREATE INDEX ix_taxonomy_nodes_parent ON scfd.taxonomy_nodes USING btree (parent_key)
+  index CREATE UNIQUE INDEX ux_taxonomy_nodes_iab ON scfd.taxonomy_nodes USING btree (iab_id) WHERE (iab_id IS NOT NULL)
+table scfd.tenants
+  column created_at timestamp with time zone not null
+  column id uuid not null
+  column is_platform_credentials_allowed boolean not null default false
+  column name text not null
+  column slug text not null
+  column status text not null default 'active'::text
+  constraint ck_tenants_state CHECK ((status = ANY (ARRAY['active'::text, 'suspended'::text])))
+  constraint pk_tenants PRIMARY KEY (id)
+  constraint ux_tenants_slug UNIQUE (slug)
+table scfd.work_item
+  column attempts integer not null default 0
+  column bucket_key text
+  column created_at timestamp with time zone not null
+  column due_at timestamp with time zone not null
+  column finished_at timestamp with time zone
+  column host_key text not null
+  column id uuid not null
+  column lane text not null default 'default'::text
+  column last_error text
+  column lease_owner text
+  column lease_until timestamp with time zone
+  column not_before timestamp with time zone not null
+  column outcome text
+  column payload jsonb
+  column pipeline_id uuid not null
+  column plan_ref jsonb not null default '{}'::jsonb
+  column priority smallint not null default 3
+  column route text
+  column run_id uuid not null
+  column section_url text
+  column state text not null default 'queued'::text
+  column step text not null
+  column target text not null
+  constraint ck_work_item_priority CHECK (((priority >= 0) AND (priority <= 4)))
+  constraint ck_work_item_route CHECK (((route IS NULL) OR (route = ANY (ARRAY['static'::text, 'render'::text, 'api'::text, 'provider'::text]))))
+  constraint ck_work_item_state CHECK ((state = ANY (ARRAY['queued'::text, 'running'::text, 'done'::text, 'failed'::text, 'gone'::text, 'blocked'::text])))
+  constraint fk_work_item_pipeline FOREIGN KEY (pipeline_id) REFERENCES scfd.pipelines(id)
+  constraint fk_work_item_run FOREIGN KEY (run_id) REFERENCES scfd.runs(id) ON DELETE CASCADE
+  constraint pk_work_item PRIMARY KEY (id)
+  constraint ux_work_item_target UNIQUE (run_id, step, target)
+  index CREATE INDEX ix_work_item_claim ON scfd.work_item USING btree (host_key, lane, priority DESC, due_at) WHERE (state = 'queued'::text)
+  index CREATE INDEX ix_work_item_host_lane ON scfd.work_item USING btree (host_key, lane)
+  index CREATE INDEX ix_work_item_lease ON scfd.work_item USING btree (lease_until) WHERE (state = 'running'::text)
+  index CREATE INDEX ix_work_item_open ON scfd.work_item USING btree (priority DESC, due_at, id) WHERE (state = ANY (ARRAY['queued'::text, 'running'::text]))
+  index CREATE INDEX ix_work_item_run ON scfd.work_item USING btree (run_id, state)

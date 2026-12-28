@@ -1,0 +1,71 @@
+001-baseline
+  the rollback leaves + extension pg_trgm in public
+008-pipeline-stages
+  the rollback leaves - table public.harvest_runs: constraint ck_harvest_runs_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'sweep'::text, 'check'::text, 'metrics'::text, 'link'::text, 'intake'::text])))
+  the rollback leaves - table public.harvest_schedules: constraint ck_harvest_schedules_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'check'::text, 'metrics'::text])))
+  the rollback leaves + table public.harvest_runs: constraint ck_harvest_runs_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'sweep'::text, 'check'::text, 'metrics'::text, 'link'::text, 'intake'::text]))) NOT VALID
+  the rollback leaves + table public.harvest_schedules: constraint ck_harvest_schedules_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'check'::text, 'metrics'::text]))) NOT VALID
+  public.harvest_runs loses 1 of 3 rows and gains 0
+  public.harvest_work_item loses 1 of 2 rows and gains 0
+013-post-extractions
+  public.harvest_post_work loses 1 of 2 rows and gains 0
+014-entities
+  public.harvest_post_work loses 1 of 3 rows and gains 0
+018-subscription-selectors
+  public.harvest_subscription_event loses 1 of 2 rows and gains 0
+  public.harvest_subscriptions loses 1 of 3 rows and gains 0
+032-scfd-schema
+  the rollback leaves - table public.harvest_runs: constraint ck_harvest_runs_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'sweep'::text, 'check'::text, 'metrics'::text, 'link'::text, 'intake'::text, 'harvest'::text, 'process'::text]))) NOT VALID
+  the rollback leaves - table public.harvest_schedules: constraint ck_harvest_schedules_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'check'::text, 'metrics'::text, 'harvest'::text, 'process'::text]))) NOT VALID
+  the rollback leaves + table public.harvest_runs: constraint ck_harvest_runs_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'sweep'::text, 'check'::text, 'metrics'::text, 'link'::text, 'intake'::text, 'harvest'::text, 'process'::text])))
+  the rollback leaves + table public.harvest_schedules: constraint ck_harvest_schedules_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'check'::text, 'metrics'::text, 'harvest'::text, 'process'::text])))
+033-scfd-object-names
+  the rollback leaves - table scfd.runs: constraint ck_harvest_runs_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'sweep'::text, 'check'::text, 'metrics'::text, 'link'::text, 'intake'::text, 'harvest'::text, 'process'::text]))) NOT VALID
+  the rollback leaves - table scfd.schedules: constraint ck_harvest_schedules_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'check'::text, 'metrics'::text, 'harvest'::text, 'process'::text]))) NOT VALID
+  the rollback leaves + table scfd.runs: constraint ck_harvest_runs_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'sweep'::text, 'check'::text, 'metrics'::text, 'link'::text, 'intake'::text, 'harvest'::text, 'process'::text])))
+  the rollback leaves + table scfd.schedules: constraint ck_harvest_schedules_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'check'::text, 'metrics'::text, 'harvest'::text, 'process'::text])))
+035-stage-names
+  the rollback leaves - table scfd.runs: constraint ck_runs_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'sweep'::text, 'check'::text, 'metrics'::text, 'link'::text, 'intake'::text, 'harvest'::text, 'process'::text]))) NOT VALID
+  the rollback leaves - table scfd.schedules: constraint ck_schedules_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'check'::text, 'metrics'::text, 'harvest'::text, 'process'::text]))) NOT VALID
+  the rollback leaves + table scfd.runs: constraint ck_runs_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'sweep'::text, 'check'::text, 'metrics'::text, 'link'::text, 'intake'::text, 'harvest'::text, 'process'::text])))
+  the rollback leaves + table scfd.schedules: constraint ck_schedules_kind CHECK ((kind = ANY (ARRAY['capture'::text, 'discover'::text, 'refresh'::text, 'check'::text, 'metrics'::text, 'harvest'::text, 'process'::text])))
+059-publisher-snake-keys
+  scfd.post_publishers does not get back updated_at
+066-payload-stage-kinds
+  scfd.stage_kind_rewrites is reshaped with no row in it
+068-subject-type-values
+  scfd.subject_type_rewrites is reshaped with no row in it
+069-predicate-and-update-keys
+  scfd.predicate_key_rewrites is reshaped with no row in it
+070-stored-predicate-and-update-names
+  scfd.stored_name_rewrites is reshaped with no row in it
+071-post-update-and-result-names
+  scfd.nested_name_rewrites is reshaped with no row in it
+072-saved-reading-listing-names
+  scfd.copied_listing_rewrites is reshaped with no row in it
+074-reader-evidence-names
+  scfd.reader_key_rewrites is reshaped with no row in it
+075-opengraph-reader-keys
+  scfd.opengraph_key_rewrites is reshaped with no row in it
+076-publisher-description-required
+  scfd.publisher_description_fills is reshaped with no row in it
+081-post-source-shape
+  the rollback leaves - enum scfd.post_source_family: page, structured, site, render, api, feed, link, listing, telegram, whatsapp, instagram, facebook, youtube, threads, x, intake, manual
+  the rollback leaves + enum scfd.post_source_family: page, structured, site, render, api, feed, link, listing, telegram, whatsapp, instagram, facebook, youtube, threads, x, tiktok, intake, manual
+  scfd.post_sources does not get back key
+082-drop-source-check-policy
+  the rollback leaves - table scfd.post_sources: constraint fk_post_sources_check_policy FOREIGN KEY (check_policy_id) REFERENCES scfd.check_policies(id)
+  the rollback leaves + table scfd.post_sources: constraint fk_sources_check_policy FOREIGN KEY (check_policy_id) REFERENCES scfd.check_policies(id)
+089-content-sources
+  scfd.content_key_rewrites is reshaped with no row in it
+  scfd.content_sources does not get back updated_at
+090-content-source-rename
+  scfd.content_source_settings loses 2 of 2 rows and gains 2
+102-robots-per-origin
+  scfd.host_state does not get back robots
+105-olx-start-addresses
+  scfd.start_address_rewrites is reshaped with no row in it
+106-stored-member-names
+  scfd.stored_member_rewrites is reshaped with no row in it
+112-category-declaration
+  scfd.content_source_categories does not get back route
