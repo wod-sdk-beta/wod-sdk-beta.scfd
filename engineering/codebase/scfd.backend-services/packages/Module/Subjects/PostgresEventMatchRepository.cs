@@ -41,10 +41,11 @@ internal static class PostgresEventMatchRepository
     /// <param name="postId">The post the evidence came from; subjects the post was kept apart from are skipped.</param>
     /// <param name="evidence">The post's evidence.</param>
     /// <param name="alternate">A further name to match, or null.</param>
+    /// <param name="today">The day a candidate's nearest run is counted from when the evidence names no date.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>At most three subjects; none without a name key or if a source of one is not <c>auto</c>.</returns>
     internal static async Task<EventMatchModel[]> FindAsync(NpgsqlConnection connection, Guid postId, EventMatchEvidence evidence,
-        string? alternate, CancellationToken ct)
+        string? alternate, DateOnly today, CancellationToken ct)
     {
         string[] keys = [.. new[] { evidence.Name, evidence.OriginalName, alternate }.Select(SubjectNames.Key)
             .Where(key => key.Length > 0).Distinct(StringComparer.Ordinal)];
@@ -80,7 +81,7 @@ internal static class PostgresEventMatchRepository
                     AND lower(trim(COALESCE(o.place->>'venue',e.facts->'place'->>'venue','')))=lower(trim(@venue)) AS same_venue
                 FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.is_predicted
                 ORDER BY exact_dates DESC,same_venue DESC,
-                  abs(o.starts-COALESCE(CAST(@start AS date),current_date)),o.id LIMIT 1
+                  abs(o.starts-COALESCE(CAST(@start AS date),CAST(@today AS date))),o.id LIMIT 1
               ) o ON true
               WHERE e.subject_type='event' AND e.merged_into IS NULL
                 AND NOT EXISTS (
@@ -105,7 +106,7 @@ internal static class PostgresEventMatchRepository
             ORDER BY COALESCE(q.same_registration,false) DESC,(q.name_score>=.9) DESC,
                 COALESCE((q.exact_dates AND (q.same_venue OR q.same_organizer)),false) DESC,
                 q.name_score DESC,q.last_seen_at DESC,q.id LIMIT @limit
-            """, ("post", postId), ("keys", keys), ("start", start), ("end", end),
+            """, ("post", postId), ("keys", keys), ("start", start), ("end", end), ("today", today),
             ("venue", evidence.Venue), ("organizer", evidence.Organizer), ("registration", evidence.RegistrationUrl),
             ("floor", NameFloor), ("limit", ResultLimit), ("limitText", EvidenceLimit * 2));
         var results = new List<EventMatchModel>();

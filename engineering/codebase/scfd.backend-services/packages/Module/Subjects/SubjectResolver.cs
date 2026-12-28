@@ -192,9 +192,17 @@ internal sealed partial class SubjectResolver(NpgsqlConnection connection, Npgsq
                         rows.Add(match = NewOccurrence(subject, span, said.Current));
                     else if (match.IsPredicted)
                         Confirm(match, span, said.Current.Place, postId);
-                    else if (CanChange(match, said.Current) && CanRestate(match, span, rows, said))
-                        MoveDates(match, span, postId);
+                    // The run takes the post's days, or those of another announcement that share a day with them and end later.
+                    else if (CanChange(match, said.Current) && CanRestate(match, span, rows, said)
+                             && Lengthened(span, [.. Changes.Live(rows).Where(other => other.Id != match.Id)], said) is var days && !IsSame(match, days))
+                        MoveDates(match, days, postId);
                     about.Add(match);
+                }
+                // A run that took the longer days of one date may have left another date of the post without one.
+                foreach (var span in spans.Where(span => CanAdd(span, said) && Find(rows, span, said.Current, said) is null).ToList())
+                {
+                    rows.Add(NewOccurrence(subject, span, said.Current));
+                    about.Add(rows[^1]);
                 }
                 // A repeat whose days have no run and get none keeps the one it is bound to.
                 target = about.FirstOrDefault() ?? (spans.Count == 0 ? ByYear(rows, editionYear)

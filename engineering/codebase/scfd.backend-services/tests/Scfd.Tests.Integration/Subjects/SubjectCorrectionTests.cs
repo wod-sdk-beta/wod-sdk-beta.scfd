@@ -560,6 +560,48 @@ public sealed class SubjectCorrectionTests
     }
 
     [Theory]
+    [InlineData(false, "2026-12-20/2026-12-22 scheduled Old Hall [dates]")]
+    [InlineData(true, "2026-12-20/2026-12-22 scheduled Old Hall []")]
+    public async Task Announcements_ShouldShareOneRunOnTheDaysThatEndLast_WhenTheirDaysShareADay(bool isLongerFirst, string runs)
+    {
+        await using var host = await StartAsync();
+        string day = Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"), days = Event(Fair, null, [Run("2026-12-20", "2026-12-22")], venue: "Old Hall");
+
+        await host.EventAsync("first", isLongerFirst ? days : day);
+        await host.EventAsync("second", isLongerFirst ? day : days);
+
+        (await RunsAsync(host)).Should().Be(runs);
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Announcement_ShouldStillHaveItsRun_WhenTheShorterDaysOfAnotherPostHavePassed()
+    {
+        await using var host = await StartAsync();
+        var (day, _) = await host.EventAsync("day", Event(Fair, null, [Run("2026-12-21")], venue: "New Hall", status: "postponed"));
+        await host.EventAsync("days", Event(Fair, null, [Run("2026-12-21", "2026-12-22")], venue: "Old Hall"));
+        host.Clock.Advance(TimeSpan.FromDays(33));
+
+        await MergeAwayAsync(host, day);
+
+        (await RunsAsync(host)).Should().StartWith("2026-12-21/2026-12-22 scheduled Old Hall [").And.NotContain(", ");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Announcement_ShouldLengthenARunThatPassed_WhenItsOwnDaysStillGoOn()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("day", Event(Fair, null, [Run("2026-12-21")], venue: "Old Hall"));
+        host.Clock.Advance(TimeSpan.FromDays(33));
+
+        await host.EventAsync("days", Event(Fair, null, [Run("2026-12-21", "2026-12-23")], venue: "Old Hall"));
+
+        (await RunsAsync(host)).Should().Be("2026-12-21/2026-12-23 scheduled Old Hall [dates]");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Announcement_ShouldKeepAnEstimatedDay_ApartFromAnotherDateItStates(bool isEstimateFirst)
@@ -833,6 +875,87 @@ public sealed class SubjectCorrectionTests
         await UnmergeAsync(host, merge);
 
         (await RunsAsync(host)).Should().Be(runs);
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Correction_ShouldGiveARunThatPassedItsAnnouncedDays_WhenTheUpdateThatShortenedItIsTakenBack()
+    {
+        await using var host = await StartAsync();
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-22", "2026-12-25")], venue: "New Hall"));
+        var (news, _) = await host.EventAsync("news", Event(Fair, null, [Run("2026-12-22")], role: "update", changes: ["dates", "status"],
+            relationStatus: "postponed"));
+        (await ToldAsync(host)).Should().Be("2026-12-22 postponed New Hall");
+        host.Clock.Advance(TimeSpan.FromDays(34));
+
+        await CorrectAsync(host, news, "news", Event(Fair, null, [Run("2026-12-21", "2026-12-22")], role: "report", status: "held"));
+
+        (await ToldAsync(host)).Should().Be("2026-12-22/2026-12-25 held New Hall", "the announced days still go on and no update holds the run");
+        await ReplayAsync(host);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Unmerge_ShouldLeaveTheRunsThePostsMade_WhicheverOfTheTwoIsResolvedFirst(bool isSurvivorFirst)
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        await host.EventAsync("held", Event(Fair, null, [Run("2026-10-11")], role: "update", changes: ["dates"]));
+        var (moved, _) = await host.EventAsync("moved", Event(Fair, null, [Run("2026-12-21")], role: "update", changes: ["status"],
+            relationStatus: "postponed"));
+        var (fair, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-10-11")], venue: "New Hall"));
+        (await RunsAsync(host)).Should().StartWith("2026-12-21 postponed New Hall [").And.NotContain(", ");
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        var merge = PostHost.Value(await host.Posts.MergeAsync(fair, moved));
+        (await host.Subjects().ResolveAsync(fair)).ValueOrThrow();
+        await RollAsync(host);
+        (await RunsAsync(host)).Should().StartWith("2026-10-11 ");
+
+        host.Clock.Advance(TimeSpan.FromMinutes(1));
+        PostHost.Value(await host.Posts.UnmergeAsync(merge.Id));
+        foreach (var post in isSurvivorFirst ? new[] { fair, moved } : [moved, fair])
+            (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
+        while (await host.Subjects().ProcessDueAsync() > 0) { }
+
+        (await RunsAsync(host)).Should().StartWith("2026-12-21 postponed New Hall [").And.NotContain(", ");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Unmerge_ShouldWithdrawTheRunThatPassed_WhenThePostsToldAgainMakeNoRunOfItsDays()
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        var (held, _) = await host.EventAsync("held", Event(Fair, null, [Run("2026-10-11")], role: "update", changes: ["dates"]));
+        string postponed = Event(Fair, null, [Run("2026-10-11"), Run("2026-11-16", "2026-11-26")], role: "update", changes: ["dates", "status"],
+            relationStatus: "postponed", venue: "Old Hall");
+        var (moved, _) = await host.EventAsync("moved", postponed);
+        (await RunsAsync(host)).Should().Be("2026-11-16/2026-11-26 postponed Old Hall [dates,status,place]");
+        var merge = await MergeAwayAsync(host, held);
+        await RerunAsync(host, moved, postponed);
+        (await RunsAsync(host)).Should().StartWith("2026-10-11 postponed Old Hall [], 2026-11-16/2026-11-26 ", "the postponement alone names both");
+
+        await UnmergeAsync(host, merge);
+
+        (await RunsAsync(host)).Should().StartWith("2026-11-16/2026-11-26 postponed Old Hall [").And.NotContain(", ");
+        await ReplayAsync(host);
+    }
+
+    [Fact]
+    public async Task Unmerge_ShouldTellThePostInItsPlace_WhenItIsTheLatestOfTheEvent()
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-19", "2026-12-22")], venue: "New Hall"));
+        var (news, _) = await host.EventAsync("news", Event(Fair, null, [Run("2026-12-18")], role: "report", venue: "Old Hall"));
+        await CorrectAsync(host, news, "news", Event(Fair, null, [Run("2026-12-18"), Run("2027-01-08")], role: "update",
+            changes: ["place", "status"], relationStatus: "postponed", venue: "Old Hall"));
+        string runs = await ToldAsync(host);
+        runs.Should().Be("2026-12-18 postponed Old Hall, 2027-01-08 postponed Old Hall");
+
+        var merge = await MergeAwayAsync(host, news);
+        (await ToldAsync(host)).Should().Be("2026-12-19/2026-12-22 scheduled New Hall");
+        await UnmergeAsync(host, merge);
+
+        (await ToldAsync(host)).Should().Be(runs);
         await ReplayAsync(host);
     }
 
@@ -1318,6 +1441,12 @@ public sealed class SubjectCorrectionTests
     private static Task<string> RunsAsync(TagsHost host) => host.ScalarAsync<string>("""
         SELECT COALESCE(string_agg(concat(o.starts,'/' || o.ends,' ',o.status,' ',COALESCE(o.place->>'venue','-'),' [',
             (SELECT string_agg(h->>'field',',' ORDER BY n) FROM jsonb_array_elements(o.history) WITH ORDINALITY AS t(h,n)),']'),', ' ORDER BY o.starts,o.ends NULLS FIRST),'')
+        FROM scfd.subject_occurrences o WHERE NOT o.is_predicted
+        """);
+
+    /// <summary>Reads every real run as its dates, status and venue.</summary>
+    private static Task<string> ToldAsync(TagsHost host) => host.ScalarAsync<string>("""
+        SELECT COALESCE(string_agg(concat(o.starts,'/' || o.ends,' ',o.status,' ',COALESCE(o.place->>'venue','-')),', ' ORDER BY o.starts,o.ends NULLS FIRST),'')
         FROM scfd.subject_occurrences o WHERE NOT o.is_predicted
         """);
 

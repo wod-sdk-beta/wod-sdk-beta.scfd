@@ -24,8 +24,6 @@ public sealed class ClockReadTests
         ("Scfd.Api.Sources.Upgrade.PublisherLogoBackfill", "now()", "a one-off upgrade verb; nothing compares the time it stamps"),
         ("WoD.Sdk.Beta.Be.Scfd.Module.ScfdStoreStartupExtensions", "now()",
             "judges the month scfd.ensure_capture_partitions (migration 096) makes partitions for on the database's clock"),
-        ("WoD.Sdk.Beta.Be.Scfd.Module.Subjects.PostgresEventMatchRepository", "current_date",
-            "only orders a candidate's dates when the post names none; its caller passes no date yet"),
     ];
 
     [Fact]

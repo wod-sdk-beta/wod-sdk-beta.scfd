@@ -34,6 +34,9 @@ internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Ro
     /// <summary>Gets the year of the edition the post names, if any.</summary>
     internal int? EditionYear { get; } = SubjectNames.Year(Answer?.EditionLabel);
 
+    /// <summary>Gets whether an undone merge gave the post back and the event was not told with it since.</summary>
+    internal bool WasAway { get; init; }
+
     /// <summary>Gets the day the post told this.</summary>
     internal DateOnly ToldOn => DateOnly.FromDateTime(ToldAt.UtcDateTime);
 
@@ -83,9 +86,16 @@ internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Ro
 /// <param name="Others">The other live posts' statements.</param>
 internal sealed record EventStatements(EventStatement Current, bool IsBound, bool IsRepeat, IReadOnlyList<EventStatement> Others)
 {
-    /// <summary>Whether a post told later was answered first, or this post's text got another answer.</summary>
-    internal bool IsOutOfOrder => !IsRepeat && (IsBound && Current.Previous is null || Others.Any(by => by.Answer is not null && by.IsAfter(Current)));
+    /// <summary>Whether a post told later was answered first, this post's text got another answer, or a post is back.</summary>
+    internal bool IsOutOfOrder => All.Any(by => by.WasAway)
+        || !IsRepeat && (IsBound && Current.Previous is null || Others.Any(by => by.Answer is not null && by.IsAfter(Current)));
+
+    /// <summary>Gets what the resolving post told before its present text, for when every post is told again.</summary>
+    internal EventStatement? Earlier { get; init; }
 
     /// <summary>Gets every live statement, the resolving post's first.</summary>
     internal IEnumerable<EventStatement> All => Others.Prepend(Current);
+
+    /// <summary>Gets the statements told now: the resolving post's unless it repeats, and those of posts given back.</summary>
+    internal IEnumerable<EventStatement> ToldNow => All.Where(by => by.WasAway || !IsRepeat && by.PostId == Current.PostId);
 }

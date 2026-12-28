@@ -58,15 +58,13 @@ internal sealed partial class SubjectResolver
     private async Task<EventStatements> ReadStatementsAsync(SubjectPost post, ExtractEventAnswer answer, SubjectAnswer saved, Guid subjectId,
         SubjectBinding? binding, CancellationToken ct)
     {
-        // A post given back by an unmerge tells its text anew.
-        if (binding is { WasAway: true })
-            binding = null;
         bool isSameText = binding is not null && binding.ContentHash.AsSpan().SequenceEqual(post.ContentHash);
-        var earlier = isSameText ? null : EventStatement.ToldEarlier(post.PostId, binding?.OccurrenceId, post.Telling, post.FirstSeenAt, post.PostedAt);
+        var earlier = EventStatement.ToldEarlier(post.PostId, binding?.OccurrenceId, post.Telling, post.FirstSeenAt, post.PostedAt);
+        var told = EventStatement.Told(post.PostId, binding?.OccurrenceId, saved.Role, answer, post.Telling);
 
-        return new(EventStatement.Told(post.PostId, binding?.OccurrenceId, saved.Role, answer, post.Telling).After(earlier),
+        return new(told.After(isSameText ? null : earlier) with { WasAway = binding is { WasAway: true } },
             binding is not null, isSameText && saved.UpdatedAt <= binding!.UpdatedAt,
-            await PostgresSubjectRepository.ReadStatementsAsync(connection, transaction, subjectId, post.PostId, ct));
+            await PostgresSubjectRepository.ReadStatementsAsync(connection, transaction, subjectId, post.PostId, ct)) { Earlier = told.After(earlier).Previous };
     }
 
     /// <summary>Brings the event to what its posts tell once this one is among them.</summary>
@@ -94,7 +92,9 @@ internal sealed partial class SubjectResolver
         subject.Facts = new JsonObject();
 
         var told = new Dictionary<Guid, (EventStatement By, OccurrenceEntity? Run)>();
-        foreach (var by in said.All.SelectMany(by => new[] { by.Previous, by }).OfType<EventStatement>().Where(by => by.Answer is not null).OrderBy(by => by.Order))
+        // The resolving post is told as the others are: its text before, then the present one.
+        var all = said.Others.Prepend(said.Current with { Previous = said.Current.Previous ?? said.Earlier });
+        foreach (var by in all.SelectMany(by => new[] { by.Previous, by }).OfType<EventStatement>().Where(by => by.Answer is not null).OrderBy(by => by.Order))
         {
             var before = told.TryGetValue(by.PostId, out var earlier) ? earlier.By : null;
             var step = new EventStatements(by with { OccurrenceId = before?.OccurrenceId, Previous = before }, before is not null, IsRepeat: false,
@@ -112,7 +112,8 @@ internal sealed partial class SubjectResolver
         Adopt(rows, stored, [.. teller.Changes.Live(retold).Where(row => !row.IsPredicted)], said);
 
         var bound = told.ToDictionary(post => post.Key, post => post.Value.Run is { } run && rows.Contains(run) ? run.Id : (Guid?)null);
-        EventStatement Rebound(EventStatement by) => by with { OccurrenceId = bound.TryGetValue(by.PostId, out var id) ? id : by.OccurrenceId };
+        EventStatement Rebound(EventStatement by) =>
+            by with { OccurrenceId = bound.TryGetValue(by.PostId, out var id) ? id : by.OccurrenceId, WasAway = false };
         // Told once more as a repeat: what the post said before its edit is behind it by now.
         var current = Rebound(said.Current) with { Previous = null };
         var (target, updates, _) = Tell(subject, rows, new(current, IsBound: true, IsRepeat: true, [.. said.Others.Select(Rebound)]));
@@ -124,6 +125,7 @@ internal sealed partial class SubjectResolver
     private void Adopt(List<OccurrenceEntity> rows, List<OccurrenceEntity> stored, List<OccurrenceEntity> retold, EventStatements said)
     {
         bool CanRemove(OccurrenceEntity row) => !row.IsPredicted && IsAhead(row) && !said.Others.Any(by => by.Answer is null && by.OccurrenceId == row.Id);
+        bool IsToldNow(OccurrenceEntity row) => said.ToldNow.Any(by => IsTellingOf(by, row));
 
         foreach (var find in new Func<OccurrenceEntity, OccurrenceEntity?>[]
                  {
@@ -137,9 +139,9 @@ internal sealed partial class SubjectResolver
                 {
                     retold.Remove(run);
                     stored.Remove(row);
-                    // A run that has passed changes only by a post that states the days it is on or was on, or when a
+                    // A run that has passed changes only by a post told now that states the days it is on or was on, or when a
                     // postponement, told in its place, moved it off them.
-                    if (!row.IsPredicted && !IsAhead(row) && !IsTellingOf(said.Current, row) && !said.Current.Spans.Any(span => WasOn(run, span))
+                    if (!row.IsPredicted && !IsAhead(row) && !IsToldNow(row) && !said.ToldNow.Any(by => by.Spans.Any(span => WasOn(run, span)))
                         && !IsPostponedOff(run, row, said))
                         continue;
 
@@ -152,7 +154,9 @@ internal sealed partial class SubjectResolver
             Changes.Add(run);
             rows.Add(run);
         }
-        foreach (var row in stored.Where(CanRemove))
+        // A run that has passed and that the posts told again do not make goes when one told now states its days.
+        foreach (var row in stored.Where(row => CanRemove(row)
+                     || !row.IsPredicted && !IsAhead(row) && said.ToldNow.Any(by => by.Spans.Any(span => IsOn(row, span)))))
             Changes.Remove(row);
     }
 
@@ -282,7 +286,7 @@ internal sealed partial class SubjectResolver
     private bool IsLate(EventStatements said, IEnumerable<OccurrenceEntity> rows) =>
         said.Current.Status == OccurrenceStatus.Postponed && !said.IsRepeat && !rows.Any(row => !row.IsPredicted && IsAhead(row));
 
-    /// <summary>Whether the post's dates replace a run's: as its news, or when no live post states the run's.</summary>
+    /// <summary>Whether the post's dates replace a run's: as news, as later days, or when no live post states them.</summary>
     private bool CanRestate(OccurrenceEntity row, EventSpan span, IReadOnlyCollection<OccurrenceEntity> rows, EventStatements said)
     {
         // A post that tells nothing new changes nothing.
@@ -296,6 +300,8 @@ internal sealed partial class SubjectResolver
         bool isOverlapping = IsOverlapping(row, span);
         if (row.Certainty == "stated" && !span.IsStated || isOverlapping && Rank(span.Precision) < Rank(row.Precision))
             return false;
+        if (said.Current.Role == "announcement" && IsLengthening(span, SpanOf(row), Changes.Live(rows).Where(other => other.Id != row.Id), said))
+            return true;
         // A finer date refines a year or a month; a time of day must not cut a run of days short.
         if (row.Certainty != "stated" && span.IsStated || isOverlapping && Rank(span.Precision) > Rank(row.Precision)
             && (Rank(row.Precision) < DayRank || row.Starts == span.Starts && SubjectEntityRules.Last(row) == span.Last))
@@ -303,6 +309,23 @@ internal sealed partial class SubjectResolver
 
         return said.Current.Previous is { } previous && RunsOf(previous, rows, said).Contains(row.Id) ? !previous.Spans.Contains(span)
             : said.Current.Role == "update";
+    }
+
+    /// <summary>Whether an announcement's days are those of the run on other days: they share a day and end later.</summary>
+    /// <remarks>Days a moving update states hold, and so does another run that lasts as long.</remarks>
+    private static bool IsLengthening(EventSpan span, EventSpan days, IEnumerable<OccurrenceEntity> others, EventStatements said) =>
+        HasDays(span) && HasDays(days) && HasOverlap(span, days) && span.Last > days.Last
+        && !said.All.Any(by => by.IsMoving && by.Spans.Contains(days))
+        && !others.Any(other => !other.IsPredicted && IsOverlapping(other, span) && SubjectEntityRules.Last(other) >= span.Last);
+
+    /// <summary>Returns the days of the run these days belong to: those of the announcement that ends last.</summary>
+    private static EventSpan Lengthened(EventSpan days, IReadOnlyCollection<OccurrenceEntity> others, EventStatements said)
+    {
+        while (said.All.Where(by => by.Role == "announcement").SelectMany(by => by.Spans).Where(span => IsLengthening(span, days, others, said))
+                   .MaxBy(span => span.Last) is { } longer)
+            days = longer;
+
+        return days;
     }
 
     /// <summary>Brings the runs to what live posts state now: none ahead is missing, none is unsupported.</summary>
@@ -319,6 +342,10 @@ internal sealed partial class SubjectResolver
         foreach (var row in ahead.Where(row => !row.IsPredicted))
             if (!TrySettleDates(row, rows, said, told, postId))
                 Changes.Remove(row);
+        // A run that has passed, which the resolving post states, takes the days of an announcement that still go on.
+        foreach (var row in told.Where(row => !row.IsPredicted && !said.IsRepeat && !ahead.Contains(row) && CanChange(row, said.Current)).ToList())
+            if (Lengthened(SpanOf(row), [.. Changes.Live(rows).Where(other => other.Id != row.Id)], said) is var days && IsAhead(days.Last) && !IsSame(row, days))
+                MoveDates(row, days, postId);
         // A date that another post moved a run off gets its run back once that post is gone.
         foreach (var by in said.Others.OrderBy(by => by.Rank))
             foreach (var span in Unmet(by, rows, said))
@@ -358,12 +385,10 @@ internal sealed partial class SubjectResolver
             .SelectMany(by => by.Spans.Where(span => span.IsStated && HasOverlap(row, span) && IsFree(span) && Find(others, span, by, said) is null))
             .FirstOrDefault();
 
-        if (surer is null && said.All.Any(by => by.Spans.Any(span => IsSame(row, span) && IsFree(span))))
-            return true;
-
+        var kept = surer is null && said.All.Any(by => by.Spans.Any(span => IsSame(row, span) && IsFree(span))) ? SpanOf(row) : null;
         var telling = said.All.Where(by => by.Role is "announcement" or "update" or "report").OrderBy(by => by.Rank).ToList();
         // Else the days of a post whose own run this must be, because no other run is on them.
-        var stated = surer ?? telling.SelectMany(by => by.Spans).FirstOrDefault(span => IsStating(span, row) && IsFree(span))
+        var stated = kept ?? surer ?? telling.SelectMany(by => by.Spans).FirstOrDefault(span => IsStating(span, row) && IsFree(span))
             ?? telling.Where(by => by.Role != "report").Select(by => by.Spans
                     .Where(span => Find(others, span, by, said) is null && (IsAhead(span.Last) || WasOn(row, span)))
                     .MinBy(span => (!span.IsStated, Math.Abs(span.Starts.DayNumber - row.Starts.DayNumber))))
@@ -371,6 +396,10 @@ internal sealed partial class SubjectResolver
 
         if (stated is null)
             return said.All.Any(by => IsUpholding(by, row, IsFree));
+
+        stated = Lengthened(stated, others, said);
+        if (IsSame(row, stated))
+            return true;
 
         MoveDates(row, stated, postId);
         if (said.Current.Spans.Contains(stated))

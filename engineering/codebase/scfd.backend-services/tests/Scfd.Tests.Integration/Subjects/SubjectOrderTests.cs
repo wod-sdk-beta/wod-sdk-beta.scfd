@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -18,6 +19,7 @@ using static Scfd.Tests.Integration.Subjects.SubjectsHost;
 namespace Scfd.Tests.Integration.Subjects;
 
 /// <summary>An event after random orders of posts, corrections, merges, unmerges and replays, from fixed seeds.</summary>
+/// <remarks><c>SCFD_SUBJECT_SEEDS=500000:3000</c> plays that range in place of each test's own seeds.</remarks>
 public sealed class SubjectOrderTests
 {
     private const string Fair = "Navoi Book Fair";
@@ -26,13 +28,17 @@ public sealed class SubjectOrderTests
     private static readonly int[] Seeds = [33, 70, 96, 106, 137, 209, 304, 368, 545, 557];
 
     /// <summary>Holds the orders to run with days passing, answers that come late and posts that become listings.</summary>
-    private static readonly int[] TimedSeeds = [13, 36, 54, 138, 256, 391, 858, 1055, 1707, 23093, 76307, 500088, 501193, 501402, 501674];
+    private static readonly int[] TimedSeeds =
+    [
+        13, 36, 54, 138, 256, 391, 858, 1055, 1707, 23093, 76307, 500011, 500088, 500219, 500573, 501090, 501193, 501402, 501674, 502652, 800075,
+        800469, 800701, 800795,
+    ];
 
     /// <summary>Holds the sets of posts to answer in the order they were posted and in another.</summary>
-    private static readonly int[] ShuffledSeeds = [0, 2, 6, 9, 11, 12, 13, 14, 16, 19, 600227, 600804, 601070];
+    private static readonly int[] ShuffledSeeds = [0, 2, 6, 9, 11, 12, 13, 14, 16, 19, 600175, 600227, 600804, 601070];
 
     /// <summary>Holds the merges to make and undo, with and without a merged page that goes and comes back.</summary>
-    private static readonly int[] UndoneSeeds = [1, 2, 3, 4, 6, 11, 23, 29, 38, 58];
+    private static readonly int[] UndoneSeeds = [1, 2, 3, 4, 6, 11, 23, 29, 38, 58, 1430, 2152];
 
     /// <summary>The day the dates below are counted from.</summary>
     private static readonly DateOnly FirstDay = new(2026, 11, 19);
@@ -66,6 +72,8 @@ public sealed class SubjectOrderTests
     /// <summary>Plays each seed on one of three hosts; returns what broke.</summary>
     private static async Task<IReadOnlyCollection<string>> BrokenAsync(int[] seeds, Func<TagsHost, int, Task<string?>> play)
     {
+        if (Environment.GetEnvironmentVariable("SCFD_SUBJECT_SEEDS")?.Split(':') is [var first, var count])
+            seeds = [.. Enumerable.Range(int.Parse(first, CultureInfo.InvariantCulture), int.Parse(count, CultureInfo.InvariantCulture))];
         var broken = new ConcurrentBag<string>();
         var queue = new ConcurrentQueue<int>(seeds);
 

@@ -39,6 +39,7 @@ internal static class SubjectMatchLookup
         EventMatchModel[] initial;
         SubjectPost post;
         SubjectAnswer answer;
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
         await using (var connection = await dataSource.OpenConnectionAsync(ct))
         {
             if (await PostgresSubjectRepository.ReadPostAsync(connection, null, postId, ct) is not { IsCurrent: true } current
@@ -73,7 +74,7 @@ internal static class SubjectMatchLookup
                 Clip(extract.Place?.City), SubjectResolver.Wire(extract.FormatType), Clip(extract.EditionLabel),
                 MatchableUrl(extract.Registration?.Link), answer.Role,
                 date?.Starts, date?.Ends, PostTagsContent.Cut(PhoneScrub.Apply(text), PostgresEventMatchRepository.EvidenceLimit));
-            initial = await PostgresEventMatchRepository.FindAsync(connection, post.PostId, evidence, null, ct);
+            initial = await PostgresEventMatchRepository.FindAsync(connection, post.PostId, evidence, null, today, ct);
         }
 
         if (initial.Length == 0 || (initial.Length == 1 && initial[0].NameScore >= .9
@@ -101,7 +102,7 @@ internal static class SubjectMatchLookup
                 else
                 {
                     await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-                    returned = await PostgresEventMatchRepository.FindAsync(connection, post.PostId, evidence, Clip(alternateName), cancellationToken);
+                    returned = await PostgresEventMatchRepository.FindAsync(connection, post.PostId, evidence, Clip(alternateName), today, cancellationToken);
                 }
 
                 return returned.Select(row => row.Candidate).ToArray();
