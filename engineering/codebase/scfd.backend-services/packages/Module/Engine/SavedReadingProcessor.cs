@@ -14,6 +14,9 @@ internal sealed class SavedReadingProcessor : ICaptureProcessor
     public string Label => "Saved reading";
 
     /// <inheritdoc />
+    public bool IsAiRequired => false;
+
+    /// <inheritdoc />
     public Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)
     {
         JsonElement? listing = input.Extras.TryGetValue("listing", out var facts) ? facts : null;

@@ -8,7 +8,4 @@ public static class StepConstants
 
     /// <summary>Holds the pattern for a step key or lane.</summary>
     public const string KeyPattern = "^[a-z][a-z0-9-]{0,39}\\z";
-
-    /// <summary>Holds the longest allowed length for a step key or lane.</summary>
-    public const int MaxKeyLength = 40;
 }

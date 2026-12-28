@@ -17,7 +17,7 @@ public interface ICaptureProcessor
     string Label => Key;
 
     /// <summary>Whether this processor may send saved text to a model.</summary>
-    bool IsAiRequired => false;
+    bool IsAiRequired { get; }
 
     /// <summary>Whether the processor supports this source.</summary>
     bool CanServe(ContentSourceModel source) => true;

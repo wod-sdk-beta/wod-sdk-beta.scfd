@@ -17,9 +17,6 @@ public sealed record StepSignal
     /// <summary>Gets the bytes read.</summary>
     public long Bytes { get; init; }
 
-    /// <summary>Gets the request's latency.</summary>
-    public TimeSpan? Latency { get; init; }
-
     /// <summary>Gets how long the host asked to wait.</summary>
     public TimeSpan? RetryAfter { get; init; }
 }

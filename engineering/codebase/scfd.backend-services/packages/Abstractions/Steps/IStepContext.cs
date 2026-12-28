@@ -17,10 +17,10 @@ public interface IStepContext
     ContentSourceModel ContentSource { get; }
 
     /// <summary>Gets the pipeline's saved publisher or filter scope, frozen when the run was queued.</summary>
-    PipelineScope Scope => new();
+    PipelineScope Scope { get; }
 
     /// <summary>Gets the pipeline's run limits, frozen when the run was queued.</summary>
-    PipelineLimits Limits => new();
+    PipelineLimits Limits { get; }
 
     /// <summary>Gets a direct client that keeps no cookies; the caller does not dispose it.</summary>
     HttpClient Http { get; }
@@ -35,17 +35,15 @@ public interface IStepContext
     IUtcClock Clock { get; }
 
     /// <summary>Tells whether a page destination belongs to the run's selected section.</summary>
-    bool IsDestinationAllowed(Uri destination) => true;
+    bool IsDestinationAllowed(Uri destination);
 
     /// <summary>Reserves a provider request under the host's pace, for calls outside <see cref="Http"/>.</summary>
     /// <param name="cancellationToken">The token that cancels waiting for the shared host.</param>
     /// <returns>The lease, held through the response; send only on <see cref="FetchOutcomeType.Ok"/>.</returns>
-    Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
-        => throw new NotSupportedException("This step context does not provide durable request pacing.");
+    Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Reserves a provider request with a minimum gap.</summary>
-    Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken)
-        => AcquireRequestAsync(cancellationToken);
+    Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken);
 
     /// <summary>Runs a named operation and lets the host record its timing and result.</summary>
     /// <typeparam name="T">The value returned by the operation.</typeparam>
@@ -53,8 +51,7 @@ public interface IStepContext
     /// <param name="execute">The work itself, with its regular cancellation policy.</param>
     /// <param name="describe">Summarizes the result without sensitive content. Omit for a plain completion.</param>
     /// <returns>The value from <paramref name="execute"/>.</returns>
-    Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null)
-        => execute();
+    Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null);
 
     /// <summary>Reports an observation to the host gate and the resource usage records.</summary>
     /// <param name="signal">What the host answered.</param>

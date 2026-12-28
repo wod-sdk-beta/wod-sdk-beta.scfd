@@ -13,6 +13,10 @@ public sealed class BirBirCaptureReaderTests
     private readonly BirBirCaptureReader reader = new();
 
     [Fact]
+    public void TypeInitializer_ShouldNotExist_SoAHostWithoutZoneDataFailsOnlyWhereADateNeedsTheZone() =>
+        typeof(BirBirCaptureReader).TypeInitializer.Should().BeNull();
+
+    [Fact]
     public async Task Read_ShouldInterpretUzbekStructuredFieldsAndKeepUnconfirmedValuesEmpty()
     {
         var result = await reader.ReadAsync(Document("1842"));

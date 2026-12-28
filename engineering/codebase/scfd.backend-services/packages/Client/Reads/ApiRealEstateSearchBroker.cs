@@ -1,7 +1,6 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
-using WoD.Sdk.Beta.Be.Scfd.Reads;
 using WoD.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Client.Reads;
@@ -9,7 +8,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Reads;
 internal sealed class ApiRealEstateSearchBroker(HttpClient http) : IRealEstateSearchBroker
 {
     /// <inheritdoc />
-    public Task<Result<PostSearchResult>> SearchListings(RealEstateSearchFilter filter, PostSearchQuery query,
+    public Task<Result<PostSearchResult>> SearchListingsAsync(RealEstateSearchFilter filter, PostSearchQuery query,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filter);

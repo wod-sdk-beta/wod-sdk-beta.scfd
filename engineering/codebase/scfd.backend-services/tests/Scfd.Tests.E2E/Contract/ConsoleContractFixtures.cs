@@ -108,6 +108,9 @@ internal sealed class ConsoleFixtureProcessor : ICaptureProcessor
     public string Label => "Fixture model";
 
     /// <inheritdoc />
+    public bool IsAiRequired => false;
+
+    /// <inheritdoc />
     public Task<AppError?> ValidateConfigurationAsync(PipelineStageOptions options, CancellationToken cancellationToken = default) =>
         Task.FromResult<AppError?>(AppErrorFactory.Validation("The fixture model is not configured."));
 
