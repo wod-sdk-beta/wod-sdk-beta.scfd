@@ -16,6 +16,7 @@ import LastPostFollowUpCapturePill from './LastPostFollowUpCapturePill.vue';
 import ReadFailure from './ReadFailure.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
 import { isActiveRun, isFailedRun } from './ConsoleFormat';
+import { consoleNow } from './ConsoleClock';
 import { combinedState, isReadKnown } from './ConsoleRead';
 
 import { runCounts, RunTones } from './PipelineActivity';
@@ -112,7 +113,7 @@ function reasonsOf(source: ContentSourceOverviewModel): AttentionReason[] {
       text: contentSourceStateLabel(source).toLowerCase(),
       tone: InertPillVariant.Danger,
     });
-  if (pausedUntil && Date.parse(pausedUntil) > Date.now())
+  if (pausedUntil && Date.parse(pausedUntil) > consoleNow().getTime())
     reasons.push({
       key: AttentionReasonKey.Paused,
       text: ['reading paused', pauseReason && outcomeWords(pauseReason)].filter(Boolean).join(' · '),

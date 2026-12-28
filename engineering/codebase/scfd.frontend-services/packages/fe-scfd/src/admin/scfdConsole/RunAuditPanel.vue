@@ -14,7 +14,7 @@ import { isActiveRun } from './ConsoleFormat';
 import { createLatestRead, isReadKnown, settle, timed } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
-import { RunTones, WorkLabels } from './PipelineActivity';
+import { RunTones, workLabelOf } from './PipelineActivity';
 
 import PipelineFlow from './PipelineFlow.vue';
 import { durationWords } from './PipelineSchedule';
@@ -253,7 +253,7 @@ function movePage(delta: number) {
             :is="embedded ? 'h2' : 'h1'"
             :class="embedded ? 'text-lg font-semibold' : 'text-2xl font-semibold tracking-tight wrap-anywhere'"
           >
-            {{ WorkLabels[run.type] }} run
+            {{ workLabelOf(run.type) }} run
           </component>
           <InertPill :variant="RunTones[run.status]" v-bind="{ 'aria-live': 'polite' }">
             {{ statusWords(run.status) }}

@@ -21,6 +21,9 @@ const ReconnectPolicy: RetryPolicy = {
   jitter: JitterStrategy.Equal,
 };
 
+/** A connection that held this long was a good one, so its loss starts the waits over (milliseconds). @internal */
+const SteadyMs = 60_000;
+
 /** Builds the hub's connection; SignalR loads only with the first one. @internal */
 async function connectionOf({ baseUrl = '', apiKey, credentials }: RegistryClientOptions): Promise<HubConnection> {
   const { HttpTransportType, HubConnectionBuilder, LogLevel } = await import('@microsoft/signalr');
@@ -43,6 +46,7 @@ export function createRunFeedClient(options: RegistryClientOptions = {}): RunFee
       let connection: HubConnection | undefined;
       let isClosed = false;
       let failures = 0;
+      let openedAt = 0;
       let timer: ReturnType<typeof setTimeout> | undefined;
 
       async function build() {
@@ -51,6 +55,7 @@ export function createRunFeedClient(options: RegistryClientOptions = {}): RunFee
         built.on(ScfdHubConstants.runsResync, () => listener.onResync());
         built.onclose(() => {
           if (isClosed) return;
+          if (Date.now() - openedAt >= SteadyMs) failures = 0;
           listener.onConnectionChanged(false);
           retry();
         });
@@ -68,7 +73,7 @@ export function createRunFeedClient(options: RegistryClientOptions = {}): RunFee
         }
         // The listener left while the connection opened.
         if (isClosed) return void connection.stop();
-        failures = 0;
+        openedAt = Date.now();
         listener.onConnectionChanged(true);
       }
 

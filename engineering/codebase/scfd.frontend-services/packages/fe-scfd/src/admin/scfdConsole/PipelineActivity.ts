@@ -1,6 +1,8 @@
+import { capitalize } from '@wod-sdk-beta/fe/foundation/formatters';
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { type RunModel, PipelineStageKind, WorkType } from '../../contracts';
 
+import { codeToWords } from '../../to-extract/foundation/formatters/Text';
 import { distinctReasonWords } from './RunWords';
 import { plural } from './ContentSourceWords';
 
@@ -16,6 +18,11 @@ export const WorkLabels: Record<WorkType, string> = {
   link: 'Link',
   intake: 'Intake',
 };
+
+/** A kind's label; one this console does not know yet reads as its own code in words. */
+export function workLabelOf(kind: WorkType): string {
+  return WorkLabels[kind] ?? capitalize(codeToWords(kind));
+}
 
 /** Each stage's pipeline by its initials, with its full name (`WorkLabels`) in a tooltip and the accessible name. */
 export const WorkInitials: Partial<Record<WorkType, string>> = {
@@ -39,7 +46,7 @@ export function inStageOrder<T extends { readonly type: PipelineStageKind }>(sta
 /** A run's kind in words: lowercase for a sentence, or a stage's initials when `compact`. */
 export function runKindWords(kind: WorkType, compact = false) {
   if (kind === WorkType.Capture) return 'collection';
-  return (compact ? WorkInitials[kind] : undefined) ?? WorkLabels[kind].toLowerCase();
+  return (compact ? WorkInitials[kind] : undefined) ?? workLabelOf(kind).toLowerCase();
 }
 
 export const RunTones = {

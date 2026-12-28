@@ -49,7 +49,7 @@ const refused = () => Promise.reject(new Error('Refused'));
 beforeEach(() => {
   Object.assign(hub, { url: '', options: {}, starts: [], started: 0, stopped: 0, built: 0 });
   hub.handlers.clear();
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   // The least wait of each step, so the growth shows without its spread.
   vi.spyOn(Math, 'random').mockReturnValue(0);
 });
@@ -110,11 +110,27 @@ describe('the run feed of the hub', () => {
     expect(waits).toEqual([500, 1500, 3500]);
     expect(connections()).toEqual([true]);
 
+    await wait(60_000);
     hub.close();
     expect(connections()).toEqual([true, false]);
     await wait(500);
     expect(connections()).toEqual([true, false, true]);
     expect(hub.built).toBe(1);
+  });
+
+  it('waits longer each time for a hub that drops every connection it opens', async () => {
+    const { connections } = await follow(createScfdClient().runFeed!);
+    const waits: number[] = [];
+    for (let turn = 0; turn < 4; turn++) {
+      hub.close();
+      const { started } = hub;
+      for (let ms = 100; hub.started === started; ms += 100) {
+        await wait(100);
+        if (hub.started > started) waits.push(ms);
+      }
+    }
+    expect(waits).toEqual([500, 1000, 2000, 4000]);
+    expect(connections().at(-1)).toBe(true);
   });
 
   it('ends with its subscription, whether connected, waiting to try again or still opening', async () => {

@@ -20,6 +20,7 @@ import {
   formatWhen,
   type DayWords,
 } from '../../to-extract/foundation/i18n/DateFormatters';
+import { consoleNow } from './ConsoleClock';
 import { plural } from './ContentSourceWords';
 
 /** The no-value placeholder a word reads as when a date or span is missing. @internal */
@@ -72,12 +73,12 @@ export function viewerInstant(value?: string) {
 }
 
 /** A time of day for today (`13:12`), else the day and time (`9 Nov 13:12`). */
-export function clockOf(value?: string, now = new Date()) {
+export function clockOf(value?: string, now = consoleNow()) {
   return formatClock(value, now, ViewerTimeZone, Locale) ?? NoValue;
 }
 
 /** When something happened, in words: `today 13:12`, `yesterday 05:20`, `9 Nov 13:12`. */
-export function whenOf(value?: string, now = new Date()) {
+export function whenOf(value?: string, now = consoleNow()) {
   return formatWhen(value, now, ViewerTimeZone, Locale, Days) ?? NoValue;
 }
 
@@ -89,7 +90,7 @@ function endInstant(value?: string) {
 }
 
 /** Whether a post's event is still on: `ongoing` from its start to its end, `finished` after; no end says nothing. */
-export function timingOf(startsAt?: string, endsAt?: string, now = new Date()): 'ongoing' | 'finished' | undefined {
+export function timingOf(startsAt?: string, endsAt?: string, now = consoleNow()): 'ongoing' | 'finished' | undefined {
   const end = endInstant(endsAt);
   if (!end) return undefined;
   if (end.getTime() <= now.getTime()) return 'finished';
@@ -98,12 +99,12 @@ export function timingOf(startsAt?: string, endsAt?: string, now = new Date()): 
 }
 
 /** Formats elapsed time for an icon-led label, from minutes through calendar months and years. */
-export function ageOf(value?: string, now = new Date(), compact = false) {
+export function ageOf(value?: string, now = consoleNow(), compact = false) {
   return formatAge(value, now, ViewerTimeZone, compact ? CompactAges : Ages) ?? NoValue;
 }
 
 /** The same count with `ago`: `5 min ago`, `3 hours ago`, `1 year ago`; `just now` and `today` stay as they are. */
-export function agoOf(value?: string, now = new Date()) {
+export function agoOf(value?: string, now = consoleNow()) {
   return formatAgo(value, now, ViewerTimeZone, Ages) ?? NoValue;
 }
 
@@ -115,7 +116,7 @@ export function updatedAtOf(firstSeenAt?: string, lastUpdatedAt?: string) {
 }
 
 /** An event's dates as the card writes them: `21 Nov`, `21–23 Nov`, `28 Nov – 2 Dec`; a year only when not current. */
-export function eventDatesOf(startsAt?: string, endsAt?: string, now = new Date()) {
+export function eventDatesOf(startsAt?: string, endsAt?: string, now = consoleNow()) {
   return formatDateRange(startsAt, endsAt, now, ViewerTimeZone, Locale);
 }
 
@@ -130,7 +131,7 @@ export function dateTimeOf(value?: string) {
 }
 
 /** The date a day of a 14-day trend stands for, oldest first, the last one today. */
-export function trendDayOf(index: number, length: number, now = new Date()) {
+export function trendDayOf(index: number, length: number, now = consoleNow()) {
   const date = new Date(now);
   date.setUTCDate(now.getUTCDate() - (length - 1 - index));
   return date;
@@ -142,7 +143,7 @@ export function utcDayOf(day: string, withYear = false) {
 }
 
 /** How long ago something was, compact: `just now`, `5 min`, `3 h`, `2 d`. */
-export function shortAgeOf(value?: string, now = new Date()) {
+export function shortAgeOf(value?: string, now = consoleNow()) {
   return formatShortAge(value, now, ViewerTimeZone, Spans) ?? NoValue;
 }
 
@@ -153,7 +154,7 @@ export function tookWords(startedAt?: string, finishedAt?: string) {
 }
 
 /** How long until something is due, rounded up to the next minute: `in 5 min`, `in 2 h 10 min`, `in 3 d`. */
-export function dueInWords(value?: string, now = new Date()) {
+export function dueInWords(value?: string, now = consoleNow()) {
   const date = viewerInstant(value);
   if (!date) return undefined;
   const minutes = Math.max(1, Math.ceil((date.getTime() - now.getTime()) / MillisecondsPerMinute));
@@ -161,7 +162,7 @@ export function dueInWords(value?: string, now = new Date()) {
 }
 
 /** An attention row's age: `3 h` ago, or `for 1 h 40 min` while a pause lasts; nothing without a time. */
-export function attentionAgeOf(value?: string, now = new Date()) {
+export function attentionAgeOf(value?: string, now = consoleNow()) {
   const date = viewerInstant(value);
   if (!date) return undefined;
   return date.getTime() > now.getTime() ? `for ${dueInWords(value, now)!.slice(3)}` : shortAgeOf(value, now);

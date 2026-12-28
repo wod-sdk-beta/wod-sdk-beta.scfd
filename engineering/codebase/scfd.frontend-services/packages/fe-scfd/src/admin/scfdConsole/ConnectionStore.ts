@@ -1,20 +1,14 @@
 import { computed, ref, type ShallowRef } from 'vue';
-import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { createScfdClient, type ScfdClient } from '../../kit';
 import type { AccessStore } from './AccessStore';
 import type { ActionStore } from './ActionStore';
 import type { ConsolePool } from './ConsolePool';
-import { timed } from './ConsoleRead';
+import { isRefused, timed } from './ConsoleRead';
 import { failureText } from './FailureText';
 import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 import type { ScfdConsoleOptions } from './ScfdConsole';
 
 const ConnectionKey = 'scfd.console.connection';
-
-/** Whether the server refused the caller, which another try with the same key or sign-in cannot change. @internal */
-function isRefused(failure: ApiFailure) {
-  return failure.status === HttpStatus.Unauthorized || failure.status === HttpStatus.Forbidden;
-}
 
 /** The parts of the session a connection drives. @internal */
 interface ConnectionStoreParts {

@@ -3,7 +3,7 @@ import {
   ContentSourceAttentionSeverityLevel,
   ContentSourceAttentionType,
 } from '../../contracts';
-import { WorkLabels } from './PipelineActivity';
+import { workLabelOf } from './PipelineActivity';
 import { attentionFact, OverviewWords } from './OverviewWords';
 import { ContentSourceTab } from './ContentSourceTab';
 
@@ -104,7 +104,7 @@ export function attentionGroups(
           ? ContentSourceAttentionSeverityLevel.Danger
           : ContentSourceAttentionSeverityLevel.Warning,
       fact: attentionFact(row, {
-        ...(row.stageType ? { stage: WorkLabels[row.stageType] } : {}),
+        ...(row.stageType ? { stage: workLabelOf(row.stageType) } : {}),
         ...(stage?.pending !== undefined ? { pending: stage.pending } : {}),
         ...(stage?.failed !== undefined ? { failed: stage.failed } : {}),
       }),

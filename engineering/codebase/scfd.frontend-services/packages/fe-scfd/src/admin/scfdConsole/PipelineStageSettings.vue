@@ -19,7 +19,7 @@ import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import { failureText } from './FailureText';
 import PillIcon from './PillIcon.vue';
 import { useScfdConsole } from './ScfdConsole';
-import { WorkLabels } from './PipelineActivity';
+import { workLabelOf } from './PipelineActivity';
 import {
   calendarCron,
   defaultCalendar,
@@ -53,7 +53,7 @@ const open = ref(false);
 const busy = ref(false);
 const error = ref('');
 const inputClass = 'w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm';
-const name = computed(() => WorkLabels[props.stage.type]);
+const name = computed(() => workLabelOf(props.stage.type));
 /** The interval unit: seconds for Post FollowUp Capture, minutes for every other kind. */
 const inSeconds = computed(() => props.stage.type === PipelineStageKind.PostFollowUpCapture);
 const everyMinimum = computed(() => minimumInterval(props.stage.type) / (inSeconds.value ? 1 : 60));

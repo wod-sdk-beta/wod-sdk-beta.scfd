@@ -1,20 +1,23 @@
 import { computed, shallowRef } from 'vue';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
-import type {
-  CatalogContentSourceModel,
-  ContentPublisherDto,
-  ContentSourceCapabilitiesModel,
-  ContentSourceModel,
-  ContentSourceOverviewModel,
-  PipelineModel,
-  RunModel,
-  SubscriptionModel,
-  TenantModel,
+import {
+  PipelineStatus,
+  type CatalogContentSourceModel,
+  type ContentPublisherDto,
+  type ContentSourceCapabilitiesModel,
+  type ContentSourceModel,
+  type ContentSourceOverviewModel,
+  type PipelineModel,
+  type RunModel,
+  type SubscriptionModel,
+  type TenantModel,
 } from '../../contracts';
 import type { ScfdClient } from '../../kit';
 import { createBundledRead } from './BundledRead';
+import { moveConsoleClock } from './ConsoleClock';
 import { createLatestRead, createReadSlot, settle, timed } from './ConsoleRead';
 import { failureText } from './FailureText';
+import { nextAutomaticSchedule } from './PipelineSchedule';
 import { ReadState } from './ReadState';
 
 /** The `document.visibilityState` of a page nobody sees. @internal */
@@ -22,6 +25,9 @@ const HiddenVisibility = 'hidden';
 
 /** How often the pool refreshes without a live run feed, unless the host says otherwise (milliseconds). @internal */
 const DefaultRefreshMs = 5000;
+
+/** The shortest time between two reads for a scheduled time that passed (milliseconds). @internal */
+const PassedDueGapMs = 30_000;
 
 /** Configures the pool's reads. @internal */
 interface ConsolePoolOptions {
@@ -63,6 +69,8 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
   let timer: ReturnType<typeof setInterval> | undefined;
   /** Whether the run feed is connected and tells of changes, so nothing is asked on the timer. */
   let isLive = false;
+  /** When the runs and the lists they move were last asked for (epoch milliseconds). */
+  let askedAt = 0;
   let unsubscribe: (() => void) | undefined;
   const requestedCapabilities = new Set<string>();
 
@@ -106,6 +114,7 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
 
   /** Reads the runs and the lists they move; resolves to why the workspace could not be read, if it could not. */
   async function readRunLists(open: ScfdClient, signal: AbortSignal, reading: AbortSignal) {
+    askedAt = Date.now();
     // Adapter metadata is asked per source, so it waits for the lists that name them, and no slower list holds it.
     const registryRead = Promise.all([
       sources.land(signal, () => open.listContentSources(reading)),
@@ -171,21 +180,33 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
 
   /** Whether a list or a source's metadata failed its last read, so it is asked again without waiting for a change. */
   function hasFailedRead() {
-    return (
-      refreshed.some((slot) => slot.state.value === ReadState.Stale || slot.state.value === ReadState.Unavailable) ||
-      Object.values(capabilityErrors.value).some(Boolean)
-    );
+    return refreshed.some((slot) => slot.isRetryable) || Object.values(capabilityErrors.value).some(Boolean);
   }
 
-  /** The timer's turn: it asks only while no feed tells of changes, or to heal a failed read. */
+  /** Whether a loaded schedule's time passed: a slot with nothing to do moves on and starts no run to tell of it. */
+  function hasPassedDue() {
+    const now = Date.now();
+    if (now - askedAt < PassedDueGapMs) return false;
+    const active = pipelines.data.value.filter((pipeline) => pipeline.status === PipelineStatus.Active);
+    const next = nextAutomaticSchedule(active.flatMap((pipeline) => pipeline.schedules));
+    return next !== undefined && Date.parse(next.nextDueAtUtc!) <= now;
+  }
+
+  /** The timer's turn: it asks only while no feed tells of changes, to heal a failed read, or once a schedule was due. */
   function poll() {
-    if (document.visibilityState === HiddenVisibility || poolRead.isReading) return;
+    if (document.visibilityState === HiddenVisibility) return;
+    moveConsoleClock();
+    if (poolRead.isReading) return;
     if (!isLive || hasFailedRead()) void poolRead.start();
+    else if (hasPassedDue()) changes.note();
   }
 
   /** Reads what the feed does not tell of, such as another operator's edits, when a followed tab is seen again. */
   function onVisibilityChange() {
-    if (isLive && document.visibilityState !== HiddenVisibility && !poolRead.isReading) void poolRead.start();
+    if (!isLive || document.visibilityState === HiddenVisibility) return;
+    // The refresh under way may have asked before a change that came while the tab was hidden.
+    if (poolRead.isReading) changes.note();
+    else void poolRead.start();
   }
 
   function follow(client: ScfdClient) {

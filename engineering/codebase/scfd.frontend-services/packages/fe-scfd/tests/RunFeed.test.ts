@@ -66,13 +66,20 @@ const run = {
 
 /** A client over one source with one run, whose run feed answers to `say`. */
 function serve() {
-  const server = { runs: [run], isDown: false, hold: undefined as Promise<void> | undefined };
+  const server = {
+    runs: [run] as object[],
+    pipelines: [pipeline] as object[],
+    isDown: false,
+    /** The paths the server refuses this caller. */
+    refused: [] as string[],
+    hold: undefined as Promise<void> | undefined,
+  };
   const calls: string[] = [];
   const listeners = new Set<RunFeedListener>();
   const pages: Record<string, () => unknown> = {
     '/api/content-sources': () => [{ id: Source, name: 'A.uz', status: 'active', isTurnedOn: true }],
     '/api/content-sources/overview': () => [overview],
-    '/api/pipelines': () => [pipeline],
+    '/api/pipelines': () => server.pipelines,
     '/api/runs': () => server.runs,
     [`/api/content-sources/${Source}/capabilities`]: () => ({
       contentSourceId: Source,
@@ -90,8 +97,9 @@ function serve() {
     const { pathname } = new URL(String(input), 'https://scfd.example.test');
     calls.push(pathname);
     // The answer is what the server held when it was asked.
-    const answer = server.isDown
-      ? Response.json({ title: 'Down', status: 503 }, { status: 503 })
+    const refusal = server.isDown ? 503 : server.refused.includes(pathname) ? 403 : undefined;
+    const answer = refusal
+      ? Response.json({ title: 'No', status: refusal }, { status: refusal })
       : Response.json({ data: pages[pathname]?.() ?? [] });
     await server.hold;
     return answer;
@@ -245,6 +253,75 @@ describe('a console with a live run feed', () => {
     await see('visible');
     expect(api.asked()).toEqual([...RunLists, ...OtherLists].sort());
     expect(session.runsOf('p1').map((row) => row.status)).toEqual(['completed']);
+  });
+
+  it('refreshes when it is seen again, whatever refresh from before a missed change is still out', async () => {
+    const api = serve();
+    const { session } = await openLive(api);
+    let release!: () => void;
+    api.server.hold = new Promise((resolve) => (release = resolve));
+    const refreshed = session.refresh();
+    await settle();
+    await see('hidden');
+    api.change('completed');
+    await wait(1000);
+    api.server.hold = undefined;
+    await see('visible');
+    release();
+    await refreshed;
+    await wait(PollMs);
+
+    expect(session.runsOf('p1').map((row) => row.status)).toEqual(['completed']);
+  });
+
+  it('keeps the ages on screen growing while nothing changes', async () => {
+    const api = serve();
+    const now = Date.now();
+    const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
+    api.server.runs = [{ ...run, status: 'completed', startedAtUtc: at(6), finishedAtUtc: at(5) }];
+    const { wrapper } = await openLive(api, {}, ContentSourceRunsTab);
+    expect(wrapper.get('table').text()).toContain('5 min');
+
+    await wait(30 * 60_000);
+    expect(api.asked()).toEqual([]);
+    expect(wrapper.get('table').text()).toContain('35 min');
+  });
+
+  it('reads again after a scheduled time passed, for a slot with nothing to do starts no run', async () => {
+    const api = serve();
+    const due = (inMs: number) => {
+      const nextDueAtUtc = new Date(Date.now() + inMs).toISOString();
+      const schedule = { type: 'postFollowUpCapture', modeType: 'interval', every: 'PT10M', timeZone: 'UTC' };
+      api.server.pipelines = [{ ...pipeline, schedules: [{ ...schedule, id: 's1', isEnabled: true, nextDueAtUtc }] }];
+      return nextDueAtUtc;
+    };
+    due(2 * 60_000);
+    const { session } = await openLive(api);
+    const next = () => session.pipelineOf('p1')?.schedules[0]?.nextDueAtUtc;
+    await wait(60_000);
+    expect(api.asked()).toEqual([]);
+
+    await wait(50_000);
+    const later = due(10 * 60_000);
+    await wait(60_000);
+    expect(next()).toBe(later);
+
+    // A slot nobody serves stays due: it is asked for, but never as often as the poll did.
+    await wait(9 * 60_000);
+    api.asked();
+    await wait(10 * 60_000);
+    const { length } = api.asked();
+    expect(length).toBeGreaterThan(0);
+    expect(length).toBeLessThanOrEqual(20 * RunLists.length);
+  });
+
+  it('asks nothing again for a list the server refuses this caller', async () => {
+    const api = serve();
+    api.server.refused = ['/api/tenants'];
+    const { session } = await openLive(api);
+    expect(session.tenantState.value).toBe('unavailable');
+    await wait(60_000);
+    expect(api.asked()).toEqual([]);
   });
 
   it('asks again on its timer after a failed read, until one succeeds', async () => {

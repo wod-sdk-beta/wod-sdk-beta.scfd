@@ -17,7 +17,7 @@ import { useScfdConsole } from './ScfdConsole';
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
 import { activeRun, isFailedRun } from './ConsoleFormat';
 
-import { runKindWords, RunTones, StageOrder, WorkInitials, WorkLabels } from './PipelineActivity';
+import { runKindWords, RunTones, StageOrder, WorkInitials, workLabelOf } from './PipelineActivity';
 
 import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
 
@@ -71,8 +71,8 @@ const pipelines = computed(() => {
           kind,
           run,
           at,
-          name: `Open ${WorkLabels[kind]} pipeline for ${label}${run ? `: ${statusWords(run.status)} ${agoOf(at)}` : ''}`,
-          hint: run ? `${WorkLabels[kind]} · ${statusWords(run.status)} · ${dateTimeOf(at)}` : WorkLabels[kind],
+          name: `Open ${workLabelOf(kind)} pipeline for ${label}${run ? `: ${statusWords(run.status)} ${agoOf(at)}` : ''}`,
+          hint: run ? `${workLabelOf(kind)} · ${statusWords(run.status)} · ${dateTimeOf(at)}` : workLabelOf(kind),
         };
       });
       return {
@@ -243,7 +243,7 @@ function clearAll() {
                   </div>
                   <div v-if="row.active">
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <Tooltip :content="WorkLabels[row.active.type]" :open-delay="200">
+                      <Tooltip :content="workLabelOf(row.active.type)" :open-delay="200">
                         <span
                           class="relative rounded font-medium"
                           :class="[CoarseHitArea.After, FocusRing.Default]"
@@ -254,9 +254,9 @@ function clearAll() {
                         >
                           <template v-if="WorkInitials[row.active.type]">
                             <span aria-hidden="true">{{ WorkInitials[row.active.type] }}</span>
-                            <span class="sr-only">{{ WorkLabels[row.active.type] }}</span>
+                            <span class="sr-only">{{ workLabelOf(row.active.type) }}</span>
                           </template>
-                          <template v-else>{{ WorkLabels[row.active.type] }}</template>
+                          <template v-else>{{ workLabelOf(row.active.type) }}</template>
                         </span>
                       </Tooltip>
                       <InertPill :variant="RunTones[row.active.status]">
@@ -300,7 +300,7 @@ function clearAll() {
               </td>
               <td class="hidden px-5 py-3 md:table-cell">
                 <div v-if="row.next" class="font-medium">
-                  <Tooltip :content="WorkLabels[row.next.type]" :open-delay="200">
+                  <Tooltip :content="workLabelOf(row.next.type)" :open-delay="200">
                     <span
                       class="relative rounded"
                       :class="[CoarseHitArea.After, FocusRing.Default]"
@@ -311,9 +311,9 @@ function clearAll() {
                     >
                       <template v-if="WorkInitials[row.next.type]">
                         <span aria-hidden="true">{{ WorkInitials[row.next.type] }}</span>
-                        <span class="sr-only">{{ WorkLabels[row.next.type] }}</span>
+                        <span class="sr-only">{{ workLabelOf(row.next.type) }}</span>
                       </template>
-                      <template v-else>{{ WorkLabels[row.next.type] }}</template>
+                      <template v-else>{{ workLabelOf(row.next.type) }}</template>
                     </span>
                   </Tooltip>
                   · {{ clockOf(row.next.nextDueAtUtc) }}

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RunModel } from '../src/contracts';
 import type { PipelineStageModel } from '../src/contracts/PipelineStagesModel';
 import type { ConsolePlace, ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
+import { runKindWords } from '../src/admin/scfdConsole/PipelineActivity';
 import PipelineStageCard from '../src/admin/scfdConsole/PipelineStageCard.vue';
 
 let session: ScfdConsole;
@@ -72,6 +73,13 @@ function show(
 }
 
 describe('stage card', () => {
+  it('names a stage of a newer server by its code, and still draws its runs', () => {
+    const type = 'postImageTagging' as PipelineStageModel['type'];
+    const { wrapper } = show({ ...followUp, type, runs: [{ ...run, type }] });
+    expect(wrapper.text()).toContain('Post image tagging');
+    expect(runKindWords(type)).toBe('post image tagging');
+  });
+
   it('counts the queue and the failed items apart, the failed part only above 0', () => {
     expect(show(followUp).wrapper.get('[data-stage-queue]').text()).toBe('12 queued · 3 failed');
     expect(

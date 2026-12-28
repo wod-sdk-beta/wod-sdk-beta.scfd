@@ -14,7 +14,7 @@ calls the adapter's brokers.
   1000–60000 ms per resolved host; it returns the source's health from `Sources/`). An adapter may declare a
   `SourceUrl` and matching `HostKey` separately from the source identity; without them the source URL names the host.
 - Rules: claim by `(host_key, lane)` with `FOR NO KEY UPDATE SKIP LOCKED` from two pools (the shared pool takes one running item per
-  lane; the parallel pool takes up to a run's own `parallel` items); leases, never boot-time interrupts; fenced result
+  run and per lane; the parallel pool takes up to a run's own `parallel` items); leases, never boot-time interrupts; fenced result
   writes; no transaction spans network I/O; `UNIQUE (pipeline_id, type, scheduled_for)` makes scheduling idempotent.
 - A challenge, block or rate limit stays the item's outcome: its lane backs off, and the item waits for the lane, never
   for another route.
@@ -64,10 +64,10 @@ Which reader serves a source is stated once, where the reader is registered, and
   - `WorkCompletion`: the fenced result write in one transaction, the run's limits, the lane backoff and the rate-limit resume
   - `HostUnpauser`: `UnpauseHostAsync`, the operator's lift of a host's pause
 - two claim pools, both under the same row locks and lane pause checks: the shared pool claims for runs whose frozen stage has no
-  `parallel` or `parallel` 1, one running item per host lane, counting only those runs' items; the parallel pool claims for runs
-  with `parallel` above 1, while the run has fewer running items than its `parallel`, whatever else runs on the lane. The worker
-  is a dispatcher: one shared slot, plus `Scfd:Worker:ParallelSlots` (default 16, 1–64) slots for parallel claims, each claim
-  a task in its own scope; it claims again when a claim ends or the poll interval passes
+  `parallel` or `parallel` 1, one running item per run and per host lane, counting only those runs' items on the lane; the
+  parallel pool claims for runs with `parallel` above 1, while the run has fewer running items than its `parallel`, whatever else runs
+  on the lane. The worker is a dispatcher: one shared slot, plus `Scfd:Worker:ParallelSlots` (default 16, 1–64) slots
+  for parallel claims, each claim a task in its own scope; it claims again when a claim ends or the poll interval passes
 - a run's stage settings are frozen with it: `walkType`, `gapMs` and `parallel` read from `frozen.stage`, and a run that sets a gap
   or parallel fetches freezes `pace` into its work items' plan, which the fetch lane reads (`Capabilities/capabilities.md`)
 - a Post Preview Capture run's walk: `resume` reads from its cursor under the pipeline's request, byte and time budgets, with
@@ -90,7 +90,8 @@ Which reader serves a source is stated once, where the reader is registered, and
 - item limits apply across multi-item pages; frontier, request, byte, page and runtime limits stop remaining work
 - `maxPages` bounds the pages a run whose plan reads listings admits, listing and detail pages alike; admitted pages
   finish within the other budgets and the run ends `page_limit`; a refresh or staged Post FollowUp Capture counts listing pages only
-- request/byte budgets are evaluated at step boundaries; one fetch includes robots and redirect transport attempts. A run with
+- request/byte budgets are evaluated at step boundaries; one fetch includes robots and redirect transport attempts, and a step that
+  threw or ran out of time counts what its observed answers cost (`StepSignal.Requests`). A run with
   parallel fetches has no more items under way than requests left, one at least, since the end of a run throws away what is still
   being read
 - a result fetched while its run reached its request, byte or time limit is stored first; the run then ends with that reason
@@ -208,10 +209,11 @@ Which reader serves a source is stated once, where the reader is registered, and
 
 - a network item is claimed only when its host's `next_allowed_at` is at most `SourceFetchOptions.MaximumStartWait` away (half the fetch
   timeout, 30 s by default), the wait at which the fetch itself refuses a start; until then it stays queued and holds no worker slot
-- one item per lane and a run's `parallel` hold across worker processes: the claim's snapshot misses a claim another process committed
-  a moment before, so once the item's run and lane are locked a second read counts the running items again (`FitsAsync`). An item
-  that no longer fits stays queued and the claim looks for the next one (`TwoWorkerTests`). The host's pace holds by itself: every
-  request takes its host's turn under the fetch host lock, so two starts stay a gap apart whoever holds the items
+- the shared pool's one item per run and per lane and a run's `parallel` hold across worker processes: the claim's snapshot
+  misses a claim another process committed a moment before, so once the item's run and lane are locked a second read
+  counts the running items again (`FitsAsync`). An item that no longer fits stays queued and the claim looks for the next one
+  (`TwoWorkerTests`). The host's pace holds by itself: every request takes its host's turn under the fetch
+  host lock, so two starts stay a gap apart whoever holds the items
 - a `FetchTimeout` with `IsDeferred` says the page was never asked for (`sources/Collection/README.md` § Fetching): the item goes back to
   the queue, due after that wait, and the run stays `running`. It is no failed item or page of the run, no failed detail fetch, no failed check and
   no refusal of the lane, and it does not count toward `MaxAttemptsPerItem`; its attempt row keeps the outcome, the reason and the

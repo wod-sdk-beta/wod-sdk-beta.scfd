@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ContentSourceOverviewModel } from '../src/contracts';
 import {
   contentSourceLastCollection,
+  contentSourcePauseReason,
   contentSourceRunState,
   contentSourceStateLabel,
   contentSourceUnavailableReason,
@@ -56,5 +57,14 @@ describe('a source this host has not loaded', () => {
     }
     const failed = { ...source, lastPostFollowUpCapture: { ...success, runId: 'run-3', status: 'failed' as const } };
     expect(contentSourceLastCollection(failed as ContentSourceOverviewModel)?.runId).toBe('run-3');
+  });
+});
+
+describe('a source in a state of a newer server', () => {
+  it('names the state by its code', () => {
+    const state = 'loginRequired' as ContentSourceOverviewModel['contentSourceStatus'];
+    expect(contentSourcePauseReason(state)).toBe(
+      'This source is login required. Its reading state cannot be changed here.',
+    );
   });
 });

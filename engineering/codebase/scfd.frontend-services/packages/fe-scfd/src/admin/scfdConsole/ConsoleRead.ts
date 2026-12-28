@@ -1,6 +1,7 @@
 import { ref, shallowRef, type Ref, type ShallowRef } from 'vue';
 import { ApiFailureExtensions, ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
+import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 import { ReadState } from './ReadState';
 
 /** How long a read may take before it fails as timed out (milliseconds). @internal */
@@ -33,6 +34,11 @@ export function isUnansweredWrite(failure: ApiFailure, deadline: AbortSignal): b
   return deadline.aborted || ApiFailureExtensions.isTransient(failure, UnansweredStatuses);
 }
 
+/** Whether the server refused the caller, which another try with the same key or sign-in cannot change. */
+export function isRefused(failure: ApiFailure): boolean {
+  return failure.status === HttpStatus.Unauthorized || failure.status === HttpStatus.Forbidden;
+}
+
 /** Whether a read has a value to show: its latest, or the last good one. */
 export function isReadKnown(state: ReadState): boolean {
   return state === ReadState.Ready || state === ReadState.Stale;
@@ -62,6 +68,8 @@ export async function settle<T>(read: () => Promise<Result<T, ApiFailure>>): Pro
 export interface ReadSlot<T> {
   readonly data: ShallowRef<T>;
   readonly state: Ref<ReadState>;
+  /** Whether the latest read failed for a reason another try may change. */
+  readonly isRetryable: boolean;
   /** Runs a read and keeps its answer, unless `signal` was cancelled meanwhile. */
   land(signal: AbortSignal, read: () => Promise<Result<T, ApiFailure>>): Promise<Result<T, ApiFailure>>;
   /** Forgets the value, as before the first read. */
@@ -71,19 +79,25 @@ export interface ReadSlot<T> {
 export function createReadSlot<T>(empty: T): ReadSlot<T> {
   const data = shallowRef(empty) as ShallowRef<T>;
   const state = ref<ReadState>(ReadState.Loading);
+  let isRetryable = false;
   return {
     data,
     state,
+    get isRetryable() {
+      return isRetryable;
+    },
     async land(signal, read) {
       const result = await settle(read);
       if (signal.aborted) return result;
       if (result.ok) data.value = result.value;
       state.value = result.ok ? ReadState.Ready : stateAfterFailure(state.value);
+      isRetryable = !result.ok && !isRefused(result.failure);
       return result;
     },
     reset() {
       data.value = empty;
       state.value = ReadState.Loading;
+      isRetryable = false;
     },
   };
 }

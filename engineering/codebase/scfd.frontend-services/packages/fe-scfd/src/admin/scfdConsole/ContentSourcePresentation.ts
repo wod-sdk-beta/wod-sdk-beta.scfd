@@ -1,4 +1,5 @@
 import { type ContentSourceOverviewModel, ContentSourceCollectionStatus, ContentSourceStatus } from '../../contracts';
+import { codeToWords } from '../../to-extract/foundation/formatters/Text';
 import { isActiveRun } from './ConsoleFormat';
 import { readMethodOf, ReadMethod } from './ContentSourceWords';
 
@@ -48,7 +49,7 @@ const OverviewStateLabels: Partial<Record<ContentSourceCollectionStatus, string>
 /** Says why a source's state is not plain enabled; empty when it is. */
 export function contentSourcePauseReason(state: ContentSourceStatus) {
   if (state === ContentSourceStatus.Active) return '';
-  const reason = NonUpdatableStateWords[state];
+  const reason = NonUpdatableStateWords[state] ?? codeToWords(state);
   return `This source is ${reason}. Its reading state cannot be changed here.`;
 }
 

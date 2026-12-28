@@ -23,7 +23,7 @@ import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { useScfdConsole } from './ScfdConsole';
 
 import { activeRun } from './ConsoleFormat';
-import { inStageOrder, RunTones, WorkInitials, WorkLabels } from './PipelineActivity';
+import { inStageOrder, RunTones, WorkInitials, workLabelOf } from './PipelineActivity';
 
 import { autoOffWords } from './PipelineSchedule';
 
@@ -147,7 +147,7 @@ async function retryRuns() {
 }
 
 function workLabel(kind: WorkType) {
-  return kind === WorkType.Capture && isInstagram.value ? 'Capture' : WorkLabels[kind];
+  return kind === WorkType.Capture && isInstagram.value ? 'Capture' : workLabelOf(kind);
 }
 
 /** Keeps a queued run in view and reads the stages again; the session's write already read the pool. */
@@ -182,7 +182,7 @@ async function togglePipeline() {
     <header class="flex flex-wrap items-start justify-between gap-4">
       <div class="flex min-w-0 grow basis-64 flex-col gap-2">
         <h1 class="text-2xl font-semibold tracking-tight wrap-anywhere">
-          {{ stage ? `${WorkLabels[stage]} pipeline` : session.pipelineLabel(pipeline) }}
+          {{ stage ? `${workLabelOf(stage)} pipeline` : session.pipelineLabel(pipeline) }}
         </h1>
         <p v-if="autoOff && pipeline.autoOff" class="text-sm text-muted-foreground" v-bind="{ 'data-auto-off': '' }">
           {{ autoOff.detail }} ·

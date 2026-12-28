@@ -16,7 +16,7 @@ import { useScfdConsole, type ConsolePlace } from './ScfdConsole';
 
 import PillIcon from './PillIcon.vue';
 import { activeRun } from './ConsoleFormat';
-import { RunTones, WorkLabels } from './PipelineActivity';
+import { RunTones, workLabelOf } from './PipelineActivity';
 
 import { gapWords, parallelWords, postBatchLimit, scheduleWords, walkWords } from './PipelineSchedule';
 
@@ -71,7 +71,7 @@ const message = ref('');
 const batchHint = useId();
 const schedule = computed(() => props.stage.schedule);
 const enabled = computed(() => props.stage.options.isDisabled !== true);
-const name = computed(() => WorkLabels[props.stage.type]);
+const name = computed(() => workLabelOf(props.stage.type));
 const savedBatch = ref(props.stage.options.batchSize);
 const editedBatch = ref<string>();
 const batchText = computed(() => editedBatch.value ?? String(savedBatch.value));
