@@ -1,5 +1,7 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Scfd.Module;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -80,6 +82,28 @@ public sealed partial class ContentSourceAssetsTests
 
             return await ImagesAsync(fixture);
         }
+    }
+
+    [Fact]
+    public async Task QueueMissingAsync_ShouldReadEveryPostAgain_WhenAnotherServerTakesTheStoreOver()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var lane = await fixture.ContentSourceAsync("instagram", "publisher", "official");
+        await fixture.CaptureAsync(lane, CdnImage);
+        await fixture.QueueAssetsAsync();
+
+        // A restored store: its new server started later and counts transactions from a lower number.
+        await fixture.ExecuteAsync("""
+            CREATE SCHEMA other_server;
+            CREATE FUNCTION other_server.pg_postmaster_start_time() RETURNS timestamptz LANGUAGE sql STABLE AS $$ SELECT timestamptz '2100-01-01' $$;
+            DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET search_path = other_server, pg_catalog, public', current_database()); END $$
+            """);
+        fixture.Host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).Clear();
+        await fixture.ExecuteAsync(ShowImageSql("true"), ("url", SecondImage));
+        await fixture.ExecuteAsync("UPDATE scfd.posts SET images_tx='3'");
+        await fixture.QueueAssetsAsync();
+
+        (await ImagesAsync(fixture)).Should().Be($"publisher {CdnImage}; publisher {SecondImage}");
     }
 
     [Fact]

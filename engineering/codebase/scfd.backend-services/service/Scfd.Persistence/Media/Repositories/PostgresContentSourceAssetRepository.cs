@@ -46,7 +46,9 @@ public sealed class PostgresContentSourceAssetRepository(
             FROM unnest(@rule_sources,@rule_domains,@rule_limits) AS r(content_source_id,domain,max_images)
         ), sources AS MATERIALIZED (
             SELECT s.content_source_id,cs.platform_instance_type,sh.host,declared.max_images,policy.collect_after,
-                concat_ws(' ',cs.platform_instance_type,sh.host,declared.max_images,declared.domains,policy.collect_after) AS terms
+                -- A transaction id means something on its own server alone, and a restored store has another one.
+                concat_ws(' ',pg_postmaster_start_time(),cs.platform_instance_type,sh.host,declared.max_images,declared.domains,
+                    policy.collect_after) AS terms
             FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
             JOIN scfd.source_image_policy policy ON policy.is_singleton
             CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh

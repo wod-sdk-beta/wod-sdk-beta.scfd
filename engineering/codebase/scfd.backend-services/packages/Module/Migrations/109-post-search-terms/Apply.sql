@@ -74,19 +74,28 @@ FOR EACH ROW
 WHEN ((OLD.status, OLD.merged_into, OLD.purged_at) IS DISTINCT FROM (NEW.status, NEW.merged_into, NEW.purged_at))
 EXECUTE FUNCTION scfd.write_post_search_terms();
 
--- The triggers stand, so a post written meanwhile has its row already. A writer waits only for a post filled before it.
+-- The triggers stand, so a post written meanwhile has its row already. The lock keeps a post as it was read until its row
+-- stands. A post some writer holds is left out: that writer may wait for one filled before, and each would wait for the other.
 INSERT INTO scfd.post_search_terms (post_id, listing_type, transaction_types, title, terms)
 SELECT p.id, stated.listing_type, stated.transaction_types, lower(btrim(p.doc->>'title')), scfd.search_terms(p.doc)
 FROM (
     SELECT id, kind, base #> '{}' AS doc FROM scfd.posts
     WHERE status = 'live' AND merged_into IS NULL AND purged_at IS NULL
-    OFFSET 0
+        AND NOT EXISTS (SELECT 1 FROM scfd.post_search_terms stored WHERE stored.post_id = posts.id)
+    OFFSET 0 FOR SHARE SKIP LOCKED
 ) p CROSS JOIN LATERAL scfd.stated_listing(p.kind, p.doc) stated
 ON CONFLICT (post_id) DO NOTHING;
 
--- A post that went while the fill read it has a row its trigger had not seen.
-DELETE FROM scfd.post_search_terms stored USING scfd.posts p
-WHERE p.id = stored.post_id AND (p.status <> 'live' OR p.merged_into IS NOT NULL OR p.purged_at IS NOT NULL);
+-- The few left out that their writer gave no row.
+INSERT INTO scfd.post_search_terms (post_id, listing_type, transaction_types, title, terms)
+SELECT p.id, stated.listing_type, stated.transaction_types, lower(btrim(p.doc->>'title')), scfd.search_terms(p.doc)
+FROM (
+    SELECT id, kind, base #> '{}' AS doc FROM scfd.posts
+    WHERE status = 'live' AND merged_into IS NULL AND purged_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM scfd.post_search_terms stored WHERE stored.post_id = posts.id)
+    OFFSET 0 FOR SHARE
+) p CROSS JOIN LATERAL scfd.stated_listing(p.kind, p.doc) stated
+ON CONFLICT (post_id) DO NOTHING;
 
 -- The triggers write this table, so a plain build would hold every writer of a post. Rebuild on retry because an
 -- interrupted concurrent build can leave an invalid index.

@@ -91,6 +91,7 @@ registry's (`Registration/`), the reading pace the engine's (`IRunBroker.SetRead
 - Its two counts read every link: `PostCountsSql` a source's posts, `SectionPostsSql` the posts each section found first. They run at
   once on two connections, each over an index in the order it counts by (migration `111`), so neither sorts the links nor
   opens a post that was not merged. A post with several links in one source is the rare case and is counted apart.
+  A post saved while they run may count in one and not in the other until the next read.
 - The overview's state and the summary's sections share `SectionStages`, so a failed stage means the same in both;
   `StageRunsAsync` is one indexed lookup per pipeline, stage and state, in one query; `SectionCountsAsync` counts a
   section's backlog (pending and failed) by the stage list's own count.

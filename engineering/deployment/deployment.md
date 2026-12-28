@@ -340,8 +340,9 @@ Subscribers can request the same preset through Files using the delivered file r
 Each minute a pass looks for images that have no job yet. A host's first pass reads every post of its sources; the ones after it read
 only the posts and links changed since, by the transaction that last changed them (`images_tx`, migration `110`). A pass starts
 from the oldest transaction still open at the one before, so a change that commits late is read too. A source is read whole
-again when it is resumed or its package loads, and when its host, its declared domains, its image limit or the cutoff changes. A
-pass queues up to 500 images and leaves the rest to the next. A job deleted by hand comes back at the next whole read.
+again when it is resumed or its package loads, when its host, its declared domains, its image limit or the cutoff changes, and
+after the database server restarts, since a restored store counts its transactions anew. A pass queues up to 500 images and
+leaves the rest to the next. A job deleted by hand comes back at the next whole read.
 
 The collection cutoff is recorded when migration `023-source-image-policy` runs. Older posts with missing copies
 are deferred to the backlogged manual refresh.
