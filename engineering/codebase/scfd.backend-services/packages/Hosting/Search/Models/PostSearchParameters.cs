@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Search;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Search.Models;
 
@@ -67,7 +68,7 @@ internal static class PostSearchParametersExtensions
             ExcludeContentPublisherIds = parameters.ExcludeContentPublisherIds,
         };
 
-        var pageToken = parameters.PageToken ?? PaginationConstants.FirstPageIndex;
+        var pageToken = parameters.PageToken ?? PagingConstants.FirstPageIndex;
 
         if (parameters.SearchId is { } searchId)
         {

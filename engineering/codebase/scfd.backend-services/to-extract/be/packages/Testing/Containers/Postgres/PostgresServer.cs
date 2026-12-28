@@ -1,8 +1,7 @@
 using Npgsql;
 using Testcontainers.PostgreSql;
-using WoD.Sdk.Beta.Be.Testing.Containers.Postgres;
 
-namespace Scfd.Tests.Shared;
+namespace WoD.Sdk.Beta.Be.Testing.Containers.Postgres;
 
 /// <summary>Runs one throwaway PostgreSQL server per test assembly, with a fresh database per fixture.</summary>
 /// <remarks>Needs Docker; the Testcontainers reaper removes the container with the test process.</remarks>
@@ -21,6 +20,7 @@ public sealed class PostgresServer
     public string ConnectionString => container.GetConnectionString();
 
     /// <summary>Returns the assembly's server, starting it on first use.</summary>
+    /// <returns>The server.</returns>
     public static Task<PostgresServer> SharedAsync() => SharedServer.Value;
 
     /// <summary>Drops a database and ends its sessions; a drop that fails is printed, never thrown.</summary>
@@ -42,14 +42,16 @@ public sealed class PostgresServer
         }
     }
 
-    /// <summary>Names a database that does not exist yet; SCFD's boot creates it.</summary>
+    /// <summary>Names a database that does not exist yet, for a host whose boot creates it.</summary>
     /// <param name="prefix">A lowercase prefix for the database name.</param>
+    /// <returns>The database, which the caller disposes.</returns>
     public TestDatabase NewDatabase(string prefix) =>
         new(new NpgsqlConnectionStringBuilder(ConnectionString) { Database = $"{prefix}_{Guid.NewGuid():N}" }.ConnectionString);
 
     /// <summary>Creates a database with an encoding and the C locale.</summary>
     /// <param name="prefix">A lowercase prefix for the database name.</param>
     /// <param name="encoding">The database encoding.</param>
+    /// <returns>The database, which the caller disposes.</returns>
     public async Task<TestDatabase> CreateDatabaseAsync(string prefix, string encoding)
     {
         var database = NewDatabase(prefix);
@@ -61,7 +63,8 @@ public sealed class PostgresServer
 
     /// <summary>Runs one statement over the server's own database.</summary>
     /// <param name="sql">The statement.</param>
-    internal async Task ExecuteAsync(string sql)
+    /// <returns>A task that completes once the statement ran.</returns>
+    public async Task ExecuteAsync(string sql)
     {
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();

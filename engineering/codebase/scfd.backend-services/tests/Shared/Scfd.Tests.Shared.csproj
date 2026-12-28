@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Test support, not a test tier: the Testcontainers PostgreSQL server, the declaration and run control helpers and the
+    Test support, not a test tier: the migrated SCFD database, the declaration and run control helpers and the
     contract normalizer the database tiers share (Scfd.Tests.Integration, .Migrations, .Conformance, .E2E, ScfdAdapters.Tests.Integration,
     ScfdSources.Tests.E2E). Each tier references this project instead of linking its files. It needs Docker only when
-    a tier starts the server. A unit tier does not reference it and links SystemUtcClock.cs alone.
+    a tier starts the server, which is the staged core test kit's (to-extract/be/packages/Testing, Containers/Postgres/).
   -->
   <ItemGroup>
     <PackageReference Include="WoD.Sdk.Beta.Be.Testing" />
@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\packages\Module\WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
     <ProjectReference Include="..\..\packages\Testing\WoD.Sdk.Beta.Be.Scfd.Testing.csproj" />
+    <ProjectReference Include="..\..\to-extract\be\packages\Testing\WoD.Sdk.Beta.Be.Testing.ToExtract.csproj" />
   </ItemGroup>
 
 </Project>

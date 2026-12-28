@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="WoD.Sdk.Beta.Be.Ai.Budgets" />
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Sources.Olx" />
   </ItemGroup>
 
@@ -41,11 +42,6 @@
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Pipelines" />
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions" />
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection" />
-  </ItemGroup>
-
-  <!-- One shared test file alone: this tier does not reference tests/Shared. -->
-  <ItemGroup>
-    <Compile Include="..\Shared\SystemUtcClock.cs" Link="SystemUtcClock.cs" />
   </ItemGroup>
 
 </Project>

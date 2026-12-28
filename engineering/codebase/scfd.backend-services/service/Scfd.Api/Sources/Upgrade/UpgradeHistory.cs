@@ -7,10 +7,12 @@ namespace Scfd.Api.Sources.Upgrade;
 internal sealed class UpgradeHistory(IMigrationHistoryRepository inner, IReadOnlyList<MigrationHistoryEntry> expected)
     : IMigrationHistoryRepository
 {
+    /// <inheritdoc />
     public Task<bool> ExistsAsync(
         DbConnection connection, DbTransaction? transaction, CancellationToken ct = default) =>
         inner.ExistsAsync(connection, transaction, ct);
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<MigrationHistoryEntry>> GetAppliedAsync(
         DbConnection connection, DbTransaction? transaction, CancellationToken ct = default)
     {
@@ -23,6 +25,7 @@ internal sealed class UpgradeHistory(IMigrationHistoryRepository inner, IReadOnl
         return rows;
     }
 
+    /// <inheritdoc />
     public async Task UpdateChecksumAsync(DbConnection connection, DbTransaction? transaction, int ordinal,
         string checksum, CancellationToken ct = default)
     {
@@ -41,6 +44,7 @@ internal sealed class UpgradeHistory(IMigrationHistoryRepository inner, IReadOnl
         await inner.UpdateChecksumAsync(connection, transaction, ordinal, checksum, ct);
     }
 
+    /// <inheritdoc />
     public async Task EnsureTableAsync(
         DbConnection connection, DbTransaction? transaction, CancellationToken ct = default)
     {
@@ -48,13 +52,16 @@ internal sealed class UpgradeHistory(IMigrationHistoryRepository inner, IReadOnl
         await inner.EnsureTableAsync(connection, transaction, ct);
     }
 
+    /// <inheritdoc />
     public Task RecordAsync(DbConnection connection, DbTransaction? transaction, MigrationHistoryEntry entry,
         CancellationToken ct = default) => inner.RecordAsync(connection, transaction, entry, ct);
 
+    /// <inheritdoc />
     public Task UpdateKindAsync(DbConnection connection, DbTransaction? transaction, int ordinal, string kind,
         string? contractSince, CancellationToken ct = default) =>
         inner.UpdateKindAsync(connection, transaction, ordinal, kind, contractSince, ct);
 
+    /// <inheritdoc />
     public Task RemoveAsync(DbConnection connection, DbTransaction? transaction, int ordinal,
         CancellationToken ct = default) =>
         throw new NotSupportedException("Upgrade preparation never removes journal entries.");

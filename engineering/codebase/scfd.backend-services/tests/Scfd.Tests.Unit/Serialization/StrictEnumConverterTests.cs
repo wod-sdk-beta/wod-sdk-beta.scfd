@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Foundation.Serialization.Converters;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Serialization;

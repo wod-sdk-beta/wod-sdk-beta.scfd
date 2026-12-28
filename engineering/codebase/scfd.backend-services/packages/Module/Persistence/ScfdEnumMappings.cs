@@ -1,6 +1,7 @@
 using Npgsql;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
-using Npgsql.NameTranslation;
+using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Postgres;
+using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
@@ -16,7 +17,8 @@ internal static class ScfdEnumMappings
     private const string RobotsPolicyTypeName = "robots_policy_type";
     private const string ContentSourceStatusName = "content_source_status";
 
-    private static readonly NpgsqlSnakeCaseNameTranslator Labels = new();
+    // The text columns name a member by the same words, so one value never has two spellings in the store.
+    private static readonly CaseStyleNameTranslator Labels = new(CaseStyle.Snake);
 
     /// <summary>Builds a data source that reads and writes the enum types as their CLR enums.</summary>
     /// <param name="connectionString">The store's connection string.</param>

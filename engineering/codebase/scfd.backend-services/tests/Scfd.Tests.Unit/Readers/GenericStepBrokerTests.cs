@@ -1,4 +1,3 @@
-using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using System.Text.Json;
@@ -12,6 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
@@ -520,6 +520,13 @@ public sealed class GenericStepBrokerTests
         public IBrowserRenderer? Browser => null;
         public IChallengeDetector Challenges => throw new InvalidOperationException();
         public IUtcClock Clock => SystemUtcClock.Instance;
+        public PipelineScope Scope { get; } = new();
+        public PipelineLimits Limits { get; } = new();
+        public bool IsDestinationAllowed(Uri destination) => true;
+        public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
+        public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
         public void Observe(StepSignal signal) => Signals.Add(signal);
     }
 }

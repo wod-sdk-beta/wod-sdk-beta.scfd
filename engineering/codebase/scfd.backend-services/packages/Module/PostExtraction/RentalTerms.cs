@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using WoD.Sdk.Beta.Be.Scfd.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Serialization.Converters;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 

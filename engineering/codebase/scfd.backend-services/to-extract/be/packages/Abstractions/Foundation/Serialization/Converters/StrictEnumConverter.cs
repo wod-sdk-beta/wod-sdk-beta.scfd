@@ -1,18 +1,19 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Serialization;
+namespace WoD.Sdk.Beta.Be.Foundation.Serialization.Converters;
 
 /// <summary>Reads and writes enums by name in one casing, refusing unknown names, numbers and lists of names.</summary>
 /// <remarks>Options that build a schema keep the framework's converter and read via <see cref="ReadCopy"/>.</remarks>
 /// <param name="namingPolicy">The casing of the names; null keeps them as declared.</param>
-internal class StrictEnumConverter(JsonNamingPolicy? namingPolicy) : JsonConverterFactory
+public class StrictEnumConverter(JsonNamingPolicy? namingPolicy) : JsonConverterFactory
 {
     private readonly JsonStringEnumConverter _names = new(namingPolicy, allowIntegerValues: false);
 
     /// <summary>Copies options for reading, with camelCase enum names read strictly.</summary>
     /// <param name="options">The options that write and build schemas; left as they are.</param>
-    internal static JsonSerializerOptions ReadCopy(JsonSerializerOptions options)
+    /// <returns>The copy to read with.</returns>
+    public static JsonSerializerOptions ReadCopy(JsonSerializerOptions options)
     {
         var read = new JsonSerializerOptions(options);
         // The first converter that takes a type wins, so this one goes ahead of the framework's.

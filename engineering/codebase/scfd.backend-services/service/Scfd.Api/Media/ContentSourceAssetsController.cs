@@ -15,6 +15,7 @@ namespace Scfd.Api.Media;
 [Authorize(Policy = AccessPolicies.AnyCaller)]
 public sealed class ContentSourceAssetsController(ISender sender, CallerResolver callers) : ControllerBase
 {
+    /// <summary>Returns an asset's bytes when the caller may read its source.</summary>
     [HttpGet("/" + RegistrationRouteConstants.ContentSources + "/{contentSourceId:guid}/" + ContentSourceRouteConstants.Assets + "/{assetId:guid}")]
     public async Task<IActionResult> Read(Guid contentSourceId, Guid assetId, [FromQuery] string? preset, CancellationToken ct)
     {

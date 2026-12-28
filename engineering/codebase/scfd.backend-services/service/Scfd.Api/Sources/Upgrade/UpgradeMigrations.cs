@@ -103,6 +103,7 @@ internal sealed class UpgradeMigrations(IServiceProvider services, IDbConnection
 
     private sealed class BoundedBroker(RawMigration[] scripts) : IMigrationBroker
     {
+        /// <inheritdoc />
         public Result<IReadOnlyList<RawMigration>> Read() => Result<IReadOnlyList<RawMigration>>.Ok(scripts);
     }
 }

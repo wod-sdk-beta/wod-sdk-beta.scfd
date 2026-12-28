@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using WoD.Sdk.Beta.Be.Scfd.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Serialization.Converters;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;

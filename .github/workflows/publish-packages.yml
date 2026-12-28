@@ -66,12 +66,12 @@ jobs:
             shift
             if [ -z "$tag" ] || ! git diff --quiet "$tag" HEAD -- "$@"; then echo true; else echo false; fi
           }
-          # be: each packable project's folder (packable-projects.sh), the shared build files, and the interface
-          # documentation analyzer the contract packages load (Directory.Build.props). A source reader is none of them.
+          # be: each packable project's folder (packable-projects.sh), the shared build files, and the build analyzers
+          # every project loads (Directory.Build.props). A source reader is none of them.
           projects=$(bash engineering/scripts/packable-projects.sh)
           mapfile -t be_paths < <(xargs -n1 dirname <<< "$projects")
           be=$(changed 'be-v*' "${be_paths[@]}" "$BACKEND"/Directory.*.props "$BACKEND/Directory.Build.targets" \
-            "$BACKEND/global.json" "$BACKEND/tools/InterfaceDocumentation")
+            "$BACKEND/global.json" "$BACKEND/to-extract/be/packages/Analyzers")
           fe=$(changed 'fe-v*' "$FRONTEND/packages")
           echo "be=$be" >> "$GITHUB_OUTPUT"
           echo "fe=$fe" >> "$GITHUB_OUTPUT"

@@ -10,6 +10,8 @@ public sealed class PostgresDatabase : IAsyncLifetime
 
     public NpgsqlDataSource DataSource { get; private set; } = null!;
 
+    public string ConnectionString => _server.GetConnectionString();
+
     public async Task InitializeAsync()
     {
         await _server.StartAsync();

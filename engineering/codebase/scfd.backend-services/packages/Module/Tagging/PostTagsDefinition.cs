@@ -2,9 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using WoD.Sdk.Beta.Be.Foundation.Serialization.Converters;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
-using WoD.Sdk.Beta.Be.Scfd.Serialization;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 

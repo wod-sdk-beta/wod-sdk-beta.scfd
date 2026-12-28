@@ -4,7 +4,7 @@ using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
-namespace Scfd.InterfaceDocumentation;
+namespace WoD.Sdk.Beta.Be.Analyzers;
 
 /// <summary>Checks that interface implementations inherit their docs, where RequireInheritdoc is true.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]

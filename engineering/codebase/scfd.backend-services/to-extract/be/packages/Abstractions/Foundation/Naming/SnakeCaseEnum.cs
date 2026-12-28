@@ -1,18 +1,21 @@
-using WoD.Sdk.Beta.Be.Foundation.Naming;
+namespace WoD.Sdk.Beta.Be.Foundation.Naming;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
-
-/// <summary>Maps an enum to the snake_case text the schema's CHECK constraints name, and back.</summary>
+/// <summary>Maps an enum to the snake_case text a store keeps, and back.</summary>
 /// <typeparam name="TEnum">The enum type.</typeparam>
-internal static class SnakeCaseEnum<TEnum> where TEnum : struct, Enum
+public static class SnakeCaseEnum<TEnum> where TEnum : struct, Enum
 {
     private static readonly IReadOnlyDictionary<TEnum, string> Texts = EnumSnakeCaseNames<TEnum>.Names;
     private static readonly IReadOnlyDictionary<string, TEnum> Values = EnumSnakeCaseNames<TEnum>.Members;
 
     /// <summary>Returns the stored text of a value.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>Its snake_case name.</returns>
     public static string ToText(TEnum value) => Texts[value];
 
     /// <summary>Returns the value of a stored text.</summary>
+    /// <param name="text">The stored text, as <see cref="ToText"/> writes it.</param>
+    /// <returns>The value.</returns>
+    /// <exception cref="InvalidOperationException">The text names no member.</exception>
     public static TEnum Parse(string text) =>
         Values.TryGetValue(text, out var value)
             ? value

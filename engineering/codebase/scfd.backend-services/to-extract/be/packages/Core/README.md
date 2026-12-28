@@ -1,6 +1,6 @@
 # Backend SDK additions
 
-`WoD.Sdk.Beta.Be.ToExtract` stages five additions to Core. It has no SCFD, ECA, Dapper or EF dependency.
+`WoD.Sdk.Beta.Be.ToExtract` stages additions to Core. It has no SCFD, ECA, Dapper or EF dependency.
 
 ## Key validation
 
@@ -44,6 +44,34 @@ Zero is a valid result. The caller owns validation, business keys and interpreta
 The repository owns upsert actions and stored payloads. For a set-based atomic upsert in an existing session, use
 the [two-command design](../../../../../../planning/version-track/v0.4/upsert-range.md#atomic-writes).
 The integration suite exercises a real server, including multiple failures in one group and transaction boundaries.
+
+## PostgreSQL commands
+
+`NpgsqlConnectionExtensions` belongs in Core's `src/Data/Postgres/Commands/`. On a plain `NpgsqlConnection`, inside an
+optional transaction: `Command` builds a command from `(name, value)` pairs, a null value sent as `DBNull`;
+`ExecuteAsync` returns the rows changed, `ScalarAsync` the first column of the first row and `ListAsync` every row
+through a reader.
+
+## Stored text
+
+`StoredText` belongs in Core's `src/Data/Postgres/Text/`. PostgreSQL stores U+0000 in neither `text` nor `jsonb`:
+`Clean` removes it from a string and `CleanJson` removes its escape from a JSON document.
+
+## Store upkeep connection
+
+`StoreUpkeepConnectionFactory` belongs in Core's `src/Data/Postgres/Connections/`. It opens the unpooled connections
+that check and migrate a store, with no command timeout.
+
+## Advisory locks
+
+`AdvisoryLockKey`, `AdvisoryLockExtensions` and `AdvisoryLockLease` belong in Core's `src/Data/Postgres/Locks/`.
+The server hashes a key's texts (`hashtextextended`, or two `hashtext` parts), so hosts of different versions meet on
+one lock. Core's `AcquireTransactionLocksAsync` derives SHA-256 keys instead: the two never name the same lock.
+
+- `AcquireTransactionLockAsync` and `TryAcquireTransactionLockAsync` hold until the transaction ends.
+- `AcquireSessionLockAsync` and `TryAcquireSessionLockAsync` return a lease that releases on disposal.
+- A wait has no command timeout; the caller's token ends it.
+- `TransactionLockSql` and `TryTransactionLockSql` give a constant key's statement for a caller's own batch.
 
 ## Range results
 

@@ -1,0 +1,25 @@
+# WoD.Sdk.Beta.Be.Analyzers.ToExtract
+
+The build checks bound for the core SDK (an analyzers project core does not have yet, `src/Analyzers/`). Every project of
+this solution loads them as analyzers ([Directory.Build.props](../../../../Directory.Build.props)); `.editorconfig` sets
+their severity to error. The project takes the SDK's own Roslyn and nothing else. Lead doc: [be.md](../../be.md).
+
+| Rule | Reports | Switched on by |
+|---|---|---|
+| `WODDOC001` | a member that implements an interface member and does not carry `<inheritdoc />` | the severity, and the build property `RequireInheritdoc=true` with XML documentation generated |
+| `WODDOC002` | a doc tag over more than one line, or a `///` line over 120 characters | the severity |
+| `WODNAME001` | a type name that ends in a suffix whose role another suffix owns, such as `Store` for `Repository` | the severity |
+
+`RequireInheritdoc` is true in every project outside the `tests/` folders (`Directory.Build.props`).
+
+## Folded suffixes
+
+The list is the Folds table of wod-ws `conventions/development/backend/dotnet/core/mla/constructs/constructs.md`, held in
+[SuffixFoldAnalyzer](SuffixFoldAnalyzer.cs). A type that extends or implements a `System` or `Microsoft` type with the same
+suffix keeps the word, as a `TimeProvider` does.
+
+A repo lists the names it keeps in a `SuffixFoldAllowed.txt` passed as an `AdditionalFiles` item:
+
+- one type name per line, or `*Name` for every name that ends in `Name`
+- blank lines and lines starting with `#` are skipped
+- [this repo's list](../../../../SuffixFoldAllowed.txt) holds the names that stood when the check was switched on

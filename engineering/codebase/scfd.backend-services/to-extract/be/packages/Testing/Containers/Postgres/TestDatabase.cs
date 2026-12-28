@@ -1,4 +1,4 @@
-namespace Scfd.Tests.Shared;
+namespace WoD.Sdk.Beta.Be.Testing.Containers.Postgres;
 
 /// <summary>Owns one database on the assembly's server and drops it when disposed.</summary>
 /// <remarks>Whoever creates a database disposes it; a host opened on someone else's takes the string alone.</remarks>
@@ -9,6 +9,7 @@ public sealed class TestDatabase(string connectionString) : IAsyncDisposable
     public string ConnectionString { get; } = connectionString;
 
     /// <summary>Reads the connection string, for whatever runs over the database without owning it.</summary>
+    /// <param name="database">The database.</param>
     public static implicit operator string(TestDatabase database) => database.ConnectionString;
 
     /// <inheritdoc />

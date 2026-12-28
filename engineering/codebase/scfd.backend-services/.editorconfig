@@ -1,11 +1,16 @@
 # W2 interface documentation enforcement: every implementation of an interface member carries a root-level <inheritdoc />.
-# The analyzer loads in every project (Directory.Build.props); WODDOC001 runs only where RequireInheritdoc is true there.
+# The analyzer loads in every project (Directory.Build.props); WODDOC001 runs where RequireInheritdoc is true there, which
+# is every project but the test ones.
 [*.cs]
 dotnet_diagnostic.WODDOC001.severity = error
 
 # Doc comment budget (comments-to-docs.md): each doc tag on one line of at most 120 characters, in every project; a build
 # fails on a line over it (developer, 2026-12-13). Projects without a documentation file are read as plain `///` lines.
 dotnet_diagnostic.WODDOC002.severity = error
+
+# Type suffixes (constructs.md § Folds): a new type name never ends in a suffix whose role another suffix owns, in every
+# project. The names that did before the check are listed in SuffixFoldAllowed.txt, which only ever loses lines.
+dotnet_diagnostic.WODNAME001.severity = error
 
 # Logging (wod-ws logging convention § Enforcement): a direct Log* call, a placeholder that is not PascalCase and a costly
 # argument warn. CA2254 and CA2017 are errors (Directory.Build.props).

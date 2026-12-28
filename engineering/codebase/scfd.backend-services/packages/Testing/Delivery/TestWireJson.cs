@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using WoD.Sdk.Beta.Be.Scfd.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Serialization.Converters;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 

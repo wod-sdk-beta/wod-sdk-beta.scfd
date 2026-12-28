@@ -1,0 +1,59 @@
+# Type names that end in a folded suffix (wod-ws constructs.md § Folds) and predate the check WODNAME001.
+# One name a line; "*" before a name passes every type that ends in it. Rename a type and delete its line; add none.
+
+# The domain's own noun.
+*ContentSource
+
+# Source
+EverySource
+FieldSource
+PostSearchSource
+PostTagsSubjectSource
+UnrelatedTokenSource
+
+# Filter
+ConsoleFixtureFilter
+DecidingFilter
+DeliveryTagFilter
+FashionFilter
+IDeliveryPostFilter
+MarketplaceListingFilter
+OcharoFashionFilter
+OcharoRelevanceFilter
+PostSearchDateFilter
+PostSearchSourceFilter
+QuietFilter
+QuietListingFilter
+RealEstateSearchFilter
+ThrowingFilter
+TitleFilter
+
+# Map, Mapping
+EnumMap
+EnumRouteMap
+EnumWireMap
+IListingFieldMap
+ListingMapping
+PostSearchQueryMapping
+
+# Resolver
+CallerResolver
+ContentSourceCapabilitiesResolver
+IContentSourceRunLimitsResolver
+IOutboundAddressResolver
+ImpliedTagResolver
+LoopbackResolver
+NoNetworkResolver
+SubjectResolver
+SystemOutboundAddressResolver
+
+# Normalizer, Profile, Provider, Scheduler, Store, Node
+AnswerNormalizer
+ContractNormalizer
+CollectionProfile
+MarketplaceProfile
+IContentSourceConfigurationProvider
+RunScheduler
+KeyStore
+ScriptedFileStore
+Node

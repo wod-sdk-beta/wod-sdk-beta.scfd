@@ -1,6 +1,5 @@
 using System.Text.Json;
 using AwesomeAssertions;
-using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Rendering;
@@ -305,6 +304,10 @@ public sealed class InstagramStepTests
             RequestLeases.Add(lease);
             return Task.FromResult<IContentSourceRequestLease>(lease);
         }
+        public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
+            AcquireRequestAsync(cancellationToken);
+        public bool IsDestinationAllowed(Uri destination) => true;
+        public Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null) => execute();
         public void Observe(StepSignal signal) => Signals.Add(signal);
     }
 
@@ -319,6 +322,8 @@ public sealed class InstagramStepTests
             Completed.Add(outcome);
             return Task.CompletedTask;
         }
+        public Task CompleteAsync(FetchOutcomeType outcome, TimeSpan? cooldown, CancellationToken cancellationToken) =>
+            CompleteAsync(outcome, cancellationToken);
         public ValueTask DisposeAsync()
         {
             IsDisposed = true;

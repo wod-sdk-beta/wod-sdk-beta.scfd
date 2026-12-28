@@ -1,6 +1,5 @@
 using System.Net;
 using AwesomeAssertions;
-using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Routing;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations.Sessions;
 using WoD.Sdk.Beta.Be.Http.Safety;

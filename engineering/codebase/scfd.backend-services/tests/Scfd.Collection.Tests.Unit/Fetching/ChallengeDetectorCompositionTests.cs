@@ -1,6 +1,5 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;

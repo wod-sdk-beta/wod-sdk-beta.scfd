@@ -13,13 +13,16 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 | `CatalogRecordEntity` | `scfd.catalog_sources` (`019-source-catalog`) |
 | [`ContentSourceCategoryEntity`](../ContentSourceCategories/content-source-categories.md) and its closed generics, one per composed source | `scfd.content_source_categories` (`086-content-source-categories`); table per hierarchy, mapped only when a host composes a source (below) |
 
-- `AdvisoryLocks` holds every advisory lock key and statement; a new lock is declared there. A lock taken through the
-  SDK's `AcquireTransactionLocksAsync` keeps only its key in `AdvisoryLocks`. A stored function's lock stays in its SQL:
-  `scfd:capture-partitions` in `scfd.ensure_capture_partitions`, which `LockCapturePartitions` waits for at boot.
-- `SqlExtensions` is the one helper for hand-written SQL: parameterized commands on a connection, the pool lock and the
-  fetch host lock. Take a host's lock through `LockFetchHostAsync` alone: its wait has no command timeout.
+- `AdvisoryLocks` names every advisory lock key (`AdvisoryLockKey`) and the statements derived from them; a new lock is
+  declared there. The content package sync takes its lock through core's `AcquireTransactionLocksAsync` and keeps only
+  its key. A stored function's lock stays in its SQL: `scfd:capture-partitions` in `scfd.ensure_capture_partitions`,
+  which `LockCapturePartitions` waits for at boot.
+- Hand-written SQL runs through the staged `NpgsqlConnectionExtensions`. `SqlExtensions` holds the pool lock and the
+  fetch host lock a transaction takes; a fetch holds its host for the session, through `AcquireSessionLockAsync` on
+  `AdvisoryLocks.FetchHost`. A host's lock has no command timeout either way.
 - `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
-  snake_case text the schema's CHECK constraints name.
+  snake_case text the schema's CHECK constraints name. `StoredModelExtensions.WithoutNul` cleans a capture and a post
+  envelope of U+0000 before they are stored.
 - The context runs the be sdk's `AuditInterceptor`: an entity that is `IUpdatedTimeAuditable` gets `updated_at` on every
   save, an insert included, and an `ICreatedTimeAuditable` one gets `created_at` on insert. The publisher, source,
   settings and category entities are both. `ExecuteUpdate` and SQL skip it, so each sets `updated_at` itself, and a SQL
@@ -35,9 +38,9 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   `CategoriesOf<TExternal>()` reads one source's rows by its key, since EF omits the discriminator filter when one source is composed. The entity's
   doc: `engineering/development/source-categories.md` § The category entity.
 - `ScfdValueConverters.Text<TEnum>()` is the one converter from an enum to its snake_case text (`SnakeCaseEnum`); the context and the
-  category configuration both use it.
+  category configuration both use it. A text that names no member throws `InvalidOperationException`.
 - `ScfdEnumMappings` maps the native enum types (054) on the module's data source and on EF; those columns take no
-  converter.
+  converter. Core's `CaseStyleNameTranslator` names their labels in the same snake_case.
 - A raw-SQL read shape that is not a table row (a join, a count, a computed column) lives in a `ReadProjections/`
   folder beside the repository that reads it (`Sources/ReadProjections/`): an `internal sealed record` of data only,
   named `{Shape}ReadProjection`. It maps no table, so the table above does not list it.
@@ -54,7 +57,7 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   - `ApiKeys/`: `ModuleApiKeyRepository` answers core's API key scheme from `scfd.api_keys` (joined to
     `scfd.tenants`) and the configured operator key, and stamps a key's `last_used_at`.
 
-- `SnakeCaseEnum` reads leniently: the snake_case form, or in a row an older writer left the member's own name (`RateLimited`);
+- `SnakeCaseEnum.ReadStored` reads leniently: the snake_case form, or in a row an older writer left the member's own name (`RateLimited`);
   text naming neither, comma-separated names included, and null text read as no value.
 - `StoreJson` keeps a jsonb column reading as its API model does.
 - `VerifyScfdStoreAsync` checks the store without changing it; a deployed host calls it after the migration-level check.

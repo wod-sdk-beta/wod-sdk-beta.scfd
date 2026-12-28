@@ -1,3 +1,6 @@
+using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Postgres;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -10,6 +13,23 @@ namespace Scfd.Tests.Unit.Store;
 /// <summary>Enums travel to the store as the snake_case text the schema's CHECK constraints name.</summary>
 public sealed class SnakeCaseEnumTests
 {
+    // A native column's labels come from core's translator, so a digit splits there as in a text column.
+    [Fact]
+    public void NativeColumnLabel_ShouldSplitADigit_AsTheStoredTextDoes() =>
+        new CaseStyleNameTranslator(CaseStyle.Snake).TranslateMemberName("Utf8Text").Should().Be(SnakeCaseNames.Of("Utf8Text")).And.Be("utf_8_text");
+
+    [Theory]
+    [InlineData(typeof(PlatformInstanceType))]
+    [InlineData(typeof(ContentSourceReadMethod))]
+    [InlineData(typeof(RobotsPolicyType))]
+    [InlineData(typeof(ContentSourceStatus))]
+    public void NativeColumnLabel_ShouldBeTheStoredText_ForEveryMember(Type type)
+    {
+        var labels = new CaseStyleNameTranslator(CaseStyle.Snake);
+
+        Enum.GetNames(type).Should().AllSatisfy(name => labels.TranslateMemberName(name).Should().Be(SnakeCaseNames.Of(name)));
+    }
+
     [Theory]
     [InlineData(PlatformInstanceType.YouTube, "you_tube")]
     [InlineData(ContentSourceStatus.PreviewUnavailable, "preview_unavailable")]

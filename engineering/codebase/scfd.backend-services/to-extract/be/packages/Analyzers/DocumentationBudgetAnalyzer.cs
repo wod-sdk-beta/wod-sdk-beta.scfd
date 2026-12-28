@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
-namespace Scfd.InterfaceDocumentation;
+namespace WoD.Sdk.Beta.Be.Analyzers;
 
 /// <summary>Checks that doc comments keep the comments-to-docs budget: one line per tag, 120 characters per line.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]

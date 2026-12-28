@@ -1,0 +1,57 @@
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
+
+namespace Be.Analyzers.Tests.Unit;
+
+/// <summary>Runs one analyzer over a snippet, its rules switched on, with the given options and extra files.</summary>
+internal static class AnalyzerRun
+{
+    internal static Task<ImmutableArray<Diagnostic>> OfAsync(DiagnosticAnalyzer analyzer, string code, params (string Key, string Value)[] options) =>
+        WithFilesAsync(analyzer, code, [], options);
+
+    /// <summary>Runs the analyzer with extra files; named apart, so a file list never reads as options.</summary>
+    internal static Task<ImmutableArray<Diagnostic>> WithFilesAsync(
+        DiagnosticAnalyzer analyzer, string code, (string Path, string Text)[] files, params (string Key, string Value)[] options)
+    {
+        var parse = new CSharpParseOptions(documentationMode: DocumentationMode.Diagnose);
+        var compilation = CSharpCompilation.Create("Sample", [CSharpSyntaxTree.ParseText(code, parse)],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
+                specificDiagnosticOptions: analyzer.SupportedDiagnostics.Select(rule => KeyValuePair.Create(rule.Id, ReportDiagnostic.Warn))));
+        var provider = new Provider(new Options(options.ToDictionary(option => option.Key, option => option.Value)));
+
+        var extra = ImmutableArray.CreateRange<AdditionalText>(files.Select(file => new Extra(file.Path, file.Text)));
+
+        return compilation.WithAnalyzers([analyzer], new AnalyzerOptions(extra, provider)).GetAnalyzerDiagnosticsAsync();
+    }
+
+    private sealed class Extra(string path, string text) : AdditionalText
+    {
+        public override string Path => path;
+
+        public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(text);
+    }
+
+    private sealed class Provider(AnalyzerConfigOptions options) : AnalyzerConfigOptionsProvider
+    {
+        public override AnalyzerConfigOptions GlobalOptions => options;
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => options;
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => options;
+    }
+
+    private sealed class Options(IReadOnlyDictionary<string, string> values) : AnalyzerConfigOptions
+    {
+        public override bool TryGetValue(string key, out string value)
+        {
+            var isSet = values.TryGetValue(key, out var found);
+            value = found ?? "";
+
+            return isSet;
+        }
+    }
+}
