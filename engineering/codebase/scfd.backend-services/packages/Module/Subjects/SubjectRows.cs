@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WoD.Sdk.Beta.Be.Foundation.Serialization.Converters;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
@@ -126,7 +127,7 @@ internal static class SubjectJson
 
     /// <summary>Cuts a text to <paramref name="max"/> characters without splitting a surrogate pair.</summary>
     internal static string? Clip(string? value, int max) =>
-        string.IsNullOrEmpty(value) ? value : value.Length <= max ? value : value[..(char.IsHighSurrogate(value[max - 1]) ? max - 1 : max)];
+        value is null ? null : TextExtensions.Cut(value, max);
 
     /// <summary>Copies each key of <paramref name="source"/> the target lacks or holds as null.</summary>
     internal static void FillMissing(JsonObject target, JsonObject source)

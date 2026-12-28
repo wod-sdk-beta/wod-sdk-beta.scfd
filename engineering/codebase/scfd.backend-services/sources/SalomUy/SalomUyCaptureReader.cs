@@ -4,8 +4,10 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
+using WoD.Sdk.Beta.Be.Data.Postgres.Text;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
@@ -225,9 +227,9 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
 
-        string text = Whitespace().Replace(value.Replace("\0", string.Empty, StringComparison.Ordinal), " ").Trim();
+        string text = Whitespace().Replace(StoredText.Clean(value), " ").Trim();
 
-        return text.Length > limit ? text[..(char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit)] : text;
+        return TextExtensions.Cut(text, limit);
     }
 
     private static string? Currency(string? input) =>

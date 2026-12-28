@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -59,10 +60,7 @@ internal sealed partial class ModulePostBroker
             return null;
 
         // Match text is a bounded index probe. The decision below compares the source readings in full.
-        int chars = Math.Min(1000, normalized.Length);
-        if (chars < normalized.Length && char.IsHighSurrogate(normalized[chars - 1]))
-            chars--;
-        string prefix = normalized[..chars];
+        string prefix = TextExtensions.Cut(normalized, 1000);
         var candidates = await PostgresPostDuplicateRepository.ReadCandidatesAsync(connection, transaction, linkId, [.. givenLinkIds], prefix,
             isTextSearched && prefix.Length >= MinimumDuplicateText, SimilarityFloor, CandidateLimit, ct);
 

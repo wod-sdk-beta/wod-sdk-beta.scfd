@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -80,12 +81,9 @@ internal sealed partial class ModulePostBroker
             return null;
 
         string normalizedText = PostDuplicateRules.NormalizeText(resolved);
-        int matchLength = Math.Min(1000, normalizedText.Length);
-        if (matchLength < normalizedText.Length && char.IsHighSurrogate(normalizedText[matchLength - 1]))
-            matchLength--;
         var before = await PostgresPostRepository.RollUpStateAsync(connection, transaction, postId, now, ct);
         await PostgresPostRepository.WriteResolvedAsync(connection, transaction, postId, resolved, provenance, Kind(resolved), increment ? 1 : 0, now,
-            normalizedText[..matchLength], MD5.HashData(Encoding.UTF8.GetBytes(normalizedText)), signature, readings[0].LinkId, ct);
+            TextExtensions.Cut(normalizedText, 1000), MD5.HashData(Encoding.UTF8.GetBytes(normalizedText)), signature, readings[0].LinkId, ct);
         await PostRevisionLog.RecordAsync(connection, transaction, postId, previous, now, ct);
         await QueueTagsAsync(connection, transaction, postId, resolved, contentHash, now, ct);
         await QueueFollowUpAsync(connection, transaction, postId, contentHash, now, ct);

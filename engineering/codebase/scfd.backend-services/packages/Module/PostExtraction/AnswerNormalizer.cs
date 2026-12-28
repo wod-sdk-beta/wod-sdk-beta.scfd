@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WoD.Sdk.Beta.Be.Ai.Answers;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
@@ -99,6 +100,6 @@ internal sealed class AnswerNormalizer(JsonSerializerOptions wire)
         if (raw?.Trim() is not { Length: > 0 } text || PostExtractionValidation.HasContact(text))
             return null;
 
-        return text.Length <= MaxProposed ? text : text[..(char.IsHighSurrogate(text[MaxProposed - 1]) ? MaxProposed - 1 : MaxProposed)];
+        return TextExtensions.Cut(text, MaxProposed);
     }
 }

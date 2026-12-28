@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -28,14 +29,7 @@ internal static class PostTagsContent
         !string.IsNullOrWhiteSpace(envelope.Title) || !string.IsNullOrWhiteSpace(envelope.Text);
 
     /// <summary>Cuts <paramref name="text"/> to <paramref name="max"/> characters, never mid-surrogate-pair.</summary>
-    internal static string Cut(string? text, int max)
-    {
-        if (string.IsNullOrEmpty(text) || text.Length <= max)
-            return text ?? "";
-
-        int end = char.IsHighSurrogate(text[max - 1]) ? max - 1 : max;
-        return text[..end];
-    }
+    internal static string Cut(string? text, int max) => TextExtensions.Cut(text ?? "", max);
 
     /// <summary>Builds the prompt variables; an absent one reads <c>unknown</c> or <c>none</c>, never empty.</summary>
     internal static Dictionary<string, string?> Variables(PostEnvelope envelope, string? sourceCategory, string taxonomy, int maxTextChars,

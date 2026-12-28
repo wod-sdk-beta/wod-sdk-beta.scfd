@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -105,14 +106,14 @@ internal static partial class PostTagsValidation
         if (slug.Length == 0 || !slug.Any(char.IsAsciiLetter))
             return null;
 
-        return slug.Length <= MaxTopicLength ? slug : slug[..MaxTopicLength].TrimEnd('-');
+        return TextExtensions.Cut(slug, MaxTopicLength).TrimEnd('-');
     }
 
     /// <summary>A text the model wrote: trimmed and scrubbed of contacts before it is cut, so no part of one stays.</summary>
     private static string? Text(string? value, int max) => Clip(ContactScrub.Apply(value?.Trim()), max);
 
     private static string? Clip(string? value, int max) =>
-        string.IsNullOrEmpty(value) ? value : value.Length <= max ? value : value[..(char.IsHighSurrogate(value[max - 1]) ? max - 1 : max)];
+        value is null ? null : TextExtensions.Cut(value, max);
 
     [GeneratedRegex("[^a-z0-9]+", RegexOptions.CultureInvariant)]
     private static partial Regex NonSlug();

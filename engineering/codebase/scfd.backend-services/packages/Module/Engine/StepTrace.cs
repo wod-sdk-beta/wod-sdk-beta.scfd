@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -36,7 +37,7 @@ internal sealed partial class StepTrace(
         string name = Uri.TryCreate(capture.Url, UriKind.Absolute, out Uri? url) && url.Scheme is "http" or "https"
             ? url.GetComponents(UriComponents.AbsoluteUri & ~UriComponents.UserInfo, UriFormat.UriEscaped) : capture.ExternalKey;
         string kind = refusal is WorkCompletion.StoreRefusalException { ErrorType: var type } ? type.ToString() : ExceptionNames.NameOf(refusal);
-        refused.Add($"{(name.Length > MaxRefusedAddress ? name[..MaxRefusedAddress] + "…" : name)} ({kind})");
+        refused.Add($"{(name.Length > MaxRefusedAddress ? TextExtensions.Cut(name, MaxRefusedAddress) + "…" : name)} ({kind})");
     }
 
     internal string Snapshot() => StoredText.CleanJson(StoreJson.Write(operations));

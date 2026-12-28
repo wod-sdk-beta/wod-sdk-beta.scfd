@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Data.Postgres.Text;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
@@ -81,7 +82,7 @@ public sealed class FetchHostState
 public sealed record RobotsAnswer(int Status, string? Body, DateTimeOffset CachedAt, Uri? RedirectsTo, int Redirects)
 {
     /// <summary>Gets the rules, kept without their NUL characters; none while a redirect is followed.</summary>
-    public string? Body { get; init; } = Body?.Replace("\0", string.Empty);
+    public string? Body { get; init; } = StoredText.Clean(Body);
 }
 
 /// <summary>Represents a public response's validators and cached body.</summary>

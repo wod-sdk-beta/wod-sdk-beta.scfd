@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Testing;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
@@ -38,6 +39,23 @@ public sealed class StepTraceTests
         await run.Should().ThrowAsync<OperationCanceledException>();
         isExecuted.Should().BeFalse();
         logger.Collector.GetSnapshot().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Refuse_ShouldKeepASurrogatePairWhole_WhenTheAddressIsCut()
+    {
+        await using var database = NpgsqlDataSource.Create("Host=scfd.invalid");
+        var trace = Trace(database, new FakeLogger(), CancellationToken.None);
+        var kept = new string('a', 299);
+        var capture = new Capture
+        {
+            ExternalKey = kept + "\U0001F3E0 tail", Url = "not an address", RequestUrl = "not an address", FinalUrl = "not an address",
+            CapturedAtUtc = DateTimeOffset.UnixEpoch, Body = ReadOnlyMemory<byte>.Empty, ContentProjection = "",
+        };
+
+        trace.Refuse(capture, new InvalidOperationException());
+
+        trace.Refused.Should().Be($"Refused 1: {kept}… ({nameof(InvalidOperationException)}).");
     }
 
     private static StepTrace Trace(NpgsqlDataSource database, FakeLogger logger, CancellationToken workerToken)

@@ -1,5 +1,6 @@
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Postgres.Commands;
 using WoD.Sdk.Beta.Be.Data.Postgres.Locks;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
@@ -22,7 +23,7 @@ internal static class PrepareUpgradeVerb
             var scoped = scope.ServiceProvider;
             var factory = scoped.GetRequiredKeyedService<IDbConnectionFactory>(ScfdModuleConstants.ServiceKey);
             await using var connection = (NpgsqlConnection)await factory.CreateOpenAsync(ct);
-            if (await ScalarAsync(connection, "SELECT current_database()", ct) is not string actual
+            if (await connection.ScalarAsync(null, "SELECT current_database()", ct) is not string actual
                 || actual != database)
                 throw new UpgradeRefusal("--confirm must match the connected database name.");
 
@@ -88,11 +89,5 @@ internal static class PrepareUpgradeVerb
         }
 
         return 1;
-    }
-
-    private static async Task<object?> ScalarAsync(NpgsqlConnection connection, string sql, CancellationToken ct)
-    {
-        await using var command = new NpgsqlCommand(sql, connection);
-        return await command.ExecuteScalarAsync(ct);
     }
 }

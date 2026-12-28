@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 
@@ -173,12 +174,7 @@ public sealed record BirBirSourceFields
     {
         var text = value?.Replace("\0", "\uFFFD", StringComparison.Ordinal).Trim();
 
-        if (string.IsNullOrEmpty(text))
-            return null;
-        if (text.Length <= limit)
-            return text;
-
-        return text[..(char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit)];
+        return string.IsNullOrEmpty(text) ? null : TextExtensions.Cut(text, limit);
     }
 }
 

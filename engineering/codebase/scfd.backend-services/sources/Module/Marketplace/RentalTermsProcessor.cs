@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
@@ -53,7 +54,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
                 schema = Key, title = input.Title, terms = Array.Empty<RentalTerm>(),
             })), _ => new(StepOperationStatus.Skipped, Input: 0, Message: "No description to process."));
 
-        string description = input.Text.Length > 12_000 ? input.Text[..12_000] : input.Text;
+        string description = TextExtensions.Cut(input.Text, 12_000);
         var response = await input.Trace.RunOperationAsync("call-model", () => chat.GetResponseAsync(
             [
                 new ChatMessage(ChatRole.System, """

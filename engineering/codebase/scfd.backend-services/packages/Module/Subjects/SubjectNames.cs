@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -92,7 +93,7 @@ internal static partial class SubjectNames
             kept.Add(Canonical(word));
         }
         string key = string.Join(' ', kept);
-        return key.Length <= MaxKey ? key : key[..MaxKey].TrimEnd();
+        return TextExtensions.Cut(key, MaxKey).TrimEnd();
     }
 
     /// <summary>Returns the key of a place: <see cref="Key"/> without place words and with vowels folded.</summary>
