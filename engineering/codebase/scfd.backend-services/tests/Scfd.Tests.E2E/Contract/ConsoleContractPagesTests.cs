@@ -34,7 +34,7 @@ public sealed partial class ConsoleContractPagesTests
     [Fact]
     public async Task Pages_ShouldKeepTheRecordedShape()
     {
-        await using var connectionString = (await PostgresServer.SharedAsync()).NewDatabase("console-pages");
+        await using var connectionString = await ScfdTestDatabase.CreateMigratedAsync("console-pages");
         var caller = new ScriptedAiModelCaller();
         var catalog = new ConsoleFixtureCatalog();
         await using var host = ScfdApiFixture.CreateHost(connectionString, new Dictionary<string, string?>

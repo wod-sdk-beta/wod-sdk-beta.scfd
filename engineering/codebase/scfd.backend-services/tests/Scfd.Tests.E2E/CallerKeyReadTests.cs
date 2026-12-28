@@ -20,7 +20,7 @@ public sealed class CallerKeyReadTests
     public async Task Request_ShouldReadTheCallersKeyOnce_AndReadItAgainOnTheNextRequest()
     {
         var reads = new ConcurrentQueue<string>();
-        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("caller_reads");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("caller_reads");
         await using var host = ScfdApiFixture.CreateHost(database, services: collection => collection.AddScoped(
             provider => KeyReadCounter.Over(ActivatorUtilities.CreateInstance<ModuleRegistrationBroker>(provider), reads)));
         using var admin = host.CreateClient();

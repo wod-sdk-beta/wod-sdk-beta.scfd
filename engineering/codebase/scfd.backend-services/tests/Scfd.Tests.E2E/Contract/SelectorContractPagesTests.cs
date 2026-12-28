@@ -36,7 +36,7 @@ public sealed class SelectorContractPagesTests
     [Fact]
     public async Task Pages_ShouldEqualTheCheckedInContract()
     {
-        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("selector-contract");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("selector-contract");
         await using var host = ScfdApiFixture.CreateHost(database, startAt: Start);
         using var client = host.CreateClient();
         client.DefaultRequestHeaders.Add(ApiKeyAuthenticationDefaults.HeaderName, ScfdApiFixture.OperatorKey);

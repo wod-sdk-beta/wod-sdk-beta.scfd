@@ -29,7 +29,7 @@ public sealed class RunClientFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = (await PostgresServer.SharedAsync()).NewDatabase("run_client_conformance");
+        database = await ScfdTestDatabase.CreateMigratedAsync("run_client_conformance");
         string connectionString = ConnectionString = database;
         host = new WebApiTestHost<Program>
         {

@@ -43,7 +43,7 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _database = (await PostgresServer.SharedAsync()).NewDatabase("identity_console");
+        _database = await ScfdTestDatabase.CreateMigratedAsync("identity_console");
         var organizationKey = _organization.ToString("D");
         var configuredTenant = Guid.NewGuid();
         var settings = new Dictionary<string, string?>

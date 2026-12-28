@@ -48,7 +48,7 @@ public sealed class PostClientFixture : IAsyncLifetime
         }
         else
         {
-            database = (await PostgresServer.SharedAsync()).NewDatabase("post_client_conformance");
+            database = await ScfdTestDatabase.CreateMigratedAsync("post_client_conformance");
             var connectionString = ConnectionString = database;
             host = new WebApiTestHost<Program>
             {

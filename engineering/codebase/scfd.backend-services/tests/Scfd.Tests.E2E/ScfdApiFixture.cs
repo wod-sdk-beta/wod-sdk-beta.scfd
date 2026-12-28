@@ -87,6 +87,7 @@ public sealed class ScfdApiFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
+        // Stays empty, unlike the other fixtures' clones of the template: it proves the real host's first start.
         database = (await PostgresServer.SharedAsync()).NewDatabase("e2e");
         Host = CreateHost(database, startAt: StartsAt);
 

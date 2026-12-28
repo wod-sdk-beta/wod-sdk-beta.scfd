@@ -18,7 +18,7 @@ public sealed class PostModuleFixture : IAsyncLifetime
     private TestDatabase database = null!;
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = (await PostgresServer.SharedAsync()).NewDatabase("post_conformance");
+        database = await ScfdTestDatabase.CreateMigratedAsync("post_conformance");
         var connectionString = ConnectionString = database;
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);

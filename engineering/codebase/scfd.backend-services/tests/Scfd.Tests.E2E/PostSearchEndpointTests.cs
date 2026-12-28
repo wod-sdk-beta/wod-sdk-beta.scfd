@@ -49,7 +49,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     [Fact]
     public async Task RealEstateSearch_ShouldUseSeparateRoutesAndKeepPagesInTheirListingCategory()
     {
-        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("estate_search");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("estate_search");
         // The deployed packages would store sources of their own; the directory below must hold only the test's.
         await using var collector = ScfdApiFixture.CreateHost(database,
             services: services => services.RemoveAll<ContentPackageDeclaration>().RemoveAll<PipelinePlanDeclaration>().RemoveAll<SourceReaderBinding>());
@@ -170,7 +170,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     [Fact]
     public async Task RealEstateSearch_ShouldFindImportedBirBirRentalsFromTheirSavedContentSourceFacts()
     {
-        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("birbir_search");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("birbir_search");
         await using var collector = ScfdApiFixture.CreateHost(database, services: services => services.AddEveryRegisteredSource());
         using var importer = collector.CreateClient();
         importer.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
@@ -221,7 +221,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     [Fact]
     public async Task ListingBrowse_ShouldKeepItsPagesAndTotals_InAPoolMixingListingsOtherKindsAndOtherTransactions()
     {
-        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("listing_browse");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("listing_browse");
         await using var collector = ScfdApiFixture.CreateHost(database);
         using var scope = collector.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -515,7 +515,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     [Fact]
     public async Task Search_ShouldFilterAndSortByOneDateRangeIncludingOverlappingEvents()
     {
-        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("search_dates");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("search_dates");
         await using var host = ScfdApiFixture.CreateHost(database);
         using var admin = host.CreateClient();
         admin.DefaultRequestHeaders.Add("X-Api-Key", ScfdApiFixture.OperatorKey);
@@ -639,7 +639,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     public async Task Answer_ShouldReturnVerifiedCitationTargetsAndSkipTheModelWithoutEligibleEvidence()
     {
         var caller = new ScriptedAiModelCaller();
-        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("search_answer");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("search_answer");
         await using var host = ScfdApiFixture.CreateHost(database,
             new Dictionary<string, string?>
             {
@@ -679,7 +679,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     public async Task AiSearch_ShouldReuseEquivalentRequestsUntilThePromptOrReuseWindowChanges()
     {
         var caller = new ScriptedAiModelCaller { Respond = ScoreBatch };
-        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("search_reuse");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("search_reuse");
         await using var host = ScfdApiFixture.CreateHost(database,
             new Dictionary<string, string?>
             {
@@ -741,7 +741,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     [InlineData(true)]
     public async Task AiSearch_ShouldRankInBatchesAndReuseSavedOrderAfterRestart(bool sortByDate)
     {
-        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("search_pages");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("search_pages");
         var caller = new ScriptedAiModelCaller { Respond = ScoreBatch };
         Guid searchId;
         HashSet<Guid> firstPage;
@@ -844,7 +844,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     public async Task AiSearch_ShouldMakeNoFurtherModelCall_OnceTheBudgetIsHard(int paidCalls, int posts, bool wantsAnswer,
         string refusal)
     {
-        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("search_budget");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("search_budget");
         // Forty posts are two ranking batches; one post is a single batch and then the answer.
         var caller = new ScriptedAiModelCaller
         {

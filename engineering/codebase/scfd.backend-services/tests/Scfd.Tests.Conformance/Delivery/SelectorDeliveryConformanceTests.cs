@@ -16,7 +16,7 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 
 namespace Scfd.Tests.Conformance.Delivery;
 
-/// <summary>Hosts the module with posts, delivery and the selector preview over a fresh PostgreSQL database.</summary>
+/// <summary>Hosts the module with posts, delivery and the selector preview over a migrated PostgreSQL database.</summary>
 public sealed class SelectorModuleFixture : IAsyncLifetime
 {
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 10, 27, 9, 0, 0, TimeSpan.Zero));
@@ -26,7 +26,7 @@ public sealed class SelectorModuleFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = (await PostgresServer.SharedAsync()).NewDatabase("selector_conformance");
+        database = await ScfdTestDatabase.CreateMigratedAsync("selector_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();

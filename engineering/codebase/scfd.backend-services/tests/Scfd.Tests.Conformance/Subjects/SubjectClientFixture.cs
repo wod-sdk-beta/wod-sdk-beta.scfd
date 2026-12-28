@@ -28,7 +28,7 @@ public sealed class SubjectClientFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        ConnectionString = database = (await PostgresServer.SharedAsync()).NewDatabase("subject_client_conformance");
+        ConnectionString = database = await ScfdTestDatabase.CreateMigratedAsync("subject_client_conformance");
         host = new WebApiTestHost<Program>
         {
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>

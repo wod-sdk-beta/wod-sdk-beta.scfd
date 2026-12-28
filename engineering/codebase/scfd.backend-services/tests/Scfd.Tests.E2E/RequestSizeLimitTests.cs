@@ -20,7 +20,7 @@ public sealed class KestrelApiFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = (await PostgresServer.SharedAsync()).NewDatabase("size_limits");
+        database = await ScfdTestDatabase.CreateMigratedAsync("size_limits");
         Host = ScfdApiFixture.CreateHost(database);
         Host.UseKestrel(0);
         Host.StartServer();

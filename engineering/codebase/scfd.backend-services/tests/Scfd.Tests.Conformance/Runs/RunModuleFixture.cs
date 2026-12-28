@@ -23,7 +23,7 @@ public sealed class RunModuleFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = (await PostgresServer.SharedAsync()).NewDatabase("run_conformance");
+        database = await ScfdTestDatabase.CreateMigratedAsync("run_conformance");
         string connectionString = ConnectionString = database;
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);

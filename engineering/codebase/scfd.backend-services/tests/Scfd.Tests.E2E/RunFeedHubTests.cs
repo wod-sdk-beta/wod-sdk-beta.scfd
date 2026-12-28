@@ -28,7 +28,7 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
     [InlineData("Scfd:RunFeed:SubscriberCapacity", "0")]
     public async Task Startup_ShouldRefuse_WhenARunFeedSettingIsInvalid(string key, string value)
     {
-        await using var database = (await PostgresServer.SharedAsync()).NewDatabase("run_feed_settings");
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("run_feed_settings");
         await using var host = ScfdApiFixture.CreateHost(database, new Dictionary<string, string?> { [key] = value });
 
         Action start = () => host.CreateClient().Dispose();

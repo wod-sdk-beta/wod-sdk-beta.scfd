@@ -8,7 +8,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 namespace Scfd.Tests.Conformance.Subjects;
 
-/// <summary>Form 1: the module's registry, posts and subject reads over one fresh PostgreSQL database.</summary>
+/// <summary>Form 1: the module's registry, posts and subject reads over one migrated PostgreSQL database.</summary>
 public sealed class SubjectModuleFixture : IAsyncLifetime
 {
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 11, 19, 9, 0, 0, TimeSpan.Zero));
@@ -19,7 +19,7 @@ public sealed class SubjectModuleFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        ConnectionString = database = (await PostgresServer.SharedAsync()).NewDatabase("subject_conformance");
+        ConnectionString = database = await ScfdTestDatabase.CreateMigratedAsync("subject_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = ConnectionString);
         services.AddFakeFiles();

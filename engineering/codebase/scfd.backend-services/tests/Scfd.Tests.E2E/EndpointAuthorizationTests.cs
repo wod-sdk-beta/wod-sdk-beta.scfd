@@ -111,12 +111,12 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
         return "probe";
     }
 
-    /// <summary>Uses the shared deployed host, or boots the real-estate host over its own fresh database.</summary>
+    /// <summary>Uses the shared deployed host, or boots the real-estate host over its own migrated database.</summary>
     private async Task<BootedHost> HostAsync(string hostName)
     {
         if (hostName == ApiHost) return new BootedHost(() => fixture.Host.CreateClient(), fixture.Host.Services, null, null);
 
-        var database = (await PostgresServer.SharedAsync()).NewDatabase("estate_access");
+        var database = await ScfdTestDatabase.CreateMigratedAsync("estate_access");
         var realEstate = new WebApiTestHost<RealEstateProgram>
         {
             ConfigureConfigurationHook = configuration => configuration.AddInMemoryCollection(new Dictionary<string, string?>
@@ -128,7 +128,7 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
             }),
             ConfigureServicesHook = fakeFiles => fakeFiles.AddFakeFiles(),
         };
-        // Building a client starts the host, which applies the migration set and maps its routes.
+        // Building a client starts the host, which checks the migration set and maps its routes.
         using var client = realEstate.CreateClient();
 
         return new BootedHost(() => realEstate.CreateClient(), realEstate.Services, realEstate, database);

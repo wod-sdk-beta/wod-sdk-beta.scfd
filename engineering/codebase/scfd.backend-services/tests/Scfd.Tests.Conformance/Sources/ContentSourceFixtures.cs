@@ -35,7 +35,7 @@ public sealed class ContentSourceModuleFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        ConnectionString = database = (await PostgresServer.SharedAsync()).NewDatabase("source_conformance");
+        ConnectionString = database = await ScfdTestDatabase.CreateMigratedAsync("source_conformance");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = ConnectionString);
         services.AddFakeFiles();
@@ -69,7 +69,7 @@ public sealed class ContentSourceClientFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = (await PostgresServer.SharedAsync()).NewDatabase("source_client_conformance");
+        database = await ScfdTestDatabase.CreateMigratedAsync("source_client_conformance");
         string connectionString = ConnectionString = database;
         host = new WebApiTestHost<Program>
         {
