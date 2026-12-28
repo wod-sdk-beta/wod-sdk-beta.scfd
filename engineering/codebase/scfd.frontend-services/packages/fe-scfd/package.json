@@ -41,6 +41,9 @@
     "format:check": "prettier --check src tests scripts *.ts *.mjs *.json",
     "check:package": "node scripts/check-package.mjs"
   },
+  "dependencies": {
+    "@microsoft/signalr": "10.0.11"
+  },
   "peerDependencies": {
     "@wod-sdk-beta/fe": ">=0.0.97 <0.1.0",
     "lucide-vue-next": "^0.460.0",

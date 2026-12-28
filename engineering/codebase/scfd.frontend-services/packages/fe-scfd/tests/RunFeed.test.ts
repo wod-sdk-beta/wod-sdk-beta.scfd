@@ -1,0 +1,330 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { createFeedbackBus } from '@wod-sdk-beta/fe/feedback';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, type Component } from 'vue';
+import { ScfdScopeConstants } from '../src/contracts';
+import type { ScfdConsole } from '../src/admin';
+import ContentSourceRunsTab from '../src/admin/scfdConsole/ContentSourceRunsTab.vue';
+import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
+import { createScfdClient, type RunFeedListener } from '../src/kit';
+
+/** The console over a scripted API and a run feed the test speaks for. */
+
+const Source = '11111111-1111-4111-8111-111111111111';
+const Since = '2026-12-01T00:00:00Z';
+/** How often the console asks without the feed. */
+const PollMs = 5000;
+
+/** What a run's change moves, and what a full refresh reads on top of it. */
+const RunLists = ['/api/content-sources', '/api/pipelines', '/api/content-sources/overview', '/api/runs'];
+const OtherLists = ['/api/content-publishers', '/api/subscriptions', '/api/tenants'];
+
+const overview = {
+  contentSourceId: Source,
+  key: 'a_uz',
+  name: 'A.uz',
+  platformInstanceType: 'other',
+  url: 'https://a.uz/',
+  readMethod: 'page',
+  isAvailable: true,
+  status: 'healthy',
+  contentSourceStatus: 'active',
+  newPostsDaily: Array.from({ length: 14 }, () => 0),
+  sections: [{ pipelineId: 'p1', name: 'p1', isCollecting: true, isPaused: false }],
+  health: { hostKey: 'a.uz', minDelayMs: 5000, consecutiveFailures: 0 },
+};
+const pipeline = {
+  id: 'p1',
+  contentSourceId: Source,
+  scopeKey: '*',
+  scope: { url: 'https://a.uz/p1', parameters: {} },
+  name: 'p1',
+  status: 'active',
+  isPinned: true,
+  aiModeType: 'off',
+  limits: {},
+  steps: {},
+  schedules: [],
+  createdAtUtc: Since,
+};
+const run = {
+  id: 'r1',
+  pipelineId: 'p1',
+  type: 'capture',
+  triggerType: 'schedule',
+  status: 'queued',
+  queuedAtUtc: Since,
+  isAttentionNeeded: false,
+  captured: 0,
+  unchanged: 0,
+  discovered: 0,
+  failed: 0,
+  pages: 0,
+  requests: 0,
+  bytes: 0,
+};
+
+/** A client over one source with one run, whose run feed answers to `say`. */
+function serve() {
+  const server = { runs: [run], isDown: false, hold: undefined as Promise<void> | undefined };
+  const calls: string[] = [];
+  const listeners = new Set<RunFeedListener>();
+  const pages: Record<string, () => unknown> = {
+    '/api/content-sources': () => [{ id: Source, name: 'A.uz', status: 'active', isTurnedOn: true }],
+    '/api/content-sources/overview': () => [overview],
+    '/api/pipelines': () => [pipeline],
+    '/api/runs': () => server.runs,
+    [`/api/content-sources/${Source}/capabilities`]: () => ({
+      contentSourceId: Source,
+      workTypes: ['capture'],
+      configuration: { displayName: 'A.uz', readinessType: 'ready', scopeSchema: {} },
+    }),
+    [`/api/content-sources/${Source}/runs`]: () => ({
+      items: server.runs,
+      pageSize: 50,
+      totalCount: server.runs.length,
+      counts: { all: server.runs.length, needsAttention: 0, pipelines: [] },
+    }),
+  };
+  const fetch: typeof globalThis.fetch = async (input) => {
+    const { pathname } = new URL(String(input), 'https://scfd.example.test');
+    calls.push(pathname);
+    // The answer is what the server held when it was asked.
+    const answer = server.isDown
+      ? Response.json({ title: 'Down', status: 503 }, { status: 503 })
+      : Response.json({ data: pages[pathname]?.() ?? [] });
+    await server.hold;
+    return answer;
+  };
+  const subscribe = vi.fn((listener: RunFeedListener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  });
+  return {
+    client: createScfdClient({ fetch, runFeed: { subscribe } }),
+    server,
+    subscribe,
+    listeners,
+    say: (tell: (listener: RunFeedListener) => void) => listeners.forEach(tell),
+    change(status = 'running') {
+      server.runs = [{ ...run, status }];
+      listeners.forEach((listener) =>
+        listener.onRunChanged({ runId: 'r1', pipelineId: 'p1', contentSourceId: Source, status: status as 'running' }),
+      );
+    },
+    /** The lists asked since the last call, sorted. */
+    asked: () => calls.splice(0).sort(),
+  };
+}
+
+const wrappers: ReturnType<typeof mount>[] = [];
+let visibility: DocumentVisibilityState = 'visible';
+beforeEach(() => {
+  visibility = 'visible';
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+});
+afterEach(() => {
+  for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+  vi.useRealTimers();
+});
+
+async function settle() {
+  for (let turn = 0; turn < 8; turn++) await flushPromises();
+}
+async function wait(ms: number) {
+  await vi.advanceTimersByTimeAsync(ms);
+  await settle();
+}
+async function see(state: DocumentVisibilityState) {
+  visibility = state;
+  document.dispatchEvent(new Event('visibilitychange'));
+  await settle();
+}
+
+/** Opens a session over the API, its run feed not connected yet. */
+async function open({ client }: ReturnType<typeof serve>, options: Record<string, unknown> = {}, panel?: Component) {
+  let session!: ScfdConsole;
+  const Host = defineComponent({
+    setup: () => () =>
+      h(ScfdConsoleProvider, { client, isOperator: true, ...options } as never, {
+        default: (slot: { session: ScfdConsole }) => {
+          session = slot.session;
+          return session.connected.value && panel ? h(panel, { source: overview }) : null;
+        },
+      }),
+  });
+  const wrapper = mount(Host, { attachTo: document.body });
+  wrappers.push(wrapper);
+  await settle();
+  return { wrapper, session };
+}
+
+/** Opens a session whose run feed is connected and caught up. */
+async function openLive(api: ReturnType<typeof serve>, options?: Record<string, unknown>, panel?: Component) {
+  const opened = await open(api, options, panel);
+  api.say((listener) => listener.onConnectionChanged(true));
+  await wait(PollMs);
+  api.asked();
+  return opened;
+}
+
+describe('a console with a live run feed', () => {
+  it('asks nothing on its timer, and reads the run’s lists when one changes', async () => {
+    const api = serve();
+    const { session } = await openLive(api);
+    await wait(60_000);
+    expect(api.asked()).toEqual([]);
+
+    api.change('running');
+    await wait(1000);
+
+    expect(session.runsOf('p1').map((row) => row.status)).toEqual(['running']);
+    expect(api.asked()).toEqual([...RunLists].sort());
+  });
+
+  it('draws the change on the Runs tab', async () => {
+    const api = serve();
+    const { wrapper } = await openLive(api, {}, ContentSourceRunsTab);
+    const status = () => wrapper.get('[data-run-status]').attributes('data-run-status');
+    expect(status()).toBe('queued');
+
+    api.change('running');
+    await wait(1000);
+    expect(status()).toBe('running');
+  });
+
+  it('reads once for the changes that arrive together, and never more than the poll did', async () => {
+    const api = serve();
+    await openLive(api);
+    for (let index = 0; index < 20; index++) api.change();
+    await wait(1000);
+    expect(api.asked()).toHaveLength(RunLists.length);
+
+    for (let ms = 0; ms < 60_000; ms += 500) {
+      api.change();
+      await wait(500);
+    }
+    const aMinuteOfPolls = (60_000 / PollMs) * (RunLists.length + OtherLists.length);
+    expect(api.asked().length).toBeLessThanOrEqual(aMinuteOfPolls);
+  });
+
+  it('reads again for a change that arrives while a refresh is out', async () => {
+    const api = serve();
+    const { session } = await openLive(api);
+    let release!: () => void;
+    api.server.hold = new Promise((resolve) => (release = resolve));
+    const refreshed = session.refresh();
+    await settle();
+    api.change('completed');
+    api.server.hold = undefined;
+    await wait(1000);
+    release();
+    await refreshed;
+    await settle();
+
+    expect(session.runsOf('p1').map((row) => row.status)).toEqual(['completed']);
+  });
+
+  it('reads every run again after a resync', async () => {
+    const api = serve();
+    await openLive(api);
+    api.say((listener) => listener.onResync());
+    await wait(1000);
+    expect(api.asked()).toEqual([...RunLists].sort());
+  });
+
+  it('asks nothing while hidden, and refreshes once it is seen again', async () => {
+    const api = serve();
+    const { session } = await openLive(api);
+    await see('hidden');
+    api.change('completed');
+    await wait(60_000);
+    expect(api.asked()).toEqual([]);
+
+    await see('visible');
+    expect(api.asked()).toEqual([...RunLists, ...OtherLists].sort());
+    expect(session.runsOf('p1').map((row) => row.status)).toEqual(['completed']);
+  });
+
+  it('asks again on its timer after a failed read, until one succeeds', async () => {
+    const api = serve();
+    const { session } = await openLive(api);
+    api.server.isDown = true;
+    api.change('completed');
+    await wait(1000);
+    expect(session.runsState.value).toBe('stale');
+
+    api.server.isDown = false;
+    await wait(PollMs);
+    expect(session.runsState.value).toBe('ready');
+    expect(session.runsOf('p1').map((row) => row.status)).toEqual(['completed']);
+    api.asked();
+    await wait(60_000);
+    expect(api.asked()).toEqual([]);
+  });
+});
+
+describe('a console that lost its run feed', () => {
+  it('polls as before without a word, then catches up once when the feed is back', async () => {
+    const api = serve();
+    const feedback = createFeedbackBus();
+    const notify = vi.spyOn(feedback, 'notify');
+    const { session } = await openLive(api, { feedback });
+
+    api.say((listener) => listener.onConnectionChanged(false));
+    api.server.runs = [{ ...run, status: 'running' }];
+    await wait(2 * PollMs);
+    expect(api.asked()).toEqual([...RunLists, ...OtherLists, ...RunLists, ...OtherLists].sort());
+    expect(session.runsOf('p1').map((row) => row.status)).toEqual(['running']);
+
+    api.server.runs = [{ ...run, status: 'completed' }];
+    api.say((listener) => listener.onConnectionChanged(true));
+    await wait(1000);
+    expect(api.asked()).toEqual([...RunLists].sort());
+    expect(session.runsOf('p1').map((row) => row.status)).toEqual(['completed']);
+    await wait(60_000);
+    expect(api.asked()).toEqual([]);
+
+    expect(notify).not.toHaveBeenCalled();
+    expect([session.failure.value, session.notice.value]).toEqual([null, null]);
+  });
+
+  it('polls from the start while the feed never connects', async () => {
+    const api = serve();
+    await open(api);
+    api.asked();
+    await wait(PollMs);
+    expect(api.asked()).toEqual([...RunLists, ...OtherLists].sort());
+  });
+});
+
+describe('the console’s one subscription', () => {
+  it('ends when the console is unmounted, with the read it was about to make', async () => {
+    const api = serve();
+    const { wrapper } = await openLive(api);
+    expect(api.subscribe).toHaveBeenCalledOnce();
+    api.change('running');
+    wrapper.unmount();
+    expect(api.listeners.size).toBe(0);
+    await wait(60_000);
+    expect(api.asked()).toEqual([]);
+  });
+
+  it('ends when the session disconnects', async () => {
+    const api = serve();
+    const { session } = await openLive(api);
+    session.disconnect();
+    expect(api.listeners.size).toBe(0);
+  });
+
+  it('is not opened for a session that may not read runs, which the hub refuses', async () => {
+    const api = serve();
+    await open(api, { isOperator: false, permissions: [ScfdScopeConstants.postsRead] });
+    expect(api.subscribe).not.toHaveBeenCalled();
+
+    const tenant = serve();
+    await open(tenant, { isOperator: false, permissions: [ScfdScopeConstants.pipelinesRead] });
+    expect(tenant.subscribe).toHaveBeenCalledOnce();
+  });
+});

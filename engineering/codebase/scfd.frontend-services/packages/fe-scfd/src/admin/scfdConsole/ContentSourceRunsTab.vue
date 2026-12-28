@@ -49,16 +49,8 @@ import {
 import { runCountParts, runKindWords, RunTones, WorkInitials, WorkLabels, type RunCountPart } from './PipelineActivity';
 
 import { contentSourceStateLabel } from './ContentSourcePresentation';
-import {
-  ageOf,
-  dateTimeOf,
-  outcomeWords,
-  runProblem,
-  statusWords,
-  tookWords,
-  utcDayOf,
-  whenOf,
-} from './ContentSourceWords';
+import { ageOf, dateTimeOf, tookWords, utcDayOf, whenOf } from './DateWords';
+import { outcomeWords, runProblem, statusWords } from './RunWords';
 import { CoarseHitArea, Size, Tone, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { timed } from './ConsoleRead';
@@ -178,7 +170,7 @@ watch(
     if (isSection && !pipelineIds.value.has(filter.value)) filter.value = RunsFilter.All;
   },
 );
-// Until run events arrive over SignalR, a run the session sees start or change state refreshes the head.
+// The pool reads the runs again when one changes; one that starts or changes state here refreshes the head.
 const runSignature = computed(() =>
   [...pipelineIds.value]
     .flatMap((id) => session.runsOf(id).map((run) => `${run.id}:${run.status}`))

@@ -12,7 +12,8 @@ import SourceCategoriesPanel from './SourceCategoriesPanel.vue';
 import { useScfdConsole } from './ScfdConsole';
 import { contentSourceStateLabel, contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { attentionGroups, type AttentionTab } from './ContentSourceSummary';
-import { AttentionTabWords, attentionAgeOf, dateTimeOf, OverviewWords, SeverityWords } from './ContentSourceWords';
+import { AttentionTabWords, OverviewWords, SeverityWords } from './OverviewWords';
+import { attentionAgeOf, dateTimeOf } from './DateWords';
 import { ReadState } from './ReadState';
 import { ContentSourceTab } from './ContentSourceTab';
 import { Glyph } from './PostGlyphs';
@@ -45,7 +46,7 @@ watch(
   },
   { immediate: true },
 );
-// Until SignalR run events arrive, a run change re-reads the summary; the key is a string so a poll never refires it.
+// A run that starts or changes state re-reads the summary; the key is a string, so an equal overview refires nothing.
 watch(
   [
     () => props.source.lastPostFollowUpCapture?.runId,

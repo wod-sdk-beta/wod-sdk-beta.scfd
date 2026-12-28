@@ -240,7 +240,7 @@ export function useContentSourcePostPages(
     },
     { flush: 'sync' },
   );
-  // Until SignalR run events arrive, a new or finished run of the source refreshes the head, as the summary does.
+  // A new or finished run of the source refreshes the head, as the summary does.
   watch(
     [
       () => source().lastPostFollowUpCapture?.runId,

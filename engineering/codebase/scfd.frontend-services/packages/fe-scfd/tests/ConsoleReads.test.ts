@@ -501,6 +501,41 @@ describe('a write whose answer is lost', () => {
     await poll();
     expect(runNow().attributes('disabled')).toBeUndefined();
   });
+
+  it.each([
+    ['a source’s Pipelines tab', ContentSourcePipelinesTab, { source: { ...overview, sections: [section] } }],
+    ['the section’s page', PipelinePanel, { pipelineId: 'p1' }],
+    ['the stage’s page', PipelinePanel, { pipelineId: 'p1', stage: 'postFollowUpCapture' }],
+  ])('never offers Run now on %s before the stages read after it lands', async (_place, panel, props) => {
+    const stage = { type: 'postFollowUpCapture', isAvailable: true, options: { batchSize: 20 }, runs: [] };
+    const stages = () => ok([{ ...stage, pending: 1, failed: 0 }]);
+    let release: (() => void) | undefined;
+    let isHeld = false;
+    const api = serve({
+      'GET /api/content-sources/overview': () => ok([{ ...overview, sections: [section] }]),
+      'GET /api/pipelines/p1/stages': () =>
+        isHeld ? new Promise<Response>((resolve) => (release = () => resolve(stages()))) : stages(),
+      'POST /api/runs': () => failed(504),
+    });
+    const { wrapper } = await open(api, panel, props);
+    const runNow = () => wrapper.findAll('button').find((item) => item.text() === 'Run now')!;
+    const isOffered = () => runNow().attributes('disabled') === undefined;
+    const offers: boolean[] = [];
+    const observer = new MutationObserver(() => offers.push(isOffered()));
+    observer.observe(document.body, { subtree: true, attributes: true, childList: true });
+
+    isHeld = true;
+    await runNow().trigger('click');
+    await settle();
+    observer.disconnect();
+    expect(wrapper.text()).toContain('the result is unknown');
+    expect(offers.length).toBeGreaterThan(0);
+    expect([...offers, isOffered()]).not.toContain(true);
+
+    release!();
+    await settle();
+    expect(isOffered()).toBe(true);
+  });
 });
 
 describe('a runs retry', () => {
