@@ -1,7 +1,11 @@
+using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
@@ -166,6 +170,53 @@ public sealed class ContentPackageSyncLoggingTests
         logged.Properties["Failures"]!.ToString()!.Split(';').Should().HaveCount(10);
         logged.Properties["ContentPublisherKey"].Should().Be("market_00");
     }
+
+    [Theory]
+    [InlineData("a logo the allow-list refuses", nameof(ContentPackageSyncStageType.Logos), "-:Cause:Validation:LogoRefused")]
+    [InlineData("a publisher with a malformed key and no name", nameof(ContentPackageSyncStageType.Publishers),
+        "0:Validation:Validation:RegularExpressionValidator+NotEmptyValidator")]
+    [InlineData("another category set", nameof(ContentPackageSyncStageType.Categories),
+        "0:Write:Validation:CategorySetChanged;1:Write:Validation:CategorySetChanged")]
+    public async Task Sync_ShouldLogThePositionKindTypeAndCodesOfEachFailure(string breakage, string stage, string failures)
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        if (breakage == "another category set")
+        {
+            await using var first = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+                configure: services => services.AddSingleton(Coded("coded_categories")));
+            await first.SyncedAsync();
+        }
+
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+            configure: services => services.AddSingleton(breakage switch
+            {
+                "a logo the allow-list refuses" => PackageSamples.Package(
+                [
+                    PackageSamples.Publisher("refused", "Refused") with
+                    {
+                        Logo = new FileContentSpec
+                        {
+                            ContentType = "image/svg+xml",
+                            Content = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\"><script/></svg>"),
+                        },
+                    },
+                ], []),
+                "another category set" => Coded("other_categories"),
+                _ => PackageSamples.Package([PackageSamples.Publisher("Bad-Key", string.Empty)], []),
+            }));
+
+        (await host.SyncAsync()).ShouldFail();
+
+        var logged = host.Parts.Events.SyncEvents.Should().ContainSingle().Subject;
+        logged.Id.Should().Be(2103);
+        logged.Properties["Phase"]!.ToString().Should().Be(stage);
+        logged.Properties["Failures"].Should().Be(failures);
+    }
+
+    private static ContentPackageDeclaration Coded(string categorySetKey) => PackageSamples.Package(
+        [PackageSamples.Publisher("coded", "Coded")],
+        [PackageSamples.Source("coded_site", "coded")],
+        [ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new("coded_site"), categorySetKey)]);
 
     /// <summary>Throws after every write, as a broken hook does.</summary>
     private sealed class ThrowingHook : IContentPackageSyncHook

@@ -39,9 +39,11 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
     /// <summary>Gets the clock that stamps upserted rows.</summary>
     public TimeProvider Clock { get; init; } = TimeProvider.System;
 
-    public Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Rows.SingleOrDefault(row => row.Id == id));
+    public Task<T?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Detached(Rows.SingleOrDefault(row => row.Id == id)));
 
-    public Task<IReadOnlyList<T>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<T>>([.. Rows]);
+    public Task<IReadOnlyList<T>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<T>>([.. Rows.Select(Copy)]);
 
     public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Rows.Any(row => row.Id == id));
 
@@ -130,6 +132,9 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
         return Task.FromResult(UpsertRangeResultFactory.Complete(entities.Count, outcomes, rejections, options));
     }
 
+    /// <summary>Copies a stored row for a read, so a caller's edit never reaches the store.</summary>
+    protected T? Detached(T? row) => row is null ? null : Copy(row);
+
     /// <summary>Validates the range with the rules the store applies.</summary>
     protected abstract RangeValidation Validate(
         IReadOnlyList<T> entities, UpsertRangeOptions options, CancellationToken cancellationToken);
@@ -140,7 +145,7 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
     /// <summary>Returns the conflict of a proposed row that changes a stored identity, or null.</summary>
     protected abstract AppError? IdentityError(T stored, T proposed);
 
-    /// <summary>Copies a proposed row, so the input stays untouched.</summary>
+    /// <summary>Copies a row, so neither the input nor the stored one is shared.</summary>
     protected abstract T Copy(T proposed);
 
     /// <summary>Copies the stored row with the proposed mutable values.</summary>
@@ -150,7 +155,7 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
 internal sealed class MemoryContentPublisherRepository : MemoryRepository<ContentPublisherEntity>, IContentPublisherRepository
 {
     public Task<ContentPublisherEntity?> GetByKeyAsync(OrganizationKey key, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Rows.SingleOrDefault(row => row.Key == key));
+        Task.FromResult(Detached(Rows.SingleOrDefault(row => row.Key == key)));
 
     protected override RangeValidation Validate(
         IReadOnlyList<ContentPublisherEntity> entities, UpsertRangeOptions options, CancellationToken cancellationToken) =>

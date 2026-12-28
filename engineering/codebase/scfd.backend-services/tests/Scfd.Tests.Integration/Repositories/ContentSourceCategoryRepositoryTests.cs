@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
@@ -169,6 +170,28 @@ public sealed class ContentSourceCategoryRepositoryTests
         result.Causes().Positions().Should().Equal((RangeWriteFailureType.Validation, 1));
         (await host.RunAsync<IContentSourceCategoryRepository, IReadOnlyList<ContentSourceCategoryEntity>>(repository => repository.GetAllAsync()))
             .Select(category => category.Route).Should().BeEquivalentTo(["/concerts/", "/theatre/"]);
+    }
+
+    [Fact]
+    public async Task UpsertRangeAsync_ShouldStoreTheLongestSetKeyAndALongRoute_AndRejectALongerSetKey()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
+        // A route declares no limit of its own, so one far past any real address is kept whole.
+        var longest = new Category(Guid.CreateVersion7(), source, RepositoryCategoryType.Concerts)
+        {
+            Route = string.Concat(Enumerable.Repeat("/segment", 128)) + "/",
+            CategorySetKey = new string('s', ContentSourceKey.MaxLength),
+        };
+
+        (await Upsert(host, [longest with { CategorySetKey = longest.CategorySetKey + "s" }])).Causes().Positions()
+            .Should().Equal((RangeWriteFailureType.Validation, 0));
+        (await Upsert(host, [longest])).Outcomes().Should().Equal((UpsertActionType.Inserted, longest.Id));
+
+        var stored = await host.RunAsync<IContentSourceCategoryRepository, ContentSourceCategoryEntity?>(r => r.GetByIdAsync(longest.Id));
+        stored.Should().NotBeNull();
+        stored!.Route.Should().Be(longest.Route).And.HaveLength(1025);
+        stored.CategorySetKey.Should().Be(longest.CategorySetKey);
     }
 
     private static Task<RangeResult> Upsert(RepositoryHost host, IReadOnlyList<ContentSourceCategoryEntity> range) =>

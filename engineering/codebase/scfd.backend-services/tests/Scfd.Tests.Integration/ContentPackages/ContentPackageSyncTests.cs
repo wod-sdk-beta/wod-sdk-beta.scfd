@@ -13,6 +13,8 @@ using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
@@ -390,6 +392,73 @@ public sealed class ContentPackageSyncTests
         var before = await ContentStoreProbe.AllRowsAsync(connectionString);
         await host.SyncedAsync();
         (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldStoreOneRowPerValue_WhenTheEnumHoldsAnAliasMember()
+    {
+        var binding = ContentSourceCategoryBinding.Of<AliasedCategoryType>(new ContentSourceKey("alias_site"), "alias_categories");
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+            configure: services => services.AddSingleton(MovedPackage(binding)));
+
+        var summary = await host.SyncedAsync();
+
+        summary.CategoriesAdded.Should().Be(2);
+        (await RoutesAsync(connectionString)).Should().MatchRegex("^fruits?:/fruit/,stalls:/stalls/$");
+        var read = await host.RunAsync<IContentSourceCategoryRepository, IReadOnlyList<ContentSourceCategoryEntity>>(
+            repository => repository.GetAllAsync());
+        read.Cast<ContentSourceCategoryEntity<AliasedCategoryType>>().Select(category => category.External)
+            .Should().BeEquivalentTo([AliasedCategoryType.Stalls, AliasedCategoryType.Fruit]);
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        (await host.SyncedAsync()).CategoriesAdded.Should().Be(0);
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldStoreAnUnroutedMemberWithoutARoute_AndLeaveOutARetiredOne()
+    {
+        var binding = ContentSourceCategoryBinding.Of<PartlyRoutedCategoryType>(new ContentSourceKey("partly_site"), "partly_categories");
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+            configure: services => services.AddSingleton(MovedPackage(binding)));
+
+        var summary = await host.SyncedAsync();
+
+        summary.CategoriesAdded.Should().Be(3);
+        // A retired member that still declares its route keeps a row; one without a route gets none.
+        (await RoutesAsync(connectionString)).Should().Be("former:/fruit/,stalls:/stalls/,unlisted:-");
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        (await host.SyncedAsync()).CategoriesUpdated.Should().Be(0);
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+    }
+
+    /// <summary>A member with a second name for the same value.</summary>
+    public enum AliasedCategoryType
+    {
+        [EnumRoute("/stalls/")]
+        Stalls,
+
+        [EnumRoute("/fruit/")]
+        Fruit,
+
+        Fruits = Fruit,
+    }
+
+    /// <summary>A routed member, one without a route and two retired ones, one of them with a route.</summary>
+    public enum PartlyRoutedCategoryType
+    {
+        [EnumRoute("/stalls/")]
+        Stalls,
+
+        Unlisted,
+
+        [Retired]
+        Closed,
+
+        [Retired]
+        [EnumRoute("/fruit/")]
+        Former,
     }
 
     /// <summary>One source's members before the move: each with its own route.</summary>

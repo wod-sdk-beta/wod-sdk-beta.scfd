@@ -7,8 +7,10 @@ using Scfd.Tests.Integration.Repositories;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
@@ -240,6 +242,73 @@ public sealed class ContentPackageSyncFailureTests
 
         host.Eligible.Ids.Should().BeEquivalentTo(first.AcceptedContentSourceIds, "a failed sync leaves the previous set");
     }
+
+    [Fact]
+    public async Task Sync_ShouldRollBackThePublisherAndSourceWrites_WhenTheCategoryRangeFails()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using (var first = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+            configure: services => services.AddSingleton(Rolled("Rolled", "rolled_categories"))))
+            await first.SyncedAsync();
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        // A rename of both rows and a new package are written first; the other category set then fails the third range.
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, configure: services =>
+            services.AddSingleton(Rolled("Renamed", "other_categories")).AddSingleton(PackageSamples.Package(
+                [PackageSamples.Publisher("added", "Added")], [PackageSamples.Source("added_site", "added")])));
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Categories);
+        var statements = host.Parts.Sql.Statements.Select(statement => statement.Sql).ToArray();
+        statements.Should().Contain(sql => sql.Contains("INSERT INTO scfd.content_publishers"))
+            .And.Contain(sql => sql.Contains("INSERT INTO scfd.content_sources"), "both ranges ran before the failure");
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+        host.Eligible.Ids.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("two members of one enum share a stored name")]
+    [InlineData("one enum is bound under two set keys")]
+    public async Task Sync_ShouldFailAtTheCategoriesStageAndWriteNothing_WhenTwoRowsClaimOneMember(string conflict)
+    {
+        var key = new ContentSourceKey("conflict_site");
+        ContentSourceCategoryBinding[] bindings = conflict == "one enum is bound under two set keys"
+            ?
+            [
+                ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(key, "first_categories"),
+                ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(key, "second_categories"),
+            ]
+            : [ContentSourceCategoryBinding.Of<SameNameCategoryType>(key, "conflict_categories")];
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, configure: services =>
+            services.AddSingleton(PackageSamples.Package(
+                [PackageSamples.Publisher("conflict", "Conflict")], [PackageSamples.Source(key.Value, "conflict")], bindings)));
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Categories);
+        error.Type.Should().Be(AppErrorType.Validation);
+        error.ContentSourceKey.Should().Be(key);
+        error.Failures.Should().NotBeEmpty().And.AllSatisfy(failure => failure.Error.Should().BeOfType<ValidationError>()
+            .Which.Failures.Should().ContainSingle().Which.Code.Should().Be("DuplicateKey"));
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().BeEmpty("the publisher and source inserts roll back too");
+        host.Eligible.Ids.Should().BeEmpty();
+    }
+
+    /// <summary>Two members whose names differ only in letter case, so both would be stored as <c>tv</c>.</summary>
+    public enum SameNameCategoryType
+    {
+        [EnumRoute("/first/")]
+        Tv,
+
+        [EnumRoute("/second/")]
+        TV,
+    }
+
+    private static ContentPackageDeclaration Rolled(string name, string categorySetKey) => PackageSamples.Package(
+        [PackageSamples.Publisher("rolled", name)],
+        [PackageSamples.Source("rolled_site", "rolled") with { Name = name }],
+        [ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new("rolled_site"), categorySetKey)]);
 
     private static ContentPackageDeclaration Broken(string breakage) => breakage switch
     {

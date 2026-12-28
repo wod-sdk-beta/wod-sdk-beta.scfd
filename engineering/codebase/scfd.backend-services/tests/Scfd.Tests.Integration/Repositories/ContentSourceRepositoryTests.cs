@@ -2,10 +2,13 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
@@ -157,6 +160,39 @@ public sealed class ContentSourceRepositoryTests
 
         result.Causes().Should().ContainSingle().Which.Error.Should().BeOfType<ValidationError>();
         (await host.RunAsync<IContentSourceRepository, ContentSourceEntity?>(sources => sources.GetByIdAsync(source.Id)))!.Name.Should().Be(source.Name);
+    }
+
+    [Fact]
+    public async Task UpsertRangeAsync_ShouldStoreTheLongestValues_AndRejectOneCharacterMore()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var publisher = RepositoryRows.Publisher(new string('p', OrganizationKey.MaxLength));
+        (await host.UpsertAsync<IContentPublisherRepository, ContentPublisherEntity>([publisher])).Outcomes().Should().ContainSingle();
+        var origin = "https://example.test/";
+        var longest = RepositoryRows.Source(publisher, new string('s', ContentSourceKey.MaxLength)) with
+        {
+            // Two bytes a letter, so a column that counted bytes would refuse the longest name.
+            Name = new string('ы', ContentSourceConstants.MaxNameLength),
+            Url = new Uri(origin + new string('a', ContentSourceConstants.MaxUrlLength - origin.Length)),
+        };
+        ContentSourceEntity[] longer =
+        [
+            longest with { Key = new(longest.Key.Value + "s") },
+            longest with { Name = longest.Name + "ы" },
+            longest with { Url = new Uri(longest.Url.AbsoluteUri + "a") },
+        ];
+
+        foreach (var row in longer)
+            (await host.UpsertAsync<IContentSourceRepository, ContentSourceEntity>([row])).Causes().Positions()
+                .Should().Equal((RangeWriteFailureType.Validation, 0));
+        (await host.UpsertAsync<IContentSourceRepository, ContentSourceEntity>([longest])).Outcomes()
+            .Should().Equal((UpsertActionType.Inserted, longest.Id));
+
+        var stored = await ReadAsync(host, longest);
+        stored.Should().NotBeNull();
+        stored!.Key.Should().Be(longest.Key);
+        stored.Name.Should().Be(longest.Name);
+        stored.Url.Should().Be(longest.Url);
     }
 
     private static Task<ContentSourceEntity?> ReadAsync(RepositoryHost host, ContentSourceEntity source) =>

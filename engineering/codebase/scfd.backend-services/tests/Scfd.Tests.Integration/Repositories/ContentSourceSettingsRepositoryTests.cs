@@ -43,6 +43,73 @@ public sealed class ContentSourceSettingsRepositoryTests
     }
 
     [Fact]
+    public async Task Reads_ShouldFindNothing_WhenNoRowHasTheIdOrTheSource()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
+        var other = await host.SeedSourceAsync(new("other_source"));
+        await using var scope = host.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IContentSourceSettingsRepository>();
+        (await repository.GetAllAsync()).Should().BeEmpty();
+        (await repository.CountAsync()).Should().Be(0);
+        await StoreAsync(host, RepositoryRows.Settings(other));
+
+        (await repository.GetByContentSourceIdAsync(source.Id)).Should().BeNull("another source's row is not an answer");
+        (await repository.GetByContentSourceIdAsync(Guid.NewGuid())).Should().BeNull();
+        (await repository.GetByIdAsync(Guid.NewGuid())).Should().BeNull();
+        (await repository.ExistsAsync(Guid.NewGuid())).Should().BeFalse();
+        (await repository.ExistsAsync(other.Id)).Should().BeFalse("a source's id names no settings row");
+    }
+
+    [Fact]
+    public async Task GetAllAsync_ShouldReadEveryRowDetachedWithItsSource_AsExistsAsyncFindsEachById()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var first = RepositoryRows.Settings(await host.SeedSourceAsync(RepositoryHost.CategorySourceKey));
+        var second = RepositoryRows.Settings(await host.SeedSourceAsync(new("other_source")));
+        await StoreAsync(host, first);
+        await StoreAsync(host, second);
+        await using var scope = host.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<IContentSourceSettingsRepository>();
+
+        var all = await repository.GetAllAsync();
+
+        all.Select(row => (row.Id, row.ContentSource!.Key.Value)).Should().BeEquivalentTo(
+            [(first.Id, RepositoryHost.CategorySourceKey.Value), (second.Id, "other_source")]);
+        (await repository.ExistsAsync(first.Id)).Should().BeTrue();
+        (await repository.ExistsAsync(second.Id)).Should().BeTrue();
+        (await repository.CountAsync()).Should().Be(2);
+        context.ChangeTracker.Entries().Should().BeEmpty("a read tracks nothing");
+        all.Single(row => row.Id == first.Id).CatalogKey = "edited";
+        (await repository.GetByIdAsync(first.Id))!.CatalogKey.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task CreateRangeAsync_ShouldSucceedAndWriteNothing_WhenTheRangeIsEmpty()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+
+        var created = await host.RunAsync<IContentSourceSettingsRepository, Result>(repository => repository.CreateRangeAsync([]));
+
+        created.Should().BeOfType<Result.Success>();
+        (await host.RunAsync<IContentSourceSettingsRepository, int>(repository => repository.CountAsync())).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task CreateRangeAsync_ShouldStoreTheLongestCatalogKey()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var source = await host.SeedSourceAsync(RepositoryHost.CategorySourceKey);
+        // Two bytes a letter, so a column that counted bytes would refuse it.
+        var longest = new string('ы', ContentSourceSettingsConstants.MaxCatalogKeyLength);
+
+        await StoreAsync(host, RepositoryRows.Settings(source) with { CatalogKey = longest });
+
+        (await ReadAsync(host, source.Id))!.CatalogKey.Should().Be(longest);
+    }
+
+    [Fact]
     public async Task CreateRangeAsync_ShouldRejectTheWholeBatch_WhenARowIsInvalidOrRepeated()
     {
         await using var host = await RepositoryHost.StartAsync();

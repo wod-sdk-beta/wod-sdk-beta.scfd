@@ -17,6 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="../../sources/Module/WoD.Sdk.Beta.Be.ScfdAdapters.Module.csproj" />
     <ProjectReference Include="../../packages/Testing/WoD.Sdk.Beta.Be.Scfd.Testing.csproj" />
+    <!-- The package checks read the declarations the deployed host registers. -->
+    <ProjectReference Include="../../service/Scfd.Api/Scfd.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -83,8 +83,8 @@ repository keeps its own create and update.
 - A read returns detached rows. Registration changes preserve row IDs. The publisher, source and category
   repositories expose no delete.
 - [Repository conformance](../../../tests/Scfd.Tests.Integration/Repositories/ContentRepositoryConformance.cs)
-  covers all three stores against PostgreSQL. Integration tests cover transaction rollback, route transfers
-  and settings ownership.
+  covers all three stores against PostgreSQL and, in the unit tier, their in-memory doubles. Integration tests
+  cover transaction rollback, route transfers and settings ownership.
 
 Pointers: the schema and its rules, `../Migrations/migrations.md`; the broker that writes the registry tables,
 `../Registration/registration.md`.

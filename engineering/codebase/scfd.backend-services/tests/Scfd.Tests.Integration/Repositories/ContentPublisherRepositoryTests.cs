@@ -2,8 +2,10 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -109,6 +111,80 @@ public sealed class ContentPublisherRepositoryTests
         (await repository.GetByIdAsync(publisher.Id))!.Name.Should().Be(publisher.Name);
         (await repository.UpsertRangeAsync([renamed])).Outcomes().Should().Equal((UpsertActionType.Updated, publisher.Id));
         (await repository.GetByIdAsync(publisher.Id))!.Name.Should().Be(renamed.Name);
+    }
+
+    [Fact]
+    public async Task UpsertRangeAsync_ShouldStoreTheLongestValues_AndRejectOneCharacterMore()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        // Two bytes a letter, so a column that counted bytes would refuse the longest name and description.
+        var longest = RepositoryRows.Publisher(new string('k', OrganizationKey.MaxLength)) with
+        {
+            Name = new string('ы', ContentPublisherConstants.MaxNameLength),
+            Description = new string('ы', ContentPublisherConstants.MaxDescriptionLength),
+        };
+        ContentPublisherEntity[] longer =
+        [
+            longest with { Key = new(longest.Key.Value + "k") },
+            longest with { Name = longest.Name + "ы" },
+            longest with { Description = longest.Description + "ы" },
+        ];
+
+        foreach (var row in longer)
+            (await host.UpsertAsync<IContentPublisherRepository, ContentPublisherEntity>([row])).Causes().Positions()
+                .Should().Equal((RangeWriteFailureType.Validation, 0));
+        (await host.UpsertAsync<IContentPublisherRepository, ContentPublisherEntity>([longest])).Outcomes()
+            .Should().Equal((UpsertActionType.Inserted, longest.Id));
+
+        var stored = await host.RunAsync<IContentPublisherRepository, ContentPublisherEntity?>(r => r.GetByKeyAsync(longest.Key));
+        stored.Should().NotBeNull();
+        stored!.Name.Should().Be(longest.Name);
+        stored.Description.Should().Be(longest.Description);
+    }
+
+    [Fact]
+    public async Task UpsertRangeAsync_ShouldRefusePendingChanges_WhenAutoDetectChangesIsOff()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var publisher = RepositoryRows.Publisher("original");
+        (await host.UpsertAsync<IContentPublisherRepository, ContentPublisherEntity>([publisher])).Outcomes().Should().ContainSingle();
+        await using var scope = host.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
+        context.ChangeTracker.AutoDetectChangesEnabled = false;
+        var tracked = await context.Set<ContentPublisherEntity>().SingleAsync();
+        tracked.Name = "Unsaved";
+
+        var upsert = () => repository.UpsertRangeAsync([RepositoryRows.Publisher("second")]);
+
+        await upsert.Should().ThrowAsync<InvalidOperationException>();
+        (await host.RunAsync<IContentPublisherRepository, int>(publishers => publishers.CountAsync())).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Reads_ShouldReturnTheStoredRowAndTrackNothing_WhenAutoDetectChangesIsOff()
+    {
+        await using var host = await RepositoryHost.StartAsync();
+        var publisher = RepositoryRows.Publisher("original");
+        (await host.UpsertAsync<IContentPublisherRepository, ContentPublisherEntity>([publisher])).Outcomes().Should().ContainSingle();
+        await using var scope = host.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<IContentPublisherRepository>();
+        context.ChangeTracker.AutoDetectChangesEnabled = false;
+        var tracked = await context.Set<ContentPublisherEntity>().SingleAsync();
+        tracked.Name = "Unsaved";
+
+        ContentPublisherEntity[] reads =
+        [
+            (await repository.GetByIdAsync(publisher.Id))!,
+            (await repository.GetByKeyAsync(publisher.Key))!,
+            (await repository.GetAllAsync()).Single(),
+        ];
+
+        reads.Should().OnlyContain(read => read.Name == publisher.Name, "a read answers what is stored");
+        reads.Append(tracked).Distinct<ContentPublisherEntity>(ReferenceEqualityComparer.Instance).Should().HaveCount(4);
+        context.ChangeTracker.Entries().Should().ContainSingle("a read tracks nothing");
+        context.ChangeTracker.AutoDetectChangesEnabled.Should().BeFalse("a read leaves the caller's setting");
     }
 
     [Fact]

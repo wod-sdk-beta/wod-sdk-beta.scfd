@@ -28,6 +28,12 @@
     <ProjectReference Include="..\..\sources\SalomUy\WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy.csproj" />
   </ItemGroup>
 
+  <!-- The in-memory content repositories answer the same checks as the PostgreSQL ones. -->
+  <ItemGroup>
+    <Compile Include="..\Scfd.Tests.Integration\Repositories\ContentRepositoryConformance.cs" Link="ContentPackages\ContentRepositoryConformance.cs" />
+    <Compile Include="..\Scfd.Tests.Integration\Repositories\UpsertRangeResultExtensions.cs" Link="ContentPackages\UpsertRangeResultExtensions.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="WoD.Sdk.Beta.Be.Ai.Budgets" />
