@@ -24,6 +24,8 @@ const call = {
 const listing: ProcessedPassModel = {
   passType: 'extract-listing',
   status: 'done',
+  isParked: false,
+  failureCount: 0,
   inferenceId: 'final-0000',
   answer: {
     provider: 'anthropic',
@@ -57,6 +59,8 @@ const listing: ProcessedPassModel = {
 const rule: ProcessedPassModel = {
   passType: 'post-tags',
   status: 'done',
+  isParked: false,
+  failureCount: 0,
   answer: { rule: 'section-implied@1', answeredAt: '2026-11-24T06:43:00Z' },
   attempts: [],
 };
@@ -147,6 +151,23 @@ describe('processing passes', () => {
     expect(row.get('[aria-label="Deposit"]').text()).toContain('Explicitly absent');
     expect(row.get('[aria-label="Advance rent"]').text()).toContain('duration · count:3');
     expect(row.get('pre').text()).toContain('"schema": "rental-terms@2"');
+  });
+
+  it('says a pass was given up, with its error and the host verb in the tooltip', async () => {
+    const wrapper = show([
+      rule,
+      { ...listing, status: 'failed', errorType: 'badRequest', isParked: true, failureCount: 12 },
+    ]);
+    await flushPromises();
+    expect(wrapper.find('li[data-pass="post-tags"] [data-parked]').exists()).toBe(false);
+    const pill = wrapper.get('li[data-pass="extract-listing"] [data-parked="extract-listing"]');
+    expect(pill.text()).toBe('Gave up after 12 tries');
+    await pill.trigger('focus');
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain('processing rerun --posts post --use-case extract-listing');
+    });
+    expect(document.body.textContent).toContain('Last error: badRequest');
+    expect(document.body.textContent).not.toContain('The answer shown is from an earlier try.');
   });
 
   it('hides the section when the post has no pass and the host serves no processors', async () => {

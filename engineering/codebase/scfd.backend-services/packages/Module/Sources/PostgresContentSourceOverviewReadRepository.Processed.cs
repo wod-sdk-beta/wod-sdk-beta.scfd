@@ -109,6 +109,8 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             Confidence = reader.IsDBNull(14) ? null : reader.GetDecimal(14),
             Flags = Flags(reader.GetString(15)),
             Answer = Answer(Text(16), Number(17), reader.GetFieldValue<DateTimeOffset>(19)) with { Rule = rule },
+            IsParked = reader.GetBoolean(40),
+            FailureCount = reader.GetInt32(41),
         };
         ProcessedExtractionModel? extraction = null;
         if (Text(21) is { } useCase)
@@ -124,6 +126,8 @@ internal static partial class PostgresContentSourceOverviewReadRepository
                 Listing = answer is not null && useCase == "extract-listing" ? ListingSummary(answer) : null,
                 Flags = Flags(reader.GetString(26)),
                 Answer = Answer(Text(27), Number(28), reader.GetFieldValue<DateTimeOffset>(30)),
+                IsParked = reader.GetBoolean(42),
+                FailureCount = reader.GetInt32(43),
             };
         }
         var post = new ContentSourceProcessedPostModel

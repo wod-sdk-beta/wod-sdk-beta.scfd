@@ -17,7 +17,7 @@ using static Scfd.Tests.Shared.ApiResponses;
 
 namespace Scfd.Tests.E2E;
 
-/// <summary>Checks the SCFD hub through the real API: negotiate and WebSockets, the key gate and the run hint.</summary>
+/// <summary>Checks the SCFD hub through the real API: both transports, the key gate and the run hint.</summary>
 [Collection(ScfdApiCollection.Name)]
 public sealed class RunFeedHubTests(ScfdApiFixture fixture)
 {
@@ -36,8 +36,12 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
         start.Should().Throw<OptionsValidationException>("a host that answers healthy and then stops passes a rollout check");
     }
 
-    [Fact]
-    public async Task Hub_ShouldPushRunChanged_ToAKeyedClient_ForARunItStarts()
+    [Theory]
+    [InlineData(HttpTransportType.WebSockets, false)]
+    [InlineData(HttpTransportType.LongPolling, false)]
+    [InlineData(HttpTransportType.WebSockets, true)]
+    [InlineData(HttpTransportType.LongPolling, true)]
+    public async Task Hub_ShouldPushRunChanged_ToAKeyedClient_ForARunItStarts(HttpTransportType transport, bool isTenantKey)
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var contentSourceId = await fixture.DeclareContentSourceAsync("feed-" + Unique() + ".example");
@@ -46,7 +50,9 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
         // A run queued before the listener holds its LISTEN would announce nothing.
         await fixture.Host.Services.GetRequiredService<PostgresRunChangeFeed>().Listening.WaitAsync(Within);
         var received = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var connection = Connect(ScfdApiFixture.OperatorKey);
+        // Every connection that may read runs receives every run, so a tenant's key sees the operator's.
+        var key = isTenantKey ? await TenantKeyAsync(operatorClient, "pipelines:read") : ScfdApiFixture.OperatorKey;
+        await using var connection = Connect(transport, key, null);
         connection.On<JsonElement>("RunChanged", message => received.TrySetResult(message.Clone()));
         await connection.StartAsync();
 
@@ -68,7 +74,7 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
         var pipelineId = pipeline.GetProperty("id").GetString()!;
         await fixture.Host.Services.GetRequiredService<PostgresRunChangeFeed>().Listening.WaitAsync(Within);
         var messages = Channel.CreateUnbounded<JsonElement>();
-        await using var connection = Connect(ScfdApiFixture.OperatorKey);
+        await using var connection = Connect(HttpTransportType.WebSockets, ScfdApiFixture.OperatorKey, null);
         connection.On<JsonElement>("RunChanged", message => messages.Writer.TryWrite(message.Clone()));
         await connection.StartAsync();
 
@@ -95,37 +101,50 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
         second!.Value.GetProperty("status").GetString().Should().BeEquivalentTo("cancelled");
     }
 
-    [Fact]
-    public async Task Hub_ShouldRefuseAClientWithNoKey_AndOneWithoutPipelinesRead()
+    [Theory]
+    [InlineData(HttpTransportType.WebSockets)]
+    [InlineData(HttpTransportType.LongPolling)]
+    public async Task Hub_ShouldRefuseAClientWithNoKeyOrAWrongOne_AndOneWithoutPipelinesRead(HttpTransportType transport)
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
-        var tenant = await DataAsync(await PostAsync(operatorClient, "/api/tenants", new { slug = "feed-" + Unique(), name = "Feed tenant" }));
-        var issued = await DataAsync(await PostAsync(operatorClient, $"/api/tenants/{tenant.GetProperty("id").GetString()}/api-keys",
-            new { name = "feed-fixture", scopes = new[] { "posts:read" } }));
-        await using var anonymous = Connect(null);
-        await using var inTheUrl = Connect(null, ScfdApiFixture.OperatorKey);
-        await using var postsOnly = Connect(issued.GetProperty("secret").GetString());
+        await using var anonymous = Connect(transport, null, null);
+        await using var unknown = Connect(transport, "hv_NotAnIssuedKey000000000000000000", null);
+        await using var inTheUrl = Connect(transport, null, ScfdApiFixture.OperatorKey);
+        await using var postsOnly = Connect(transport, await TenantKeyAsync(operatorClient, "posts:read"), null);
 
         var noKey = await Assert.ThrowsAsync<HttpRequestException>(() => anonymous.StartAsync());
+        var wrongKey = await Assert.ThrowsAsync<HttpRequestException>(() => unknown.StartAsync());
         var queryKey = await Assert.ThrowsAsync<HttpRequestException>(() => inTheUrl.StartAsync());
         var wrongScope = await Assert.ThrowsAsync<HttpRequestException>(() => postsOnly.StartAsync());
 
         noKey.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        wrongKey.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         queryKey.StatusCode.Should().Be(HttpStatusCode.Unauthorized, "an API key in the URL query is not read");
         wrongScope.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    /// <summary>Builds a WebSocket client over the in-process host, sending <paramref name="key"/>.</summary>
+    /// <summary>Issues a key with <paramref name="scope"/> to a new tenant and returns its secret.</summary>
+    private static async Task<string> TenantKeyAsync(HttpClient operatorClient, string scope)
+    {
+        var tenant = await DataAsync(await PostAsync(operatorClient, "/api/tenants", new { slug = "feed-" + Unique(), name = "Feed tenant" }));
+        var issued = await DataAsync(await PostAsync(operatorClient, $"/api/tenants/{tenant.GetProperty("id").GetString()}/api-keys",
+            new { name = "feed-fixture", scopes = new[] { scope } }));
+
+        return issued.GetProperty("secret").GetString()!;
+    }
+
+    /// <summary>Builds a client of one transport over the in-process host, sending <paramref name="key"/>.</summary>
+    /// <param name="transport">The transport: a WebSocket, or long polling as a console with a key uses.</param>
     /// <param name="key">The key sent in the <c>X-Api-Key</c> header, or none.</param>
     /// <param name="urlKey">A key put in the URL query instead, to show the host does not read it.</param>
-    private HubConnection Connect(string? key, string? urlKey = null)
+    private HubConnection Connect(HttpTransportType transport, string? key, string? urlKey)
     {
         var server = fixture.Host.Server;
         var path = urlKey is null ? ScfdHubServiceExtensions.HubPath : ScfdHubServiceExtensions.HubPath + "?access_token=" + urlKey;
 
         return new HubConnectionBuilder().WithUrl(new Uri(server.BaseAddress, path), options =>
         {
-            options.Transports = HttpTransportType.WebSockets;
+            options.Transports = transport;
             options.HttpMessageHandlerFactory = _ => server.CreateHandler();
             if (key is not null)
                 options.Headers[ApiKeyAuthenticationDefaults.HeaderName] = key;

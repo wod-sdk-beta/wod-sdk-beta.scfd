@@ -3,12 +3,12 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
   auditReach,
   inputRulesScript,
-  layoutSignature,
   neutralScrollbarsScript,
   shootPage,
   type ElementShot,
   type PageShot,
 } from './Probe';
+import { load, settle } from './Settle';
 import { SidebarRowClass, allowanceFor, declaredDeviceClass, reachAllowanceFor } from './TouchDeclarations';
 
 /** The console's key routes at every size, under a mouse, under touch and under touch rules (a mouse, our rules). */
@@ -68,27 +68,6 @@ async function openRun(browser: Browser, run: Run, [width, height]: Size): Promi
   await context.addInitScript({ content: neutralScrollbarsScript() });
   if (run === 'touch rules') await context.addInitScript({ content: inputRulesScript('touch') });
   return context.newPage();
-}
-
-/** Sets the size and loads the route afresh, as a person opening the page on that device would. */
-async function load(page: Page, path: string, [width, height]: Size) {
-  await page.setViewportSize({ width, height });
-  await page.goto(path);
-  await page.waitForFunction(() => document.querySelectorAll('#root *').length > 50);
-  await page.evaluate(() => document.fonts.ready);
-}
-
-/** Waits until the layout holds still: two equal signatures 120ms apart, with no image, animation or transition on. */
-async function settle(page: Page, rules: boolean) {
-  let last = '';
-  for (let attempt = 0; attempt < 30; attempt++) {
-    if (rules) await page.evaluate(() => (window as unknown as { __applyInputRules(): void }).__applyInputRules());
-    const next = await page.evaluate(layoutSignature);
-    if (next === last && next.endsWith(':0')) return;
-    last = next;
-    await page.waitForTimeout(120);
-  }
-  throw new Error(`The layout of ${page.url()} never settled; its last signature was ${last}.`);
 }
 
 function boxMoved(a: readonly number[], b: readonly number[]) {

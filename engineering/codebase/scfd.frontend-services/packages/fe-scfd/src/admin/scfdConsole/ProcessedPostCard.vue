@@ -12,16 +12,19 @@ import {
   SubjectType,
   ExtractionStatus,
   ExtractionUseCaseType,
+  ProcessingPassType,
 } from '../../contracts';
 import { eventKindIconOf } from './EventKindIcons';
+import ParkedPassPill from './ParkedPassPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import { type GlyphName, Glyph } from './PostGlyphs';
-import { eventLines, unsureFlags } from './ProcessedWords';
+import { eventLines } from './EventWords';
+import { unsureFlags } from './TagWords';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { LineKey } from './LineKey';
-import { ExtendedPlacement } from './ExtendedPlacement';
+import { ExtendedPlacement } from '../../to-extract/foundation/primitives/anchoredPositioner/ExtendedPlacement';
 
 /** Opens the processed detail from the whole card; a listing shows its property facts on the cover. */
 defineOptions({ name: 'ProcessedPostCard' });
@@ -53,8 +56,25 @@ const listing = computed<ListingCardSummary | undefined>(() => {
     city: value?.city,
   };
 });
-/** Whether the extraction has a role, a failed status or unsure flags to note above the summary. */
+/** The passes SCFD gave up on, as their pills take them. */
+const parked = computed(() => {
+  const passes = [
+    { passType: ProcessingPassType.PostTags, pass: tags.value },
+    ...(extraction.value ? [{ passType: extraction.value.useCaseType, pass: extraction.value }] : []),
+  ];
+  return passes
+    .filter(({ pass }) => pass.isParked)
+    .map(({ passType, pass: { status, failureCount, errorType } }) => ({
+      postId: props.post.postId,
+      passType,
+      status,
+      failureCount,
+      errorType,
+    }));
+});
+/** Whether a given-up pass, a role, a failed status or unsure flags are noted above the summary. */
 const hasNotes = computed(() => {
+  if (parked.value.length) return true;
   const value = extraction.value;
   return !!value && (!!value.roleType || value.status !== ExtractionStatus.Done || flags.value.length > 0);
 });
@@ -88,9 +108,12 @@ const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
   >
     <ProcessedPostHeader :source="props.source" :post="props.post" :to="place" :listing="listing">
       <template v-if="listing" #listingStatus>
-        <li v-if="extraction && extraction.status !== ExtractionStatus.Done" class="flex">
+        <li v-for="pass in parked" :key="pass.passType" class="flex">
+          <ParkedPassPill v-bind="pass" :variant="InertPillVariant.Tint" :size="Size.Md" />
+        </li>
+        <li v-if="extraction && extraction.status !== ExtractionStatus.Done && !extraction.isParked" class="flex">
           <Tooltip :content="extraction.errorType ?? extraction.status" :open-delay="150">
-            <InertPill :variant="InertPillVariant.Tint" :size="Size.Md" class="shrink-0" v-bind="{ tabindex: 0 }">
+            <InertPill :variant="InertPillVariant.Tint" :size="Size.Md" is-focusable class="shrink-0">
               {{ extraction.status }}
             </InertPill>
           </Tooltip>
@@ -100,8 +123,9 @@ const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
             <InertPill
               :variant="InertPillVariant.Tint"
               :size="Size.Md"
+              is-focusable
               class="shrink-0"
-              v-bind="{ tabindex: 0, 'aria-label': `${flags.length} unsure: ${flagNames}` }"
+              v-bind="{ 'aria-label': `${flags.length} unsure: ${flagNames}` }"
             >
               ? {{ flags.length }}
             </InertPill>
@@ -111,28 +135,30 @@ const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
     </ProcessedPostHeader>
 
     <section
-      v-if="!listing && extraction && (hasNotes || summary.length)"
+      v-if="!listing && (hasNotes || summary.length)"
       class="m-4 grid gap-1.5 rounded-xl bg-muted/50 px-3 py-2.5 text-xs"
-      :aria-label="extractionLabel"
+      :aria-label="extraction ? extractionLabel : 'Tagging'"
     >
       <p
         v-if="hasNotes"
         class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold text-muted-foreground"
       >
-        <span v-if="extraction.roleType">{{ extraction.roleType }}</span>
-        <template v-if="extraction.status !== ExtractionStatus.Done">
+        <span v-if="extraction?.roleType">{{ extraction.roleType }}</span>
+        <template v-if="extraction && extraction.status !== ExtractionStatus.Done">
           <InertPill :variant="InertPillVariant.Warning" :size="Size.Md" is-outlined class="shrink-0">
             {{ extraction.status.toLowerCase() }}
           </InertPill>
           <span v-if="extraction.errorType" class="font-normal">{{ extraction.errorType }}</span>
         </template>
+        <ParkedPassPill v-for="pass in parked" :key="pass.passType" v-bind="pass" :size="Size.Md" />
         <Tooltip v-if="flags.length" :open-delay="150" :placement="ExtendedPlacement.TopEnd">
           <InertPill
             :variant="InertPillVariant.Warning"
             :size="Size.Md"
             is-outlined
+            is-focusable
             class="relative z-10 ms-auto shrink-0"
-            v-bind="{ tabindex: 0, role: 'img', 'aria-label': `${flags.length} unsure: ${flagNames}` }"
+            v-bind="{ role: 'img', 'aria-label': `${flags.length} unsure: ${flagNames}` }"
           >
             ? {{ flags.length }} unsure
           </InertPill>

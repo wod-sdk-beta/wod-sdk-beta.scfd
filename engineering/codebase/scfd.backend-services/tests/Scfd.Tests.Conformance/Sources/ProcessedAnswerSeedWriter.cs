@@ -45,6 +45,8 @@ internal static class ProcessedAnswerSeedWriter
                 throw new InvalidOperationException("The seeded post is not stored.");
         }
 
+        await WriteWorkAsync(connection, transaction, seed, "post-tags", seed.FailureCount, seed.IsParked);
+
         if (seed.Extraction is { } extraction)
         {
             await using var extract = new NpgsqlCommand($"""
@@ -63,8 +65,31 @@ internal static class ProcessedAnswerSeedWriter
             extract.Parameters.AddWithValue("status", extraction.Status.ToString().ToLowerInvariant());
             extract.Parameters.AddWithValue("at", seed.AnsweredAtUtc);
             await extract.ExecuteNonQueryAsync();
+            await WriteWorkAsync(connection, transaction, seed, JsonNamingPolicy.KebabCaseLower.ConvertName(extraction.UseCaseType.ToString()),
+                extraction.FailureCount, extraction.IsParked);
         }
         await transaction.CommitAsync();
+    }
+
+    /// <summary>Writes the queued work a seeded pass left behind, if any; a parked row is never due.</summary>
+    private static async Task WriteWorkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, ProcessedAnswerSeed seed, string kind,
+        int failures, bool isParked)
+    {
+        if (failures == 0 && !isParked)
+            return;
+
+        await using var work = new NpgsqlCommand($"""
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,attempts,last_error)
+            SELECT p.id,@kind,{Hash},@at,CASE WHEN @parked THEN 'infinity' ELSE @at END,@attempts,'timeout'
+            FROM scfd.posts p WHERE p.id=@post
+            ON CONFLICT (post_id,kind) DO UPDATE SET not_before=EXCLUDED.not_before,attempts=EXCLUDED.attempts,last_error=EXCLUDED.last_error
+            """, connection, transaction);
+        work.Parameters.AddWithValue("post", seed.PostId);
+        work.Parameters.AddWithValue("kind", kind);
+        work.Parameters.AddWithValue("at", seed.AnsweredAtUtc);
+        work.Parameters.AddWithValue("parked", isParked);
+        work.Parameters.AddWithValue("attempts", failures);
+        await work.ExecuteNonQueryAsync();
     }
 
     private static string Flags(IEnumerable<WoD.Sdk.Beta.Be.Scfd.Sources.ProcessedFlagModel> flags) =>

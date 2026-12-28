@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Scfd.Tests.Integration.PostExtraction;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
 using Microsoft.Extensions.DependencyInjection;
@@ -115,5 +116,52 @@ public sealed class ContentSourceProcessedTests
         pass.Attempts[0].ErrorKind.Should().Be(AiErrorKind.RateLimited);
         pass.Attempts[^1].Id.Should().Be(pass.InferenceId!.Value);
         pass.Attempts[0].AtUtc.Should().BeBefore(pass.Attempts[^1].AtUtc);
+    }
+
+    [Fact]
+    public async Task GetContentSourceProcessedPost_ShouldSayThePassWasGivenUp_AfterTwelveFailures()
+    {
+        await using var host = await PostExtractionTests.StartAsync(true, services => services.AddScfdContentSources(),
+            PostExtractionTests.Want("event", "style-fashion"));
+        var saved = await host.SaveAsync("fw", "Tashkent Fashion Week", "Moda haftaligi dekabrda bo'ladi.");
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Error(AiErrorKind.BadRequest);
+        var overview = host.Scoped.GetRequiredService<IContentSourceOverviewBroker>();
+
+        async Task<ContentSourceProcessedPostDetailsModel> FailAsync(int times)
+        {
+            for (var day = 0; day < times; day++)
+            {
+                await PostExtractionTests.Extraction(host).ProcessDueAsync();
+                host.Clock.Advance(TimeSpan.FromDays(1.1));
+            }
+
+            return PostHost.Value(await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id));
+        }
+
+        var eleventh = await FailAsync(11);
+        var twelfth = await FailAsync(1);
+
+        eleventh.Passes[^1].Should().Match<ProcessedPassModel>(pass => pass.PassType == ProcessingPassType.ExtractEvent
+            && !pass.IsParked && pass.FailureCount == 11);
+        twelfth.Passes[^1].Should().Match<ProcessedPassModel>(pass => pass.IsParked && pass.FailureCount == 12
+            && pass.ErrorType == AiFailureReasonType.BadRequest);
+        twelfth.Post.Extraction.Should().Match<ProcessedExtractionModel>(extraction => extraction.IsParked && extraction.FailureCount == 12);
+        twelfth.Passes[0].Should().Match<ProcessedPassModel>(pass => !pass.IsParked && pass.FailureCount == 0);
+        var listed = PostHost.Value(await overview.QueryContentSourceProcessedAsync(host.ContentSourceId, new ContentSourceProcessedQuery()));
+        listed.Items.Should().ContainSingle().Which.Extraction!.IsParked.Should().BeTrue();
+
+        // A new text is tagged again; while that keeps failing, the old answer stays and says its pass was given up.
+        await host.SaveAsync("fw", "Tashkent Fashion Week", "Moda haftaligi yanvarda bo'ladi.");
+        for (var day = 0; day < 12; day++)
+        {
+            await host.Tags.ProcessDueAsync();
+            host.Clock.Advance(TimeSpan.FromDays(1.1));
+        }
+
+        var stale = PostHost.Value(await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id)).Post.Tags;
+        stale.Should().Match<ProcessedTagsModel>(tags => tags.Status == ExtractionStatus.Done && !tags.IsCurrent
+            && tags.IsParked && tags.FailureCount == 12);
     }
 }

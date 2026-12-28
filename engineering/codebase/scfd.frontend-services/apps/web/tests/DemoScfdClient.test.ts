@@ -1,9 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
-import { RunReasonType } from '@wod-sdk-beta/fe-scfd/contracts';
+import { demoRerunStatus } from '../src/integration/demo/DemoAiData';
+import { RunReasonType, type RunChangedMessage } from '@wod-sdk-beta/fe-scfd/contracts';
+
+afterEach(() => vi.useRealTimers());
 
 describe('standalone demo client', () => {
   it('edits sections, runs collections and pulls delivery without calling a backend or real source', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No network in demo'));
     const api = createDemoScfdClient();
     const pipelines = await api.listPipelines();
@@ -21,8 +25,10 @@ describe('standalone demo client', () => {
     expect(saved.ok && saved.value.limits['maxPages']).toBe(9);
     const started = await api.startRun(original.id);
     expect(started.ok && started.value.status).toBe('queued');
+    await vi.advanceTimersByTimeAsync(2000);
     const running = await api.listRuns([original.id]);
     expect(running.ok && running.value[0]?.status).toBe('running');
+    await vi.advanceTimersByTimeAsync(2000);
     const completed = await api.listRuns([original.id]);
     expect(completed.ok && completed.value[0]?.status).toBe('completed');
     const subscriptions = await api.listSubscriptions();
@@ -34,6 +40,41 @@ describe('standalone demo client', () => {
     expect(next.ok && next.value.data).toEqual([]);
     expect(network).not.toHaveBeenCalled();
     network.mockRestore();
+  });
+
+  it('tells its run feed of each step of a started run, and of a stop', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const api = createDemoScfdClient();
+    const pipelines = await api.listPipelines();
+    if (!pipelines.ok) throw new Error('Demo pipelines missing');
+    const { id: pipelineId, contentSourceId } = pipelines.value[0]!;
+    const heard: RunChangedMessage[] = [];
+    const connections: boolean[] = [];
+    const unsubscribe = api.runFeed!.subscribe({
+      onRunChanged: (message) => heard.push(message),
+      onResync: vi.fn(),
+      onConnectionChanged: (isConnected) => connections.push(isConnected),
+    });
+
+    const ended = await api.startRun(pipelineId);
+    await vi.advanceTimersByTimeAsync(4000);
+    const stopped = await api.startRun(pipelineId);
+    if (!ended.ok || !stopped.ok) throw new Error('Demo run did not start');
+    await api.cancelRun(stopped.value.id);
+    await vi.advanceTimersByTimeAsync(4000);
+
+    expect(connections).toEqual([true]);
+    expect(heard.map((message) => [message.runId, message.status])).toEqual([
+      [ended.value.id, 'queued'],
+      [ended.value.id, 'running'],
+      [ended.value.id, 'completed'],
+      [stopped.value.id, 'queued'],
+      [stopped.value.id, 'cancelled'],
+    ]);
+    expect(heard[0]).toMatchObject({ pipelineId, contentSourceId });
+    unsubscribe();
+    await api.startRun(pipelineId);
+    expect(heard).toHaveLength(5);
   });
 
   it('keeps one delivery log per subscription, each event as its declared schema', async () => {
@@ -291,6 +332,35 @@ describe('standalone demo client', () => {
     expect(times).toHaveLength(3);
     expect(times.every(Boolean)).toBe(true);
     expect(times).toEqual([...times].sort().reverse());
+  });
+
+  it('parks the post whose tags pass failed in its re-run status', async () => {
+    const api = createDemoScfdClient();
+    const overview = await api.listContentSourceOverview();
+    if (!overview.ok) throw new Error('Demo overview missing');
+    const pages = await Promise.all(
+      overview.value.map((source) => api.queryContentSourceProcessed!(source.contentSourceId, {})),
+    );
+    const posts = pages.flatMap((page) => (page.ok ? page.value.items : []));
+    const failed = posts.filter((post) => post.tags.status === 'failed');
+
+    const status = demoRerunStatus(posts);
+
+    expect(failed).toHaveLength(1);
+    expect(status.remaining['post-tags']).toMatchObject({
+      retrying: 0,
+      parked: 1,
+      parkedPosts: [{ postId: failed[0]!.postId, failureCount: 12, reason: 'badRequest' }],
+    });
+    expect(status.isDone).toBe(false);
+    expect(posts.filter((post) => post.tags.isParked)).toEqual(failed);
+    const source = overview.value[pages.findIndex((page) => page.ok && page.value.items.includes(failed[0]!))]!;
+    const details = await api.getContentSourceProcessedPost!(source.contentSourceId, failed[0]!.postId);
+    expect(details.ok && details.value.passes[0]).toMatchObject({
+      errorType: 'badRequest',
+      isParked: true,
+      failureCount: 12,
+    });
   });
 
   it('fails only the reads it is asked to fail', async () => {

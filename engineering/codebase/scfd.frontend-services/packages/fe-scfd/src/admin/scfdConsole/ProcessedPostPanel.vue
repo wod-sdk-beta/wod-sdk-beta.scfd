@@ -12,24 +12,27 @@ import {
   ExtractionStatus,
   ExtractionUseCaseType,
   PlatformInstanceType,
+  ProcessingPassType,
 } from '../../contracts';
 
 import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import { eventKindIconOf } from './EventKindIcons';
 
+import ParkedPassPill from './ParkedPassPill.vue';
 import PillIcon from './PillIcon.vue';
 import PostCardDates from './PostCardDates.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import ProcessingPasses from './ProcessingPasses.vue';
 import { useScfdConsole } from './ScfdConsole';
 
-import { certaintyTone, subjectTypeWords, extractionRows, tagFlagLabel } from './ProcessedWords';
+import { certaintyTone, subjectTypeWords, tagFlagLabel } from './TagWords';
+import { extractionRows } from './ExtractionRowWords';
 
 import { languageName, UndeterminedLanguage } from './ContentSourceSections';
 
-import { webUrlOf } from './ContentSourceWords';
-import { HttpStatus } from './HttpStatus';
+import { webUrlOf } from './WebAddresses';
+import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 
@@ -208,7 +211,17 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
         v-bind="{ 'data-processed-side': '' }"
       >
         <section aria-label="Tags" :class="SectionClass">
-          <h2 class="text-lg font-semibold">Tags</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-lg font-semibold">Tags</h2>
+            <ParkedPassPill
+              v-if="tags.isParked"
+              :post-id="props.postId"
+              :pass-type="ProcessingPassType.PostTags"
+              :status="tags.status"
+              :failure-count="tags.failureCount"
+              :error-type="tags.errorType"
+            />
+          </div>
           <p v-if="tags.status !== ExtractionStatus.Done" class="mt-3 text-sm text-destructive" role="status">
             Tagging {{ tags.status }}
             <template v-if="tags.errorType">· {{ tags.errorType }}</template>
@@ -315,6 +328,14 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
               </InertPill>
               <span v-if="extraction.errorType" class="text-sm text-muted-foreground">{{ extraction.errorType }}</span>
             </template>
+            <ParkedPassPill
+              v-if="extraction.isParked"
+              :post-id="props.postId"
+              :pass-type="extraction.useCaseType"
+              :status="extraction.status"
+              :failure-count="extraction.failureCount"
+              :error-type="extraction.errorType"
+            />
           </div>
           <ul v-if="extracted.rows.length" class="mt-2 divide-y divide-border" aria-label="Extracted fields">
             <li

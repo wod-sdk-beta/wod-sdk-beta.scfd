@@ -63,6 +63,12 @@ public sealed record ProcessedTagsModel
     /// <summary>Gets why a failed or unavailable answer has no tags.</summary>
     public AiFailureReasonType? ErrorType { get; init; }
 
+    /// <summary>Gets whether SCFD gave the pass up; a new text, re-run or backfill queues it again.</summary>
+    public bool IsParked { get; init; }
+
+    /// <summary>Gets the tries counted against the pass's queued work; 0 when nothing waits or nothing failed.</summary>
+    public int FailureCount { get; init; }
+
     /// <summary>Gets whether the answer is about the post's current title and text.</summary>
     public bool IsCurrent { get; init; }
 
@@ -149,6 +155,12 @@ public sealed record ProcessedExtractionModel
 
     /// <summary>Gets why a failed or unavailable answer has no summary.</summary>
     public AiFailureReasonType? ErrorType { get; init; }
+
+    /// <summary>Gets whether SCFD gave the pass up; a new text, re-run or backfill queues it again.</summary>
+    public bool IsParked { get; init; }
+
+    /// <summary>Gets the tries counted against the pass's queued work; 0 when nothing waits or nothing failed.</summary>
+    public int FailureCount { get; init; }
 
     /// <summary>Gets what the post does for its subject.</summary>
     public SubjectRoleType? RoleType { get; init; }

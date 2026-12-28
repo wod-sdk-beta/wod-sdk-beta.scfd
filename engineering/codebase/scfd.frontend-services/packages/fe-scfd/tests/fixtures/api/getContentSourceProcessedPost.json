@@ -16,6 +16,8 @@
         "imageUrl": "/api/content-sources/00000000-0000-7000-8000-000000000001/assets/00000000-0000-7000-8000-000000000004",
         "tags": {
           "status": "done",
+          "isParked": false,
+          "failureCount": 1,
           "isCurrent": true,
           "subjectType": "event",
           "domains": [
@@ -53,6 +55,8 @@
         "extraction": {
           "useCaseType": "extract-event",
           "status": "done",
+          "isParked": false,
+          "failureCount": 1,
           "roleType": "announcement",
           "event": {
             "name": "Autumn craft fair",
@@ -172,6 +176,8 @@
         {
           "passType": "post-tags",
           "status": "done",
+          "isParked": false,
+          "failureCount": 1,
           "inferenceId": "00000000-0000-7000-8000-000000000005",
           "answer": {
             "provider": "anthropic",
@@ -203,6 +209,8 @@
         {
           "passType": "extract-event",
           "status": "done",
+          "isParked": false,
+          "failureCount": 1,
           "inferenceId": "00000000-0000-7000-8000-000000000006",
           "answer": {
             "provider": "anthropic",

@@ -23,7 +23,8 @@ import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
 
 import { contentSourceFilterSummaryLabels } from './ContentSourceHeadStyles';
 
-import { agoOf, clockOf, dateTimeOf, shortAgeOf, statusWords } from './ContentSourceWords';
+import { agoOf, clockOf, dateTimeOf, shortAgeOf } from './DateWords';
+import { statusWords } from './RunWords';
 import { ReadState } from './ReadState';
 
 import { Glyph } from './PostGlyphs';
@@ -213,7 +214,7 @@ function clearAll() {
                   {{ row.label }}
                 </ConsoleLink>
                 <div class="mt-0.5 break-words text-muted-foreground">{{ row.source }}</div>
-                <div class="mt-2 flex flex-wrap gap-1.5">
+                <div class="mt-2 flex flex-wrap gap-1.5 [--coarse-hit-gap:6px]">
                   <Tooltip v-for="stage in row.stages" :key="stage.kind" :content="stage.hint" :open-delay="200">
                     <ConsoleLink
                       :to="{ kind: PlaceKind.Pipeline, id: row.pipeline.id, stage: stage.kind }"

@@ -13,6 +13,8 @@
         "pipelineId": "00000000-0000-7000-8000-000000000003",
         "tags": {
           "status": "done",
+          "isParked": false,
+          "failureCount": 1,
           "isCurrent": true,
           "subjectType": "event",
           "domains": [
@@ -45,6 +47,8 @@
           "useCaseType": "extract-event",
           "status": "failed",
           "errorType": "rateLimited",
+          "isParked": false,
+          "failureCount": 1,
           "flags": [],
           "answer": {
             "provider": "anthropic",
@@ -63,6 +67,8 @@
         {
           "passType": "post-tags",
           "status": "done",
+          "isParked": false,
+          "failureCount": 1,
           "inferenceId": "00000000-0000-7000-8000-000000000004",
           "answer": {
             "provider": "anthropic",
@@ -95,6 +101,8 @@
           "passType": "extract-event",
           "status": "failed",
           "errorType": "rateLimited",
+          "isParked": false,
+          "failureCount": 1,
           "inferenceId": "00000000-0000-7000-8000-000000000005",
           "answer": {
             "provider": "anthropic",

@@ -1,5 +1,6 @@
 import { defineComponent, h, nextTick, ref, type PropType } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
+import { ArrowUpRight, Calendar, Megaphone, ZoomIn } from 'lucide-vue-next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { useLoadMore } from '@wod-sdk-beta/fe/foundation/virtualization';
@@ -13,25 +14,23 @@ import type {
 } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
 import ContentSourceProcessedTab from '../src/admin/scfdConsole/ContentSourceProcessedTab.vue';
+import { hasIcon } from './Icons';
 import ProcessedPostCard from '../src/admin/scfdConsole/ProcessedPostCard.vue';
 import ProcessedPostPanel from '../src/admin/scfdConsole/ProcessedPostPanel.vue';
 import ProviderMark from '../src/admin/scfdConsole/ProviderMark.vue';
 import {
   answerLine,
-  certaintyTone,
   costText,
-  eventLines,
-  extractionRows,
   latencyText,
   markLabel,
   provenanceLines,
-  shortRunId,
-  tagFlagLabel,
   tokenCount,
   tokensText,
-  unsureFields,
-  unsureFlags,
-} from '../src/admin/scfdConsole/ProcessedWords';
+} from '../src/admin/scfdConsole/ModelAnswerWords';
+import { certaintyTone, tagFlagLabel, unsureFields, unsureFlags } from '../src/admin/scfdConsole/TagWords';
+import { eventLines } from '../src/admin/scfdConsole/EventWords';
+import { extractionRows } from '../src/admin/scfdConsole/ExtractionRowWords';
+import { shortRunId } from '../src/admin/scfdConsole/ProcessingPassWords';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', async (importOriginal) => ({
@@ -82,6 +81,8 @@ const runway: ContentSourceProcessedPostModel = {
   imageUrl: 'https://www.afisha.uz/media/runway.jpg',
   tags: {
     status: 'done',
+    isParked: false,
+    failureCount: 0,
     isCurrent: true,
     subjectType: 'event',
     domains: [
@@ -108,6 +109,8 @@ const runway: ContentSourceProcessedPostModel = {
   extraction: {
     useCaseType: 'extract-event',
     status: 'done',
+    isParked: false,
+    failureCount: 0,
     roleType: 'announcement',
     event: {
       name: 'The Fashion Show Line',
@@ -142,6 +145,8 @@ const essay: ContentSourceProcessedPostModel = {
   status: 'live',
   tags: {
     status: 'done',
+    isParked: false,
+    failureCount: 0,
     isCurrent: true,
     subjectType: 'none',
     domains: [],
@@ -161,6 +166,8 @@ const showroom: ContentSourceProcessedPostModel = {
   language: 'uz',
   tags: {
     status: 'done',
+    isParked: false,
+    failureCount: 0,
     isCurrent: false,
     subjectType: 'event',
     domains: [
@@ -183,6 +190,8 @@ const showroom: ContentSourceProcessedPostModel = {
   extraction: {
     useCaseType: 'extract-event',
     status: 'failed',
+    isParked: false,
+    failureCount: 0,
     errorType: 'answerInvalid',
     flags: [],
     answer: { provider: 'openai', model: 'gpt-5-mini', promptVersion: 3, answeredAt: '2026-11-19T10:00:00Z' },
@@ -197,6 +206,8 @@ const mystery: ContentSourceProcessedPostModel = {
   status: 'gone',
   tags: {
     status: 'failed',
+    isParked: false,
+    failureCount: 0,
     errorType: 'providerUnavailable',
     isCurrent: true,
     domains: [],
@@ -216,6 +227,8 @@ const flat: ContentSourceProcessedPostModel = {
   status: 'live',
   tags: {
     status: 'done',
+    isParked: false,
+    failureCount: 0,
     isCurrent: true,
     subjectType: 'listing',
     domains: [{ key: 'real-estate', label: 'Real estate', isPrimary: true }],
@@ -226,6 +239,8 @@ const flat: ContentSourceProcessedPostModel = {
   extraction: {
     useCaseType: 'extract-listing',
     status: 'done',
+    isParked: false,
+    failureCount: 0,
     roleType: 'mention',
     listing: {
       offerType: 'rent',
@@ -723,10 +738,9 @@ describe('processed card', () => {
     expect(wrapper.get(`[data-line="terms"] svg.lucide-${glyph}`).attributes('aria-hidden')).toBe('true');
   });
 
-  it('uses the Posts card aspect ratio and puts the processed title over the image', () => {
+  it('puts the processed title over the image', () => {
     const wrapper = card(runway);
     const header = wrapper.get('header');
-    expect(header.classes()).toContain('aspect-[4/5]');
     expect(header.get('img').attributes('src')).toBe('https://www.afisha.uz/media/runway.jpg');
     expect(header.get('img').attributes('alt')).toBe('');
     const badges = header.get('ul[aria-label="Processed post badges"]');
@@ -738,7 +752,7 @@ describe('processed card', () => {
     for (const pill of pills) expect(pill.attributes('data-variant')).toBe(InertPillVariant.Tint);
     expect(header.find('[data-variant="glassSuccess"]').exists()).toBe(false);
     expect(header.get('a[data-to]').text()).toBe(runway.tags.about);
-    expect(header.find('[class*="backdrop-blur-xl"]').exists()).toBe(true);
+    expect(header.find('[data-media-fade]').exists()).toBe(true);
     expect(wrapper.find('[data-read-method]').exists()).toBe(false);
   });
 
@@ -768,6 +782,8 @@ describe('processed card', () => {
       extraction: {
         useCaseType: 'extract-listing',
         status: 'done',
+        isParked: false,
+        failureCount: 0,
         flags: [],
         listing: { offerType: 'rent', price: { amount: 500, currency: 'USD', label: 'month' }, rooms: 2 },
         answer: { model: 'claude-haiku-5-5', answeredAt: listing.tags.answer.answeredAt },
@@ -779,30 +795,27 @@ describe('processed card', () => {
     );
   });
 
-  it('anchors the blur to the title block: a child of it, feathered 2rem above its top edge, no share of the header', () => {
-    const wrapper = card(runway);
-    const header = wrapper.get('header');
-    const content = header.get('a[data-to]').element.parentElement!;
-    const blur = header.get('[class*="backdrop-blur-xl"]');
-    expect(blur.element.parentElement).toBe(content);
-    expect(content.classList.contains('relative') && content.classList.contains('isolate')).toBe(true);
-    expect(blur.classes()).toContain('-top-8');
-    expect(blur.classes()).toContain('-inset-x-4');
-    expect(blur.classes()).toContain('-bottom-4');
-    for (const property of ['mask-image', '-webkit-mask-image']) {
-      expect(blur.classes()).toContain(`[${property}:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)]`);
-    }
-    expect(blur.classes()).toEqual(expect.arrayContaining(['from-black/80', 'via-black/45']));
-    expect(wrapper.html()).not.toContain('h-3/5');
-    const bare = card(essay);
-    expect(bare.find('[class*="backdrop-blur-xl"]').exists()).toBe(true);
-    expect(bare.html()).not.toContain('h-3/5');
+  it('says on a card which pass was given up, of a post, an extraction or a listing', () => {
+    const parked = { isParked: true, failureCount: 12 } as const;
+    const failed = { ...parked, status: 'failed', errorType: 'badRequest' } as const;
+    const words = 'Gave up after 12 tries';
+
+    const tagged = card({ ...essay, tags: { ...essay.tags, ...parked } });
+    expect(tagged.get('[aria-label="Tagging"] [data-parked="post-tags"]').text()).toBe(words);
+
+    const event = card({ ...showroom, extraction: { ...showroom.extraction!, ...failed } });
+    expect(event.get('[aria-label="Event extraction"] [data-parked="extract-event"]').text()).toBe(words);
+    expect(event.text()).toContain('badRequest');
+
+    const listing = card({ ...flat, extraction: { ...flat.extraction!, ...failed, listing: undefined } });
+    expect(listing.get('header [data-parked="extract-listing"]').text()).toBe(words);
+    expect(listing.get('header ul').text()).not.toContain('failed');
+    expect(card(flat).find('[data-parked]').exists()).toBe(false);
   });
 
   it('falls back to a source-icon tile for a post without an image, or one whose image fails', async () => {
     const wrapper = card(essay);
     const header = wrapper.get('header');
-    expect(header.classes()).toEqual(expect.arrayContaining(['aspect-[4/5]', 'bg-gradient-to-br', 'text-white']));
     expect(header.find('img').exists()).toBe(false);
     expect(header.find('[data-read-method="site"]').exists()).toBe(true);
     expect(header.get('ul[aria-label="Processed post badges"] li:first-child').text()).toBe('other post');
@@ -811,18 +824,22 @@ describe('processed card', () => {
 
     const failing = card(runway);
     await failing.get('header img').trigger('error');
-    expect(failing.get('header').classes()).toContain('aspect-[4/5]');
     expect(failing.find('header img').exists()).toBe(false);
   });
 
-  it('darkens the tint under the white pills of a card with no picture, and only there', async () => {
-    const shade = ['[--tint-shade:rgb(0_0_0/0.6)]', '[--tint-wash:rgb(255_255_255/0.1)]'];
-    expect(card(essay).get('header').classes()).toEqual(expect.arrayContaining(shade));
+  it('keeps the darker pills of a card with no photo until its photo has loaded, and when it fails', async () => {
+    const isPictured = (wrapper: ReturnType<typeof card>) =>
+      wrapper.get('header').attributes('data-pictured') !== undefined;
+    expect(isPictured(card(essay))).toBe(false);
 
     const pictured = card(runway);
-    expect(pictured.get('header').classes()).not.toEqual(expect.arrayContaining([shade[0]]));
-    await pictured.get('header img').trigger('error');
-    expect(pictured.get('header').classes()).toEqual(expect.arrayContaining(shade));
+    expect(isPictured(pictured)).toBe(false);
+    await pictured.get('header img').trigger('load');
+    expect(isPictured(pictured)).toBe(true);
+
+    const failing = card(runway);
+    await failing.get('header img').trigger('error');
+    expect(isPictured(failing)).toBe(false);
   });
 
   it('shows a post removed from its source', () => {
@@ -836,21 +853,7 @@ describe('processed card', () => {
     expect(open.attributes('href')).toBe('https://www.afisha.uz/ru/fashion/1');
     expect(open.attributes('rel')).toBe('noopener noreferrer');
     expect(open.attributes('aria-label')).toBe('Open the original post');
-    expect(open.classes()).toEqual(
-      expect.arrayContaining([
-        'absolute',
-        'top-3',
-        'right-3',
-        'z-20',
-        'size-8',
-        'rounded-full',
-        'border-white/20',
-        'bg-black/35',
-        'text-white',
-        'backdrop-blur-md',
-      ]),
-    );
-    expect(open.find('svg.lucide-arrow-up-right-icon').exists()).toBe(true);
+    expect(hasIcon(wrapper, open.element, ArrowUpRight)).toBe(true);
     await open.trigger('focus');
     await vi.waitFor(() => {
       expect(document.body.textContent).toContain('Open the original');
@@ -943,9 +946,7 @@ describe('processed card', () => {
     for (const wrapper of [card(essay), failing]) {
       const header = wrapper.get('header');
       expect(header.find('[data-post-image]').exists()).toBe(false);
-      expect(header.get('[class*="backdrop-blur-xl"]').classes()).toEqual(
-        expect.arrayContaining(['from-black/80', 'via-black/45']),
-      );
+      expect(header.find('[data-media-fade]').exists()).toBe(true);
       const ages = header.get('[data-post-metadata]').findAll('[data-post-age]');
       expect(ages.length).toBeGreaterThan(0);
       for (const pill of ages) expect(pill.attributes('data-variant')).toBe(InertPillVariant.Frost);
@@ -986,20 +987,12 @@ describe('processed card', () => {
     expect(bare.find('[data-map-provider]').exists()).toBe(false);
   });
 
-  it('opens the processed post’s page from the whole card: the title link stretches over it, the controls stay above', () => {
+  it('opens the processed post’s page from its one title link', () => {
     const wrapper = card(runway);
     const link = wrapper.get('a[data-processed-link]');
     expect(JSON.parse(link.attributes('data-to')!)).toEqual({ kind: 'source', id: 'afisha', processed: 'runway' });
     expect(link.text()).toBe(runway.tags.about);
-    expect(link.classes()).toEqual(
-      expect.arrayContaining(['after:absolute', 'after:-inset-[100rem]', "after:content-['']"]),
-    );
     expect(wrapper.findAll('a[data-to]')).toHaveLength(1);
-    expect(wrapper.get('article').classes()).toEqual(expect.arrayContaining(['isolate', 'overflow-hidden']));
-    expect(wrapper.get('header').classes()).not.toContain('overflow-hidden');
-    expect(wrapper.get('ul[aria-label="Processed post badges"]').classes()).toContain('z-10');
-    expect(wrapper.get('a[target="_blank"]').classes()).toContain('z-20');
-    expect(wrapper.get('[aria-label^="2 unsure"]').classes()).toEqual(expect.arrayContaining(['relative', 'z-10']));
     expect(JSON.parse(card(flat).get('a[data-processed-link]').attributes('data-to')!)).toMatchObject({
       processed: 'flat',
     });
@@ -1024,13 +1017,13 @@ describe('processed card', () => {
     expect(posted!.text()).toBe('16 h');
     expect(posted!.attributes('aria-label')).toBe('Posted 16 hours ago');
     expect(posted!.get('time').attributes('datetime')).toBe(postedAt);
-    expect(posted!.get('svg').classes()).toContain('lucide-megaphone-icon');
+    expect(hasIcon(wrapper, posted!.element, Megaphone)).toBe(true);
     expect(collected!.text()).toBe('8 h');
     expect(collected!.attributes('aria-label')).toBe('Collected 8 hours ago');
     expect(collected!.get('time').attributes('datetime')).toBe(firstSeenAt);
-    expect(collected!.get('svg').classes()).toContain('lucide-zoom-in-icon');
+    expect(hasIcon(wrapper, collected!.element, ZoomIn)).toBe(true);
     expect(metadata.find('[data-post-language]').exists()).toBe(false);
-    expect(wrapper.get('[data-line="dates"] svg').classes()).toContain('lucide-calendar-icon');
+    expect(hasIcon(wrapper, wrapper.get('[data-line="dates"]').element, Calendar)).toBe(true);
     expect(wrapper.get('[data-line="languages"]').text()).toBe('Event language · Uzbek, English');
     expect(card(showroom).get('[data-post-language]').text()).toBe('uz');
     expect(card(essay).find('[data-post-language]').exists()).toBe(false);
@@ -1131,7 +1124,6 @@ describe('processed card', () => {
     const wrapper = card(runway);
     const row = wrapper.get('[aria-label="Event extraction"] p');
     expect(row.get('[aria-label^="2 unsure"]').text()).toBe('? 2 unsure');
-    expect(row.get('[aria-label^="2 unsure"]').classes()).toContain('ms-auto');
     expect(card(essay).find('[aria-label*="unsure"]').exists()).toBe(false);
     expect(card(showroom).find('[aria-label*="unsure"]').exists()).toBe(false);
   });

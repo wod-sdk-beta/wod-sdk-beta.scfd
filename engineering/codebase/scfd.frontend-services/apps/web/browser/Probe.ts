@@ -39,6 +39,8 @@ export interface ReachMiss {
   /** Whether the central 24px square is all its own (WCAG 2.5.8 by spacing), what a dense list must keep. */
   core24: boolean;
   thieves: string[];
+  /** The controls that take part of that central square, so the two overlap or crowd each other. */
+  coreThieves: string[];
 }
 
 /** Test-only CSS for every run: no scroller draws a scrollbar, so a box differs only by our rules or the input. */
@@ -320,9 +322,12 @@ export function auditReach(scope?: string): ReachMiss[] {
       }
     }
     let core = 0;
+    const coreThieves = new Set<string>();
     for (let i = 0; i < 5; i++) {
       for (let j = 0; j < 5; j++) {
-        if (owns(element, owner(document.elementFromPoint(cx - 12 + 2.4 + i * 4.8, cy - 12 + 2.4 + j * 4.8)))) core++;
+        const hit = owner(document.elementFromPoint(cx - 12 + 2.4 + i * 4.8, cy - 12 + 2.4 + j * 4.8));
+        if (owns(element, hit)) core++;
+        else if (hit) coreThieves.add(label(hit));
       }
     }
     const ownShare = Math.round((own / 81) * 100);
@@ -345,6 +350,7 @@ export function auditReach(scope?: string): ReachMiss[] {
         none: noneShare,
         core24: core === 25,
         thieves: [...thieves].slice(0, 3),
+        coreThieves: [...coreThieves].slice(0, 3),
       },
     };
   };
@@ -365,4 +371,48 @@ export function auditReach(scope?: string): ReachMiss[] {
     node.scrollTop = top;
   }
   return misses;
+}
+
+/**
+ * Words and controls that a box with hidden overflow cuts sideways. A trim with an ellipsis or a line clamp is meant,
+ * and a box that scrolls brings its content into view, so neither counts; nor does content that is wholly out of view.
+ */
+export function cutBoxes(): string[] {
+  const Interactive = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab]';
+  const clipperOf = (element: Element) => {
+    for (let node: Element | null = element; node && node !== document.body; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.textOverflow === 'ellipsis' || (style.webkitLineClamp && style.webkitLineClamp !== 'none')) return;
+      if (/auto|scroll/.test(style.overflowX)) return;
+      if (style.overflowX !== 'visible') return node;
+    }
+    return;
+  };
+  const cut: string[] = [];
+  for (const element of document.querySelectorAll('#root *')) {
+    if (element.closest('[inert], [aria-hidden="true"], svg')) continue;
+    const texts = [...element.childNodes].filter((node) => node.nodeType === 3 && node.textContent?.trim());
+    if (!texts.length && !element.matches(Interactive)) continue;
+    if (getComputedStyle(element).visibility === 'hidden') continue;
+    const clipper = clipperOf(element);
+    if (!clipper) continue;
+    const clip = clipper.getBoundingClientRect();
+    // A box of 1px or less is text kept for screen readers alone.
+    if (clip.width <= 1 || clip.height <= 1) continue;
+    const boxes = element.matches(Interactive) && clipper !== element ? [element.getBoundingClientRect()] : [];
+    for (const text of texts) {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      boxes.push(...range.getClientRects());
+    }
+    const isCut = boxes.some((box) => {
+      const isInView = box.right > clip.left && box.left < clip.right;
+      return box.width > 1 && isInView && (box.left < clip.left - 1 || box.right > clip.right + 1);
+    });
+    if (isCut)
+      cut.push(
+        `${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 40)}" in ${clipper.tagName.toLowerCase()} ${(clipper.getAttribute('class') ?? '').slice(0, 90)}`,
+      );
+  }
+  return cut;
 }

@@ -25,6 +25,22 @@ internal sealed record SampledPost(Guid PostId, int Revision, string? Current);
 /// <summary>Holds the SQL of re-runs and eval-set samples over <c>scfd.processing_runs</c> and the queue.</summary>
 internal static class PostgresReprocessingRepository
 {
+    /// <summary>Counts each kind's parked rows at the end of <c>ix_post_work_due</c>, where they sit.</summary>
+    internal const string ParkedSql = """
+        SELECT k.kind,(SELECT count(*) FROM scfd.post_work w WHERE w.kind=k.kind AND w.not_before='infinity')
+        FROM unnest(CAST(@kinds AS text[])) k(kind)
+        """;
+
+    /// <summary>Counts the posts parked in each use case's queue, over every run and none.</summary>
+    internal static async Task<IReadOnlyDictionary<string, long>> ParkedAsync(NpgsqlDataSource dataSource, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        var parked = await connection.ListAsync(null, ParkedSql, reader => (Kind: reader.GetString(0), Count: reader.GetInt64(1)), ct,
+            ("kinds", PostReprocessingConstants.UseCases.ToArray()));
+
+        return new SortedDictionary<string, long>(parked.ToDictionary(row => row.Kind, row => row.Count), StringComparer.Ordinal);
+    }
+
     /// <summary>Reads the use cases a run asked for and whether it named posts; none for an unknown run.</summary>
     internal static async Task<(IReadOnlyList<string> UseCases, bool IsNamed)> AskedAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid runId, CancellationToken ct)
@@ -154,9 +170,10 @@ internal static class PostgresReprocessingRepository
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var errors = new Dictionary<string, Dictionary<string, long>>(StringComparer.Ordinal);
-        await using (var command = connection.Command(null, """
+        await using (var command = connection.Command(null, $"""
                          SELECT kind,last_error,count(*) FROM scfd.post_work
-                         WHERE run_id=@run AND last_error IS NOT NULL AND (lease_owner IS NULL OR lease_until<@now)
+                         WHERE run_id=@run AND last_error IS NOT NULL AND NOT {PostgresPostWorkRepository.ParkedSql}
+                             AND (lease_owner IS NULL OR lease_until<@now)
                          GROUP BY 1,2 ORDER BY 3 DESC,2 LIMIT 50
                          """, ("run", runId), ("now", now)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -167,12 +184,29 @@ internal static class PostgresReprocessingRepository
                 byError[reader.GetString(1)] = reader.GetInt64(2);
             }
 
+        var parked = new Dictionary<string, List<PostRerunParkedPost>>(StringComparer.Ordinal);
+        await using (var command = connection.Command(null, $"""
+                         SELECT kind,post_id,attempts,last_error FROM (
+                             SELECT kind,post_id,attempts,last_error,row_number() OVER (PARTITION BY kind ORDER BY queued_at,post_id) AS place
+                             FROM scfd.post_work WHERE run_id=@run AND {PostgresPostWorkRepository.ParkedSql}) p
+                         WHERE place<=50 ORDER BY kind,place
+                         """, ("run", runId)))
+        await using (var reader = await command.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct))
+            {
+                if (!parked.TryGetValue(reader.GetString(0), out var posts))
+                    parked[reader.GetString(0)] = posts = [];
+                posts.Add(new PostRerunParkedPost { PostId = reader.GetGuid(1), FailureCount = reader.GetInt32(2), Reason = reader.GetString(3) });
+            }
+
         var progress = new SortedDictionary<string, PostRerunProgress>(StringComparer.Ordinal);
-        await using (var command = connection.Command(null, """
+        await using (var command = connection.Command(null, $"""
                          SELECT kind,
                              count(*) FILTER (WHERE (lease_owner IS NULL OR lease_until<@now) AND last_error IS NULL),
                              count(*) FILTER (WHERE lease_owner IS NOT NULL AND lease_until>=@now),
-                             count(*) FILTER (WHERE (lease_owner IS NULL OR lease_until<@now) AND last_error IS NOT NULL)
+                             count(*) FILTER (WHERE (lease_owner IS NULL OR lease_until<@now) AND last_error IS NOT NULL
+                                 AND NOT {PostgresPostWorkRepository.ParkedSql}),
+                             count(*) FILTER (WHERE {PostgresPostWorkRepository.ParkedSql})
                          FROM scfd.post_work WHERE run_id=@run GROUP BY kind
                          """, ("run", runId), ("now", now)))
         await using (var reader = await command.ExecuteReaderAsync(ct))
@@ -181,6 +215,7 @@ internal static class PostgresReprocessingRepository
                 {
                     Waiting = reader.GetInt64(1), Running = reader.GetInt64(2), Retrying = reader.GetInt64(3),
                     Errors = errors.GetValueOrDefault(reader.GetString(0)) ?? new Dictionary<string, long>(),
+                    Parked = reader.GetInt64(4), ParkedPosts = parked.GetValueOrDefault(reader.GetString(0)) ?? [],
                 };
 
         return progress;

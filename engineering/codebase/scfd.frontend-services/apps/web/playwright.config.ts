@@ -17,7 +17,14 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: `http://localhost:${port}` },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chromium',
+      // A test browser takes no media keys. Chrome keeps the last such list, so this one replaces Playwright's.
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: { args: ['--disable-features=MediaSessionService'] },
+      },
+    },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {

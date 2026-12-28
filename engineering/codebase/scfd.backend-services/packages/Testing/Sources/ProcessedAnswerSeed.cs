@@ -17,6 +17,12 @@ public sealed record ProcessedAnswerSeed
     /// <summary>Gets why a failed or unavailable answer has no tags.</summary>
     public AiFailureReasonType? ErrorType { get; init; }
 
+    /// <summary>Gets whether the pass's queued work is parked, given up until it is queued again.</summary>
+    public bool IsParked { get; init; }
+
+    /// <summary>Gets the tries counted against the pass's queued work; no work waits at 0 unless it is parked.</summary>
+    public int FailureCount { get; init; }
+
     /// <summary>Gets the subject type; none for an answer that is not done.</summary>
     public PostSubjectType? SubjectType { get; init; } = PostSubjectType.Event;
 
@@ -62,6 +68,12 @@ public sealed record ProcessedExtractionSeed
 
     /// <summary>Gets the status: <c>done</c>, <c>failed</c> or <c>unavailable</c>.</summary>
     public ExtractionStatus Status { get; init; } = ExtractionStatus.Done;
+
+    /// <summary>Gets whether the pass's queued work is parked, given up until it is queued again.</summary>
+    public bool IsParked { get; init; }
+
+    /// <summary>Gets the tries counted against the pass's queued work; no work waits at 0 unless it is parked.</summary>
+    public int FailureCount { get; init; }
 
     /// <summary>Gets the role.</summary>
     public SubjectRoleType? RoleType { get; init; } = SubjectRoleType.Announcement;

@@ -1,5 +1,6 @@
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Console;
+using WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 using Microsoft.AspNetCore.DataProtection;
 using WoD.Sdk.Beta.Be.Caching.Postgres;
 using WoD.Sdk.Beta.Be.Foundation.Options;
@@ -29,6 +30,9 @@ public static partial class HostConfiguration
             throw new InvalidOperationException("DataProtection:KeysPath is required for SCFD Identity sessions.");
 
         builder.Services.AddIdentityBff();
+        // The hub refuses as /api does: a caller with no session gets 401, not the redirect a page gets.
+        builder.Services.PostConfigure<IdentityBffOptions>(options =>
+            options.ApiPathPrefixes = [.. options.EffectiveApiPathPrefixes, ScfdHubServiceExtensions.HubPath]);
         builder.Services.AddPostgresDistributedCache();
         builder.Services.AddOptions<PostgresDistributedCacheOptions>().Configure<IConfiguration>((options, configuration) =>
             options.ConnectionString = ResolveConnectionString(configuration));

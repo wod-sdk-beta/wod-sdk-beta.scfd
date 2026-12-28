@@ -50,6 +50,8 @@ const runway: ContentSourceProcessedPostModel = {
   imageUrl: 'https://www.afisha.uz/media/runway.jpg',
   tags: {
     status: 'done',
+    isParked: false,
+    failureCount: 0,
     isCurrent: true,
     subjectType: 'event',
     domains: [
@@ -79,6 +81,8 @@ const runway: ContentSourceProcessedPostModel = {
   extraction: {
     useCaseType: 'extract-event',
     status: 'done',
+    isParked: false,
+    failureCount: 0,
     roleType: 'announcement',
     event: {
       name: 'The Fashion Show Line',
@@ -115,8 +119,23 @@ const runwayDetails: ContentSourceProcessedPostDetailsModel = {
     { field: 'languages', certaintyType: 'stated', quotes: ['The show is in Uzbek and English'] },
   ],
   passes: [
-    { passType: 'post-tags', status: 'done', inferenceId: RunId, answer: runway.tags.answer, attempts: [] },
-    { passType: 'extract-event', status: 'done', answer: runway.extraction!.answer, attempts: [] },
+    {
+      passType: 'post-tags',
+      status: 'done',
+      isParked: false,
+      failureCount: 0,
+      inferenceId: RunId,
+      answer: runway.tags.answer,
+      attempts: [],
+    },
+    {
+      passType: 'extract-event',
+      status: 'done',
+      isParked: false,
+      failureCount: 0,
+      answer: runway.extraction!.answer,
+      attempts: [],
+    },
   ],
 };
 
@@ -131,6 +150,8 @@ const bare: ContentSourceProcessedPostDetailsModel = {
     status: 'live',
     tags: {
       status: 'done',
+      isParked: false,
+      failureCount: 0,
       isCurrent: true,
       subjectType: 'none',
       domains: [],
@@ -144,6 +165,8 @@ const bare: ContentSourceProcessedPostDetailsModel = {
     {
       passType: 'post-tags',
       status: 'done',
+      isParked: false,
+      failureCount: 0,
       answer: { provider: 'openai', model: 'gpt-5-mini', answeredAt: Answered },
       attempts: [],
     },
@@ -507,6 +530,36 @@ describe('processed post page', () => {
     expect(pageTitle.value).toBe(runway.title);
     wrapper.unmount();
     expect(pageTitle.value).toBeUndefined();
+  });
+});
+
+describe('processed post page, parked passes', () => {
+  it('says which passes were given up beside the tags, the extraction and each pass', async () => {
+    const parked = { isParked: true, failureCount: 12 } as const;
+    const failed = { ...parked, status: 'failed', errorType: 'badRequest' } as const;
+    const { wrapper } = open({
+      ...runwayDetails,
+      post: {
+        ...runway,
+        tags: { ...runway.tags, ...parked, isCurrent: false },
+        extraction: { ...runway.extraction!, ...failed, event: undefined },
+      },
+      passes: [
+        { ...runwayDetails.passes[0]!, ...parked },
+        { ...runwayDetails.passes[1]!, ...failed },
+      ],
+    });
+    await flushPromises();
+    const words = 'Gave up after 12 tries';
+    expect(wrapper.get('section[aria-label="Tags"] [data-parked="post-tags"]').text()).toBe(words);
+    expect(wrapper.get('[aria-label="Event extraction"] [data-parked="extract-event"]').text()).toBe(words);
+    const passes = wrapper.findAll('[aria-label="Processing passes"] [data-parked]');
+    expect(passes.map((pill) => pill.attributes('data-parked'))).toEqual(['post-tags', 'extract-event']);
+    await passes[0]!.trigger('focus');
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain('processing rerun --posts runway --use-case post-tags');
+    });
+    expect(document.body.textContent).toContain('The answer shown is from an earlier try.');
   });
 });
 

@@ -21,11 +21,12 @@ import { RunTones, WorkLabels } from './PipelineActivity';
 import { gapWords, parallelWords, postBatchLimit, scheduleWords, walkWords } from './PipelineSchedule';
 
 import PipelineStageSettings from './PipelineStageSettings.vue';
-import { modelLabel } from './ProcessedWords';
+import { modelLabel } from './ModelAnswerWords';
 
 import ProviderMark from './ProviderMark.vue';
 import RunFacts from './RunFacts.vue';
-import { clockOf, statusWords } from './ContentSourceWords';
+import { clockOf } from './DateWords';
+import { statusWords } from './RunWords';
 import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
 
@@ -216,7 +217,7 @@ async function run() {
   <!-- One stage: its title, latest run and model on top, its settings stacked below, the actions at the foot. -->
   <article class="flex min-w-0 flex-col" :aria-label="name">
     <Card :padding="Padding.Xl" class="flex min-w-0 flex-1 flex-col gap-4">
-      <header class="grid min-w-0 gap-2">
+      <header class="grid min-w-0 gap-2 [--coarse-hit-gap-y:16px]">
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-lg font-semibold">
             <ConsoleLink

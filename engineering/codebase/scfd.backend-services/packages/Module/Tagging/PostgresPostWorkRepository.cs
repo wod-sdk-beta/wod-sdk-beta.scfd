@@ -31,6 +31,13 @@ internal static class PostgresPostWorkRepository
     /// <summary>The most attempts an uncharged failure leaves, so an outage brings no row near its parking.</summary>
     private const int UnchargedAttempts = ParkingAttempts / 2;
 
+    /// <summary>The condition, over a <c>scfd.post_work</c> row, of a parked one, never due until queued anew.</summary>
+    internal const string ParkedSql = "not_before='infinity'";
+
+    /// <summary>Selects <c>{name}_parked</c> and <c>{name}_failures</c> of the joined work row, which may be absent.</summary>
+    internal static string FailureColumns(string row, string name) =>
+        $"COALESCE({row}.{ParkedSql},false) AS {name}_parked,CASE WHEN {row}.last_error IS NULL THEN 0 ELSE {row}.attempts END AS {name}_failures";
+
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromDays(1);
 
     // The host could not ask, or reached no provider: nothing was charged, so such a row keeps retrying.

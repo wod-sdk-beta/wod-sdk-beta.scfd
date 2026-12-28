@@ -15,6 +15,8 @@
           "pipelineId": "00000000-0000-7000-8000-000000000003",
           "tags": {
             "status": "done",
+            "isParked": false,
+            "failureCount": 1,
             "isCurrent": true,
             "subjectType": "event",
             "domains": [],
@@ -37,6 +39,8 @@
           "pipelineId": "00000000-0000-7000-8000-000000000003",
           "tags": {
             "status": "done",
+            "isParked": false,
+            "failureCount": 1,
             "isCurrent": true,
             "subjectType": "event",
             "domains": [
@@ -69,6 +73,8 @@
             "useCaseType": "extract-event",
             "status": "failed",
             "errorType": "rateLimited",
+            "isParked": false,
+            "failureCount": 1,
             "flags": [],
             "answer": {
               "provider": "anthropic",
@@ -96,6 +102,8 @@
           "imageUrl": "/api/content-sources/00000000-0000-7000-8000-000000000001/assets/00000000-0000-7000-8000-000000000006",
           "tags": {
             "status": "done",
+            "isParked": false,
+            "failureCount": 1,
             "isCurrent": true,
             "subjectType": "event",
             "domains": [
@@ -133,6 +141,8 @@
           "extraction": {
             "useCaseType": "extract-event",
             "status": "done",
+            "isParked": false,
+            "failureCount": 1,
             "roleType": "announcement",
             "event": {
               "name": "Autumn craft fair",

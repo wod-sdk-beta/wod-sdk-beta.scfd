@@ -39,6 +39,12 @@ public sealed record ProcessedPassModel
     /// <summary>Gets why a failed or unavailable pass has no answer.</summary>
     public AiFailureReasonType? ErrorType { get; init; }
 
+    /// <summary>Gets whether SCFD gave the pass up; a new text, re-run or backfill queues it again.</summary>
+    public bool IsParked { get; init; }
+
+    /// <summary>Gets the tries counted against the pass's queued work; 0 when nothing waits or nothing failed.</summary>
+    public int FailureCount { get; init; }
+
     /// <summary>Gets the AI inference id the answer ran as; none for a form with no inference log.</summary>
     public Guid? InferenceId { get; init; }
 
