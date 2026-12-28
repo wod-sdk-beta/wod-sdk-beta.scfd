@@ -15,7 +15,7 @@ import {
 } from '@wod-sdk-beta/fe/presentation/overlays';
 import { type ScheduleModel, DiscoveryWalkType, PipelineStageKind, ScheduleModeType } from '../../contracts';
 import type { PipelineStageModel, PipelineStageOptions } from '../../contracts/PipelineStagesModel';
-import ChoicePicker from './ChoicePicker.vue';
+import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import { failureText } from './FailureText';
 import PillIcon from './PillIcon.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -37,7 +37,7 @@ import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
 import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 import { ScheduleRepeat } from './ScheduleRepeat';
-import { IsoDateLength, MaxDayOfMonth, SecondsPerMinute } from './TimeUnits';
+import { IsoDateLength, MaxDayOfMonth, SecondsPerMinute } from '../../to-extract/foundation/datetime/TimeUnits';
 
 /** The schedule choice that keeps a saved calendar cron the editor cannot show. @internal */
 const SavedMode = 'saved' as const;

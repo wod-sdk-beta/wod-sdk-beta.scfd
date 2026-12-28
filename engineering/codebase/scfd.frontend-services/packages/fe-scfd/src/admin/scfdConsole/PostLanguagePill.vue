@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import PillIcon from './PillIcon.vue';
@@ -18,9 +18,10 @@ const name = computed(() => languageName(props.language));
     <InertPill
       :variant="props.variant"
       :size="Size.Md"
+      is-focusable
       class="relative z-10 shrink-0"
-      :class="[CoarseHitArea.After, FocusRing.Default]"
-      v-bind="{ tabindex: 0, 'aria-label': name, 'data-post-language': '' }"
+      :class="CoarseHitArea.After"
+      v-bind="{ 'aria-label': name, 'data-post-language': '' }"
     >
       <template #leading><PillIcon :name="Glyph.Language" /></template>
       {{ (props.compact ? props.language : name).toLowerCase() }}

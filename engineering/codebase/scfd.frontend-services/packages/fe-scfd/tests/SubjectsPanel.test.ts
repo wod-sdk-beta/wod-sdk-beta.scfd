@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { SubjectCalendarEntryModel, SubjectSearchQuery, SubjectSummaryModel } from '../src/contracts';
-import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
+import { ChoicePicker } from '../src/to-extract/presentation/forms/choicePicker';
 import SubjectsPanel from '../src/admin/scfdConsole/SubjectsPanel.vue';
 
 let session: ScfdConsole;

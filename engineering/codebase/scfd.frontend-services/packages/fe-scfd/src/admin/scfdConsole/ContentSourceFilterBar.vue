@@ -162,7 +162,7 @@ function clearAll() {
           :options="typeItems.map(({ value, label, count }) => ({ value, label, count }))"
           :model-value="chosen('type')"
           any-label="Any type"
-          class="h-10 w-44 gap-1 rounded-full ps-1 pe-2.5"
+          class="h-10 w-44 gap-1 ps-1 pe-2.5"
           @update:model-value="choose('type', $event === null ? [] : typeof $event === 'string' ? [$event] : $event)"
         />
         <ContentSourceFilterPills
@@ -222,7 +222,7 @@ function clearAll() {
             :options="facetOf('language')?.options ?? []"
             :model-value="chosen('language')"
             any-label="Any language"
-            class="h-10 w-52 gap-1 rounded-full ps-1 pe-2.5"
+            class="h-10 w-52 gap-1 ps-1 pe-2.5"
             @update:model-value="
               choose('language', $event === null ? [] : typeof $event === 'string' ? [$event] : $event)
             "

@@ -26,6 +26,12 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ 'update:modelValue': [value: Value] }>();
 const options = computed(() => props.choices.map((item) => ({ itemKey: item.value, ...item })));
+/** The value the field shows; none, so the placeholder shows, when a field that has one holds no choice's value. */
+const shown = computed(() =>
+  props.placeholder !== undefined && !props.choices.some(({ value }) => value === props.modelValue)
+    ? null
+    : props.modelValue,
+);
 
 function pick(value: Value | null) {
   if (value !== null && value !== props.modelValue) emit('update:modelValue', value);
@@ -33,12 +39,7 @@ function pick(value: Value | null) {
 </script>
 
 <template>
-  <SelectPicker
-    :model-value="props.modelValue"
-    :options="options"
-    :is-disabled="props.isDisabled"
-    @update:model-value="pick"
-  >
+  <SelectPicker :model-value="shown" :options="options" :is-disabled="props.isDisabled" @update:model-value="pick">
     <SelectPickerTrigger v-bind="{ 'aria-label': props.label }" class="min-w-0">
       <SelectPickerValue :placeholder="props.placeholder" />
     </SelectPickerTrigger>

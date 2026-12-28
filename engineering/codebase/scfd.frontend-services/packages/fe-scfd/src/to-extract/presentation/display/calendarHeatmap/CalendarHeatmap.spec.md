@@ -1,8 +1,8 @@
 # CalendarHeatmap
 
 The fe sdk's `HeatmapCalendarGrid` with a card per day. Built here first, generic, to move into the SDK grid once the
-developer approves how it looks (`wod-ws/conventions/development/dev-cycle.md` § Cycle 1); then this file and the
-component go, and the console imports the SDK grid again.
+developer approves how it looks; then this file and the component go, and callers import the SDK grid again. Its place
+among the staged pieces: [presentation.md](../../presentation.md).
 
 Source: [CalendarHeatmap.vue](CalendarHeatmap.vue). Copied from `HeatmapCalendarGrid` at `fe-v0.0.77`
 (`src/presentation/display/heatmapCalendarGrid/`). Everything that spec states holds
@@ -52,8 +52,8 @@ caller's key and this grid read the same table.
 
 ## Verification
 
-- [CalendarHeatmap.test.ts](../../../tests/CalendarHeatmap.test.ts): the card's slot props, the label fallback, a click
-  against a tap, the held card's buttons, hiding.
-- [ContentSourceActivityDay.test.ts](../../../tests/ContentSourceActivityDay.test.ts): the Overview's card, one line per figure, and
-  Open on touch.
-- Not yet browser-verified: the card's look in both themes, its placement at the viewport edge, and a real finger.
+- [CalendarHeatmap.test.ts](../../../../../tests/CalendarHeatmap.test.ts): the card's slot props, the label fallback, a
+  click against a tap, the held card's buttons, hiding, and the scroll to the newest week.
+- [ConsoleControls.browser.ts](../../../../../../../apps/web/browser/ConsoleControls.browser.ts), in Chromium and
+  WebKit: the card on hover, the arrow keys and Escape, a tap that holds the card open, its button, and a tap outside.
+- Not yet verified: the card's placement at the viewport edge, and a real finger on a device.

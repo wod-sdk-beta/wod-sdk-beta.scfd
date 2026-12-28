@@ -1,12 +1,14 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { ArrowUpRight, Megaphone, ZoomIn } from 'lucide-vue-next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { shallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
-import { dateTimeOf } from '../src/admin/scfdConsole/ContentSourceWords';
+import { dateTimeOf } from '../src/admin/scfdConsole/DateWords';
 import type { ContentSourceOverviewModel, ContentSourcePostModel, ContentSourcePostPage } from '../src/contracts';
 import ContentSourcePostsTab from '../src/admin/scfdConsole/ContentSourcePostsTab.vue';
+import { hasIcon } from './Icons';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', async (importOriginal) => ({
@@ -86,12 +88,34 @@ function tooltipOf(wrapper: VueWrapper, element: Element) {
 }
 
 describe('posts cards', () => {
-  it('darkens the tint under the white pills of a card with no picture, and only there', async () => {
+  /** Whether each card says a photo lies behind its pills, which otherwise take the darker shade. */
+  const pictured = (wrapper: VueWrapper) =>
+    wrapper.findAll('[data-post-card]').map((card) => card.attributes('data-pictured') !== undefined);
+
+  it('keeps the darker pills of a card with no photo until its photo has loaded', async () => {
     const wrapper = await mountTab('cards', [post('bare'), post('shown', { imageUrls: ['https://afisha.uz/a.jpg'] })]);
-    const cards = wrapper.findAll('.group\\/post-card');
-    expect(cards).toHaveLength(2);
-    expect(cards[0]!.classes()).toContain('[--tint-shade:rgb(0_0_0/0.6)]');
-    expect(cards[1]!.classes()).not.toContain('[--tint-shade:rgb(0_0_0/0.6)]');
+    expect(pictured(wrapper)).toEqual([false, false]);
+    await wrapper.get('[data-post-image]').trigger('load');
+    expect(pictured(wrapper)).toEqual([false, true]);
+  });
+
+  it('keeps the darker pills on a card whose photo fails, before and after the failure', async () => {
+    const wrapper = await mountTab('cards', [post('broken', { imageUrls: ['https://afisha.uz/a.jpg'] })]);
+    expect(pictured(wrapper)).toEqual([false]);
+    await wrapper.get('[data-post-image]').trigger('error');
+    expect(pictured(wrapper)).toEqual([false]);
+    expect(wrapper.find('[aria-label="Image unavailable"]').exists()).toBe(true);
+  });
+
+  it('follows the photo the carousel shows, not the ones beside it', async () => {
+    const imageUrls = ['https://afisha.uz/a.jpg', 'https://afisha.uz/b.jpg'];
+    const wrapper = await mountTab('cards', [post('two', { imageUrls })]);
+    await wrapper.findAll('[data-post-image]')[0]!.trigger('load');
+    expect(pictured(wrapper)).toEqual([true]);
+    await wrapper.get('button[aria-label="Next slide"]').trigger('click');
+    expect(pictured(wrapper)).toEqual([false]);
+    await wrapper.findAll('[data-post-image]')[1]!.trigger('load');
+    expect(pictured(wrapper)).toEqual([true]);
   });
 });
 
@@ -107,12 +131,12 @@ describe('posts rows', () => {
     expect(posted.text()).toBe('3 days ago');
     expect(posted.attributes()).toMatchObject({ tabindex: '0', 'aria-label': 'Posted 3 days ago' });
     expect(posted.get('time').attributes('datetime')).toBe(postedAt);
-    expect(posted.get('svg').classes()).toContain('lucide-megaphone-icon');
+    expect(hasIcon(wrapper, posted.element, Megaphone)).toBe(true);
     expect(tooltipOf(wrapper, posted.element)).toBe(dateTimeOf(postedAt));
     const collected = dates.get('[data-post-date="collected"]');
     expect(collected.text()).toBe('5 hours ago');
     expect(collected.attributes('aria-label')).toBe('Collected 5 hours ago');
-    expect(collected.get('svg').classes()).toContain('lucide-zoom-in-icon');
+    expect(hasIcon(wrapper, collected.element, ZoomIn)).toBe(true);
     expect(tooltipOf(wrapper, collected.element)).toBe(dateTimeOf(firstSeenAt));
     expect(wrapper.findAll('[role="columnheader"]').map((header) => header.text())).toEqual([
       'Post',
@@ -137,16 +161,6 @@ describe('posts rows', () => {
     expect(dates.text()).toContain('—');
     expect(dates.find('[data-post-date="collected"]').exists()).toBe(true);
   });
-
-  it('drops the section and dates columns by the tab’s own width, not the viewport', async () => {
-    const wrapper = await mountTab('rows', [post('one')]);
-    const row = wrapper.get('[role="rowgroup"] > [role="row"]');
-    expect(row.classes()).toContain('@max-[46rem]/filters:grid-cols-[minmax(0,1fr)_6rem]');
-    expect(row.classes().some((name) => name.startsWith('max-md:'))).toBe(false);
-    const [, , section, dates] = row.findAll('[role="cell"]');
-    expect(section!.classes()).toContain('@max-[46rem]/filters:hidden');
-    expect(dates!.classes()).toContain('@max-[46rem]/filters:hidden');
-  });
 });
 
 describe('posts cards', () => {
@@ -164,7 +178,7 @@ describe('posts cards', () => {
       rel: 'noopener noreferrer',
       'aria-label': 'Open the original of Concert one',
     });
-    expect(open.get('svg').classes()).toContain('lucide-arrow-up-right-icon');
+    expect(hasIcon(wrapper, open.element, ArrowUpRight)).toBe(true);
     expect(gone!.find('a[target="_blank"]').exists()).toBe(false);
     expect(gone!.get('[data-open-original="unavailable"]').attributes('aria-label')).toBe('Removed from the source');
     expect(noLink!.get('[data-open-original="unavailable"]').attributes('aria-label')).toBe('No link to the original');

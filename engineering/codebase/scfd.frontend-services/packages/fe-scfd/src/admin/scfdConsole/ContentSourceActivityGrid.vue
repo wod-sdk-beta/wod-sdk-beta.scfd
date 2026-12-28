@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card, HeatmapCalendarGridFills } from '@wod-sdk-beta/fe/presentation/display';
 import type { ContentSourceSummaryModel } from '../../contracts';
-import CalendarHeatmap from './CalendarHeatmap.vue';
+import { CalendarHeatmap } from '../../to-extract/presentation/display/calendarHeatmap';
 import { useScfdConsole } from './ScfdConsole';
 import {
   ActivityCardWords,
@@ -13,7 +13,8 @@ import {
   utcTodayOf,
   type ActivityDate,
 } from './ContentSourceActivityCells';
-import { OverviewWords, utcDayOf } from './ContentSourceWords';
+import { OverviewWords } from './OverviewWords';
+import { utcDayOf } from './DateWords';
 import { Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { ContentSourceTab } from './ContentSourceTab';

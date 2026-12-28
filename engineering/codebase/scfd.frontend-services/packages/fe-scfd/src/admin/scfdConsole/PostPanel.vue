@@ -18,18 +18,11 @@ import { useScfdConsole, type PostDetails } from './ScfdConsole';
 
 import { type ContentSourcePostModel, CaptureFlag, PostStatus, LinkRoleType, MediaType } from '../../contracts';
 
-import {
-  ageOf,
-  agoOf,
-  updatedWords,
-  dateTimeOf,
-  imageSrcOf,
-  contentSourcePostPlace,
-  updatedAtOf,
-  webUrlOf,
-  whenOf,
-} from './ContentSourceWords';
-import { HttpStatus } from './HttpStatus';
+import { ageOf, agoOf, dateTimeOf, updatedAtOf, whenOf } from './DateWords';
+import { updatedWords } from './RevisionWords';
+import { imageSrcOf, webUrlOf } from './WebAddresses';
+import { contentSourcePostPlace } from './ContentSourceWords';
+import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 
@@ -254,12 +247,7 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
             <div v-if="timestamps.length" class="mt-3 flex flex-wrap gap-2">
               <template v-for="timestamp in timestamps" :key="timestamp.key">
                 <Tooltip :content="dateTimeOf(timestamp.value)" :open-delay="200">
-                  <InertPill
-                    :variant="InertPillVariant.Outline"
-                    :size="Size.Lg"
-                    v-bind="{ tabindex: 0 }"
-                    :class="FocusRing.Default"
-                  >
+                  <InertPill :variant="InertPillVariant.Outline" :size="Size.Lg" is-focusable>
                     <span class="text-muted-foreground">{{ timestamp.label }}</span>
                     <time :datetime="timestamp.value">{{ ageOf(timestamp.value, undefined, true) }}</time>
                   </InertPill>

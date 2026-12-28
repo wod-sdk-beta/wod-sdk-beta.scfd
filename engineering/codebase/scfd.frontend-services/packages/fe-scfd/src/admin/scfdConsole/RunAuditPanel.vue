@@ -9,7 +9,7 @@ import type { PipelineStageKind, RunAttemptModel } from '../../contracts/Pipelin
 import { useScfdConsole } from './ScfdConsole';
 
 import BackLink from './BackLink.vue';
-import ChoicePicker from './ChoicePicker.vue';
+import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import { isActiveRun } from './ConsoleFormat';
 import { createLatestRead, isReadKnown, settle, timed } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
@@ -20,7 +20,10 @@ import PipelineFlow from './PipelineFlow.vue';
 import { durationWords } from './PipelineSchedule';
 
 import RunFacts from './RunFacts.vue';
-import { agoOf, dateTimeOf, statusWords, stopReasonWords, webUrlOf } from './ContentSourceWords';
+import { agoOf, dateTimeOf } from './DateWords';
+import { statusWords } from './RunWords';
+import { stopReasonWords } from './StopReasonWords';
+import { webUrlOf } from './WebAddresses';
 import { PipelinePollMs } from './UsePipelineStages';
 
 import { Size, Padding, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';

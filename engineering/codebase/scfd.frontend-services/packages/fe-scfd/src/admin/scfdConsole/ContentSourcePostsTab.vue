@@ -7,8 +7,6 @@ import { LoadMoreStateExtensions } from '@wod-sdk-beta/fe/foundation/virtualizat
 import {
   CardLink,
   Carousel,
-  CarouselNext,
-  CarouselPrev,
   CarouselSlide,
   CarouselSlides,
   CarouselViewport,
@@ -38,6 +36,11 @@ import {
   ContentSourcePostFilterKey,
 } from '../../contracts';
 
+import {
+  MediaCardCarouselControls,
+  MediaCardReveal,
+  OverMediaStyle,
+} from '../../to-extract/presentation/display/overMedia';
 import ConsoleLink from './ConsoleLink.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
 import { ListingCategoryWord } from './ListingWords';
@@ -65,17 +68,10 @@ import {
 
 import { useContentSourcePostPages } from './UseContentSourcePostPages';
 
-import {
-  agoOf,
-  dateTimeOf,
-  eventDatesOf,
-  imageSrcOf,
-  contentSourcePostPlace,
-  timingOf,
-  webUrlOf,
-  GalleryView,
-} from './ContentSourceWords';
-import { CoarseHitArea, Size, Tone, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { agoOf, dateTimeOf, eventDatesOf, timingOf } from './DateWords';
+import { imageSrcOf, webUrlOf } from './WebAddresses';
+import { contentSourcePostPlace, GalleryView } from './ContentSourceWords';
+import { Size, Tone, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 import { ContentSourceTab } from './ContentSourceTab';
@@ -164,8 +160,6 @@ function showImage(post: ContentSourcePostModel, index: number) {
   imageIndexes.value = { ...imageIndexes.value, [post.postId]: index };
 }
 /** The page a post opens, `/sources/{id}/posts/{postId}`. */
-/** Image navigation appears when a card has multiple photos and receives pointer or keyboard attention. */
-const ArrowClass = `z-20 size-8 border border-white/20 bg-black/35 text-white ring-0 backdrop-blur-md opacity-0 transition-opacity hover:bg-black/55 group-hover/post-card:opacity-100 group-focus-within/post-card:opacity-100 [@media(hover:none)]:opacity-100 ${CoarseHitArea.After}`;
 const FallbackTileClass = 'absolute inset-0 grid place-items-center bg-gradient-to-br from-primary-soft to-muted';
 // Retain a failed image's fallback when virtualization remounts the card.
 const failedImages = reactive(new Set<string>());
@@ -173,10 +167,13 @@ const failedImages = reactive(new Set<string>());
 function imagesOf(post: ContentSourcePostModel) {
   return post.imageUrls.map((url) => imageSrcOf(url)).filter((src): src is string => !!src);
 }
-
-/** Whether a card has a picture to lie on: one of its images has not failed. */
-function hasPicture(post: ContentSourcePostModel) {
-  return imagesOf(post).some((src) => !failedImages.has(src));
+/** The photos drawn on the mounted cards; a card's own, as two posts may share an address. */
+const drawnImages = reactive(new Set<string>());
+const drawnKeyOf = (post: ContentSourcePostModel, src: string) => `${post.postId} ${src}`;
+/** Whether a photo lies behind a card's pills: the one its carousel shows has loaded. */
+function isPictured(post: ContentSourcePostModel) {
+  const src = imagesOf(post)[imageIndexOf(post)];
+  return src !== undefined && drawnImages.has(drawnKeyOf(post, src));
 }
 function placeOf(post: ContentSourcePostModel) {
   return {
@@ -359,8 +356,8 @@ function sectionOf(post: ContentSourcePostModel) {
             class="min-w-0"
           >
             <MediaCard
-              class="group/post-card"
-              :class="hasPicture(post) ? undefined : imagelessCardPillClass"
+              :class="imagelessCardPillClass"
+              v-bind="{ 'data-post-card': '', 'data-pictured': isPictured(post) ? '' : undefined }"
               :is-dimmed="post.status === PostStatus.Gone"
               panel-height="100%"
             >
@@ -441,7 +438,9 @@ function sectionOf(post: ContentSourcePostModel) {
                           decoding="async"
                           referrerpolicy="no-referrer"
                           v-bind="{ 'data-post-image': '' }"
+                          @load="drawnImages.add(drawnKeyOf(post, src))"
                           @error="failedImages.add(src)"
+                          @vue:unmounted="drawnImages.delete(drawnKeyOf(post, src))"
                         />
                         <div v-else :class="FallbackTileClass">
                           <Icon
@@ -454,10 +453,10 @@ function sectionOf(post: ContentSourcePostModel) {
                       </CarouselSlide>
                     </CarouselSlides>
                   </CarouselViewport>
-                  <template v-if="imagesOf(post).length > 1">
-                    <CarouselPrev :class="ArrowClass" class="left-2" v-bind="{ 'data-touch-change': 'reveal' }" />
-                    <CarouselNext :class="ArrowClass" class="right-2" v-bind="{ 'data-touch-change': 'reveal' }" />
-                  </template>
+                  <MediaCardCarouselControls
+                    v-if="imagesOf(post).length > 1"
+                    v-bind="{ 'data-touch-change': 'reveal' }"
+                  />
                 </Carousel>
               </template>
               <template v-else #fallback>
@@ -474,8 +473,8 @@ function sectionOf(post: ContentSourcePostModel) {
                   :count="imagesOf(post).length"
                   :index="imageIndexOf(post)"
                   :visible-count="5"
-                  class="pointer-events-none rounded-full bg-black/30 px-2 py-1.5 text-white opacity-0 backdrop-blur-md transition-opacity group-hover/post-card:opacity-100 group-focus-within/post-card:opacity-100 [@media(hover:none)]:opacity-100"
-                  :class="{ 'mt-8': hasTopPills(post) }"
+                  class="pointer-events-none rounded-full px-2 py-1.5"
+                  :class="[OverMediaStyle.Mark, MediaCardReveal, { 'mt-8': hasTopPills(post) }]"
                   v-bind="{ 'data-touch-change': 'reveal' }"
                 />
               </template>

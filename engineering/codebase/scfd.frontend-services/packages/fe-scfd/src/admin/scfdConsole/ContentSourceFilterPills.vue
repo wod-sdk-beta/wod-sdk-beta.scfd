@@ -27,6 +27,8 @@ function choose(value: string | readonly string[] | null) {
 }
 const named = (item: (typeof props.items)[number]) =>
   item.count === undefined ? item.label : `${item.label} ${item.count}`;
+/** No item would match the option, and it is not chosen: it stays in the strip, dimmed. */
+const isUnmatched = (item: (typeof props.items)[number]) => item.count === 0 && !model.value.includes(item.value);
 
 const track = useTemplateRef<ComponentPublicInstance>('track');
 const scroller = computed(() => track.value?.$el as HTMLElement | undefined);
@@ -52,8 +54,13 @@ const mask = computed(() => scrollEdgeMask({ left: edges.left.value, right: edge
       :variant="ToggleInputVariant.Ghost"
       :tone="Tone.Neutral"
       class="h-8 shrink-0 gap-1.5 px-2.5 text-sm text-muted-foreground hover:text-foreground data-[pressed=true]:bg-foreground data-[pressed=true]:text-background pointer-coarse:min-h-9"
-      :class="{ 'opacity-60': item.count === 0 && !model.includes(item.value) }"
-      v-bind="{ 'aria-label': named(item), 'data-filter-option': item.value, 'data-touch-change': 'filter-pills' }"
+      :class="{ 'opacity-60': isUnmatched(item) }"
+      v-bind="{
+        'aria-label': named(item),
+        'data-filter-option': item.value,
+        'data-unmatched': isUnmatched(item) ? '' : undefined,
+        'data-touch-change': 'filter-pills',
+      }"
     >
       <PillIcon :name="item.icon" :size="15" />
       <span class="inline-flex items-center gap-1.5 whitespace-nowrap">

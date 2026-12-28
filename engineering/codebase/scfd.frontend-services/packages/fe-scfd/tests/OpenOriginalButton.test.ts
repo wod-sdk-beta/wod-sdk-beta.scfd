@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { ArrowUpRight, Unlink } from 'lucide-vue-next';
 import { afterEach, describe, expect, it } from 'vitest';
 import OpenOriginalButton from '../src/admin/scfdConsole/OpenOriginalButton.vue';
 
@@ -28,12 +29,9 @@ describe('open the original button', () => {
       'aria-label': 'Open the original of Runway',
       'data-open-original': 'link',
     });
-    expect(link.classes()).toEqual(
-      expect.arrayContaining(['absolute', 'top-3', 'right-3', 'z-20', 'size-8', 'rounded-full', 'bg-black/35']),
-    );
-    const icon = link.get('svg');
-    expect(icon.classes()).toContain('lucide-arrow-up-right-icon');
-    expect(icon.attributes('aria-hidden')).toBe('true');
+    expect(link.classes()).toEqual(expect.arrayContaining(['absolute', 'top-3', 'right-3', 'z-20']));
+    expect(wrapper.findComponent(ArrowUpRight).exists()).toBe(true);
+    expect(link.get('svg').attributes('aria-hidden')).toBe('true');
     expect(wrapper.getComponent(Tooltip).props('content')).toBe('Open the original');
   });
 
@@ -44,7 +42,7 @@ describe('open the original button', () => {
     );
   });
 
-  it('says why there is no link, as a focusable dashed mark in its place', () => {
+  it('says why there is no link, as a focusable mark in its place', () => {
     const wrapper = mountButton({ label: 'Open the original of Runway', unavailable: 'Removed from the source' });
     expect(wrapper.find('a').exists()).toBe(false);
     const mark = wrapper.get('[role="img"]');
@@ -53,8 +51,7 @@ describe('open the original button', () => {
       tabindex: '0',
       'data-open-original': 'unavailable',
     });
-    expect(mark.classes()).toContain('border-dashed');
-    expect(mark.get('svg').classes()).toContain('lucide-unlink-icon');
+    expect(wrapper.findComponent(Unlink).exists()).toBe(true);
     expect(wrapper.getComponent(Tooltip).props('content')).toBe('Removed from the source');
   });
 

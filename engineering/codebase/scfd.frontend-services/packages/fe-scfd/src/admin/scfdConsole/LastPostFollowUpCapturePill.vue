@@ -3,19 +3,13 @@ import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/displ
 import { computed } from 'vue';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { type ContentSourcePostFollowUpCaptureModel, RunStatus } from '../../contracts';
+import { TooltipLines, tooltipLinesText, type TooltipLine } from '../../to-extract/presentation/overlays/tooltipLines';
 
 import ConsoleLink from './ConsoleLink.vue';
 import { isActiveRun } from './ConsoleFormat';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
-import {
-  ageOf,
-  dateTimeOf,
-  lastPostFollowUpCaptureNote,
-  lastPostFollowUpCaptureTone,
-  statusWords,
-  tipText,
-  type TipLine,
-} from './ContentSourceWords';
+import { ageOf, dateTimeOf } from './DateWords';
+import { lastPostFollowUpCaptureNote, lastPostFollowUpCaptureTone, statusWords } from './RunWords';
 import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
@@ -45,7 +39,7 @@ const text = computed(() => {
   return `${ageOf(run.at, undefined, true)} · ${run.newPosts} new${incomplete.value ? ` · ${statusWords(run.status)}` : ''}`;
 });
 /** The last run, one fact per line: what it is, when and how it ended, then what it found. */
-const hint = computed<TipLine[]>(() => {
+const hint = computed<TooltipLine[]>(() => {
   const run = props.collection;
   if (!run) return [{ text: 'This source has not been collected yet' }];
   return [
@@ -57,10 +51,8 @@ const hint = computed<TipLine[]>(() => {
 </script>
 
 <template>
-  <Tooltip :content="tipText(hint)" :open-delay="200">
-    <template #content>
-      <span v-for="(line, index) in hint" :key="index" class="block">{{ line.text }}</span>
-    </template>
+  <Tooltip :content="tooltipLinesText(hint)" :open-delay="200">
+    <template #content><TooltipLines :lines="hint" /></template>
     <ConsoleLink
       v-if="incomplete && props.contentSourceId && props.collection"
       :to="{ kind: PlaceKind.Source, id: props.contentSourceId, run: props.collection.runId }"
@@ -83,9 +75,10 @@ const hint = computed<TipLine[]>(() => {
       :variant="lastPostFollowUpCaptureTone(props.collection)"
       :size="props.size"
       is-wrapping
+      is-focusable
       class="relative z-10"
-      :class="[CoarseHitArea.After, FocusRing.Default]"
-      v-bind="{ 'data-pill': 'last-collection', tabindex: 0 }"
+      :class="CoarseHitArea.After"
+      v-bind="{ 'data-pill': 'last-collection' }"
     >
       <template #leading><LastPostFollowUpCaptureIcon :status="props.collection?.status" /></template>
       <span>{{ text }}</span>

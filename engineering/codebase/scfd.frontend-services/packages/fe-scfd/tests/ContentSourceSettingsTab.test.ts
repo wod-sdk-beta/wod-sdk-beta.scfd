@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
-import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
+import { ChoicePicker } from '../src/to-extract/presentation/forms/choicePicker';
 import ContentSourceSettingsTab from '../src/admin/scfdConsole/ContentSourceSettingsTab.vue';
 import { ReadState } from '../src/admin/scfdConsole/ReadState';
 import type { ContentSourceHealthModel, ContentSourceOverviewModel } from '../src/contracts';

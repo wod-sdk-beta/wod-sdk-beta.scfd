@@ -4,6 +4,7 @@ import { ArrowUpRight, Unlink } from 'lucide-vue-next';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { CoarseHitArea } from '@wod-sdk-beta/fe/foundation/styles';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { OverMediaStyle } from '../../to-extract/presentation/display/overMedia';
 
 /** The round glass button over a post's photo that opens the post at its source in a new tab. */
 defineOptions({ name: 'OpenOriginalButton', inheritAttrs: false });
@@ -28,8 +29,8 @@ const tip = computed(() => (props.suspect ? SuspectWords : 'Open the original'))
       :href="props.href"
       target="_blank"
       rel="noopener noreferrer"
-      class="inline-flex size-8 items-center justify-center rounded-full border border-white/20 bg-black/35 text-white backdrop-blur-md transition-colors hover:bg-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-      :class="CoarseHitArea.After"
+      class="inline-flex size-8 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      :class="[OverMediaStyle.Control, CoarseHitArea.After]"
       :aria-label="props.label"
       v-bind="{ ...$attrs, 'data-open-original': 'link' }"
     >
@@ -38,8 +39,8 @@ const tip = computed(() => (props.suspect ? SuspectWords : 'Open the original'))
   </Tooltip>
   <Tooltip v-else-if="props.unavailable" :content="props.unavailable" :open-delay="200">
     <span
-      class="inline-flex size-8 items-center justify-center rounded-full border border-dashed border-white/30 bg-black/25 text-white/60 backdrop-blur-md"
-      :class="CoarseHitArea.After"
+      class="inline-flex size-8 items-center justify-center rounded-full"
+      :class="[OverMediaStyle.Missing, CoarseHitArea.After]"
       role="img"
       tabindex="0"
       :aria-label="props.unavailable"

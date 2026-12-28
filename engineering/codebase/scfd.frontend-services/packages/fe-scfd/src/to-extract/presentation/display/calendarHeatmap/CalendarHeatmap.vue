@@ -6,8 +6,8 @@ import {
   type HeatmapCalendarGridTone,
 } from '@wod-sdk-beta/fe/presentation/display';
 import { AriaAttribute, Key } from '@wod-sdk-beta/fe/foundation/dom';
-import { DaysPerWeek, MonthsPerYear, TimeFieldWidth } from './TimeUnits';
 import { Placement } from '@wod-sdk-beta/fe/presentation/overlays';
+import { DaysPerWeek, MonthsPerYear, TimeFieldWidth } from '../../../foundation/datetime/TimeUnits';
 
 /** The lowest activity level drawn in the strong colour. @internal */
 const StrongLevel = 3;
@@ -291,7 +291,10 @@ const rest = computed(() => {
 });
 
 /** Scrolls the newest week into view whenever the range gains or loses weeks. */
-watch(() => layout.value.weeks, scrollToNewest, { flush: 'post' });
+watch(
+  () => layout.value.weeks,
+  () => nextTick(scrollToNewest),
+);
 
 /** Hides the tooltip on a press outside the grid and the card. */
 watch(
@@ -483,7 +486,6 @@ defineExpose({ el });
             day.fill,
             day.key === selectedKey && 'ring-2 ring-primary ring-offset-1 ring-offset-card',
             CoarseHitArea.After,
-            ,
             FocusRing.Snug,
           ]"
           :style="{ gridColumn: day.column + 2, gridRow: day.row + 2 }"

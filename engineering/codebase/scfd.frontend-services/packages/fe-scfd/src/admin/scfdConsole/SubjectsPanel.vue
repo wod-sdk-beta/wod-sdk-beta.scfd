@@ -5,7 +5,7 @@ import { Button, ButtonShape, ButtonVariant } from '@wod-sdk-beta/fe/presentatio
 import { SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
 import { type SubjectCalendarEntryModel, type SubjectSummaryModel, SubjectType } from '../../contracts';
 
-import ChoicePicker from './ChoicePicker.vue';
+import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
 import ReadFailure from './ReadFailure.vue';
@@ -24,7 +24,7 @@ import {
   yearsOf,
 } from './SubjectWords';
 
-import { dateOf } from './ContentSourceWords';
+import { dateOf } from './DateWords';
 import { useScfdConsole } from './ScfdConsole';
 
 import { ReadState } from './ReadState';
@@ -35,7 +35,7 @@ import { bindTextFilterAddress } from './UseFilterAddress';
 
 import { PlaceKind } from './PlaceKind';
 
-import { DaysPerYear, IsoYearMonthLength } from './TimeUnits';
+import { DaysPerYear, IsoYearMonthLength } from '../../to-extract/foundation/datetime/TimeUnits';
 
 /** How long typing waits before the search runs (ms). @internal */
 const SearchDebounceMs = 250;

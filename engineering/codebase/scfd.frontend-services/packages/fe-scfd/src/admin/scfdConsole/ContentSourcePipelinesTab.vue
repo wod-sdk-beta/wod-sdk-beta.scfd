@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
 import { type ModelProcessingModeType, type ContentSourceOverviewModel, PlatformInstanceType } from '../../contracts';
-import ChoicePicker from './ChoicePicker.vue';
+import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import ConsoleLink from './ConsoleLink.vue';
 import { isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';

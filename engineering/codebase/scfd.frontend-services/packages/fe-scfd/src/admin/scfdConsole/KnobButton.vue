@@ -58,6 +58,7 @@ const describedBy = computed(() => {
 const ownAttrs = computed(() => ({
   ...(props.readonly ? {} : { type: 'button', disabled: props.isDisabled }),
   'aria-busy': props.isLoading ? 'true' : undefined,
+  'data-disabled': props.isDisabled ? '' : undefined,
   'aria-describedby': describedBy.value,
   'data-knob-side': props.knobSide,
   'data-track-tone': props.tone,
@@ -78,7 +79,6 @@ function press(event: MouseEvent) {
       TrackClass[props.tone],
       props.isDisabled && 'opacity-35 grayscale',
       !props.readonly && TrackHoverClass[props.tone],
-      ,
       FocusRing.Default,
     ]"
     @click="press"

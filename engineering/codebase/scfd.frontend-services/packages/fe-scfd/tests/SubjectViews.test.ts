@@ -5,7 +5,7 @@ import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { SubjectPostModel, SubjectSearchQuery, SubjectSummaryModel, SubjectTimelineModel } from '../src/contracts';
-import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
+import { ChoicePicker } from '../src/to-extract/presentation/forms/choicePicker';
 import SubjectsPanel from '../src/admin/scfdConsole/SubjectsPanel.vue';
 import SubjectPanel from '../src/admin/scfdConsole/SubjectPanel.vue';
 import { cadenceWords, domainWords, occurrenceDates, roleWords } from '../src/admin/scfdConsole/SubjectWords';

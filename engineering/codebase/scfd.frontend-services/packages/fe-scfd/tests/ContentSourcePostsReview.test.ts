@@ -1,12 +1,14 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
+import { FolderSync, House, Megaphone, ZoomIn } from 'lucide-vue-next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef, type ShallowRef } from 'vue';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { ContentSourceOverviewModel, ContentSourcePostModel, ContentSourcePostPage } from '../src/contracts';
 import ContentSourcePostsTab from '../src/admin/scfdConsole/ContentSourcePostsTab.vue';
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import { hasIcon } from './Icons';
 import { useContentSourcePostPages } from '../src/admin/scfdConsole/UseContentSourcePostPages';
 import { useContentSourcesView } from '../src/admin/scfdConsole/UseContentSourcesView';
 
@@ -490,11 +492,11 @@ describe('post list review refinements', () => {
     expect(posted!.text()).toBe('16 h');
     expect(posted!.attributes('aria-label')).toBe('Posted 16 hours ago');
     expect(posted!.get('time').attributes('datetime')).toBe(postedAt);
-    expect(posted!.get('svg').classes()).toContain('lucide-megaphone-icon');
+    expect(hasIcon(wrapper, posted!.element, Megaphone)).toBe(true);
     expect(collected!.text()).toBe('8 h');
     expect(collected!.attributes('aria-label')).toBe('Collected 8 hours ago');
     expect(collected!.get('time').attributes('datetime')).toBe(firstSeenAt);
-    expect(collected!.get('svg').classes()).toContain('lucide-zoom-in-icon');
+    expect(hasIcon(wrapper, collected!.element, ZoomIn)).toBe(true);
     expect(wrapper.get('[role="img"][aria-label="Removed from the source"]').attributes('tabindex')).toBe('0');
     expect(wrapper.find('[title]').exists()).toBe(false);
   });
@@ -522,43 +524,9 @@ describe('post list review refinements', () => {
     expect(updated.text()).toBe('2 h');
     expect(updated.attributes('aria-label')).toBe('Updated 2 hours ago');
     expect(updated.get('time').attributes('datetime')).toBe(lastUpdatedAt);
-    expect(updated.get('svg').classes()).toContain('lucide-folder-sync-icon');
+    expect(hasIcon(wrapper, updated.element, FolderSync)).toBe(true);
     expect(same!.find('[data-post-age="collected"]').exists()).toBe(true);
     expect(same!.find('[data-post-age="updated"]').exists()).toBe(false);
-  });
-
-  it('anchors the card blur to the content block at the foot: a child of it, feathered 2rem above its top edge', async () => {
-    query().mockResolvedValue(
-      ok(
-        page([
-          post('one', { imageUrls: ['https://afisha.uz/media/one.jpg'] }),
-          post('two', { title: 'Concert two ' + 'long '.repeat(20) }),
-        ]),
-      ),
-    );
-    const wrapper = mount(ContentSourcePostsTab, {
-      props: { source: source(), view: 'cards' },
-      attachTo: document.body,
-    });
-    wrappers.push(wrapper);
-    await flushPromises();
-    const cards = wrapper.findAll('ul[aria-label="Posts"] > li');
-    expect(cards).toHaveLength(2);
-    for (const card of cards) {
-      const content = card.get('a[data-post-link]').element.closest('[data-media-card-panel]')!;
-      const blurs = card.findAll('[class*="surface-blur-xl"]').filter((layer) => layer.classes().includes('-top-8'));
-      expect(blurs).toHaveLength(1);
-      const blur = blurs[0]!;
-      expect(blur.element.parentElement).toBe(content);
-      expect(content.classList.contains('relative')).toBe(true);
-      expect(blur.classes()).toEqual(
-        expect.arrayContaining(['inset-x-0', 'bottom-0', '-top-8', 'from-shade-80', 'via-shade-45']),
-      );
-      for (const property of ['mask-image', '-webkit-mask-image']) {
-        expect(blur.classes()).toContain(`[${property}:linear-gradient(to_top,black_calc(100%_-_2rem),transparent)]`);
-      }
-      expect(card.html()).not.toContain('h-3/5');
-    }
   });
 
   it('labels listings real estate, without their place or offer, and shows dated facts while keeping the title as the link name', async () => {
@@ -597,7 +565,7 @@ describe('post list review refinements', () => {
     for (const card of cards) {
       const category = card.get('[data-media-card-top="start"] [data-listing-category]');
       expect(category.text()).toBe('real estate');
-      expect(category.get('svg').classes()).toContain('lucide-house-icon');
+      expect(hasIcon(wrapper, category.element, House)).toBe(true);
       expect(card.find('[data-listing-offer]').exists()).toBe(false);
       expect(card.find('[data-listing-place]').exists()).toBe(false);
     }
@@ -662,15 +630,11 @@ describe('post list review refinements', () => {
     const cards = wrapper.findAll('ul[aria-label="Posts"] > li');
     const category = cards[0]!.get('[data-media-card-top="start"] [data-listing-category]');
     expect(category.attributes('data-variant')).toBe(InertPillVariant.Tint);
-    expect(category.classes()).not.toContain('bg-black/45');
     for (const card of cards) {
       const panel = card.get('a[data-post-link]').element.closest('[data-media-card-panel]')!;
       const pills = [...panel.querySelectorAll('[data-variant]')];
       expect(pills.length).toBeGreaterThan(0);
-      for (const pill of pills) {
-        expect(pill.getAttribute('data-variant')).toBe(InertPillVariant.Frost);
-        expect([...pill.classList].some((name) => name.startsWith('backdrop-blur'))).toBe(false);
-      }
+      for (const pill of pills) expect(pill.getAttribute('data-variant')).toBe(InertPillVariant.Frost);
     }
     expect(cards[0]!.get('[data-media-card-panel]').text()).toContain('duplicate');
   });

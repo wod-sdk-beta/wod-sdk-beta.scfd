@@ -3,10 +3,11 @@ import { TemporalCodecs } from '@wod-sdk-beta/fe/foundation/datetime';
 import { HeatmapCalendarGridTone, type HeatmapCalendarGridCell } from '@wod-sdk-beta/fe/presentation/display';
 import { afterEach, describe, expect, it } from 'vitest';
 import { h } from 'vue';
-import CalendarHeatmap, {
+import {
+  CalendarHeatmap,
   type CalendarHeatmapDate,
   type CalendarHeatmapTooltipProps,
-} from '../src/admin/scfdConsole/CalendarHeatmap.vue';
+} from '../src/to-extract/presentation/display/calendarHeatmap';
 
 /** A cell with one extra field, the way a caller carries its card's data. */
 interface NoteCell extends HeatmapCalendarGridCell {
@@ -193,5 +194,14 @@ describe('CalendarHeatmap', () => {
     expect(wrapper.get('[data-date="2026-11-21"]').attributes('tabindex')).toBe('0');
     await wrapper.get('[data-date="2026-11-21"]').trigger('click');
     expect(String(wrapper.emitted('select')![0]![0])).toBe('2026-11-21');
+  });
+
+  it('scrolls to the newest week once the days of a longer range are drawn', async () => {
+    const wrapper = mountGrid();
+    const scroller = wrapper.get('[tabindex="-1"]').element as HTMLElement;
+    Object.defineProperty(scroller, 'scrollWidth', { get: () => scroller.querySelectorAll('[data-date]').length });
+    await wrapper.setProps({ from: dateOf('2026-10-01') });
+    await flushPromises();
+    expect(scroller.scrollLeft).toBe(61);
   });
 });

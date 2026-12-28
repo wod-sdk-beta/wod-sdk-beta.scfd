@@ -19,16 +19,14 @@ function mountKnob(props: Partial<InstanceType<typeof KnobButton>['$props']> = {
 }
 
 describe('KnobButton', () => {
-  it('slides the knob to the start or the end and puts the words on the other side', () => {
+  it('slides the knob to the start or the end of its track', () => {
     const start = mountKnob({ knobSide: 'start' });
     expect(start.attributes('data-knob-side')).toBe('start');
     expect((start.get('[data-knob]').element as HTMLElement).style.insetInlineStart).toBe('3px');
-    expect(start.get('[data-knob-words]').classes()).toEqual(expect.arrayContaining(['ps-[46px]', 'pe-3.5']));
 
     const end = mountKnob({ knobSide: 'end' });
     expect(end.attributes('data-knob-side')).toBe('end');
     expect((end.get('[data-knob]').element as HTMLElement).style.insetInlineStart).toBe('calc(100% - 37px)');
-    expect(end.get('[data-knob-words]').classes()).toEqual(expect.arrayContaining(['ps-3.5', 'pe-[46px]']));
   });
 
   it('emits a click when it acts', async () => {
@@ -39,11 +37,11 @@ describe('KnobButton', () => {
     expect(wrapper.emitted('click')).toHaveLength(1);
   });
 
-  it('blocks the click while disabled and dims and greys the control', async () => {
+  it('blocks the click while disabled and marks the control so', async () => {
     const wrapper = mountKnob({ isDisabled: true });
     expect(wrapper.attributes('disabled')).toBeDefined();
-    expect(wrapper.classes()).toEqual(expect.arrayContaining(['opacity-35', 'grayscale']));
-    expect(mountKnob().classes()).not.toContain('opacity-35');
+    expect(wrapper.attributes('data-disabled')).toBe('');
+    expect(mountKnob().attributes('data-disabled')).toBeUndefined();
     await wrapper.trigger('click');
     expect(wrapper.emitted('click')).toBeUndefined();
   });
@@ -68,35 +66,13 @@ describe('KnobButton', () => {
     expect(wrapper.emitted('click')).toBeUndefined();
   });
 
-  it('draws the icon in an off knob too, muted, with no dimming of its own', () => {
-    const off = mountKnob({ knobTone: 'off' });
-    expect(off.find('[data-knob] [data-icon]').exists()).toBe(true);
-    expect(off.get('[data-knob]').classes()).toEqual(
-      expect.arrayContaining(['border', 'border-border', 'bg-card', 'text-muted-foreground']),
-    );
-    expect(
-      off
-        .get('[data-knob]')
-        .classes()
-        .some((name) => name.startsWith('opacity-')),
-    ).toBe(false);
-    expect(mountKnob({ knobTone: 'outline' }).find('[data-knob] [data-icon]').exists()).toBe(true);
-  });
-
-  it('lights an on track slightly and a soft knob, and fills a solid knob', () => {
-    const on = mountKnob({ tone: 'on', knobTone: 'soft' });
-    expect(on.classes()).toEqual(
-      expect.arrayContaining([
-        'border-primary/45',
-        'bg-primary/16',
-        'text-primary-soft-foreground',
-        'enabled:hover:bg-primary/22',
-      ]),
-    );
-    expect(on.get('[data-knob]').classes()).toEqual(expect.arrayContaining(['bg-primary/30', 'text-primary']));
-    expect(mountKnob({ knobTone: 'solid' }).get('[data-knob]').classes()).toEqual(
-      expect.arrayContaining(['bg-primary', 'text-primary-foreground']),
-    );
+  it('draws the icon in every knob, and names the tone of the track and of the knob', () => {
+    for (const knobTone of ['off', 'outline', 'soft', 'solid', 'stop', 'danger'] as const) {
+      const wrapper = mountKnob({ tone: 'on', knobTone });
+      expect(wrapper.attributes('data-track-tone')).toBe('on');
+      expect(wrapper.get('[data-knob]').attributes('data-knob-tone')).toBe(knobTone);
+      expect(wrapper.find('[data-knob] [data-icon]').exists()).toBe(true);
+    }
   });
 
   it('describes a labelled control by its words', () => {

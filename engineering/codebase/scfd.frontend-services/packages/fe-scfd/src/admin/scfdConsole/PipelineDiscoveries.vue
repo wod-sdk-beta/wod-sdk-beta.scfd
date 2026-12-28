@@ -14,14 +14,15 @@ import {
 } from '@wod-sdk-beta/fe/presentation/display';
 import type { PipelineDiscoveryModel } from '../../contracts/PipelineStagesModel';
 
-import ChoicePicker from './ChoicePicker.vue';
+import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import { createLatestRead, createReadSlot, timed } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 import { useScfdConsole } from './ScfdConsole';
 
 import ConsoleLink from './ConsoleLink.vue';
-import { agoOf, clockOf, dateTimeOf, webUrlOf } from './ContentSourceWords';
+import { agoOf, clockOf, dateTimeOf } from './DateWords';
+import { webUrlOf } from './WebAddresses';
 import { type CursorPage, DiscoveryStatus } from '../../contracts';
 
 import { Padding, Radius, Size } from '@wod-sdk-beta/fe/foundation/styles';

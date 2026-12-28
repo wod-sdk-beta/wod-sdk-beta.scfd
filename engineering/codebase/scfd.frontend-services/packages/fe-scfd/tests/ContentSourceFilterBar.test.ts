@@ -63,46 +63,15 @@ describe('ContentSourceFilterBar', () => {
     expect(wrapper.get('[data-filter-option="news"]').attributes('aria-label')).toBe('News 0');
   });
 
-  it('insets smaller borderless option pills inside one field-height track, like a segmented control', () => {
+  it('marks the chosen sort pressed, and dims a type no post would match until it is chosen', async () => {
     const { wrapper } = render();
-    const track = wrapper.get('[role="group"][aria-label="Sort posts"]');
-    expect(track.classes()).toEqual(
-      expect.arrayContaining([
-        'h-10',
-        'pointer-coarse:min-h-11',
-        'rounded-full',
-        'border',
-        'border-input',
-        'bg-field',
-        'p-0.75',
-        'gap-1',
-        '[&>*]:rounded-full!',
-        '[--coarse-hit-gap-x:6px]',
-      ]),
-    );
-    expect(track.classes()).not.toContain('[--coarse-hit-gap-x:10px]');
-    const chosen = track.get('[data-filter-option="posted"]');
-    const idle = track.get('[data-filter-option="collected"]');
-    expect(chosen.attributes('data-pressed')).toBe('true');
-    expect(idle.attributes('data-pressed')).toBe('false');
-    for (const option of [chosen, idle]) {
-      expect(option.classes()).toEqual(
-        expect.arrayContaining([
-          'h-8',
-          'pointer-coarse:min-h-9',
-          'text-muted-foreground',
-          'hover:text-foreground',
-          'data-[pressed=true]:bg-foreground',
-          'data-[pressed=true]:text-background',
-        ]),
-      );
-      expect(option.classes()).not.toContain('border-input');
-      expect(option.classes()).not.toContain('bg-background');
-      expect(option.classes()).not.toContain('min-h-8');
-    }
-    // A zero-count option stays, muted, until it is chosen.
-    expect(wrapper.get('[data-filter-option="news"]').classes()).toContain('opacity-60');
-    expect(wrapper.get('[data-filter-option="event"]').classes()).not.toContain('opacity-60');
+    const option = (value: string) => wrapper.get(`[data-filter-option="${value}"]`);
+    expect(option('posted').attributes('data-pressed')).toBe('true');
+    expect(option('collected').attributes('data-pressed')).toBe('false');
+    expect(option('news').attributes('data-unmatched')).toBe('');
+    expect(option('event').attributes('data-unmatched')).toBeUndefined();
+    await option('news').trigger('click');
+    expect(option('news').attributes('data-unmatched')).toBeUndefined();
   });
 
   it('chooses several types and a sort, and writes only its own keys to the address', async () => {

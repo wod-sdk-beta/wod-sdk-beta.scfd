@@ -14,7 +14,7 @@ import {
 } from '../../contracts';
 
 import BackLink from './BackLink.vue';
-import ChoicePicker from './ChoicePicker.vue';
+import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import ConsoleLink from './ConsoleLink.vue';
 import { isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
@@ -32,7 +32,7 @@ import PipelineStageCard from './PipelineStageCard.vue';
 import RunAuditPanel from './RunAuditPanel.vue';
 import RunFacts from './RunFacts.vue';
 import ContentSourcePipelinesTab from './ContentSourcePipelinesTab.vue';
-import { statusWords } from './ContentSourceWords';
+import { statusWords } from './RunWords';
 import { CoarseHitArea, Padding, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { usePipelineStages } from './UsePipelineStages';
 

@@ -5,8 +5,8 @@ import { Card, Table } from '@wod-sdk-beta/fe/presentation/display';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PipelineDiscoveryModel } from '../src/contracts/PipelineStagesModel';
 import PipelineDiscoveries from '../src/admin/scfdConsole/PipelineDiscoveries.vue';
-import ChoicePicker from '../src/admin/scfdConsole/ChoicePicker.vue';
-import { agoOf, clockOf, dateTimeOf } from '../src/admin/scfdConsole/ContentSourceWords';
+import { ChoicePicker } from '../src/to-extract/presentation/forms/choicePicker';
+import { agoOf, clockOf, dateTimeOf } from '../src/admin/scfdConsole/DateWords';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
