@@ -1,0 +1,11 @@
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Shop</title></head>
+<body>
+<div id="root"></div>
+<script src="/app.js"></script>
+</body>
+</html>

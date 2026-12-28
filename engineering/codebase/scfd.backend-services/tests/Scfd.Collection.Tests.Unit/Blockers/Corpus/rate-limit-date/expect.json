@@ -1,0 +1,6 @@
+{
+  "kind": "Rate limit",
+  "outcomeType": "RateLimited",
+  "isHostPaused": true,
+  "retryAfter": "02:00:00"
+}

@@ -1,0 +1,10 @@
+HTTP/1.1 428 Precondition Required
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Precondition Required</title></head>
+<body>
+<h1>Precondition Required</h1>
+</body>
+</html>

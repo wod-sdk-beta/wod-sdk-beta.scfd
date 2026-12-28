@@ -1,0 +1,11 @@
+HTTP/1.1 403 Forbidden
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>One more step</title></head>
+<body>
+<p>Complete the security check to open the page.</p>
+<div class="cf-turnstile" data-sitekey="test-only"></div>
+</body>
+</html>

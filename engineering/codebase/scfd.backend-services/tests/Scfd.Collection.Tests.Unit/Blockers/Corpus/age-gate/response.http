@@ -1,0 +1,11 @@
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Before you enter</title></head>
+<body>
+<p>Are you 18 or older?</p>
+<form method="post"><button name="age" value="yes">Yes</button><button name="age" value="no">No</button></form>
+</body>
+</html>

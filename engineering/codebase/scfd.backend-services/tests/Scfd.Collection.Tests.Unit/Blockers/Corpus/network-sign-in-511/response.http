@@ -1,0 +1,10 @@
+HTTP/1.1 511 Network Authentication Required
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Network access</title></head>
+<body>
+<p>Open the access page of this network first.</p>
+</body>
+</html>

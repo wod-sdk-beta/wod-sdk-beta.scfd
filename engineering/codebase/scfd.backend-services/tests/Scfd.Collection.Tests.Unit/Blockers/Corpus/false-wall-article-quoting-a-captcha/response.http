@@ -1,0 +1,27 @@
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>A short history of the CAPTCHA</title></head>
+<body>
+<h1>A short history of the CAPTCHA</h1>
+<p>The prompt "verify you are human" greets us everywhere.</p>
+<p>A CAPTCHA is a small test that a site puts in front of a form to tell people from programs. The word is short for a longer joke.</p>
+<p>The first ones showed bent letters. Programs learned to read them within a few years, so the letters bent further, and people failed.</p>
+<p>reCAPTCHA then asked for street signs and shop fronts, and hCaptcha for boats and stairs. Both now mostly watch how you move.</p>
+<p>A newer kind shows nothing at all: the browser solves a little sum, and the site trusts the visitor for the next half hour.</p>
+<p>For somebody who does not see well, a picture test is a locked door. The sound version helps, though not in a noisy room.</p>
+<p>Shops keep the test for the moments that cost money: a new account, a wrong password, a very large order in one evening.</p>
+<p>The test never proves much. It makes a program slower and dearer to run, and for most sites that is quite enough.</p>
+<p>If a site shows you one test after another, the address you share with your neighbours probably sent too many requests.</p>
+<p>Turning the router off and on may give you a new address. Waiting an hour works as well and asks nothing of the router.</p>
+<p>Our own comment form dropped its test last year. The number of junk comments doubled, to four a week, and we delete them by hand.</p>
+<p>Readers sent us eighty letters about it. Seventy thanked us, and ten asked for the boats and stairs to come back.</p>
+<p>The next article looks at the queue pages that ticket shops use, and at what a fair queue would have to look like.</p>
+<p>One reader asked why the pictures are always of traffic. They came from cameras on cars, and there were millions of them.</p>
+<p>Another wrote that her grandfather enjoys the boats. He opens the form in the evening and closes it without sending.</p>
+<p>The oldest test we found is a sum: three plus four. It still stands in front of a village choir's guest book.</p>
+<p>No test at all is the kindest answer, and a small site can nearly always afford it. A large one has to count first.</p>
+</body>
+</html>

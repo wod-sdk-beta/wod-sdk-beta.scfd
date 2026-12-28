@@ -115,6 +115,14 @@ internal static class EngineRules
             SELECT c.pipeline_id||' '||c.target FROM scfd.catalog_pages c JOIN scfd.runs r ON r.pipeline_id=c.pipeline_id AND r.type='post_preview_capture' AND r.status IN {Active}
             WHERE c.completed_at IS NULL AND NOT EXISTS(SELECT 1 FROM scfd.work_item w WHERE w.run_id=r.id AND w.target=c.target)
             """),
+        ("a lane outside the parallel runs has one running item", """
+            SELECT w.host_key||' '||w.lane||' x'||count(*) FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
+            WHERE w.state='running' AND w.lease_until>@now AND COALESCE((r.frozen->'stage'->>'parallel')::int,1)<=1 GROUP BY w.host_key,w.lane HAVING count(*)>1
+            """),
+        ("a parallel run holds its number of items at most", """
+            SELECT r.id||' x'||count(*) FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id WHERE w.state='running' AND w.lease_until>@now
+              AND (r.frozen->'stage'->>'parallel')::int>1 GROUP BY r.id HAVING count(*)>(r.frozen->'stage'->>'parallel')::int
+            """),
     ];
 
     /// <summary>Holds the rules of the moment <c>@now</c> right after one write, while nothing else writes.</summary>
@@ -128,20 +136,18 @@ internal static class EngineRules
         ("a refusal pauses its lane", """
             SELECT w.id||' '||a.outcome||' '||l.lane FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id=a.work_item_id
             JOIN scfd.host_lane l ON l.host_key=w.host_key AND l.lane=w.lane
-            WHERE a.finished_at=@now AND a.outcome IN ('challenge','waiting_room','blocked','rate_limited','robots_disallowed','restricted','login_required')
+            WHERE a.finished_at=@now AND a.outcome IN ('challenge','waiting_room','blocked','rate_limited','restricted','login_required')
               AND NOT COALESCE(l.paused_until>@now AND l.consecutive_failures>0,false)
+            """),
+        ("a failure that names a wait pauses its lane that long", """
+            SELECT w.id||' '||a.outcome||' '||l.lane FROM scfd.step_attempts a JOIN scfd.work_item w ON w.id=a.work_item_id
+            JOIN scfd.host_lane l ON l.host_key=w.host_key AND l.lane=w.lane
+            WHERE a.finished_at=@now AND a.outcome IN ('robots_disallowed','http_error','network_error') AND a.retry_at>@now
+              AND NOT COALESCE(l.paused_until>=a.retry_at AND l.consecutive_failures>0,false)
             """),
         ("a run is queued for an active pipeline of an active source", """
             SELECT r.id||' '||r.type FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id JOIN scfd.content_source_settings s ON s.content_source_id=p.content_source_id
             WHERE r.queued_at=@now AND (p.status<>'active' OR s.status<>'active')
-            """),
-        ("a lane outside the parallel runs has one running item", """
-            SELECT w.host_key||' '||w.lane||' x'||count(*) FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
-            WHERE w.state='running' AND w.lease_until>@now AND COALESCE((r.frozen->'stage'->>'parallel')::int,1)<=1 GROUP BY w.host_key,w.lane HAVING count(*)>1
-            """),
-        ("a parallel run holds its number of items at most", """
-            SELECT r.id||' x'||count(*) FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id WHERE w.state='running' AND w.lease_until>@now
-              AND (r.frozen->'stage'->>'parallel')::int>1 GROUP BY r.id HAVING count(*)>(r.frozen->'stage'->>'parallel')::int
             """),
     ];
 

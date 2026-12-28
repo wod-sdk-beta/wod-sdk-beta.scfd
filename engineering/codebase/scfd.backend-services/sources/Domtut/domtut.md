@@ -20,6 +20,6 @@ the host as a challenge, a 200 included.
 
 ## Reader notes
 
-- `DomtutUrls` refuses the query fragments Domtut's `robots.txt` disallows (read 2026-11-14): a fetch robots would refuse backs the whole host off.
+- `DomtutUrls` refuses the query fragments Domtut's `robots.txt` disallows (read 2026-11-14): a fetch robots would refuse ends without a page.
 - The server-rendered routes are the new-build catalog, its sections (instalments, mortgage, special offers) and the housing-class pages.
 - A challenge page is recognised by its title or challenge form and is a `Challenge` outcome even at 200.

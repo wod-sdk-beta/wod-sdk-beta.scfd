@@ -1,0 +1,6 @@
+{
+  "kind": "DNS filtering",
+  "outcomeType": "NetworkError",
+  "isHostPaused": true,
+  "networkError": "NameResolutionError"
+}

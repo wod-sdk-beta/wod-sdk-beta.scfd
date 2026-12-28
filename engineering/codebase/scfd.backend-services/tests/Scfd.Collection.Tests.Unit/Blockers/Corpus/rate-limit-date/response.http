@@ -1,0 +1,11 @@
+HTTP/1.1 503 Service Unavailable
+Content-Type: text/html; charset=utf-8
+Retry-After: Tue, 27 Oct 2026 12:00:00 GMT
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Busy</title></head>
+<body>
+<h1>We are busy</h1>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "kind": "Cloudflare JS interstitial",
+  "outcomeType": "Challenge",
+  "challengeType": "JsInterstitial",
+  "isHostPaused": true
+}

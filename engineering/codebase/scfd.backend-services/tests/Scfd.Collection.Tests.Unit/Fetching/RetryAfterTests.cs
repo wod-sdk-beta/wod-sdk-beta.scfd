@@ -41,6 +41,34 @@ public sealed class RetryAfterTests
     }
 
     [Theory]
+    [InlineData("7200", false)]
+    [InlineData("7200", true)]
+    [InlineData("Tue, 27 Oct 2026 12:00:00 GMT", false)]
+    [InlineData("Tue, 27 Oct 2026 12:00:00 GMT", true)]
+    public async Task Page_ShouldBeAskedForAgain_OnlyOnceTheWaitItsRefusalNamesHasEnded(string wait, bool paced)
+    {
+        var host = new FetchTestHost();
+        var refusal = FetchTestHost.Response(HttpStatusCode.TooManyRequests);
+        refusal.Headers.TryAddWithoutValidation("Retry-After", wait).Should().BeTrue();
+        host.Transport.Responses.Enqueue(refusal);
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "event"));
+        var until = host.Clock.Now + Long;
+
+        var refused = await host.Fetcher.FetchAsync(Request(paced, robots: false));
+        host.Clock.Now = until - TimeSpan.FromSeconds(1);
+        var early = await host.Fetcher.FetchAsync(Request(paced, robots: false));
+        int sent = host.Transport.Requests.Count;
+        host.Clock.Now = until;
+        var read = await host.Fetcher.FetchAsync(Request(paced, robots: false));
+
+        (refused.OutcomeType, refused.RetryAfter).Should().Be((FetchOutcomeType.RateLimited, Long));
+        (early.OutcomeType, early.RetryAfter).Should().Be((FetchOutcomeType.RateLimited, TimeSpan.FromSeconds(1)));
+        sent.Should().Be(1, "nothing is sent before the wait ends");
+        read.OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        host.Hosts.State.ConsecutiveFailures.Should().Be(0);
+    }
+
+    [Theory]
     [InlineData(false, HttpStatusCode.TooManyRequests, false, FetchOutcomeType.RateLimited)]
     [InlineData(false, HttpStatusCode.TooManyRequests, true, FetchOutcomeType.RateLimited)]
     [InlineData(true, HttpStatusCode.TooManyRequests, false, FetchOutcomeType.RateLimited)]

@@ -12,7 +12,7 @@ public sealed record FetchResponse
     /// <summary>Gets the response, including a 404, 410 or 304, when a response arrived.</summary>
     public FetchedDocument? Document { get; init; }
 
-    /// <summary>Gets the kind of challenge when one was detected.</summary>
+    /// <summary>Gets the kind of check or refusal when one was detected.</summary>
     public ChallengeType? ChallengeType { get; init; }
 
     /// <summary>Gets the minimum time before the host may be tried again.</summary>

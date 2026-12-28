@@ -1,0 +1,11 @@
+HTTP/1.1 407 Proxy Authentication Required
+Content-Type: text/html; charset=utf-8
+Proxy-Authenticate: Basic realm="proxy"
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Proxy</title></head>
+<body>
+<p>The proxy needs a name.</p>
+</body>
+</html>

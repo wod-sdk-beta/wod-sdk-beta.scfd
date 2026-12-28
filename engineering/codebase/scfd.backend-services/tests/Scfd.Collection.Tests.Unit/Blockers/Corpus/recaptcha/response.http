@@ -1,0 +1,11 @@
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Are you a robot?</title></head>
+<body>
+<p>We saw unusual traffic from your network.</p>
+<div class="g-recaptcha" data-sitekey="test-only"></div>
+</body>
+</html>

@@ -167,6 +167,47 @@ public sealed class FetchTransportTests
     }
 
     [Fact]
+    public async Task Fetch_ShouldWaitOnItsFixedRouteAndTryNoOther_WhenTheSiteRefusesIt()
+    {
+        var (host, factory) = Create();
+        factory.IsPrivate = true; factory.RouteKey = "olx-ip-server";
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(HttpStatusCode.Forbidden, "<html>Access denied</html>"));
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "event"));
+
+        var refused = await host.Fetcher.FetchAsync(Request());
+        var paused = await host.Fetcher.FetchAsync(Request());
+        int routes = factory.Acquisitions;
+        host.Clock.Now += host.Options.RefusalBackoff;
+        var read = await host.Fetcher.FetchAsync(Request());
+
+        refused.OutcomeType.Should().Be(FetchOutcomeType.Blocked);
+        (paused.OutcomeType, paused.ResourceUsage.Requests).Should().Be((FetchOutcomeType.Blocked, 0L));
+        routes.Should().Be(1, "a paused host is asked through no route");
+        read.OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        factory.Leases.Should().OnlyContain(lease => lease.RouteKey == "olx-ip-server" && lease.IsDisposed);
+    }
+
+    [Fact]
+    public async Task Fetch_ShouldStopAtTheLoginWall_WhenItsRoutesSessionIsNoLongerSignedIn()
+    {
+        var (host, factory) = Create();
+        factory.IsPrivate = true; factory.SessionCookies = new CookieContainer();
+        factory.SessionCookies.Add(new Uri("https://example.com"), new Cookie("session", "test-only"));
+        var redirect = FetchTestHost.Response(HttpStatusCode.Redirect);
+        redirect.Headers.Location = new Uri("/login?next=%2Fevent", UriKind.Relative);
+        host.Transport.Responses.Enqueue(redirect);
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "<html><h1>Welcome</h1></html>"));
+
+        var walled = await host.Fetcher.FetchAsync(Request());
+        var paused = await host.Fetcher.FetchAsync(Request());
+
+        (walled.OutcomeType, walled.ChallengeType).Should().Be((FetchOutcomeType.LoginRequired, ChallengeType.LoginWall));
+        (paused.OutcomeType, paused.ChallengeType, paused.ResourceUsage.Requests).Should().Be((FetchOutcomeType.LoginRequired, ChallengeType.LoginWall, 0L));
+        host.Transport.Requests.Select(request => request.Uri.AbsolutePath).Should().Equal("/event", "/login");
+        host.Transport.Requests[0].Headers["Cookie"].Should().Be("session=test-only");
+    }
+
+    [Fact]
     public async Task Fetch_ShouldReadRouteRobotsAgain_WhenTheirLifetimeEnded()
     {
         var (host, factory) = Create();

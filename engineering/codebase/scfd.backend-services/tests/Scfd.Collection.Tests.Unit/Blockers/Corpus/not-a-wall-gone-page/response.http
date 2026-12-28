@@ -1,0 +1,11 @@
+HTTP/1.1 404 Not Found
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Not found</title></head>
+<body>
+<h1>Not found</h1>
+<script>texts={geo:"This page is not available in your region"}</script>
+</body>
+</html>

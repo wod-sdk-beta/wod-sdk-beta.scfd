@@ -1,0 +1,6 @@
+{
+  "kind": "Network firewall",
+  "outcomeType": "NetworkError",
+  "isHostPaused": true,
+  "networkError": "ConnectionError"
+}

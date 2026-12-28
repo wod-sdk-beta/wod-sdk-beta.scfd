@@ -1,0 +1,11 @@
+HTTP/1.1 403 Forbidden
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Check</title></head>
+<body>
+<p>Please verify you are human.</p>
+<div class="h-captcha" data-sitekey="test-only"></div>
+</body>
+</html>

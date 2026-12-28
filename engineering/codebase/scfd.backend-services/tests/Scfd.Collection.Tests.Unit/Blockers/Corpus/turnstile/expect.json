@@ -1,0 +1,6 @@
+{
+  "kind": "Turnstile · reCAPTCHA · hCaptcha",
+  "outcomeType": "Challenge",
+  "challengeType": "CaptchaTurnstile",
+  "isHostPaused": true
+}

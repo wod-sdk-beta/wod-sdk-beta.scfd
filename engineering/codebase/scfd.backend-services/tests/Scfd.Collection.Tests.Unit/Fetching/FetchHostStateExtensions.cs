@@ -11,6 +11,7 @@ internal static class FetchHostStateExtensions
         to.RetryAfterUntil = from.RetryAfterUntil;
         to.PausedUntil = from.PausedUntil;
         to.PauseReason = from.PauseReason;
+        to.PauseChallengeType = from.PauseChallengeType;
         to.ConsecutiveFailures = from.ConsecutiveFailures;
         to.MinimumDelayMilliseconds = from.MinimumDelayMilliseconds;
         to.CrawlDelaySeconds = from.CrawlDelaySeconds;

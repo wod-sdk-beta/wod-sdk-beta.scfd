@@ -1,0 +1,5 @@
+{
+  "kind": "WAF request rule",
+  "outcomeType": "Blocked",
+  "isHostPaused": true
+}

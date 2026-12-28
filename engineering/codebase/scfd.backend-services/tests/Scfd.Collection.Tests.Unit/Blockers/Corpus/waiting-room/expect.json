@@ -1,0 +1,6 @@
+{
+  "kind": "Waiting room",
+  "outcomeType": "WaitingRoom",
+  "challengeType": "WaitingRoom",
+  "isHostPaused": true
+}

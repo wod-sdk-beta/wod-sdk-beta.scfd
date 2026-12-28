@@ -1,0 +1,26 @@
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Why sites want an account</title></head>
+<body>
+<h1>Why sites want an account</h1>
+<p>Readers often ask why a shop, a library or a school wants an account before it shows a page, and what they give away with it.</p>
+<p>The short prompt "Sign in to continue" hides several different rules. Some sites only want to count visitors; others sell the page.</p>
+<p>An account ties your reading to a name. That helps when you come back to a long form, and it also makes a record of what you read.</p>
+<p>A password that you use in two places is as weak as the worse of the two. A manager that writes a new one for each site ends that.</p>
+<p>Many libraries let you read without an account and ask for one only when you borrow. That is the order most readers expect.</p>
+<p>When a site shows a login window over an article, look for the plain version first: the search page often links straight to it.</p>
+<p>Schools have a harder choice, since the pupils are children. The law asks them to keep as little as they can, for as short as they can.</p>
+<p>Our test covered thirty sites. Eleven asked for an account on the first page, seven on the third, and the rest never did.</p>
+<p>The three that never asked also had the shortest privacy notes, which two of our testers read to the end without a break.</p>
+<p>If you run a site, ask yourself what an account gives the reader. If the answer is nothing, the page should simply open.</p>
+<p>We will repeat the test in spring with the same thirty addresses, and add the ones that readers send us before the end of March.</p>
+<p>Write to the editors if a site in your town changed its mind. The best letters will be printed beside the new results.</p>
+<p>One library in the test asked for a card number first and a name second. Its reader told us she had simply never noticed.</p>
+<p>A museum let us read everything and asked for an account only to buy a print, which is how a shop with walls works too.</p>
+<p>The longest form had nineteen fields. We filled it in twice, since the page forgot the first answers after a coffee.</p>
+<p>None of the sites explained the account in one sentence. Two did it in three, and we thank them for the effort.</p>
+</body>
+</html>

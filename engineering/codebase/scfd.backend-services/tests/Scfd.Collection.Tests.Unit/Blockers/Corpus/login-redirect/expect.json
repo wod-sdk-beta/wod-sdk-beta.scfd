@@ -1,0 +1,6 @@
+{
+  "kind": "Login wall",
+  "outcomeType": "LoginRequired",
+  "challengeType": "LoginWall",
+  "isHostPaused": true
+}

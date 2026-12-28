@@ -1,0 +1,6 @@
+{
+  "kind": "TLS or client certificate gate",
+  "outcomeType": "NetworkError",
+  "isHostPaused": true,
+  "networkError": "SecureConnectionError"
+}

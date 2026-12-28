@@ -17,6 +17,11 @@ public sealed class ExampleBrokerConformance : SourceCollectionBrokerConformance
 - `FakePageFetcher` answers each registered URL with its page, an unknown URL with a `404`, and records each request.
   It stamps each document with the `IUtcClock` it takes.
 - `FakeBrowserRenderer` answers each registered URL with its rendered HTML, or every render with one failure.
+- `BlockerOrigin` is a fetch transport over an origin in process: `Page` answers a URL, `Raise` gives it a sample blocker, and
+  `Requests` lists what was asked. It opens no connection; an unknown URL is a `404`.
+- `BlockerCase` reads one sample blocker from its folder: `expect.json` holds the kind as `blockers.md` names it, the outcome,
+  the kind of check, whether the host pauses and the wait; `response.http` holds the raw answer, and the answer of the page a
+  redirect names after a `###` line. A case without an answer names its `networkError` or `isRouteUnavailable` instead.
 - `SourceCollectionBrokerConformance` checks the key, the request validation, a catalog page, an ad, and the mapping of
   `Gone`, `RobotsDisallowed`, `RateLimited` and `HttpError` to the kernel's error types and to a typed `SourceFailure`
   with its group. A category request of another registry's enums, or one beside a URL, must fail validation.

@@ -1,0 +1,14 @@
+HTTP/1.1 403 Forbidden
+Content-Type: text/html; charset=utf-8
+cf-mitigated: challenge
+Server: cloudflare
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Just a moment...</title></head>
+<body>
+<div id="cf-chl-widget"></div>
+<noscript>Enable JavaScript and cookies to continue</noscript>
+<script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script>
+</body>
+</html>

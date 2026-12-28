@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Concert on Friday</title></head>
+<body>
+<div class="cookie-banner"><p>We use cookies to count visits. Accept cookies or change the settings.</p><button>Accept</button><button>Settings</button></div>
+<h1>Concert on Friday</h1>
+<p>The doors open at seven.</p>
+</body>
+</html>

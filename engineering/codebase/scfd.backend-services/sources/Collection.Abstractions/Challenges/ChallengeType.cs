@@ -1,6 +1,6 @@
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
-/// <summary>Refers to the kind of check a host put between a request and its content.</summary>
+/// <summary>Refers to the kind of check or refusal a host put between a request and its content.</summary>
 public enum ChallengeType
 {
     /// <summary>A JavaScript interstitial.</summary>
@@ -29,4 +29,10 @@ public enum ChallengeType
 
     /// <summary>A wall that asks to sign in.</summary>
     LoginWall,
+
+    /// <summary>A refusal of the country or region the request comes from.</summary>
+    GeoBlock,
+
+    /// <summary>A refusal for legal reasons (451) that names no region.</summary>
+    LegalRestriction,
 }

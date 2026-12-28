@@ -1,0 +1,6 @@
+{
+  "kind": "Our egress failed",
+  "outcomeType": "NetworkError",
+  "isHostPaused": true,
+  "networkError": "ProxyTunnelError"
+}

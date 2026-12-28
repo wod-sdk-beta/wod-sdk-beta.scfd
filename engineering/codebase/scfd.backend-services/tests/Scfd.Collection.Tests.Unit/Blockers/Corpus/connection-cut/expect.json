@@ -1,0 +1,6 @@
+{
+  "kind": "Network error · timeout · 5xx",
+  "outcomeType": "NetworkError",
+  "isHostPaused": true,
+  "networkError": "ResponseEnded"
+}

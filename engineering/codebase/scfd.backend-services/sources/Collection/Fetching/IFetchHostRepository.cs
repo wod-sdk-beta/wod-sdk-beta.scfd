@@ -1,3 +1,5 @@
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Serializes a host's fetches and keeps the host state the politeness policy reads and writes.</summary>
@@ -50,6 +52,9 @@ public sealed class FetchHostState
 
     /// <summary>Gets or sets the <c>FetchOutcome</c> name that started the pause.</summary>
     public string? PauseReason { get; set; }
+
+    /// <summary>Gets or sets the kind of check that started the pause; null when it had none or the store keeps none.</summary>
+    public ChallengeType? PauseChallengeType { get; set; }
 
     /// <summary>Gets or sets the number of refusals in a row; each widens the next pause.</summary>
     public int ConsecutiveFailures { get; set; }

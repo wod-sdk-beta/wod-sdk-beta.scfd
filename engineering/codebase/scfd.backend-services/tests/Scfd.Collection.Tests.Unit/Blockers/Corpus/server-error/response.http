@@ -1,0 +1,10 @@
+HTTP/1.1 500 Internal Server Error
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Error</title></head>
+<body>
+<h1>Something went wrong</h1>
+</body>
+</html>

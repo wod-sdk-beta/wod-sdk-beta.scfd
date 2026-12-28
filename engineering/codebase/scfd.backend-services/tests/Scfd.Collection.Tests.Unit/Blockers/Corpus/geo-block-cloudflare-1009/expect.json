@@ -1,0 +1,6 @@
+{
+  "kind": "Geo block",
+  "outcomeType": "Blocked",
+  "challengeType": "GeoBlock",
+  "isHostPaused": true
+}

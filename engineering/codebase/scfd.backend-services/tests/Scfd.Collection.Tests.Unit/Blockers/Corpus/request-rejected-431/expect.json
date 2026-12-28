@@ -1,0 +1,5 @@
+{
+  "kind": "Request contract rejection",
+  "outcomeType": "HttpError",
+  "isHostPaused": false
+}
