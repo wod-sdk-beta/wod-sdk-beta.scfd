@@ -7,6 +7,11 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 namespace Scfd.Collection.Tests.Unit.Fetching;
 
+public sealed class InMemoryFetchHostRepositoryConformanceTests : FetchHostRepositoryConformance
+{
+    protected override IFetchHostRepository Repository { get; } = new InMemoryFetchHostRepository();
+}
+
 public sealed class InMemoryFetchHostRepositoryTests
 {
     [Fact]

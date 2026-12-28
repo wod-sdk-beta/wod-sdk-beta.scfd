@@ -59,17 +59,22 @@ through `SourceFetchHandler`, which sends nothing that has not taken the host's 
   route key) on a fixed exit (`IFetchTransportLease.IsRobotsCachedByRoute`), and for one fetch on a private route or
   with credentials. An answer lasts `RobotsCacheDuration` plus one gap, a `401` or `403` answer `RefusalBackoff` and a
   `5xx` answer five minutes. An origin without an answer is read before its page: not read never means allowed. A `401`
-  or `403` disallows everything and pauses; a `5xx` pauses. A redirect is followed within the host and its route, and
+  or `403` disallows everything and pauses, and its refusal names that pause as `RetryAfter`; a rule on a path stops that
+  path alone and names no wait; a `5xx` pauses. A redirect is followed within the host and its route, and
   one that leaves them ends the read and is forgotten.
 - **Retry-After.** Counts on every answer. On a refusal or an error it is the least the pause lasts; on a redirect or any
   `robots.txt` answer it holds back the host's next request: within the fetch's deadline as its next start, beyond it
   as a pause.
-- **Robots refusals.** A detector's verdict on a robots answer pauses the host; a `Blocked` one on a `401` or `403`
-  is left to the robots rule above.
-- **Pauses.** A refusal, an HTTP or network error, an oversize reply and a reply awaited for half of `Timeout` pause
-  the host under the lock. A refusal told by its status or headers does so, with its `Retry-After`, even when its body is
-  too large, cut off or cannot be decoded, and so does a `5xx` with a `Retry-After`. A
-  pause answers every request with the outcome that set it (an unreadable stored reason reads as rate limited) until
+- **Robots refusals.** A detector's verdict that pauses a host does so on a robots answer too; a `Blocked` one on a `401`
+  or `403` is left to the robots rule above, and a verdict about a page alone, such as a gate, leaves the answer its rules.
+- **Sign-in pages.** A redirect within the host to its sign-in page (a path such as `/login`, or a password field under a
+  sign-in title) is a login wall, not a page; it pauses the host also when robots or the source's routes keep that page unread.
+- **Pauses.** `HostPauseRules` holds what pauses the host and for how long, for this handler and SCFD's engine. A refusal, an
+  HTTP or network error, an oversize reply and a reply awaited for half of `Timeout` pause the host under the lock; a status
+  that rejects one request's form (`405`, `413`, `415`, `428`, `431`) ends that read alone. A refusal told by its status or
+  headers pauses, with its `Retry-After`, even when its body is too large, cut off or cannot be decoded, and so does a `5xx`
+  with a `Retry-After`. A pause answers every request with the outcome and the kind of check that set it (an unreadable stored reason reads as rate
+  limited; a store that keeps no `PauseChallengeType` still names a waiting room and a login wall) until
   it or a `Retry-After` ends. A shorter pause never shortens a longer one. A reply that was read clears the failure
   state unless a pause began after its start, decays a raised delay and saves validators.
 
@@ -85,7 +90,7 @@ Beside the model:
 
 - `IFetchHostGate` passes a read that is not a direct fetch, such as a browser render, through the fetch's own policy.
   Before the read: a running pause, `robots.txt`, the host's pace and its `Crawl-delay`. After it:
-  challenge detection, the size limit and the refusal backoff that pauses the host.
+  challenge detection over the address the read ended at, the size limit and the refusal backoff that pauses the host.
 - The request's cookies, response cache and prefix policy are ignored. The read is called at most once, only when the
   gate lets the page through, and throws `FetchTransportUnavailableException` when its capability is unavailable.
 - `FetchHostGate` runs the read through the fetch handler: the handler gets a route whose client answers the page with
@@ -127,13 +132,16 @@ Beside the model:
   chain, the host gate a render passes and the static page collector. A second call adds nothing but `configure`.
 - A challenge detector the host registered first replaces the whole chain, the detectors added later included.
 - On a `2xx` page the generic detector takes an interstitial or login phrase for a wall only with the phrase in the
-  title, the wall's form (`challenge-form`, a password field) or a page under 2048 characters.
+  title, the wall's form (`challenge-form`, a password field) or a page under 2048 characters; a phrase that refuses the
+  country or region likewise, and at any length on a `403` or `451`.
+- A `2xx` page that is only an age or consent gate is `UnexpectedContent`, so no reader stores its words; what makes a
+  page one is in `engineering/architecture/blockers/blockers.md`.
 - `AddChallengeDetector<TDetector>()` adds a detector behind the generic one: the generic detector reads each response
   first, then the added detectors read, in the order added, a response it passed as content; the first verdict wins.
   Each is resolved as a singleton of its own type and asked once however often it is added.
 - `AddChallengeDetector(Type)` takes a type known only at run time, such as a reader that also implements
   `IChallengeDetector`; a type that is not a concrete implementation throws `ArgumentException`.
-- A detector only classifies a response as a challenge, block or rate limit, so the fetch backs the host off; nothing
+- A detector only classifies a response; `HostPauseRules` says whether that outcome backs the host off, and nothing
   solves or routes around what it finds.
 
 ## Brokers

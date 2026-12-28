@@ -2,6 +2,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -99,8 +100,16 @@ internal static class ContentSourceOverviewRules
     /// <summary>Reads the fetch outcome a host stored as its pause reason, in snake_case or the member name.</summary>
     private static FetchOutcomeType? HostOutcome(HostState host) => SnakeCaseEnum<FetchOutcomeType>.ReadStored(host.PauseReason);
 
-    /// <summary>Reads a lane's pause as its cause: a lane backs off only for a recorded challenge.</summary>
-    private static FetchOutcomeType? LaneOutcome(HostState host) => host.LaneReason is null ? null : FetchOutcomeType.Challenge;
+    /// <summary>Reads the outcome behind the kind a lane stored; a captcha or an interstitial is a challenge.</summary>
+    private static FetchOutcomeType? LaneOutcome(HostState host) => host.LaneReason is null ? null
+        : SnakeCaseEnum<ChallengeType>.ReadStored(host.LaneReason) switch
+        {
+            ChallengeType.WaitingRoom => FetchOutcomeType.WaitingRoom,
+            ChallengeType.LoginWall => FetchOutcomeType.LoginRequired,
+            ChallengeType.GeoBlock => FetchOutcomeType.Blocked,
+            ChallengeType.LegalRestriction => FetchOutcomeType.Restricted,
+            _ => FetchOutcomeType.Challenge,
+        };
 
     /// <summary>Represents a host's stored pace, pause and failures, with the worst of its lanes.</summary>
     /// <param name="MinDelayMs">The least gap between requests.</param>

@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="ru">
+<head><title>Проверка возраста</title></head>
+<body>
+<h1>Вам уже исполнилось 18 лет?</h1>
+<p>Сайт содержит материалы только для взрослых.</p>
+<form method="post"><button name="age" value="yes"><span>Да, мне есть 18</span></button><button name="age" value="no">Нет</button></form>
+</body>
+</html>

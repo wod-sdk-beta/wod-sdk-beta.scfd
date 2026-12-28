@@ -1,0 +1,24 @@
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Age verification: how shops and sites check it</title></head>
+<body>
+<h1>Age verification: how shops and sites check it</h1>
+<p>Every shop that sells something for adults has to answer one question first, and most of them answer it badly.</p>
+<p>The oldest answer is a person at a till who looks at a face and then at a passport. It is slow, and it works well enough.</p>
+<p>A website has no till. It shows the words "Are you 18 or older?" with two buttons, and believes whatever is pressed.</p>
+<p>Nobody who wrote such a question expects an honest child to press the second button. The page asks so that it has asked.</p>
+<p>Some countries now want proof: a card number, a scan of a document, or a yes from a service that has already seen one.</p>
+<p>Each of these trades privacy for certainty. A reader who only wanted to see a wine list may not wish to show a passport.</p>
+<p>The shops we visited in town had their own habits. One checked every customer under thirty, one checked nobody at all.</p>
+<p>The library has the gentlest rule: the adult room is upstairs, and the librarian at the stairs knows almost everybody.</p>
+<p>Cinemas print the limit on the ticket and on the poster, and the usher reads it out when a school group walks in.</p>
+<p>A concert hall told us that the limit on an evening is a promise to parents rather than a lock on the door.</p>
+<p>What would a good check look like? It asks once, keeps nothing, and tells the visitor plainly why it is asking.</p>
+<p>We have not found one yet. If your town has a shop that does this well, write to us and we will go and look.</p>
+<p>The next issue turns to opening hours, which every shop writes on its door and about half of them keep.</p>
+</body>
+<aside><p>Our letter comes once a week.</p><button>Continue</button></aside>
+</html>

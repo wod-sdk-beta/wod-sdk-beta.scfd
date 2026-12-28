@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
@@ -9,6 +10,25 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallengeDetector
 {
     private const int ShortPageLength = 2048;
+
+    // What a gate never holds as much of: a page past one of these has something of its own to read.
+    private const int ArticleTextLength = 1500;
+    private const int ListingItems = 5;
+    private const int ListingLinks = 8;
+
+    private static readonly string[] GeoPhrases =
+    [
+        "not available in your country", "not available in your region", "not available in your location", "unavailable in your country",
+        "unavailable in your region", "access from your country", "banned the country or region your IP address is in",
+        "недоступен в вашей стране", "недоступен в вашем регионе", "недоступна в вашей стране", "недоступна в вашем регионе",
+        "недоступно в вашей стране", "недоступно в вашем регионе",
+    ];
+
+    // The path segments of a sign-in page, without an extension.
+    private static readonly HashSet<string> LoginSegments = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "login", "log-in", "log_in", "signin", "sign-in", "sign_in", "auth", "sso", "wp-login", "kirish", "vhod",
+    };
 
     /// <inheritdoc />
     public string Key => "generic";
@@ -24,6 +44,10 @@ public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallen
             return Verdict(FetchOutcomeType.RateLimited, "http_throttled", retryAfter: retryAfter);
 
         string text = probe.Body;
+
+        if (IsLoginRedirect(probe))
+            return Verdict(FetchOutcomeType.LoginRequired, "login_redirect", ChallengeType.LoginWall, retryAfter);
+
         bool html = probe.ContentType?.Contains("html", StringComparison.OrdinalIgnoreCase) == true
             || text.TrimStart().StartsWith('<');
         if (html)
@@ -57,17 +81,95 @@ public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallen
         }
 
         if (HasCloudflareChallenge(probe.Headers))
-            return Verdict(FetchOutcomeType.Challenge, "cloudflare_challenge", retryAfter: retryAfter);
+            return Verdict(FetchOutcomeType.Challenge, "cloudflare_challenge", ChallengeType.JsInterstitial, retryAfter);
+        // A missing page may carry the phrase in its script texts, so only a refusal or a short or titled page counts.
+        if (probe.StatusCode is 403 or 451 or (>= 200 and < 300) && IsWallPhrase(probe, false, GeoPhrases))
+            return Verdict(FetchOutcomeType.Blocked, "geo_block", ChallengeType.GeoBlock, retryAfter);
+        if (probe.StatusCode == 451)
+            return Verdict(FetchOutcomeType.Restricted, "legal_restriction", ChallengeType.LegalRestriction, retryAfter);
+        // The question in place of a page is no content; it stops that page alone.
+        if (html && probe.StatusCode is >= 200 and < 300 && IsGate(text))
+            return Verdict(FetchOutcomeType.UnexpectedContent, "age_or_consent_gate", retryAfter: retryAfter);
 
         return probe.StatusCode is 401 or 403
             ? Verdict(FetchOutcomeType.Blocked, "http_refusal", retryAfter: retryAfter)
             : null;
     }
 
+    // A redirect from a page to the site's sign-in page refuses the page that was asked for.
+    private static bool IsLoginRedirect(ChallengeProbe probe) =>
+        probe.RequestUri.AbsolutePath != probe.FinalUri.AbsolutePath && !HasLoginSegment(probe.RequestUri)
+        && (HasLoginSegment(probe.FinalUri) || PasswordField().IsMatch(probe.Body)
+            && Has(Title().Match(probe.Body).Value, "log in", "login", "sign in", "вход", "войти", "kirish"));
+
+    private static bool HasLoginSegment(Uri uri) =>
+        uri.AbsolutePath.Split('/').Any(segment => LoginSegments.Contains(Path.GetFileNameWithoutExtension(segment)));
+
     // On an answered page a phrase alone is content: a wall also has it in the title, shows its form or says little else.
     private static bool IsWallPhrase(ChallengeProbe probe, bool hasForm, params string[] phrases) =>
         Has(probe.Body, phrases) && (probe.StatusCode is < 200 or >= 300 || hasForm || probe.Body.Length < ShortPageLength
             || Has(Title().Match(probe.Body).Value, phrases));
+
+    // A gate is short or titled so, asks for an age or a consent, offers the answer and holds nothing else to read.
+    private static bool IsGate(string body)
+    {
+        bool isTitled = GateQuestion().IsMatch(TextOf(Title().Match(body).Value));
+        // The title counts for a long page only when the probe holds its end: past a cut may stand the content.
+        bool isSmall = body.Length < ShortPageLength || isTitled && Has(body, "</body>", "</html>");
+
+        if (!isSmall || !ConfirmControl().IsMatch(body) || ArticleOrData().IsMatch(body)
+            || ListItem().Count(body) >= ListingItems || Link().Count(body) >= ListingLinks)
+            return false;
+
+        string text = TextOf(body);
+
+        return text.Length < ArticleTextLength && (isTitled || GateQuestion().IsMatch(text));
+    }
+
+    private static string TextOf(string html) =>
+        Spaces().Replace(WebUtility.HtmlDecode(Markup().Replace(html, " ")), " ").Trim();
+
+    // An age question, or a consent demanded before going on, in English, Russian and Uzbek.
+    [GeneratedRegex(
+        @"\bare you (?:at least |over )?(?:18|21)\b|\bare you of (?:legal )?age\b|\bage verification\b"
+        + @"|\b(?:confirm|verify) (?:your age\b|(?:that )?you(?: are|['’]re) (?:at least |over )?(?:18|21)\b)"
+        + @"|\b(?:you (?:must|need to|have to)|please) (?:accept|agree)\b[^.!?<]{0,80}\bto (?:continue|enter|proceed)\b"
+        + @"|\bto (?:continue|enter|proceed),? (?:you (?:must|need to|have to)|please) (?:accept|agree)\b"
+        + @"|\bвам (?:уже )?(?:есть|исполнилось|больше) 18\b|\bвам уже 18\b|\bвы достигли (?:18|совершеннолетия)"
+        + @"|\b(?:подтвердите|подтверждение|проверка) (?:(?:свой|ваш|своего|вашего) )?возраст"
+        + @"|\b(?:чтобы|для того чтобы) (?:продолжить|войти),? (?:пожалуйста, )?"
+        + @"(?:примите|согласитесь|необходимо|нужно)[^.!?<]{0,60}(?:услови|соглас|правил|соглашени|cookie)"
+        + @"|\bдля продолжения (?:необходимо|нужно|требуется)[^.!?<]{0,40}соглас"
+        + @"|\b18 yosh(?:ga|dan) (?:to.lgan|katta)mi|\byosh(?:ingiz)?ni tasdiql|\b18 ёш(?:га|дан) (?:тўлган|катта)ми"
+        + @"|\bёш(?:ингиз)?ни тасдиқл|\bdavom etish uchun\b[^.!?<]{0,80}\b(?:rozilik|rozi bo|qabul qil)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex GateQuestion();
+
+    // A button, a link or a submit input whose label answers yes, enters or accepts.
+    [GeneratedRegex(
+        @"(?:<(?:button|a)\b[^>]*>(?:\s*<[^>]*>)*[^<]{0,60}?"
+        + @"|<input\b(?=[^>]*\btype\s*=\s*[""']?(?:submit|button))[^>]*?\bvalue\s*=\s*[""'][^""'<>]{0,60}?)"
+        + @"\b(?:yes|enter|agree|accept|confirm|continue|i am|i['’]m|да|мне есть|мне уже|войти|принять|принимаю|согласен|согласна"
+        + @"|продолжить|подтвердить|подтверждаю|ha|kirish|roziman|tasdiqlayman|qabul qilaman|davom etish)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ConfirmControl();
+
+    [GeneratedRegex(@"<article\b|application/ld\+json|\bitem(?:scope|type)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ArticleOrData();
+
+    [GeneratedRegex(@"<li\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ListItem();
+
+    [GeneratedRegex(@"<a\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Link();
+
+    // What a reader never sees: scripts, styles, comments and the tags themselves.
+    [GeneratedRegex(@"<(script|style|noscript|title|template)\b[^>]*>.*?</\1\s*>|<!--.*?-->|<[^>]*>",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    private static partial Regex Markup();
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex Spaces();
 
     [GeneratedRegex("<title[^>]*>[^<]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Title();

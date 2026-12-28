@@ -6,7 +6,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Domtut;
 /// <summary>Restricts navigation to Domtut's server-rendered routes, keeping catalog filters across pages.</summary>
 internal static partial class DomtutUrls
 {
-    // Query fragments Domtut's robots.txt disallows (read 2026-11-14); a refused fetch would back the whole host off.
+    // Query fragments Domtut's robots.txt disallows (read 2026-11-14); no link with one is kept, as its read is refused.
     private static readonly string[] RobotsQueryFragments =
         ["sort=", "lat=", "height=", "floor=", "heat_system=", "max-price=", "min-price=", "min-area=", "max-area="];
 

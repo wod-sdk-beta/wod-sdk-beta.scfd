@@ -63,7 +63,7 @@ internal sealed partial class HostUnpauser(
             """
             UPDATE scfd.host_lane SET paused_until=NULL,consecutive_failures=0,updated_at=@now
             WHERE host_key=@host AND (@lane::text IS NULL OR lane=@lane) AND (paused_until IS NOT NULL OR consecutive_failures<>0);
-            UPDATE scfd.host_state SET paused_until=NULL,retry_after_until=NULL,pause_reason=NULL,updated_at=@now
+            UPDATE scfd.host_state SET paused_until=NULL,retry_after_until=NULL,pause_reason=NULL,pause_challenge_type=NULL,updated_at=@now
             WHERE host_key=@host AND (paused_until IS NOT NULL OR retry_after_until IS NOT NULL OR pause_reason IS NOT NULL)
             """, ct, ("host", hostKey), ("lane", lane), ("now", now));
         await transaction.CommitAsync(ct);

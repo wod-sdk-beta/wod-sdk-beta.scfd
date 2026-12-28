@@ -1,6 +1,6 @@
 # blockers/
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-29*
 
 > What can stop collection, and the level each blocker hits.
 > Purpose — one map to store, retry and explain blockers against.
@@ -31,9 +31,8 @@ Two trees meet at the source — content and network — and SCFD's own side add
 
 ## Kinds and resolvers
 
-The target, not built yet ([v0.4 Iteration 13](../../planning/version-track/v0.4/v0.4.md#iteration-13--blocker-detection)):
-each answer is classified into one blocker kind; that kind's resolvers run in order, and a resolved blocker fetches again.
-When no resolver is left, the blocked level pauses and the console says why.
+The kinds are detected as § What a read reports says. The resolvers are the target, not built yet: a kind's resolvers run in
+order, a resolved blocker fetches again, and when none is left the blocked level pauses and the console says why.
 
 | Kind | Level | Resolvers, in order |
 |---|---|---|
@@ -45,6 +44,7 @@ When no resolver is left, the blocked level pauses and the console says why.
 | Proxy or network sign-in (`407`, `511`, or a captive portal redirect) | egress | report the required network sign-in |
 | Cloudflare JS interstitial | host × egress | browser renderer → another egress |
 | Turnstile · reCAPTCHA · hCaptcha | host × egress | CAPTCHA solver |
+| Waiting room (a queue page) | host × egress | wait |
 | IP block: 403 by address | host × egress | another egress |
 | WAF request rule (an identified path, method, header, payload, or referrer rule) | path or host | report the matched rule |
 | Geo block | host × egress | an egress in the right region |
@@ -63,9 +63,58 @@ When no resolver is left, the blocked level pauses and the console says why.
 - Device checks and proof-of-work are challenge forms. Fingerprint or behavior scoring can trigger a challenge or denial.
 - A generic `403` or timeout leaves the cause unknown until the response or operator logs identify it.
 - every resolver is opt-in per source.
-- today the only resolver is waiting: a challenge, refusal, rate limit, HTTP error, network error or timeout pauses the host
-  with backoff, at least as long as `Retry-After`; the CAPTCHA solver, proxy routes and account sessions exist in
-  `sources/Integrations` but no refusal calls them, and `IBrowserRenderer` has no real implementation.
+- today the only resolver is waiting; the CAPTCHA solver, proxy routes and account sessions exist in `sources/Integrations`
+  but no refusal calls them, and `IBrowserRenderer` has no real implementation.
+
+## What a read reports
+
+Each kind has a sample answer in `tests/Scfd.Collection.Tests.Unit/Blockers/Corpus`, read by `BlockerCorpusTests`, and a run
+through the engine in `BlockerChainTests` unless the last column says why not. The samples are written for the tests, not taken
+from a site.
+
+| Kind | Outcome · `ChallengeType` | Stops | Not covered by a chain test |
+|---|---|---|---|
+| Rate limit | `RateLimited` | host | |
+| Network error · timeout · 5xx | `NetworkError` · `FetchTimeout` · `HttpError` | host | a silent host: `SlowHostReadTests` |
+| DNS filtering · network firewall · TLS or client certificate gate | `NetworkError`, not told apart | host | |
+| Proxy or network sign-in | `HttpError` (`407`, `511`), host; `InvalidRedirect` (a portal on another host), that read | host or path | |
+| Cloudflare JS interstitial | `Challenge` · `JsInterstitial`, also for a `cf-mitigated: challenge` header alone | host | |
+| Turnstile · reCAPTCHA · hCaptcha | `Challenge` · the widget's kind | host | |
+| Waiting room | `WaitingRoom` · `WaitingRoom` | host | |
+| IP block · WAF request rule · permission or entitlement | `Blocked`, not told apart | host | |
+| Geo block | `Blocked` · `GeoBlock`: a `403` or `451` that names the country or region, or a short or titled page that does | host | |
+| Legal restriction | `Restricted` · `LegalRestriction`: any other `451` | host | |
+| Login wall | `LoginRequired` · `LoginWall`: a wall page, or a redirect within the host to its sign-in page | host | |
+| Site interaction gate | `UnexpectedContent`, no kind: a page that is an age or consent gate and nothing else | path | |
+| JavaScript shell | the fetch reads a page; its reader says `RenderRequired`, the engine `CapabilityUnavailable` | path | |
+| Browser policy | none: a direct fetch is no browser, so these headers stop nothing | nothing | nothing to stop |
+| Request contract rejection | `HttpError` with `405`, `413`, `415`, `428` or `431` | path | |
+| Our egress failed | `NetworkError` from a dead proxy; `CapabilityUnavailable` when the route or session cannot be had, that read only | host or path | |
+| Capability missing | `CapabilityUnavailable` | path | |
+| Robots disallow | `RobotsDisallowed`: a rule stops its path; a `robots.txt` that answers `401` or `403` stops the host | path or host | |
+| Owner denied | `NotApproved`: the source's own routes leave the address out, nothing is sent | path | a person's decision, no answer to record |
+
+- `HostPauseRules` is the one rule of what pauses a host; the fetch handler and the engine's `WorkCompletion` both ask it, and
+  both take the length of a doubled pause from it. A stopped path ends that read alone: the run goes on with its other pages.
+- A host pauses in the fetch layer (`scfd.host_state`, 5 minutes doubled for each failure in a row, up to 1 hour) and on the
+  engine's lane (`scfd.host_lane`): a refusal 15 minutes doubled up to 16 hours, an HTTP or network error as long as the pause the
+  fetch layer names. A longer `Retry-After` wins, and the later of the two pauses ends the wait. A run ends at a refusal or a lost
+  connection; after an HTTP error its other pages wait for the end of the pause.
+- A `451` or a login wall may close one path or the whole source, which one answer cannot tell, so the host pauses.
+- A read that only meets a running pause repeats its outcome and its kind: the host state keeps both, in memory and in
+  `scfd.host_state.pause_challenge_type`. A read that succeeds drops the kind with the reason; after an operator's lift it is
+  never repeated. The engine keeps the lane's kind and counts no new failure for such a read.
+- The console's overview names a lane's pause by the outcome behind its kind: a waiting room, a login wall, a geo block
+  (`Blocked`) and a legal refusal (`Restricted`) as themselves, a captcha or an interstitial as `Challenge`.
+- A redirect to a sign-in page counts as the wall also when robots or the source's routes keep that page unread. A browser
+  render's final address is judged the same way.
+- A page is a gate only when all hold: under 2048 characters, or a title that asks an age or a consent on a page read to
+  its end; that question or demand in English, Russian or Uzbek; a button or link that answers it; no article, structured
+  data, five list items or eight links; under 1500 characters of text. When unsure it stays a page. The gate ends that read
+  alone: no pause, and no gate text is stored.
+- Craftfair: a whole page that carries Cloudflare's passive script (`/cdn-cgi/challenge-platform/`) reads as a challenge until the
+  developer decides its posture; the corpus case `craftfair-passive-script` pins it. An article that quotes a captcha's prompt
+  reads as one too (`false-wall-article-quoting-a-captcha`): a page read as a wall only waits.
 
 ## History
 

@@ -1,10 +1,11 @@
-using System.Data;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
+using WoD.Sdk.Beta.Be.Data.Postgres.Locks;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
@@ -25,10 +26,11 @@ internal sealed class PostgresFetchHostRepository(
     public async Task<IFetchHostLease> AcquireAsync(string host, CancellationToken cancellationToken)
     {
         var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        AdvisoryLockLease? held = null;
 
         try
         {
-            await connection.LockFetchHostAsync(transaction: null, host, cancellationToken);
+            held = await connection.AcquireSessionLockAsync(AdvisoryLocks.FetchHost(host), cancellationToken);
 
             await using (var command = new NpgsqlCommand("INSERT INTO scfd.host_state(host_key,next_allowed_at,updated_at) VALUES ($1,$2,$2) ON CONFLICT DO NOTHING", connection))
             {
@@ -40,38 +42,37 @@ internal sealed class PostgresFetchHostRepository(
             await using var read = new NpgsqlCommand(
                 """
                 SELECT next_allowed_at, retry_after_until, paused_until, pause_reason, consecutive_failures,
-                       adaptive_delay_ms, min_delay_ms, crawl_delay_s, robots::text
+                       adaptive_delay_ms, min_delay_ms, crawl_delay_s, robots::text, pause_challenge_type
                 FROM scfd.host_state WHERE host_key = $1
                 """, connection);
             read.Parameters.AddWithValue(host);
             await using var reader = await read.ExecuteReaderAsync(cancellationToken);
             await reader.ReadAsync(cancellationToken);
             string robots = reader.GetString(8);
+            string? reason = reader.IsDBNull(3) ? null : reader.GetString(3);
             var state = new FetchHostState
             {
                 NextAllowedAt = reader.GetFieldValue<DateTimeOffset>(0),
                 RetryAfterUntil = reader.IsDBNull(1) ? null : reader.GetFieldValue<DateTimeOffset>(1),
                 PausedUntil = reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
-                PauseReason = reader.IsDBNull(3) ? null : reader.GetString(3),
+                PauseReason = reason,
+                // The kind goes with its reason: an operator's lift clears the reason, and the next save the kind.
+                PauseChallengeType = reason is null || reader.IsDBNull(9) ? null : SnakeCaseEnum<ChallengeType>.ReadStored(reader.GetString(9)),
                 ConsecutiveFailures = reader.GetInt32(4),
                 AdaptiveDelayMilliseconds = reader.GetInt32(5),
                 MinimumDelayMilliseconds = reader.GetInt32(6),
                 CrawlDelaySeconds = reader.IsDBNull(7) ? null : reader.GetInt32(7),
                 Robots = JsonSerializer.Deserialize<Dictionary<string, RobotsAnswer>>(robots, JsonOptionsConstants.Default) ?? [],
             };
-            return new Lease(connection, clock, host, state, Stored(state));
+            return new Lease(connection, held, clock, host, state, Stored(state));
         }
         catch
         {
+            // The lock goes first: an idle pooled connection would keep it.
             await using (connection)
             {
-                // The lock may be granted already, and an idle pooled connection would keep it. A broken one has lost it.
-                if (connection.State == ConnectionState.Open)
-                {
-                    await using var unlock = new NpgsqlCommand(AdvisoryLocks.UnlockFetchHostSession, connection);
-                    unlock.Parameters.AddWithValue(host);
-                    await unlock.ExecuteNonQueryAsync(CancellationToken.None);
-                }
+                if (held is not null)
+                    await held.DisposeAsync();
             }
 
             throw;
@@ -81,7 +82,8 @@ internal sealed class PostgresFetchHostRepository(
     /// <summary>Returns the robots answers as the row stores them, so a save tells whether they changed.</summary>
     private static string Stored(FetchHostState state) => JsonSerializer.Serialize(state.Robots, JsonOptionsConstants.Default);
 
-    private sealed class Lease(NpgsqlConnection connection, IUtcClock clock, string host, FetchHostState state, string robots)
+    private sealed class Lease(
+        NpgsqlConnection connection, AdvisoryLockLease held, IUtcClock clock, string host, FetchHostState state, string robots)
         : IFetchHostLease, IStoreHostLease
     {
         private string robots = robots;
@@ -100,7 +102,8 @@ internal sealed class PostgresFetchHostRepository(
             await using var command = new NpgsqlCommand(
                 """
                 UPDATE scfd.host_state SET next_allowed_at=$2, retry_after_until=$3, paused_until=$4, pause_reason=$5,
-                    consecutive_failures=$6, adaptive_delay_ms=$7, crawl_delay_s=$8, robots=COALESCE($9, robots), updated_at=$10
+                    consecutive_failures=$6, adaptive_delay_ms=$7, crawl_delay_s=$8, robots=COALESCE($9, robots), updated_at=$10,
+                    pause_challenge_type=$11
                 WHERE host_key=$1
                 """, connection);
             command.Parameters.AddWithValue(host);
@@ -113,6 +116,7 @@ internal sealed class PostgresFetchHostRepository(
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (object?)State.CrawlDelaySeconds ?? DBNull.Value });
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Jsonb, Value = current == robots ? DBNull.Value : current });
             command.Parameters.AddWithValue(clock.UtcNow);
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)State.PauseChallengeType?.ToString() ?? DBNull.Value });
             await command.ExecuteNonQueryAsync(cancellationToken);
             robots = current;
         }
@@ -154,9 +158,7 @@ internal sealed class PostgresFetchHostRepository(
         {
             try
             {
-                await using var command = new NpgsqlCommand(AdvisoryLocks.UnlockFetchHostSession, connection);
-                command.Parameters.AddWithValue(host);
-                await command.ExecuteNonQueryAsync(CancellationToken.None);
+                await held.DisposeAsync();
             }
             finally
             {

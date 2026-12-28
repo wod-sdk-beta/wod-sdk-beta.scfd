@@ -1,0 +1,20 @@
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Concerts this week</title></head>
+<body>
+<div class="cookie-banner"><p>To continue, please accept cookies.</p><button>Accept</button><button>Settings</button></div>
+<article>
+<h1>Concerts this week</h1>
+<p>Five halls in the city open their doors this week, and three of them sell tickets at the entrance until the first song.</p>
+<p>The conservatory plays chamber music on Tuesday: a quartet of students, their teacher at the piano, and one new work.</p>
+<p>On Wednesday the old cinema turns into a jazz room. The tables are few, so come early or be ready to stand by the bar.</p>
+<p>Thursday belongs to the choir of the music school, which sings in the courtyard when the evening is warm enough for it.</p>
+<p>Friday is loud: two local bands share the stage of the palace of culture, and the doors open at seven for both of them.</p>
+<p>The weekend ends with an open-air evening in the park, free for everybody who brings something to sit on and stays late.</p>
+<p>Halls ask visitors to arrive a quarter of an hour before the start, since the ushers close the doors with the first note.</p>
+</article>
+</body>
+</html>

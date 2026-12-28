@@ -8,13 +8,58 @@ using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Testing;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
+using Scfd.Collection.Tests.Unit.Fetching;
 
 namespace Scfd.Tests.Integration.Capabilities;
 
+public sealed class PostgresFetchHostRepositoryConformanceTests : FetchHostRepositoryConformance, IAsyncLifetime
+{
+    private ModuleHost host = null!;
+    private PostgresFetchHostRepository repository = null!;
+
+    protected override IFetchHostRepository Repository => repository;
+
+    public async Task InitializeAsync()
+    {
+        host = await ModuleHost.StartAsync();
+        var source = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+        repository = new PostgresFetchHostRepository(source, new UtcClock(host.Clock));
+    }
+
+    public async Task DisposeAsync() => await host.DisposeAsync();
+}
+
 public sealed class PostgresFetchHostRepositoryTests
 {
+    [Theory]
+    [InlineData("turnstile")]
+    [InlineData("geo-block")]
+    [InlineData("legal-restriction")]
+    public async Task FetchAsync_ShouldRepeatTheKindOfThePause_WhileTheHostRowHoldsIt(string blocker)
+    {
+        await using var host = await ModuleHost.StartAsync();
+        var sample = BlockerCase.Read(Path.Combine(AppContext.BaseDirectory, "Blockers", blocker));
+        var page = new Uri("https://paused.example/item/1");
+        var origin = new BlockerOrigin().Raise(page, sample);
+        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock);
+        services.AddSingleton<IFetchHostRepository>(new PostgresFetchHostRepository(
+            host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), new UtcClock(host.Clock)));
+        services.AddSingleton<IFetchTransportFactory>(origin);
+        services.AddScfdFetching();
+        await using var provider = services.BuildServiceProvider(validateScopes: true);
+        var fetcher = provider.GetRequiredService<IPageFetcher>();
+        var request = new FetchRequest { Uri = page, RobotsPolicyType = RobotsPolicyType.Ignore };
+
+        await fetcher.FetchAsync(request);
+        var again = await fetcher.FetchAsync(request);
+
+        (again.OutcomeType, again.ChallengeType).Should().Be((sample.OutcomeType, sample.ChallengeType));
+        origin.Requests.Should().ContainSingle("the paused host is asked for nothing");
+    }
+
     [Fact]
     public async Task AcquireAsync_ShouldKeepHostStateAnd304Content_AcrossLeaseOwners()
     {
@@ -183,7 +228,7 @@ public sealed class PostgresFetchHostRepositoryTests
 
         clock.Advance(gap);
 
-        (await Task.WhenAll(first, second)).Should().OnlyContain(outcome => outcome == FetchOutcomeType.Ok);
+        (await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(20))).Should().OnlyContain(outcome => outcome == FetchOutcomeType.Ok);
 
         starts.Should().HaveCount(2);
         (starts[1] - starts[0]).Should().Be(gap, "the second start waits for the first reserved gap");
@@ -229,7 +274,10 @@ public sealed class PostgresFetchHostRepositoryTests
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             var timer = base.CreateTimer(callback, state, dueTime, period);
-            waiting.TrySetResult();
+
+            // Task.Delay hands its own task as the state; a request's deadline is a timer too, and no wait.
+            if (state is Task)
+                waiting.TrySetResult();
 
             return timer;
         }

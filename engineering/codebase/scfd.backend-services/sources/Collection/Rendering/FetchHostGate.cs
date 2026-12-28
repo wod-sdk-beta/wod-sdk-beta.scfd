@@ -104,6 +104,7 @@ internal sealed class FetchHostGate(
                 throw new FetchTransportUnavailableException("The host gate reads only the page it was given.");
 
             var document = await read(target, cancellationToken);
+            request.Options.Set(SourceFetchMetadata.LandedKey, document.FinalUrl);
             var response = new HttpResponseMessage((HttpStatusCode)document.StatusCode)
             {
                 RequestMessage = request, Content = new ByteArrayContent(document.Body.ToArray()),

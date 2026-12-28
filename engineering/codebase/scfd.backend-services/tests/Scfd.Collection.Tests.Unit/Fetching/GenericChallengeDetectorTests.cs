@@ -1,5 +1,4 @@
 using AwesomeAssertions;
-using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 
@@ -62,6 +61,85 @@ public sealed class GenericChallengeDetectorTests
         string page = $"<html>{wall}<body>{new string('a', 4000)}</body></html>";
 
         new GenericChallengeDetector(SystemUtcClock.Instance).Detect(Probe(status, page))!.OutcomeType.Should().Be(outcome);
+    }
+
+    /// <summary>The developer has not decided the source's posture yet, so the wait stays the answer.</summary>
+    [Fact]
+    public void Detect_ShouldReadCraftfairsWholePageAsAChallenge_WhenItCarriesCloudflaresPassiveScript()
+    {
+        string page = $"<html><title>Craft fair</title><body>{new string('a', 4000)}<script src='/cdn-cgi/challenge-platform/scripts/jsd/main.js'></script></body></html>";
+
+        var verdict = new GenericChallengeDetector(SystemUtcClock.Instance).Detect(Probe(200, page));
+
+        (verdict!.OutcomeType, verdict.Type).Should().Be((FetchOutcomeType.Challenge, ChallengeType.JsInterstitial));
+    }
+
+    [Theory]
+    [InlineData(200, "<title>Not available in your country</title>", FetchOutcomeType.Blocked)]
+    [InlineData(200, "<p>Not available in your country</p>", null)]
+    [InlineData(404, "<p>Not available in your country</p>", null)]
+    [InlineData(403, "<p>Not available in your country</p>", FetchOutcomeType.Blocked)]
+    public void Detect_ShouldNameAGeoBlock_OnlyWhenALongPageIsARefusalOrSaysSoInItsTitle(int status, string sign, FetchOutcomeType? outcome)
+    {
+        var verdict = new GenericChallengeDetector(SystemUtcClock.Instance).Detect(Probe(status, $"<html>{sign}{new string('a', 4000)}</html>"));
+
+        verdict?.OutcomeType.Should().Be(outcome);
+        verdict?.Type.Should().Be(ChallengeType.GeoBlock);
+        (verdict is null).Should().Be(outcome is null);
+    }
+
+    [Theory]
+    [InlineData("/item/1", "/uz/Login.aspx", true)]
+    [InlineData("/item/1", "/users/sign_in/", true)]
+    [InlineData("/item/1", "/news/login-tips", false)]
+    [InlineData("/login", "/login/form", false)]
+    [InlineData("/login", "/login", false)]
+    public void Detect_ShouldNameTheLoginWall_WhenAPageLandedOnTheSignInPage(string asked, string answered, bool isWall)
+    {
+        var probe = Probe(200, $"<html><h1>Welcome</h1>{new string('a', 4000)}</html>") with
+        {
+            RequestUri = new Uri("https://example.com" + asked), FinalUri = new Uri("https://example.com" + answered),
+        };
+
+        new GenericChallengeDetector(SystemUtcClock.Instance).Detect(probe)?.Type.Should().Be(isWall ? ChallengeType.LoginWall : null);
+        (new GenericChallengeDetector(SystemUtcClock.Instance).Detect(probe) is not null).Should().Be(isWall);
+    }
+
+    [Theory]
+    [InlineData("<title>Age verification</title>", "<button>Enter</button>")]
+    [InlineData("<title>Welcome</title><p>Please confirm your age.</p>", "<a href='/in'>Yes, I am over 18</a>")]
+    [InlineData("<p>Ёшингизни тасдиқланг</p>", "<input type='submit' value='Ha'>")]
+    [InlineData("<p>Чтобы продолжить, примите условия сайта.</p>", "<button type='button'>Принимаю</button>")]
+    public void Detect_ShouldNameTheGate_WhenTheWholePageIsItsQuestion(string question, string control)
+    {
+        var verdict = new GenericChallengeDetector(SystemUtcClock.Instance).Detect(Probe(200, $"<html>{question}{control}</html>"));
+
+        (verdict!.OutcomeType, verdict.Type).Should().Be((FetchOutcomeType.UnexpectedContent, (ChallengeType?)null));
+    }
+
+    [Fact]
+    public void Detect_ShouldNameTheGateByItsTitle_WhenItsStylesMakeThePageLong()
+    {
+        string page = $"<html><head><title>Age verification</title><style>{new string('a', 4000)}</style></head><button>Yes</button></html>";
+        var detector = new GenericChallengeDetector(SystemUtcClock.Instance);
+
+        detector.Detect(Probe(200, page))!.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
+        detector.Detect(Probe(200, page.Replace("</html>", "", StringComparison.Ordinal))).Should().BeNull("a probe cut short may miss the content");
+    }
+
+    [Theory]
+    [InlineData(200, "<p>Are you 18 or older? Bring your passport.</p><button>Buy a ticket</button>")]
+    [InlineData(200, "<p>Are you 18 or older?</p><p>No buttons here.</p>")]
+    [InlineData(200, "<p>By continuing you agree to our use of cookies.</p><button>Accept</button>")]
+    [InlineData(200, "<title>Night show 18+</title><p>Doors open at nine.</p><button>Enter</button>")]
+    [InlineData(200, "<script>var ask = 'confirm your age';</script><p>Doors open at nine.</p><button>Yes</button>")]
+    [InlineData(200, "<p>Confirm your age.</p><button>Yes</button><script type='application/ld+json'>{}</script>")]
+    [InlineData(200, "<p>Confirm your age.</p><button>Yes</button><article><h1>A wine list</h1></article>")]
+    [InlineData(200, "<p>Confirm your age.</p><button>Yes</button><ul><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li></ul>")]
+    [InlineData(404, "<p>Confirm your age.</p><button>Yes</button>")]
+    public void Detect_ShouldKeepItAPage_WhenItIsNotSurelyAGate(int status, string page)
+    {
+        new GenericChallengeDetector(SystemUtcClock.Instance).Detect(Probe(status, $"<html>{page}</html>")).Should().BeNull();
     }
 
     [Fact]

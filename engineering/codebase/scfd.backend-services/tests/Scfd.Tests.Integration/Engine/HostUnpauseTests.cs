@@ -123,6 +123,26 @@ public sealed class HostUnpauseTests
         EngineHost.Data(await lifting.WaitAsync(TimeSpan.FromSeconds(20))).HostPausedUntilUtc.Should().Be(until);
     }
 
+    [Fact]
+    public async Task UnpauseHost_ShouldLeaveNoKindForTheNextRead_WhenItLiftsAKindedPause()
+    {
+        const string Kinds = "SELECT count(*) FROM scfd.host_state WHERE pause_challenge_type IS NOT NULL";
+        await using var host = await EngineHost.StartAsync();
+        var database = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
+        var until = host.Clock.GetUtcNow().AddHours(2);
+        await host.ExecuteAsync("""
+            INSERT INTO scfd.host_state(host_key,next_allowed_at,paused_until,pause_reason,pause_challenge_type,updated_at)
+            VALUES('mstar.uz',@now,@until,'Blocked','GeoBlock',@now)
+            """, ("now", host.Clock.GetUtcNow()), ("until", until));
+        var hosts = new PostgresFetchHostRepository(database, new UtcClock(host.Clock));
+
+        EngineHost.Data(await new HostUnpauser(database, new UtcClock(host.Clock), NullLogger<HostUnpauser>.Instance).UnpauseHostAsync("mstar.uz"));
+
+        (await host.ScalarAsync<long>(Kinds)).Should().Be(0, "the lift clears the kind with the pause it named");
+        await using var lease = await hosts.AcquireAsync("mstar.uz", CancellationToken.None);
+        lease.State.PauseChallengeType.Should().BeNull();
+    }
+
     private static string Message(Result<HostUnpause> result) => result.Should().BeOfType<Result<HostUnpause>.Failure>().Subject.Error.Message;
 
     private static void Fixtures(EngineHost host, int count)

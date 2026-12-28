@@ -1,6 +1,7 @@
 using System.Net;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -123,5 +124,34 @@ public sealed class FetchHostGateTests
         renderer.Page(TestRegistry.Ad("1"), "shell");
 
         (await Collector.CollectAsync(Request(TestRegistry.Ad("1")))).OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
+    }
+
+    [Theory]
+    [InlineData("/login?next=/ad/1", "ad 1")]
+    [InlineData("/account", "<title>Sign in</title><form><input type=\"password\"></form>")]
+    public async Task Collect_ShouldReportTheLoginWallAndPauseTheHost_WhenTheRenderEndsAtASignInPage(string landing, string html)
+    {
+        renderer.Page(TestRegistry.Ad("1"), html, finalUrl: new Uri(TestRegistry.Ad("1"), landing));
+
+        var first = await Collector.CollectAsync(Request(TestRegistry.Ad("1")));
+        var second = await Collector.CollectAsync(Request(TestRegistry.Ad("2")));
+
+        (first.OutcomeType, first.ChallengeType).Should().Be((FetchOutcomeType.LoginRequired, ChallengeType.LoginWall));
+        first.Read.Should().BeNull("the sign-in page is no ad");
+        host.Hosts.State.PausedUntil.Should().BeAfter(host.Clock.GetUtcNow());
+        second.OutcomeType.Should().Be(FetchOutcomeType.LoginRequired);
+        renderer.Requests.Should().ContainSingle("a paused host gets no render");
+    }
+
+    [Theory]
+    [InlineData("/ad/1", "/ad/1-two-rooms")]
+    [InlineData("/login", "/login?step=2")]
+    public async Task Collect_ShouldReadThePage_WhenTheRenderEndsAtNoNewSignInPage(string path, string landing)
+    {
+        var asked = new Uri(TestRegistry.Ad("1"), path);
+        renderer.Page(asked, "ad 1", finalUrl: new Uri(asked, landing));
+
+        (await Collector.CollectAsync(Request(asked))).OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        host.Hosts.State.PausedUntil.Should().BeNull();
     }
 }

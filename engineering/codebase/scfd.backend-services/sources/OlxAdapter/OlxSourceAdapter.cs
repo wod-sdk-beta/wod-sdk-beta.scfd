@@ -14,7 +14,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
 public sealed partial class OlxSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog,
     IContentSourcePipelineValidator
 {
-    // Query fragments OLX's robots.txt disallows (read 2026-12-23); a refused fetch would back the whole host off.
+    // Query fragments OLX's robots.txt disallows (read 2026-12-23); a run that starts at such an address is refused.
     private static readonly string[] RobotsQueryFragments = ["search[", "reason=", "ad_reason"];
 
     /// <summary>Holds the published Tashkent long-term apartment catalog.</summary>

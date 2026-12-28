@@ -130,6 +130,49 @@ public sealed class PageFetcherTests
         host.Transport.Requests.Should().ContainSingle().Which.Uri.AbsolutePath.Should().Be("/catalog/ad");
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Fetch_ShouldReportTheLoginWall_WhenRobotsOrTheSourceKeepItsSignInPageUnread(bool robots, bool paced)
+    {
+        var host = new FetchTestHost();
+        var redirect = FetchTestHost.Response(HttpStatusCode.Redirect);
+        redirect.Headers.Location = new Uri("https://example.com/account/login?next=%2Fcatalog%2Fad");
+        host.Transport.SendOverride = (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath == "/robots.txt"
+            ? FetchTestHost.Response(body: "User-agent: *\nDisallow: /account/", type: "text/plain") : redirect);
+
+        FetchResponse result = await host.Fetcher.FetchAsync(new FetchRequest
+        {
+            Uri = new Uri("https://example.com/catalog/ad"), RobotsPolicyType = robots ? RobotsPolicyType.Obey : RobotsPolicyType.Ignore,
+            DestinationPolicy = robots ? null : new CatalogPolicy(), Pace = paced ? new RequestPace() : null,
+        });
+
+        (result.OutcomeType, result.ChallengeType).Should().Be((FetchOutcomeType.LoginRequired, ChallengeType.LoginWall));
+        result.RetryAfter.Should().Be(host.Options.RefusalBackoff);
+        host.Hosts.State.PausedUntil.Should().Be(host.Clock.Now + host.Options.RefusalBackoff, "every other page may lead to the same sign-in page");
+        host.Transport.Requests.Select(request => request.Uri.AbsolutePath).Should().NotContain("/account/login");
+    }
+
+    [Fact]
+    public async Task Fetch_ShouldReadThePage_WhenItsRedirectOnlyPassesThroughASignInPage()
+    {
+        var host = new FetchTestHost();
+        foreach (string location in new[] { "/auth/check", "/catalog/ad?checked=1" })
+        {
+            var redirect = FetchTestHost.Response(HttpStatusCode.Redirect);
+            redirect.Headers.Location = new Uri(location, UriKind.Relative);
+            host.Transport.Responses.Enqueue(redirect);
+        }
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "ad"));
+
+        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/catalog/ad"), RobotsPolicyType = RobotsPolicyType.Ignore });
+
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
+        host.Hosts.State.PausedUntil.Should().BeNull();
+    }
+
     private sealed class CatalogPolicy : IFetchDestinationPolicy
     {
         public bool IsAllowed(Uri destination) => destination.AbsolutePath.StartsWith("/catalog/", StringComparison.Ordinal);
@@ -157,6 +200,19 @@ public sealed class PageFetcherTests
 
         result.OutcomeType.Should().Be(FetchOutcomeType.RobotsDisallowed);
         host.Transport.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task FetchAsync_ShouldReadThePage_WhenRobotsAnswersWithAGatePage()
+    {
+        var host = new FetchTestHost();
+        host.Transport.Responses.Enqueue(FetchTestHost.Response(body: "<p>Confirm your age.</p><button>Yes</button>"));
+        host.Transport.Responses.Enqueue(FetchTestHost.Response());
+
+        var result = await host.Fetcher.FetchAsync(new FetchRequest { Uri = new Uri("https://example.com/a") });
+
+        result.OutcomeType.Should().Be(FetchOutcomeType.Ok, "a gate is a page's answer, and this one holds no rule");
+        host.Hosts.State.PausedUntil.Should().BeNull();
     }
 
     [Fact]

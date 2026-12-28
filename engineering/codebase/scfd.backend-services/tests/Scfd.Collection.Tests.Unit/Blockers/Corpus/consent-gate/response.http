@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Before you continue</title></head>
+<body>
+<p>To continue, you must accept our terms of use.</p>
+<p><a href="/terms">Terms of use</a></p>
+<form method="post"><input type="submit" name="consent" value="I agree"></form>
+</body>
+</html>

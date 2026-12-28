@@ -1,0 +1,15 @@
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Stand-up night 18+</title>
+<script type="application/ld+json">{"@type":"Event","name":"Stand-up night","startDate":"2026-11-06T20:00:00+05:00","typicalAgeRange":"18-"}</script></head>
+<body>
+<h1>Stand-up night 18+</h1>
+<p>Four comedians from Tashkent and Samarkand try new material for two hours, with a break after the second set.</p>
+<p>The evening is for adults. We confirm your age at the door, so bring a passport or a driving licence.</p>
+<p>Please confirm your age before you pay.</p>
+<button>Continue</button>
+</body>
+</html>

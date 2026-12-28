@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
@@ -104,6 +105,22 @@ public sealed class ContentSourceRequestGateTests
             repository.Lease.State.RetryAfterUntil.Should().Be(Now.AddSeconds(2 + cooldown));
         else
             repository.Lease.State.RetryAfterUntil.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(FetchOutcomeType.Ok, null)]
+    [InlineData(FetchOutcomeType.RateLimited, 30)]
+    public async Task CompleteAsync_ShouldDropTheEarlierPausesKind_WhenTheReadSucceedsOrIsAskedToWait(FetchOutcomeType result, int? cooldownSeconds)
+    {
+        var repository = new RecordingFetchHostRepository();
+        repository.Lease.State.PausedUntil = Now.AddSeconds(-1);
+        repository.Lease.State.PauseReason = "blocked";
+        repository.Lease.State.PauseChallengeType = ChallengeType.GeoBlock;
+        await using var reservation = await ContentSourceRequestGate.AcquireAsync(repository, "shared.example", Clock, Time, default);
+
+        await reservation.CompleteAsync(result, cooldownSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null, default);
+
+        repository.Lease.State.PauseChallengeType.Should().BeNull();
     }
 
     private sealed class FixedClock : TimeProvider

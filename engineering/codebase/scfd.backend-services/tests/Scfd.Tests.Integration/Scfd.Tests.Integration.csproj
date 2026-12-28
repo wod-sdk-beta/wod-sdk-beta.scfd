@@ -30,10 +30,16 @@
     <ProjectReference Include="..\..\sources\OlxAdapter\WoD.Sdk.Beta.Be.ScfdAdapters.Olx.csproj" />
     <ProjectReference Include="..\..\sources\Afisha\WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.csproj" />
     <ProjectReference Include="..\Shared\Scfd.Tests.Shared.csproj" />
+    <!-- The blocker chain runs the Collection corpus through the engine. -->
+    <ProjectReference Include="..\..\sources\Collection.Testing\WoD.Sdk.Beta.Be.Scfd.Collection.Testing.csproj" />
+    <None Include="..\Scfd.Collection.Tests.Unit\Blockers\Corpus\**" LinkBase="Blockers" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The store's host repository passes the suite the in-memory one passes. -->
+    <Compile Include="..\Scfd.Collection.Tests.Unit\Fetching\FetchHostRepositoryConformance.cs" Link="Capabilities\FetchHostRepositoryConformance.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="WoD.Sdk.Beta.Be.Ai.Budgets" />
   </ItemGroup>
 
 

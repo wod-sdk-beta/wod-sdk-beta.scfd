@@ -159,6 +159,20 @@ public sealed class ContentSourceOverviewRulesTests
     }
 
     [Theory]
+    [InlineData("CaptchaTurnstile", FetchOutcomeType.Challenge)]
+    [InlineData("JsInterstitial", FetchOutcomeType.Challenge)]
+    [InlineData("WaitingRoom", FetchOutcomeType.WaitingRoom)]
+    [InlineData("LoginWall", FetchOutcomeType.LoginRequired)]
+    [InlineData("GeoBlock", FetchOutcomeType.Blocked)]
+    [InlineData("LegalRestriction", FetchOutcomeType.Restricted)]
+    public void Health_ShouldNameTheOutcomeOfTheLanesKind_WhenTheLanePauseLastsLongest(string kind, FetchOutcomeType outcome)
+    {
+        var host = new ContentSourceOverviewRules.HostState(5000, Now.AddMinutes(5), "RateLimited", 1, Now.AddMinutes(30), kind, 1);
+
+        ContentSourceOverviewRules.Health("www.afisha.uz", host, null, Now).PauseReasonType.Should().Be(outcome);
+    }
+
+    [Theory]
     [InlineData("rate_limited")]
     [InlineData("RateLimited")]
     public void Health_ShouldReadTheHostsPauseOutcome_InTheStoredOrTheOlderForm(string stored)

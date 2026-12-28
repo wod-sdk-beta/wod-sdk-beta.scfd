@@ -76,6 +76,7 @@ internal static class ContentSourceRequestGate
             {
                 lease.State.ConsecutiveFailures = 0;
                 lease.State.PauseReason = null;
+                lease.State.PauseChallengeType = null;
                 lease.State.PausedUntil = null;
                 lease.State.RetryAfterUntil = null;
             }
@@ -86,6 +87,7 @@ internal static class ContentSourceRequestGate
                 if (lease.State.RetryAfterUntil is null || lease.State.RetryAfterUntil < until)
                     lease.State.RetryAfterUntil = until;
                 lease.State.PauseReason = SnakeCaseEnum<FetchOutcomeType>.ToText(FetchOutcomeType.RateLimited);
+                lease.State.PauseChallengeType = null;
             }
             lease.State.NextAllowedAt = now + gap;
             await lease.SaveAsync(cancellationToken);
