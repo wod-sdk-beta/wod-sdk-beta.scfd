@@ -315,6 +315,43 @@ public sealed class PostgresDiscoveryRepositoryTests
             .Should().Be("ok Another run took this listing over; nothing was requested.");
     }
 
+    [Fact]
+    public async Task FollowUp_ShouldReadAListingOnce_WhenItsPipelineIsPausedWhileAWorkerReadsIt()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(Host);
+        using var scope = host.Services.CreateScope();
+        var section = await DeclareSectionAsync(scope.ServiceProvider, registration.PipelineId);
+        PublishCatalog(host, "2026-10-25T09:00:00Z");
+        host.Fetcher.Set(Detail, EventPage);
+        await RunAsync(host, registration.PipelineId, WorkType.PostPreviewCapture);
+        await RunAsync(host, section.Id, WorkType.PostPreviewCapture);
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
+        var held = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostFollowUpCapture));
+        var reading = await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None);
+        EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, true));
+
+        var other = EngineHost.Data(await runs.StartAsync(section.Id, WorkType.PostFollowUpCapture));
+        await engine.ExecuteAsync(reading!, CancellationToken.None);
+        await host.DrainAsync();
+
+        host.Fetcher.Calls.Count(url => url == Detail).Should().Be(1, "the worker still reads it for the paused pipeline");
+        other.CompletionReasonType.Should().Be(RunReasonType.NoItems);
+        EngineHost.Data(await runs.GetAsync(held.Id)).Captured.Should().Be(1);
+
+        // A worker that died reads nothing: once its lease ran out, another section may take the listing.
+        PublishCatalog(host, "2026-10-26T09:00:00Z");
+        await RunAsync(host, section.Id, WorkType.PostPreviewCapture);
+        EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, false));
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostFollowUpCapture));
+        (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None)).Should().NotBeNull();
+        EngineHost.Data(await runs.SetPausedAsync(registration.PipelineId, true));
+        await RunAsync(host, section.Id, WorkType.PostFollowUpCapture);
+
+        host.Fetcher.Calls.Count(url => url == Detail).Should().Be(2);
+    }
+
     /// <summary>Declares a second section, the catalog page's own, on a pipeline's source.</summary>
     private static async Task<PipelineModel> DeclareSectionAsync(IServiceProvider services, Guid pipelineId)
     {

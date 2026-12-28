@@ -125,6 +125,36 @@ public sealed class ProcessingAdmissionTests
     }
 
     [Fact]
+    public async Task Processing_ShouldCallTheModelOnce_WhenThePipelineIsPausedDuringTheCall()
+    {
+        var processor = new RecordingProcessor();
+        await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));
+        var registration = await host.RegisterAsync();
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var registry = services.GetRequiredService<IRegistrationBroker>();
+        var runs = services.GetRequiredService<IRunBroker>();
+        var engine = services.GetRequiredService<ScfdEngine>();
+        var whole = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(whole.ContentSourceId)).ValueOrThrow();
+        var page = (await registry.GetPipelineAsync((await host.RegisterAsync(
+            pipelineScope: new() { Url = $"https://{source.Url.IdnHost}/listing" })).PipelineId)).ValueOrThrow();
+        await SaveReadingAsync(services, whole, source, host.Clock.GetUtcNow());
+        await SetPromptAsync(services, whole, source, processor.Key, 1);
+        await SetPromptAsync(services, page, source, processor.Key, 1);
+        var held = (await runs.StartAsync(whole.Id, WorkType.PostContentProcessing)).ValueOrThrow();
+        var calling = await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None);
+        (await runs.SetPausedAsync(whole.Id, true)).ValueOrThrow();
+
+        (await runs.StartAsync(page.Id, WorkType.PostContentProcessing)).ValueOrThrow().CompletionReasonType.Should().Be(RunReasonType.NoItems);
+        await engine.ExecuteAsync(calling!, CancellationToken.None);
+        await host.DrainAsync();
+
+        processor.Calls.Should().ContainSingle();
+        (await runs.GetAsync(held.Id)).ValueOrThrow().Captured.Should().Be(1, "the call that was paid for keeps its result");
+    }
+
+    [Fact]
     public async Task ContentSourceOptOut_ShouldRefuseNewWorkAndStopAnAlreadyQueuedCall()
     {
         var processor = new RecordingProcessor();

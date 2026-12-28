@@ -16,10 +16,28 @@ internal sealed partial class StepTrace(
     NpgsqlDataSource database, StepItem item, string leaseOwner, IUtcClock clock, ILogger logger, CancellationToken workerToken)
     : ICaptureProcessTrace
 {
+    /// <summary>Holds how many refused captures a trace names, and how much of each address it keeps.</summary>
+    private const int MaxRefusedShown = 10, MaxRefusedAddress = 300;
+
     private readonly List<RunOperationModel> operations = [];
+    private readonly List<string> refused = [];
 
     /// <summary>Gets or sets the connection of the step's last request lease, which holds a host's lock while open.</summary>
     internal NpgsqlConnection? LeaseConnection { get; set; }
+
+    /// <summary>Gets which captures the store refused and the kind of each refusal, or null when it took all.</summary>
+    internal string? Refused => refused.Count == 0 ? null
+        : $"Refused {refused.Count}: {string.Join(", ", refused.Take(MaxRefusedShown))}{(refused.Count > MaxRefusedShown ? ", …" : "")}.";
+
+    /// <summary>Notes a capture the store refused, by its address or key and the refusal's kind alone.</summary>
+    internal void Refuse(Capture capture, Exception refusal)
+    {
+        // A stored trace holds no credentials, so an address goes without the user a URL may name.
+        string name = Uri.TryCreate(capture.Url, UriKind.Absolute, out Uri? url) && url.Scheme is "http" or "https"
+            ? url.GetComponents(UriComponents.AbsoluteUri & ~UriComponents.UserInfo, UriFormat.UriEscaped) : capture.ExternalKey;
+        string kind = refusal is WorkCompletion.StoreRefusalException { ErrorType: var type } ? type.ToString() : ExceptionNames.NameOf(refusal);
+        refused.Add($"{(name.Length > MaxRefusedAddress ? name[..MaxRefusedAddress] + "…" : name)} ({kind})");
+    }
 
     internal string Snapshot() => StoredText.CleanJson(StoreJson.Write(operations));
 

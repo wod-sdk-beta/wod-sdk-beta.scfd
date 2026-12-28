@@ -14,7 +14,7 @@ internal static class PostgresProcessingRepository
 {
     internal const string Step = "process";
     // Each in-scope link's current reading with no result under the stage's key, or a due retryable one that no
-    // run of an active pipeline holds.
+    // run of an active pipeline holds and no worker processes.
     private const string DueReadings = """
         FROM scfd.post_links link
         JOIN scfd.link_readings reading ON reading.link_id=link.id
@@ -30,7 +30,9 @@ internal static class PostgresProcessingRepository
           AND (@since::timestamptz IS NULL OR post.published_at>=@since)
           AND (result.capture_id IS NULL OR (result.result IS NULL AND result.next_ready_at<=@now AND NOT EXISTS (
             SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
-            WHERE r.id=result.run_id AND r.status IN ('queued','running','paused') AND p.status='active')))
+            WHERE r.id=result.run_id AND r.status IN ('queued','running','paused') AND (p.status='active' OR EXISTS (
+              SELECT 1 FROM scfd.work_item w WHERE w.run_id=r.id AND w.state='running' AND w.lease_until>@now
+                AND w.target=reading.capture_id::text)))))
         """;
 
     /// <summary>Reads whether <see cref="SeedAsync"/> would find at least one reading to process now.</summary>
