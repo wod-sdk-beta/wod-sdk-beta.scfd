@@ -29,6 +29,7 @@ public sealed class OcharoContentSourceProvisioner
     private readonly IContentSourceModeService modes;
     private readonly IPipelineScheduleService schedules;
     private readonly IDeliveryBroker delivery;
+    private readonly IEnumerable<PipelinePlanDeclaration> plans;
     private readonly IContentSourceCatalogRecords? records;
     private readonly OcharoRegisteredSources registered;
 
@@ -38,17 +39,19 @@ public sealed class OcharoContentSourceProvisioner
     /// <param name="modes">The operator's change of a source's model processing mode.</param>
     /// <param name="schedules">The switch of a stored pipeline's schedules.</param>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
+    /// <param name="plans">The host's pipeline plans, which say what a planned pipeline still collects.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sources to provision, or none for the instance's set.</param>
     internal OcharoContentSourceProvisioner(IRegistrationBroker registry, EligibleContentSources eligible, IContentSourceModeService modes,
-        IPipelineScheduleService schedules, IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null,
-        OcharoRegisteredSources? registered = null)
+        IPipelineScheduleService schedules, IDeliveryBroker delivery, IEnumerable<PipelinePlanDeclaration> plans,
+        IContentSourceCatalogRecords? records = null, OcharoRegisteredSources? registered = null)
     {
         this.registry = registry;
         this.eligible = eligible;
         this.modes = modes;
         this.schedules = schedules;
         this.delivery = delivery;
+        this.plans = plans;
         this.records = records;
         this.registered = registered ?? OcharoRegisteredSources.Current;
     }
@@ -149,7 +152,7 @@ public sealed class OcharoContentSourceProvisioner
 
                 PipelineModel? pipeline = SetupLookup.Pipeline(pipelines, source.Id, channel.TargetKey, seed);
                 // The startup sync wrote a planned pipeline with its values; setup only turns its schedules on.
-                var cadence = pipeline?.TargetKey is not null ? ScheduleProvisioning.Planned(pipeline) :
+                var cadence = pipeline?.TargetKey is not null ? ScheduleProvisioning.Planned(pipeline, source.Key, plans) :
                 [
                     instagramHourly is { } hourly ? InstagramCapture(publisher, channel, hourly) : profile.Cadence.Declare(enableSchedules && !instagram),
                 ];

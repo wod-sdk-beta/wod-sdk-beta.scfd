@@ -1,9 +1,11 @@
+using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Files.Uploads;
@@ -174,6 +176,27 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         error.Failures.Should().ContainSingle().Which.Error.Should().BeSameAs(store.UpsertError);
     }
 
+    [Theory]
+    [InlineData("<script>alert(1)</script>")]
+    [InlineData("<a href=\"javascript:alert(1)\"><path d=\"M0 0\"/></a>")]
+    public async Task UploadLogosAsync_ShouldRefuseASvgLogoOutsideTheAllowList_BeforeAnyUpload(string inner)
+    {
+        var logo = new FileContentSpec
+        {
+            ContentType = "image/svg+xml", Content = Encoding.UTF8.GetBytes($"<svg xmlns=\"http://www.w3.org/2000/svg\">{inner}</svg>"),
+        };
+        var uploads = new CountingUploads();
+
+        var refused = await Sync(uploads).UploadLogosAsync([SyncSamples.Publisher("fair"), SyncSamples.Publisher("market") with { Logo = logo }]);
+
+        var error = refused.Should().BeOfType<Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Failure>().Subject.Error
+            .Should().BeOfType<ContentPackageSyncError>().Subject;
+        error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
+        error.ContentPublisherKey.Should().Be(new OrganizationKey("market"));
+        error.Type.Should().Be(AppErrorType.Validation);
+        uploads.Count.Should().Be(0, "no publisher's logo goes to Files once one is refused");
+    }
+
     [Fact]
     public async Task UploadLogosAsync_ShouldKeepTheStoredFile_WhenItHoldsTheSameBytes()
     {
@@ -198,11 +221,11 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync() => await files.DisposeAsync();
 
-    private ContentPublisherSyncService Sync()
+    private ContentPublisherSyncService Sync(IFileUploadsBroker? uploads = null)
     {
         var scope = files.CreateScope();
         return new(store, scope.ServiceProvider.GetRequiredService<IFileStoreBroker>(),
-            scope.ServiceProvider.GetRequiredService<IFileUploadsBroker>(), Options.Create(new ScfdModuleOptions()),
+            uploads ?? scope.ServiceProvider.GetRequiredService<IFileUploadsBroker>(), Options.Create(new ScfdModuleOptions()),
             new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
     }
 
@@ -235,4 +258,16 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     private static ContentPackageSyncError Failed(Result<ContentPublisherSyncOutcome> result) =>
         result.Should().BeOfType<Result<ContentPublisherSyncOutcome>.Failure>().Subject.Error
             .Should().BeOfType<ContentPackageSyncError>().Subject;
+
+    /// <summary>Counts the uploads and refuses every one.</summary>
+    private sealed class CountingUploads : IFileUploadsBroker
+    {
+        public int Count { get; private set; }
+
+        public Task<Result<FileModel>> UploadAsync(Stream content, UploadSpec spec, CancellationToken cancellationToken = default)
+        {
+            Count++;
+            return Task.FromResult(Result<FileModel>.Fail(AppErrorFactory.ExternalUnavailable("No upload is expected.")));
+        }
+    }
 }

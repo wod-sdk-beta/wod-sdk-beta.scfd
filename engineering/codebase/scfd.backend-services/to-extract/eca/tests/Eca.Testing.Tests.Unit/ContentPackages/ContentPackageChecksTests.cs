@@ -296,7 +296,7 @@ public sealed class ContentPackageChecksTests
         package with { CategoryBindings = bindings };
 
     private static ContentSourceCategoryBinding Binding<TExternal>(string source) where TExternal : struct, Enum =>
-        ContentSourceCategoryBinding.Of<TExternal>(new ContentSourceKey(source));
+        ContentSourceCategoryBinding.Of<TExternal>(new ContentSourceKey(source), "sample_categories");
 
     [EnumRoutePattern(ContentSourceCategoryConstants.RoutePattern)]
     private enum OtherExternalCategoryType

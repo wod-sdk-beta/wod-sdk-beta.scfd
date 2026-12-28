@@ -16,6 +16,9 @@ public static class OlxContentPackage
 {
     private const string LogoResource = "Declarations.olx_uz.svg";
 
+    // Stored with every category row. It stays when the enum is renamed.
+    private const string CategorySetKey = "olx_uz_categories";
+
     /// <summary>Gets the package's declaration.</summary>
     public static ContentPackageDeclaration Declaration { get; } = Build();
 
@@ -48,7 +51,10 @@ public static class OlxContentPackage
                     ReadMethod = ContentSourceReadMethod.Page,
                 },
             ],
-            CategoryBindings = [ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey))],
+            CategoryBindings =
+            [
+                ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey), CategorySetKey),
+            ],
         };
     }
 

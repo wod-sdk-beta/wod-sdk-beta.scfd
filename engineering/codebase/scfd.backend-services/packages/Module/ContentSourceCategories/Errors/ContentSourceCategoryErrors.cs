@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
 
@@ -12,6 +13,23 @@ internal static class ContentSourceCategoryErrors
     public static AppError SourceNotStored(string externalKey, string contentSourceKey) =>
         AppErrorFactory.Conflict(
             $"Category {externalKey} names content source {contentSourceKey} by an id that is not stored for it.");
+
+    /// <summary>Creates the error for a source whose stored categories belong to another category set.</summary>
+    /// <param name="contentSourceKey">The key of the category's source.</param>
+    /// <param name="storedSetKey">The set the source's rows belong to.</param>
+    /// <param name="declaredSetKey">The set the write declares.</param>
+    /// <returns>The error.</returns>
+    public static AppError CategorySetChanged(string contentSourceKey, string storedSetKey, string declaredSetKey) =>
+        ValidationError.From(
+        [
+            new FieldError
+            {
+                Property = "CategorySetKey",
+                Code = "CategorySetChanged",
+                Message = $"Content source {contentSourceKey} stores the categories of set {storedSetKey}, not {declaredSetKey}."
+                    + " Stored member names would change their meaning; keep the set key the source was given.",
+            },
+        ]);
 
     /// <summary>Creates the error for a bound source the source range did not accept.</summary>
     /// <param name="contentSourceKey">The key of the bound source.</param>

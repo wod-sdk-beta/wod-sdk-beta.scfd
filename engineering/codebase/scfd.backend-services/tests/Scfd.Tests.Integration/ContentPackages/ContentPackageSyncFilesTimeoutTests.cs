@@ -26,9 +26,11 @@ public sealed class ContentPackageSyncFilesTimeoutTests
     [InlineData("lookup", true)]
     [InlineData("upload", true)]
     [InlineData("restore", true)]
+    [InlineData("read", true)]
     [InlineData("lookup", false)]
     [InlineData("upload", false)]
     [InlineData("restore", false)]
+    [InlineData("read", false)]
     public async Task Sync_ShouldFailAtTheLogosStageWithOneSafeEvent_WhenAFilesCallTimesOut(string call, bool isClientTimeout)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
@@ -48,10 +50,14 @@ public sealed class ContentPackageSyncFilesTimeoutTests
                 break;
             default:
                 await host.SyncedAsync();
-                var logo = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT logo_file_id FROM scfd.content_publishers");
-                await host.Parts.Files.Store.DeleteAsync(new FileId(logo));
+                if (call == "restore")
+                {
+                    var logo = await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT logo_file_id FROM scfd.content_publishers");
+                    await host.Parts.Files.Store.DeleteAsync(new FileId(logo));
+                }
+
                 var calls = 0;
-                // The lookup answers; the restore that follows it times out.
+                // The lookup answers; the restore or the read that follows it times out.
                 host.Parts.FileStore.Called = () =>
                 {
                     if (++calls == 2)
@@ -76,6 +82,25 @@ public sealed class ContentPackageSyncFilesTimeoutTests
         logged.ExceptionType.Should().Be(nameof(TaskCanceledException));
         logged.Text.Should().NotContain(Marker).And.NotContain("files.invalid");
         logged.Exception.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Sync_ShouldStopAtTheFirstLogo_WhenFilesDoesNotAnswerAndEveryLogoIsStored()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        await host.SyncedAsync();
+        var lookups = host.Parts.FileStore.Lookups;
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        host.Parts.FileStore.IsSilent = true;
+        host.Services.GetRequiredService<IOptions<ScfdModuleOptions>>().Value.SyncFilesTimeout = TimeSpan.FromMilliseconds(50);
+
+        var error = (await host.SyncAsync().WaitAsync(TimeSpan.FromSeconds(30))).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
+        error.Type.Should().Be(AppErrorType.ExternalUnavailable);
+        (host.Parts.FileStore.Lookups - lookups).Should().Be(1, "the first call without an answer ends the sync");
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
     }
 
     [Theory]

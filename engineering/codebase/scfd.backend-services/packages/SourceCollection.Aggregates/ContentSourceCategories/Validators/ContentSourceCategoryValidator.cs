@@ -23,8 +23,13 @@ internal sealed class ContentSourceCategoryValidator : AbstractValidator<Content
         RuleFor(category => category.ContentSourceKey.Value)
             .MustBeKey(ContentSourceKey.MaxLength, ContentSourceKey.Pattern);
 
+        RuleFor(category => category.CategorySetKey!)
+            .MustBeKey(ContentSourceKey.MaxLength, ContentSourceKey.Pattern)
+            .When(category => category.CategorySetKey is not null);
+
         RuleFor(category => category.Route)
             .NotEmpty()
-            .Matches(ContentSourceCategoryConstants.RoutePattern);
+            .Matches(ContentSourceCategoryConstants.RoutePattern)
+            .When(category => category.Route is not null);
     }
 }

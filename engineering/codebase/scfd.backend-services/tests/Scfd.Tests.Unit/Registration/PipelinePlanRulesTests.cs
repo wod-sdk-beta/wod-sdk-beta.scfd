@@ -19,7 +19,7 @@ public sealed class PipelinePlanRulesTests
     private static readonly ContentPackageDeclaration[] Packages =
     [
         SyncSamples.Package([SyncSamples.Publisher("market")], [SyncSamples.Source("market_site", "market", Host)],
-            [ContentSourceCategoryBinding.Of<SyncCategoryType>(new ContentSourceKey("market_site"))]),
+            [ContentSourceCategoryBinding.Of<SyncCategoryType>(new ContentSourceKey("market_site"), "market_categories")]),
         SyncSamples.Package([SyncSamples.Publisher("poster")], [SyncSamples.Source("poster_site", "poster", "https://poster.example/")]),
     ];
 

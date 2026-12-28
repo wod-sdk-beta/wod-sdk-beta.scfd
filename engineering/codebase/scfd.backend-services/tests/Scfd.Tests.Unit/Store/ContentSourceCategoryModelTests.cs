@@ -87,7 +87,7 @@ public sealed class ContentSourceCategoryModelTests
         var root = model.FindEntityType(typeof(ContentSourceCategoryEntity))!;
 
         root.GetProperties().Select(property => property.GetColumnName(table)).Should().BeEquivalentTo(
-            "id", "content_source_id", "content_source_key", "route", "created_at", "updated_at");
+            "id", "content_source_id", "content_source_key", "category_set_key", "route", "created_at", "updated_at");
         root.FindProperty(nameof(ContentSourceCategoryEntity.ContentSourceKey))!.GetMaxLength().Should().Be(ContentSourceKey.MaxLength);
     }
 

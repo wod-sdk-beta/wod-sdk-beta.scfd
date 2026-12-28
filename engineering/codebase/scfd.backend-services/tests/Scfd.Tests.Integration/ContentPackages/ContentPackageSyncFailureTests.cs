@@ -249,7 +249,7 @@ public sealed class ContentPackageSyncFailureTests
             [PackageSamples.Publisher("other_publisher", "Other")], [PackageSamples.Source("other_site", OlxConstants.OrganizationKey)]),
         "a binding of a foreign source" => PackageSamples.Package(
             [PackageSamples.Publisher("other_publisher", "Other")], [],
-            [ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey))]),
+            [ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey), "olx_uz_categories")]),
         "a null binding" => PackageSamples.Package([PackageSamples.Publisher("other_publisher", "Other")], [], [null!]),
         _ => throw new ArgumentOutOfRangeException(nameof(breakage)),
     };

@@ -253,6 +253,50 @@ public sealed class PlannedSetupTests
         (await PipelineAsync(host, OlxPipelinePlan.HousesRent)).Schedules.Should().OnlyContain(row => row.IsEnabled, "a row nobody touched starts");
     }
 
+    [Fact]
+    public async Task Setup_ShouldLeaveAnOperationThePlanDroppedOff_WhenAnOperatorHadChangedItsCadence()
+    {
+        await using var connectionString = await SetupHost.NewDatabaseAsync();
+        var clock = SetupHost.NewClock();
+        var files = new InMemoryFiles(new FakeFilesOptions(), clock);
+        await using (var first = await SetupHost.StartAsync(connectionString, clock, SetupHost.Sharing(files, Compose)))
+        {
+            // The operator paces the checks of a section nothing turned on yet.
+            var apartments = await PipelineAsync(first, OlxPipelinePlan.ApartmentsRent);
+            await UpdateAsync(first, apartments, new PipelineUpdate
+            {
+                Name = apartments.Name, Scope = apartments.Scope,
+                Schedules = [.. apartments.Schedules.Select(row => new ScheduleDeclaration
+                {
+                    Type = row.Type, ModeType = row.ModeType, Every = row.Type == WorkType.Check ? TimeSpan.FromHours(12) : row.Every,
+                    TimeZone = row.TimeZone, IsEnabled = false,
+                })],
+            });
+        }
+        await using var host = await SetupHost.StartAsync(connectionString, clock, SetupHost.Sharing(files, services =>
+        {
+            Compose(services);
+            services.RemoveAll<PipelinePlanDeclaration>();
+            services.AddSingleton(OlxPipelinePlan.Declaration with
+            {
+                Targets =
+                [
+                    .. OlxPipelinePlan.Declaration.Targets.Select(target => target.Key != OlxPipelinePlan.ApartmentsRent ? target : target with
+                    {
+                        Operations = [.. target.Operations.Where(item => item.Type == WorkType.Capture)],
+                    }),
+                ],
+            });
+        }));
+
+        var haven = await SetupAsync(host, MarketplaceProfiles.Haven, schedules: true);
+
+        var stored = await PipelineAsync(host, OlxPipelinePlan.ApartmentsRent);
+        stored.Schedules.Select(row => (row.Type, row.Every, row.IsEnabled)).Should().Equal(
+            (WorkType.Capture, TimeSpan.FromHours(2), true), (WorkType.Check, TimeSpan.FromHours(12), false));
+        haven.Searches.Should().OnlyContain(search => search.SchedulesLeftOff.Count == 0, "setup asked for nothing the plan dropped");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

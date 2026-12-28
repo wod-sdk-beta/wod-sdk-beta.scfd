@@ -233,5 +233,5 @@ internal sealed class MemoryContentSourceCategoryRepository : MemoryRepository<C
     protected override ContentSourceCategoryEntity Copy(ContentSourceCategoryEntity proposed) => proposed with { };
 
     protected override ContentSourceCategoryEntity Merge(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed) =>
-        stored with { Route = proposed.Route };
+        stored with { Route = proposed.Route, CategorySetKey = proposed.CategorySetKey ?? stored.CategorySetKey };
 }

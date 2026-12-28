@@ -20,8 +20,11 @@ internal abstract record ContentSourceCategoryEntity : IEntityWithId<Guid>, ICre
     /// <summary>Gets or sets the category's source.</summary>
     public ContentSourceEntity? ContentSource { get; set; }
 
-    /// <summary>Gets or sets the category's current route, which its source may move; the member keeps the row.</summary>
-    public required string Route { get; set; }
+    /// <summary>Gets the declaration's name for the enum the member belongs to; null until a sync records it.</summary>
+    public string? CategorySetKey { get; init; }
+
+    /// <summary>Gets or sets the current route, which its source may move; null when the member declares none.</summary>
+    public required string? Route { get; set; }
 
     /// <summary>Gets the external member name used in the source's unique category key.</summary>
     internal abstract string ExternalKey { get; }

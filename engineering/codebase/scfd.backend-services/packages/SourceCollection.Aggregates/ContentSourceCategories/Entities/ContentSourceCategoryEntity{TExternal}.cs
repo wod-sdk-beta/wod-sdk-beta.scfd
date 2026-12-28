@@ -33,6 +33,20 @@ internal sealed record ContentSourceCategoryEntity<TExternal> : ContentSourceCat
             ?? throw new ArgumentException($"{typeof(TExternal).Name}.{external} declares no route.", nameof(external));
     }
 
+    /// <summary>Creates the row as its member is declared now: with the member's route, or with none.</summary>
+    /// <param name="id">The row's identifier.</param>
+    /// <param name="source">The member's source; the row takes its identifier and key, and leaves the navigation unset.</param>
+    /// <param name="external">The source's external member.</param>
+    /// <returns>The row; one without a route clears the stored one when it is written.</returns>
+    public static ContentSourceCategoryEntity<TExternal> AsDeclared(Guid id, ContentSourceEntity source, TExternal external) => new()
+    {
+        Id = id,
+        ContentSourceId = source.Id,
+        ContentSourceKey = source.Key,
+        External = external,
+        Route = EnumRoutes<TExternal>.RouteOf(external),
+    };
+
     /// <summary>Gets the external member, which identifies the row within its source.</summary>
     public TExternal External { get; private init; }
 

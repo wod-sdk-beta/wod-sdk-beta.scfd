@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Errors;
 
@@ -18,6 +19,22 @@ internal static class ContentPublisherErrors
     /// <returns>The error.</returns>
     public static AppError LogoMismatch(string key, Guid fileId) =>
         AppErrorFactory.Conflict($"Files answered the logo upload of content publisher {key} with file {fileId}, which holds other bytes.");
+
+    /// <summary>Creates the error for an uploaded logo Files does not serve.</summary>
+    /// <param name="key">The publisher's key.</param>
+    /// <param name="fileId">The answered file's id.</param>
+    /// <returns>The error.</returns>
+    public static AppError LogoUnserved(string key, Guid fileId) =>
+        AppErrorFactory.Conflict($"Files does not serve file {fileId}, which it answered the logo upload of content publisher {key} with.");
+
+    /// <summary>Creates the error for a declared SVG logo the allow-list refuses.</summary>
+    /// <param name="key">The publisher's key.</param>
+    /// <param name="failure">What the allow-list says about the logo.</param>
+    /// <returns>The error.</returns>
+    public static AppError LogoRefused(string key, string failure) => ValidationError.From(
+    [
+        new FieldError { Property = "Logo", Code = "LogoRefused", Message = $"Content publisher {key}: {failure}" },
+    ]);
 
     /// <summary>Creates the error for a range with a name another writer took during the write.</summary>
     /// <returns>The error.</returns>

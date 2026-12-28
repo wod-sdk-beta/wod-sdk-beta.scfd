@@ -6,6 +6,6 @@ public sealed class ScfdContentSourceOptions
     /// <summary>The configuration section the options bind from.</summary>
     public const string SectionName = "Scfd:ContentSources";
 
-    /// <summary>Gets or sets the model processing mode a new source's settings row starts with.</summary>
+    /// <summary>Gets or sets the model processing mode a new source starts with; an import source starts off.</summary>
     public ModelProcessingModeType DefaultModelProcessingMode { get; set; } = ModelProcessingModeType.Off;
 }

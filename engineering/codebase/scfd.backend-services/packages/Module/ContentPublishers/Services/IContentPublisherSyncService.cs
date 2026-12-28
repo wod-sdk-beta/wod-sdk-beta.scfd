@@ -8,10 +8,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Services;
 /// <summary>Defines the sync of the declared content publishers into the store, by key.</summary>
 internal interface IContentPublisherSyncService
 {
-    /// <summary>Uploads each logo that is new or whose stored file differs; run outside a transaction.</summary>
+    /// <summary>Uploads each logo that is new, changed or no longer served; run outside a transaction.</summary>
     /// <param name="specs">The declared publishers, one per key.</param>
     /// <param name="cancellationToken">The token that cancels the calls.</param>
-    /// <returns>The logo file id of each publisher by key, or the lookup or upload failure that stopped it.</returns>
+    /// <returns>The logo file id of each publisher by key, or the logo, lookup or upload failure that stopped it.</returns>
     Task<Result<IReadOnlyDictionary<OrganizationKey, Guid>>> UploadLogosAsync(
         IReadOnlyList<ContentPublisherSpec> specs, CancellationToken cancellationToken = default);
 

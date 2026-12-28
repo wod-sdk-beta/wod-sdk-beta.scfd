@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
+using WoD.Sdk.Beta.Be.Eca.Logos;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -35,6 +37,13 @@ internal sealed class ContentPublisherSyncService(
     {
         ArgumentNullException.ThrowIfNull(specs);
 
+        // Before any Files call: a logo the allow-list refuses is a broken declaration, whatever Files holds.
+        foreach (var spec in specs)
+        {
+            if (spec.Logo.ContentType == ContentPublisherConstants.LogoContentType && LogoChecks.FailureOf(spec.Logo) is { } refused)
+                return Failed(ContentPublisherErrors.LogoRefused(spec.Key.Value, refused), spec);
+        }
+
         var logos = new Dictionary<OrganizationKey, Guid>();
         foreach (var spec in specs)
         {
@@ -53,8 +62,7 @@ internal sealed class ContentPublisherSyncService(
             }
 
             if (logo is Result<Guid>.Failure { Error: var error })
-                return Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Fail(
-                    ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.Logos, error, null, spec.Key));
+                return Failed(error, spec);
 
             logos[spec.Key] = ((Result<Guid>.Success)logo).Value;
         }
@@ -100,51 +108,107 @@ internal sealed class ContentPublisherSyncService(
     private async Task<Result<Guid>> ResolveLogoAsync(ContentPublisherSpec spec, CancellationToken cancellationToken)
     {
         var hash = Convert.ToHexStringLower(SHA256.HashData(spec.Logo.Content.Span));
-        if (await publishers.GetByKeyAsync(spec.Key, cancellationToken) is { } stored)
+        var storedId = (await publishers.GetByKeyAsync(spec.Key, cancellationToken))?.LogoFileId;
+        if (storedId is { } id)
         {
-            switch (await CallFilesAsync(token => files.GetAsync(new FileId(stored.LogoFileId), token), cancellationToken))
+            switch (await CallFilesAsync(token => files.GetAsync(new FileId(id), token), cancellationToken))
             {
                 case Result<FileModel>.Success { Value: var kept }
                     when string.Equals(kept.Sha256, hash, StringComparison.OrdinalIgnoreCase):
-                    return await RestoreIfDeletedAsync(kept, cancellationToken);
+                    if ((await RestoreIfDeletedAsync(kept, cancellationToken)).IsFailure(out var restoreError, out var restored))
+                        return Result<Guid>.Fail(restoreError);
+                    if ((await IsServedAsync(restored, hash, cancellationToken)).IsFailure(out var readError, out var isServed))
+                        return Result<Guid>.Fail(readError);
+                    if (isServed)
+                        return Result<Guid>.Ok(id);
+                    break;
                 case Result<FileModel>.Failure { Error: { Type: not AppErrorType.FileNotFound } error }:
-                    // Only a file Files confirms as missing is replaced; an outage must not turn into an upload.
+                    // Only a file Files cannot serve is replaced; an outage must not turn into an upload.
                     return Result<Guid>.Fail(error);
             }
         }
 
+        if ((await UploadLogoAsync(spec, hash, storedId, cancellationToken)).IsFailure(out var uploadError, out var logo))
+            return Result<Guid>.Fail(uploadError);
+        // A new publisher's upload can be answered with a dead file too: one Files holds from before its row was lost.
+        if (!logo.IsServed && storedId is null
+            && (await UploadLogoAsync(spec, hash, logo.FileId, cancellationToken)).IsFailure(out var secondError, out logo))
+            return Result<Guid>.Fail(secondError);
+
+        return logo.IsServed
+            ? Result<Guid>.Ok(logo.FileId)
+            : Result<Guid>.Fail(ContentPublisherErrors.LogoUnserved(spec.Key.Value, logo.FileId));
+    }
+
+    /// <summary>Uploads the declared logo and tells whether Files serves the file it answers with.</summary>
+    private async Task<Result<(Guid FileId, bool IsServed)>> UploadLogoAsync(
+        ContentPublisherSpec spec,
+        string hash,
+        Guid? replaced,
+        CancellationToken cancellationToken)
+    {
         using var content = new MemoryStream(spec.Logo.Content.ToArray());
+        var key = $"eca:content-publisher-logo:{spec.Key.Value}:{hash}";
         var upload = new UploadSpec
         {
             Name = $"{spec.Key.Value}{ExtensionOf(spec.Logo.ContentType)}",
             ContentType = spec.Logo.ContentType,
             Visibility = FileVisibility.Public,
-            IdempotencyKey = $"eca:content-publisher-logo:{spec.Key.Value}:{hash}",
+            // Files answers a known key with the earlier file, dead or alive, so a replacement names the file it replaces.
+            IdempotencyKey = replaced is { } former ? $"{key}:{former:N}" : key,
         };
         var uploaded = await CallFilesAsync(token => uploads.UploadAsync(content, upload, token), cancellationToken);
 
         if (uploaded is not Result<FileModel>.Success { Value: var file })
-            return Result<Guid>.Fail(((Result<FileModel>.Failure)uploaded).Error);
+            return Result<(Guid, bool)>.Fail(((Result<FileModel>.Failure)uploaded).Error);
 
         // Files answers a key it already holds with the earlier file, whatever bytes that one has.
-        return string.Equals(file.Sha256, hash, StringComparison.OrdinalIgnoreCase)
-            ? await RestoreIfDeletedAsync(file, cancellationToken)
-            : Result<Guid>.Fail(ContentPublisherErrors.LogoMismatch(spec.Key.Value, file.Id.Value));
+        if (!string.Equals(file.Sha256, hash, StringComparison.OrdinalIgnoreCase))
+            return Result<(Guid, bool)>.Fail(ContentPublisherErrors.LogoMismatch(spec.Key.Value, file.Id.Value));
+        if ((await RestoreIfDeletedAsync(file, cancellationToken)).IsFailure(out var restoreError, out var live))
+            return Result<(Guid, bool)>.Fail(restoreError);
+        if ((await IsServedAsync(live, hash, cancellationToken)).IsFailure(out var readError, out var isServed))
+            return Result<(Guid, bool)>.Fail(readError);
+
+        return Result<(Guid, bool)>.Ok((live.Id.Value, isServed));
     }
 
-    private async Task<Result<Guid>> RestoreIfDeletedAsync(FileModel file, CancellationToken cancellationToken)
+    private async Task<Result<FileModel>> RestoreIfDeletedAsync(FileModel file, CancellationToken cancellationToken)
     {
         // Files still answers with a soft-deleted file, to a lookup and to a replayed upload.
-        if (file.DeletedAtUtc is null)
-            return Result<Guid>.Ok(file.Id.Value);
+        return file.DeletedAtUtc is null
+            ? Result<FileModel>.Ok(file)
+            : await CallFilesAsync(token => files.RestoreAsync(file.Id, token), cancellationToken);
+    }
 
-        return await CallFilesAsync(token => files.RestoreAsync(file.Id, token), cancellationToken) is Result<FileModel>.Failure { Error: var error }
-            ? Result<Guid>.Fail(error)
-            : Result<Guid>.Ok(file.Id.Value);
+    /// <summary>Checks that Files serves the logo: a ready, public, unexpired file with the declared bytes.</summary>
+    private async Task<Result<bool>> IsServedAsync(FileModel file, string hash, CancellationToken cancellationToken)
+    {
+        if (file.State != FileState.Ready || file.Visibility != FileVisibility.Public || file.ExpiresAtUtc <= clock.UtcNow)
+            return Result<bool>.Ok(false);
+
+        return await CallFilesAsync(async token =>
+        {
+            var opened = await files.OpenReadAsync(file.Id, cancellationToken: token);
+            if (opened is Result<FileContent>.Failure { Error: var error })
+                return error.Type == AppErrorType.FileNotFound ? Result<bool>.Ok(false) : Result<bool>.Fail(error);
+
+            try
+            {
+                await using var bytes = ((Result<FileContent>.Success)opened).Value.Content;
+                var served = Convert.ToHexStringLower(await SHA256.HashDataAsync(bytes, token));
+                return Result<bool>.Ok(string.Equals(served, hash, StringComparison.OrdinalIgnoreCase));
+            }
+            catch (Exception exception) when (exception is IOException or HttpRequestException)
+            {
+                return Result<bool>.Fail(AppErrorFactory.ExternalUnavailable("Files stopped while the logo was read."));
+            }
+        }, cancellationToken);
     }
 
     /// <summary>Runs one Files call, and cancels it as a client's timeout does once it took too long.</summary>
-    private async Task<Result<FileModel>> CallFilesAsync(Func<CancellationToken, Task<Result<FileModel>>> call, CancellationToken cancellationToken)
+    private async Task<Result<T>> CallFilesAsync<T>(Func<CancellationToken, Task<Result<T>>> call, CancellationToken cancellationToken)
+        where T : notnull
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(options.Value.SyncFilesTimeout);
@@ -154,6 +218,10 @@ internal sealed class ContentPublisherSyncService(
 
         return answer;
     }
+
+    private static Result<IReadOnlyDictionary<OrganizationKey, Guid>> Failed(AppError error, ContentPublisherSpec spec) =>
+        Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Fail(
+            ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.Logos, error, null, spec.Key));
 
     private static string ExtensionOf(string contentType) => contentType switch
     {

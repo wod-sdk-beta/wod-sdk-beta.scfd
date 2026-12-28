@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Files;
 using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
@@ -56,18 +57,8 @@ public sealed class ContentPackageSyncLogoTests
             oldLogo = await LogoOfAsync(connectionString);
         }
 
-        var changed = OlxContentPackage.Declaration with
-        {
-            ContentPublishers =
-            [
-                OlxContentPackage.Declaration.ContentPublishers[0] with
-                {
-                    Logo = new FileContentSpec { ContentType = "image/svg+xml", Content = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"new\"/>") },
-                },
-            ],
-        };
         await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, first.Parts.Files,
-            services => services.AddSingleton(changed));
+            services => services.AddSingleton(WithChangedLogo()));
 
         var summary = await host.SyncedAsync();
 
@@ -95,6 +86,87 @@ public sealed class ContentPackageSyncLogoTests
         host.Parts.FileUploads.Uploads.Should().Be(1);
         summary.ContentPublishersUpdated.Should().Be(1);
         (await LogoOfAsync(connectionString)).Should().NotBe(oldLogo);
+    }
+
+    [Theory]
+    [InlineData("private")]
+    [InlineData("expired")]
+    [InlineData("unreadable")]
+    [InlineData("corrupted")]
+    public async Task Sync_ShouldUploadAgainOnce_WhenFilesNoLongerServesTheStoredFile(string lost)
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await host.SyncedAsync();
+        var logo = await LogoOfAsync(connectionString);
+        var other = new MemoryStream(Encoding.UTF8.GetBytes("<svg/>"));
+        switch (lost)
+        {
+            case "private":
+                await host.Parts.Files.Store.UpdateAsync(new FileId(logo), new FilePatch { Visibility = FileVisibility.Private });
+                break;
+            case "expired":
+                await host.Parts.Files.Store.UpdateAsync(new FileId(logo), new FilePatch { ExpiresAtUtc = clock.GetUtcNow() });
+                break;
+            case "unreadable":
+                host.Parts.FileStore.OpenScript = id => id.Value == logo ? Result<FileContent>.Fail(FilesErrors.FileNotFound()) : null;
+                break;
+            default:
+                host.Parts.FileStore.OpenScript = id => id.Value == logo
+                    ? Result<FileContent>.Ok(new FileContent(other, "image/svg+xml", other.Length, other.Length, null))
+                    : null;
+                break;
+        }
+
+        clock.Advance(TimeSpan.FromHours(1));
+        var summary = await host.SyncedAsync();
+
+        summary.ContentPublishersUpdated.Should().Be(1);
+        var replacement = await LogoOfAsync(connectionString);
+        replacement.Should().NotBe(logo);
+        (await FileOfAsync(host, replacement)).Visibility.Should().Be(FileVisibility.Public);
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        var uploads = host.Parts.FileUploads.Uploads;
+
+        await host.SyncedAsync();
+
+        host.Parts.FileUploads.Uploads.Should().Be(uploads);
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldStopBeforeAnyWrite_WhenFilesCannotOpenAReplacementEither()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await host.SyncedAsync();
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        host.Parts.FileStore.OpenScript = _ => Result<FileContent>.Fail(FilesErrors.FileNotFound());
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
+        error.Type.Should().Be(AppErrorType.Conflict);
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldStopBeforeAnyWrite_WhenTheDeclaredLogoChangedAndFilesCannotTakeTheUpload()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        SyncHost first;
+        await using (first = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock))
+            await first.SyncedAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, first.Parts.Files,
+            services => services.AddSingleton(WithChangedLogo()));
+        host.Parts.FileUploads.Failure = AppErrorFactory.ExternalUnavailable("Files is down.");
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
+        error.Type.Should().Be(AppErrorType.ExternalUnavailable);
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
     }
 
     [Fact]
@@ -135,6 +207,46 @@ public sealed class ContentPackageSyncLogoTests
     }
 
     [Fact]
+    public async Task Sync_ShouldUploadAgain_WhenAFirstUploadIsAnsweredWithAnExpiredFile()
+    {
+        await using var earlierConnectionString = await SyncHost.CreateDatabaseAsync();
+        await using var earlier = await SyncHost.StartAsync(earlierConnectionString, olx: true, afisha: false, clock);
+        await earlier.SyncedAsync();
+        var dead = await LogoOfAsync(earlierConnectionString);
+        await earlier.Parts.Files.Store.UpdateAsync(new FileId(dead), new FilePatch { ExpiresAtUtc = clock.GetUtcNow() });
+        clock.Advance(TimeSpan.FromHours(1));
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock, earlier.Parts.Files);
+
+        await host.SyncedAsync();
+
+        host.Parts.FileUploads.Uploads.Should().Be(2, "the first answer is the expired file the earlier database uploaded");
+        var logo = await LogoOfAsync(connectionString);
+        logo.Should().NotBe(dead);
+        (await FileOfAsync(host, logo)).Visibility.Should().Be(FileVisibility.Public);
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        await host.SyncedAsync();
+        host.Parts.FileUploads.Uploads.Should().Be(2);
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldStopBeforeAnyWrite_WhenFilesDoesNotServeAFirstUpload()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        host.Parts.FileStore.OpenScript = _ => Result<FileContent>.Fail(FilesErrors.FileNotFound());
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
+        error.Type.Should().Be(AppErrorType.Conflict);
+        error.ContentPublisherKey.Should().Be(new OrganizationKey(OlxConstants.OrganizationKey));
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+    }
+
+    [Fact]
     public async Task Sync_ShouldStopBeforeAnyWrite_WhenADeletedLogoCannotBeRestored()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
@@ -172,7 +284,7 @@ public sealed class ContentPackageSyncLogoTests
 
         await host.SyncedAsync();
 
-        order.Should().Equal(["files", "files", "files", "begun"], "no Files call may hold the transaction open");
+        order.Should().Equal(["files", "files", "files", "files", "files", "begun"], "no Files call may hold the transaction open");
     }
 
     [Fact]
@@ -192,6 +304,29 @@ public sealed class ContentPackageSyncLogoTests
         error.Type.Should().Be(AppErrorType.ExternalUnavailable);
         error.ContentPublisherKey.Should().Be(new OrganizationKey(OlxConstants.OrganizationKey));
         host.Parts.FileUploads.Uploads.Should().Be(uploadsAfterFirst, "an outage is not a missing file");
+        host.Parts.Sql.Statements.Should().NotContain(statement => statement.Sql.Contains("pg_advisory", StringComparison.Ordinal)
+            || statement.Sql.Contains("INSERT", StringComparison.Ordinal) || statement.Sql.Contains("UPDATE", StringComparison.Ordinal));
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+        host.Eligible.Ids.Should().BeEquivalentTo(first.AcceptedContentSourceIds);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldStopWithoutAnUpload_WhenTheLogoLookupIsRefused()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: true, clock);
+        var first = await host.SyncedAsync();
+        var uploadsAfterFirst = host.Parts.FileUploads.Uploads;
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        host.Parts.FileStore.Script = _ => Result<FileModel>.Fail(AppErrorFactory.Forbidden("Files refused the lookup."));
+        host.Parts.Sql.Reset();
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
+        error.Type.Should().Be(AppErrorType.Forbidden);
+        error.ContentPublisherKey.Should().Be(new OrganizationKey(OlxConstants.OrganizationKey));
+        host.Parts.FileUploads.Uploads.Should().Be(uploadsAfterFirst, "a refusal is not a missing file");
         host.Parts.Sql.Statements.Should().NotContain(statement => statement.Sql.Contains("pg_advisory", StringComparison.Ordinal)
             || statement.Sql.Contains("INSERT", StringComparison.Ordinal) || statement.Sql.Contains("UPDATE", StringComparison.Ordinal));
         (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
@@ -245,6 +380,17 @@ public sealed class ContentPackageSyncLogoTests
         (await FileOfAsync(host, other.Id.Value)).DeletedAtUtc.HasValue.Should().Be(isDeleted);
         (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_publishers")).Should().Be(0);
     }
+
+    private static ContentPackageDeclaration WithChangedLogo() => OlxContentPackage.Declaration with
+    {
+        ContentPublishers =
+        [
+            OlxContentPackage.Declaration.ContentPublishers[0] with
+            {
+                Logo = new FileContentSpec { ContentType = "image/svg+xml", Content = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"new\"/>") },
+            },
+        ],
+    };
 
     private static Task<Guid> LogoOfAsync(string connectionString) =>
         ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT logo_file_id FROM scfd.content_publishers WHERE key = @key", ("key", OlxConstants.OrganizationKey));

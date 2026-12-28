@@ -3,10 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Scfd.Tests.Integration.Repositories;
+using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Sessions;
 using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
+using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -74,7 +78,7 @@ public sealed class ContentPackageSyncTests
     public async Task Sync_ShouldAddEachCategoryOnce_WhenOnePackageListsTheSameBindingTwice()
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
-        var binding = ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey));
+        var binding = ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey), "olx_uz_categories");
         var repeated = OlxContentPackage.Declaration with { CategoryBindings = [binding, binding] };
         await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
             configure: services => services.AddSingleton(repeated));
@@ -328,6 +332,90 @@ public sealed class ContentPackageSyncTests
         settings.ToString().Should().Be(settings.Id.ToString());
         source.ToString().Should().NotContain(settings.CapabilityPolicy);
     }
+
+    [Fact]
+    public async Task Sync_ShouldClearALostRouteAndGiveItToAnotherMember_WhenTheDeclarationMovesIt()
+    {
+        var key = new ContentSourceKey("moved_site");
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using (var first = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+            configure: services => services.AddSingleton(MovedPackage(ContentSourceCategoryBinding.Of<RoutedCategoryType>(key, "moved_categories")))))
+            await first.SyncedAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+            configure: services => services.AddSingleton(MovedPackage(ContentSourceCategoryBinding.Of<MovedCategoryType>(key, "moved_categories"))));
+
+        var summary = await host.SyncedAsync();
+
+        summary.CategoriesUpdated.Should().Be(2);
+        (await RoutesAsync(connectionString)).Should().Be("fruit:/stalls/,stalls:-");
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        await host.SyncedAsync();
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldRefuseAnotherCategorySetForASource_AndWriteNothing()
+    {
+        var key = new ContentSourceKey("moved_site");
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using (var first = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+            configure: services => services.AddSingleton(MovedPackage(ContentSourceCategoryBinding.Of<RoutedCategoryType>(key, "moved_categories")))))
+            await first.SyncedAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock,
+            configure: services => services.AddSingleton(MovedPackage(ContentSourceCategoryBinding.Of<MovedCategoryType>(key, "other_categories"))));
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Categories);
+        error.ContentSourceKey.Should().Be(key);
+        error.Failures.OfType<IndexedRangeWriteFailureModel>().Select(failure => failure.Error).Should().AllBeOfType<ValidationError>()
+            .And.AllSatisfy(failure => ((ValidationError)failure).Failures.Should().ContainSingle(field => field.Code == "CategorySetChanged"));
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldRecordTheCategorySetOnce_WhenStoredRowsHoldNone()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: true, afisha: false, clock);
+        await host.SyncedAsync();
+        await ContentStoreProbe.ExecuteAsync(connectionString, "UPDATE scfd.content_source_categories SET category_set_key = NULL");
+
+        var summary = await host.SyncedAsync();
+
+        summary.CategoriesUpdated.Should().Be(RoutedOlxMembers);
+        (await ContentStoreProbe.ScalarAsync<long>(connectionString,
+            "SELECT count(*) FROM scfd.content_source_categories WHERE category_set_key = 'olx_uz_categories'")).Should().Be(RoutedOlxMembers);
+        var before = await ContentStoreProbe.AllRowsAsync(connectionString);
+        await host.SyncedAsync();
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
+    }
+
+    /// <summary>One source's members before the move: each with its own route.</summary>
+    public enum RoutedCategoryType
+    {
+        [EnumRoute("/stalls/")]
+        Stalls,
+
+        [EnumRoute("/fruit/")]
+        Fruit,
+    }
+
+    /// <summary>The same members after it: the first lost its route, which the second took.</summary>
+    public enum MovedCategoryType
+    {
+        Stalls,
+
+        [EnumRoute("/stalls/")]
+        Fruit,
+    }
+
+    private static ContentPackageDeclaration MovedPackage(ContentSourceCategoryBinding binding) => PackageSamples.Package(
+        [PackageSamples.Publisher("moved", "Moved")], [PackageSamples.Source(binding.ContentSourceKey.Value, "moved")], [binding]);
+
+    private static Task<string> RoutesAsync(string connectionString) => ContentStoreProbe.ScalarAsync<string>(connectionString,
+        "SELECT string_agg(external_key || ':' || COALESCE(route, '-'), ',' ORDER BY external_key) FROM scfd.content_source_categories");
 
     private static Task<string> OlxIdsAsync(string connectionString) => ContentStoreProbe.ScalarAsync<string>(connectionString,
         "SELECT (SELECT id FROM scfd.content_publishers WHERE key = @publisher) || '|' || (SELECT id FROM scfd.content_sources WHERE key = @source)",

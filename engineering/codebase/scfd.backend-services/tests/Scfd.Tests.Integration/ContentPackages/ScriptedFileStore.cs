@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace Scfd.Tests.Integration.ContentPackages;
 
-/// <summary>Counts the lookups of a Files store and answers its lookups and restores as a test scripts.</summary>
+/// <summary>Counts the lookups of a Files store and answers its lookups, reads and restores as a test scripts.</summary>
 internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBroker
 {
     private int lookups;
@@ -15,13 +15,16 @@ internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBrok
     /// <summary>Gets or sets the answer a lookup gets instead of the store's own; null leaves the store to answer.</summary>
     internal Func<FileId, Result<FileModel>?>? Script { get; set; }
 
+    /// <summary>Gets or sets the answer a read gets instead of the store's own; null leaves the store to answer.</summary>
+    internal Func<FileId, Result<FileContent>?>? OpenScript { get; set; }
+
     /// <summary>Gets or sets the error every restore fails with; null leaves the store to answer.</summary>
     internal AppError? RestoreFailure { get; set; }
 
-    /// <summary>Gets or sets what runs on every lookup and restore.</summary>
+    /// <summary>Gets or sets what runs on every lookup, read and restore.</summary>
     internal Action? Called { get; set; }
 
-    /// <summary>Gets or sets whether a lookup or a restore gets no answer and ends only with its token.</summary>
+    /// <summary>Gets or sets whether a call gets no answer and ends only with its token.</summary>
     internal bool IsSilent { get; set; }
 
     /// <summary>Gets or sets whether a lookup answers only once its token ended, as a broker that ignores it does.</summary>
@@ -43,8 +46,14 @@ internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBrok
     }
 
     /// <inheritdoc />
-    public Task<Result<FileContent>> OpenReadAsync(FileId id, ByteRange? range = null, CancellationToken cancellationToken = default) =>
-        inner.OpenReadAsync(id, range, cancellationToken);
+    public async Task<Result<FileContent>> OpenReadAsync(FileId id, ByteRange? range = null, CancellationToken cancellationToken = default)
+    {
+        Called?.Invoke();
+        if (IsSilent)
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+
+        return OpenScript?.Invoke(id) ?? await inner.OpenReadAsync(id, range, cancellationToken);
+    }
 
     /// <inheritdoc />
     public Task<Result<FileContent>> OpenImageAsync(FileId id, string preset, CancellationToken cancellationToken = default) =>

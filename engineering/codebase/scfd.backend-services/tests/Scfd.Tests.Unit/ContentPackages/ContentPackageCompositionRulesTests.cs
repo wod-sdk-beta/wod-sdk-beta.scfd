@@ -294,7 +294,7 @@ public sealed class ContentPackageCompositionRulesTests
             [.. sources.Select(source => SyncSamples.Source(source.Key, source.Publisher))], bindings);
 
     private static ContentSourceCategoryBinding Binding<TExternal>(string source) where TExternal : struct, Enum =>
-        ContentSourceCategoryBinding.Of<TExternal>(new ContentSourceKey(source));
+        ContentSourceCategoryBinding.Of<TExternal>(new ContentSourceKey(source), "sample_categories");
 
     private static ContentPackageDeclaration[] Order(bool reversed, params ContentPackageDeclaration[] declarations) =>
         reversed ? [.. Enumerable.Reverse(declarations)] : declarations;

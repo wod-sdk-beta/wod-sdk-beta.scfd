@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.ScfdAdapters;
@@ -58,10 +59,26 @@ public sealed class ScheduleProvisioningTests
     public void Planned_ShouldAskForTheCaptureAndCheckRowsOnly_AsTheyAreStored()
     {
         var pipeline = Pipeline(Row(WorkType.Capture, isEnabled: false) with { Every = TimeSpan.FromHours(6) }, Row(WorkType.PostPreviewCapture, isEnabled: false),
-            Row(WorkType.Check, isEnabled: false) with { ModeType = ScheduleModeType.Manual });
+            Row(WorkType.Check, isEnabled: false) with { ModeType = ScheduleModeType.Manual }) with { TargetKey = "rent" };
 
-        ScheduleProvisioning.Planned(pipeline).Should().ContainSingle().Which.Should().BeEquivalentTo(
-            new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6), IsEnabled = true });
+        ScheduleProvisioning.Planned(pipeline, "market_site", [Plan(WorkType.Capture, WorkType.Check)]).Should().ContainSingle().Which.Should()
+            .BeEquivalentTo(new ScheduleDeclaration
+            {
+                Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6), IsEnabled = true,
+            });
+    }
+
+    [Theory]
+    [InlineData("market_site", "rent")]
+    [InlineData("market_site", "sale")]
+    [InlineData("other_site", "rent")]
+    public void Planned_ShouldLeaveOutARowThePlanDoesNotDeclareForThePipeline(string source, string target)
+    {
+        var pipeline = Pipeline(Row(WorkType.Capture, isEnabled: false), Row(WorkType.Check, isEnabled: false)) with { TargetKey = target };
+
+        var asked = ScheduleProvisioning.Planned(pipeline, source, [Plan(WorkType.Capture)]);
+
+        asked.Select(row => row.Type).Should().Equal(source == "market_site" && target == "rent" ? [WorkType.Capture] : []);
     }
 
     [Fact]
@@ -79,6 +96,19 @@ public sealed class ScheduleProvisioningTests
 
         ScheduleSwitchRules.ToTurnOn(pipeline, Defaults).Should().ContainSingle().Which.Type.Should().Be(WorkType.Check);
     }
+
+    private static PipelinePlanDeclaration Plan(params WorkType[] operations) => new()
+    {
+        ContentSourceKey = new ContentSourceKey("market_site"),
+        Targets =
+        [
+            new()
+            {
+                Key = "rent", Name = "Rent", Selection = new() { ExternalCategoryKey = "rent" }, Url = "https://market.example/rent/", Limits = new(),
+                Operations = [.. operations.Select(type => new PipelineOperationSpec { Type = type, ModeType = ScheduleModeType.Interval })],
+            },
+        ],
+    };
 
     private static PipelineModel Pipeline(params ScheduleModel[] schedules) => new()
     {

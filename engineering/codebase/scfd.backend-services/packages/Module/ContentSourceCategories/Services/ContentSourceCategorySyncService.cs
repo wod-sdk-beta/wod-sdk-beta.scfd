@@ -44,7 +44,7 @@ internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRep
                     null));
 
             inputs.AddRange((IEnumerable<ContentSourceCategoryEntity>)
-                InputsOfBinding.MakeGenericMethod(binding.ExternalCategoryType).Invoke(null, [source, now])!);
+                InputsOfBinding.MakeGenericMethod(binding.ExternalCategoryType).Invoke(null, [source, binding.CategorySetKey, now])!);
         }
 
         if ((await ContentRangeOutcomes.UpsertRangeAsync(categories, inputs, ContentPackageSyncStageType.Categories,
@@ -54,11 +54,15 @@ internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRep
         return Result<ContentSourceCategorySyncOutcome>.Ok(new() { Added = range.InsertedIds.Count, Updated = range.Updated });
     }
 
-    private static List<ContentSourceCategoryEntity> InputsOf<TExternal>(ContentSourceEntity source, DateTimeOffset now)
+    private static List<ContentSourceCategoryEntity> InputsOf<TExternal>(ContentSourceEntity source, string categorySetKey,
+        DateTimeOffset now)
         where TExternal : struct, Enum =>
     [
+        // A member that lost its route is written without one, so the route is free for another member. A retired member
+        // without a route is not written at all: its stored route stays.
         .. Enum.GetValues<TExternal>().Distinct()
-            .Where(member => EnumRoutes<TExternal>.RouteOf(member) is not null)
-            .Select(member => new ContentSourceCategoryEntity<TExternal>(Guid.CreateVersion7(now), source, member)),
+            .Where(member => EnumRoutes<TExternal>.RouteOf(member) is not null || !EnumRetirements<TExternal>.IsRetired(member))
+            .Select(member => ContentSourceCategoryEntity<TExternal>.AsDeclared(Guid.CreateVersion7(now), source, member)
+                with { CategorySetKey = categorySetKey }),
     ];
 }

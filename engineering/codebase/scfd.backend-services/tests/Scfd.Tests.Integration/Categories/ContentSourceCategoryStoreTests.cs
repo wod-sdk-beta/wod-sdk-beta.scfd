@@ -230,7 +230,7 @@ public sealed class ContentSourceCategoryStoreTests
 
         (await host.ColumnAsync("SELECT column_name FROM information_schema.columns WHERE table_schema = 'scfd' "
             + "AND table_name = 'content_source_categories' ORDER BY ordinal_position"))
-            .Should().Equal("id", "content_source_key", "external_key", "route", "created_at", "updated_at", "content_source_id");
+            .Should().Equal("id", "content_source_key", "external_key", "route", "created_at", "updated_at", "content_source_id", "category_set_key");
         (await host.ColumnAsync("SELECT indexname FROM pg_indexes WHERE schemaname = 'scfd' "
             + "AND tablename = 'content_source_categories' ORDER BY indexname"))
             .Should().Equal("pk_content_source_categories", "ux_content_source_categories_source_external", "ux_content_source_categories_source_route");

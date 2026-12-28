@@ -1,7 +1,7 @@
 using System.Text;
 using AwesomeAssertions;
 using Eca.Testing.Tests.Unit.ContentPackages;
-using WoD.Sdk.Beta.Be.Eca.Testing.Logos;
+using WoD.Sdk.Beta.Be.Eca.Logos;
 
 namespace Eca.Testing.Tests.Unit.Logos;
 

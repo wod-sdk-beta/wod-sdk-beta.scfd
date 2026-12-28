@@ -12,10 +12,9 @@ publisher whose package this host does not load keeps its row and stays readable
 [ContentPublisherSyncService](Services/ContentPublisherSyncService.cs) serves the [startup sync](../ContentPackages/content-packages.md)
 in two steps. Each takes the declared publisher specs from the coordinator's one snapshot.
 
-- `UploadLogosAsync` runs before the transaction. It keeps a stored logo whose SHA-256 matches and uploads when the
-  publisher is new, the hash differs or Files answers `AppErrorType.FileNotFound`. Another lookup failure stops
-  the sync at the `Logos` stage without an upload. It restores a deleted file before keeping its id, and a failed
-  restore stops at the same stage.
+- `UploadLogosAsync` runs before the transaction. It keeps a stored logo only when Files serves the declared bytes,
+  restores a deleted file first and uploads a replacement otherwise. Any other lookup, read, restore or upload failure,
+  an outage or a timeout included, stops the sync at the `Logos` stage.
 - `SyncAsync` proposes one row per declared publisher, with a fresh version 7 candidate id, upserts the range once
   and returns each key's stored id with the counts. `Inserted` is added and `Updated` is updated. An absent publisher is
   never written, and an empty declaration makes no call.
@@ -25,9 +24,15 @@ in two steps. Each takes the declared publisher specs from the coordinator's one
 A publisher's logo is required (`logo_file_id` is NOT NULL since migration 085), and SCFD keeps no store of its own for
 it: the Files SDK's `IFileUploadsBroker` is the seam, and only a non-null file id is kept. `UploadLogosAsync` uploads the
 logo as a public file named `{key}.svg`. Its idempotency key is the publisher key plus the logo's SHA-256, so a replayed
-sync gets the same file back from Files. A file that comes back with another SHA-256 fails the sync with a conflict that
-names it; its key stays taken until Files purges that file. A file that comes back deleted is restored. A failed upload
-stops the sync before any write.
+sync gets the same file back from Files; a replacement adds the id it replaces, so Files cannot answer with the file that
+is being replaced. A file that comes back with another SHA-256 fails the sync with a conflict that names it; its key
+stays taken until Files purges that file. A file that comes back deleted is restored. A new publisher's upload that
+Files answers with a file it does not serve is sent once more, and a second unserved answer fails the sync. A failed
+upload stops the sync before any write.
+
+An SVG logo must pass the ECA contract's allow-list
+([`LogoChecks`](../../../to-extract/eca/packages/Abstractions/Logos/LogoChecks.cs)): a package test runs it through the
+ECA test kit, and the sync runs it again before it uploads.
 
 **Orphan race.** An upload survives a later rollback, and two hosts that sync a publisher with different logos at once can
 both upload; the file the stored row does not name stays in Files with no reference. SCFD does not clean the orphan up.

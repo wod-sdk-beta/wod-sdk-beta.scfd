@@ -34,8 +34,15 @@ internal sealed class PostgresContentSourceCategoryRepository(
     // Routes may move between members of one range, so only the commit decides whether they are unique.
     private const string PreflightSql =
         """
-        SELECT s.id IS NOT NULL AS is_source_stored
-        FROM unnest($1, $2) WITH ORDINALITY AS i (content_source_id, content_source_key, position)
+        WITH bound AS MATERIALIZED (
+            SELECT DISTINCT content_source_key, category_set_key
+            FROM scfd.content_source_categories
+            WHERE content_source_key = ANY($2) AND category_set_key IS NOT NULL)
+        SELECT s.id IS NOT NULL AS is_source_stored,
+            (SELECT b.category_set_key FROM bound b
+             WHERE b.content_source_key = i.content_source_key AND b.category_set_key <> i.category_set_key
+             LIMIT 1) AS other_set_key
+        FROM unnest($1, $2, $3) WITH ORDINALITY AS i (content_source_id, content_source_key, category_set_key, position)
         LEFT JOIN scfd.content_sources s
             ON s.id = i.content_source_id
             AND s.key = i.content_source_key
@@ -45,24 +52,27 @@ internal sealed class PostgresContentSourceCategoryRepository(
     private const string UpsertSql =
         """
         INSERT INTO scfd.content_source_categories AS stored
-            (id, content_source_id, content_source_key, external_key, route, created_at, updated_at)
-        SELECT i.id, i.content_source_id, i.content_source_key, i.external_key, i.route, $6, $6
-        FROM unnest($1, $2, $3, $4, $5)
-            WITH ORDINALITY AS i (id, content_source_id, content_source_key, external_key, route, position)
+            (id, content_source_id, content_source_key, external_key, route, category_set_key, created_at, updated_at)
+        SELECT i.id, i.content_source_id, i.content_source_key, i.external_key, i.route, i.category_set_key, $7, $7
+        FROM unnest($1, $2, $3, $4, $5, $6)
+            WITH ORDINALITY AS i (id, content_source_id, content_source_key, external_key, route, category_set_key, position)
         ORDER BY i.position
         ON CONFLICT (content_source_key, external_key) DO UPDATE
-        SET route = EXCLUDED.route, updated_at = EXCLUDED.updated_at
+        SET route = EXCLUDED.route, category_set_key = COALESCE(EXCLUDED.category_set_key, stored.category_set_key),
+            updated_at = EXCLUDED.updated_at
         WHERE stored.content_source_id = EXCLUDED.content_source_id
-            AND stored.route IS DISTINCT FROM EXCLUDED.route
+            AND (stored.route, stored.category_set_key)
+                IS DISTINCT FROM (EXCLUDED.route, COALESCE(EXCLUDED.category_set_key, stored.category_set_key))
         RETURNING stored.content_source_key, stored.external_key, OLD.id IS NULL AS is_inserted
         """;
 
     private const string ReadbackSql =
         """
         SELECT i.position - 1 AS sent_index, s.id,
-            (s.content_source_id, s.route) IS NOT DISTINCT FROM (i.content_source_id, i.route) AS is_current
-        FROM unnest($1, $2, $3, $4)
-            WITH ORDINALITY AS i (content_source_id, content_source_key, external_key, route, position)
+            (s.content_source_id, s.route) IS NOT DISTINCT FROM (i.content_source_id, i.route)
+                AND (i.category_set_key IS NULL OR s.category_set_key IS NOT DISTINCT FROM i.category_set_key) AS is_current
+        FROM unnest($1, $2, $3, $4, $5)
+            WITH ORDINALITY AS i (content_source_id, content_source_key, external_key, route, category_set_key, position)
         LEFT JOIN scfd.content_source_categories s
             ON s.content_source_key = i.content_source_key
             AND s.external_key = i.external_key
@@ -108,15 +118,19 @@ internal sealed class PostgresContentSourceCategoryRepository(
         return Command(
             PreflightSql,
             Column(rows, static row => row.ContentSourceId),
-            Column(rows, static row => row.ContentSourceKey.Value));
+            Column(rows, static row => row.ContentSourceKey.Value),
+            Column(rows, static row => row.CategorySetKey));
     }
 
     /// <inheritdoc />
     protected override AppError? PreflightError(ContentSourceCategoryEntity row, NpgsqlDataReader reader)
     {
-        return reader.GetBoolean(0)
+        if (!reader.GetBoolean(0))
+            return ContentSourceCategoryErrors.SourceNotStored(row.ExternalKey, row.ContentSourceKey.Value);
+
+        return reader.IsDBNull(1)
             ? null
-            : ContentSourceCategoryErrors.SourceNotStored(row.ExternalKey, row.ContentSourceKey.Value);
+            : ContentSourceCategoryErrors.CategorySetChanged(row.ContentSourceKey.Value, reader.GetString(1), row.CategorySetKey!);
     }
 
     /// <inheritdoc />
@@ -131,6 +145,7 @@ internal sealed class PostgresContentSourceCategoryRepository(
             Column(rows, static row => row.ContentSourceKey.Value),
             Column(rows, static row => row.ExternalKey),
             Column(rows, static row => row.Route),
+            Column(rows, static row => row.CategorySetKey),
             new NpgsqlParameter<DateTimeOffset> { TypedValue = now });
     }
 
@@ -142,7 +157,8 @@ internal sealed class PostgresContentSourceCategoryRepository(
             Column(rows, static row => row.ContentSourceId),
             Column(rows, static row => row.ContentSourceKey.Value),
             Column(rows, static row => row.ExternalKey),
-            Column(rows, static row => row.Route));
+            Column(rows, static row => row.Route),
+            Column(rows, static row => row.CategorySetKey));
     }
 
     /// <inheritdoc />
