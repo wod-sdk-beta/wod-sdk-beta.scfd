@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Ai.Budgets;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -88,9 +89,11 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             return Failure(FetchOutcomeType.CapabilityUnavailable, PromptUnavailableMessage);
 
         // The spend guard, when composed: at its limit the model is not called and the stage reports unavailable.
-        var spend = services.GetService<IProcessingBudget>() is { } guard ? await guard.ReadAsync(cancellationToken) : null;
+        var guard = services.GetService<IProcessingBudget>();
+        using var reservation = guard is null ? null : await guard.ReserveAsync(RentalTermsDefinition.UseCase, cancellationToken);
+        var spend = guard is null ? null : await guard.ReadAsync(cancellationToken);
 
-        if (spend is { Status: BudgetStatus.Hard })
+        if (spend is not null && reservation is null)
         {
             string exhausted = $"{ProcessingBudgetConstants.ExhaustedReason}: {spend.RefusalMessage()}";
             await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(0),
@@ -115,6 +118,8 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
         if (response is not Result<AiRunModel>.Success { Value: var run })
             return Failure(FetchOutcomeType.CapabilityUnavailable, "The pinned rental-terms prompt or model is unavailable.", canRetry: false);
+
+        reservation?.Settle(run.CostMicroUsd);
         if (run.Outcome != AiOutcome.Succeeded)
             return Failure(FailedOutcome(run), CallFailure(run), run, canRetry: false);
 

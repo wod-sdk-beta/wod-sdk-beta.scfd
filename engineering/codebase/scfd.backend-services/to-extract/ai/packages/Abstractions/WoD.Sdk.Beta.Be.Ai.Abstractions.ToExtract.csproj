@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Two additions to the AI contract: the spend guard's seam (Budgets/) and the repair of an answer's values outside their
+    list (Answers/). BCL-only, as the contract is over its kernel: no options binding, DI registration or I/O.
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Ai</RootNamespace>
+    <Description>AI contract additions: the spend guard's reading and reservation, and the repair of answer values outside their list.</Description>
+  </PropertyGroup>
+
+</Project>

@@ -403,6 +403,16 @@ public sealed class RentalTermsV2Tests
     }
 
     [Fact]
+    public async Task Process_ShouldHoldTheCallAgainstTheLimit_AndSettleWhatItCost()
+    {
+        var budget = new SettlingBudget();
+
+        await Process(new ScriptedRunner(Answer()), Input("Toshkent."), budget: budget);
+
+        budget.Settled.Should().Equal((RentalTermsDefinition.UseCase, 123L));
+    }
+
+    [Fact]
     public async Task Process_ShouldStillSaveAnEmptyReading_WhenTheSpendGuardIsHard()
     {
         var model = new ScriptedRunner(Answer());
@@ -490,6 +500,16 @@ public sealed class RentalTermsV2Tests
             Status = state, WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 10_000_000, LimitMicroUsd = 10_000_000,
             SoftMicroUsd = 8_000_000, ReadAtUtc = DateTimeOffset.UnixEpoch,
         });
+    }
+
+    private sealed class SettlingBudget : IProcessingBudget
+    {
+        internal List<(string UseCase, long CostMicroUsd)> Settled { get; } = [];
+
+        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default) => new FixedBudget(BudgetStatus.Open).ReadAsync(cancellationToken);
+
+        public Task<BudgetReservation?> ReserveAsync(string useCase, CancellationToken cancellationToken = default) =>
+            Task.FromResult<BudgetReservation?>(new BudgetReservation(1, cost => Settled.Add((useCase, cost))));
     }
 
     private sealed class ScriptedRunner(string output, int promptVersion = PromptVersion) : IAiRunner

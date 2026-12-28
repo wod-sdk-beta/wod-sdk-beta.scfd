@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Ai.Budgets;
 using WoD.Sdk.Beta.Be.Ai.Module;
 using WoD.Sdk.Beta.Be.Ai.Providers;
 using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;

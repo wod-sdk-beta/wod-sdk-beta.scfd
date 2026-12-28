@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Scfd.Tests.Architecture.Naming;
 
 /// <summary>Every SCFD log event has its own id, inside one range of the allocation table and not retired.</summary>
-/// <remarks>Reads every project in <c>packages</c>, <c>sources</c>, <c>delivery</c> and <c>service</c>.</remarks>
+/// <remarks>Reads the projects of the production folders and the staged AI packages.</remarks>
 public sealed partial class EventIdTests
 {
     private const BindingFlags Declared =

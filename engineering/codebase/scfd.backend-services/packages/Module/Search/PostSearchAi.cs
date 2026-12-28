@@ -4,7 +4,6 @@ using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Search;
 
@@ -99,12 +98,17 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
         if (hits.Count == 0)
             return new([], [], null);
         if (ConfiguredPrompts() is not { } prompts || await prompts.GetUseCaseAsync(PostSearchPrompt.UseCase, ct)
-            is not Result<UseCaseModel>.Success { Value.KeepOutputs: false } || await budget.ReadAsync(ct) is { Status: BudgetStatus.Hard })
+            is not Result<UseCaseModel>.Success { Value.KeepOutputs: false })
+            return null;
+
+        using var reservation = await budget.ReserveAsync(PostSearchPrompt.UseCase, ct);
+        if (reservation is null)
             return null;
 
         var evidence = hits.Take(PostSearchPrompt.MaxEvidence).ToArray();
         var response = await services.GetRequiredService<IAiRunner>().RunAsync(
             Request(query, PostSearchPrompt.UseCase, evidence, null), ct);
+        Settle(reservation, response);
 
         if (response is not Result<AiRunModel>.Success { Value: { Outcome: AiOutcome.Succeeded, Output: { } output } run }
             || PostSearchPrompt.Claims(output, evidence.Length) is not { } claims)
@@ -116,12 +120,14 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
     private async Task<(double[] Scores, AiRankingPrompt Prompt)?> ScoreAsync(IServiceProvider scope, PostSearchCriteria query,
         IReadOnlyList<SearchEvidence> evidence, AiRankingPrompt? pinnedPrompt, CancellationToken ct)
     {
-        if (await budget.ReadAsync(ct) is { Status: BudgetStatus.Hard })
+        using var reservation = await budget.ReserveAsync(PostSearchPrompt.RankUseCase, ct);
+        if (reservation is null)
             return null;
 
         var hits = evidence.Select(item => item.Hit!).ToArray();
         var response = await scope.GetRequiredService<IAiRunner>().RunAsync(
             Request(query, PostSearchPrompt.RankUseCase, hits, pinnedPrompt?.Model), ct);
+        Settle(reservation, response);
 
         if (response is not Result<AiRunModel>.Success { Value: { Outcome: AiOutcome.Succeeded, Output: { } output } run }
             || PostSearchPrompt.Scores(output, hits.Length) is not { } scores)
@@ -129,6 +135,13 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
 
         var actual = new AiRankingPrompt(new("rerank", run.Final.Provider, run.Final.Model, run.Final.PromptVersion), run.Final.PromptHash);
         return pinnedPrompt is null || actual == pinnedPrompt ? (scores, actual) : null;
+    }
+
+    private static void Settle(BudgetReservation reservation, Result<AiRunModel> response)
+    {
+        // A stored answer carries its first cost and spends nothing now.
+        if (response is Result<AiRunModel>.Success { Value: { FromCache: false } run })
+            reservation.Settle(run.CostMicroUsd);
     }
 
     private IPromptsBroker? ConfiguredPrompts() => options.Value.AnswersEnabled && services.GetService<IAiRunner>() is not null

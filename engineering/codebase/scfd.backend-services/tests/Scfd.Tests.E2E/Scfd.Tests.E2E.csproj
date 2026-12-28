@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="WoD.Sdk.Beta.Be.Ai.Budgets" />
   </ItemGroup>
 
 </Project>

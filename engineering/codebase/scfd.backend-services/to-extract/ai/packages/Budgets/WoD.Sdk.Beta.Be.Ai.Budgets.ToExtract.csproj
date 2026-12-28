@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The spend guard over the AI contract: it sums the inference log through IInferencesBroker, so it serves a host that runs
+    the AI module and one that calls the AI API. No table, no migration and no reference to the module.
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Ai.Budgets</RootNamespace>
+    <Description>AI spend guard: the inference log's cost in a window against a limit, with calls in flight held against it.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Abstractions\WoD.Sdk.Beta.Be.Ai.Abstractions.ToExtract.csproj" />
+    <ProjectReference Include="..\..\..\be\packages\Core\WoD.Sdk.Beta.Be.ToExtract.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ai.Tests.Unit" />
+  </ItemGroup>
+
+</Project>

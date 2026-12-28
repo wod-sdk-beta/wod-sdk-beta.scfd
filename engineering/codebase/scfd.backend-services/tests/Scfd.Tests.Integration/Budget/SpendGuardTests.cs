@@ -107,6 +107,23 @@ public sealed class SpendGuardTests
     }
 
     [Fact]
+    public async Task Tags_ShouldStopAtTheLimit_BeforeTheLogIsSummedAgain()
+    {
+        await using var host = await StartAsync();
+        await host.SaveAsync("first", Title, "Moda haftaligi dekabrda bo'ladi.");
+        await host.SaveAsync("second", Title, "Moda haftaligi yanvarda bo'ladi.");
+        // The first answer costs the whole limit, and the clock stands still, so the reading is not due again.
+        host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(TagsHost.Answer(), inputTokens: 1_000_000);
+
+        (await host.Tags.ProcessDueAsync()).Should().Be(2);
+
+        host.Caller.Requests.Should().ContainSingle();
+        (await host.ScalarAsync<string>("SELECT string_agg(status || ':' || coalesce(error, ''), ',' ORDER BY status) FROM scfd.post_tags"))
+            .Should().Be("done:,unavailable:budgetExhausted");
+        (await Budget(host).ReadAsync()).Status.Should().Be(BudgetStatus.Hard);
+    }
+
+    [Fact]
     public async Task Tags_ShouldKeepTheSourcesModeAndTheBudget_WhenTheSavedPostsPipelineIsPaused()
     {
         await using var host = await StartAsync();

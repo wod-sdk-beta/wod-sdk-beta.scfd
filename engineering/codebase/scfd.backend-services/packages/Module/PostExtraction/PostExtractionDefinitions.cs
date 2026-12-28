@@ -35,8 +35,6 @@ public static class PostExtractionDefinitions
         _ => [],
     };
 
-    internal static readonly AnswerNormalizer Normalizer = new(EvidenceWire.Options);
-
     // A required nullable member is a union, and a schema may hold 16: these listing members are left out instead.
     internal static IReadOnlyDictionary<Type, string[]> OmittedWhenUnknown { get; } = new Dictionary<Type, string[]>
     {
@@ -45,6 +43,9 @@ public static class PostExtractionDefinitions
         [typeof(ListingBathrooms)] = ["count"],
         [typeof(ListingLocation)] = ["district", "city", "address"],
     };
+
+    // Declared after OmittedWhenUnknown: static initializers run in text order.
+    internal static readonly AnswerNormalizer Normalizer = new(EvidenceWire.Options);
 
     /// <summary>Gets the JSON schema every <c>extract-event</c> answer must match.</summary>
     public static string EventSchema { get; } = BuildSchema(typeof(ExtractEventAnswer));

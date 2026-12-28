@@ -52,8 +52,9 @@ type `event`.
   schema has no field for a name, phone or contact. `extract-listing` is at version 2 of its schema, replaced in place
   under the same use case key: the `extract prompt` verb refreshes a stored older code schema (the SQL checks of 013,
   014 and 017 name the key).
-- Normalizing: `PostExtractionDefinitions.Parse` runs `AnswerNormalizer` before the strict read, so a model value the
-  schema lacks no longer discards the answer. A value outside an enum becomes `unsure` (else `unknown`, else `null`
+- Normalizing: `PostExtractionDefinitions.Parse` runs `AnswerNormalizer`, SCFD's rules over the generic
+  [answer repair](../../../to-extract/ai/packages/Abstractions/README.md#answer-repair), before the strict read, so a model
+  value the schema lacks no longer discards the answer. A value outside an enum becomes `unsure` (else `unknown`, else `null`
   for a nullable field) with a flag `{field: json path, reason: "value outside the list", proposed}`; a list drops the
   item and removes duplicates; case and `-` `_` space variants map without a flag; an unknown property is removed with
   a flag. A wrong JSON type, a missing field and a required enum with no fallback (`occurrences[].precisionLevel`) still

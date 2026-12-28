@@ -5,7 +5,7 @@ namespace Scfd.Tests.Architecture.Naming;
 /// <summary>Loads the solution's production assemblies.</summary>
 internal static class SolutionAssemblies
 {
-    private static readonly string[] ProjectFolders = ["packages", "sources", "delivery", "service"];
+    private static readonly string[] ProjectFolders = ["packages", "sources", "delivery", "service", "to-extract/ai/packages"];
 
     /// <summary>Loads every project in the production folders.</summary>
     // The list comes from disk, so a project this one does not reference fails to load instead of dropping out.

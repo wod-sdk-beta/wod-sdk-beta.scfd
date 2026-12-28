@@ -1,9 +1,9 @@
 using System.Text.Json;
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Ai.Budgets;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
-using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 
-namespace Scfd.Tests.Unit.Budget;
+namespace Ai.Tests.Unit.Budgets;
 
 /// <summary>The spend guard's arithmetic: state at a spend, monthly/one-off windows, projection, wire form.</summary>
 public sealed class BudgetCalculatorTests
@@ -151,16 +151,6 @@ public sealed class BudgetCalculatorTests
     }
 
     [Fact]
-    public void RefusalMessage_ShouldNameTheSpendTheLimitAndTheSettingToRaise()
-    {
-        var reading = BudgetCalculator.Compose(new ProcessingBudgetOptions { LimitUsd = 10m }, Nov19, Rows(10_234_500));
-
-        reading.RefusalMessage().Should().Be("The AI spend limit for this window is reached (10.2345 of 10.0000 USD); "
-            + "raise Scfd:Processing:Budget:LimitUsd or wait for the next window.");
-        (reading with { HasReadFailed = true }).RefusalMessage().Should().Contain("could not be read");
-    }
-
-    [Fact]
     public void Reading_ShouldWriteCamelCaseWithAmountsInMicroUsdAndInUsdWithFourPlaces()
     {
         var reading = BudgetCalculator.Compose(new ProcessingBudgetOptions { LimitUsd = 10m, SoftShare = 0.5m },
@@ -194,6 +184,36 @@ public sealed class BudgetCalculatorTests
         document.RootElement.TryGetProperty("windowEndUtc", out _).Should().BeFalse();
         document.RootElement.TryGetProperty("projectedMicroUsd", out _).Should().BeFalse();
         document.RootElement.TryGetProperty("projectedUsd", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void WithSettled_ShouldAddTheCostAndMoveTheState_AndLeaveAGuardThatIsOffOrBlindAsItIs()
+    {
+        var open = BudgetCalculator.Compose(new ProcessingBudgetOptions { LimitUsd = 10m }, Nov19, Rows(7_000_000));
+
+        BudgetCalculator.WithSettled(open, 0).Should().BeSameAs(open);
+        BudgetCalculator.WithSettled(open, 1_000_000).Should().BeEquivalentTo(new { Status = BudgetStatus.Soft, SpentMicroUsd = 8_000_000L });
+        BudgetCalculator.WithSettled(open, 3_000_000).Status.Should().Be(BudgetStatus.Hard);
+        BudgetCalculator.WithSettled(open with { Status = BudgetStatus.Off }, 3_000_000).Status.Should().Be(BudgetStatus.Off);
+        BudgetCalculator.WithSettled(open with { Status = BudgetStatus.Hard, HasReadFailed = true }, 1).Status.Should().Be(BudgetStatus.Hard);
+    }
+
+    [Fact]
+    public void Expected_ShouldTakeTheUseCasesDearestAverage_ThenAnyUseCases_ThenNothing()
+    {
+        BudgetUsageModel[] rows =
+        [
+            new() { UseCase = "sort", Model = "a/small", Attempts = 3, CostMicroUsd = 100 },
+            new() { UseCase = "sort", Model = "a/large", Attempts = 2, CostMicroUsd = 1_000 },
+            new() { UseCase = "draw", Model = "a/large", Attempts = 1, CostMicroUsd = 9_000 },
+            new() { UseCase = "free", Model = "a/new", Attempts = 5, CostMicroUsd = 0 },
+        ];
+
+        BudgetCalculator.Expected(rows, "sort").Should().Be(500);
+        BudgetCalculator.Expected(rows[..1], "sort").Should().Be(34, "it rounds up");
+        BudgetCalculator.Expected(rows, "free").Should().Be(0, "its model has no price, so its calls count as free");
+        BudgetCalculator.Expected(rows, "unseen").Should().Be(9_000);
+        BudgetCalculator.Expected([], "sort").Should().Be(0);
     }
 
     private static BudgetUsageModel[] Rows(long cost) =>

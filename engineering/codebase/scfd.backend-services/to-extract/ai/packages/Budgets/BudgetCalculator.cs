@@ -1,7 +1,7 @@
 using WoD.Sdk.Beta.Be.Ai.Inferences;
 using WoD.Sdk.Beta.Be.Ai.Prices;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Module.Budget;
+namespace WoD.Sdk.Beta.Be.Ai.Budgets;
 
 /// <summary>Holds the guard's arithmetic: the window, the state at a spend and the projection, with no I/O.</summary>
 internal static class BudgetCalculator
@@ -80,6 +80,32 @@ internal static class BudgetCalculator
         IReadOnlyDictionary<string, DateTimeOffset> firstPrices, DateTimeOffset now) =>
         [.. rows.Where(row => !firstPrices.TryGetValue(row.Model, out var from) || from > now).GroupBy(row => row.Model)
             .Select(model => (model.Key, model.Sum(row => row.Attempts)))];
+
+    /// <summary>Adds the cost of calls settled since a reading's sum, with the state at that spend.</summary>
+    /// <param name="reading">The reading; itself returned when nothing was settled.</param>
+    /// <param name="settledMicroUsd">The cost to add.</param>
+    internal static BudgetReading WithSettled(BudgetReading reading, long settledMicroUsd)
+    {
+        if (settledMicroUsd == 0)
+            return reading;
+
+        long spent = reading.SpentMicroUsd + settledMicroUsd;
+        bool isGuarding = reading is { Status: not BudgetStatus.Off, HasReadFailed: false };
+        return reading with
+        {
+            SpentMicroUsd = spent, Status = isGuarding ? Classify(spent, reading.LimitMicroUsd, reading.SoftMicroUsd) : reading.Status,
+        };
+    }
+
+    /// <summary>Returns what a use case's next call is expected to cost: its dearest model's average per attempt.</summary>
+    /// <param name="rows">The window's attempts and cost per use case and model.</param>
+    /// <param name="useCase">The use case; one with no attempt yet takes the dearest average of any.</param>
+    internal static long Expected(IReadOnlyList<BudgetUsageModel> rows, string useCase)
+    {
+        var own = rows.Where(row => row.UseCase == useCase && row.Attempts > 0).ToArray();
+        return (own.Length > 0 ? own : rows.Where(row => row.Attempts > 0))
+            .Select(row => (long)Math.Ceiling(row.CostMicroUsd / (decimal)row.Attempts)).DefaultIfEmpty(0).Max();
+    }
 
     /// <summary>Builds the reading for a window's rows at a time.</summary>
     /// <param name="options">The guard's settings.</param>

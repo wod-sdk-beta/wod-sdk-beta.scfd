@@ -1,4 +1,4 @@
-using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoD.Sdk.Beta.Be.Ai.Budgets;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Processing.Queries;

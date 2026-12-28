@@ -1,6 +1,4 @@
-using System.Globalization;
-
-namespace WoD.Sdk.Beta.Be.Scfd.Module.Budget;
+namespace WoD.Sdk.Beta.Be.Ai.Budgets;
 
 /// <summary>Says how a pass that calls a model behaves at the current spend.</summary>
 public enum BudgetStatus
@@ -14,7 +12,7 @@ public enum BudgetStatus
     /// <summary>The spend reached the soft threshold: a call tries only the last (cheapest) configured route.</summary>
     Soft,
 
-    /// <summary>The spend reached the limit: no queued row is claimed and no operator run calls a model.</summary>
+    /// <summary>The spend reached the limit: no call may start.</summary>
     Hard,
 }
 
@@ -37,7 +35,8 @@ public sealed record BudgetReading
     /// <summary>Gets the soft threshold in micro-USD; none when no limit is set.</summary>
     public long? SoftMicroUsd { get; init; }
 
-    /// <summary>Gets the cost in micro-USD of every inference in the window; evals included.</summary>
+    /// <summary>Gets the cost in micro-USD of every inference in the window, evals included.</summary>
+    /// <remarks>It holds the calls settled since the log was summed; <see cref="Rows"/> takes them at the next sum.</remarks>
     public required long SpentMicroUsd { get; init; }
 
     /// <summary>Gets the micro-USD spend the window reaches at the pace so far; none for a one-off window.</summary>
@@ -77,13 +76,6 @@ public sealed record BudgetReading
 
         return Status == BudgetStatus.Soft && models.Count > 1 ? [models[^1]] : models;
     }
-
-    /// <summary>Words the refusal of a call made while the state is <see cref="BudgetStatus.Hard"/>.</summary>
-    /// <returns>A sentence naming the spend, the limit and the setting to raise.</returns>
-    public string RefusalMessage() => HasReadFailed
-        ? "The AI spend could not be read from the inference log, so model calls are held back; check the AI module's database."
-        : string.Create(CultureInfo.InvariantCulture,
-            $"The AI spend limit for this window is reached ({SpentUsd} of {LimitUsd ?? 0m} USD); raise {ProcessingBudgetConstants.SectionName}:LimitUsd or wait for the next window.");
 
     private static decimal Usd(long microUsd)
     {
