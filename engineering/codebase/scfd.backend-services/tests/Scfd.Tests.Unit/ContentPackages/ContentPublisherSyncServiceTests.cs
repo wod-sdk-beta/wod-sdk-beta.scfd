@@ -194,7 +194,25 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
         error.ContentPublisherKey.Should().Be(new OrganizationKey("market"));
         error.Type.Should().Be(AppErrorType.Validation);
-        uploads.Count.Should().Be(0, "no publisher's logo goes to Files once one is refused");
+        uploads.Specs.Should().BeEmpty("no publisher's logo goes to Files once one is refused");
+    }
+
+    [Theory]
+    [InlineData("text/html")]
+    [InlineData("image/png")]
+    [InlineData("image/SVG+XML")]
+    public async Task UploadLogosAsync_ShouldRefuseALogoOfAnotherType_BeforeAnyUpload(string contentType)
+    {
+        var logo = new FileContentSpec
+        {
+            ContentType = contentType, Content = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"u8.ToArray(),
+        };
+        var uploads = new CountingUploads();
+
+        var refused = await Sync(uploads).UploadLogosAsync([SyncSamples.Publisher("market") with { Logo = logo }]);
+
+        refused.Should().BeOfType<Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Validation);
+        uploads.Specs.Should().BeEmpty("Files would serve the bytes as the declared type, unread by the allow-list");
     }
 
     [Fact]
@@ -219,12 +237,39 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         ((Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Success)uploaded).Value[new OrganizationKey("market")].Should().NotBe(row.LogoFileId);
     }
 
+    [Fact]
+    public async Task UploadLogosAsync_ShouldNameTheFileByThePublisher()
+    {
+        var uploads = new CountingUploads();
+
+        await Sync(uploads).UploadLogosAsync([SyncSamples.Publisher("market")]);
+
+        uploads.Specs.Should().ContainSingle().Which.Name.Should().Be("market.svg");
+    }
+
+    [Fact]
+    public async Task UploadLogosAsync_ShouldAcceptAndKeepTheFile_WhenFilesSpellsItsHashInTheOtherLetterCase()
+    {
+        var upperCase = new UpperCaseHashFiles(files.CreateScope().ServiceProvider);
+        var first = await Sync(upperCase, upperCase).UploadLogosAsync([SyncSamples.Publisher("market")]);
+        var fileId = first.Should().BeOfType<Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Success>()
+            .Subject.Value[new OrganizationKey("market")];
+        Stored("market", logoFileId: fileId);
+        var uploads = new CountingUploads();
+
+        var second = await Sync(uploads, upperCase).UploadLogosAsync([SyncSamples.Publisher("market")]);
+
+        second.Should().BeOfType<Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Success>()
+            .Which.Value[new OrganizationKey("market")].Should().Be(fileId);
+        uploads.Specs.Should().BeEmpty("the stored file holds the declared bytes");
+    }
+
     public async ValueTask DisposeAsync() => await files.DisposeAsync();
 
-    private ContentPublisherSyncService Sync(IFileUploadsBroker? uploads = null)
+    private ContentPublisherSyncService Sync(IFileUploadsBroker? uploads = null, IFileStoreBroker? reads = null)
     {
         var scope = files.CreateScope();
-        return new(store, scope.ServiceProvider.GetRequiredService<IFileStoreBroker>(),
+        return new(store, reads ?? scope.ServiceProvider.GetRequiredService<IFileStoreBroker>(),
             uploads ?? scope.ServiceProvider.GetRequiredService<IFileUploadsBroker>(), Options.Create(new ScfdModuleOptions()),
             new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
     }
@@ -259,15 +304,50 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         result.Should().BeOfType<Result<ContentPublisherSyncOutcome>.Failure>().Subject.Error
             .Should().BeOfType<ContentPackageSyncError>().Subject;
 
-    /// <summary>Counts the uploads and refuses every one.</summary>
+    /// <summary>Records the uploads and refuses every one.</summary>
     private sealed class CountingUploads : IFileUploadsBroker
     {
-        public int Count { get; private set; }
+        public List<UploadSpec> Specs { get; } = [];
 
         public Task<Result<FileModel>> UploadAsync(Stream content, UploadSpec spec, CancellationToken cancellationToken = default)
         {
-            Count++;
+            Specs.Add(spec);
             return Task.FromResult(Result<FileModel>.Fail(AppErrorFactory.ExternalUnavailable("No upload is expected.")));
         }
+    }
+
+    /// <summary>Answers as the fake Files does, with every hash in upper case.</summary>
+    private sealed class UpperCaseHashFiles(IServiceProvider services) : IFileUploadsBroker, IFileStoreBroker
+    {
+        private readonly IFileUploadsBroker uploads = services.GetRequiredService<IFileUploadsBroker>();
+        private readonly IFileStoreBroker inner = services.GetRequiredService<IFileStoreBroker>();
+
+        public async Task<Result<FileModel>> UploadAsync(Stream content, UploadSpec spec, CancellationToken cancellationToken = default) =>
+            Upper(await uploads.UploadAsync(content, spec, cancellationToken));
+
+        public async Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default) =>
+            Upper(await inner.GetAsync(id, cancellationToken));
+
+        public Task<Result<FileContent>> OpenReadAsync(FileId id, ByteRange? range = null, CancellationToken cancellationToken = default) =>
+            inner.OpenReadAsync(id, range, cancellationToken);
+
+        public Task<Result<FileContent>> OpenImageAsync(FileId id, string preset, CancellationToken cancellationToken = default) =>
+            inner.OpenImageAsync(id, preset, cancellationToken);
+
+        public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default) =>
+            inner.ListAsync(query, cancellationToken);
+
+        public Task<Result<FileModel>> UpdateAsync(FileId id, FilePatch patch, CancellationToken cancellationToken = default) =>
+            inner.UpdateAsync(id, patch, cancellationToken);
+
+        public Task<Result<FileModel>> DeleteAsync(FileId id, CancellationToken cancellationToken = default) =>
+            inner.DeleteAsync(id, cancellationToken);
+
+        public Task<Result<FileModel>> RestoreAsync(FileId id, CancellationToken cancellationToken = default) =>
+            inner.RestoreAsync(id, cancellationToken);
+
+        private static Result<FileModel> Upper(Result<FileModel> answer) => answer is Result<FileModel>.Success { Value: var file }
+            ? Result<FileModel>.Ok(file with { Sha256 = file.Sha256!.ToUpperInvariant() })
+            : answer;
     }
 }

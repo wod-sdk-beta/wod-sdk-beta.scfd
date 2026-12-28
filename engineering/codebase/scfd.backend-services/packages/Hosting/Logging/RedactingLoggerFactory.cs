@@ -28,7 +28,16 @@ internal sealed class RedactingLoggerFactory(ILoggerFactory inner) : ILoggerFact
     {
         /// <inheritdoc />
         public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => inner.BeginScope(state);
+            where TState : notnull
+        {
+            if (state is Exception error)
+                return inner.BeginScope(ExceptionText.Of(error));
+            if (state is not IEnumerable<KeyValuePair<string, object?>> values || CarriedBy(values) is not { Count: > 0 } carried)
+                return inner.BeginScope(state);
+
+            var redaction = new Redaction(carried);
+            return inner.BeginScope(redaction.State(redaction.Clean(state.ToString() ?? string.Empty), values));
+        }
 
         /// <inheritdoc />
         public bool IsEnabled(LogLevel logLevel) => inner.IsEnabled(logLevel);
@@ -38,10 +47,9 @@ internal sealed class RedactingLoggerFactory(ILoggerFactory inner) : ILoggerFact
             Func<TState, Exception?, string> formatter)
         {
             var values = state as IReadOnlyList<KeyValuePair<string, object?>>;
-            List<Exception> carried = exception is null ? [] : [exception];
-            for (int index = 0; values is not null && index < values.Count; index++)
-                if (values[index].Value is Exception value)
-                    carried.Add(value);
+            var carried = CarriedBy(values ?? []);
+            if (exception is not null)
+                carried.Insert(0, exception);
 
             if (carried.Count == 0)
             {
@@ -58,9 +66,22 @@ internal sealed class RedactingLoggerFactory(ILoggerFactory inner) : ILoggerFact
             if (values is null)
                 inner.Log(logLevel, eventId, message, stand, static (written, _) => written);
             else
-                inner.Log(logLevel, eventId,
-                    new RedactedState(message, [.. values.Select(pair => KeyValuePair.Create(pair.Key, redaction.Value(pair)))]),
-                    stand, static (written, _) => written.ToString());
+                inner.Log(logLevel, eventId, redaction.State(message, values), stand, static (written, _) => written.ToString());
+        }
+
+        /// <summary>Returns the exceptions among the values, those of a list one by one.</summary>
+        private static List<Exception> CarriedBy(IEnumerable<KeyValuePair<string, object?>> values)
+        {
+            List<Exception> carried = [];
+            foreach (var (_, value) in values)
+            {
+                if (value is Exception error)
+                    carried.Add(error);
+                else if (value is IEnumerable<Exception> errors)
+                    carried.AddRange(errors);
+            }
+
+            return carried;
         }
     }
 
@@ -87,7 +108,10 @@ internal sealed class RedactingLoggerFactory(ILoggerFactory inner) : ILoggerFact
             _replacements.Aggregate(text, (written, replacement) =>
                 written.Replace(replacement.Text, replacement.Stand, StringComparison.Ordinal));
 
-        public object? Value(KeyValuePair<string, object?> pair)
+        public RedactedState State(string message, IEnumerable<KeyValuePair<string, object?>> values) =>
+            new(message, [.. values.Select(pair => KeyValuePair.Create(pair.Key, Value(pair)))]);
+
+        private object? Value(KeyValuePair<string, object?> pair)
         {
             switch (pair.Value)
             {
@@ -95,6 +119,8 @@ internal sealed class RedactingLoggerFactory(ILoggerFactory inner) : ILoggerFact
                     return null;
                 case Exception error when pair.Key != TemplateKey:
                     return ExceptionText.Of(error);
+                case IEnumerable<Exception> errors:
+                    return errors.Select(ExceptionText.Of).ToArray();
                 default:
                     string written = pair.Value.ToString() ?? string.Empty;
                     string cleaned = Clean(written);

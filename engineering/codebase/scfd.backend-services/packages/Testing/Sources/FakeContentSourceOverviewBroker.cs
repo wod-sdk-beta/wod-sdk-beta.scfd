@@ -37,7 +37,6 @@ public sealed class FakeContentSourceOverviewBroker(
     private readonly Dictionary<string, DateTimeOffset> pauses = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> failures = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, (long Pending, long Failed)> backlogs = [];
-    private readonly HashSet<Guid> unavailable = [];
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<ContentSourceOverviewModel>>> ListOverviewAsync(CancellationToken cancellationToken = default)
@@ -98,7 +97,7 @@ public sealed class FakeContentSourceOverviewBroker(
                 ContentPublisherId = source.ContentPublisherId,
                 Status = state,
                 ContentSourceStatus = source.Status,
-                IsAvailable = IsAvailable(source.Id),
+                IsAvailable = registry.IsLoaded(source.Id),
                 LastPostFollowUpCapture = lastPostFollowUpCapture,
                 LastSuccessfulPostFollowUpCapture = lastSuccessfulPostFollowUpCapture,
                 NextPostFollowUpCaptureAt = sections.Where(section => section.IsCollecting && section.NextDueAt is not null).Min(section => section.NextDueAt),
@@ -142,7 +141,7 @@ public sealed class FakeContentSourceOverviewBroker(
         foreach (var pipeline in own)
         {
             var stages = Stages(pipeline, source, contentSourceRuns, waiting.GetValueOrDefault(pipeline.Id), now)
-                .Select(stage => ContentSourceAvailabilityRules.Limit(stage, IsAvailable(source.Id))).ToList();
+                .Select(stage => ContentSourceAvailabilityRules.Limit(stage, registry.IsLoaded(source.Id))).ToList();
 
             if (stages.Count == 0)
                 continue;
@@ -306,25 +305,10 @@ public sealed class FakeContentSourceOverviewBroker(
             backlogs[pipelineId] = (pending, failed);
     }
 
-    /// <summary>Sets whether the host loaded a source's package; every source is available until set otherwise.</summary>
+    /// <summary>Sets whether the host loaded a source's package, on the registry fake the runs read too.</summary>
     /// <param name="contentSourceId">The source.</param>
-    /// <param name="isAvailable">Whether the host loaded the package.</param>
-    public void SeedAvailability(Guid contentSourceId, bool isAvailable)
-    {
-        lock (posts.Gate)
-        {
-            if (isAvailable)
-                unavailable.Remove(contentSourceId);
-            else
-                unavailable.Add(contentSourceId);
-        }
-    }
-
-    private bool IsAvailable(Guid contentSourceId)
-    {
-        lock (posts.Gate)
-            return !unavailable.Contains(contentSourceId);
-    }
+    /// <param name="isAvailable">Whether the host loaded the package; every source is available until set otherwise.</param>
+    public void SeedAvailability(Guid contentSourceId, bool isAvailable) => registry.SetLoaded(contentSourceId, isAvailable);
 
     /// <summary>Builds a source's host health from the run fake, with the seeded pause and failures.</summary>
     private async Task<ContentSourceHealthModel> HealthAsync(ContentSourceModel source, DateTimeOffset now, CancellationToken cancellationToken)

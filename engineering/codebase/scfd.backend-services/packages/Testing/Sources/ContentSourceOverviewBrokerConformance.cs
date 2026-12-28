@@ -1052,6 +1052,7 @@ public abstract class ContentSourceOverviewBrokerConformance
             && value.Status == ContentSourceCollectionStatus.Idle && value.NextPostFollowUpCaptureAt == null);
         unloaded.Sections.Should().OnlyContain(section => !section.IsCollecting && !section.IsPaused && section.NextDueAt == null
             && section.NextWorkType == null && section.PostFollowUpCaptureType == null);
+        Error(await Runs.StartAsync(listing.Id)).Type.Should().Be(AppErrorType.Conflict, "the runs and the overview read one set of loaded packages");
         unloaded.ContentSourceStatus.Should().Be(ContentSourceStatus.Active);
         unloaded.Sections.Select(Stored).Should().Equal(collecting.Sections.Select(Stored));
         unloaded.LastPostFollowUpCapture.Should().BeEquivalentTo(collecting.LastPostFollowUpCapture);

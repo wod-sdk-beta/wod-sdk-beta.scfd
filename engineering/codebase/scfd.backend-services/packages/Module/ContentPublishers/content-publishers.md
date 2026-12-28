@@ -30,7 +30,7 @@ stays taken until Files purges that file. A file that comes back deleted is rest
 Files answers with a file it does not serve is sent once more, and a second unserved answer fails the sync. A failed
 upload stops the sync before any write.
 
-An SVG logo must pass the ECA contract's allow-list
+A logo is an SVG and must pass the ECA contract's allow-list
 ([`LogoChecks`](../../../to-extract/eca/packages/Abstractions/Logos/LogoChecks.cs)): a package test runs it through the
 ECA test kit, and the sync runs it again before it uploads.
 

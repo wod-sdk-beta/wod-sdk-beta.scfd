@@ -18,18 +18,18 @@ internal static class ContentPublisherErrors
     /// <param name="fileId">The answered file's id.</param>
     /// <returns>The error.</returns>
     public static AppError LogoMismatch(string key, Guid fileId) =>
-        AppErrorFactory.Conflict($"Files answered the logo upload of content publisher {key} with file {fileId}, which holds other bytes.");
+        LogoConflict("LogoMismatch", $"Files answered the logo upload of content publisher {key} with file {fileId}, which holds other bytes.");
 
     /// <summary>Creates the error for an uploaded logo Files does not serve.</summary>
     /// <param name="key">The publisher's key.</param>
     /// <param name="fileId">The answered file's id.</param>
     /// <returns>The error.</returns>
     public static AppError LogoUnserved(string key, Guid fileId) =>
-        AppErrorFactory.Conflict($"Files does not serve file {fileId}, which it answered the logo upload of content publisher {key} with.");
+        LogoConflict("LogoUnserved", $"Files does not serve file {fileId}, which it answered the logo upload of content publisher {key} with.");
 
-    /// <summary>Creates the error for a declared SVG logo the allow-list refuses.</summary>
+    /// <summary>Creates the error for a declared logo that is no SVG or that the allow-list refuses.</summary>
     /// <param name="key">The publisher's key.</param>
-    /// <param name="failure">What the allow-list says about the logo.</param>
+    /// <param name="failure">What is wrong with the logo.</param>
     /// <returns>The error.</returns>
     public static AppError LogoRefused(string key, string failure) => ValidationError.From(
     [
@@ -40,4 +40,12 @@ internal static class ContentPublisherErrors
     /// <returns>The error.</returns>
     public static AppError RangeNameTaken() =>
         AppErrorFactory.Conflict("A publisher name of the range belongs to another publisher.");
+
+    // The code is what the sync's log event names; it carries no text.
+    private static AppError LogoConflict(string code, string message) =>
+        ValidationError.From([new FieldError { Property = "Logo", Code = code, Message = message }]) with
+        {
+            Type = AppErrorType.Conflict,
+            Message = message,
+        };
 }

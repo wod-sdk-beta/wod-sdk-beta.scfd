@@ -243,6 +243,7 @@ public sealed class ContentPackageSyncLogoTests
         error.StageType.Should().Be(ContentPackageSyncStageType.Logos);
         error.Type.Should().Be(AppErrorType.Conflict);
         error.ContentPublisherKey.Should().Be(new OrganizationKey(OlxConstants.OrganizationKey));
+        host.Parts.Events.SyncEvents.Should().ContainSingle().Which.Properties["Failures"].Should().Be("-:Cause:Conflict:LogoUnserved");
         (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
     }
 
@@ -377,6 +378,7 @@ public sealed class ContentPackageSyncLogoTests
         error.Type.Should().Be(AppErrorType.Conflict);
         error.ContentPublisherKey.Should().Be(publisher.Key);
         error.Cause!.Message.Should().Contain(publisher.Key.Value).And.Contain(other.Id.Value.ToString());
+        host.Parts.Events.SyncEvents.Should().ContainSingle().Which.Properties["Failures"].Should().Be("-:Cause:Conflict:LogoMismatch");
         (await FileOfAsync(host, other.Id.Value)).DeletedAtUtc.HasValue.Should().Be(isDeleted);
         (await ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.content_publishers")).Should().Be(0);
     }

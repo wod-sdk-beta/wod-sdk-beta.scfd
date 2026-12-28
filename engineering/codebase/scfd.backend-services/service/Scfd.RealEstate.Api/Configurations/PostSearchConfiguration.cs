@@ -31,7 +31,7 @@ internal static class PostSearchConfiguration
             return;
 
         var model = ParseRoute(app.Configuration[AnswerModel] ?? PostTagsConstants.DefaultModel)
-            ?? throw new InvalidOperationException("Scfd:Search:AnswerModel must be a provider/model reference.");
+            ?? throw new InvalidOperationException("SCFD needs a provider/model reference in Scfd:Search:AnswerModel.");
         await using var scope = app.Services.CreateAsyncScope();
         await PostSearchPrompt.EnsureAsync(scope.ServiceProvider.GetRequiredService<IPromptsBroker>(), model.ToString(), ct);
     }

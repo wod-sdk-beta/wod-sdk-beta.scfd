@@ -72,7 +72,7 @@ internal static class PipelineStageConfiguration
             foreach (var schedule in entry.Schedules)
             {
                 if (await stages.SaveAsync(pipeline, source, schedule, seedOnly: true, ct) is Result<bool>.Failure failure)
-                    throw new InvalidOperationException($"Malformed stage settings for section '{pipeline.Id}': {failure.Error.Message}");
+                    throw new InvalidOperationException($"SCFD refuses the stage settings of section '{pipeline.Id}': {failure.Error.Message}");
             }
         }
     }

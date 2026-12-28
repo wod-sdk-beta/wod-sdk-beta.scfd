@@ -45,11 +45,14 @@ Neither host writes an exception's message to a log, a span or its crash report:
 connection string. Each holds the type and SQLSTATE, the stack frames and every inner exception the same way
 (`packages/Hosting/Logging`).
 
-- Logs: the logger factory is wrapped, so every category and sink is covered, EF's and ASP.NET's included.
+- Logs: the logger factory is wrapped, so every category and sink is covered, EF's and ASP.NET's included, and so is an
+  exception in a value, a list or a scope of an event.
 - Spans: an exception event holds the type name and frames; no span keeps a status description.
 - A process that ends on an exception writes the same to stderr and exits 1; both `Program`s ask for it first.
-- Kept: the error catalogue's text of an `AppException` where an event carries it as a value, and SCFD's own start
-  refusals (`SCFD …`), which name settings of the database and the host.
+- Kept everywhere: why a start was refused, which names settings, migrations and types only: SCFD's own refusals
+  (`SCFD …`), core's refusal of a store at another level, and the service container's missing or broken registration.
+- Kept in the crash report too: a broken setting rule (`OptionsValidationException`) and the error catalogue's text of an
+  `AppException`, except an unexpected one's. A log event keeps the catalogue's text where it carries the error as a value.
 - A host verb's store error is one stderr line with the type and SQLSTATE (`VerbGuard`).
 - Not covered: a message a call site passes on as text, without the exception. The built-in `config` and `migrate`
   verbs are core's, so a configuration check's note and a migration's result still carry the exception's message.

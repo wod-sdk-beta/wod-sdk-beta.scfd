@@ -49,8 +49,8 @@ public static class LogoChecks
         return isPlain ? null : "Supply the logo without a script, a link or any other element or attribute outside the plain SVG shapes.";
     }
 
-    // A url() value can load from another host.
+    // A url() value can load from another host, and a CSS escape can spell its name.
     private static bool IsPlain(XAttribute attribute) => attribute.IsNamespaceDeclaration
         || attribute.Name.NamespaceName.Length == 0 && Attributes.Contains(attribute.Name.LocalName)
-        && !attribute.Value.Contains("url(", StringComparison.OrdinalIgnoreCase);
+        && !attribute.Value.Contains("url(", StringComparison.OrdinalIgnoreCase) && !attribute.Value.Contains('\\');
 }

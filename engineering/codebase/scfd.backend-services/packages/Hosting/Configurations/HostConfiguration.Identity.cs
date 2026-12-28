@@ -27,7 +27,7 @@ public static partial class HostConfiguration
         var keysPath = builder.Configuration["DataProtection:KeysPath"];
 
         if (string.IsNullOrWhiteSpace(keysPath))
-            throw new InvalidOperationException("DataProtection:KeysPath is required for SCFD Identity sessions.");
+            throw new InvalidOperationException("SCFD needs DataProtection:KeysPath for its Identity sessions.");
 
         builder.Services.AddIdentityBff();
         // The hub refuses as /api does: a caller with no session gets 401, not the redirect a page gets.

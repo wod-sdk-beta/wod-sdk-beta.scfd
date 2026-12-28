@@ -32,9 +32,9 @@ declarations, distinct by reference, and runs these steps in order:
    the sync at the `Composition` stage, before Files and before any SQL.
 2. With no declaration the sync publishes an empty eligible set and succeeds. It calls no Files broker, opens no
    transaction and runs no hook.
-3. `UploadLogosAsync` runs outside the transaction. Before any Files call it refuses a declared SVG logo the ECA
-   allow-list (`LogoChecks`) fails. It keeps a stored file only when Files serves it: ready, public, unexpired and with
-   bytes that read back as declared; a file Files holds deleted is restored first. It uploads for a new publisher, a
+3. `UploadLogosAsync` runs outside the transaction. Before any Files call it refuses a declared logo that is no SVG
+   or that the ECA allow-list (`LogoChecks`) fails. It keeps a stored file only when Files serves it: ready, public,
+   unexpired and with bytes that read back as declared; a file Files holds deleted is restored first. It uploads for a new publisher, a
    different hash, a file Files reports as `FileNotFound` and a file it cannot serve. The upload's idempotency key is the
    publisher key, the hash and, for a replacement, the id it replaces. The answered file passes the same checks, and one
    with another SHA-256 stops the sync with nothing restored. So does an uploaded file Files does not serve, after one

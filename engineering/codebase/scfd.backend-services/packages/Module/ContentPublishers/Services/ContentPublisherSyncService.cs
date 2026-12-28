@@ -37,10 +37,13 @@ internal sealed class ContentPublisherSyncService(
     {
         ArgumentNullException.ThrowIfNull(specs);
 
-        // Before any Files call: a logo the allow-list refuses is a broken declaration, whatever Files holds.
+        // Before any Files call: another type, or an SVG the allow-list refuses, is a broken declaration.
         foreach (var spec in specs)
         {
-            if (spec.Logo.ContentType == ContentPublisherConstants.LogoContentType && LogoChecks.FailureOf(spec.Logo) is { } refused)
+            var refused = spec.Logo.ContentType == ContentPublisherConstants.LogoContentType
+                ? LogoChecks.FailureOf(spec.Logo)
+                : $"Supply the logo as {ContentPublisherConstants.LogoContentType}, not '{spec.Logo.ContentType}'.";
+            if (refused is not null)
                 return Failed(ContentPublisherErrors.LogoRefused(spec.Key.Value, refused), spec);
         }
 
@@ -151,7 +154,7 @@ internal sealed class ContentPublisherSyncService(
         var key = $"eca:content-publisher-logo:{spec.Key.Value}:{hash}";
         var upload = new UploadSpec
         {
-            Name = $"{spec.Key.Value}{ExtensionOf(spec.Logo.ContentType)}",
+            Name = $"{spec.Key.Value}.svg",
             ContentType = spec.Logo.ContentType,
             Visibility = FileVisibility.Public,
             // Files answers a known key with the earlier file, dead or alive, so a replacement names the file it replaces.
@@ -222,13 +225,4 @@ internal sealed class ContentPublisherSyncService(
     private static Result<IReadOnlyDictionary<OrganizationKey, Guid>> Failed(AppError error, ContentPublisherSpec spec) =>
         Result<IReadOnlyDictionary<OrganizationKey, Guid>>.Fail(
             ContentPackageSyncErrors.CauseFailed(ContentPackageSyncStageType.Logos, error, null, spec.Key));
-
-    private static string ExtensionOf(string contentType) => contentType switch
-    {
-        "image/svg+xml" => ".svg",
-        "image/png" => ".png",
-        "image/webp" => ".webp",
-        "image/jpeg" => ".jpg",
-        _ => "",
-    };
 }

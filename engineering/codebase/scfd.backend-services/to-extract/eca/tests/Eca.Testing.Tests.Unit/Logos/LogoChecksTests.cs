@@ -53,6 +53,7 @@ public sealed class LogoChecksTests
     [InlineData("<path xmlns=\"http://www.w3.org/1999/xhtml\"/>")]
     [InlineData("<g href=\"https://example.com/\"/>")]
     [InlineData("<rect fill=\"url(https://example.com/paint.svg#a)\"/>")]
+    [InlineData("<rect fill=\"\\75rl(https://example.com/paint.svg#a)\"/>")]
     public void FailureOf_ShouldFail_AnythingOutsideTheFixedElementsAndAttributes(string inner)
     {
         var content = $"<svg xmlns=\"http://www.w3.org/2000/svg\">{inner}</svg>";
