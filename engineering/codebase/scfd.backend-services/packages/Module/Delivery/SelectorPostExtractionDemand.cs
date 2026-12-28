@@ -15,7 +15,10 @@ public sealed class SelectorPostExtractionDemand(
     IOptionsMonitor<PostExtractionOptions> options,
     IUtcClock clock) : IPostExtractionDemand
 {
-    private static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(10);
+    /// <summary>The longest a host may go on using the pairs of selectors that changed since.</summary>
+    internal static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(10);
+
+    private const string ActiveSelectorsSql = "SELECT selector::text FROM scfd.subscriptions WHERE type='selector' AND status='active' ORDER BY created_at,id";
 
     private readonly object gate = new();
     private Snapshot? snapshot;
@@ -31,6 +34,14 @@ public sealed class SelectorPostExtractionDemand(
         var selectorPairs = await SelectorPairsAsync(connection, ct);
 
         return PostExtractionDemand.Normalize([.. options.CurrentValue.Wanted, .. selectorPairs]);
+    }
+
+    /// <summary>Lists the pairs wanted once the caller's transaction commits, past the cache.</summary>
+    internal async Task<IReadOnlyList<PostExtractionWant>> ReadWantedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct)
+    {
+        await using var command = connection.Command(transaction, ActiveSelectorsSql);
+
+        return PostExtractionDemand.Normalize([.. options.CurrentValue.Wanted, .. await ReadPairsAsync(command, ct)]);
     }
 
     /// <summary>Forgets the cached selector pairs, so the next call reads the active selectors again.</summary>
@@ -55,16 +66,8 @@ public sealed class SelectorPostExtractionDemand(
             seen = generation;
         }
 
-        var pairs = new List<PostExtractionWant>();
-        const string sql = "SELECT selector::text FROM scfd.subscriptions WHERE type='selector' AND status='active' ORDER BY created_at,id";
-        await using (var command = connection?.Command(null, sql) ?? dataSource.CreateCommand(sql))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-            {
-                foreach (var (subjectType, domain) in SelectorRules.Pairs(PostgresSelectorRepository.ReadSelector(reader.GetString(0))))
-                    pairs.Add(new PostExtractionWant { SubjectType = subjectType, Domain = domain });
-            }
-        var read = (IReadOnlyList<PostExtractionWant>)[.. pairs.Distinct()];
+        await using var command = connection?.Command(null, ActiveSelectorsSql) ?? dataSource.CreateCommand(ActiveSelectorsSql);
+        var read = await ReadPairsAsync(command, ct);
 
         lock (gate)
         {
@@ -74,6 +77,17 @@ public sealed class SelectorPostExtractionDemand(
         }
 
         return read;
+    }
+
+    private static async Task<IReadOnlyList<PostExtractionWant>> ReadPairsAsync(NpgsqlCommand command, CancellationToken ct)
+    {
+        var pairs = new List<PostExtractionWant>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            foreach (var (subjectType, domain) in SelectorRules.Pairs(PostgresSelectorRepository.ReadSelector(reader.GetString(0))))
+                pairs.Add(new PostExtractionWant { SubjectType = subjectType, Domain = domain });
+
+        return [.. pairs.Distinct()];
     }
 
     private sealed record Snapshot(IReadOnlyList<PostExtractionWant> Pairs, DateTimeOffset ExpiresAt);

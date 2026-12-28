@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
@@ -161,6 +162,48 @@ public sealed class SelectorDemandTests
         PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion }));
 
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SelectorUpdate_ShouldKeepItsExtractions_WhenTheHostStopsRightAfterTheCommit(bool isUpdated)
+    {
+        var stop = new StopAfterCommit();
+        await using var host = await StartExtractingAsync(services => services.AddSingleton<ISelectorUpdateHook>(stop));
+        var flat = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
+        await TagFlatsAsync(host, 1);
+        var declaration = new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = isUpdated ? Sports : Flats };
+        var subscription = isUpdated ? PostHost.Value(await host.Delivery.SubscribeAsync(declaration)) : null;
+        // The host's worker read the pairs just before the change, so it still holds the older ones.
+        (await host.Scoped.GetRequiredService<IPostExtractionDemand>().WantedAsync()).Should().NotContain(In("listing:real-estate"));
+
+        stop.Broker = Extraction(host);
+        if (subscription is null) PostHost.Value(await host.Delivery.SubscribeAsync(declaration, stop.Token));
+        else PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Flats }, stop.Token));
+
+        stop.Token.IsCancellationRequested.Should().BeTrue("the host stopped between the commit and the extraction hook");
+        (await WorkAsync(host, flat, "extract-listing")).Should().Be(1, "the change stored its extractions with itself");
+        host.Clock.Advance(TimeSpan.FromSeconds(21));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
+        (await Extraction(host).ProcessDueAsync()).Should().Be(1, "the next pass finds them");
+        (await host.ScalarAsync<string>("SELECT status FROM scfd.post_extractions WHERE post_id=@post", ("post", flat))).Should().Be("done");
+    }
+
+    [Fact]
+    public async Task SelectorUpdate_ShouldHoldItsExtractionsBack_WhileAnotherHostMayStillUseTheOlderPairs()
+    {
+        await using var host = await StartExtractingAsync();
+        var flat = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
+        await TagFlatsAsync(host, 1);
+        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = Flats }));
+
+        (await Extraction(host).ProcessDueAsync()).Should().Be(0, "a worker with cached pairs would remove the row unasked");
+        (await WorkAsync(host, flat, "extract-listing")).Should().Be(1);
+
+        host.Clock.Advance(TimeSpan.FromSeconds(21));
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
+        (await Extraction(host).ProcessDueAsync()).Should().Be(1);
     }
 
     [Fact]
@@ -473,6 +516,25 @@ public sealed class SelectorDemandTests
         }
 
         return host;
+    }
+
+    /// <summary>Lets the worker make one more pass after a commit, then stops the host before the next hook.</summary>
+    private sealed class StopAfterCommit : ISelectorUpdateHook
+    {
+        private readonly CancellationTokenSource stopping = new();
+
+        internal IPostExtractionBroker? Broker { get; set; }
+        internal CancellationToken Token => stopping.Token;
+
+        public Task OnUpdatingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public async Task OnUpdatedAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
+        {
+            if (Broker is null) return;
+
+            await Broker.ProcessDueAsync(CancellationToken.None);
+            await stopping.CancelAsync();
+        }
     }
 
     /// <summary>Records what the extraction hook warns about.</summary>

@@ -168,6 +168,28 @@ public abstract class DeliveryVerdictConformance
         (await PollAsync(subscription, page => page.Data.Count >= 1)).Select(item => (item.PostId, item.Type)).Should().Equal((saved.Post.Id, DeliveryEventType.PostNew));
     }
 
+    /// <summary>A selector that only excludes a pipeline learns of no stored post through its finds.</summary>
+    [Fact]
+    public async Task PipelineRef_ShouldBringNoStoredPost_WhenTheSelectorOnlyExcludesItsPipeline()
+    {
+        var context = await ContextAsync();
+        string origin = "urn:ad:" + Guid.NewGuid().ToString("N");
+        var capture = Capture("excluded") with { OriginKey = origin };
+        await FindAsync(context, context.First, Capture("kept") with { OriginKey = origin });
+        (await FindAsync(context, context.First, capture)).Post.Links.Should().HaveCount(2);
+        var subscription = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = context.Tenant, Name = "excluding", BackfillModeType = BackfillModeType.None,
+            Selector = new SubscriptionSelector { ContentSources = new SelectorContentSources { Exclude = [new SelectorContentSourceRef { PipelineId = context.Second }] } },
+        })).Id;
+
+        (await FindAsync(context, context.Second, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1) })).IsUpdated.Should().BeFalse();
+        var mark = await FindAsync(context, context.First, Capture("mark"));
+
+        (await PollAsync(subscription, page => page.Data.Any(item => item.PostId == mark.Post.Id))).Select(item => (item.PostId, item.Type))
+            .Should().Equal((mark.Post.Id, DeliveryEventType.PostNew));
+    }
+
     /// <summary>A link a refresh run brought was found, so a later import of it gives it to no other pipeline.</summary>
     [Fact]
     public async Task Import_ShouldGiveNoOtherPipeline_ALinkThatARefreshRunBrought()

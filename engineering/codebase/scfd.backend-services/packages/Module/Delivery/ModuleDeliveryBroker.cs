@@ -210,6 +210,8 @@ internal sealed partial class ModuleDeliveryBroker(
         var (newMatches, unmatched, rematched) = (written.GetValueOrDefault(DeliveryEventType.PostNew),
             written.GetValueOrDefault(DeliveryEventType.PostUnmatched), written.GetValueOrDefault(DeliveryEventType.PostChanged));
         await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), update.UpdatedBy, now, cancellationToken);
+        foreach (var hook in hooks)
+            await hook.OnUpdatingAsync(connection, transaction, window, cancellationToken);
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, subscriptionId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
 
@@ -315,6 +317,8 @@ internal sealed partial class ModuleDeliveryBroker(
             newMatches = await PostgresBackfillRepository.AppendRangeAsync(connection, transaction, id, matches, now, cancellationToken);
         }
         await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, id, 1, json, since, (considered, newMatches, 0, 0, pending), null, now, cancellationToken);
+        foreach (var hook in hooks)
+            await hook.OnUpdatingAsync(connection, transaction, since, cancellationToken);
 
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, id, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);

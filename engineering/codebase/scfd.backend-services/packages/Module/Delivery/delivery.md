@@ -31,7 +31,8 @@
 - live/since backfill and capture writes share the posts lock, so joining cannot miss a racing write. A
   subscribe reads, judges and renders the pool before the lock (`ChannelJudge`, `SelectorJudge`) and keeps the events in a
   temporary table of its session; under the lock it judges only the posts that changed or were found meanwhile and copies
-  the events into the log, so a capture waits under a second for a backfill of 20,000 posts
+  the events into the log, so a capture waits under a second for a backfill of 20,000 posts; on a host that extracts, a
+  selector's queued extractions add about half a second for a pool of 20,000 tagged posts
 - `LockPostsAsync` waits without a command timeout, so a post write behind a long one is late and not lost; the caller's
   cancellation ends the wait
 - hosts register `IDeliveryPostFilter` implementations; nullable `FilterKey` selects one independently of opaque
@@ -95,8 +96,8 @@
   filter sends nothing, so an answer never raises `post.unmatched` on a channel. A selector judges the post without the
   answer. When its log lacks the post as it is (never seen, unmatched but matching now, or held and refused now), that
   event goes first and plain, and `post.extracted` follows unless the post is unmatched: no other event holds an answer.
-  Plain means without the answer: unless it is `post.new`, its item id still takes the answer's suffix, so a withdrawal
-  is not dropped as one a write already sent at that revision
+  Plain means without the answer: unless it is `post.new`, its item id takes the answer's suffix and the time of the
+  write (`:t{ticks}`), so a withdrawal is not dropped as one that a write or the same answer already sent at that revision
 - `ApiDeliveryBroker` and `ApiPostBroker` share `AddScfdDataClient()`; `PostDeliveryBrokerConformance` and
   `DeliveryVerdictConformance` (finders, and which writes judge again) run the same contract cases against the module, HTTP
   client and in-memory consumer fakes. Each suite has a host of its own, and the first one's client run is near the
@@ -129,6 +130,7 @@ locks its pipeline's row, so a write to several pipelines goes in the order of t
   `ingest`, for a live or suspect post their subscriptions never saw, then the post's stored listing answer. A capture that also changes the post does the same
   through `AppendAsync`, so each subscription gets one event of the write. It also judges the post again for the selectors
   that name one of those pipelines: a verdict that turned goes out at the unchanged revision, an equal one writes nothing.
+  A find by a pipeline a selector only excludes can take a held post away and never brings one: no `post.new`.
 - For a channel the section still decides after the membership: a scope restricted to a path holds when `HasUrl` accepts
   at least one link of the pipeline's source that is not retired, whoever found that link
   (`DeliveryEventWriter.IsWithinSection`, for a live write and a backfill alike).
@@ -169,6 +171,7 @@ selectors.
 - State: `SetStateAsync` swaps `active` and `suspended`, takes any state to `archived`, and refuses a way out of
   `archived`; only an active subscription receives writes, and an archived one frees its name.
 - Read: `PullAsync` renders `DeliveryEvent.Match` from `matched` and sets the payload's top-level `context` to its stored
-  context, after the schema's render; a registered `ISelectorUpdateHook` runs after each committed subscribe or change
-  with the subscription and the window, and a hook that throws is logged and ignored: a hook sees the stored selector and
-  keeps its own state when it must retry.
+  context, after the schema's render.
+- Hooks: a registered `ISelectorUpdateHook` runs twice for each subscribe or change. `OnUpdatingAsync` runs in its
+  transaction, under the posts lock, and stores what must follow the change even when the host stops right after the commit;
+  a throw fails the change. `OnUpdatedAsync` runs after the commit, and a throw is logged and ignored.

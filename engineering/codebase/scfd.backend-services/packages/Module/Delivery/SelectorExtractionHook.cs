@@ -1,9 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Logging;
-using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -13,9 +11,20 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 internal sealed partial class SelectorExtractionHook(
     IServiceProvider services,
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
+    IUtcClock clock,
     ILogger<SelectorExtractionHook> logger) : ISelectorUpdateHook
 {
     private const int BackfillLimit = 1000;
+
+    private bool IsExtracting => services.GetService<IPostExtractionBroker>() is not null && services.GetRequiredService<PostExtractionGate>().IsEnabled;
+
+    /// <inheritdoc />
+    public async Task OnUpdatingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
+    {
+        // The hosts' pairs lack a change that is not committed, so they are read in its transaction.
+        if (IsExtracting && services.GetService<IPostExtractionDemand>() is SelectorPostExtractionDemand demand)
+            await QueueAsync(connection, transaction, await demand.ReadWantedAsync(connection, transaction, cancellationToken), windowSinceUtc, cancellationToken);
+    }
 
     /// <inheritdoc />
     public async Task OnUpdatedAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
@@ -23,25 +32,18 @@ internal sealed partial class SelectorExtractionHook(
         if (services.GetService<IPostExtractionDemand>() is SelectorPostExtractionDemand demand)
             demand.Invalidate();
 
-        if (services.GetService<IPostExtractionBroker>() is not { } broker)
+        if (!IsExtracting)
             return;
-
-        var result = await broker.BackfillAsync(new PostExtractionBackfillRequest { SinceUtc = windowSinceUtc, Limit = BackfillLimit }, cancellationToken);
-        if (result is not Result<int>.Success { Value: var queued })
-        {
-            AppErrorType errorType = ((Result<int>.Failure)result).Error.Type;
-            LogExtractionsNotQueued(subscriptionId, errorType);
-            return;
-        }
-
-        LogExtractionsQueued(subscriptionId, queued);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        // A row a worker holds takes a place in the limit but is not queued again, so the count lacks it.
-        if (queued + await PostgresSelectorRepository.CountHeldExtractionsAsync(connection, cancellationToken) < BackfillLimit)
+        var wanted = await services.GetRequiredService<PostExtractionGate>().WantedAsync(connection, cancellationToken);
+        // Once more: a post tagged since the commit was judged by the pairs this host had cached.
+        long queued = await QueueAsync(connection, null, wanted, windowSinceUtc, cancellationToken);
+        LogExtractionsQueued(subscriptionId, queued);
+
+        if (queued < BackfillLimit)
             return;
 
-        var wanted = await services.GetRequiredService<PostExtractionGate>().WantedAsync(connection, cancellationToken);
         var (matching, left) = await PostgresSelectorRepository.CountExtractionsAsync(connection, wanted, windowSinceUtc, cancellationToken);
         // The verb takes the newest posts first and counts the queued ones again, so its limit covers them too.
         if (left > 0)
@@ -51,12 +53,20 @@ internal sealed partial class SelectorExtractionHook(
         }
     }
 
-    [LoggerMessage(EventId = 1703, Level = LogLevel.Debug, Message = "Selector subscription {SubscriptionId} queued no extractions: {ErrorType}")]
-    private partial void LogExtractionsNotQueued(Guid subscriptionId, AppErrorType errorType);
+    /// <summary>Queues the wanted posts of the window, due once no host can hold older pairs.</summary>
+    /// <remarks>A worker removes a claimed row that its cached pairs do not want.</remarks>
+    private Task<long> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IReadOnlyList<PostExtractionWant> wanted,
+        DateTimeOffset? windowSinceUtc, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+
+        return PostgresSelectorRepository.QueueExtractionsAsync(connection, transaction, wanted, windowSinceUtc, BackfillLimit, now,
+            now + 2 * SelectorPostExtractionDemand.CacheFor, ct);
+    }
 
     [LoggerMessage(EventId = 1704, Level = LogLevel.Information,
         Message = "Selector subscription {SubscriptionId} queued {ExtractionCount} extractions")]
-    private partial void LogExtractionsQueued(Guid subscriptionId, int extractionCount);
+    private partial void LogExtractionsQueued(Guid subscriptionId, long extractionCount);
 
     [LoggerMessage(EventId = 1705, Level = LogLevel.Warning, Message = "Selector subscription {SubscriptionId} left {PostCount} "
         + "matching posts without an extraction; queue them with extract backfill{SinceArgument} --limit {Limit}")]

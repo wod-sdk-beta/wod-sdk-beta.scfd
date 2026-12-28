@@ -345,7 +345,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         foreach (var (entry, evaluation, wasPassing) in JudgeSelectors(post, before, foundBy))
         {
             var (wasSeen, isUnmatched, _) = History(entry, post);
-            if (ChannelDeliveryRules.IsVerdictNew(SubscriptionSelectorMatcher.IsPassing(evaluation.VerdictType), wasSeen, isUnmatched, wasPassing)
+            // A pipeline the selector only excludes takes posts away, so a post that passes after its find passed before it.
+            bool isKnown = wasPassing || foundBy is not null
+                && !entry.Subscription.Selector!.ContentSources.Include.Any(reference => reference.PipelineId is { } id && foundBy.Contains(id));
+            if (ChannelDeliveryRules.IsVerdictNew(SubscriptionSelectorMatcher.IsPassing(evaluation.VerdictType), wasSeen, isUnmatched, isKnown)
                 && SubscriptionSelectorMatcher.Choose(DeliveryEventType.PostChanged, evaluation.VerdictType, wasSeen, isUnmatched, isStateUpdated: false,
                     StatusOf(post), isReturning: false) is { } delivered)
                 AppendSelector(entry, post, delivered, runId, linkId, "ingest", entry.Subscription.SelectorVersion!.Value, evaluation,

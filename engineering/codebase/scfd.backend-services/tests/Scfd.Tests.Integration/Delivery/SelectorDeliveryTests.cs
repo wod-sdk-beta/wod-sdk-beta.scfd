@@ -774,6 +774,8 @@ public sealed class SelectorDeliveryTests
     {
         internal List<HookCall> Calls { get; } = [];
 
+        public Task OnUpdatingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken) => Task.CompletedTask;
+
         public async Task OnUpdatedAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
         {
             await using var connection = new NpgsqlConnection(connectionString);

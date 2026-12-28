@@ -10,9 +10,12 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Mediator.Result;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Handlers;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Queries;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -197,6 +200,23 @@ public sealed class SubscriptionPreviewTests
 
         PostHost.Value(await host.Preview.PreviewAsync(host.Request(Fashion()) with { SinceUtc = now.AddDays(-SelectorRules.MaxWindowDays) }))
             .Considered.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Preview_ShouldRefuseACaller_WhoNamesAnotherTenant()
+    {
+        await using var host = await PreviewHost.StartAsync();
+        var other = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" })).Id;
+        var handler = new SubscriptionPreviewRequestHandler(host.Preview);
+        var query = new PreviewSubscriptionQuery(host.Request(Fashion()), new Caller(IsOperator: false, host.TenantId));
+
+        foreach (var stranger in new[] { null, new Caller(IsOperator: false, other), new Caller(IsOperator: false, TenantId: null) })
+            (await handler.HandleAsync(query with { Caller = stranger }, CancellationToken.None))
+                .Should().BeOfType<AppResult<SubscriptionPreviewModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.NotFound);
+
+        (await handler.HandleAsync(query, CancellationToken.None)).Should().BeOfType<AppResult<SubscriptionPreviewModel>.Success>();
+        (await handler.HandleAsync(query with { Caller = new Caller(IsOperator: true, TenantId: null) }, CancellationToken.None))
+            .Should().BeOfType<AppResult<SubscriptionPreviewModel>.Success>();
     }
 
     [Fact]
