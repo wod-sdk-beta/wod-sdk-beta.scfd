@@ -1,6 +1,6 @@
 # Sources family
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-29*
 
 `WoD.Sdk.Beta.Be.Eca.*` (ECA, External Content Access) is the registry-neutral base package family, bound for the `wod-sdk-beta.eca` repository and shaped as it under `B/to-extract/eca`: the publishers, sources and categories a registry
 declares, with no collection seam and no SCFD store, run, post or delivery type. A product injects one registry (OLX) without SCFD; SCFD
@@ -16,13 +16,9 @@ became `Scfd.Collection.{same}`.
 
 ## Packages
 
-| Package | Folder | Layer | References | Holds |
-|---|---|---|---|---|
-| `WoD.Sdk.Beta.Be.Eca.Domain.ToExtract` | `to-extract/eca/packages/Domain` | domain | BCL | `ContentSourceReadMethod` |
-| `WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract` | `to-extract/eca/packages/Abstractions` | contract | Eca.Domain, kernel and staged kernel, Files, OMD and Platforms abstractions | Publisher and source specs, keys and access models, `ContentPackageDeclaration`, `ContentSourceCategoryBinding` |
-| `WoD.Sdk.Beta.Be.Eca.Testing.ToExtract` | `to-extract/eca/packages/Testing` | test kit | Eca.Abstractions, staged kernel and ORE test kits | Publisher, source and category conformance |
-| `WoD.Sdk.Beta.Be.Eca.SocialMedia[.{Network}].Abstractions.ToExtract` | `to-extract/eca/packages/SocialMedia` | contract | Platforms abstractions; the aggregate references the eight network projects | Each social network's host and network constants |
-| `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` | `sources/Olx` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, Scfd.Collection, AngleSharp | OLX Uzbekistan: `OlxSourceCollectionBroker` with `OlxGetAllRequest`, `OlxCaptureReader`, `OlxUrls.IsHost`, `OlxSourceFields`, `OlxExternalCategoryType`, `OlxInternalCategoryType` |
+Every package of the families, its folder and purpose: [package registry § All projects](../architecture/package-registry.md#all-projects);
+layers and references: [package registry](../architecture/package-registry.md). What a package holds is in its README, ECA's in
+[eca.md](../codebase/scfd.backend-services/to-extract/eca/eca.md).
 
 - Planned, each in `sources/{Name}`: `Scfd.Sources.Playwright`, one `Scfd.Sources.{Registry}` per registry still inside its
   `ScfdAdapters.*` project.
@@ -45,12 +41,6 @@ became `Scfd.Collection.{same}`.
 and collects, on the namespace root `WoD.Sdk.Beta.Be.Scfd.Collection` (the contract and the edge share it). Its tests are
 `B/tests/Scfd.Collection.Tests.Unit` and `B/tests/Scfd.Collection.Tests.Architecture`.
 
-| Package | Folder | Layer | References | Holds |
-|---|---|---|---|---|
-| `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` | `sources/Collection.Abstractions` | contract | Eca.Abstractions, the kernel `WoD.Sdk.Beta.Be.Abstractions` | `Collection` (`ISourceCollectionBroker`, `ISourceCollectionBroker<TRequest>`, `SourceGetAllRequest<TExternal, TInternal>`, `SourceCollectionItem<TExternal, TInternal>`, `SourceFailure`) · `Readers` (captures, `ICaptureReader`, link observations, `SourceLabels`, `SourceCurrencies`, `SourceJson`, `SourceNumbers`) · `Fetching` (`IPageFetcher`, transports, `FetchOutcomeType`, `FetchResourceUsage`, `RobotsPolicyType`) · `Challenges` · `Rendering` (`IBrowserRenderer`, `RenderNeedType`) |
-| `WoD.Sdk.Beta.Be.Scfd.Collection` | `sources/Collection` | edge | Eca.Abstractions, Scfd.Collection.Abstractions, core `WoD.Sdk.Beta.Be` and its staged pieces in `to-extract/be`, the ASP.NET shared framework | `Collection` (static and browser-rendered collection brokers, page collectors) · `Fetching` (direct, paced, robots-aware fetching with decoding and metering, an in-memory host repository) · `Pipelines` (collection pipelines and checkpoints) · `Rendering` (the fetch host gate) · `AddSourceCollection` |
-| `WoD.Sdk.Beta.Be.Scfd.Collection.Testing` | `sources/Collection.Testing` | test kit | Scfd.Collection.Abstractions, Eca.Abstractions, `WoD.Sdk.Beta.Be.Testing` | `FakePageFetcher`, `FakeBrowserRenderer`, `SourceCollectionBrokerConformance` (the suite every collection broker passes) |
-
 - Its seams (`ISourceCollectionBroker`, the readers, fetching, challenges, rendering) moved from `Eca.Abstractions` to
   `Scfd.Collection.Abstractions` (2026-12-10); the reading-delay constants moved to `ReadingPaceConstants` in `Scfd.Collection.Abstractions`, and the retention class to `RegistrationConstants`.
 - must reference only `Eca.*`, `Scfd.Collection.*`, the kernel, core and the ASP.NET framework, never a `Scfd.*` engine package.
@@ -67,10 +57,6 @@ and collects, on the namespace root `WoD.Sdk.Beta.Be.Scfd.Collection` (the contr
 and querying side. Packages are `WoD.Sdk.Beta.Be.Scfd.Delivery.{Layer}` on the namespace root
 `WoD.Sdk.Beta.Be.Scfd.Delivery`, in `B/delivery/{Layer}`. Its tests will be `Scfd.Delivery.Tests.{Tier}`.
 Developer, 2026-12-09: sources must not define how much a query returns; querying is delivery logic.
-
-| Package | Folder | Layer | References | Holds |
-|---|---|---|---|---|
-| `WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions` | `delivery/Abstractions` | contract | nothing yet; at most the kernel `WoD.Sdk.Beta.Be.Abstractions` and `Eca.Abstractions` | `Posts.Constants` (`PostQueryConstants`: `DefaultPostsLimit`, `MaxPostsLimit`, `OverviewDays`) |
 
 - `Scfd.Abstractions` references `Scfd.Delivery.Abstractions`: its post source overview contract defaults a query's limit to
   `PostQueryConstants.DefaultPostsLimit`, and `Scfd.Module`, `Scfd.Client`, `Scfd.Hosting` and `Scfd.Testing` read the limits through it.

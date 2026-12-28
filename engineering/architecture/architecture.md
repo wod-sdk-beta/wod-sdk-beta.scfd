@@ -27,18 +27,7 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 
 | Project | Responsibility |
 |---|---|
-| `packages/Domain` | provider-free search ranking and date enums shared by the SDK and host |
-| `packages/Abstractions` | the contract — `IRegistrationBroker`, the step-broker seams, `wod.post.v1`, delivery types, the subject reads `ISubjectsBroker`; no DI, options or I/O |
-| `packages/Module` | Form 1: the store (own keyed Npgsql data source), the migration set and boot self-test, the registry broker, the API key store; folders `Persistence/` · `Store/` · `ApiKeys/` · `Migrations/` · `Registration/` · `ApiOperations/` · `Capabilities/` · `Engine/` · `Readers/` · `Extraction/` · `Posts/` · `Delivery/` · `Sources/` · `Catalog/` · `Search/` · `Tagging/` · `PostExtraction/` · `Subjects/` · `Reprocessing/` · `Budget/` · `ContentPackages/` · `ContentPublishers/` · `ContentSourceCategories/` · `Validators/` |
-| `packages/Client` | Forms 2/3 over the service's HTTP API, authenticated by a service token or an API key |
-| `packages/Hosting` | shared ASP.NET startup, access policies, wire models and HTTP controllers |
-| `packages/Testing` | registry, run, post, delivery and subject-read fakes and their shared conformance suites |
-| `packages/SourceCollection.{Abstractions,Aggregates}` | the publisher and source models, their entities, repository interfaces and row validators |
-| `sources/Olx` | the OLX collection broker, capture reader, URL rules and categories, over the Collection packages |
-| `sources/{Collection.Abstractions,Collection,Collection.Testing}` | the Collection packages: the seams and captures, the fetching and collection brokers, the fakes and conformance suite |
-| `sources/{Source}` | one adapter and capture reader per named source (17; the list: `package-registry.md` § Source readers) over `Abstractions`, most with AngleSharp; a reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never through its own HttpClient |
-| `sources/Instagram` · `sources/Integrations` | opt-in Business Discovery client; proxy/IP lease, supplied-session and 2Captcha clients; disabled by default |
-| `sources/Module` | composition over `packages/Module`: the Ocharo registry, provisioner and `ocharo-fashion-v1` and `ocharo-relevance-v1` filters; the marketplace sites and their profiles |
+| `packages/`, `delivery/`, `sources/`, `to-extract/*/packages/` | the libraries, each one's folder and purpose: [package registry § All projects](package-registry.md#all-projects) |
 | `service/Scfd.Api` | the deployable host and composition root for the generic and source-specific API, with the operational CLI entry points |
 | `service/Scfd.RealEstate.Api` | the listing search host over the SCFD database (Hosting and AI); not in the image |
 | `service/Scfd.Domain` | host-owned source asset and media rule models |

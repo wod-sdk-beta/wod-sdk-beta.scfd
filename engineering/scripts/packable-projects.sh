@@ -4,7 +4,8 @@
 # which inherit IsPackable. The release verifier separately rejects references to staged code.
 set -euo pipefail
 
-root=$(git rev-parse --show-toplevel)
+# The repository named by the argument, else the current one; a copy without .git is the one holding this script.
+root=${1:-$(git rev-parse --show-toplevel 2> /dev/null || (cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd))}
 backend=("$root"/engineering/codebase/*.backend-services)
 
 shopt -s nullglob

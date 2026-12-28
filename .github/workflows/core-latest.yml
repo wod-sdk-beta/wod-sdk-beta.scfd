@@ -17,13 +17,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  be:
-    name: be sdk (newest)
+  # Resolved once, so that every backend job tests the same version.
+  be-version:
+    name: be sdk (resolve)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      # NuGet.config reads it to restore WoD.* from GitHub Packages.
-      WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
+    timeout-minutes: 5
+    outputs:
+      pinned: ${{ steps.core.outputs.pinned }}
+      newest: ${{ steps.core.outputs.newest }}
     defaults:
       run:
         working-directory: engineering/codebase/scfd.backend-services
@@ -31,9 +32,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
-        with:
-          global-json-file: engineering/codebase/scfd.backend-services/global.json
       # The newest on the GitHub feed, by version order (every be sdk version is 11.y.z-beta, so `sort -V` orders them).
       # A 404 or an empty list is an error, and so is any other failure: the run stops rather than guess low.
       - name: Resolve the newest be sdk
@@ -49,16 +47,56 @@ jobs:
           echo "pinned=$pinned" >> "$GITHUB_OUTPUT"
           echo "newest=$newest" >> "$GITHUB_OUTPUT"
 
+  # Split as the delivery checks are (publish-docker-image.yml): each tier reports on its own.
+  be:
+    name: be sdk (newest, ${{ matrix.name }})
+    needs: be-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: unit
+            run: python3 tools/run-backend-tests.py --solution --unit
+          - name: integration
+            run: python3 tools/run-backend-tests.py tests/Scfd.Tests.Integration to-extract/be/tests/Be.Data.Tests.Integration
+          - name: migrations
+            run: python3 tools/run-backend-tests.py tests/Scfd.Tests.Migrations
+          - name: adapters and conformance
+            run: python3 tools/run-backend-tests.py tests/Scfd.Tests.Conformance tests/ScfdAdapters.Tests.Integration
+          - name: hosts
+            run: python3 tools/run-backend-tests.py tests/Scfd.Tests.E2E tests/ScfdSources.Tests.E2E
+    defaults:
+      run:
+        working-directory: engineering/codebase/scfd.backend-services
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: engineering/codebase/scfd.backend-services/global.json
+
+      # The checkout only: the pin moves to the newest be sdk for this run and is never committed.
+      - name: Move to the newest be sdk
+        env:
+          NEWEST: ${{ needs.be-version.outputs.newest }}
+        run: |
+          sed -i "s|<BackendSdkVersion>.*</BackendSdkVersion>|<BackendSdkVersion>$NEWEST</BackendSdkVersion>|" Directory.Packages.props
+          grep -Fq "<BackendSdkVersion>$NEWEST</BackendSdkVersion>" Directory.Packages.props
+
       - name: Test against the newest be sdk
         env:
-          NEWEST: ${{ steps.core.outputs.newest }}
-        run: dotnet test Scfd.BackendServices.slnx -p:BackendSdkVersion="$NEWEST" --blame-hang-timeout 5m
+          # The runner restores WoD.* from GitHub Packages (NuGet.config); no other step sees the token.
+          WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
+        run: ${{ matrix.run }}
 
       - name: Record the tested pair
         if: always()
         env:
-          PINNED: ${{ steps.core.outputs.pinned }}
-          NEWEST: ${{ steps.core.outputs.newest }}
+          PINNED: ${{ needs.be-version.outputs.pinned }}
+          NEWEST: ${{ needs.be-version.outputs.newest }}
           OUTCOME: ${{ job.status }}
         run: |
           {
@@ -71,9 +109,6 @@ jobs:
     name: fe sdk (newest)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      # .npmrc reads it: the install and `npm view` ask the GitHub Packages registry for @wod-sdk-beta/*.
-      WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
     defaults:
       run:
         working-directory: engineering/codebase/scfd.frontend-services
@@ -90,6 +125,9 @@ jobs:
 
       - name: Resolve the newest fe sdk
         id: core
+        env:
+          # .npmrc reads it: `npm view` and the install ask the GitHub Packages registry for @wod-sdk-beta/*.
+          WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
         run: |
           set -euo pipefail
           echo "pinned=$(node -p "require('./apps/web/package.json').dependencies['@wod-sdk-beta/fe']")" >> "$GITHUB_OUTPUT"
@@ -99,11 +137,13 @@ jobs:
       - name: Move to the newest fe sdk
         env:
           NEWEST: ${{ steps.core.outputs.newest }}
+          WOD_PACKAGES_TOKEN: ${{ secrets.WOD_PACKAGES_TOKEN }}
         run: |
           pnpm install --frozen-lockfile
           pnpm -r update "@wod-sdk-beta/fe@$NEWEST"
 
       - run: pnpm lint
+      - run: pnpm typecheck
       - run: pnpm test
         timeout-minutes: 10
       - run: pnpm build

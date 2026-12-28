@@ -14,7 +14,7 @@ spec.loader.exec_module(runner)
 
 
 WORKFLOWS = runner.ROOT.parents[2] / ".github" / "workflows"
-# The test projects no publish workflow runs, each with its reason.
+# The test projects these workflows leave out, each with its reason.
 UNGATED = {
     "tests/Shared/Scfd.Tests.Shared.csproj": "support code the test tiers share; it holds no test",
 }
@@ -111,12 +111,12 @@ class BackendRunnerTests(unittest.TestCase):
         self.assertIn("Failed `Sources.Test`", output)
         self.assertNotIn("secret", output)
 
-    def test_both_publish_workflows_run_every_test_project(self):
+    def test_publish_and_core_latest_workflows_run_every_test_project(self):
         projects = {path.relative_to(runner.ROOT).as_posix() for path in runner.ROOT.rglob("*.Tests.*.csproj")}
         self.assertLessEqual(set(UNGATED), projects, "an exception names a project that is gone")
         units = {path.relative_to(runner.ROOT).as_posix() for path in runner.unit_projects(runner.SOLUTION)}
         missed = []
-        for workflow in ("publish-docker-image.yml", "publish-packages.yml"):
+        for workflow in ("publish-docker-image.yml", "publish-packages.yml", "core-latest.yml"):
             arguments = runner_arguments(WORKFLOWS / workflow)
             missed += [f"{workflow}: {project}" for project in sorted(projects - set(UNGATED))
                        if not (project in units and "--unit" in arguments or posixpath.dirname(project) in arguments)]

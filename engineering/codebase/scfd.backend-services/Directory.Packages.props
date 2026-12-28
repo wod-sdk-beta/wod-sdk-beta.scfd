@@ -2,8 +2,8 @@
 
   <!--
     Central Package Management — one version per package for the whole solution; project files name packages only.
-    The family's own packages arrive by ProjectReference, never by version. core-latest.yml overrides
-    BackendSdkVersion with the newest published be sdk (-p:BackendSdkVersion=…) to catch drift nightly.
+    The family's own packages arrive by ProjectReference, never by version. core-latest.yml rewrites
+    BackendSdkVersion to the newest published be sdk in its checkout to catch drift nightly.
   -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>

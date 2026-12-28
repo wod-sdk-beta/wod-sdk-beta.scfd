@@ -8,13 +8,13 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   `Delivery`, `SourceCollection`), `Services/`, `ToExtract/` and `Tools/`; a family's tests sit in its `Tests/` folder.
 - `delivery/Abstractions` (`WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions`) opens the Delivery family: the post query
   limits a feed or an overview read shares (`engineering/development/sources-family.md` § Delivery family).
-- `packages/` holds the NuGet family `WoD.Sdk.Beta.Be.Scfd.*`: `Domain` (shared business types),
-  `Abstractions` (the contract, by concept:
+- `packages/` holds the NuGet family `WoD.Sdk.Beta.Be.Scfd.*` (which packages and what each is for:
+  [package registry](../architecture/package-registry.md#all-projects)). `Abstractions` is laid out by concept:
   `Registration`, `Tenants`, `Sources`, `ContentPublishers`, `Pipelines`, `Steps`, `Extraction`, `Posts`, `Runs`, `Delivery`,
   `Subjects`, `Search`; the fetching, challenge, rendering and reader seams live in `sources/Collection.Abstractions` as
-  `WoD.Sdk.Beta.Be.Scfd.Collection.{Fetching,Challenges,Rendering,Readers}`), `Module` (Form 1, with `Migrations/NNN-name/{Apply,Rollback}.sql`), `Client` (Forms
-  2/3), `Hosting` (shared startup and controllers) and `Testing` (fake + conformance suite). `Directory.Build.props`
-  makes them packable by path; the core pin in `Directory.Packages.props` is their floor.
+  `WoD.Sdk.Beta.Be.Scfd.Collection.{Fetching,Challenges,Rendering,Readers}`. `Module`'s schema is
+  `Migrations/NNN-name/{Apply,Rollback}.sql`. `Directory.Build.props` makes them packable by path; the core pin in
+  `Directory.Packages.props` is their floor.
 - `Module`: `Persistence/` (the context and the registry rows), `Store/` (the boot self-test), `Registration/` (the broker and
   its rules), `ApiKeys/` (the key store core's scheme reads), and the lane folders `Capabilities/`, `Engine/`, `Readers/`,
   `Extraction/`, `Posts/`, `Delivery/`, `ContentPackages/`, `ContentPublishers/` and `ContentSourceCategories/` (the startup

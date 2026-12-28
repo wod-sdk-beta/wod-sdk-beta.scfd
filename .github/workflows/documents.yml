@@ -1,0 +1,32 @@
+# Documents that went out of date: a dead link, or a package list that differs from the solution.
+# Runs on every push and pull request, since a code change breaks a document as easily as an edit of it does.
+# It stands apart from publish-docker-image, so an outdated document never blocks an image.
+name: documents
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: documents-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  documents:
+    name: Links and package list
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check every document link
+        run: bash engineering/scripts/check-links.sh
+      - name: Check the package list
+        if: ${{ !cancelled() }}
+        run: bash engineering/scripts/package-registry.sh

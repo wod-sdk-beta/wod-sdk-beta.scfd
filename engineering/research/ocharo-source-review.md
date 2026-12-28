@@ -15,7 +15,7 @@ serve different needs; their records still require cross-source deduplication an
 
 ## Ocharo filter
 
-The consumer intent is Ocharo's `product/features/events.md` and `engineering/architecture/events-contract.md`
+The consumer intent is Ocharo's `ocharo-platform/product/features/events.md` and `ocharo-platform/engineering/architecture/events-contract.md`
 in the `ocharo-platform` checkout identified by the hub repository registry. That checkout stays independent.
 
 - include clothing and designer showcases, runway, garment/textile sourcing and trade fairs, clothing or handmade

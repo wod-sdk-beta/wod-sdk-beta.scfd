@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module;
 
 namespace Scfd.Tests.Conformance.Registration;
 
-/// <summary>Form 1: the module wired as a consumer wires it, over a fresh PostgreSQL database.</summary>
+/// <summary>Form 1: the module wired as a consumer wires it, over its own migrated PostgreSQL database.</summary>
 public sealed class ModuleFixture : IAsyncLifetime
 {
     /// <summary>Gets the clock the module stamps rows with.</summary>
@@ -22,7 +22,7 @@ public sealed class ModuleFixture : IAsyncLifetime
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        database = (await PostgresServer.SharedAsync()).NewDatabase("conformance_module");
+        database = await ScfdTestDatabase.CreateMigratedAsync("conformance_module");
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();

@@ -1,17 +1,20 @@
 # scripts/
 
-Release helpers `publish-packages.yml` calls, and `lanes.sh`, the local lanes' runner; each runs from anywhere in the
-repository.
+Release helpers `publish-packages.yml` calls, the repository checks, and `lanes.sh`, the local lanes' runner; each runs
+from anywhere in the repository.
 
 | Script | Does |
 |---|---|
 | `next-version.sh be\|fe` | prints the next version: `11.y.z-beta` from the newest `be-v*` tag; `0.0.z` from the higher of the newest `fe-v*` tag and npm |
 | `test-next-version.sh` | tests the version logic in throwaway repositories (CI: the delivery workflow's release-scripts check) |
-| `packable-projects.sh` | Lists the SCFD, Sources, Collection and Delivery release projects. Excludes `to-extract/`, `*.ToExtract.csproj` and explicit `IsPackable=false` projects. The pack loop and both verifiers use this list. |
+| `packable-projects.sh` | Lists the SCFD, Sources, Collection and Delivery release projects. Excludes `to-extract/`, `*.ToExtract.csproj` and explicit `IsPackable=false` projects. The pack loop, both verifiers and `package-registry.sh` use this list. |
 | `verify-release-packages.sh <dir> <version> <commit>` | checks each project's nupkg and snupkg, metadata, README, assembly, `BackendSdkVersion` pin and shared release version. ECA must stay independent of SCFD, EF Core and the SDK data packages. The social media packages have additional dependency limits. |
 | `test-verify-release-packages.sh` | tests version and dependency rules with throwaway packages, including rejection of persistence dependencies in ECA and acceptance in `Scfd.Module`; on a restored backend it also packs the release projects into a folder it removes and verifies them, listing each `.ToExtract` dependency that still stops a release |
 | `verify-published-packages.sh <version> \| --list` | polls GitHub Packages (`gh api` versions of each id, `GH_TOKEN`, 300 s by default) until every id shows the version; `--list` prints the ids and calls nothing |
 | `pack-smoke.sh <dir> <version>` | restores the exact SCFD version from local artifacts only in a throwaway consumer, supplies the host's Files brokers from the pinned Files test kit, resolves both forms and checks that `Scfd.Module` ships the content package sync entry point and summary |
+| `check-links.sh [root]` | checks every relative link, its `#anchor` and every backticked path under a top folder in all `.md` files, `engineering/planning/` and `.claude/rules/` excepted; prints `file:line` per dead link (CI: `documents.yml`) |
+| `test-check-links.sh` | tests each kind of dead link, and what is not one, on throwaway trees (CI: the release-scripts check) |
+| `package-registry.sh [--write] [root]` | fails when the generated project list or a table of `architecture/package-registry.md` differs from the solution; `--write` rebuilds the list (CI: `documents.yml`) |
 | [`brand/`](brand/brand.md) | SCFD's brand scripts: rebuild the SVG masters, export the product icons and rasters, verify both |
 | `lanes.sh build\|up\|rebuild\|status\|down\|logs <lane>\|instagram <lane>` | the two local SCFD lanes (Ocharo 18451, Haven 18452) from one image, `scfd:master-local`, built from the working tree with the console built on the host: `rebuild` builds, recreates both lanes and prints each console's `version` and `sourceRevision`; `instagram` asks for a token, account ID and Graph version, writes the three `SCFD_INSTAGRAM_*` keys into the lane's `.env` (mode 600) and recreates that lane's `scfd` container (`deployment/local-lanes/local-lanes.md`) |
 | `test-lanes-instagram.sh` | tests the `lanes.sh instagram` env file writer through its test seam (`LANES_ENV_DIR`, `LANES_NO_DOCKER=1`) in throwaway folders with fake values and no docker call: keys replaced in place, a repeat dropped, missing keys appended, mode 600; bad answers leave the file untouched (CI: the release-scripts check) |

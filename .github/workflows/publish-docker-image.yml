@@ -75,6 +75,7 @@ jobs:
                     "engineering/codebase/.dockerignore"]},
          {"name": "Release scripts", "timeout": 10,
           "run": ["bash engineering/scripts/test-next-version.sh",
+                  "bash engineering/scripts/test-check-links.sh",
                   "bash engineering/scripts/test-verify-release-packages.sh",
                   "bash engineering/scripts/test-lanes-instagram.sh",
                   "command -v shellcheck >/dev/null || sudo apt-get install --yes --no-install-recommends shellcheck",

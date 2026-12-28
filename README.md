@@ -24,19 +24,7 @@ package.
 
 | Artifact | Registry | Line · tag | Install |
 |---|---|---|---|
-| `WoD.Sdk.Beta.Be.Scfd.Domain` — provider-free domain types | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Domain --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Abstractions` — the contract | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Abstractions --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Module` — Form 1, in process | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Module --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Client` — Forms 2 and 3, over HTTP | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Client --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Testing` — fake and conformance suite | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Testing --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Hosting` — shared HTTP hosting, machine access and database startup | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Hosting --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions` — publisher and source models, source status and collection policies | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates` — entities, repository contracts and validators for publishers, sources, settings and categories | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Sources.Olx` — OLX Uzbekistan: collection broker, capture reader, URL rules and category tree | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Sources.Olx --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions` — the Collection contract: broker, reader, fetch, challenge and render seams | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Collection` — paced, robots-aware fetching | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Collection --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Collection.Testing` — Collection fakes and conformance suite | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Collection.Testing --prerelease` |
-| `WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions` — post query constants: the page limits and the overview window | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package WoD.Sdk.Beta.Be.Scfd.Delivery.Abstractions --prerelease` |
+| NuGet family `WoD.Sdk.Beta.Be.Scfd.*` ([the packages and what each is for](engineering/architecture/package-registry.md#all-projects)) | GitHub Packages | `11.y.z-beta` · `be-v*` | `dotnet add package <id> --prerelease` |
 | `@wod-sdk-beta/fe-scfd` — contract mirror, registry client, admin panels | npm | `0.0.z` · `fe-v*` | `pnpm add @wod-sdk-beta/fe-scfd` |
 | `harvest` service image — engine, API and source readers | GHCR | `X.Y.Z` · `v*` | `ghcr.io/wod-sdk-beta/wod-sdk-beta.scfd/harvest`, deployed by Wheelhouse |
 
