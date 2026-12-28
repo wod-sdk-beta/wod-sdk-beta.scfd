@@ -11,7 +11,8 @@ operations, extraction demand), `service/Scfd.Api/Subscriptions/SubscriptionsVer
 A source ref names a publisher, a source or a pipeline. A pipeline ref takes the posts whose link that pipeline found, as
 a channel subscription of the pipeline does, wherever the addresses lie: of two pipelines over one source each names its
 own posts and gives them its own context. An imported post belongs to every pipeline of its source. Delivery, `preview`,
-`diff`, `explain` and `adopt` all judge a ref this way.
+`diff`, `explain` and `adopt` all judge a ref this way. A pipeline ref under `exclude` only takes posts away: a stored post
+the subscription never held is not delivered because that pipeline finds it.
 
 ## What the selector needs
 
@@ -35,12 +36,14 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
   removed. The configured list keeps serving pairs no selector names, such as another product's listing pair. The selectors
   are read at most every ten seconds; a selector change calls `Invalidate`, so its own extraction backfill sees the new
   pairs at once.
-- `SelectorExtractionHook` refreshes `SelectorPostExtractionDemand` when that is the registered demand, then, when the host
-  composes the module's extraction broker, asks it to queue the stored posts whose done tags match a wanted pair and have no
-  done answer: the posts since the change's window, or since the backfill date (any age without one) for a new
-  subscription, at most 1,000 at once, newest first. When more match, a warning names the count left and the command that
-  queues them, `extract backfill [--since <date>] --limit <matching>`. A host without extraction leaves the hook idle; a
-  refused backfill is logged and never fails the selector write.
+- `SelectorExtractionHook` queues the stored posts whose done tags match a wanted pair and have no done answer: the posts
+  since the change's window, or since the backfill date (any age without one) for a new subscription, at most 1,000 at
+  once, newest first. They are due 20 seconds later, when no host still holds the older cached pairs. It queues them in the
+  change's own transaction, so a host that stops right after the commit leaves them to the next pass of any worker, and a
+  failure there fails the change. After the commit it calls `Invalidate` and queues them once more, for a post tagged in
+  between; a failure there is logged and never fails the selector write. When more match, a warning names the count left
+  and the command that queues them, `extract backfill [--since <date>] --limit <matching>`. A host without extraction
+  leaves the hook idle.
 - The host composes the operations broker behind the `subscriptions` verb (diff, explain, adopt) and the selectors as a
   source of Layer 2 extraction demand beside `Scfd:Processing:Extraction:Wanted`; both are inert on a host without AI:
   the demand is read only by extraction, and the hook that queues a changed selector's extractions finds no extraction
@@ -163,13 +166,14 @@ Judges every post of the pool that changed since `--since` (default 7 days back,
 
 Carries the posts the older subscriptions of the same tenant delivered into the selector's log, so a
 consumer that switches to the selector keeps what it holds and drops what the selector refuses. `--into` is an active
-selector subscription; `--from` lists subscription ids (channel subscriptions, as `list` shows them) and never the
-adopter.
+selector subscription; `--from` lists ids of other subscriptions of that tenant, of any type and status, as `list`
+shows them, and never the adopter.
 
 - Considered: live and suspect posts whose newest content record in some `--from` subscription is not `post.unmatched`. A
   gone, merged or purged post was withdrawn from the older subscription already, so the selector never learns it as new.
-  A selector that changes while the adoption judges is a conflict and nothing is written. A malformed or mixed `--from` set is a validation failure, an adopter that is not active a conflict, a missing
-  subscription not found.
+  A selector that changes while the adoption judges is a conflict and nothing is written. An empty `--from` set, one
+  naming the adopter or a subscription of another tenant is a validation failure, an adopter that is not active a
+  conflict, a missing subscription not found.
 - A post the selector subscription has any record of is `alreadyHeld` and left as it is. Of the rest, the selector
   judges the current revision of the shared pool's post (§ Preview): refused → `post.unmatched` (reason `resync`), so the
   consumer drops the post it never learned from the selector; passes → `post.new` (`backfill`); pending → counted and given

@@ -1,6 +1,6 @@
 # SCFD product context
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-29*
 
 ## Current state
 
@@ -97,6 +97,10 @@ requires durable data-protection keys. The image serves the console at `/` besid
 - 2026-12-05 — source categories are kept in sync with each registry by a runtime sync.
 - 2026-12-08 — until 2026-12-31 any change may drop the production database and reset its data; SCFD has no
   external users, so no change needs a migration that preserves data (developer).
+- 2026-12-09 — the host registers only Afisha's and OLX's websites; the other readers stay in the code, unregistered
+  (developer).
+- 2026-12-11 — package publishing is paused; the publish workflow runs only by hand until extraction (developer).
+- 2026-12-14 — SCFD holds no permission for a source (developer).
 
 ## Acceptance
 

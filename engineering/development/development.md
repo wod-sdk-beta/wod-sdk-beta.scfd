@@ -38,7 +38,6 @@ Repository-specific development guidance:
   publish workflow runs only by hand, so the arming step below waits until extraction):
   - arming `PUBLISH_PACKAGES` for both lines, the NuGet family and `@wod-sdk-beta/fe-scfd`: packages publish to GitHub
     Packages only while they are prototypes, with the workflow's `GITHUB_TOKEN` and no registry policy;
-  - Wheelhouse product registration: import, server, sites → dev rollouts of the image;
   - third-party secret values, entered in Wheelhouse → the dev verify check; provider credentials (OLX proxy profile,
     CAPTCHA, Instagram) only once that integration is enabled;
   - public DNS for each public site → the public site; prod promotion stays the owner's.

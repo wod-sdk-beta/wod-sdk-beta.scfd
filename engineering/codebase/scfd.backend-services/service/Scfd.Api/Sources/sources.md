@@ -35,7 +35,7 @@ for the supported journals, Files access, recovery and the remaining migration s
 
 - `sources processing --list [--source …]... [--publisher …]...` writes nothing; with no `--source` or `--publisher` it lists
   every source
-- a source is an id or a `key` (`afisha_uz_website`); a publisher is a content publisher's name without regard to case; a source
+- a source is an id or a `key` (`afisha_website`); a publisher is a content publisher's name without regard to case; a source
   named by both is listed once
 - stdout carries one line per source: `<id> <key> <mode>`
 - stderr carries the refusals

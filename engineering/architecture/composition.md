@@ -1,7 +1,7 @@
 # Runtime composition
 
 This repository owns the API, engine, extension contracts and the source readers. Hosting registers the generic readers,
-and `Scfd.Api` adds Afisha's and OLX's over it. Pipeline instances are registry data returned by the authenticated API.
+bound to no source, and `Scfd.Api` adds Afisha's and OLX's, each bound to its own. Pipeline instances are registry data returned by the authenticated API.
 
 ## Standalone UI
 
@@ -34,7 +34,7 @@ user sign-in and any views they build on the API. [Deployment settings](../deplo
 ## Adapter discovery
 
 `GET /api/content-sources/{contentSourceId}/capabilities` returns the selected adapter, supported work kinds, local readiness and
-a declarative scope schema. It follows run planning's last-matching adapter selection. Any authenticated SCFD caller reads
+a declarative scope schema. It reads the same [reader binding](../codebase/scfd.backend-services/packages/Module/Engine/engine.md#reader-binding) as run planning. Any authenticated SCFD caller reads
 any source, since tenants share one pool; an unknown id returns 404. No source/provider request is made.
 
 Adapters optionally implement `IContentSourceConfigurationProvider`. Without one, the runtime supplies generic URL/query
@@ -43,7 +43,7 @@ guidance. Without an installed adapter, readiness is `unavailable` and operation
 The shared console displays this metadata, applies URL requirements/guidance, and prevents newly enabling unsupported
 schedule kinds. Existing unsupported schedules can be disabled. A profile's **Capture now**, and turning on a section
 that has no pipeline, require locally configured capture capability. Scope schemas describe inputs; server-side validation,
-permissions, pacing and refusal handling remain authoritative. Readiness is local configuration evidence, not confirmation
+pacing and refusal handling remain authoritative. Readiness is local configuration evidence, not confirmation
 of remote access.
 
 Metadata contains labels, schemas and readiness messages. It contains no credential/session values or implementation

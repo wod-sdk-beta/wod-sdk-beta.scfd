@@ -1,8 +1,9 @@
 # Contract/
 
-Golden pages of SCFD's pull wire. `wod.event.v1/` holds `GET api/subscriptions/{id}/events` answers exactly as
-`Scfd.Api` serves them, one page per file, plus `subscription.json` (the subscription's own `GET`) and
-`manifest.json` (`sha256` and case names per file). Events replays them to pin the wire it reads.
+Golden pages of SCFD's pull wire. `wod.post.v1/` holds the plain post's (§ `wod.post.v1/`).
+`wod.event.v1/` holds `GET api/subscriptions/{id}/events` answers exactly as `Scfd.Api` serves them, one page per
+file, plus `subscription.json` (the subscription's own `GET`) and `manifest.json` (`sha256` and case names per file).
+Events replays them to pin the wire it reads.
 
 - Writer and check: `Scfd.Tests.E2E/Contract/EventContractPagesTests` runs the real host over a fresh database;
   without the switch it fails on the first byte that differs from these files.
@@ -97,14 +98,19 @@ The rule for `wod.post.v1` and `wod.event.v1`, the schemas these pages pin:
 - 2026-12-06: `isAiWanted` is gone from the subscription: nothing ever stored or read it, so every answer held `false`.
   `subscription.json` and `selector/subscription.json` drop it. Breaking. Move: the Events golden copy. No other consumer
   code reads the key, and the `fe-scfd` `./contracts` mirror never had it.
+- 2026-12-06: stored booleans are predicates. In a post's envelope `language.mixed` is `isMixed`, `prices[].negotiable`
+  is `isNegotiable` and `dates[].yearInferred` is `isYearInferred`; in `extras.listing` `offers[].negotiable` is
+  `isNegotiable`, `features[].present` is `isPresent` and `publisher.verified` is `isVerified`. `post.changed`,
+  `offers[].free` and `titles[].machine` stay. Breaking. Move: the Events golden copy and the `fe-scfd` `./contracts`
+  mirror, which moved with it; Haven's `HarvestOlxClient` reads none of these keys.
+- 2026-12-06: `PostPublisherModel` moved from `Sources.Abstractions` to `Scfd.Abstractions`, namespace
+  `WoD.Sdk.Beta.Be.Scfd.PostPublishers`; fields and wire are unchanged. Breaking for C#. The pages did not change.
+  Move: a consumer that names the type adds that `using`.
 - 2026-12-05: a source is a post source. A link's `sourceId` is `postSourceId`; in `selector/` the selector's `sources`
   is `postSources`, the match clause `sources` is `postSources` (`no-source` is `no-post-source`), and the context key
   `sourceChannel` is `postSourceChannel`; the route `api/sources` is `api/post-sources`. `sourceName`, `fieldSources` and
   `sourceTags` stay. Breaking. Move: the Events golden copy and every reader of `links[].sourceId`; the `fe-scfd`
   `./contracts` mirror moved with it.
-- 2026-12-06: `PostPublisherModel` moved from `Sources.Abstractions` to `Scfd.Abstractions`, namespace
-  `WoD.Sdk.Beta.Be.Scfd.PostPublishers`; fields and wire are unchanged. Breaking for C#. The pages did not change.
-  Move: a consumer that names the type adds that `using`.
 - 2026-12-05: every post publisher has a unique `key` (`PostPublisherModel.key`; optional on a declaration), and the
   Ocharo selector binds publishers by it. The pages did not change. Move: the `fe-scfd` `./contracts` mirror moved with
   it; a host's own `IRegistrationBroker` or `PostPublisherModel` construction states the key.
@@ -127,13 +133,30 @@ The rule for `wod.post.v1` and `wod.event.v1`, the schemas these pages pin:
   `ocharo-fashion-v1`, the context `catalog` moved from `events` to `ocharo-fashion` and the sample posts became fashion
   posts (`6fde53b`).
 - 2026-11-10: the pages added, `data.classification` in every post payload among them (`882b652`).
-- 2026-12-06: stored booleans are predicates. In a post's envelope `language.mixed` is `isMixed`, `prices[].negotiable`
-  is `isNegotiable` and `dates[].yearInferred` is `isYearInferred`; in `extras.listing` `offers[].negotiable` is
-  `isNegotiable`, `features[].present` is `isPresent` and `publisher.verified` is `isVerified`. `post.changed`,
-  `offers[].free` and `titles[].machine` stay. Breaking. Move: the Events golden copy and the `fe-scfd` `./contracts`
-  mirror, which moved with it; Haven's `HarvestOlxClient` reads none of these keys.
 
-`wod.post.v1`: no golden pages yet; log its wire changes here by the same rule, from the next one on.
+`wod.post.v1` (the complete post, § `wod.post.v1/`); a change that moves these pages is logged here by the same rule:
+
+- 2026-12-29: the pages added. The wire did not change.
+
+## `wod.post.v1/`
+
+Golden pages of a channel subscription with the schema `wod.post.v1`, which reads the complete stored post.
+
+- Writer and check: `Scfd.Tests.E2E/Contract/PostContractPagesTests` runs the real host over a fresh database. It fails on
+  the first byte that differs, so a renamed, added or dropped member shows, and names each member of `DeliveryEvent`,
+  `PostModel` and `ListingProjection` that no page gives a value, so a new optional one cannot arrive unnoticed.
+- Record the pages again, only for a deliberate wire change, from `scfd.backend-services/`:
+  `SCFD_WRITE_CONTRACT=1 dotnet test tests/Scfd.Tests.E2E --filter FullyQualifiedName~PostContractPagesTests`. A new member
+  gets a value in the test's posts first. Then add a line to § Change log.
+- `01-plain`: a post of a title and a text, `post.new`. `02-gone`: a check run found its page gone, `link.state`.
+  `03-links-and-media`: one notice on two sites, `post.new` and `post.changed`, with two media, its own links, an author and
+  counters. `04-priced-ad`: a listing with a price, a contact, `sourceFields` and `extras.listing`. `05-tagged-event`: an
+  event with a model's tags, dates, a place and the model's stamp. `06-merged`: another notice merged into that event,
+  `post.new`, `post.merged` and the survivor's `post.changed`.
+- The posts are written by the test, not read from a site. `extras.listing` is built from the contract type; what each reader
+  puts in it is the readers' own tests' to check.
+- Stable values: the event pages' rule, its own clock (`2026-12-01T09:00Z`, one minute per write) and Guid numbering.
+- No page shows `match`, which only a selector's events carry, nor `post.extracted` (`contract.md` § Listing delivery).
 
 ## `wod.event.v1/selector/`
 

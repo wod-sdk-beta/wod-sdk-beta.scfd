@@ -1,6 +1,6 @@
 # SCFD architecture
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-29*
 
 One contract, two registrations, one deployed host that composes the module with the source readers, and the engine
 lanes inside the module.
@@ -14,7 +14,7 @@ product composition root ──► Module (Form 1)  or  Client (Forms 2/3)
 service/Scfd.Api ──► Hosting ──► Module ──► PostgreSQL (schema scfd, migration set scfd)
                            ──► sources/Module ──► Ocharo: Afisha, Anons, Caex, Craftfair, Uzexpocentre, Telegram
                                               ──► Marketplace: OLX and the other listing sites (package-registry § Source readers)
-                           ──► sources/Instagram (opt-in) · sources/Integrations (opt-in: leased routes, supplied sessions, solver client)
+                           ──► sources/Integrations (opt-in: leased routes, supplied sessions, solver client)
 service/Scfd.RealEstate.Api ──► Hosting ──► Module (listing search, a separate process; not deployed yet)
 Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 ```
@@ -52,8 +52,8 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
   doc names the contract seam it implements and the tables it owns. The source readers add no schema.
 - Fetching defaults to direct HTTP in `sources/Collection` over core `Http/Safety`, with SCFD's host repository in
   `Module/Capabilities/`. An explicit
-  `IFetchTransportFactory` supplies a request-local route lease for configured proxy/session integrations. Permission,
-  pacing, robots and same-origin redirects still run; unavailable routes fail closed. Routed traffic disables shared
+  `IFetchTransportFactory` supplies a request-local route lease for configured proxy/session integrations. Pacing,
+  robots and same-origin redirects still run; unavailable routes fail closed. Routed traffic disables shared
   response caching; a fixed proxy route reads each host's robots once and reuses its connections. Every fetch asks for
   `gzip` and `br` and meters wire bytes. Challenges, blocks and rate limits remain outcomes that back off the host.
 - Generic readers use AngleSharp and bounded XML/JSON parsers; extraction runs without model services. The Layer 1
@@ -79,7 +79,7 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
   the API composition root.
 
 - `Scfd.Api` runs Hosting's startup, migrations and API, then registers the sources after the generic
-  readers. `AddScfdWebBroker<TAdapter,TReader>` binds each named adapter to the generic web step engine, which
+  readers. `AddScfdWebBroker<TAdapter,TReader>` binds each named adapter to its source and to the generic web step engine, which
   reads that adapter's pages with its own reader alone: a page the reader cannot read gets no generic fallback. A
   reader only parses; a broker does I/O only through `IPageFetcher`, `IFetchHostGate` or a collector, never through its
   own HttpClient. No reader executes page scripts.
@@ -100,7 +100,7 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
   No named source's challenge protocol is implemented.
 - Named adapters implement `IContentSourceConfigurationProvider`: labels, scope schemas and local readiness travel through
   the authorized source-capabilities API; parser and provider implementations and credential values do not.
-  Instagram reports configuration-required while its connection is disabled or incomplete.
+  Instagram, on a host that composes it, reports configuration-required while its connection is disabled or incomplete.
 
 ## service/Scfd.Api
 
@@ -109,6 +109,12 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
   Without a built console a page route answers `404`.
 - The console shows a post's images from the source's own host while SCFD's copy is pending, so no embedder policy blocks
   them.
+- The host verbs' lead docs, beside their code in `service/Scfd.Api/`:
+  [sources](../codebase/scfd.backend-services/service/Scfd.Api/Sources/sources.md),
+  [pipelines](../codebase/scfd.backend-services/service/Scfd.Api/Pipelines/pipelines.md),
+  [post-tags](../codebase/scfd.backend-services/service/Scfd.Api/Tagging/tagging.md),
+  [subjects](../codebase/scfd.backend-services/service/Scfd.Api/Subjects/subjects.md) and
+  [subscriptions](../codebase/scfd.backend-services/service/Scfd.Api/Subscriptions/subscriptions.md).
 
 ## service/Scfd.RealEstate.Api
 

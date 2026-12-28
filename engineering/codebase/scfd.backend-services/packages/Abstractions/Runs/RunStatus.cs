@@ -24,6 +24,6 @@ public enum RunStatus
     /// <summary>Its lease lapsed with no planner left.</summary>
     Interrupted,
 
-    /// <summary>Waiting on a budget, a person or a permission; not terminal.</summary>
+    /// <summary>Waiting out a provider's rate-limit cooldown; not terminal.</summary>
     Paused,
 }

@@ -12,7 +12,7 @@ calls the adapter's brokers.
 - Owns: `scfd.schedules.next_due_at` and the automatic `scfd.schedules.is_enabled=false`, `scfd.pipelines.failures_since`
   and `auto_off_*`, `scfd.runs`, `scfd.work_item` (the frontier), lane backoff and resource usage attribution, and the operator's reading pace (`scfd.host_state.min_delay_ms`, `IRunBroker.SetReadingPaceAsync`:
   1000–60000 ms per resolved host; it returns the source's health from `Sources/`). An adapter may declare a
-  `SourceUrl` and matching `HostKey` separately from the source identity; legacy host sources use their handle.
+  `SourceUrl` and matching `HostKey` separately from the source identity; without them the source URL names the host.
 - Rules: claim by `(host_key, lane)` with `FOR NO KEY UPDATE SKIP LOCKED` from two pools (the shared pool takes one running item per
   lane; the parallel pool takes up to a run's own `parallel` items); leases, never boot-time interrupts; fenced result
   writes; no transaction spans network I/O; `UNIQUE (pipeline_id, type, scheduled_for)` makes scheduling idempotent.
@@ -23,17 +23,36 @@ calls the adapter's brokers.
   before `LIMIT`, queued items and expired leases alike; `RunPlanner.QueueAsync` refuses another source with a `Conflict`, so a
   manual start does too. A skipped source keeps its due times, leases, retry counts and run status for the hosts that loaded it.
   Delivery, search, tagging and extraction of stored posts are not gated.
-- Adapters register in code (`AddScfdBroker<T>()`); named-source brokers come from `sources/`, registered by
+- Adapters register in code (`AddScfdWebBroker<TAdapter,TReader>`); named-source brokers come from `sources/`, registered by
   `Scfd.Api`.
 
-## Adapter selection
+## Reader binding
 
-- the engine, the run reads and every other caller that needs a source's adapter take the last registered `ISourceAdapter`
-  whose `CanServe` is true for the source (`LastOrDefault`); no specificity is computed, so registration order is the rule
-- `AddScfdReaders` inserts the three generic adapters at the head of the registrations, so a named adapter that serves the
-  same source always wins over a generic one; between two named adapters the later registration shadows the earlier
-- a source no adapter serves plans no steps, so no run is available for it
-- `SourceAdapterConformance` fails an adapter that a later registered one shadows for any of its samples
+Which reader serves a source is stated once, where the reader is registered, and never follows from the order of registration.
+
+- a `SourceReaderBinding` names the reader and one source key, or, for a shared reader, one read method:
+  `AddScfdWebBroker<TAdapter,TReader>(contentSourceKey)`, `AddScfdWebBroker<TAdapter,TReader>(readMethod)`, or for the three
+  generic web readers `BindGenericReaders(readMethods)`. A reader without a binding serves nothing, the generic ones too
+- `SourceReaders` is the one table of them, and every caller asks it (`Of(source)`): the scheduler, run planning, the stages,
+  the startup sync, the console's reads and the image rules. A source takes the reader that names its key; without one, the
+  shared reader of its read method that can read it (`CanServe`). One reader serves every operation of a source
+- a source two readers are bound to, or none, or whose own reader cannot read it, has no reader: no run is planned for it
+- the start refuses what the table cannot answer. Each failure starts with the source's key, and event `2103` names that key and
+  the code. `SourceReaderRules` checks the declared sources at the `Composition` stage, before Files and any SQL; the last three rows
+  are checked with the pipeline plans, since what a reader supports can depend on the stored settings
+
+| Code | Refused |
+|---|---|
+| `DuplicateReader` | two readers are bound to one source |
+| `ForeignReader` | a reader is bound to a source no loaded package declares |
+| `UnreadableSource` | the bound reader cannot read the source's address, platform or read method |
+| `DuplicateStep` | two brokers run one step of the source's reader |
+| `NoAdapter` | a plan declares operations of a source no reader is bound to |
+| `UnsupportedOperation` | a plan declares an operation the source's reader has no steps for |
+| `MissingStep` | a plan declares an operation with a step no broker runs, unless the step is optional |
+
+- a declared source without a plan and without a reader starts: it is stored and read, and collects nothing
+- a pipeline made outside a plan is not checked: a run that meets a step without a broker ends `capability_unavailable`
 
 ## Execution
 
@@ -58,7 +77,6 @@ calls the adapter's brokers.
   or reset to `pending` by a changed fingerprint)
 - a Post FollowUp Capture run takes at most its `BatchSize` pending listings (1–500); the pipeline's item limit and request budget
   cut none of them, since one listing's page can hold several captures
-- a scheduled Post FollowUp Capture slot with no pending item queues no run and still advances `next_due_at`; a manual Post FollowUp Capture records `no_items`
 - the scheduler holds one transaction advisory lock, advances each stored due time past now and coalesces downtime
 - interval/adaptive-minimum and five/six-field cron schedules use their IANA time zone and optional daily window
 - each run freezes its source, pipeline, adapter and steps; query parameters are applied before work is queued
@@ -72,13 +90,17 @@ calls the adapter's brokers.
 - item limits apply across multi-item pages; frontier, request, byte, page and runtime limits stop remaining work
 - `maxPages` bounds the pages a run whose plan reads listings admits, listing and detail pages alike; admitted pages
   finish within the other budgets and the run ends `page_limit`; a refresh or staged Post FollowUp Capture counts listing pages only
-- request/byte budgets are evaluated at step boundaries; one fetch includes robots and redirect transport attempts
+- request/byte budgets are evaluated at step boundaries; one fetch includes robots and redirect transport attempts. A run with
+  parallel fetches has no more items under way than requests left, one at least, since the end of a run throws away what is still
+  being read
 - a result fetched while its run reached its request, byte or time limit is stored first; the run then ends with that reason
   and nothing the page queued runs. A run at its item limit stores nothing more; a follow-up listing whose page the item limit
   cut counts as captured
 - cancellation fences running claims; a late result cannot overwrite cancellation or a replacement owner's result
-- a refusal pauses its lane and normally ends the run; a run that a refusal or a limit ends blocks its other items and closes
-  their open attempts as `interrupted`
+- `HostPauseRules` (`sources/Collection`) says which failures pause the lane, as it says it for the fetch. A refusal pauses its lane
+  and normally ends the run. An HTTP or network error pauses it for the wait it names, which is the fetch's own pause of the host.
+  A robots rule, or a status that rejects one request's form, ends its item alone and the run goes on
+- a run that a refusal or a limit ends blocks its other items and closes their open attempts as `interrupted`
 - an opt-in serial capture keeps the same work item and cursor on a rate limit for up to three resumptions per page
 - a resumable capture's run audit records the retry boundary, and cancellation still blocks the queued page
 - the duration budget counts the time in which at least one of the run's claims worked, at most a lease per claim; waiting for a
@@ -94,7 +116,9 @@ calls the adapter's brokers.
   not, since the listing it read is no result; any other run needs one finished item. The reason stays beside the status, so 49
   unreadable ads and a reached page limit read `failed` with `page_limit`
 - a lane's pause doubles with each refusal in a row (`RefusalBackoff` × 2^n, n capped at 6); a successful network step on
-  the lane resets the count, so the next refusal backs off from the first step
+  the lane resets the count, so the next refusal backs off from the first step. An error that pauses the lane
+  counts too. A read that only met the host's running pause waits that pause out: it adds nothing to the count and keeps the
+  lane's last challenge
 - `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` verb) is the one write that lowers a pause: under the scheduler
   lock and the host's fetch lock it clears `host_lane.paused_until` and `consecutive_failures` (every lane, or one) and the
   host's `host_state` pause, Retry-After and reason, keeps `last_challenge_type`, and returns the old values
@@ -120,7 +144,9 @@ calls the adapter's brokers.
   check item holds. It reads past the links outside its pipeline's scope, and past an address too long to queue, until its
   limit is filled, so neither uses it up
 - a paused pipeline's run holds nothing back: not a link, not a listing its follow-up reserved, not a reading its processing
-  run reserved. Another pipeline's run takes what it held
+  run reserved. Another pipeline's run takes what it held, but not what a worker is reading for it at that moment, until that item
+  ends or its lease runs out. The item under way finishes and is saved, and an operator sees the paused pipeline's run gain that
+  one result, while the other pipeline's run leaves it out (`no_items` when nothing else was due)
 - a check that could not read its link moves the link's next check on by 6 h, doubled for each failure in a row (`link_schedule.fail_count`)
   up to 48 h, and is no check: `check_count`, the missing count and the run's `unchanged` stay; an observation resets the count
 - a page found gone is evidence on the link the source holds for it, whatever kind of run read it: the link of the listing it was
@@ -163,9 +189,9 @@ calls the adapter's brokers.
   `FailedScheduleRetry` (`PipelineConstants.MinInterval`); a bad cron or time zone disables the row (`ScheduleCron` throws
   `Cronos.CronFormatException`); a pipeline turned off this tick queues nothing more; a tick counts only the runs it created
 - a slot that already had its run returns that run as it stands: an ended run gets no more work
-- a scheduled slot with nothing due queues no run and passes without a stamp, so a 15 s cadence does not fill a pipeline's run
-  lists with `no_items` runs; a manual run records `no_items`; a scheduled Post Content Processing slot with no reading to
-  process passes the same way
+- a scheduled Post FollowUp Capture or Post Content Processing slot with nothing due queues no run and passes without a
+  stamp, so a 15 s cadence does not fill a pipeline's run lists with `no_items` runs; a manual start, and a check or
+  refresh slot with no due link, records a `no_items` run
 - a full or new walk and a Post FollowUp Capture batch end by their own measure: the pipeline's request budget is dropped, and
   a batch's item limit too; the engine's own defaults still bound both
 - a stage with its own gap or parallel fetches freezes `pace` into the plan, so work already queued keeps the pace it was queued with
@@ -182,11 +208,10 @@ calls the adapter's brokers.
 
 - a network item is claimed only when its host's `next_allowed_at` is at most `SourceFetchOptions.MaximumStartWait` away (half the fetch
   timeout, 30 s by default), the wait at which the fetch itself refuses a start; until then it stays queued and holds no worker slot
-- two worker processes can hold one lane, or one item more than a run's `parallel`: the busy check reads the claim's snapshot, which
-  misses a claim another process committed a moment before (11 lanes in 300 rounds of 4 workers claiming at once). One process
-  claims one item at a time, so it never does this. The host sees the same pace: every request takes its host's turn under the
-  fetch host lock, so two starts stay a gap apart whoever holds the items, and requests without a pace of their own never
-  overlap. Only a run with its own `gapMs` or `parallel` may have one request more in flight, so the claim keeps its one read
+- one item per lane and a run's `parallel` hold across worker processes: the claim's snapshot misses a claim another process committed
+  a moment before, so once the item's run and lane are locked a second read counts the running items again (`FitsAsync`). An item
+  that no longer fits stays queued and the claim looks for the next one (`TwoWorkerTests`). The host's pace holds by itself: every
+  request takes its host's turn under the fetch host lock, so two starts stay a gap apart whoever holds the items
 - a `FetchTimeout` with `IsDeferred` says the page was never asked for (`sources/Collection/README.md` § Fetching): the item goes back to
   the queue, due after that wait, and the run stays `running`. It is no failed item or page of the run, no failed detail fetch, no failed check and
   no refusal of the lane, and it does not count toward `MaxAttemptsPerItem`; its attempt row keeps the outcome, the reason and the
@@ -208,7 +233,7 @@ calls the adapter's brokers.
   that (`link_schedule.last_checked_at` past `work_item.created_at`), or a Post FollowUp Capture whose listing is no longer its run's.
   A resumed pipeline's run meets both; the item's attempt says which. A processing item whose reading another run took is claimed, finds
   no reading of its own and makes no model call
-- an operator-paused source holds its runs that have not started; a run that already started finishes its work
+- a source that is not `active` holds its runs, started or not, until it is again; an operator pauses its pipelines
 - completion locks the run before its claim, as cancellation does, and reads the time after the posts lock and the run lock, so
   a result whose run was cancelled, or whose claim expired while it waited for either, writes nothing
 - the posts lock gives a transaction no id, so completions and saves take their ids in the order of the lock: the order in which
@@ -219,7 +244,9 @@ calls the adapter's brokers.
   (SQLSTATE class 22 or 23, or 54000, a key too long for its index), rolls back alone: the page's other captures, their links and
   its next targets are kept, the run's `failed` counts it and the item and the run get the store's message or the SQLSTATE.
   The item still ends `done`, so the refused capture is not read again until a later run reads that page; a follow-up listing
-  whose page held it counts as captured. A run that saved something ends `partial`, not `failed`
+  whose page held it counts as captured. A run that saved something ends `partial`, not `failed`. The message of the attempt's save
+  operation counts the refused captures and names the first ten, each by its address, or its key without one, and the refusal's
+  kind: the store's error type or the SQLSTATE
 - when every capture of an item is refused, or the refusal is outside the captures, the completion rolls back; a fresh
   owner-fenced completion fails the item with the store's message or the SQLSTATE and finishes the run as usual, so the claim
   does not wait out its lease; any other store error keeps the lease, and the item is claimed again
@@ -246,6 +273,7 @@ calls the adapter's brokers.
 
 ## Discovery
 
+- `discovery_scopes.section_url` is the walk's entry that last listed the ad under the pipeline; a follow-up's item takes it
 - the wait after the nth failed detail fetch in a row is `FirstDetailRetry` (5 min) x 2^(n-1), capped at `MaxDetailRetry` (24 h),
   or longer when the host asked for a Retry-After; the `DetailAttemptLimit`th (8th) failure in a row parks the discovery, and its
   next detail time is infinity
@@ -285,6 +313,18 @@ calls the adapter's brokers.
 - the host rows: `PostgresHostRepository` holds the pause and the reading pace, `PostgresFetchHostRepository` the fetch lease over
   the same rows; a host's row is shared by every source on it, and the planner creates it the same way
 - a pipeline pause by the operator changes no row when refused; a resume needs its source active and on
+- a run's sections are grouped from `work_item.section_url`, the listing each item was queued for, so no table repeats the items;
+  the item carries it and not the attempt, since a listing none of whose items was claimed has no attempt
+- the read of one run (`GetAsync`, and the answers of start and cancel) fills `RunModel.Sections`; list reads leave it null, as does
+  a run with no listing recorded: one stored before `115`, a check, a refresh, processing
+- a section is `pending` while its run is active and an item of it is open; else `notReached` when none of its items was claimed,
+  `refused` when none was read and one was refused, `stopped` when one is unread or a walk ended early, else `read`; a section that
+  is not read carries the run's completion reason and the outcome of its latest refusal or, with none, of its latest unread item
+- an item's category row is joined only where its listing is the run's own (`runs.frozen.sectionUrl`), the one the pipeline's
+  selection names; a follow-up's ad from a listing the pipeline was moved from keeps the address alone
+- the audit answer carries each attempt's `sectionUrl`, `categoryId` and `observedCategoryPath`: the last is the path the ad's own
+  page named (a structured node's `sourceFields.fields.categoryPath`, today only OLX's), kept as published and resolved to no row;
+  it never replaces what was asked for, and no row stored before `115` is given either from a current address
 
 ## Run feed
 
@@ -307,8 +347,8 @@ calls the adapter's brokers.
   restarted) clears what was gathered and goes out first as `RunsResync`, once per window. The window and the restart wait run on the host's
   `TimeProvider`, so a test advances them. A message is a hint; the console reads the run over REST.
 - The hub is authenticated like `/api`: the console reaches it with its BFF session cookie, or a service client sets the
-  `X-Api-Key` header on the WebSocket. A key never travels in the URL query, and the host reads none from it. The console's Vite dev
-  proxy forwards only `/api` and adds no key, so a local dev proxy must also forward `/hubs` (frontend work, not done yet).
+  `X-Api-Key` header on the WebSocket. A key never travels in the URL query, and the host reads none from it.
+  The console's Vite dev proxy forwards `/api` and `/hubs`, sockets included, and adds no key.
 
 ## Stage reads and processing
 

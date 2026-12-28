@@ -6,8 +6,8 @@ product: harvest
 name: SCFD
 description: Source Collection and Feed Delivery for connected products, with its own source readers.
 platform: linux/amd64
-# Dev runs as .NET Development, prod as Production; appsettings.Development.json holds defaults only, and an IDE
-# run's own values live in appsettings.Local.json.
+# Dev runs as .NET Development, prod as Production; appsettings.json holds the shared defaults, and an IDE run's own
+# values live in appsettings.Local.json.
 dotnetEnvironment: true
 migrate:
   - service: harvest
@@ -66,7 +66,7 @@ services:
         Scfd:Integrations:OlxProxy:Server: {}
         Scfd:Integrations:OlxProxy:Username: { secret: true }
         Scfd:Integrations:OlxProxy:Password: { secret: true }
-        # Connection settings only. Publishers, pauses, schedules and page bounds live in SCFD tables.
+        # Instagram connection settings. This host composes no Instagram collector, so nothing reads them.
         Scfd:Instagram:AccessToken: { secret: true }
         Scfd:Instagram:ProfessionalAccountId: {}
         Scfd:Instagram:ApiVersion: {}

@@ -14,12 +14,13 @@ the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the sou
 |---|---|
 | `Registration` | `IRegistrationBroker` — tenants, API keys, sources, publishers, pipelines — its routes and errors |
 | `Tenants` · `Sources` · `Pipelines` | the registry's models, posture switches, capability policy, schedules, step overrides |
-| `Steps` | the step-broker contract source adapters implement: `ISourceAdapter`, `IStepBroker`, `IStepContext`, requirements, outcomes |
+| `Steps` | the step-broker contract source adapters implement: `ISourceAdapter`, `IStepBroker`, `IStepContext`, requirements, outcomes; `SourceReaderBinding`, which source a reader serves |
 | `Extraction` | `IPostExtractor` and the base envelope `wod.post.v1` (`PostEnvelope`) |
-| `Sources` | `IContentSourceOverviewBroker` for the console, post and revision reads, and the host's `ContentSourceRegistration` |
+| `Sources` | `IContentSourceOverviewBroker` for the console, post and revision reads, `IContentSourceDirectoryBroker` for the sources that are on, and the host's `ContentSourceRegistration` |
 | `Sources`, `ContentPublishers.Models` | [SourceCollection.Abstractions](../SourceCollection.Abstractions/README.md) supplies the source and publisher models, status and policies |
-| `Posts` · `Runs` · `Delivery` | link and post states, post revisions, run vocabulary, subscriptions, events and the cursor page |
+| `Posts` · `Runs` · `Delivery` | link and post states, post revisions, run vocabulary, subscriptions, events and the cursor page; the routes, query names and request bodies of posts, runs and subscriptions (`PostRouteConstants`, `RunRouteConstants`, `DeliveryRouteConstants`), which the service and the client share |
 | `Subjects` | `ISubjectsBroker` — subjects searched with their years, a subject's occurrences by year, its posts per year, the calendar and the subject change feed — its routes, rules and errors |
+| `Search` · `Serialization` | the post and real-estate search queries, results and routes; the enum JSON converters |
 
 ## Source rules
 

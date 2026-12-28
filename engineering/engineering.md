@@ -7,6 +7,8 @@ wod-ws/conventions/development/repo/structure/domain-structure.md
 - [Architecture](architecture/architecture.md): forms, package graph, the source host and its readers.
 - [Real-world model](architecture/real-world-model/real-world-model.md): parties, platforms, accounts and posts, and how SCFD's names map onto them.
 - [Contract](architecture/contract.md): the broker contract, engine seams, Ocharo setup and marketplace sources.
+- [Blockers](architecture/blockers/blockers.md): what can stop collection, and the level each blocker hits.
+- [Sources](sources.md): the source inventory and what the deployed host registers.
 - [Packages](architecture/package-registry.md): the NuGet family, npm package and the image-only source readers.
 - [Composition](architecture/composition.md): standalone UI, capability discovery, the artifact boundary.
 - [Decisions](architecture/decisions/decisions.md) · [Flows](architecture/flows/flows.md)
@@ -25,7 +27,7 @@ before its first id, and keep a retired id in its row. `Scfd.Tests.Architecture`
 | Range | Area | Retired |
 |---|---|---|
 | 1001-1099 | Engine: workers, claims, schedules, the run feed (`packages/Module/Engine`) | - |
-| 1201-1299 | AI spend guard (`packages/Module/Budget`) | - |
+| 1201-1299 | AI spend guard (`to-extract/ai/packages/Budgets`) | - |
 | 1301-1399 | Captures (`packages/Module/Posts`) | - |
 | 1401-1499 | Post extraction and tagging (`packages/Module/PostExtraction`, `Tagging`) | - |
 | 1501-1599 | Post search (`packages/Module/Search`) | - |
@@ -35,4 +37,29 @@ before its first id, and keep a retired id in its row. `Scfd.Tests.Architecture`
 | 3001-3099 | Hosting (`packages/Hosting`) | - |
 | 4001-4099 | Service hosts (`service/`) | - |
 | 5001-5099 | Source collection (`sources/Collection`) | - |
-| 5101-5199 | Source readers and integrations (the other `sources/` projects) | - |
+| 5101-5199 | Source readers and integrations (the other `sources/` projects) | 5101 |
+
+## Exceptions in outputs
+
+Neither host writes an exception's message to a log, a span or its crash report: a message can quote a post or a
+connection string. Each holds the type and SQLSTATE, the stack frames and every inner exception the same way
+(`packages/Hosting/Logging`).
+
+- Logs: the logger factory is wrapped, so every category and sink is covered, EF's and ASP.NET's included.
+- Spans: an exception event holds the type name and frames; no span keeps a status description.
+- A process that ends on an exception writes the same to stderr and exits 1; both `Program`s ask for it first.
+- Kept: the error catalogue's text of an `AppException` where an event carries it as a value, and SCFD's own start
+  refusals (`SCFD …`), which name settings of the database and the host.
+- A host verb's store error is one stderr line with the type and SQLSTATE (`VerbGuard`).
+- Not covered: a message a call site passes on as text, without the exception. The built-in `config` and `migrate`
+  verbs are core's, so a configuration check's note and a migration's result still carry the exception's message.
+
+## Log scopes of background work
+
+Each background unit opens one log scope with its ids, which a structured sink keeps on every entry of the unit.
+
+| Unit | Ids |
+|---|---|
+| An engine claim | `RunId`, `WorkItemId` |
+| A post's pass (tags, extraction, subject) | `PostId`, `ReprocessingRunId`, `LeaseOwner` |
+| An image copy | `AssetId`, `ContentSourceId` |

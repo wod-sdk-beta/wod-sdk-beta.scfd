@@ -48,10 +48,10 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
   when one is not stored or its package is not loaded on this host. A target without a stored pipeline answers `Conflict` too,
   before any write. Run it through one operator host at a time.
 - DI builds the provisioner (internal) from the registry, the host's `EligibleContentSources`, the internal
-  `IContentSourceModeService` and `IPipelineScheduleService`, `IDeliveryBroker`, the instance's `IContentSourceCatalogRecords` (or none) and
-  `OcharoRegisteredSources` (or `Current`).
+  `IContentSourceModeService` and `IPipelineScheduleService`, `IDeliveryBroker`, the host's `PipelinePlanDeclaration`s, the instance's
+  `IContentSourceCatalogRecords` (or none) and `OcharoRegisteredSources` (or `Current`).
 - Cadences start disabled unless `enableSchedules`, which on a planned pipeline only turns on the capture and check rows it
-  holds. On an unplanned one a request also switches on the registry cadences of pipelines that
+  holds and its plan declares. On an unplanned one a request also switches on the registry cadences of pipelines that
   already exist, keeping any row they hold (a tuned interval, or the old fixed six hours) and adding the rows they lack.
   The channel's profile gives the capture cadence (four daily windows on a cron by default); a check, where the
   profile declares one, runs every 24 hours.
@@ -85,9 +85,9 @@ Uses SCFD's migrations and PostgreSQL. It declares no schema of its own or examp
 - Setup takes a specification's source by key among the accepted ones. Status and catalog reads also fall back to the one
   at its address, else a web source at the same host read the same way.
 - A generic route key (`generic-feed`, `generic-page`, `generic-site`) names the generic adapter of one read method from
-  `AddScfdReaders()`. A source reaches its adapter by type and read method, never by the profile key: the generic adapter of
-  the source's read method serves it, unless a named adapter serves its host, and the named one wins, so a `generic-site`
-  channel on a host a named reader owns runs that reader.
+  `AddScfdReaders()`. A source reaches its adapter by its [binding](../../packages/Module/Engine/engine.md#reader-binding), never by
+  the profile key: a host that registers such a channel binds the read method (`BindGenericReaders`), and a source a named
+  reader is bound to runs that reader, whatever the channel's key says. `Scfd.Api` binds no generic reader.
 - The switch keeps the section's staged path: an existing capture row on a staged section stays disabled so it can be reused
   later, and a pipeline whose schedules went off automatically (`PipelineModel.AutoOff`) gets none and stays as it is until an
   operator turns a row back on.
@@ -102,6 +102,8 @@ Both setups keep what an operator decided, and say so (`SetupLookup`, `ScheduleP
   save between the two is lost), is `IPipelineScheduleService.TurnOnAsync`, which turns the asked rows on as they are
   stored at that moment. A name, limit, cadence or switch an operator saves, or a newer plan another host syncs, while setup
   runs stays. Setup then reads the pipeline again, so its answer tells what is stored.
+- A row the plan dropped is not asked for, so it stays off even when an operator gave it another cadence and the sync
+  therefore kept that cadence.
 - A schedule an operator turned off stays off, also with `enableSchedules`: `ScheduleModel.TurnedOffAtUtc` tells it from a planned
   row nobody touched, and the registration lists its kind in `SchedulesLeftOff`. `pipelines schedule … --off` and a stage save that
   says off leave the mark on any row, a pipeline update only on a row that was on. Turning the row on again clears it.
@@ -137,13 +139,13 @@ Both setups keep what an operator decided, and say so (`SetupLookup`, `ScheduleP
   key and never creates it or changes its limits or cadence, so Haven and Listings share one pipeline whichever is set up
   first. A target without a stored pipeline answers `Conflict` before any write. A search without a target key belongs to a site
   without a plan, and setup creates its missing pipeline with the profile's limits and cadence.
-- Schedules start disabled unless requested. A request turns on the capture and check rows of a planned pipeline, and the
-  profile's cadences of an unplanned one that already exists, keeping an operator-tuned interval.
+- Schedules start disabled unless requested. A request turns on the capture and check rows a planned pipeline's plan
+  declares, and the profile's cadences of an unplanned one that already exists, keeping an operator-tuned interval.
 - Repeat calls reuse identities and issue no key unless `keys` asks. Run it through one operator host at a time: the registry
   rejects conflicting creates.
 - Collected sources start closed to models (`Off`); `modelProcessing` sets the mode of every collected source as `OcharoContentSourceProvisioner.EnsureAsync` does, and without it an existing source keeps its mode. `allowAi` alone is
   the older switch: it opens a closed collected source to `Auto` and never changes a `manual` or `auto` one; with
-  `modelProcessing` it is refused unless that is `Auto`. Import-only sources keep their submitter-consent posture and mode.
+  `modelProcessing` it is refused unless that is `Auto`. Import-only sources keep their mode.
 - `siteKey` names one site as the catalog names an entry: only that site's searches, wherever the profile lists them, and
   its entry turns on even when it was off; none sets up the whole profile. A whole-profile setup skips the entries the
   instance turned off and lists them in `MarketplaceSetup.Skipped`.

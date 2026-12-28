@@ -1,6 +1,6 @@
 # SCFD deployment
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-29*
 
 One image, one host: `Scfd.Api` runs the capture and delivery API, the worker and the source readers, and
 serves the console on the same origin. Wheelhouse deploys it as product `harvest`, service `harvest` (`deploy.yml`);
@@ -32,7 +32,7 @@ curl --fail http://127.0.0.1:8397/api/system/status
 - Two local instances: separate project names (`-p`) and env files, each with its own password, operator key and
   `SCFD_HTTP_PORT`; start both with `SCFD_WORKER_ENABLED=false` while configuring (the engine and the source media
   worker then read nothing from source hosts).
-- Compose fixes CAPTCHA off; Instagram stays unconfigured until its three variables are set; the rest comes from `.env`:
+- Compose fixes CAPTCHA off; the rest comes from `.env`:
 
 | Variable | Default | Sets |
 |---|---|---|
@@ -45,7 +45,7 @@ curl --fail http://127.0.0.1:8397/api/system/status
 | `SCFD_OLX_PROXY_PROFILE` · `SCFD_PROXY_PROFILES_JSON` | empty | `Scfd:Integrations:{OlxProxyProfile,ProxyProfilesJson}` |
 | `SCFD_OLX_PROXY_{SERVER,USERNAME,PASSWORD}` | empty | `Scfd:Integrations:OlxProxy:*`, the inline alternative to a profile |
 | `SCFD_FILES_URL` · `SCFD_FILES_KEY` | required · empty | `Scfd:Assets:Files:{BaseAddress,ApiKey}` (§ Files service); compose refuses to start without the URL |
-| `SCFD_INSTAGRAM_{ACCESS_TOKEN,PROFESSIONAL_ACCOUNT_ID,API_VERSION}` | empty | `Scfd:Instagram:{AccessToken,ProfessionalAccountId,ApiVersion}` ([Instagram test procedure](instagram.md)) |
+| `SCFD_INSTAGRAM_{ACCESS_TOKEN,PROFESSIONAL_ACCOUNT_ID,API_VERSION}` | empty | `Scfd:Instagram:{AccessToken,ProfessionalAccountId,ApiVersion}`, which the shipped host does not read ([Instagram](instagram.md)) |
 
 ## Local lanes
 
@@ -60,9 +60,8 @@ tree (`engineering/deployment/local-lanes/`; lead doc `local-lanes/local-lanes.m
 - `engineering/scripts/lanes.sh rebuild` after any change builds the image and recreates both lanes (volumes kept);
   `build`, `up`, `status` (health, URL, each console's `version` and `sourceRevision`), `down` and `logs <ocharo|haven>`
   run the parts. `APP_VERSION` is the newest version-track folder plus `-local.<short sha>`.
-- Caveat: the console is built on the host from the working tree's own `node_modules` and copied in
-  (`local-lanes/Dockerfile.local`), because the pinned `@wod-sdk-beta/fe` lacks exports the tree's console uses. When the
-  SDK publishes them and the pin moves, switch back to the main `Dockerfile`.
+- The console is built on the host from the working tree's own `node_modules` and copied in
+  (`local-lanes/Dockerfile.local`), so the lanes do not run the console stage of the main `Dockerfile`.
 - The env files are ignored, each with its own database password and operator key; the console's sign-in asks for the
   lane's key. The Haven snapshot carries live OLX, Joymee and BirBir schedules, so its worker stays off.
 
@@ -184,7 +183,7 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   provisions, in registry rank order, so a publisher joins by being provisioned and needs no file edit. The file's four
   `contentSources` entries (Afisha, ANONS, CAEx, Uzexpocentre) only give per-publisher context, such as the `defaultKind` of
   CAEx and Uzexpocentre; a listed publisher that is not provisioned is skipped. Setup binds each provisioned publisher
-  to the post publisher whose `key` is its registry id and adds `contentPublisher` and `sourceName` to that ref's context, where
+  to the content publisher whose `key` is its registry id and adds `contentPublisher` and `sourceName` to that ref's context, where
   the payload `context` carries them. Only `afisha` has a collector, so naming another
   publisher is refused. An instance with no registry publisher refuses with `No registry publisher is provisioned; run
   setup.`, after the channel rows are written. A file without `followRegistry` lists the publishers it follows, each
@@ -255,6 +254,14 @@ schema owner at startup.
 | One matching SCFD or former Harvest journal from 001 through a level in 037–084 | Prepare offline. |
 | 085 or later | Use normal migration unless [037 needs repair][repair037]. Preparation leaves logos untouched. |
 | Missing, duplicate or inconsistent history on a populated store, or a level below 037 | Stop and investigate. |
+
+A `Development` boot and a Wheelhouse deploy apply migrations without preparing anything, so prepare a store that needs
+it before either:
+
+- Local Compose and the local lanes run as `Development`, so their next start migrates. Build the new image, stop `scfd`
+  and run the preparation below in a one-off container of the same Compose project (`docker compose run --rm scfd …`).
+- A Wheelhouse deploy runs `migrate` from the new image before any restart. Run the preparation by hand from that
+  image, with the target's settings, before the deploy.
 
 ### Prepare offline
 
@@ -330,6 +337,12 @@ copies one asset at a time per SCFD instance, including its selected variants. F
 copy. Source icons request an empty preset list. SCFD cards ask for `s3` and the detail viewer reads the original.
 Subscribers can request the same preset through Files using the delivered file reference.
 
+Each minute a pass looks for images that have no job yet. A host's first pass reads every post of its sources; the ones after it read
+only the posts and links changed since, by the transaction that last changed them (`images_tx`, migration `110`). A pass starts
+from the oldest transaction still open at the one before, so a change that commits late is read too. A source is read whole
+again when it is resumed or its package loads, and when its host, its declared domains, its image limit or the cutoff changes. A
+pass queues up to 500 images and leaves the rest to the next. A job deleted by hand comes back at the next whole read.
+
 The collection cutoff is recorded when migration `023-source-image-policy` runs. Older posts with missing copies
 are deferred to the backlogged manual refresh.
 
@@ -342,7 +355,7 @@ retries in 15 minutes). A copy made before the migration keeps no size or outcom
 
 Media rules:
 
-- Declared image hosts come from the adapter run planning picks (the last installed one that serves the source), read
+- Declared image hosts come from the adapter run planning picks (the one bound to the source), read
   through the registry broker, so no schema holds the declaration; the answer is kept for one queue scan interval, so a
   scan, the claims after it and their copies share one registry read.
 - A web source's images queue from its own host and from the declared domains, up to its declared limit of images per
@@ -390,9 +403,9 @@ A result line over 16 KiB is cut by Wheelhouse; the verb says so on stderr, and 
 `haven` marketplace profile on the target's own settings through Wheelhouse Run, with no listener and no operator token.
 A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another product adds a profile, not a verb.
 
-- It creates or reuses tenant `haven` and one subscription per saved search of a registered site: OLX only. OLX's
-  pipelines come from its plan at startup, with their limits and cadence; they read Tashkent apartments and houses for
-  long-term rent and Tashkent daily rent.
+- It creates or reuses tenant `haven` and one subscription per saved search of a registered site: OLX's Tashkent
+  apartments and houses for long-term rent and Tashkent daily rent. OLX's pipelines, those three among them, come from
+  its plan at startup, with their limits and cadence.
   Each pipeline gets one `wod.post.v1` subscription
   with filter `marketplace-listing-v1` (listings only) and context `catalog=haven-rent-res`, `search=<key>`. Repeating
   the verb keeps every existing row.
@@ -580,9 +593,8 @@ and starts the count again, and runs queued before it never count. `ocharo setup
 and the startup stage seeds, leave a turned-off pipeline as it is. Both also leave off a single row an operator turned off.
 
 The host's value is `Scfd:Worker:AutoOffAfter` (`Scfd__Worker__AutoOffAfter`, 0–1000, default `10`; `0` never turns any
-pipeline off), and a pipeline's own `pipelines auto-off` value wins. Runs from before the release never count, so a pipeline on
-harvest-prod that is blocked on every run turns off about 2.7 days after the release (ten refused hourly captures, each waiting
-out its lane's pause) unless it is given `pipelines auto-off --pipeline <id> --after 0`.
+pipeline off), and a pipeline's own `pipelines auto-off` value wins. Runs from before migration
+`021-pipeline-auto-off` never count.
 
 `assets report [--sources <id,id>]` is the read-only form for a source's image copies: copies by state, outcome and bytes, and
 live posts by contact kind, as counts only (§ Private source media).
@@ -590,8 +602,7 @@ live posts by contact kind, as counts only (§ Private source media).
 ## Integrations
 
 Every provider integration ships in the image and stays inactive until configured. `Scfd:Integrations:Enabled`
-and `Scfd:Integrations:Captcha:Enabled` default to `false`. Instagram requires a valid connection plus declared,
-unpaused publisher pipelines; collection policy lives in tables. A configured route stays fixed for its source
+and `Scfd:Integrations:Captcha:Enabled` default to `false`. A configured route stays fixed for its source
 origin; rotating proxy pools to get past a site's limits stay out (events-integration #50, #63).
 Provider setup and protocols: [integration-providers.md](../research/integration-providers.md).
 
@@ -604,9 +615,8 @@ Provider setup and protocols: [integration-providers.md](../research/integration
     server bills, while the 5 MiB response limit stays on the decoded page.
   - The route reads `robots.txt` once per host and day, not once per fetch, and keeps its proxy connections for the process.
 - CAPTCHA: `deploy.yml` declares no CAPTCHA key; configuring it on a target requires declaring its credential keys.
-- Instagram: `deploy.yml` declares the connection token, professional account ID, API version and Graph origin.
-  Profile URLs, page/run limits, pauses and schedules are table-managed. Follow the [Instagram test procedure](instagram.md);
-  the old `Scfd:Instagram:Enabled` setting is no longer used.
+- Instagram: the shipped host composes no collector (`Scfd.Api` never calls `AddScfdInstagram()`), so nothing reads the
+  connection keys `deploy.yml` declares; [instagram.md](instagram.md) covers a host that composes one.
 
 ## Wheelhouse
 
@@ -657,12 +667,6 @@ the declared catalog and run budgets.
   once, beside its one slot for every other run; a parallel run never holds more items than its `Parallel`.
 The console's Pipelines tab controls automatic scheduling and manual runs.
 Choose scheduled Capture or scheduled Post Preview Capture and Post FollowUp Capture per section. Check and Post Content Processing can run with either path.
-
-Migration `008-pipeline-stages` applies once to the shared schema. It does no source backfill.
-Migration `009-step-operations` stores attempt operations for the run audit; both belong to this release.
-Migration `010-post-unmatched` admits the `post.unmatched` delivery type; its rollback deletes those log rows.
-Deployed hosts verify the migration level at boot. Development hosts apply pending migrations.
-Roll out historical data backfills separately in indexed batches for the sources that need them.
 
 An instance can seed missing stage settings under `Scfd:PipelineStages` in its mounted
 `appsettings.Target.json`. Select a section by `PipelineId` or by its `Source` (the source's key) and section URL.
@@ -740,8 +744,8 @@ The built-in `migrate` and `config` keep core's codes and end stdout with a pref
   the host serves.
 - `help` lists the verbs in the order: the host's own verbs, then the built-in `migrate` and `config`, then `help`.
 - A store error a host verb lets through (`DbException`, `DbUpdateException` or `TimeoutException`) is one stderr line
-  naming the verb and the error, no stack trace, exit `1`; a `DbUpdateException` reports the database's own inner error;
-  any other exception still escapes, so a bug stays loud.
+  naming the verb and the error's type and SQLSTATE, never its message, no stack trace, exit `1`; a `DbUpdateException`
+  reports the database's own inner error; any other exception still escapes, so a bug stays loud.
 - A cancelled verb exits `130` only through the test overload of `VerbGuard.RunAsync`, whose token reaches the verb; the
   process overload passes `CancellationToken.None` to `ServiceHost`, so a deployed verb is never cancelled this way.
 - The unknown-word check stands in for core: drop it once `ServiceHost` refuses a bare unknown word itself.
@@ -859,7 +863,7 @@ unset key keeps the module's default, and its `ConnectionString` is always SCFD'
 | `Scfd:Fetch:MaximumResponseBytes` | `5242880` | 1 KiB–100 MiB | the largest decoded response |
 | `Scfd:Fetch:MaximumRedirects` | `5` | 0–10 | same-host redirects followed |
 | `Scfd:Fetch:RobotsCacheDuration` | `1.00:00:00` | positive | how long a fetched `robots.txt` is reused, plus one gap of the host |
-| `Scfd:Fetch:RefusalBackoff` | `00:05:00` | at least 1 s | the fetch layer's first refusal pause; repeats widen it, up to one hour. A host that answers 401 or 403 on `robots.txt` is read as disallowing everything and is asked for it again after each pause, so about once an hour |
+| `Scfd:Fetch:RefusalBackoff` | `00:05:00` | at least 1 s | the fetch layer's first pause after a refusal or an HTTP or network error; repeats widen it, up to one hour. A host that answers 401 or 403 on `robots.txt` is read as disallowing everything and is asked for it again after each pause, so about once an hour |
 | `Scfd:Assets:Files:SyncTimeout` | `00:00:30` | positive, up to 100 s | how long one Files call of the startup sync may take before the start fails |
 
 `deploy.yml` declares `Scfd:Worker:Enabled` only; set the other keys as owner keys on the target, with `__` for `:` in an

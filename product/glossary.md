@@ -1,9 +1,16 @@
 # Glossary
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-29*
 
 One term per concept across the UI, the contracts and the docs. Terms still being settled are tracked in the active
 version doc's Terminology iteration; code renames follow the rename sweep.
+
+## Sources
+
+| Term | Is | Code |
+|---|---|---|
+| content source | one website or account SCFD reads; a website's catalog sections are its pipelines, not sources | `ContentSource` |
+| content publisher | the organization or brand a source belongs to; every source has one | `ContentPublisher` |
 
 ## Stages
 

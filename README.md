@@ -50,7 +50,7 @@ package.
 services.AddScfd().Configure(options => options.ConnectionString = "...");
 services.AddFilesClient(options => { /* BaseAddress, and ApiKey or Identity */ }); // publisher logos; boot requires it
 services.AddScfdFetching();
-services.AddScfdReaders();
+services.AddScfdReaders().BindGenericReaders(ContentSourceReadMethod.Feed); // the read methods the generic readers serve
 services.AddScfdExtraction();
 services.AddScfdPosts();
 services.AddScfdPostSearch();
@@ -65,7 +65,7 @@ services.AddScfdClient(options =>
     options.BaseAddress = new Uri("https://scfd.example.com/");
     options.ApiKey = "hv_…";
 });
-// IScfdReadBroker provides GetAllContentSources and GetPostById.
+// AddScfdClient registers IRegistrationBroker and IContentSourceDirectoryBroker.
 services.AddScfdDataClient(); // IPostBroker and IDeliveryBroker
 services.AddScfdRunClient();  // IRunBroker
 ```
@@ -85,7 +85,7 @@ and subscriptions and exposes posts and host health.
 Fetching uses the host's own connection, a transparent SCFD user agent, `robots.txt`, per-host pacing and
 conditional requests. Challenges, blocks and rate limits become recorded outcomes and persistent pauses. Proxy/IP,
 supplied account-session, CAPTCHA and Instagram integrations ship in the image and stay disabled until explicitly
-configured; a configured route keeps the same robots, permission, pacing, redirect and refusal policies.
+configured; a configured route keeps the same robots, pacing, redirect and refusal policies.
 
 `GET /api/content-sources/{contentSourceId}/capabilities` describes the installed reader, supported operations, local readiness and
 saved scope schema under the source's tenant visibility rules; only display-safe metadata crosses
@@ -104,7 +104,7 @@ subscriptions over the sources the host's startup sync stored, schedules off unl
 ## Layout
 
 ```
-product/                 ← the capability: spec, state, features, flows, brand (no code)
+product/                 ← the capability: spec, state, flows, brand (no code)
 engineering/             ← the how: architecture (contract, package registry), planning, deployment, research, scripts
 └── codebase/
     ├── scfd.backend-services/       ← packages/ · delivery/ (NuGet) · sources/ (Sources, Collection NuGet; readers, image only)

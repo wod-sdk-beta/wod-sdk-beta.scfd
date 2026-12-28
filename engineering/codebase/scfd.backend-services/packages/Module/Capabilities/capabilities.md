@@ -8,17 +8,17 @@ this folder keeps SCFD's part: `PostgresFetchHostRepository` (the durable `IFetc
 
 | Implements (Abstractions) | Implementation |
 |---|---|
-| `Collection.Fetching.IFetchClientFactory` | direct clients over core `Http/Safety`; one honest, configurable user agent that names SCFD; a run-scoped anonymous cookie jar |
+| `Collection.Fetching.IFetchClientFactory` | direct clients over core `Http/Safety`; one honest, configurable user agent that names SCFD; a cookie jar the caller passes, and the engine passes none |
 | `Collection.Fetching.IPageFetcher` | typed page responses with the same direct policy, explicit outcomes and crash-safe conditional replay |
 | `Steps.IStepContext.AcquireRequestAsync` · `Steps.IContentSourceRequestLease` | provider SDK requests reserve the resolved host through the same durable host repository, retaining the SDK's own transport |
 | `Collection.Challenges.IChallengeDetector` | the generic detector: challenge, block or rate limit; adapters add their own |
 | `Collection.Rendering.IBrowserRenderer` | declared, unbound; a step that needs it reports `capabilityUnavailable` |
 
-- Owns: `scfd.host_state` (pacing, `Retry-After`, the robots cache), `scfd.host_lane` (each lane's pause,
+- Owns: `scfd.host_state` (pacing, `Retry-After`, the pause with its reason and kind, the robots cache), `scfd.host_lane` (each lane's pause,
   failures, last challenge and concurrency), `scfd.fetch_validators` (bounded public response validators and body).
   The engine owns lane pause state and request/byte attribution; fetching holds a PostgreSQL session advisory lock
   per IDNA host until each fetch finishes and updates the durable global gate. The wait for that lock has no command
-  timeout (`SqlExtensions.LockFetchHostAsync`), since a fetch may hold it for its whole deadline; the caller's token ends it.
+  timeout (`AcquireSessionLockAsync` on `AdvisoryLocks.FetchHost`), since a fetch may hold it for its whole deadline; the caller's token ends it.
 - Pacing follows one model, `sources/Collection/README.md` § Fetching: a request is sent only after it took its host's
   turn under this lock, which moves `next_allowed_at` on by its gap; nothing waits while holding the lock. A request with a
   `FetchRequest.Pace` (a pipeline's own `gapMs`, or `parallel` fetches, which the engine freezes into the step's requirements)

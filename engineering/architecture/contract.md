@@ -1,6 +1,6 @@
 # wod-sdk-beta.scfd — Contract
 
-*Last updated: 2026-12-24*
+*Last updated: 2026-12-29*
 
 > `packages/Abstractions`, with the fetch and reader seams of `sources/Collection.Abstractions`: the registry broker every
 > form implements, and the seams the engine and source readers build against. Interfaces and models only — no DI, options
@@ -62,11 +62,9 @@
   `off`; a test declaration states the mode, and its `isAiAllowed` only reads it. A stored run that holds the switch without the
   mode reads as `auto` or `off`; a stated mode wins over the switch, whatever the property order.
   A post takes the strictest mode of the sources supplying its title and text (`../development/ai-operations.md`).
-- An operator pauses pipelines, never a source: no route or verb writes `ContentSourceStatus.Paused`, and the package sync
-  keeps a stored one. While a source holds it, the scheduler queues nothing, a manual start is refused (`Forbidden`) and the
-  work of a run that has not started stays queued. A run that already started (`running`, or `paused` for a provider
-  cooldown) finishes its queued work and ends with its usual status; stopping it still cancels it. The setup mode change
-  takes no scheduler lock. A challenge, block or rate limit pauses the host or its lane (`scfd.host_state`,
+- An operator pauses pipelines, never a source: `ContentSourceStatus` says whether the source answers, and holds no pause. While
+  a source is not `active`, the scheduler queues nothing, a manual start is refused (`Forbidden`) and the work of its runs,
+  started or not, stays queued; stopping one still cancels it. The setup mode change takes no scheduler lock. A challenge, block or rate limit pauses the host or its lane (`scfd.host_state`,
   `scfd.host_lane`), never the source, and holds every run's work, a started run's included, until the pause ends.
   `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` host verb) is a Module-only operator write, not an
   `IRunBroker` member: under the host's fetch lock and the scheduler lock it clears a host's lane pauses and failure
@@ -140,13 +138,20 @@ contract.
 | `StepRequirements` (`RenderNeedType`, `MinDelay`) | `Steps` | vocabulary | adapters, Engine |
 | outcomes: `FetchOutcomeType` · `LinkSignalType`, `LinkObservation` · `RunReasonType` | `Collection.Fetching` · `Collection.Readers` · `Runs` | vocabulary | adapters, Engine, Posts |
 | `IFetchClientFactory` — direct clients, one user agent, an optional cookie jar | `Collection.Fetching` | `SourceFetchClientFactory` (`sources/Collection/Fetching`) | Engine |
-| `IFetchTransportFactory` → `IFetchTransportLease` | `Collection.Fetching` | direct default; explicit route/session providers in `sources/Integrations` | fetching policy handler, after permission/pause gates |
+| `IFetchTransportFactory` → `IFetchTransportLease` | `Collection.Fetching` | direct default; explicit route/session providers in `sources/Integrations` | fetching policy handler, after pause gates |
 | `IChallengeDetector` (`ChallengeProbe` → `ChallengeVerdict`: challenge, block or rate limit; `ChallengeType`) | `Collection.Challenges` | `sources/Collection` (generic) · adapters (their own) | step brokers |
 | `IBrowserRenderer` | `Collection.Rendering` | declared, unbound; a step that needs it reports `capabilityUnavailable` | Engine |
 | `ICaptureReader` → `CaptureReadResult` (`Capture`, `DiscoveredUrl`) over `FetchedDocument` | `Collection.Readers` | `Module/Readers` · `sources/*` | step brokers |
 | `IPostExtractor` → `PostEnvelope` (`wod.post.v1`) | `Extraction` | `Module/Extraction` (`RulesPostExtractor`) | Engine |
 | `PostStatus` · `LinkStatus` · `LinkRoleType` | `Posts` · `Collection.Readers` | `Module/Posts` over its tables | Delivery, console |
 | `SubscriptionModel` · `DeliveryEvent` · `Enums.DeliveryEventType` · `CursorPage<T>` | `Delivery` | `Module/Delivery`, behind `IDeliveryBroker` | consumers |
+| `ICaptureProcessor` over saved readings, its steps recorded through `ICaptureProcessTrace` | `Steps` | `Module/Engine` · `sources/Module` (rental terms) | Engine |
+| `IContentSourceSectionCatalog` · `IContentSourcePipelineValidator` (optional) | `Sources` | named adapters; the generic one has sections too | Registration, Engine, Tagging, Extraction |
+| `IContentSourceRunLimitsResolver` (optional) | `Steps` | the Telegram and Instagram adapters | Engine |
+| `IListingFieldMap` (optional) | `Extraction` | listing adapters | `Module/Extraction` |
+| `IContentSourceCatalog` · `IContentSourceCatalogRecords` | `Sources` | `sources/Module` · `Module/Catalog` | `Module/Catalog` · the product setups |
+| `IPageFetcher` · `IFetchHtmlPrefixPolicy` | `Collection.Fetching` | `sources/Collection` · `sources/Olx` | step brokers, collectors |
+| `ISourceCollectionBroker<TRequest>` | `Collection.Collection` | `sources/Collection` · `sources/Olx` | library consumers |
 
 - A challenge, a block or a rate limit is a `FetchOutcomeType` the run records, and the host backs off. The generic engine
   never automatically retries through another route or submits a challenge. The source host may explicitly configure
@@ -185,8 +190,11 @@ contract.
   or ticket semantics; the common rule version is `rules@5`.
 - `IStepContext`: the engine builds one per claim; `Http` is a direct client under SCFD's user agent with no cookie jar,
   which the caller does not dispose.
+- Pacing, destinations and a source's model mode are never left to a default: `IStepContext` and
+  `IContentSourceRequestLease` have none, nor does `ICaptureProcessor.IsAiRequired`.
+  `InterfaceDefaultTests` names the defaults that remain.
 - `IStepContext.AcquireRequestAsync` serves SDK or provider calls outside SCFD's already-paced HTTP client: it reserves one
-  request under the resolved host's durable permission and pace; the overload with a minimum gap returns a retry delay
+  request under the resolved host's durable pace; the overload with a minimum gap returns a retry delay
   while the gate is waiting.
 - `IStepBroker` never retries a challenge, a block or a rate limit: it returns the outcome, never throws for anything a
   host can answer, and the host gate backs off. A serial capture resumes after the host's rate-limit cooldown, and the
@@ -197,18 +205,18 @@ contract.
 - `StepRequirements.MinDelay` is the least gap between the step's requests to one host; null uses the host's own pacing,
   and the longer of the two wins. `RenderNeedType` marks pages that show their content only through JavaScript. The
   engine sets the pipeline's own pacing from the stage's gap and parallel fetches; null keeps the host's.
-- `ISourceAdapter`: a generic family reader serves every source of its family; a named-source adapter serves its own
-  hosts. Named adapters live under `sources/`, one project per source, reference `packages/Abstractions` and never
+- `ISourceAdapter`: `CanServe` says what an adapter can read, and a `SourceReaderBinding` which source it serves: one source by its
+  key, or, for a shared reader, the sources of one read method that no binding names
+  ([reader binding](../codebase/scfd.backend-services/packages/Module/Engine/engine.md#reader-binding)). Named adapters live under `sources/`, one project per source, reference `packages/Abstractions` and never
   `Scfd.Module`, and a host registers each in code.
 - `AdapterDescriptor.Plans`: each work kind's plan is the step keys it runs in order, such as capture → `enumerate`,
   `detail`, `contact`, `media`, `extract`.
 - Conformance: `SourceAdapterConformance` and `CaptureProcessorConformance` (`packages/Testing/Steps`) check an adapter,
   the brokers serving its steps and the registered processors against what the engine enforces at run time: the adapter
-  serves its samples and is the one the engine selects, unique pattern-valid step keys and lanes, defined work kinds, plans naming declared steps, a valid `SourceUrl` and `HostKey`,
+  can read its samples and shares its key with no other, unique pattern-valid step keys and lanes, defined work kinds, plans naming declared steps, a valid `SourceUrl` and `HostKey`,
   an Enumerate step behind a `PostPreviewCapture` plan and a non-optional Detail step behind a `PostFollowUpCapture` plan,
   a `Describe` that repeats itself (every step's key, role, optionality, lane and requirements, the address and the
-  plans), the default processor and processor keys that fit the stage setting. Two cases guard against silent shadowing,
-  where the engine takes the last registration: one broker per declared step and unique processor keys. The suites call
+  plans), the default processor and processor keys that fit the stage setting. Two cases guard against a repeated registration: one broker per declared step and unique processor keys. The suites call
   no processor, so a processor's `CanServe` and configuration validation are not covered. `tests/Scfd.Tests.Unit/Steps`
   runs them over the deployed host's registrations, and `DeployedStepCoverageTests` fails when a registered adapter or
   processor has no case.
@@ -253,6 +261,10 @@ contract.
   once (`Validation` above that). One unknown pipeline is `NotFound`, alone or among others, and the read answers no
   runs; a pipeline without runs adds none.
 - `ListAsync` takes no `before` cursor: a source's run history pages through `ListByContentSourceAsync`.
+- `GetAsync` (`GET api/runs/{id}`), `StartAsync` and `CancelAsync` fill `RunModel.sections`: a `RunSectionModel` per listing the
+  run was asked to collect, with `url`, `categoryId` (the row of the listing the pipeline's selection names, else absent),
+  `status` (`pending`, `read`, `stopped`, `refused`, `notReached`) and, when not read, `stopReasonType` and `fetchOutcomeType`.
+  List reads leave it absent, as does a run with no listing recorded.
 - `ListByContentSourceAsync` (`GET api/content-sources/{id}/runs`) pages a source's runs across its pipelines by keyset, newest queued first
   (the run id breaks a tie). Optional `pipelineId`, `isAttentionNeeded`, `from` and `to`, `pageToken` and `pageSize`
   (default 30, clamped to 1–100). `from` and `to` are ISO-8601 instants (UTC `Z` or an offset, URL-encoded) of the
@@ -270,6 +282,9 @@ contract.
   `lastRun` carry the same `triggerType`.
 - `IPostBroker`: `SaveCaptureAsync`, `ObserveLinkAsync`, `GetPostAsync`, `ListPostsAsync`, `MergeAsync`, `UnmergeAsync`.
   Routes: `api/posts`, operator-only `captures`/`observations`, `api/post-merges`.
+- `IPostProcessingBroker`: `ListAsync(postId, limit = 50, contentSourceId?)` reads a post's saved processing results.
+  Route: `GET api/posts/{postId}/processing` (`posts:read`). `AddScfdPosts` registers it, and the client's
+  `AddScfdDataClient`.
 - `IDeliveryBroker`: `SubscribeAsync`, `GetSubscriptionAsync`, `ListSubscriptionsAsync`, `PullAsync`, `SetSelectorAsync`,
   `SetStateAsync`. Routes: `api/subscriptions`, `api/subscriptions/{id}/events`, `api/subscriptions/{id}/selector`,
   `api/subscriptions/{id}/state`.
@@ -279,7 +294,7 @@ contract.
 - `ISubscriptionPreviewBroker`: `PreviewAsync`. Route: `api/subscriptions/preview`.
 
 - all successful routes use the same `{ data }` envelope, including `{ data: { data, next, hasMore } }` for pull pages
-- queueing joins an active run of the same pipeline and work kind; only active, permitted pipelines queue work
+- queueing joins an active run of the same pipeline and work kind; only active pipelines queue work
 - runs, posts and host queues read from the one shared pool; only an operator starts, cancels or pauses
 - subscription creation verifies the tenant; subscription reads and pulls require its owning tenant
 - delivery carries a post as stored: a subscriber's feed is defined only by its subscription, and no link or field source is withheld from a tenant
@@ -361,7 +376,8 @@ contract.
   cursor, or one of another subscription, is rejected
 - module and HTTP forms share `RunBrokerConformance` and `PostDeliveryBrokerConformance` with the consumer fakes
 
-`AddScfdClient` registers the registry and `IScfdReadBroker`, which offers `GetAllContentSources` and `GetPostById`.
+`AddScfdClient` registers the registry and `IContentSourceDirectoryBroker`: `ListAvailableContentSourcesAsync` lists the
+sources that are on, with their publishers. A post is read through `IPostBroker`, which `AddScfdDataClient` registers.
 `Client.Runs.AddScfdRunClient`, `Client.Delivery.AddScfdDataClient` and
 `Client.Sources.AddScfdContentSourceClient` add operational HTTP brokers under the same endpoint and credential.
 The module's `Module.*` registration extensions likewise opt each capability in separately.
@@ -369,6 +385,7 @@ The module's `Module.*` registration extensions likewise opt each capability in 
 `AddScfdRealEstateClient` registers `IRealEstateSearchBroker` against the separate
 [real-estate search host](../codebase/scfd.backend-services/packages/Module/Search/search.md). Each category
 route requires `posts:read` and scopes search pages to that category and the caller's tenant.
+The interface is the Client package's own: only HTTP serves it, so the module has no in-process form.
 
 ---
 
@@ -380,7 +397,7 @@ route requires `posts:read` and scopes search pages to that category and the cal
   `IRunChangeFeed`, which is Module-public and not part of this contract yet.
 - Hub: SignalR `/hubs/scfd` on `Scfd.Api`, authenticated like `/api` (the console session cookie, or the API key in the `X-Api-Key`
   header, which a service client sets on the WebSocket; a key is never read from the URL query) and authorized by `pipelines:read`.
-  A client calls nothing.
+  A client calls nothing. The session cookie is `SameSite=Lax`, so a browser puts it on no socket another site's page opens.
 - Messages: `RunChanged({ runId, pipelineId, contentSourceId, status })` and `RunsResync()`. A run's first change in a 500 ms window is sent
   at once; its later changes in that window coalesce to the latest, sent when the window closes. Each is a hint to read the run over REST
   (`GET api/runs/{id}`, `GET api/content-sources/{id}/runs`); the counters are not in it.
@@ -530,7 +547,8 @@ saw stays `post.changed`, unless its pipeline finds the post with that write or 
 Two writes are judged as content although their own type is none, and append only a verdict the log does not hold yet:
 
 - a lifecycle write that changed the content or the links, after its own event and at the same revision;
-- a pipeline's first find of an unchanged post, for the selectors that name the pipeline. It raises no revision, so its
+- a pipeline's first find of an unchanged post, for the selectors that name the pipeline; one that names it only under
+  `exclude` gets no `post.new` from it. It raises no revision, so its
   `post.unmatched` or `post.changed` has an item id of its own (§ Event additions). A changed context alone sends nothing:
   a held post takes it with its next content event.
 
@@ -552,9 +570,9 @@ the answer; the answer follows as `post.extracted` unless the post is unmatched.
   `sha256("{postId:N}:{revision}:{type}:s{selectorVersion}")`, so a second unmatch or re-match at the same revision is
   not swallowed by the item's unique index; a verdict that a pipeline's find turned uses
   `sha256("{postId:N}:{revision}:{type}:f{linkId:N}:{pipelineId:N}")`, the first new pipeline by id when the find has more;
-  a listing answer's `post.extracted`, and the plain event other than `post.new` that goes before it, use
+  a listing answer's `post.extracted` uses
   `sha256("{postId:N}:{revision}:{type}:ai{promptVersion}:{model}")`, longer for an answer that read an earlier revision
-  (§ Listing delivery).
+  (§ Listing delivery), and the plain event other than `post.new` that goes before it adds `:t{ticks}`, the write's time.
 - Reasons: `ingest` (writes), `backfill` (new matches from subscribe, a change or an adopt), `resync` (an unmatch or
   re-match from a change or an adopt).
 
@@ -582,8 +600,8 @@ the answer; the answer follows as `post.extracted` unless the post is unmatched.
   meanwhile are judged again, so captures wait for the write alone. Two changes at once run one after the other.
 - `SetStateAsync`: `active` ↔ `suspended`; any state → `archived`; `archived` → another state is a `Conflict`; the same
   state returns the subscription unchanged.
-- After a subscribe or a change commits, the module calls each registered selector-change hook with the subscription and
-  the window; a hook's failure is logged and never fails the write.
+- The module calls each registered selector-change hook twice: in the write's transaction, where a failure fails the write,
+  and after the commit with the subscription and the window, where a failure is logged and never fails the write.
 
 ### Preview
 
@@ -690,8 +708,8 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
 | `GetSummaryAsync(contentSourceId)` | `ContentSourceSummaryModel`, the Overview tab's one read: `sections` (those with an available stage, in the overview's order, each with its `stages`), `attention` (below) and `days` (below) | `NotFound` source |
 | `ListContentSourcePostsAsync(contentSourceId, limit = 200)` | `ContentSourcePostModel` newest first: title, type, status, revision, first seen, last changed, the section that first captured it, stated start, URL, its images (`imageUrl` is the first; a copied one is SCFD's asset route, else the source URL; never a `fileRef`) | `NotFound` source · `Validation` limit outside 1–500 |
 | `QueryContentSourcePostsAsync(contentSourceId, query)` | `ContentSourcePostPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below); each item carries `goneAt` | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
-| `QueryContentSourceProcessedAsync(contentSourceId, query)` | `ContentSourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' subject type: every surviving post with a done `post-tags` answer — the post's card fields (`type`, `status`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (subject type, domains with labels, topics, about, timeframe, English title, flags), the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
-| `GetContentSourceProcessedPostAsync(contentSourceId, postId)` | `ContentSourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `ContentSourceProcessedPostModel`, with every tag and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: for an event `name`, `place`, `formatType`, `accessType`, `status`, `occurrences[i]` with its `certaintyType`, `prices[i]`, `registration.opens`/`.deadline` with their value and `languages`; for a listing `price`, `space.level` and `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `passType`, `status`, `errorType`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`ContentSourceProcessedQueryRules.PostNotFound`) |
+| `QueryContentSourceProcessedAsync(contentSourceId, query)` | `ContentSourceProcessedPage(items, nextCursor, matched, total, ignored, facets)` under the general filter set (below), `type` naming the tags' subject type: every surviving post with a done `post-tags` answer — the post's card fields (`type`, `status`, `postedAt`, `language`, `pipelineId`, `imageUrl`, `goneAt`, read as the Posts list reads them), its `ProcessedTagsModel` (subject type, domains with labels, topics, about, timeframe, English title, flags), the extraction of its tagged type about the same content with an event or listing summary — each answer's `ProcessedAnswerModel` (provider, model, prompt version; cost, latency and input and output tokens from the inference log); the tags and the extraction each with `isParked` and `failureCount` from the post's queued row of that pass, `true` once it is parked (§ AI operator controls) | `NotFound` source · `Validation` limits, an unknown sort or a cursor of another query |
+| `GetContentSourceProcessedPostAsync(contentSourceId, postId)` | `ContentSourceProcessedPostDetailsModel` for one post the processed list shows: `post` (the list's `ContentSourceProcessedPostModel`, with every tag and the unsure flags), `evidence` (the quotes the stored extraction answer keeps: for an event `name`, `place`, `formatType`, `accessType`, `status`, `occurrences[i]` with its `certaintyType`, `prices[i]`, `registration.opens`/`.deadline` with their value and `languages`; for a listing `price`, `space.level` and `rentalTerms.{term}` with value and status; none without a done extraction), `passes` (the `post-tags` pass, then the extraction's: `passType`, `status`, `errorType`, `isParked`, `failureCount`, `inferenceId`, and the `ProcessedAnswerModel`) | `NotFound` source · `NotFound` post another source holds, one not tagged yet, or an unknown one (`ContentSourceProcessedQueryRules.PostNotFound`) |
 | `ListPostRevisionsAsync(postId)` | `PostRevisionModel` newest first: `revision`, `at`, `updatedFields`; empty for a post from before `006` | `NotFound` post |
 
 - `isAvailable` is false for a source whose package this host has not loaded (`EligibleContentSources`). The rules
@@ -705,8 +723,8 @@ stores. Publishers and display names are `IRegistrationBroker`'s; the reading pa
   needs attention as the summary judges it (`ContentSourceSummaryRules.IsAttentionNeeded`): the stage's `lastRun` failed — the
   `stageFailed` item; a cancelled or interrupted run and an `isOverdue` stage do not count; else `healthy` when a
   section has automatic work; else `idle`. The module reads every listed
-  source's stage runs in one query, the summary's own. A master-paused source is
-  `idle`; another unreadable source needs attention. `contentSourceStatus` distinguishes these causes without
+  source's stage runs in one query, the summary's own. A source that is not `active`, or is turned off, needs attention.
+  `contentSourceStatus` distinguishes these causes without
   inferring enablement from operational health.
 - A section's `isCollecting` requires a readable source, an active pipeline and an enabled, non-manual Capture,
   Post Preview Capture, Post FollowUp Capture or Post Content Processing schedule whose stage is not disabled. `nextDueAt` and `nextWorkType` identify the
@@ -796,7 +814,7 @@ the standard `data` envelope.
 | `PUT /api/pipelines/{id}/stages` | operator holding `pipelines:manage`, as `PUT /api/pipelines/{id}` | A `ScheduleDeclaration` with stage options for Post Preview Capture, Post FollowUp Capture or Post Content Processing. Returns whether settings were saved |
 | `GET /api/pipelines/{id}/discoveries` | `pipelines:read` | Optional `status` (`pending`, `captured`, `failed`, `gone`), `cursor` and `limit` (default 50, maximum 200). Returns `{data, next, hasMore}` of `PipelineDiscoveryModel`, the newest found first. The opaque cursor is the last row's first sighting by this section and its id, so a run that sees rows again or finds more neither repeats nor skips one: pass `next` back while `hasMore`. A malformed cursor, or one of another section, answers 400 |
 | `GET /api/content-sources/{id}/runs` | `pipelines:read` | Optional `pipelineId`, `isAttentionNeeded`, `pageToken` and `pageSize` (default 30, maximum 100). `ContentSourceRunPage` returns runs newest queued first, `nextPageToken`, `totalCount` and the source's whole-history `counts` |
-| `GET /api/runs/{id}/audit` | `pipelines:read` | Optional `offset`, `limit` (default 100, maximum 200) and `isNewestFirst`. Returns `RunAttemptModel[]` with camelCase outcomes (`rateLimited`), retry times, HTTP statuses and recorded operations |
+| `GET /api/runs/{id}/audit` | `pipelines:read` | Optional `offset`, `limit` (default 100, maximum 200) and `isNewestFirst`. Returns `RunAttemptModel[]` with camelCase outcomes (`rateLimited`), retry times, HTTP statuses, recorded operations and, where recorded, `sectionUrl` and `categoryId` (what was asked for) and `observedCategoryPath` (what the ad's own page named) |
 | `POST /api/content-sources/{id}/posts/query` | `posts:read` | `ContentSourcePostQuery` `{search, filters: {key: [values]}, sortType, limit, cursor}` plus an optional post ID; limit default 30, maximum 90. `ContentSourcePostPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` and page size bounds |
 | `POST /api/content-sources/{id}/processed/query` | `posts:read` | `ContentSourceProcessedQuery`, the same body without the post ID. `ContentSourceProcessedPage` returns `items`, `nextCursor`, `matched`, `total`, `ignored`, `facets` |
 
@@ -928,12 +946,14 @@ each mirrored by a `processing` verb, and mounts the AI module's own API
 | Method | Route | Policy | Result |
 |---|---|---|---|
 | POST | `/api/processing/reruns` | `harvest:manage-storage`: operator only, no scope | `PostRerunModel`: `202` with `runId` and its status route, or `200` for `isDryRun`; queued, skipped and refused counts and a cost estimate per use case |
-| GET | `/api/processing/reruns/{runId}` | the same | `PostRerunStatusModel`: the counts it queued with and, per work kind, the rows still waiting, running or retrying |
+| GET | `/api/processing/reruns/{runId}` | the same | `PostRerunStatusModel`: the counts it queued with and, per work kind, the rows still waiting, running or retrying, and the parked ones: given up at their 12th charged failure until a new text, a re-run or a backfill queues them again |
 | POST | `/api/processing/eval-sets` | the same | `PostEvalSetModel`: a seeded sample of stored posts added to an AI eval set |
+| GET | `/api/processing/status` | the same | `PostProcessingStatusModel`: the parked posts per use case |
+| GET | `/api/processing/budget` | the same | `BudgetReading`: the window's AI spend against its limit |
 | any | `/api/ai/*` (`MapAiApi`) | `harvest:operator`: a live SCFD operator, and each route's own `ai.*` scope, which an operator holds | the AI module's use cases, prompts, labels, prices, runs, inference log, eval sets, eval runs and reports |
 
-- A tenant key reaches none of them (`403`); without shared AI, `api/ai` is not mapped (`404`) and the processing
-  routes refuse (`409`).
+- A tenant key reaches none of them (`403`); without shared AI, `api/ai` is not mapped (`404`) and the two processing
+  `POST` routes refuse (`409`).
 
 ### Marketplace sources
 
@@ -1000,8 +1020,9 @@ since changed, and one that read an older revision than the stored answer raise 
   answer does not reach the houses search, whose pipeline never found that ad. A subscription with no filter receives `post.extracted`
   like every other event type, as long as it already holds the post.
 - **A post that arrives after its answer.** A channel subscription that first gets a post whose answer is stored, because its
-  pipeline finds the ad now or because the ad came back, receives that answer right after the post. The answer must be about
-  the post's current title and text, and the filter must pass. A backfill and a selector subscription receive the post alone.
+  pipeline finds the ad now, the ad came back or a write makes it pass, receives that answer right after the post. The
+  answer must be about the post's current title and text, and the filter must pass. A backfill and a selector
+  subscription receive the post alone.
 - **`extras.listingAi`.** Seven keys, none about contacts: the prompt never saw a phone, the answer has no field for a name or
   contact, and a contact the model invents is removed with a flag.
 
@@ -1061,9 +1082,9 @@ since changed, and one that read an older revision than the stored answer raise 
 }
 ```
 
-- **Ordering.** A subscription's log orders by commit. `post.new` is written with the capture, so it always precedes the
-  answer, which a worker stores later; a stored answer is written right after the `post.new` of a later finder.
-  Section-implied tags are part of that same write: an OLX ad's `post.new` already
+- **Ordering.** A subscription's log orders by commit. `post.new` is written with the capture, before a worker stores
+  the answer; a subscription that first gets the post later receives a stored answer right after that first event.
+  Section-implied tags are part of the capture's write: an OLX ad's `post.new` already
   carries them, and no tag-only `post.changed` follows. A `post.changed` for a new title or text can come before or after the
   answer about the older text: the answer describes the text of its own `listingAi.revision`, and when the new text is
   extracted a further `post.extracted` follows with the higher `revision`. A revision that only moved the tags raises no
@@ -1075,9 +1096,9 @@ since changed, and one that read an older revision than the stored answer raise 
   event per post revision, answer revision, prompt version and model, so a replay of the same answer writes nothing, and a
   re-run by another prompt version or model (a stronger model re-running a flagged answer) arrives as a second
   `post.extracted` at the same revision. The plain `post.changed` or `post.unmatched` that an answer sends a selector first
-  takes the same suffix, so it is never dropped as one a write sent; a `post.new` takes none. A consumer dedupes by `itemId`
-  and applies an answer by
-  `(postId, listingAi.revision)`, the newest event winning; applying one twice changes nothing.
+  takes the same suffix and the write's time, so it is never dropped as one a write or an earlier answer sent; a `post.new`
+  takes none. A consumer dedupes by `itemId` and applies an answer by `(postId, listingAi.revision)`, the newest event
+  winning; applying one twice changes nothing.
 - **When it runs.** Per source mode (`development/extraction.md` § When it runs): `auto` queues extraction on the write,
   `manual` only a named run, `off` never. The demand must want the pair: Haven's `listing` + `real-estate`.
 
@@ -1085,7 +1106,8 @@ since changed, and one that read an older revision than the stored answer raise 
 
 ## Wire
 
-- Enums travel as camelCase labels (`needsAttention`, `onDemand`); durations as ISO 8601 (`PT1H`); nulls are omitted.
+- Enums travel as camelCase labels (`needsAttention`, `onDemand`); durations as ISO 8601 (`PT1H`); nulls are omitted,
+  except inside a `wod.event.v1` payload, which writes them.
   A field with its own converter differs: event types (`post.new`) and key scopes (`pipelines:read`) spell their own names,
   `passType` and `useCaseType` are kebab-case, `lastCheckRunType` snake_case, and `lastCheckOutcomeType` and
   `lastChallengeType` PascalCase.
@@ -1100,6 +1122,8 @@ since changed, and one that read an older revision than the stored answer raise 
   schema keep the framework's converter and read through a `ReadCopy` of themselves.
 - `KebabCaseEnumConverter`, `SnakeCaseEnumConverter` and `PascalCaseEnumConverter` apply the same strict rules in kebab-case,
   snake_case and the declared case.
+- `SnakeCaseEnumConverter` takes its names from `SnakeCaseNames`, as the store does: a digit is a word (`V2` -> `v_2`).
+  A native column's labels come from Npgsql's own rule, so a mapped enum holds no name the two spell differently.
 - `EnumNameListConverter` reads a name in any case with surrounding spaces ignored; it refuses a number, an unknown name or
   several names in one element, because the shared string enum converter combines a comma-separated element into another
   member. A value outside the enum is written as its number, which the reader refuses, so a client gets the server's answer.

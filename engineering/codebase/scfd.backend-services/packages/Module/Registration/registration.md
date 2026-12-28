@@ -7,7 +7,7 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
 |---|---|
 | `IRegistrationBroker` → `ModuleRegistrationBroker` (scoped, `AddScfd`) | `ScfdDbContext` (`Persistence/`) and the [publisher repository](../ContentPublishers/content-publishers.md), for reads |
 
-- A source's pause and model mode are not set here: the startup sync seeds a new source's settings with the configured default
+- A source's status and model mode are not set here: the startup sync seeds a new source's settings with the configured default
   mode, and an operator's mode change is `IContentSourceModeService`'s (below). A source row no loaded package names keeps
   what it holds.
 - No API creates a source: the contract has no register-source operation and no route carries one. Sources and their
@@ -48,13 +48,10 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   - Auto-off, a declaration, the startup sync and the startup stage seeds never set it, so a planned row nobody touched has none.
   - The product setups read it as `ScheduleModel.TurnedOffAtUtc` and leave such a row off. A stage seed leaves the whole row as stored.
 - `RegistrationRules` holds the pure normalization and validation (no store access); `RegistrationMapper` maps rows to the
-  contract's models; `ContentSourceSectionRegistration` registers an adapter's sections as dormant pipelines when a source
-  is created and backfills existing sources, only where the section asks for one (`ShouldRegisterPassivePipeline`); OLX and
-  Afisha declare a plan instead.
+  contract's models; `ContentSourceSectionRegistration` adds, at host start, a dormant pipeline to each active,
+  turned-on source for every section that asks for one (`ShouldRegisterPassivePipeline`); no adapter here asks.
 - The suite `RegistrationBrokerConformance` (`packages/Testing`) runs against this broker, the Client and the fake in
   `Scfd.Tests.Conformance`.
-- The in-host publisher declaration rules are shared by the module and the fake and no broker contract carries the
-  declaration, so they have no client form.
 
 - `RegistrationRules`: each rule returns the error for the first problem it finds, or null; a source's address is not
   normalized and the registry stores the declared one.

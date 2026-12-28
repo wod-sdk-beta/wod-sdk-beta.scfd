@@ -1,23 +1,22 @@
 # OLX source port and verification
 
-Reviewed: 2026-10-27. OLX implementation belongs to the private adapters repository; generic parsing and fetch-policy
-seams belong to public Harvest. ListingShelf remains the read-only reference implementation.
+Reviewed: 2026-10-27. ListingShelf remains the read-only reference implementation.
 
 Note, 2026-12-23: OLX's `robots.txt` now disallows every query that holds `search[` or `search%5B`, `reason=` or `ad_reason`. A
-saved filter of that form, as in the scope rows and the command below, is refused: SCFD no longer saves such a pipeline, and one
+saved filter of that form, as in the scope rows below, is refused: SCFD no longer saves such a pipeline, and one
 stored earlier ends `RobotsDisallowed`. The plain category address, its `?page=N` and an ad's address stay permitted
 (`sources/OlxAdapter/olx-adapter.md` § Start addresses). OLX probably added the rule after 2026-11-24, when such runs still worked.
 
 ## Implementation
 
-`HarvestAdapters.Olx` ports the legacy broker's public route recognition, stable ad IDs, DOM/JSON-LD extraction,
-query preservation, pagination and CDN photo deduplication. The source package depends on Harvest.Abstractions and
-AngleSharp. It performs no I/O; Module's `AddHarvestListingSources` composes it with Harvest's existing fetcher,
-storage, run budgets and delivery. The source host registers the marketplace composition independently of Ocharo.
+`sources/Olx` ports the legacy broker's public route recognition, stable ad IDs, DOM/JSON-LD extraction, query
+preservation, pagination and CDN photo deduplication, and `sources/OlxAdapter` plugs it into the engine. The reader
+performs no I/O; `AddScfdListingContentSources` composes the adapter with SCFD's fetcher, storage, run budgets and
+delivery. The source host registers the marketplace composition independently of Ocharo.
 
 | Surface | Behavior |
 |---|---|
-| Source | `olx-uz`, family `site`, OLX Uzbekistan public HTTPS routes |
+| Source | `olx_uz_website`, OLX Uzbekistan public HTTPS routes |
 | Saved scope | Category, search or seller catalog URL with the caller's exact query filters |
 | Enumeration | Main results grid; ad IDs deduplicate promotions and locale/slug variants |
 | Pagination | Next page must advance on the same host/path; omitted filters are inherited; changed filters, duplicate page parameters and cycles are rejected |
@@ -36,7 +35,7 @@ before transport. No login, private API, hidden phone reveal, CAPTCHA solver or 
 
 Schema.org [Product](https://schema.org/Product) and [Offer](https://schema.org/Offer) provide the shared price/seller
 vocabulary. Product offers map to listed prices rather than event tickets. Currency comes from explicit source data;
-Harvest does not calculate an exchange rate. If the visible price differs in presentation from JSON-LD, both original
+SCFD does not calculate an exchange rate. If the visible price differs in presentation from JSON-LD, both original
 values remain inspectable in the native snapshot. Negotiability and category-specific attributes also remain there.
 
 ## Availability and identity
@@ -84,17 +83,17 @@ mapped publication date. The local evidence artifact is `/tmp/harvest-olx-live-r
 
 ### Reusable local run
 
-Start `SCFD.Api` with `Harvest__Worker__Enabled=true`, an operator key and the local PostgreSQL connection.
-Paid integrations and Instagram can remain disabled. Then, from `engineering/codebase/harvest-adapters.backend-services`:
+Start `Scfd.Api` with `Scfd__Worker__Enabled=true`, an operator key and the local PostgreSQL connection.
+Paid integrations can remain disabled. Then, from `engineering/codebase/scfd.backend-services`:
 
 ```sh
-HARVEST_API_KEY='<local operator key>' python3 tools/verify-olx-live.py \
-  --url 'https://www.olx.uz/oz/nedvizhimost/kvartiry/tashkent/?search%5Bfilter_float_price%3Ato%5D=10000000' \
+SCFD_API_KEY='<local operator key>' python3 tools/verify-olx-live.py \
+  --url 'https://www.olx.uz/oz/nedvizhimost/kvartiry/tashkent/' \
   --output /tmp/harvest-olx-live-result.json
 ```
 
-The script creates or reuses its own private verification tenant/container and requires the host to have the `olx.uz`
-site source declared in code (`GET /api/content-sources` lists it, handle `olx.uz` or `www.olx.uz`); it posts no source,
+The script creates or reuses its own private verification tenant and requires the host to have the OLX source declared
+in code (`GET /api/content-sources` lists it at `olx.uz` or `www.olx.uz`); it posts no source,
 and exits non-zero with a message naming the missing source when the host does not declare it. It creates a manual
 pipeline, subscribes to ordinary post delivery, starts a bounded run, and saves results and evidence. It rejects remote API
 targets, enabled schedules, AI-enabled settings or unexpected limits; credentials are read from the environment and

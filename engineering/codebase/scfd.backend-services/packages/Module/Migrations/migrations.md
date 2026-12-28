@@ -34,7 +34,7 @@ rows intact and avoid a general checksum repair.
   A file after 091 that drops, renames or narrows carries `-- @contract since=vX.Y.Z`, the first release that no longer
   reads what it removes: the migrator records it, and an older release refuses to start on that schema. `lint-allow`
   alone would record the file as harmless to every release.
-- `MigrationTests` checks the shape SQL `001`, `002`, `006`, `011` to `021` and `032` promise the lanes.
+- `MigrationTests` checks single migrations: the schema and rows each leaves, and what its rollback restores.
 - `MigratedRowReadTests` migrates rows in the shape `066` left them to the latest schema, reads them back through the
   app's own brokers and repositories, then rolls back to that shape.
   - Rows are written by the app at the latest schema; after the rollback to `066` they take the old column names, keys
@@ -70,8 +70,9 @@ rows intact and avoid a general checksum repair.
 
 - SCFD's tables live in the Postgres schema `scfd` under plain names: `scfd.subscriptions`, `scfd.posts`, and
   `scfd.captures` with its partitions (`scfd.captures_default`, `scfd.captures_y2026m11`). The identity sequences and the
-  functions moved too (`scfd.ensure_capture_partitions`, `scfd.search_terms`). Code and SQL name every object
-  schema-qualified and never rely on `search_path`. Decided 2026-11-28; migration `032-scfd-schema` made the move.
+  functions moved too (`scfd.ensure_capture_partitions`, `scfd.search_terms`). Code and SQL name every SCFD object
+  schema-qualified; `pg_trgm`'s go unqualified, so `search_path` must reach its schema. Decided 2026-11-28; migration
+  `032-scfd-schema` made the move.
 - Why: SCFD can be embedded in a product's own database (Form 1), and REMI shares SCFD's Postgres. `harvest_` is the
   package's old code name and only told SCFD's tables apart inside `public`; a schema keeps SCFD apart in a shared
   database.
@@ -387,10 +388,9 @@ rows intact and avoid a general checksum repair.
   Rollback restores the immediate route check and keeps the rows.
 - `092-host-source-availability` drops `is_registered` from `scfd.content_publishers` and `scfd.content_sources`.
   A row says what is stored; what a host may run is its in-memory `EligibleContentSources`, filled by its own sync.
-  It is marked `-- @contract since=v0.4.32`, as `102` and `103` are;
-  `104` and `108` say `v0.4.30`, `106` `v0.4.1`. Rollback adds both columns with `true` for the stored rows, no default on
-  future writes and the constraint names they had at 091. The previous flag values cannot be reconstructed from the
-  current host.
+  It is marked `-- @contract since=v0.4.32`, as `102`, `103`, `109`, `111` and `114` are; `104` and `108` say `v0.4.30`,
+  `106` `v0.4.1`. Rollback adds both columns with `true` for the stored rows, no default on future writes and the constraint names they had at 091. The previous flag values cannot be
+  reconstructed from the current host.
 - `093-post-link-pipelines` adds `scfd.post_link_pipelines`: which pipelines found a link
   (`../Delivery/delivery.md` § Which pipeline found a post). Stored links are filled in this order:
   - the captures of runs that find links, the results pages that listed the link (`discovery_scopes`), and the check rows of
@@ -483,8 +483,7 @@ rows intact and avoid a general checksum repair.
     that would meet, the declared one moves, else the older. A pipeline left behind is refused at each run until an operator
     changes its address or turns it off. If it is a declared one, the sync stops the start with `RouteTaken` and names the holder.
   - Unfinished work moves too. A run queued before 105 holds the old address in its work item, and `robots.txt` refuses it there:
-    the run fails, and the refusal pauses OLX's lane, which all its pipelines share, for 15 minutes, twice as long at each further
-    refusal in a row. It pauses no pipeline and no source, and counts as one failed run of the ten that turn schedules off. So
+    the run fails, and counts as one failed run of the ten that turn schedules off. It pauses no lane, pipeline or source. So
     the queued and running items on such an address, or on a later page of it, take the plain one. Where the run and step
     already hold that target, the extra item is closed as `blocked`, and a run left without work is finished.
   - The scope a run froze stays as it was queued; nothing fetches it. A discovery walk starts again at its first page, since its
@@ -518,6 +517,42 @@ rows intact and avoid a general checksum repair.
   retry drops an unfinished build first. 144 kB and 0.4 s for 18,685 posts. Rollback drops it; the search then reads each document.
 - `108-subject-name-index` drops the trigram index on `scfd.subjects.name_key`, which no statement reads since names are
   matched through `scfd.subject_names`. It is dropped concurrently, so it blocks no writer. Rollback builds it again.
+- `109-post-search-terms` adds `scfd.post_search_terms`, a row per post a search can return: its text vector, its title as a search
+  compares it, and the listing facts it states (`../Search/search.md` § Query shape). A search built all of it again for every
+  match. Two triggers on `scfd.posts` write the row in the post's own transaction and delete it once the post is gone, merged or
+  purged, so older releases keep it in step. It drops `ix_posts_search_terms`, which indexed the same vector as an expression.
+  - Each statement commits by itself. The fill takes a post's row only where the trigger has not written it, so a writer waits
+    only for a post the fill has just written; a second run writes what is missing. The index is built concurrently, since the
+    triggers write its table.
+  - 200,000 synthetic posts of 130 words took 38 s to fill and 13 s to index on a busy machine, in a plain build; the concurrent
+    one takes longer. They take 923 MB, against a posts table of 1,041 MB and 111 MB for the index it drops. Two such vectors
+    fill a page; a store of short posts takes less.
+  - Rollback builds `ix_posts_search_terms` again and drops the table, its triggers and its functions.
+- `110-image-queue-stamps` adds `images_tx` to `scfd.posts` and `scfd.post_links`: the transaction that last changed what a post's
+  images are queued by, so a pass of the image queue reads the changes alone (`engineering/deployment/deployment.md` § Private
+  source media). Triggers stamp it for every writer. Standing rows keep null, since a host's first pass reads every post; the
+  two partial indexes hold the stamped rows only. Rollback drops the columns with their triggers and indexes.
+- `111-overview-count-indexes` adds the two indexes the source overview counts posts from (`../Sources/sources.md`):
+  `ix_post_links_post_content_source` replaces `ix_post_links_post`, whose one column it starts with, and
+  `ix_post_link_pipelines_first` is new. 200,000 links took 0.4 s and 25 MB, 6 MB of it in place of the old index.
+  Rollback builds the old index again.
+- `112-category-declaration` adds `category_set_key` to `scfd.content_source_categories`, the declaration's name for the enum
+  a row's member belongs to, and lets `route` be null for a member its declaration gives no route. The next sync fills the
+  key on every stored row it declares. Rollback drops the column and gives a row without a route `/unrouted/{external_key}/`.
+- `113-host-pause-challenge-type` adds `scfd.host_state.pause_challenge_type`, the kind of check that started a host's
+  pause, as the member name `host_lane.last_challenge_type` holds too. A stored pause has none until the next refusal.
+  Rollback drops the column, so a running pause loses its kind and keeps its reason.
+- `114-drop-source-pause` takes the operator's pause off a source: an operator pauses its pipelines. A `paused` source becomes
+  `active`, each `active` pipeline of it becomes `paused` for the reason `operator`, and the type `content_source_status` loses the
+  label, so the upgrade starts no collection. A pipeline that already had a pause, or was proposed or archived, stays, and so do
+  the schedules and the queued runs: they wait until an operator resumes the pipeline.
+  - The type is built again without the label, so a host that was running reads the new type only after a restart, and a release
+    before it, whose claim names `paused`, refuses to start (`-- @contract`).
+  - Rollback gives the type its label back and leaves the rows: which sources were paused is not kept, and their pipelines stay
+    paused, so an operator resumes each one.
+- `115-run-sections` adds `section_url` to `scfd.work_item` and `scfd.discovery_scopes`, the listing a run was asked to collect,
+  and `observed_category_path` to `scfd.step_attempts`, what the ad's own page named. All three are nullable and stored rows keep
+  null, which reads as not recorded. Rollback drops them.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.
