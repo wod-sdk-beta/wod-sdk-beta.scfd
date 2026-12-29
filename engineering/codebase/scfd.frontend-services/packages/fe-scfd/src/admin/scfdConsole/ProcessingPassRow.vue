@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InertPill, InertPillShape, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
-import { FocusRing, Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, FocusRing, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed } from 'vue';
 import { type ProcessedAttemptModel, type ProcessedPassModel, AiOutcome, ExtractionStatus } from '../../contracts';
 
@@ -84,6 +84,8 @@ const markLines = computed(() => [texts.value.ranAt(dateTimeOf(ranAt.value))]);
         :shape="InertPillShape.Circle"
         is-outlined
         is-focusable
+        class="relative"
+        :class="CoarseHitArea.After"
         v-bind="markAttrsOf(label)"
       >
         <PillIcon :name="Glyph.Section" :size="18" />
@@ -125,7 +127,7 @@ const markLines = computed(() => [texts.value.ranAt(dateTimeOf(ranAt.value))]);
       <details v-if="calls.others.length" class="group text-xs" v-bind="{ 'data-other-attempts': '' }">
         <summary
           class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground"
-          :class="FocusRing.Default"
+          :class="['relative', CoarseHitArea.After, FocusRing.Default]"
         >
           {{ calls.othersBefore ? texts.previousAttempts : texts.otherAttempts }} · {{ calls.others.length }}
           <template v-if="othersCost">· {{ othersCost }}</template>

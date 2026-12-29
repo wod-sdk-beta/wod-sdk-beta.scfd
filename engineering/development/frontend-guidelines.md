@@ -29,7 +29,8 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - The console counts a run as needing attention -- Home's failed count, Runs' "Needs attention" chip -- when it
   failed, was interrupted, or ended `partial` for a reason other than `pageLimit` or `itemLimit`; a run that stops
   at its own limit is a normal stop (`ConsoleFormat.isFailedRun`).
-- The Overview's activity grid (`ContentSourceActivityCells`) draws the summary's 371 UTC days: danger with a cross on a failed run,
+- The Overview's activity grid (`ContentSourceActivityCells`) draws UTC days from the source's first run, failure or new
+  post to today, at least ten week columns, all 371 days of the summary while none: danger with a cross on a failed run,
   else success; fill 0 empty, 1 runs without new posts, 2-4 by new-post terciles; new posts but no run is success 1 (a
   toneless day draws empty). A day opens Runs at `?day=YYYY-MM-DD`, its UTC `[from, to)` alongside the chips.
 - App source uses `bootstrap`, `presentation`, `application`, `domain`, and `integration` layers.
@@ -167,7 +168,10 @@ Defer to `wod-ws/conventions/development/frontend/`.
   answered once, unavailable when the sections or one section's runs never could be read.
 - `PipelinesPanel` is one row per section of the open workspace: its name and source, a chip per stage toned by that
   stage's own latest run, and the Last run cell. A stage's pipeline goes by its initials in the chips and cells, its full
-  name in their tooltips and accessible names.
+  name in their tooltips and accessible names. A chip also wears its run's mark (`RunMarks`), so its colour is not alone
+  in saying how the run stands. The marks are those of a canvas step (`FlowNodeMarks`), which a run's log takes too;
+  partial, interrupted and paused share one, as they share a tone. The SDK `InertPill` looks for its `leading` slot
+  once, so a chip that gains a mark is keyed as a new pill.
 - The Last run cell holds what shows at every width: the run in flight with its facts (`RunFacts`: when it ran, how
   long, what queued it, what it did), the section's state, an auto-off with its reason and its run, and how the run
   history read (loading, failed with a retry, stale).
@@ -177,6 +181,8 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - `isActiveRun` and `activeRun` (`ConsoleFormat`) are the one place that says which runs still go on: queued, running and
   paused. A paused run waits for the provider and can be stopped like the others.
 - `PipelineDiscoveries` lists a section's previewed posts a page at a time, filtered by state, the newest found first.
+  The state is kept in the address (`status`), as the stage of a pipeline's run history is on Logs (`stage`); a run
+  opened from that history keeps its stage (`filter` of the place).
   Previous and Next move by the server's cursor, so a run that writes between two pages repeats and skips no row; a
   filter or section change starts at the first page. From `md` up it is a
   table; below it the SDK `Table` stacks each row into a labelled card. A row names its post (`Untitled post` when the
@@ -190,6 +196,10 @@ Defer to `wod-ws/conventions/development/frontend/`.
   its status: `page limit`, `rate limited`.
 - A value of a newer server, such as a run's kind or a source's state, reads as its own code in words (`workLabelOf`,
   `wordsOfCode`), so a page drawn by an older console never breaks on it.
+- `/runs/{id}` names a run alone. `RunAddressPanel` finds it and opens its page, `/pipelines/{id}/runs/{runId}`, in place
+  of itself (`navigation.go` with `isReplacing`), so Back leads to the page before; an unknown run says so there.
+- `RunAuditPanel` is a run's log: its facts, what each step did over the whole run (`RunStepTotals`), every attempt, and
+  the steps of the chosen one, the latest at first.
 - A run's kind reads lowercase in a sentence and by the stage's initials when `compact` suits a row, a cell or a chip;
   a kind without initials keeps its lowercase words either way, and a legacy full collection is `collection`. Headings
   and sentences keep the full pipeline name.
@@ -200,8 +210,9 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - `AvailableContentSources` (Collect › Available) lists the registered sources this instance has not turned on -- never
   turned on, or turned off -- under Events and Listings, as cards or rows, with search and **Turn on** on each. It reads
   the instance's catalog when it opens and again after every switch, never on the workspace refresh. The host owns the
-  Cards | Rows choice and passes it as `view`. The filter bar is one strip: the search, then the filter summary --
-  `3 of 12 sources`, the icon-only refresh that reads the catalog again, and clear, which empties the search.
+  Cards | Rows choice and passes it as `view`. The filter bar is one strip: the search, kept in the address (`q`), then
+  the filter summary -- `3 of 12 sources`, the icon-only refresh that reads the catalog again, and clear, which empties
+  the search.
 - `AvailableContentSourceItem` shows how the source is read, its name, whether it collects events or listings, its
   addresses and channels, and **Turn on**; an entry that was turned off adds the day it was and a link to each source it
   set up, whose posts and settings stay. Its pill is lowercase like every pill label; its heading keeps the capital
@@ -266,7 +277,9 @@ Defer to `wod-ws/conventions/development/frontend/`.
   `28 Nov · 3 post preview capture · 5 post followup capture · 10 post content processing · 1 failed · +40 new`.
 - The terciles are the counts at one third and two thirds of the days that have new posts, smallest first; nothing when no
   day has a new post. The panel's heading line is the window's totals, the window first since every count covers it:
-  `53 weeks · 442 runs · 15 failed · 1,901 new posts`; a window without a failed run leaves out the failed count.
+  `24 weeks · 442 runs · 15 failed · 1,901 new posts`; a window without a failed run leaves out the failed count. The
+  weeks are those the window reaches into, and the grid's label names the same window's first and last day. Ten weeks is
+  the least, which fits a 375px phone without a sideways scroll, and then the window starts on a Monday.
 
 ## Post facts and pills
 
@@ -279,7 +292,8 @@ Defer to `wod-ws/conventions/development/frontend/`.
   amount and `/ per` in one row (`data-pill-row`) so each part truncates, with the full value in the pill's `title`.
 - `ListingPostFacts` draws the unit, the building and its finish, one panel per feature group, the description and the
   values needing review, with no wrapper of their own, so the page's grid places each one. The offer is
-  `ListingOfferPanel` and the place the page's own Place panel.
+  `ListingOfferPanel` and the place the page's own Place panel. That panel links a venue's line to the maps
+  (`MapLinks`); a listing's parsed place stays text, being too imprecise for a map search.
 - The general category exists only for housing, and publishers do not get it wrong as they do rent or sale
   (`ListingWords`). A capture's listing is stored unvalidated, so a key the contract types as text can hold any JSON
   value: a non-empty string reads as itself, a number as its digits, anything else as unstated.
@@ -363,8 +377,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - Each tab of a source and each view of a pipeline is a chunk of its own (`ContentSourceViews`, `PipelineViews`): the open
   one loads beside the page's first reads, the others and the details of a canvas's node once the browser is idle. A tab
   still loading holds a place as tall as the screen (`lazyView`), so nothing above it moves. One that did not load says
-  so, and **Retry** reloads the page, since a browser keeps a failed chunk until then. A new tab joins the loaders in
-  those files.
+  so, and **Retry** reloads the page, since a browser keeps a failed chunk until then. Before the reload it fetches the
+  preloaded files once, or Safari keeps the failure over the reload too. A new tab joins the loaders in those files.
 - The tab strip scrolls sideways on a narrow screen and fades the edge with more tabs; labels drop to `text-xs` on a
   phone. The open tab is centred by setting the strip's own `scrollLeft` from the tab's offset in it (the strip is its
   offset parent), never `scrollIntoView`, so the page does not scroll. Centre again when the strip changes width (a
@@ -396,7 +410,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - Filter bar: first in its tab. From tablets up it starts at the body's top edge and sticks at once; on a phone it
   sticks under the tab row's border. It keeps the page background as rows scroll under it, and 12px above and below its
   controls inside its own fill, so the gap is the same at rest and stuck; its margin cancels the tab column's 16px gap.
-  It is a size container (`@container`), so its summary reads `12 / 88` once the bar is under 300px wide.
+  It is a size container (`@container`), so its summary reads `12 / 88` once the bar is under 300px wide. On a phone it
+  is never taller than the page between the frame's two bars, so an open filter panel scrolls inside itself; a sticky bar
+  taller than the page would keep its lower filters out of reach.
 - The `N new` pill sticks under the open tab's filter bar (under the tab row too on a phone); its sticky `top` is
   important, as it overrides the pill's own `top-2`. `ContentSourcePanel` measures the drawn heights of the tab row and the
   open tab's filter bar into variables for them, the bar once its tab's code is here; a part with no box measures 0 and
@@ -422,12 +438,14 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   equal in width, at least 148px (120px below 20rem, where a control's words trim to one line with the full words in
   their `title`). Below 24rem, a phone, the identity takes the whole first row, so the name is not cut beside them, and
   the trend and the controls share the second. From 34rem everything sits on one row -- identity, the trend 32px after
-  it, free space, the two still stacked at the end; from 48rem they sit side by side.
+  it, free space, the two still stacked at the end; from 48rem they sit side by side. A control is at most 176px wide,
+  224px from 38rem, and on a phone no wider than the trend leaves it, so longer words trim and never run over the trend.
 - Its inset is even on all four sides: 16px, 12px below 20rem and 24px from 30rem, except from 34rem up -- the one-row
   band (tablets) and the desktop strip -- which keeps 24px left and right but 16px top and bottom.
 - The trend is the last 7 days of new posts as bars (tap or hover reads a day) with the 7-day total over "last 7 days"
-  beside them, centred against the bars as the name and state sit beside the avatar; it hides below 14rem. The bars are
-  as tall as the avatar (40px), so sharing a row their baseline is level with its bottom.
+  beside them, centred against the bars as the name and state sit beside the avatar; it hides below 14rem, and below
+  20rem the total stands without its words, which have no room beside the run control. The bars are as tall as the avatar
+  (40px), so sharing a row their baseline is level with its bottom.
 - The state line's tooltip holds one fact per line, empty while the source reads normally. What holds the source back: a
   pause that still lasts, with why and until when; the newest refusal, with when it came, unless a later successful
   collection outdates it; the failures in a row. The runs: one in flight; else the last successful collection (when,
@@ -444,8 +462,11 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   hourglass once due, warning by an alert clock from 15 minutes late on -- when the last collection's age turns
   warning too; red stays for failures.
 - Starting spins the knob, then moves it to the end with a stop square by "running" ("queued" while every run waits,
-  "paused" when none runs and one waits for the provider); a press there stops every run of the source and the knob
-  slides back. The runs it holds are the source's active ones (`isActiveRun`), each with its status: those loaded for its
+  "paused" when none runs and one waits for the provider). A run at work adds how long it has lasted from its first full
+  minute on, "running · 3 min", moving with the console's clock (`lastedOf`); a run that waits, or whose start is not
+  loaded, adds nothing. Where both do not fit the status gives way to the time, and the `title` has them in full. A
+  press there stops every run of the source and the knob slides back. The runs it holds are the source's active ones
+  (`isActiveRun`), each with its status: those loaded for its
   sections, and its last collection while that is active and the loaded runs do not hold it (`stopContentSourceRuns`,
   § Console session).
 - A change the server refuses is shown on the control, announced, and never as a notice: a refused start turns the run control red,
@@ -462,11 +483,13 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   § Console panels). Search and the state filters narrow both the tiles and the sections; a narrowed page keeps only the
   publishers with a match. Sources of no publisher come last, under `Other`; a page with a single named publisher
   keeps its heading above the sources.
-- Its filter bar wraps at every width: the search, the `Active only` pill and the state pills, each a pill group in its
-  own track -- a group the line has no room for moves to the next one whole, and only a group wider than a line scrolls
-  sideways -- then Publishers and the filter summary -- `12 of 40 sources`, the icon-only refresh, and
-  clear, which empties the search, the state and `Active only`. The summary gives its compact actions separate 36 × 44px
-  touch targets.
+- The state pills are All, Running, Needs attention, Idle, Manual or disabled and Never collected -- no successful
+  collection yet, as a card's `no collection yet` says it, whether or not a run was tried.
+- Its filter bar wraps at every width: the search, the `Active only` pill, Publishers and the filter summary --
+  `12 of 40 sources`, the icon-only refresh, and clear, which empties the search, the state and `Active only` -- then the
+  state pills on a line of their own, so a longer count never moves them. Each pill group stands in its own track: one
+  the line has no room for moves to the next line whole, and only a group wider than a line scrolls sideways. The summary
+  gives its compact actions separate 36 × 44px touch targets.
 - `ContentSourceIcon` is never a tab stop: its glyph is read-only, a 13px target a finger cannot hit, often inside a link.
   A screen reader gets its `sr-only` label and a mouse the tooltip.
 - `SomIcon` draws the Uzbek so'm, which has no Unicode currency sign and no Lucide glyph: an S crossed by one horizontal
@@ -603,7 +626,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   The tabs watch the pool, which the run feed keeps fresh (§ Console session). The section key is one string, since a
   new array on each overview read would fire every time.
 - `UseFilterAddress` (`src/to-extract/router/hooks`) keeps a page's filters in the address: `useTextFilterAddress` for
-  filters of one value each (Runs, Pipelines, Subjects), and `UseContentSourceFilterAddress` on top of it for the filter
+  filters of one value each (Available, Runs, Pipelines, Subjects, a pipeline's Logs and Discoveries), and
+  `UseContentSourceFilterAddress` on top of it for the filter
   bar (keys in § Source page filters and activity). On mount an address holding any of the owned keys wins (a shared
   link, a reload, Back); otherwise the page's state -- a source's remembered browsing -- is written to it. A value the
   page does not know reads as not set. A choice is written at once, replacing the entry so the back button does not step
@@ -686,14 +710,16 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   runs and the overviews. Either way it is 250 ms after the first, once for all that arrive together, then at most every
   three seconds: 40 requests a minute while a run counts on, 80 under a steady stream of new and ended runs. A change that
   arrives during a read gets the next one.
-- `useRunAudit` follows one run. A canvas reads its run, attempts and step sums when the feed names the run, at most once a
-  second, and every five seconds in case the feed missed something; without a feed it polls every second. A run's log
-  polls every four.
+- `useRunAudit` follows one run. A canvas and a run's log read the run, its attempts and its step sums when the feed names
+  the run, at most once a second, and every five seconds in case the feed missed something. Without a feed a canvas polls
+  every second and a log every four.
 - The other lists (publishers, subscriptions, subscribers) and other operators' edits are read again when the browser tab
   is seen again and after every write. A hidden tab asks nothing. A failed read brings the timer back until one succeeds;
   one the server refused (401, 403) does not, since another try cannot change it. A list it forbids (403) is left out of
   the poll without a feed too, until the tab is seen again or somebody refreshes. `usePipelineStages`, which polls a
   pipeline's stages every four seconds, leaves refused ones alone the same way.
+- The open Subscribers page reads the subscriptions every minute: no run tells that a subscriber read on, and without it
+  the age of its last read would grow on screen while it reads.
 - A scheduled slot with nothing to do moves its schedule on and starts no run, and neither does the end of a source's
   pause, so the feed does not tell of them. Once a loaded schedule's time or pause has passed, the four lists are read
   again, at most every 30 seconds. A schedule counts only while its source is on, available and active: no scheduler
@@ -702,6 +728,12 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   further on (started, ended) takes the pool's state, so a finished run does not stay running there.
 - Ages and pauses on screen move with the clock, not with a read: the pool's timer draws them again while the tab is
   seen (`ConsoleClock`), so a word that depends on the time takes `consoleNow()`.
+- `consoleNow()` is the server's time: the kit reads each answer's `Date` header (`ServerClock`), keeping the difference
+  from the device's clock once it passes 30 seconds -- half the finest unit on screen, far above the header's whole
+  seconds. An answer a cache may have held (`Age`, or headers that let a browser reuse it) or one over 30 seconds on its
+  way says nothing. A host on another origin must expose `Date` to CORS, else the device's clock stands.
+- A device clock that is set while the console is open is noticed at the pool's next turn, which then reads the lists
+  once for a new `Date`. The waits between reads are counted by `performance.now()`, which no such step moves.
 - A lost connection says nothing to the user: the pool polls every five seconds, and at once when the tab is seen again,
   until the feed is back, then reads the four lists once to catch up. The feed tries again after about a second, then
   ever later, up to a minute; the waits start over once a connection held for a minute. A connection that goes silent,
@@ -766,7 +798,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   trailing edge, reads `aria-busy` and takes no taps until it leaves the list; `isDisabled` stops every tile, an
   option's own `isDisabled` that tile.
 - Labels wrap inside their tile and display lowercase, as pill labels do; the option's own `label` is kept as given. An
-  option's `code` shows after the label as small muted text, so every pointer type sees it. Tab, Enter and Space reach
+  option's `code` shows after the label as small muted text, so every pointer type sees it, or below the label where the
+  label's longest word needs the whole width, so no word breaks. Tab, Enter and Space reach
   and press the tiles; under a coarse pointer each hit area is at least 44px. The group's accessible name comes from
   the caller's `aria-label` or `aria-labelledby`.
 - `ToggleTileGrid` is an SDK extraction candidate (dev-cycle Cycle 1): built here first, generic, and moved to
@@ -777,8 +810,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
 - `SubjectsPanel` lists the subjects the open workspace's posts are about -- one event across its editions, one listing
   across its ads -- found by name, type and year, each with the years it ran and its predicted next run. Its calendar
   view lists the next twelve months' occurrences by month, predicted ones marked. The search, type, year and view are
-  kept in the address. The server filters by all of them and returns the newest 100, so the panel filters nothing of its
-  own; a full list says so and asks for a narrower search. The year picker offers next year and the nine before it, plus
+  kept in the address. The server filters by all of them, so the panel filters nothing of its own. The list loads 100 at a
+  time through `useLoadMore`, newest first, and keeps its pages while the calendar shows; its count says whether more
+  subjects wait below. A search by name returns the best 100 alone, says so and asks for a narrower one. The year picker offers next year and the nine before it, plus
   every year of the listed subjects, since the server lists no years of the pool.
 - `SubjectPanel` shows one subject: its name above the page, then on a wide page the years it ran in a main column,
   newest first -- the occurrences that year with their dates, status and place, and the posts about that year from every
@@ -787,7 +821,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   failed to load and offers a retry.
 - `SubscribersPanel` shows who receives posts: the subscribers -- the products that follow SCFD -- and their
   subscriptions, each naming the source and section it follows, or the tags, keywords or selector it follows when it has
-  no section, with the date it began. An operator registers a subscriber and subscribes it by choosing a source and one of
+  no section, with the date it began. A second line says when the subscriber last read and what waits for it (`read 3 hours
+  ago · 1 event waiting, the oldest came 2 hours ago`); an archived subscription has none. An operator registers a subscriber and subscribes it by choosing a source and one of
   its sections; nothing here types a URL or a tag.
 - Until the first read lands the lists say they are loading, never that they are empty. A subscription's `type` says what
   it follows: a section (`channel`), its `rules` (`tag`, `keyword`) or its named `selector`; one without a section is
@@ -856,26 +891,70 @@ them away and drops the demo client and its data.
 - The media policy is held in memory as the real API holds it in settings: Media reads and saves it.
 - The two footer review cases come first among the posts, keeping the existing demo posts' ids.
 
-## Key-route browser suite
+## Browser suite
 
-`pnpm test:browser` runs `browser/*.browser.ts` in Chromium and WebKit over the demo client; `playwright.config.ts` serves
-the demo on its own port and stops it after. The package build must exist first (`pnpm build:packages`), as for
-`dev:demo`. `KeyRoutes.browser.ts` opens every key route at the sizes of `widths-automated.md`, and its assertions are
-generic only. `LiveRuns.browser.ts` shows a started run move on by itself while a quiet console asks nothing.
-`LazyViews.browser.ts` opens a tab whose code came while the page was idle, and one whose code did not load.
+`browser/*.browser.ts` runs over the demo as it is built (`vite.browser.config.ts`, the shipped build plus
+`/harness.js`), because the dev server hides faults of the bundle and reloads every open page when a file changes. No
+window opens: Chromium runs without one, and Playwright's WebKit keeps its own out of Mission Control since 1.63. The
+package build must exist first (`pnpm build:packages`), as for `dev:demo`. From `apps/web`:
+
+| When                                    | Command                                                           | Looks in                                |
+| --------------------------------------- | ----------------------------------------------------------------- | --------------------------------------- |
+| while building, one route or one test   | `pnpm test:browser:route posts`                                   | Chromium                                |
+| every change                            | `pnpm test:browser`                                               | Chromium, 4 workers                     |
+| before a merge                          | also `pnpm test:browser:webkit`                                   | WebKit, the engine of Safari, 2 workers |
+| shared styles, many texts, a new fe sdk | also `pnpm test:sweep`                                            | Chromium: every page in every language  |
+| before a release                        | both engines, then `pnpm iphone-check` and a look at its pictures | real Safari on an iPhone simulator      |
+
+- One engine is enough for a change: WebKit takes about twice as long. It finds what Chromium does not, so nothing is
+  merged without it.
+- No more than two suites at once on one Mac, and no more workers than above: more made a run slower and brought
+  timeouts. A second suite takes its own `BROWSER_SUITE_PORT`, which also names its folder,
+  `node_modules/.playwright/{port}`. A timeout on a busy machine counts once it repeats alone.
+- A tab opens with `openTab` and `test` of `OpenTab.ts`, which closes it after its test, also a failed one. Close a tab
+  by hand only in a loop that opens many.
+- A phone is its page in Safari, not its screen: `Phone` is 402 × 714 on a screen of 402 × 874, and `sizeOf(width)` gives
+  the page of the other phone widths.
+- `pnpm iphone-check` creates a simulator, opens five pages in its Safari, writes a picture of each to
+  `node_modules/.playwright/iphone` and deletes the simulator. A device name after it takes another phone. Playwright's
+  WebKit has neither Safari's bars nor its overlay scrollbars, and no script turns the phone or types on it: those take a
+  phone in the hand.
+
+`KeyRoutes.browser.ts` opens every key route at the sizes of `widths-automated.md`, a phone's less Safari's bars; its
+assertions are generic only. `LiveRuns.browser.ts` shows a started run move on by itself while a quiet console asks
+nothing. `LazyViews.browser.ts` opens a tab whose code came while the page was idle, and one whose code did not load.
 
 A component test asserts what an operator sees or does -- a role, a name, words, a state -- never a class. What only a
 browser can measure is measured here: `ConsoleLayout.browser.ts` (the source page's header, filter bar and cards, the
 reach on Runs and Posts), `ConsoleLooks.browser.ts` (focus rings, reach, card padding, columns and trims across the
 console; `Harness.ts` draws a part in a state the demo never shows) and `SourceSticky.browser.ts` (what stays while
 the source page scrolls). `ConsoleControls.browser.ts` drives the carousel, the picker, the calendar and the search by
-mouse, keys and finger, and checks that every control has a name. SDK components are tested in the SDK.
+mouse, keys and finger, and checks that every control has a name. `Subjects.browser.ts` scrolls the Subjects list to its
+end. SDK components are tested in the SDK.
 
-`Pages.browser.ts` opens a page of every route at 320, 768 and 1440 px, one test a page, and fails one that scrolls
-sideways, cuts words or controls (`cutBoxes`), lets one control take part of another's central 24px square, leaves a
-control unnamed or logs an error. A new route adds its path there. A wrapped row of links or chips closer than 44px
-sets `--coarse-hit-gap` to its own gap, so no touch hit area covers a neighbour. The rest of this section is about
-`KeyRoutes.browser.ts`.
+`Pages.browser.ts` opens a page of every route at 320, 768 and 1440 px, one test a page, and fails one with a problem
+that `problemsOf` (`PageProblems.ts`) finds, or that logs an error:
+
+- the page scrolls sideways, a box runs past its column, or a control stands off the screen where no scroll brings it;
+- words or controls are cut without dots, a word breaks in the middle, words run out of their pill or card, lie over
+  other words, or lie under or right against another box;
+- a control has no name, takes part of another's central 24px square, or misses its 44px reach under touch.
+
+A new route adds its path to `ConsolePages.ts`. A wrapped row of links or chips closer than 44px sets
+`--coarse-hit-gap` to its own gap, so no touch hit area covers a neighbour. A list that has no room for 44px each
+declares itself `dense` (`data-touch-change`), and its controls keep 24px.
+
+`pnpm test:sweep` (`Sweep.browser.ts`, its own `playwright.sweep.config.ts`, Chromium alone) looks for the same problems
+over the whole matrix: every page, and the views and layers a press opens (`Views`: rows, calendar, filter panels, menus,
+dialogs, pickers, the More sheet, a search with no match), in English, Russian and Uzbek at 320, 375, 425, 767, 768,
+1023, 1024 and 1440 px. One load serves a language on a device class, which is then resized. In English, at 375 and
+1440 px, it also measures every shown text (4.5:1, large 3:1) and every icon that stands alone in a control (3:1), in light
+and in dark (`faintInks`). It takes some minutes, so it is no part of the normal run: run it after a change to a shared
+style or component, to many texts, or to the fe sdk's version. `Exceptions` in the file names each problem it lets
+through, and why; a finding that is not there fails the sweep and leaves a screenshot in
+`node_modules/.playwright/{port}/results`. A new page is swept by itself; a new layer adds its opener to `Views`.
+
+The rest of this section is about `KeyRoutes.browser.ts`.
 
 - Three runs share each page size: `mouse` (no touch); `touch` (`hasTouch` and `isMobile`, what a phone, a tablet or
   DevTools device mode reports); `touch rules` (a mouse, with every input media query answered as touch, so our own
@@ -887,9 +966,6 @@ sets `--coarse-hit-gap` to its own gap, so no touch hit area covers a neighbour.
   parallel batches); the groups are the table's phones and tablet in both orientations, each breakpoint edge, 1440, 2560
   and the short landscape phone. Titles start with the route, so `-g posts` selects its groups. Within a size the three
   runs load together and every assertion reads that one load.
-- `pnpm test:browser:route posts` runs one route in Chromium while building. Workers are 16, this machine's core count
-  (`sysctl -n hw.ncpu`); CI runners are smaller. The output stays inside `node_modules`, so a run leaves nothing to
-  commit.
 - Each size starts from a fresh load, as a person opening the page on that device would: a mobile WebKit page resized in
   place keeps its old visual viewport. `settle` waits until the layout holds still -- two equal signatures 120ms apart,
   with no animation or transition running, every view's code here and every image settled but a lazy one below the

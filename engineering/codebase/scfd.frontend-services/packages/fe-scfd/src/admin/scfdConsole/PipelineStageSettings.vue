@@ -30,7 +30,7 @@ import {
   walkWords,
   weekdayChoices,
 } from './PipelineSchedule';
-import { Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
 import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 import { ScheduleRepeat } from './ScheduleRepeat';
@@ -50,7 +50,9 @@ const formId = useId();
 const open = ref(false);
 const busy = ref(false);
 const error = ref('');
-const inputClass = 'w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm';
+/** A field of the dialog; under a finger it takes the height and the text size of the SDK's own fields. */
+const inputClass =
+  'w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-sm placeholder:text-subtle-foreground pointer-coarse:min-h-11 pointer-coarse:text-base';
 const name = computed(() => workLabelOf(props.stage.type));
 /** The interval unit: seconds for Post FollowUp Capture, minutes for every other kind. */
 const inSeconds = computed(() => props.stage.type === PipelineStageKind.PostFollowUpCapture);
@@ -322,11 +324,12 @@ async function save() {
             </div>
             <fieldset v-if="draft.calendar.repeat === ScheduleRepeat.Weekly" class="min-w-0">
               <legend class="mb-2 text-sm">{{ texts.weekdays }}</legend>
-              <div class="flex flex-wrap gap-2">
+              <div class="flex flex-wrap gap-2 [--coarse-hit-gap:10px]">
                 <label
                   v-for="day in weekdays"
                   :key="day.value"
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 py-2 text-sm has-checked:border-primary/50 has-checked:bg-primary/10"
+                  class="relative inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 py-2 text-sm has-checked:border-primary/50 has-checked:bg-primary/10"
+                  :class="CoarseHitArea.After"
                 >
                   <input v-model="draft.calendar.weekdays" :value="day.value" type="checkbox" :aria-label="day.name" />
                   {{ day.label }}
@@ -364,7 +367,7 @@ async function save() {
                 />
               </div>
             </div>
-            <label class="flex items-center gap-2 text-sm">
+            <label class="relative flex w-fit items-center gap-2 text-sm" :class="CoarseHitArea.After">
               <input v-model="draft.enabled" type="checkbox" />
               {{ texts.enable }}
             </label>

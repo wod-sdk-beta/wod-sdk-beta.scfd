@@ -55,7 +55,7 @@ const section = computed(() => (props.post.pipelineId ? session.sectionLabel(pro
 <template>
   <div
     role="row"
-    class="relative grid min-h-16 grid-cols-[minmax(0,1fr)_minmax(7rem,max-content)_9rem_8rem] items-center gap-4 border-b border-border px-5 py-2.5 last:border-b-0 hover:bg-muted/40 has-[a[data-post-link]:focus-visible]:outline-2 has-[a[data-post-link]:focus-visible]:-outline-offset-2 has-[a[data-post-link]:focus-visible]:outline-ring @max-[46rem]/filters:grid-cols-[minmax(0,1fr)_minmax(6rem,max-content)]"
+    class="relative grid min-h-16 grid-cols-[minmax(0,1fr)_minmax(7rem,max-content)_9rem_8rem] items-center gap-4 border-b border-border px-5 py-2 last:border-b-0 hover:bg-muted/40 has-[a[data-post-link]:focus-visible]:outline-2 has-[a[data-post-link]:focus-visible]:-outline-offset-2 has-[a[data-post-link]:focus-visible]:outline-ring @max-[46rem]/filters:grid-cols-[minmax(0,1fr)_minmax(6rem,max-content)]"
   >
     <span role="cell" class="min-w-0">
       <ConsoleLink
@@ -96,10 +96,14 @@ const section = computed(() => (props.post.pipelineId ? session.sectionLabel(pro
       </InertPill>
     </span>
     <span role="cell" class="truncate @max-[46rem]/filters:hidden">{{ section }}</span>
-    <span role="cell" class="grid min-w-0 justify-items-start gap-0.5 @max-[46rem]/filters:hidden">
+    <span
+      role="cell"
+      class="grid min-w-0 justify-items-start @max-[46rem]/filters:hidden"
+      v-bind="{ 'data-touch-change': 'dense' }"
+    >
       <Tooltip v-if="props.post.postedAt" :content="dateTimeOf(props.post.postedAt)" :open-delay="200">
         <span
-          class="relative z-10 inline-flex items-center gap-1.5 text-sm tabular-nums"
+          class="relative z-10 inline-flex min-h-6 items-center gap-1.5 text-sm tabular-nums"
           :class="FocusRing.Default"
           :aria-label="texts.dates.posted(agoOf(props.post.postedAt))"
           v-bind="{ tabindex: 0, 'data-post-date': 'posted' }"
@@ -111,7 +115,7 @@ const section = computed(() => (props.post.pipelineId ? session.sectionLabel(pro
       <span v-else>—</span>
       <Tooltip :content="dateTimeOf(props.post.firstSeenAt)" :open-delay="200">
         <span
-          class="relative z-10 inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
+          class="relative z-10 inline-flex min-h-6 items-center gap-1.5 text-xs text-muted-foreground tabular-nums"
           :class="FocusRing.Default"
           :aria-label="texts.dates.collected(agoOf(props.post.firstSeenAt))"
           v-bind="{ tabindex: 0, 'data-post-date': 'collected' }"

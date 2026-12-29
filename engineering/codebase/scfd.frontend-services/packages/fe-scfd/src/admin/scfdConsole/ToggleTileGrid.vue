@@ -69,7 +69,7 @@ function press(option: ToggleTileOption) {
       v-for="option in props.options"
       :key="option.value"
       type="button"
-      class="relative flex min-h-10 w-full min-w-0 touch-manipulation items-center gap-2.5 rounded-xl border px-3 py-2 text-start text-sm font-medium transition-colors select-none disabled:cursor-not-allowed"
+      class="relative flex min-h-10 w-full min-w-0 touch-manipulation flex-wrap items-center gap-x-2.5 rounded-xl border px-3 py-2 text-start text-sm font-medium transition-colors select-none disabled:cursor-not-allowed"
       :class="[
         CoarseHitArea.After,
         isOn(option)
@@ -85,7 +85,8 @@ function press(option: ToggleTileOption) {
       v-bind="{ 'data-tile': option.value, 'data-pending': isPending(option) ? '' : undefined }"
       @click="press(option)"
     >
-      <span class="min-w-0 flex-1 wrap-break-word" v-bind="{ 'data-tile-label': '' }">
+      <!-- A code with no room beside the label's longest word goes below it, so no word breaks. -->
+      <span class="max-w-full min-w-min flex-1 wrap-break-word" v-bind="{ 'data-tile-label': '' }">
         {{ option.label.toLocaleLowerCase(consoleLocale()) }}
       </span>
       <span

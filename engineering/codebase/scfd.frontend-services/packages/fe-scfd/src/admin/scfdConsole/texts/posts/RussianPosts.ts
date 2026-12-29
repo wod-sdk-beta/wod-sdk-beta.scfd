@@ -44,7 +44,7 @@ export const RussianPosts: PostsTexts = {
   filters: {
     label: 'Фильтры публикаций',
     search: 'Поиск по публикациям',
-    searchPlaceholder: 'Поиск по публикациям источника',
+    searchPlaceholder: 'Поиск по публикациям',
     facets: { type: 'Тип', section: 'Раздел', language: 'Язык', availability: 'Доступность' },
     sort: 'Сортировка публикаций',
     sorts: { posted: 'Публикация', collected: 'Сбор', deleted: 'Удаление' },

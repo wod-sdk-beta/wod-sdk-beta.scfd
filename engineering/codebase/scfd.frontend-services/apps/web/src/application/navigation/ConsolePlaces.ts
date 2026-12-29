@@ -81,7 +81,10 @@ export function placeLocation(place: ConsolePlace): RouteLocationRaw {
           ...(place.stage ? { stage: place.stage } : {}),
           ...(place.run ? { runId: place.run } : {}),
         },
-        ...(place.canvasRuns?.length ? { query: { [CanvasRunKey]: [...place.canvasRuns] } } : {}),
+        query: {
+          ...(place.canvasRuns?.length ? { [CanvasRunKey]: [...place.canvasRuns] } : {}),
+          ...(place.filter ? { stage: place.filter } : {}),
+        },
       };
     case PlaceKind.Subject:
       return { name: RouteName.Subject, params: { id: place.id } };

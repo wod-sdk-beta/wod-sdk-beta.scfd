@@ -217,7 +217,7 @@ async function run() {
   <!-- One stage: its title, latest run and model on top, its settings stacked below, the actions at the foot. -->
   <article class="flex min-w-0 flex-col" :aria-label="name">
     <Card :padding="Padding.Xl" class="flex min-w-0 flex-1 flex-col gap-4">
-      <header class="grid min-w-0 gap-2 [--coarse-hit-gap-y:16px]">
+      <header class="grid min-w-0 gap-2.5 [--coarse-hit-gap-y:16px]">
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-lg font-semibold">
             <ConsoleLink
@@ -237,7 +237,13 @@ async function run() {
           </InertPill>
           <InertPill v-if="!enabled" :variant="InertPillVariant.Neutral">{{ texts.disabled }}</InertPill>
         </div>
-        <RunFacts v-if="latest" :run="latest" compact v-bind="latestPlace ? { to: latestPlace } : {}" />
+        <RunFacts
+          v-if="latest"
+          :run="latest"
+          compact
+          class="[--coarse-hit-gap-y:25px]"
+          v-bind="latestPlace ? { to: latestPlace } : {}"
+        />
         <p v-else class="text-xs text-muted-foreground">{{ words.noRuns }}</p>
       </header>
       <div
@@ -260,28 +266,38 @@ async function run() {
       <div class="flex min-w-0 flex-col items-start gap-2">
         <form
           v-if="batchLimit !== undefined && canEdit"
-          class="flex flex-wrap items-center gap-1.5"
+          class="flex max-w-full flex-wrap items-center gap-1.5"
           @submit.prevent="saveBatch"
         >
-          <InertPill :variant="InertPillVariant.Outline" :size="Size.Lg" class="tabular-nums focus-within:border-ring">
-            <template #leading><PillIcon :name="Glyph.All" /></template>
-            <input
-              type="number"
-              inputmode="numeric"
-              min="1"
-              :max="inputMax"
-              step="1"
-              :value="batchText"
-              :disabled="busy"
-              :aria-label="words.batchSize(name)"
-              :aria-describedby="batchHint"
-              class="w-12 bg-transparent pl-1 focus-visible:outline-hidden"
-              @input="editBatch"
-              @blur="restoreEmptyBatch"
-              @keydown.esc.stop="editedBatch = undefined"
-            />
-            <span>{{ words.postsPerRun(Number(batchText || savedBatch)) }}</span>
-          </InertPill>
+          <!-- The whole pill is the field's label, so a finger on any part of it reaches the field. -->
+          <label class="relative flex max-w-full" :class="CoarseHitArea.After">
+            <InertPill
+              :variant="InertPillVariant.Outline"
+              :size="Size.Lg"
+              is-wrapping
+              class="tabular-nums focus-within:border-ring"
+            >
+              <template #leading><PillIcon :name="Glyph.All" /></template>
+              <span class="flex items-center gap-1">
+                <input
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  :max="inputMax"
+                  step="1"
+                  :value="batchText"
+                  :disabled="busy"
+                  :aria-label="words.batchSize(name)"
+                  :aria-describedby="batchHint"
+                  class="relative z-10 w-12 shrink-0 bg-transparent pl-1 focus-visible:outline-hidden"
+                  @input="editBatch"
+                  @blur="restoreEmptyBatch"
+                  @keydown.esc.stop="editedBatch = undefined"
+                />
+                <span>{{ words.postsPerRun(Number(batchText || savedBatch)) }}</span>
+              </span>
+            </InertPill>
+          </label>
           <span :id="batchHint" class="sr-only">{{ words.batchHint(batchLimit) }}</span>
           <Button
             v-if="batchChanged"
@@ -317,6 +333,7 @@ async function run() {
           v-if="stage.type === PipelineStageKind.PostPreviewCapture"
           :variant="InertPillVariant.Outline"
           :size="Size.Lg"
+          is-wrapping
         >
           <template #leading><PillIcon :name="Glyph.Section" /></template>
           {{ walkWords(stage.options.walkType) }}
@@ -353,6 +370,7 @@ async function run() {
           v-if="!unavailableReason && stage.isAvailable && enabled && schedule?.isEnabled && schedule.nextDueAtUtc"
           :variant="InertPillVariant.Outline"
           :size="Size.Lg"
+          is-wrapping
         >
           <template #leading><PillIcon :name="Glyph.History" /></template>
           {{ texts.next(clockOf(schedule.nextDueAtUtc)) }}

@@ -32,7 +32,7 @@ import { cardAnswer, provenanceLines } from './ModelAnswerWords';
 import { failureReasonWords, passStatusWords } from './ProcessingPassWords';
 import { subjectTypeWords } from './TagWords';
 import { imageSrcOf, webUrlOf } from './WebAddresses';
-import { Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { UndeterminedLanguage } from './ContentSourceSections';
 import { ExtendedPlacement } from '../../to-extract/foundation/primitives/anchoredPositioner/ExtendedPlacement';
 
@@ -102,7 +102,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
   <header
     class="relative isolate flex min-w-0 flex-col gap-3 p-4"
     :class="[
-      props.to ? [postCardAspectClass, 'shrink-0 justify-between text-white'] : 'min-h-32',
+      props.to ? [postCardAspectClass, 'shrink-0 justify-between text-white'] : 'min-h-32 [--control-shade:0.6]',
       (props.to ? image : photos.length)
         ? props.to
           ? 'bg-muted'
@@ -114,6 +114,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
   >
     <ul
       class="z-10 flex min-w-0 flex-wrap items-center gap-1.5 pe-10"
+      :class="props.to && '[--coarse-hit-gap-y:8px]'"
       :aria-label="props.to ? texts.badges : texts.headerBadges"
     >
       <li v-if="offer" class="flex">
@@ -121,7 +122,13 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
       </li>
       <li v-else class="flex min-w-0">
         <Tooltip :content="subjectHelp" :is-disabled="!subjectHelp" :open-delay="150">
-          <InertPill :variant="variant" :size="Size.Md" is-shrinkable :is-focusable="!!subjectHelp">
+          <InertPill
+            :variant="variant"
+            :size="Size.Md"
+            is-shrinkable
+            :is-focusable="!!subjectHelp"
+            :class="subjectHelp && ['relative', CoarseHitArea.After]"
+          >
             <template #leading><PillIcon :name="kindGlyphOf(tags.subjectType ?? ReportedKind.Other)" /></template>
             {{ StringExtensions.toLowerCase(subjectLabel) }}
           </InertPill>

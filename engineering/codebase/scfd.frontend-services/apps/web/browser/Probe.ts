@@ -13,13 +13,17 @@ export interface ElementShot {
   style: Record<string, string>;
 }
 
-/** One page at one size: its extents, its device class and every element by its path. */
-export interface PageShot {
-  deviceClass: string;
+/** What one page takes in width at one size, and what leaves it. */
+export interface PageEdges {
   extents: { innerWidth: number; clientWidth: number; scrollWidth: number; mainClient: number; mainScroll: number };
   escapes: string[];
   /** When `main` scrolls sideways: the outermost boxes that reach past its right edge, which name the cause. */
   wide: string[];
+}
+
+/** One page at one size: its device class and every element by its path. */
+export interface PageShot {
+  deviceClass: string;
   elements: Record<string, ElementShot>;
 }
 
@@ -97,7 +101,12 @@ export function layoutSignature(): string {
   // The browser loads a lazy image once it is near the screen; one further off would never complete.
   const isComing = (image: HTMLImageElement) =>
     !image.complete && (image.loading !== 'lazy' || image.getBoundingClientRect().top < innerHeight);
+  // A floating layer follows its button one frame after the page moves.
+  const layer = [...document.querySelectorAll('[role=dialog], [role=menu], [role=listbox]')].at(-1);
+  const { x, y } = layer?.getBoundingClientRect() ?? { x: 0, y: 0 };
   return [
+    Math.round(x),
+    Math.round(y),
     document.querySelectorAll('body *').length,
     document.documentElement.scrollWidth,
     document.documentElement.scrollHeight,
@@ -108,7 +117,7 @@ export function layoutSignature(): string {
   ].join(':');
 }
 
-/** Every element's box and visible style, the page extents, and the controls that leave the viewport sideways. */
+/** Every element's box and visible style. */
 export function shootPage(): PageShot {
   const Props = [
     'display',
@@ -150,8 +159,6 @@ export function shootPage(): PageShot {
     'overflow-x',
     'overflow-y',
   ];
-  const Interactive =
-    'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=link], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=option]';
   const root = document.documentElement;
   const round = (value: number) => Math.round(value * 10) / 10;
   // A body child is keyed by what it is, not where it sits: portal layers join the body when first used.
@@ -216,6 +223,14 @@ export function shootPage(): PageShot {
       style,
     };
   }
+  return { deviceClass: root.dataset.deviceClass ?? '', elements };
+}
+
+/** The page's extents, and the controls that leave the viewport sideways. */
+export function edgesOf(): PageEdges {
+  const Interactive =
+    'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=link], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=option]';
+  const root = document.documentElement;
   const clipsSideways = (element: Element) => {
     for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
       if (getComputedStyle(node).overflowX !== 'visible') return true;
@@ -256,7 +271,6 @@ export function shootPage(): PageShot {
     }
   }
   return {
-    deviceClass: root.dataset.deviceClass ?? '',
     wide,
     extents: {
       innerWidth,
@@ -266,7 +280,6 @@ export function shootPage(): PageShot {
       mainScroll: main?.scrollWidth ?? 0,
     },
     escapes,
-    elements,
   };
 }
 
@@ -274,7 +287,8 @@ export function shootPage(): PageShot {
 export function auditReach(scope?: string): ReachMiss[] {
   const Interactive =
     'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=link], [role=checkbox], [role=radio], [role=switch], [role=menuitem], [role=option], [tabindex]:not([tabindex="-1"])';
-  const owner = (node: Element | null) => node?.closest(Interactive) ?? null;
+  // A tap on a field's label is a tap on the field.
+  const owner = (node: Element | null) => node?.closest(Interactive) ?? node?.closest('label')?.control ?? null;
   const owns = (element: Element, hit: Element | null) =>
     !!hit && (hit === element || element.contains(hit) || hit.contains(element));
   const label = (element: Element) =>
@@ -283,8 +297,24 @@ export function auditReach(scope?: string): ReachMiss[] {
       .replace(/\s+/g, ' ')
       .slice(0, 40);
   const scrolled = new Map<Element, [number, number]>();
+  /** A control's box: a tick's whole label, or the card or row that a pseudo-element stretches its link over. */
+  const targetOf = (element: Element) => {
+    if (element.matches('[type=checkbox], [type=radio]')) return element.closest('label') ?? element;
+    const { content, position, inset } = getComputedStyle(element, '::after');
+    const isStretched = content !== 'none' && position === 'absolute' && inset === '0px';
+    if (!isStretched || getComputedStyle(element).position !== 'static') return element;
+    let around = element.parentElement;
+    while (around && getComputedStyle(around).position === 'static') around = around.parentElement;
+    return around ?? element;
+  };
+  /** The bar that holds an element in place while the page scrolls, such as a sticky filter row. */
+  const barOf = (element: Element | null) => {
+    let node = element;
+    while (node && !/sticky|fixed/.test(getComputedStyle(node).position)) node = node.parentElement;
+    return node;
+  };
   const measure = (element: Element) => {
-    const rect = element.getBoundingClientRect();
+    const rect = targetOf(element).getBoundingClientRect();
     const computed = getComputedStyle(element);
     if (!rect.width || !rect.height || computed.visibility === 'hidden' || computed.pointerEvents === 'none')
       return undefined;
@@ -308,15 +338,17 @@ export function auditReach(scope?: string): ReachMiss[] {
     const height = Math.max(44, rect.height);
     let own = 0;
     let none = 0;
+    let isUnderBar = false;
     const thieves = new Set<string>();
     for (let i = 0; i < 9; i++) {
       for (let j = 0; j < 9; j++) {
-        const hit = owner(
-          document.elementFromPoint(
-            cx - width / 2 + (width * (i + 0.5)) / 9,
-            cy - height / 2 + (height * (j + 0.5)) / 9,
-          ),
+        const top = document.elementFromPoint(
+          cx - width / 2 + (width * (i + 0.5)) / 9,
+          cy - height / 2 + (height * (j + 0.5)) / 9,
         );
+        const bar = barOf(top);
+        if (bar && !bar.contains(element)) isUnderBar = true;
+        const hit = owner(top);
         if (owns(element, hit)) own++;
         else if (hit) thieves.add(label(hit));
         else none++;
@@ -334,6 +366,7 @@ export function auditReach(scope?: string): ReachMiss[] {
     const ownShare = Math.round((own / 81) * 100);
     const noneShare = Math.round((none / 81) * 100);
     return {
+      isUnderBar,
       pass: ownShare >= 95 || (noneShare <= 5 && core === 25),
       miss: {
         label: label(element),
@@ -364,7 +397,10 @@ export function auditReach(scope?: string): ReachMiss[] {
       if (!scrolled.has(node)) scrolled.set(node, [node.scrollLeft, node.scrollTop]);
     }
     element.scrollIntoView({ block: 'center', inline: 'center' });
-    result = measure(element) ?? result;
+    const again = measure(element);
+    // A bar that stays put covers part of it, and the page scrolls it out from under the bar.
+    if ((again ?? result).isUnderBar) continue;
+    result = again ?? result;
     if (!result.pass) misses.push(result.miss);
   }
   for (const [node, [left, top]] of scrolled) {
@@ -375,47 +411,343 @@ export function auditReach(scope?: string): ReachMiss[] {
 }
 
 /**
- * Words and controls that a box with hidden overflow cuts sideways. A trim with an ellipsis or a line clamp is meant,
- * and a box that scrolls brings its content into view, so neither counts; nor does content that is wholly out of view.
+ * Words and controls that a box with hidden overflow cuts, sideways or above and below. A trim with an ellipsis or a
+ * line clamp is meant, and a box that scrolls brings its content into view, so neither counts; nor does content that is
+ * wholly out of view.
  */
 export function cutBoxes(): string[] {
   const Interactive = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab]';
-  const clipperOf = (element: Element) => {
+  type Box = Readonly<{ start: number; end: number }>;
+  const clipperOf = (element: Element, axis: 'X' | 'Y') => {
     for (let node: Element | null = element; node && node !== document.body; node = node.parentElement) {
       const style = getComputedStyle(node);
-      if (style.textOverflow === 'ellipsis' || (style.webkitLineClamp && style.webkitLineClamp !== 'none')) return;
-      if (/auto|scroll/.test(style.overflowX)) return;
-      if (style.overflowX !== 'visible') return node;
+      if (style.webkitLineClamp && style.webkitLineClamp !== 'none') return;
+      // A flex or grid box cuts its words without the dots that `text-overflow` asks for.
+      const hasDots = style.textOverflow === 'ellipsis' && !/flex|grid/.test(style.display);
+      if (axis === 'X' && hasDots) return;
+      const overflow = axis === 'X' ? style.overflowX : style.overflowY;
+      // A canvas that takes every finger itself pans its content into view.
+      if (/auto|scroll/.test(overflow) || style.touchAction === 'none') return;
+      if (overflow !== 'visible' && !(axis === 'Y' && hasDots)) return node;
     }
     return;
   };
+  const isInView = (box: Box, clip: Box) => box.end > clip.start && box.start < clip.end;
+  const isPast = (box: Box, clip: Box) => box.start < clip.start - 1 || box.end > clip.end + 1;
   const cut: string[] = [];
-  for (const element of document.querySelectorAll('#root *')) {
+  const ruler = document.createElement('canvas').getContext('2d')!;
+  for (const element of document.querySelectorAll('#root *, [role=dialog] *, [role=menu] *, [role=listbox] *')) {
     if (element.closest('[inert], [aria-hidden="true"], svg')) continue;
+    if (element instanceof HTMLInputElement && element.matches(':placeholder-shown') && element.clientWidth > 1) {
+      const { font, paddingLeft, paddingRight, textOverflow } = getComputedStyle(element);
+      ruler.font = font;
+      const room = element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      const words = ruler.measureText(element.placeholder).width;
+      if (words > room + 1 && textOverflow !== 'ellipsis')
+        cut.push(`placeholder "${element.placeholder}" (${Math.round(words)} > ${Math.round(room)})`);
+    }
     const texts = [...element.childNodes].filter((node) => node.nodeType === 3 && node.textContent?.trim());
-    if (!texts.length && !element.matches(Interactive)) continue;
+    const isControl = element.matches(Interactive);
+    if (!texts.length && !isControl) continue;
     if (getComputedStyle(element).visibility === 'hidden') continue;
-    const clipper = clipperOf(element);
-    if (!clipper) continue;
-    const clip = clipper.getBoundingClientRect();
-    // A box of 1px or less is text kept for screen readers alone.
-    if (clip.width <= 1 || clip.height <= 1) continue;
-    const boxes = element.matches(Interactive) && clipper !== element ? [element.getBoundingClientRect()] : [];
+    const lines = texts.flatMap((text) => {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      return [...range.getClientRects()].filter((line) => line.width > 1);
+    });
+    const ways = (['X', 'Y'] as const).filter((axis) => {
+      const clipper = clipperOf(element, axis);
+      if (!clipper) return false;
+      const clip = clipper.getBoundingClientRect();
+      // A box of 1px or less is text kept for screen readers alone.
+      if (clip.width <= 1 || clip.height <= 1) return false;
+      const spanOf = (box: DOMRect, inset: number): Box =>
+        axis === 'X'
+          ? { start: box.left, end: box.right }
+          : { start: box.top + box.height * inset, end: box.bottom - box.height * inset };
+      // A line's box is taller than its letters, so a fifth of it at each end may be cut and nothing shows.
+      const spans = lines.map((line) => spanOf(line, 0.2));
+      if (isControl && clipper !== element) spans.push(spanOf(element.getBoundingClientRect(), 0));
+      const view = spanOf(clip, 0);
+      if (!spans.some((span) => isInView(span, view))) return false;
+      return spans.some((span) => isPast(span, view) && (axis === 'Y' || isInView(span, view)));
+    });
+    for (const axis of ways) {
+      const clipper = clipperOf(element, axis)!;
+      cut.push(
+        `${axis === 'X' ? '' : 'in height '}${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 40)}" in ${clipper.tagName.toLowerCase()} ${(clipper.getAttribute('class') ?? '').slice(0, 90)}`,
+      );
+    }
+  }
+  return cut;
+}
+
+/** Controls that stand off the screen with no box around them to scroll them back, as in a layer too tall for it. */
+export function lostControls(): string[] {
+  const Interactive =
+    'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=tab], [role=menuitem], [role=option]';
+  const lost: string[] = [];
+  for (const element of document.querySelectorAll(Interactive)) {
+    if (element.closest('[inert], [aria-hidden="true"]') || getComputedStyle(element).visibility === 'hidden') continue;
+    let box = element.getBoundingClientRect();
+    // Text kept for screen readers alone, such as a skip link, is not on the screen at all.
+    if (box.width <= 1 || box.height <= 1) continue;
+    for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(node);
+      const isScroller =
+        (/auto|scroll/.test(overflowY) && node.scrollHeight > node.clientHeight) ||
+        (/auto|scroll/.test(overflowX) && node.scrollWidth > node.clientWidth);
+      if (isScroller) box = node.getBoundingClientRect();
+    }
+    // A bar that a scroll slides off the top comes back with the next one.
+    if (box.bottom <= 0) continue;
+    if (box.top < -1 || box.bottom > innerHeight + 1 || box.left < -1 || box.right > innerWidth + 1)
+      lost.push(
+        `${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 40)}" ${[box.left, box.top, box.right, box.bottom].map(Math.round).join(',')} of ${innerWidth}x${innerHeight}`,
+      );
+  }
+  return lost;
+}
+
+/** Words that run past the pill, control or card they are drawn in, with nothing that clips or scrolls them. */
+export function spilledTexts(): string[] {
+  const isDrawn = (style: CSSStyleDeclaration) =>
+    !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(style.backgroundColor) ||
+    ['Top', 'Right', 'Bottom', 'Left'].every(
+      (side) => parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0,
+    );
+  const spills: string[] = [];
+  for (const element of document.querySelectorAll('body *')) {
+    if (element.closest('[inert], svg, script, style') || getComputedStyle(element).visibility === 'hidden') continue;
+    const texts = [...element.childNodes].filter((node) => node.nodeType === 3 && node.textContent?.trim());
+    if (!texts.length) continue;
+    let drawn: Element | null = element;
+    for (; drawn && drawn !== document.body; drawn = drawn.parentElement) {
+      const style = getComputedStyle(drawn);
+      if (style.overflowX !== 'visible' || style.overflowY !== 'visible') drawn = document.body;
+      if (drawn === document.body || (style.display !== 'inline' && isDrawn(style))) break;
+    }
+    if (!drawn || drawn === document.body) continue;
+    const box = drawn.getBoundingClientRect();
+    const isOut = texts.some((text) => {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const lines = [...range.getClientRects()].filter((line) => line.width > 1);
+      const isWrapped = lines.some((line) => line.top > lines[0]!.top + line.height / 2);
+      return lines.some((line) => {
+        // One line may stand taller than its letters; two in a box made for one press against its edges.
+        const inset = isWrapped ? 0 : line.height * 0.2;
+        return (
+          line.left < box.left - 1 ||
+          line.right > box.right + 1 ||
+          line.top + inset < box.top - 1 ||
+          line.bottom - inset > box.bottom + 1
+        );
+      });
+    });
+    if (isOut)
+      spills.push(
+        `${element.tagName.toLowerCase()} "${(element.textContent ?? '').trim().slice(0, 40)}" out of ${drawn.tagName.toLowerCase()} ${(drawn.getAttribute('class') ?? '').slice(0, 90)}`,
+      );
+  }
+  return spills;
+}
+
+/** Words broken in the middle, one part on each line, with no hyphen; an address or a code may break anywhere. */
+export function brokenWords(): string[] {
+  const broken: string[] = [];
+  for (const element of document.querySelectorAll('body *')) {
+    if (element.closest('[inert], svg, script, style, noscript, pre, code')) continue;
+    for (const text of element.childNodes) {
+      if (text.nodeType !== 3) continue;
+      for (const { 0: word, index } of text.textContent!.matchAll(/[\p{L}'’]{3,}/gu)) {
+        // A run of letters longer than any word of the console is a code, not a word.
+        if (word.length > 24) continue;
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + word.length);
+        const lines = [...range.getClientRects()].filter((line) => line.width > 1);
+        if (lines.some((line) => line.top > lines[0]!.top + line.height / 2))
+          broken.push(`"${word}" in "${text.textContent!.trim().slice(0, 40)}"`);
+      }
+    }
+  }
+  return broken;
+}
+
+/** Words that another box is drawn over or right up against, once the page is scrolled to them. */
+export function coveredTexts(): string[] {
+  const covered: string[] = [];
+  const everyHit = document.head.appendChild(document.createElement('style'));
+  everyHit.textContent = '* { pointer-events: auto !important; }';
+  const scrolled = new Map<Element, readonly [number, number]>();
+  /** Whether a box is filled, so it hides what it lies over. */
+  const isDrawn = (element: Element) => {
+    const { backgroundColor, backgroundImage, opacity } = getComputedStyle(element);
+    const alpha = Number(/[,/] ?([\d.]+)\)$/.exec(backgroundColor)?.[1] ?? 1);
+    const isFilled = backgroundColor !== 'transparent' && (/^rgb\(/.test(backgroundColor) || alpha > 0.5);
+    return Number(opacity) > 0.5 && (isFilled || backgroundImage.includes('url(') || element.matches('img, video'));
+  };
+  /** Whether a bar that stays put while the page scrolls holds the box: a scroll brings the words out from under it. */
+  const staysPut = (element: Element) => {
+    for (let node: Element | null = element; node; node = node.parentElement)
+      if (/sticky|fixed/.test(getComputedStyle(node).position)) return true;
+    return false;
+  };
+  const layers = '[role=dialog], [role=alertdialog], [role=menu], [role=listbox]';
+  const layer = [...document.querySelectorAll(layers)].at(-1);
+  for (const element of (layer ?? document.body).querySelectorAll('*')) {
+    if (element.closest('[inert], svg, script, style, noscript')) continue;
+    const texts = [...element.childNodes].filter((node) => node.nodeType === 3 && node.textContent?.trim());
+    if (!texts.length || !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    for (let node = element.parentElement; node; node = node.parentElement)
+      if (!scrolled.has(node)) scrolled.set(node, [node.scrollLeft, node.scrollTop]);
+    const { top: start, bottom: end } = element.getBoundingClientRect();
+    if (start < 0 || end > innerHeight - 64) element.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const isBar = !layer && staysPut(element);
+    let over: Element | undefined;
     for (const text of texts) {
       const range = document.createRange();
       range.selectNodeContents(text);
-      boxes.push(...range.getClientRects());
+      for (const line of range.getClientRects()) {
+        let { left, right } = line;
+        for (let node: Element | null = element; node && node !== document.body; node = node.parentElement) {
+          const { display, overflowX } = getComputedStyle(node);
+          if (display === 'inline' || display === 'contents' || overflowX === 'visible') continue;
+          const clip = node.getBoundingClientRect();
+          [left, right] = [Math.max(left, clip.left), Math.min(right, clip.right)];
+        }
+        if (right - left < 4) continue;
+        const middle = (left + right) / 2;
+        const y = (line.top + line.bottom) / 2;
+        for (const x of [left - 2, left + 1.5, middle, right - 1.5, right + 2]) {
+          const stack = document.elementsFromPoint(x, y);
+          const place = stack.indexOf(element);
+          const top = (place < 0 ? stack : stack.slice(0, place)).find(isDrawn);
+          if (!top || top.contains(element) || element.contains(top)) continue;
+          // Beside the words, a box that reaches under their middle too is what they are drawn on.
+          const { left: start, right: end } = top.getBoundingClientRect();
+          if (place < 0 && start < middle && end > middle) continue;
+          // A finger's reach is wider than the box that is drawn.
+          if (x < start || x > end) continue;
+          if (isBar || layer || !staysPut(top)) over ??= top;
+        }
+      }
     }
-    const isCut = boxes.some((box) => {
-      const isInView = box.right > clip.left && box.left < clip.right;
-      return box.width > 1 && isInView && (box.left < clip.left - 1 || box.right > clip.right + 1);
-    });
-    if (isCut)
-      cut.push(
-        `${element.tagName.toLowerCase()} "${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 40)}" in ${clipper.tagName.toLowerCase()} ${(clipper.getAttribute('class') ?? '').slice(0, 90)}`,
+    if (over)
+      covered.push(
+        `"${element.textContent!.trim().replace(/\s+/g, ' ').slice(0, 40)}" by ${over.tagName.toLowerCase()} "${(over.getAttribute('aria-label') ?? over.textContent ?? '').trim().slice(0, 30)}" ${(over.getAttribute('class') ?? '').slice(0, 80)}`,
       );
   }
-  return cut;
+  for (const [node, [left, top]] of scrolled) node.scrollTo({ left, top, behavior: 'instant' });
+  everyHit.remove();
+  return covered;
+}
+
+/** Boxes drawn wider than the column they stand in, so they run into its padding or past it. */
+export function wideBoxes(): string[] {
+  const wide: string[] = [];
+  const canvases = [...document.querySelectorAll('#root *')].filter(
+    (element) => getComputedStyle(element).touchAction === 'none',
+  );
+  for (const element of document.querySelectorAll('#root *, [role=dialog] *, [role=menu] *, [role=listbox] *')) {
+    const parent = element.parentElement!;
+    if (element.closest('[inert], [aria-hidden="true"], svg')) continue;
+    const [style, column] = [getComputedStyle(element), getComputedStyle(parent)];
+    if (!/static|relative/.test(style.position) || /inline$|contents/.test(style.display)) continue;
+    if (column.display === 'contents' || column.display === 'inline' || column.overflowX !== 'visible') continue;
+    // What a canvas pans stands where the canvas puts it.
+    if (canvases.some((canvas) => canvas.contains(element))) continue;
+    const [box, around] = [element.getBoundingClientRect(), parent.getBoundingClientRect()];
+    if (box.width <= 1 || parseFloat(style.marginRight) < 0 || parseFloat(style.marginLeft) < 0) continue;
+    const edge = around.right - parseFloat(column.paddingRight) - parseFloat(column.borderRightWidth);
+    if (box.right > edge + 1.5 && around.width > 1)
+      wide.push(
+        `${element.tagName.toLowerCase()} "${(element.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)}" by ${Math.round(box.right - edge)}px · ${(element.getAttribute('class') ?? '').slice(0, 90)}`,
+      );
+  }
+  return wide;
+}
+
+/** Pairs of words drawn over each other with nothing opaque between them. */
+export function crossedTexts(): string[] {
+  interface Line {
+    readonly element: Element;
+    readonly text: Node;
+    readonly at: number;
+  }
+  /** The middle of a line's letters, as far as the boxes around it show it: tight lines share the edges of theirs. */
+  const boxOf = ({ element, text, at }: Line) => {
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const line = range.getClientRects()[at];
+    if (!line) return;
+    let { left, right } = line;
+    let [top, bottom] = [line.top + line.height / 4, line.bottom - line.height / 4];
+    for (let node: Element | null = element; node && node !== document.body; node = node.parentElement) {
+      const { display, overflowX, overflowY, opacity, visibility } = getComputedStyle(node);
+      if (Number(opacity) < 0.05 || visibility === 'hidden') return;
+      if (display === 'inline' || display === 'contents' || (overflowX === 'visible' && overflowY === 'visible'))
+        continue;
+      const clip = node.getBoundingClientRect();
+      // What a scroller hides now can be scrolled into view, so only a box that cuts for good takes from the line.
+      if (!/auto|scroll/.test(overflowX)) [left, right] = [Math.max(left, clip.left), Math.min(right, clip.right)];
+      if (!/auto|scroll/.test(overflowY)) [top, bottom] = [Math.max(top, clip.top), Math.min(bottom, clip.bottom)];
+    }
+    return right - left > 1 && bottom - top > 1 ? { left, right, top, bottom } : undefined;
+  };
+  const lines: { line: Line; box: NonNullable<ReturnType<typeof boxOf>> }[] = [];
+  for (const element of document.querySelectorAll('body *')) {
+    if (element.closest('[inert], script, style, noscript')) continue;
+    for (const text of element.childNodes) {
+      if (text.nodeType !== 3 || !text.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      for (let at = 0; at < range.getClientRects().length; at++) {
+        const line = { element, text, at };
+        const box = boxOf(line);
+        if (box) lines.push({ line, box });
+      }
+    }
+  }
+  lines.sort((one, other) => one.box.top - other.box.top);
+  type Box = (typeof lines)[number]['box'];
+  const crossOf = (one: Box, other: Box) => {
+    const [left, right] = [Math.max(one.left, other.left), Math.min(one.right, other.right)];
+    const [top, bottom] = [Math.max(one.top, other.top), Math.min(one.bottom, other.bottom)];
+    return right - left > 2 && bottom - top > 1 ? { x: (left + right) / 2, y: (top + bottom) / 2 } : undefined;
+  };
+  const isOpaque = (element: Element) => {
+    if (element.matches('img, video, canvas')) return true;
+    const { backgroundColor, backgroundImage, opacity } = getComputedStyle(element);
+    const alpha = backgroundColor === 'transparent' ? 0 : Number(/[,/] ?([\d.]+)\)$/.exec(backgroundColor)?.[1] ?? 1);
+    const isRgb = /^rgb\(/.test(backgroundColor);
+    return ((isRgb || alpha > 0.85) && Number(opacity) > 0.9) || backgroundImage.includes('url(');
+  };
+  const everyHit = document.head.appendChild(document.createElement('style'));
+  everyHit.textContent = '* { pointer-events: auto !important; }';
+  const scrolled = new Map<Element, readonly [number, number]>();
+  const crossed = new Set<string>();
+  const wordsOf = ({ text }: Line) => (text.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  for (const [index, first] of lines.entries()) {
+    for (let next = index + 1; next < lines.length && lines[next]!.box.top < first.box.bottom; next++) {
+      const second = lines[next]!;
+      if (first.line.text === second.line.text || !crossOf(first.box, second.box)) continue;
+      const { element } = first.line;
+      for (let node = element.parentElement; node; node = node.parentElement)
+        if (!scrolled.has(node)) scrolled.set(node, [node.scrollLeft, node.scrollTop]);
+      element.scrollIntoView({ block: 'center', inline: 'nearest' });
+      const [one, other] = [boxOf(first.line), boxOf(second.line)];
+      const at = one && other && crossOf(one, other);
+      const stack = at ? document.elementsFromPoint(at.x, at.y) : [];
+      const places = [stack.indexOf(element), stack.indexOf(second.line.element)].sort((a, b) => a - b);
+      const isHidden = places[0]! < 0 || stack.slice(0, places[1]!).some(isOpaque);
+      if (!isHidden) crossed.add(`"${wordsOf(first.line)}" and "${wordsOf(second.line)}"`);
+      for (const [node, [left, top]] of scrolled) node.scrollTo({ left, top, behavior: 'instant' });
+    }
+  }
+  everyHit.remove();
+  return [...crossed];
 }
 
 /**

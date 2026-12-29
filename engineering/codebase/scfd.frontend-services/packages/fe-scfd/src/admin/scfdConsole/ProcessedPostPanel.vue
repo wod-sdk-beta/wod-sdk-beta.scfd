@@ -3,7 +3,7 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { ArrowUpRight } from 'lucide-vue-next';
 import { MapLinks } from '@wod-sdk-beta/fe/domain/maps';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
-import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { EmptyState, InertPillVariant, InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import {
   type ContentSourcePostModel,
@@ -132,7 +132,7 @@ const postLanguage = computed(() => (post.value?.language !== UndeterminedLangua
 
 const SectionClass = 'min-w-0 rounded-2xl border border-border bg-card p-5';
 const TermClass = 'text-xs text-muted-foreground';
-const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted ${FocusRing.Default}`;
+const LinkClass = `relative inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted ${CoarseHitArea.After} ${FocusRing.Default}`;
 </script>
 
 <template>

@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
-import type { Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, type Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { type AiFailureReasonType, type ProcessingPassType, ExtractionStatus } from '../../contracts';
 import { consoleTexts } from './ConsoleLanguage';
 import { failureReasonWords, parkedWords, retryVerbOf } from './ProcessingPassWords';
@@ -29,6 +29,7 @@ const texts = computed(() => consoleTexts().processing.parked);
       :size="props.size"
       is-focusable
       class="relative z-10 shrink-0"
+      :class="CoarseHitArea.After"
       v-bind="{ 'data-parked': props.passType }"
     >
       {{ parkedWords(props.failureCount) }}

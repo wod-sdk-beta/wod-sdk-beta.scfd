@@ -16,6 +16,8 @@ export async function settle(page: Page, rules: boolean) {
   let last = '';
   for (let attempt = 0; attempt < 30; attempt++) {
     if (rules) await page.evaluate(() => (window as unknown as { __applyInputRules(): void }).__applyInputRules());
+    // A floating layer is placed again in the frame after a change, and a busy machine draws one late.
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
     const next = await page.evaluate(layoutSignature);
     if (next === last && next.endsWith(':0')) return;
     last = next;

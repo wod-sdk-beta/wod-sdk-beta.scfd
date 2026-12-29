@@ -112,6 +112,8 @@ const markLines = computed(() =>
         :shape="InertPillShape.Circle"
         is-outlined
         is-focusable
+        class="relative"
+        :class="CoarseHitArea.After"
         v-bind="markAttrsOf(label)"
       >
         <PillIcon :name="Glyph.Other" :size="18" />
@@ -163,7 +165,7 @@ const markLines = computed(() =>
       <details v-else class="text-xs" v-bind="{ 'data-processor-output': '' }">
         <summary
           class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground"
-          :class="FocusRing.Default"
+          :class="['relative', CoarseHitArea.After, FocusRing.Default]"
         >
           {{ fields.length ? texts.capture.outputFields(fields.length) : texts.capture.output }}
         </summary>

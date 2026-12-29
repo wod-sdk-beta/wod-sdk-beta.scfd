@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, watch } from 'vue';
 import { Icon, SeverityIconClasses, SeverityIcons } from '@wod-sdk-beta/fe/foundation/icons';
 import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { Card, Heading, HeadingSize } from '@wod-sdk-beta/fe/presentation/display';
@@ -9,6 +9,7 @@ import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
 import ContentSourceActivityGrid from './ContentSourceActivityGrid.vue';
 import SourceCategoriesPanel from './SourceCategoriesPanel.vue';
+import { consoleNow } from './ConsoleClock';
 import { consoleTexts } from './ConsoleLanguage';
 import { useScfdConsole } from './ScfdConsole';
 import { contentSourceStateLabel, contentSourceUnavailableReason } from './ContentSourcePresentation';
@@ -31,14 +32,12 @@ const texts = computed(() => consoleTexts().schedules);
 
 const slot = createReadSlot<ContentSourceSummaryModel | undefined>(undefined);
 const { data: summary } = slot;
-const now = ref(new Date());
-let clock: ReturnType<typeof setInterval> | undefined;
+const now = computed(consoleNow);
 const state = slot.state;
 const read = createLatestRead(async (signal) => {
   const api = session.client.value;
   if (!api) return;
   await slot.land(signal, () => api.getContentSourceSummary(props.source.contentSourceId, timed(signal)));
-  now.value = new Date();
 });
 
 watch(
@@ -63,13 +62,7 @@ watch(
   () => void read.start(),
 );
 useLanguageRead(read.start);
-onMounted(() => {
-  clock = setInterval(() => (now.value = new Date()), 30_000);
-});
-onBeforeUnmount(() => {
-  read.cancel();
-  if (clock) clearInterval(clock);
-});
+onBeforeUnmount(read.cancel);
 
 const hasSettingsTab = computed(
   () =>

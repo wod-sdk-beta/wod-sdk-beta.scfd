@@ -2,8 +2,10 @@ import { SurfaceBlur } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** Contains the looks of what lies over a photo or a video: a dark wash and white content, the same in either theme. */
 export const OverMediaStyle = {
-  /** Draws a control: a light edge, and a darker wash under the pointer. */
-  Control: `border border-white/20 bg-black/35 text-white ${SurfaceBlur.Md} hover:bg-black/55`,
+  /** Draws a control: a light edge, and a darker wash under the pointer; `--control-shade` sets how dark (0.35). */
+  Control:
+    `border border-white/20 bg-[rgb(0_0_0/var(--control-shade,0.35))] text-white ${SurfaceBlur.Md} ` +
+    'hover:bg-[rgb(0_0_0/calc(var(--control-shade,0.35)+0.2))]',
   /** Draws the place of a control that is missing: a dashed edge and dimmed content. */
   Missing: `border border-dashed border-white/30 bg-black/25 text-white/60 ${SurfaceBlur.Md}`,
   /** Draws a passive mark with no edge, such as a row of dots. */

@@ -31,7 +31,7 @@ export const RussianPipelines: PipelinesTexts = {
   },
   statuses: { proposed: 'предложен', active: 'активен', paused: 'приостановлен', archived: 'в архиве' },
   list: {
-    searchPlaceholder: 'Поиск по источникам и разделам',
+    searchPlaceholder: 'Источник или раздел',
     search: 'Поиск конвейеров',
     filter: 'Фильтр разделов',
     all: 'Все',

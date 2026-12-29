@@ -34,7 +34,9 @@ export const contentSourceRegionClass = 'min-w-0 pt-5 has-[[data-source-filter-b
 
 /** A tab's filter bar, the first thing in its tab: it sticks at the body's top, or under the tab row on a phone. */
 export const contentSourceFilterBarClass =
-  '@container sticky top-0 phone:top-(--source-tabs-height) z-sticky -mb-4 py-3 bg-background surface-ambient';
+  '@container sticky top-0 phone:top-(--source-tabs-height) z-sticky -mb-4 py-3 bg-background surface-ambient ' +
+  // Between the two 3.5rem bars of a phone's frame, so an open panel scrolls inside itself.
+  'phone:flex phone:max-h-[calc(100dvh-var(--source-tabs-height)-7rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] phone:flex-col';
 
 /** A tab's filter summary words: SCFD's `12 of 88` count; the clear and filters names stay the SDK's. */
 export const contentSourceFilterSummaryLabels: FilterSummaryLabels = consoleTable(

@@ -45,7 +45,7 @@ export const declared: readonly TouchAllowance[] = [
   },
   {
     id: 'dense',
-    why: 'ContentSourceRunsTab: the runs table is a dense list; in its card layout the targets sit 4px apart and keep a 24px reach each',
+    why: 'A dense list, whose targets keep a 24px reach each: the runs table as cards, the stage pills of a pipeline row, the posts of a subject, the links of an available source and the dates of a post row',
     matches: (element) => element.touchChange === 'dense',
     kind: 'reach',
   },

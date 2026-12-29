@@ -7,6 +7,7 @@ import { CalendarHeatmap } from '../../to-extract/presentation/display/calendarH
 import { useScfdConsole } from './ScfdConsole';
 import {
   activityCellsOf,
+  activityDateOf,
   activityTotalsWords,
   activityWindowOf,
   utcTodayOf,
@@ -22,7 +23,7 @@ import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 import { consoleTexts } from './ConsoleLanguage';
 
-/** A source's runs and new posts per UTC day over the summary's 53 weeks, in the day grid (`CalendarHeatmap`). */
+/** A source's runs and new posts per UTC day from its first activity, in the day grid (`CalendarHeatmap`). */
 defineOptions({ name: 'ContentSourceActivityGrid' });
 const props = defineProps<{
   contentSourceId: string;
@@ -36,8 +37,10 @@ const props = defineProps<{
 const session = useScfdConsole();
 const texts = computed(() => consoleTexts().posts.activity);
 
-const today = computed(() => utcTodayOf(props.now));
-const range = computed(() => activityWindowOf(today.value));
+/** Today as text, which stays equal as `now` moves on, so the grid is drawn again only for a new day. */
+const todayText = computed(() => utcTodayOf(props.now).toString());
+const today = computed(() => activityDateOf(todayText.value)!);
+const range = computed(() => activityWindowOf(today.value, props.summary?.days ?? []));
 const cells = computed(() => activityCellsOf(props.summary?.days ?? [], range.value));
 const totals = computed(() => activityTotalsWords(props.summary?.days ?? [], range.value));
 /** Today's ring pulses while a stage of the source runs. */

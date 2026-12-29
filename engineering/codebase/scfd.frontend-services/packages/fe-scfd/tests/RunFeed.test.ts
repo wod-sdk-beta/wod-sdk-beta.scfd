@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, type Component } from 'vue';
 import { ScfdScopeConstants } from '../src/contracts';
 import type { ScfdConsole } from '../src/admin';
+import { consoleNow } from '../src/admin/scfdConsole/ConsoleClock';
 import ContentSourceRunsTab from '../src/admin/scfdConsole/ContentSourceRunsTab.vue';
 import PostAgePill from '../src/admin/scfdConsole/PostAgePill.vue';
 import { PostDateKind } from '../src/admin/scfdConsole/PostDateKind';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
+import SubscribersPanel from '../src/admin/scfdConsole/SubscribersPanel.vue';
 import { createScfdClient, type RunFeedListener } from '../src/kit';
 
 /** The console over a scripted API and a run feed the test speaks for. */
@@ -17,6 +19,7 @@ const Source = '11111111-1111-4111-8111-111111111111';
 const Since = '2026-12-01T00:00:00Z';
 /** How often the console asks without the feed. */
 const PollMs = 5000;
+const Hour = 3_600_000;
 
 /** What a run's change moves, and what a full refresh reads on top of it. */
 const RunLists = ['/api/content-sources', '/api/pipelines', '/api/content-sources/overview', '/api/runs'];
@@ -73,7 +76,10 @@ function serve() {
     runs: [run] as object[],
     pipelines: [pipeline] as object[],
     overviews: [overview] as object[],
+    subscriptions: () => [] as object[],
     isDown: false,
+    /** How far the server's clock is ahead of the device's (ms). */
+    aheadMs: 0,
     /** The paths the server refuses this caller. */
     refused: [] as string[],
     hold: undefined as Promise<void> | undefined,
@@ -85,6 +91,7 @@ function serve() {
     '/api/content-sources/overview': () => server.overviews,
     '/api/pipelines': () => server.pipelines,
     '/api/runs': () => server.runs,
+    '/api/subscriptions': () => server.subscriptions(),
     [`/api/content-sources/${Source}/capabilities`]: () => ({
       contentSourceId: Source,
       workTypes: ['capture'],
@@ -104,7 +111,10 @@ function serve() {
     const refusal = server.isDown ? 503 : server.refused.includes(pathname) ? 403 : undefined;
     const answer = refusal
       ? Response.json({ title: 'No', status: refusal }, { status: refusal })
-      : Response.json({ data: pages[pathname]?.() ?? [] });
+      : Response.json(
+          { data: pages[pathname]?.() ?? [] },
+          { headers: { Date: new Date(Date.now() + server.aheadMs).toUTCString() } },
+        );
     await server.hold;
     return answer;
   };
@@ -134,7 +144,7 @@ let visibility: DocumentVisibilityState = 'visible';
 beforeEach(() => {
   visibility = 'visible';
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] });
 });
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
@@ -369,6 +379,45 @@ describe('a console with a live run feed', () => {
     expect(api.asked()).toEqual([]);
   });
 
+  it('counts the end of a pause by the server when the device’s clock is behind', async () => {
+    const api = serve();
+    api.server.aheadMs = 2 * Hour;
+    const pausedUntil = new Date(Date.now() + 2 * Hour + 2 * 60_000).toISOString();
+    api.server.overviews = [{ ...overview, status: 'needsAttention', health: { ...overview.health, pausedUntil } }];
+    const { session } = await openLive(api);
+    api.server.overviews = [overview];
+    await wait(3 * 60_000);
+    expect(session.overviewOf(Source)?.status).toBe('healthy');
+  });
+
+  it('goes on reading each change after the device’s clock was set back', async () => {
+    const api = serve();
+    const { session } = await openLive(api);
+    api.change('running');
+    await wait(1000);
+
+    vi.setSystemTime(Date.now() - 2 * Hour);
+    api.change('completed');
+    await wait(PollMs);
+    expect(session.runsOf('p1').map((row) => row.status)).toEqual(['completed']);
+  });
+
+  it('takes the server’s time again once the device’s clock was set, with no change to tell of', async () => {
+    const api = serve();
+    api.server.aheadMs = -2 * Hour;
+    await openLive(api);
+    const serverNow = Date.now() - 2 * Hour;
+    expect(Math.abs(consoleNow().getTime() - serverNow)).toBeLessThan(1000);
+
+    vi.setSystemTime(serverNow);
+    api.server.aheadMs = 0;
+    await wait(2 * PollMs);
+    expect(Math.abs(consoleNow().getTime() - Date.now())).toBeLessThan(1000);
+    api.asked();
+    await wait(60_000);
+    expect(api.asked()).toEqual([]);
+  });
+
   it('reads again after a scheduled time passed, for a slot with nothing to do starts no run', async () => {
     const api = serve();
     const due = (inMs: number) => {
@@ -414,6 +463,30 @@ describe('a console with a live run feed', () => {
       expect(api.asked()).toEqual([]);
       wrapper.unmount();
     }
+  });
+
+  it('keeps up with a subscriber that reads on, for its reads start no run to tell of them', async () => {
+    const api = serve();
+    const readNow = () => [
+      {
+        id: 's1',
+        tenantId: 't1',
+        type: 'pipeline',
+        pipelineId: 'p1',
+        modeType: 'pull',
+        status: 'active',
+        rules: [],
+        createdAtUtc: Since,
+        lastReadAtUtc: new Date().toISOString(),
+        pending: 0,
+      },
+    ];
+    api.server.subscriptions = readNow;
+    const { wrapper } = await openLive(api, {}, SubscribersPanel);
+    await wait(10 * 60_000);
+    expect(wrapper.get('[data-lag]').text()).toMatch(/^read (just now|1 min ago) · nothing waiting$/);
+    // It asks for the subscriptions alone, and no oftener than the server notes a read.
+    expect(new Set(api.asked())).toEqual(new Set(['/api/subscriptions']));
   });
 
   it('asks nothing again for a list the server refuses this caller', async () => {

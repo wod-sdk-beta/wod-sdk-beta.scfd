@@ -31,7 +31,7 @@ export const UzbekPipelines: PipelinesTexts = {
   },
   statuses: { proposed: 'taklif qilingan', active: 'faol', paused: "to'xtatib turilgan", archived: 'arxivda' },
   list: {
-    searchPlaceholder: "Manba va bo'lim bo'yicha qidirish",
+    searchPlaceholder: "Manba yoki bo'lim",
     search: 'Konveyerlarni qidirish',
     filter: "Bo'limlar filtri",
     all: 'Hammasi',

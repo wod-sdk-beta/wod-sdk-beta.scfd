@@ -14,18 +14,19 @@ export function createBundledRead(read: () => Promise<void>, gapMs: number): Bun
   let timer: ReturnType<typeof setTimeout> | undefined;
   let isNoted = false;
   let isReading = false;
+  /** When the last read started (`performance.now()`, as a device clock set back would stretch the gap by hours). */
   let startedAt = -Infinity;
 
   function plan() {
     if (!isNoted || isReading || timer !== undefined) return;
-    timer = setTimeout(() => void run(), Math.max(BundleMs, startedAt + gapMs - Date.now()));
+    timer = setTimeout(() => void run(), Math.max(BundleMs, startedAt + gapMs - performance.now()));
   }
 
   async function run() {
     timer = undefined;
     isNoted = false;
     isReading = true;
-    startedAt = Date.now();
+    startedAt = performance.now();
     try {
       await read();
     } finally {

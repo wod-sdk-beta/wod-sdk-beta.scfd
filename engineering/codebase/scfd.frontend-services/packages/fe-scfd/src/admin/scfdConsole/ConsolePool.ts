@@ -19,7 +19,7 @@ import {
 import type { ScfdClient } from '../../kit';
 import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 import { createBundledRead } from './BundledRead';
-import { moveConsoleClock } from './ConsoleClock';
+import { consoleNow, moveConsoleClock } from './ConsoleClock';
 import { createLatestRead, createReadSlot, settle, timed, type ReadSlot } from './ConsoleRead';
 import { failureText } from './FailureText';
 import { nextAutomaticSchedule } from './PipelineSchedule';
@@ -36,6 +36,12 @@ const ChangeGapMs = 3000;
 
 /** The shortest time between two reads for a time that passed (milliseconds). @internal */
 const PassedDueGapMs = 30_000;
+
+/** The least step of the device's clock taken for a clock that was set (milliseconds). @internal */
+const ClockStepMs = 30_000;
+
+/** The moment `performance.now()` counts from by the device's clock: it stands still until that clock is set. @internal */
+const clockStart = () => Date.now() - performance.now();
 
 /** Configures the pool's reads. @internal */
 interface ConsolePoolOptions {
@@ -87,8 +93,10 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
   const runListeners = new Set<RunListener>();
   /** Whether the sources and pipelines on screen may be old: a change may have moved them, or their read failed. */
   let isRegistryOld = false;
-  /** When the sources, the pipelines and their runs were last asked for together (epoch milliseconds). */
+  /** When the sources, the pipelines and their runs were last asked for together (`performance.now()`). */
   let askedAt = 0;
+  /** The device's clock as the timer last found it. */
+  let knownClockStart = clockStart();
   let unsubscribe: (() => void) | undefined;
   /** The parts of the page that show a source's adapter metadata. */
   const capabilityViews = new Set<{ readonly contentSourceId: string }>();
@@ -144,7 +152,7 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
 
   /** Reads the sources and the pipelines, the lists a run's counters never move. */
   async function readRegistry(open: ScfdClient, signal: AbortSignal, reading: AbortSignal) {
-    askedAt = Date.now();
+    askedAt = performance.now();
     isRegistryOld = false;
     const checked = checkedSources;
     checkedSources = undefined;
@@ -193,6 +201,14 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     await land(runList, signal, () => open.listRuns([], timed(signal)));
   }
 
+  /** Reads the subscriptions alone: no run tells that a subscriber read on. */
+  async function readSubscriptions() {
+    const open = api;
+    if (!open) return;
+    const signal = AbortSignal.any([connection.signal, retries.signal]);
+    await land(subscriptions, signal, () => open.listSubscriptions(timed(signal)));
+  }
+
   /** Reads a source's adapter metadata; a failed read keeps the last good one, and the next refresh asks again. */
   async function readCapabilities(contentSourceId: string) {
     const open = api;
@@ -223,8 +239,8 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
 
   /** Whether a schedule's time or a pause's end passed since the last read: neither starts a run to tell of it. */
   function hasPassedTime() {
-    const now = Date.now();
-    if (now - askedAt < PassedDueGapMs) return false;
+    if (performance.now() - askedAt < PassedDueGapMs) return false;
+    const now = consoleNow().getTime();
     // No scheduler runs a source that is off, not loaded or out of service, so its passed time would stay passed.
     const served = overviews.data.value
       .filter((source) => source.isAvailable && source.contentSourceStatus === ContentSourceStatus.Active)
@@ -237,11 +253,19 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     return times.some((time) => !!time && Date.parse(time) <= now);
   }
 
-  /** The timer's turn: it asks only while no feed tells of changes, to heal a failed read, or once a time passed. */
+  /** Whether the device's clock was set since the last turn; only an answer tells how far it is off the server's now. */
+  function isClockSet() {
+    const start = clockStart();
+    if (Math.abs(start - knownClockStart) <= ClockStepMs) return false;
+    knownClockStart = start;
+    return true;
+  }
+
+  /** The timer's turn: it asks while no feed tells of changes, after a failed read or a set clock, or a passed time. */
   function poll() {
     moveConsoleClock();
     if (poolRead.isReading) return;
-    if (!isFeedLive.value || hasFailedRead()) void poolRead.start();
+    if (!isFeedLive.value || hasFailedRead() || isClockSet()) void poolRead.start();
     else if (hasPassedTime()) noteMove();
   }
 
@@ -356,6 +380,7 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     refreshCatalog: () => catalogRead.start(),
     /** Reads every pipeline's runs again, unless a newer refresh starts meanwhile. */
     retryRuns,
+    readSubscriptions,
     /** Reads a source's adapter metadata for a part of the page that shows it, until the returned function is called. */
     openCapabilities(contentSourceId: string) {
       const view = { contentSourceId };

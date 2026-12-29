@@ -30,7 +30,7 @@ export const EnglishPipelines = {
   statuses: { proposed: 'proposed', active: 'active', paused: 'paused', archived: 'archived' },
   /** The list of every section's pipelines. */
   list: {
-    searchPlaceholder: 'Search sources and sections',
+    searchPlaceholder: 'Source or section',
     search: 'Search pipelines',
     filter: 'Filter sections',
     all: 'All',

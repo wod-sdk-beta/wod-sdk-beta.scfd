@@ -295,7 +295,7 @@ const publisherName = computed(() => {
               <tr
                 v-for="row in rows"
                 :key="row.key"
-                class="border-b border-border last:border-b-0 @max-[40rem]/sections:grid @max-[40rem]/sections:grid-cols-[repeat(2,minmax(0,1fr))] @max-[40rem]/sections:gap-x-3 @max-[40rem]/sections:gap-y-3 @max-[40rem]/sections:py-4"
+                class="border-b border-border last:border-b-0 @max-[40rem]/sections:grid @max-[40rem]/sections:grid-cols-[repeat(2,minmax(0,1fr))] @max-[20rem]/sections:grid-cols-1 @max-[40rem]/sections:gap-x-3 @max-[40rem]/sections:gap-y-3 @max-[40rem]/sections:py-4"
                 role="row"
                 v-bind="{ 'data-section': row.key }"
               >

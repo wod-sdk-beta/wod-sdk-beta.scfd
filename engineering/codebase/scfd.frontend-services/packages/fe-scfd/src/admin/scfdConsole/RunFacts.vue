@@ -40,9 +40,9 @@ const figures = computed(() => {
 
 <template>
   <dl class="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-xs" v-bind="{ 'data-run-facts': '' }">
-    <div class="flex gap-1.5" v-bind="{ 'data-fact': 'ran' }">
+    <div class="flex min-w-0 flex-wrap gap-x-1.5" v-bind="{ 'data-fact': 'ran' }">
       <dt class="text-muted-foreground">{{ atLabel }}</dt>
-      <dd class="font-semibold tabular-nums">
+      <dd class="min-w-0 font-semibold tabular-nums">
         <ConsoleLink
           v-if="to"
           :to="to"
@@ -55,7 +55,12 @@ const figures = computed(() => {
         <time v-else :datetime="at" :title="agoOf(at)">{{ dateTimeOf(at) }}</time>
       </dd>
     </div>
-    <div v-for="figure in figures" :key="figure.key" class="flex min-w-0 gap-1.5" v-bind="{ 'data-fact': figure.key }">
+    <div
+      v-for="figure in figures"
+      :key="figure.key"
+      class="flex min-w-0 flex-wrap gap-x-1.5"
+      v-bind="{ 'data-fact': figure.key }"
+    >
       <dt class="text-muted-foreground">{{ figure.label }}</dt>
       <dd class="min-w-0 font-semibold tabular-nums wrap-anywhere">{{ figure.value }}</dd>
     </div>

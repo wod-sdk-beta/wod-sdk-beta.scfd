@@ -2,7 +2,8 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref, shallowRef, type ShallowRef } from 'vue';
+import { nextTick, ref, shallowRef, type ShallowRef } from 'vue';
+import { moveConsoleClock } from '../src/admin/scfdConsole/ConsoleClock';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import ContentSourceOverviewTab from '../src/admin/scfdConsole/ContentSourceOverviewTab.vue';
 import { attentionGroups } from '../src/admin/scfdConsole/ContentSourceSummary';
@@ -212,6 +213,22 @@ describe('attention', () => {
     const rows = workerOff.get('[aria-label="Attention"]');
     expect(rows.find('[data-attention-healthy]').exists()).toBe(false);
     expect(rows.get('[data-attention="workerOff"]').text()).toContain('The SCFD worker is off');
+  });
+
+  it('moves the age of an attention row with the console’s clock', async () => {
+    const at = new Date(now.getTime() - 3_600_000).toISOString();
+    const wrapper = await mountOverview({
+      contentSourceId: 'anons',
+      sections: [],
+      attention: [{ type: 'refusal', severityLevel: 'warning', at }],
+      days: [],
+    });
+    const row = () => wrapper.get('[data-attention="refusal"]').text();
+    expect(row()).toContain('1 h');
+    vi.setSystemTime(new Date(now.getTime() + 3_600_000));
+    moveConsoleClock();
+    await nextTick();
+    expect(row()).toContain('2 h');
   });
 
   it('says why a source this host has not loaded is not available, in place of its attention rows', async () => {

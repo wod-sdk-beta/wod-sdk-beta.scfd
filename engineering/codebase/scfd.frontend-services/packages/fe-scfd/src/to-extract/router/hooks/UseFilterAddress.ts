@@ -179,7 +179,7 @@ export function useTextFilterAddress(
         ),
       read(query) {
         for (const [key, { state, unset, choices }] of entries) {
-          const value = query[key]?.[0] ?? unset;
+          const value = query[key]?.[0]?.trim() || unset;
           state.value = !choices || choices.includes(value) ? value : unset;
         }
       },

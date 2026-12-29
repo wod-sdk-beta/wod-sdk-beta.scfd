@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
-import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
@@ -67,7 +67,9 @@ async function turnOn() {
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <h3 class="min-w-0 truncate text-sm font-semibold" :title="props.entry.name">{{ props.entry.name }}</h3>
         <InertPill>{{ kind }}</InertPill>
-        <InertPill v-if="isOff" :variant="InertPillVariant.Warning">{{ catalogOffText(props.entry) }}</InertPill>
+        <InertPill v-if="isOff" :variant="InertPillVariant.Warning" is-wrapping>
+          {{ catalogOffText(props.entry) }}
+        </InertPill>
       </div>
       <p v-if="props.entry.description" class="line-clamp-2 text-sm text-muted-foreground">
         {{ props.entry.description }}
@@ -81,13 +83,15 @@ async function turnOn() {
       </p>
       <ul
         v-if="isOff && props.entry.contentSources.length"
-        class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+        class="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs [--coarse-hit-gap-y:8px]"
         :aria-label="texts.itsSources"
+        v-bind="{ 'data-touch-change': 'dense' }"
       >
         <li v-for="source in props.entry.contentSources" :key="source.contentSourceId" class="min-w-0">
           <ConsoleLink
             :to="{ kind: PlaceKind.Source, id: source.contentSourceId }"
             class="font-medium text-primary underline-offset-2 hover:underline"
+            :class="['relative', CoarseHitArea.After]"
           >
             {{ source.name }}
           </ConsoleLink>

@@ -144,10 +144,10 @@ function clearAll() {
 </script>
 
 <template>
-  <CollapsibleGroup v-model:open="advancedOpen" class="flex min-w-0 flex-col gap-3">
+  <CollapsibleGroup v-model:open="advancedOpen" class="flex min-h-0 min-w-0 flex-col gap-3">
     <div
       ref="strip"
-      class="flex min-w-0 flex-wrap items-center gap-2.5"
+      class="flex min-w-0 shrink-0 flex-wrap items-center gap-2.5"
       role="group"
       :aria-label="props.label ?? texts.label"
     >
@@ -204,7 +204,7 @@ function clearAll() {
       </div>
     </div>
 
-    <div v-if="advancedPills.length" class="flex min-h-7 flex-wrap items-center gap-2">
+    <div v-if="advancedPills.length" class="flex min-h-7 shrink-0 flex-wrap items-center gap-2">
       <Tag
         v-for="pill in advancedPills"
         :key="`${pill.key}:${pill.value}`"
@@ -217,8 +217,10 @@ function clearAll() {
       </Tag>
     </div>
 
-    <CollapsibleGroupContent>
-      <div class="flex flex-wrap items-start gap-x-6 gap-y-4 rounded-lg border border-border bg-muted/30 p-4">
+    <CollapsibleGroupContent class="min-h-0">
+      <div
+        class="flex max-h-full flex-wrap items-start gap-x-6 gap-y-4 overflow-y-auto overscroll-y-contain rounded-lg border border-border bg-muted/30 p-4"
+      >
         <div v-for="key in advancedKeys" :key="key" class="grid min-w-0 gap-1.5">
           <span class="text-xs font-medium text-muted-foreground">{{ facetLabels[key] }}</span>
           <PillSelect

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { ChevronLeft } from 'lucide-vue-next';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import ConsoleLink from './ConsoleLink.vue';
@@ -19,7 +19,7 @@ defineProps<{
   <ConsoleLink
     :to="to"
     class="inline-flex w-fit items-center gap-1.5 rounded-sm text-sm text-muted-foreground hover:text-foreground"
-    :class="FocusRing.Default"
+    :class="['relative', CoarseHitArea.After, FocusRing.Default]"
   >
     <Icon :icon="ChevronLeft" :size="14" />
     {{ label }}

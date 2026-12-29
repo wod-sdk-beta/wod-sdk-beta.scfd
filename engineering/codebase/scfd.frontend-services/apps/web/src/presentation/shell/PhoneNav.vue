@@ -45,13 +45,13 @@ watch(
       v-for="item in items"
       :key="item.name"
       as-child
-      class="px-0.5"
+      class="px-0.5 max-[22.5rem]:text-[11px]"
       :is-active="current === item.name"
     >
       <template #icon><ConsoleIcon :name="item.icon" :size="20" /></template>
       <RouterLink :to="{ name: item.name }">{{ item.label }}</RouterLink>
     </BottomNavMenuItem>
-    <BottomNavMenuItem as-child class="px-0.5" :is-active="isMoreCurrent">
+    <BottomNavMenuItem as-child class="px-0.5 max-[22.5rem]:text-[11px]" :is-active="isMoreCurrent">
       <template #icon><ConsoleIcon name="more" :size="20" /></template>
       <button type="button" aria-haspopup="dialog" @click="isMoreOpen = true">{{ shellTexts().nav.more }}</button>
     </BottomNavMenuItem>

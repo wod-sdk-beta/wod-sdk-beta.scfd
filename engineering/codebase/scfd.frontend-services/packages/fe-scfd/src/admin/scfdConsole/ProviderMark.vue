@@ -6,7 +6,7 @@ import { InertPill, InertPillShape, InertPillVariant } from '@wod-sdk-beta/fe/pr
 import PillIcon from './PillIcon.vue';
 import { markAttrsOf, markLabel } from './ModelAnswerWords';
 import { Glyph } from './PostGlyphs';
-import { Size, SurfaceBlur } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, Size, SurfaceBlur } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** The answering AI brand or the rule that tagged the post; with a `variant` it is a pill, else the `xl` circle. */
 defineOptions({ name: 'ProviderMark' });
@@ -33,6 +33,8 @@ const label = computed(() => markLabel(props.provider, props.model, props.rule))
       :blur="SurfaceBlur.Md"
       :is-outlined="!props.variant"
       is-focusable
+      class="relative"
+      :class="CoarseHitArea.After"
       v-bind="props.variant ? { ...markAttrsOf(label), 'data-provider-pill': '' } : markAttrsOf(label)"
     >
       <PillIcon v-if="props.rule" :name="Glyph.Branch" :size="props.variant ? 14 : 18" />

@@ -199,5 +199,8 @@ describe('filters of one text each', () => {
 
     await go({ q: 'fair', view: 'grid' });
     expect(view.value).toBe('list');
+
+    await go({ q: '  ' });
+    expect(text.value).toBe('');
   });
 });

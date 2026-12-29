@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed } from 'vue';
 import { FocusRing, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { type ContentSourceOverviewModel, PlatformInstanceType } from '../../contracts';
@@ -8,6 +8,7 @@ import ContentSourceHeaderHealth from './ContentSourceHeaderHealth.vue';
 import ContentSourceHeaderReading from './ContentSourceHeaderReading.vue';
 import ContentSourceHeaderRun from './ContentSourceHeaderRun.vue';
 import { formatNumber } from '../../to-extract/foundation/i18n/NumberFormatters';
+import { consoleNow } from './ConsoleClock';
 import { consoleLocale, consoleTexts } from './ConsoleLanguage';
 import { ReadMethod, readMethodOf } from './ContentSourceWords';
 import NewPostsBars from './NewPostsBars.vue';
@@ -21,12 +22,7 @@ defineOptions({ name: 'ContentSourceHeader' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
 const texts = computed(() => consoleTexts().sources.header);
-const now = ref(new Date());
-let timer: ReturnType<typeof setInterval> | undefined;
-onMounted(() => {
-  timer = setInterval(() => (now.value = new Date()), 15_000);
-});
-onUnmounted(() => clearInterval(timer));
+const now = computed(consoleNow);
 /** The drawn size of ContentSourceAvatar's `md` tile (`size-10`); the trend's bars take it as their height. */
 const AvatarSize = 40;
 
@@ -61,7 +57,7 @@ const site = computed(() => {
 <template>
   <header class="@container/source rounded-2xl border border-border bg-card" :aria-label="texts.label">
     <div
-      class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4 @max-[20rem]/source:p-3 @min-[30rem]/source:p-6 @min-[34rem]/source:py-4 @min-[34rem]/source:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] @min-[34rem]/source:gap-x-8 @min-[48rem]/source:grid-cols-[minmax(0,auto)_auto_minmax(0,1fr)_auto] @min-[48rem]/source:gap-x-4"
+      class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] @max-[24rem]/source:grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 p-4 @max-[20rem]/source:p-3 @min-[30rem]/source:p-6 @min-[34rem]/source:py-4 @min-[34rem]/source:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] @min-[34rem]/source:gap-x-8 @min-[48rem]/source:grid-cols-[minmax(0,auto)_auto_minmax(0,1fr)_auto] @min-[48rem]/source:gap-x-4"
     >
       <div class="col-start-1 row-start-1 flex min-w-0 items-center gap-3 @max-[24rem]/source:col-span-2">
         <Tooltip v-if="site" :content="openLabel" :open-delay="200">
@@ -113,11 +109,12 @@ const site = computed(() => {
         <NewPostsBars :values="weekTrend" :height="AvatarSize" />
         <span class="flex flex-col whitespace-nowrap" aria-hidden="true" v-bind="{ 'data-source-trend-label': '' }">
           <span class="text-sm font-semibold tabular-nums">{{ weekTotal }}</span>
-          <span class="text-xs text-muted-foreground">{{ texts.lastWeek }}</span>
+          <!-- The narrowest phone has no room for the words beside the run button; the bars say them too. -->
+          <span class="text-xs text-muted-foreground @max-[20rem]/source:hidden">{{ texts.lastWeek }}</span>
         </span>
       </div>
       <div
-        class="col-start-2 row-start-1 row-span-2 flex min-w-[148px] flex-col items-stretch gap-2 @max-[24rem]/source:row-start-2 @max-[24rem]/source:row-span-1 @max-[20rem]/source:min-w-[120px] @min-[34rem]/source:col-start-3 @min-[34rem]/source:row-start-1 @min-[34rem]/source:row-span-1 @min-[48rem]/source:col-start-4 @min-[48rem]/source:row-span-1 @min-[48rem]/source:row-start-1 @min-[48rem]/source:min-w-0 @min-[48rem]/source:flex-row"
+        class="col-start-2 row-start-1 row-span-2 flex max-w-44 @min-[38rem]/source:max-w-56 min-w-[148px] flex-col items-stretch gap-2 @max-[24rem]/source:row-start-2 @max-[24rem]/source:row-span-1 @max-[24rem]/source:max-w-full @max-[24rem]/source:justify-self-end @max-[20rem]/source:min-w-[120px] @min-[34rem]/source:col-start-3 @min-[34rem]/source:row-start-1 @min-[34rem]/source:row-span-1 @min-[48rem]/source:col-start-4 @min-[48rem]/source:row-span-1 @min-[48rem]/source:row-start-1 @min-[48rem]/source:max-w-none @min-[48rem]/source:min-w-0 @min-[48rem]/source:flex-row"
         v-bind="{ 'data-source-strip': '' }"
       >
         <ContentSourceHeaderReading :source="props.source" :now="now" />
