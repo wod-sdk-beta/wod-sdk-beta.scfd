@@ -234,6 +234,20 @@ internal static class HostPause
         return true;
     }
 
+    /// <summary>Pauses a whole host as a refused fetch does, a challenge as its reason and no lane paused.</summary>
+    internal static async Task WriteWholeHostAsync(string connectionString, string hostKey, DateTimeOffset until)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("""
+            INSERT INTO scfd.host_state(host_key,paused_until,pause_reason) VALUES(@host,@until,'challenge')
+            ON CONFLICT (host_key) DO UPDATE SET paused_until=EXCLUDED.paused_until,pause_reason=EXCLUDED.pause_reason
+            """, connection);
+        command.Parameters.AddWithValue("host", hostKey);
+        command.Parameters.AddWithValue("until", until);
+        await command.ExecuteNonQueryAsync();
+    }
+
     /// <summary>Records a host's failures in a row, as failed requests leave them.</summary>
     internal static async Task<bool> FailAsync(string connectionString, string hostKey, int failures)
     {

@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using Scfd.Api.Pipelines;
 using Scfd.Api.Sources;
@@ -189,9 +190,11 @@ public static class MarketplaceSetupVerb
         IReadOnlyList<HostHealthModel> health = await runs.HostsAsync(ct) is Result<IReadOnlyList<HostHealthModel>>.Success { Value: var known }
             ? known : [];
         var hosts = health.Select(host => $"{host.HostKey}/{host.Lane}"
-            + (host.PausedUntilUtc > now ? " paused until " + Time(host.PausedUntilUtc) : " open")
+            + (host.PausedUntilUtc > now ? " paused until " + Time(host.PausedUntilUtc)
+                + (host.PauseScopeType == HostPauseScopeType.Host ? " by the host" : " by the lane")
+                + (host.PauseReasonType is { } reason ? " " + Snake(reason) : "") : " open")
             + (host.ConsecutiveFailures > 0 ? $" {host.ConsecutiveFailures} failures" : "")
-            + (host.LastChallengeType is { } challenge ? " challenge " + challenge : "")
+            + ((host.PauseChallengeType ?? host.LastChallengeType) is { } challenge ? " challenge " + challenge : "")
             + $" {host.Queued} queued {host.Running} running").ToList();
         foreach (string host in hosts)
             await error.WriteLineAsync("host " + host);

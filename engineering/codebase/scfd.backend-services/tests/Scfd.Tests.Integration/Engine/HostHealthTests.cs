@@ -1,7 +1,10 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 
 namespace Scfd.Tests.Integration.Engine;
 
@@ -28,6 +31,46 @@ public sealed class HostHealthTests
 
         lanes.Select(lane => (lane.HostKey, lane.Lane, lane.ConsecutiveFailures, lane.Queued, lane.Running)).Should().Equal(
             ("mstar.uz", "busy", 2, 3, 2), ("mstar.uz", "finished", 0, 0, 0));
+    }
+
+    [Fact]
+    public async Task Hosts_ShouldShowThePauseInForceThatLastsLongest_AndWhoseItIs()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+        var now = host.Clock.GetUtcNow();
+        DateTimeOffset past = now.AddMinutes(-1), soon = now.AddMinutes(15), later = now.AddHours(1);
+
+        async Task<(DateTimeOffset?, HostPauseScopeType?, FetchOutcomeType?, ChallengeType?)> PauseAsync(
+            DateTimeOffset lane, DateTimeOffset paused, DateTimeOffset retryAfter)
+        {
+            await host.ExecuteAsync("""
+                UPDATE scfd.host_lane SET paused_until=@lane,last_challenge_type='CaptchaTurnstile';
+                UPDATE scfd.host_state SET paused_until=@paused,retry_after_until=@retry,pause_reason='Blocked',pause_challenge_type='GeoBlock'
+                """, ("lane", lane), ("paused", paused), ("retry", retryAfter));
+            var read = EngineHost.Data(await runs.HostsAsync()).Should().ContainSingle().Subject;
+
+            return (read.PausedUntilUtc, read.PauseScopeType, read.PauseReasonType, read.PauseChallengeType);
+        }
+
+        var lanes = (FetchOutcomeType.Challenge, ChallengeType.CaptchaTurnstile);
+        (await PauseAsync(soon, past, past)).Should().Be((soon, HostPauseScopeType.Lane, lanes.Item1, lanes.Item2));
+        (await PauseAsync(soon, later, past)).Should().Be((later, HostPauseScopeType.Host, FetchOutcomeType.Blocked, ChallengeType.GeoBlock));
+        (await PauseAsync(soon, past, later)).Should().Be((later, HostPauseScopeType.Host, FetchOutcomeType.Blocked, ChallengeType.GeoBlock),
+            "a Retry-After holds the claim as the host's pause does");
+        (await PauseAsync(later, soon, past)).Should().Be((later, HostPauseScopeType.Lane, lanes.Item1, lanes.Item2));
+        (await PauseAsync(past, past, past)).Should().Be(((DateTimeOffset?)null, (HostPauseScopeType?)null,
+            (FetchOutcomeType?)null, (ChallengeType?)null));
+
+        // The claim skips the host's pause for Post Content Processing, so a lane with that work alone is not held by it.
+        await host.ExecuteAsync("UPDATE scfd.runs SET type='post_content_processing'");
+
+        (await PauseAsync(soon, later, later)).Should().Be((soon, HostPauseScopeType.Lane, lanes.Item1, lanes.Item2));
+        (await PauseAsync(past, later, later)).Should().Be(((DateTimeOffset?)null, (HostPauseScopeType?)null,
+            (FetchOutcomeType?)null, (ChallengeType?)null));
     }
 
     [Fact]

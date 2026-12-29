@@ -34,9 +34,15 @@ internal static class SyncGateHost
     /// <param name="host">The host.</param>
     /// <param name="sql">The query.</param>
     /// <param name="parameters">The query's parameters.</param>
-    internal static async Task<T> ScalarAsync<T>(WebApplication host, string sql, params (string Name, object Value)[] parameters)
+    internal static Task<T> ScalarAsync<T>(WebApplication host, string sql, params (string Name, object Value)[] parameters) =>
+        ScalarAsync<T>(host.Configuration["DatabaseSettings:ConnectionString"]!, sql, parameters);
+
+    /// <summary>Reads one value from a database.</summary>
+    /// <param name="connectionString">The database.</param>
+    /// <param name="sql">The query.</param>
+    /// <param name="parameters">The query's parameters.</param>
+    internal static async Task<T> ScalarAsync<T>(string connectionString, string sql, params (string Name, object Value)[] parameters)
     {
-        var connectionString = host.Configuration["DatabaseSettings:ConnectionString"]!;
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);

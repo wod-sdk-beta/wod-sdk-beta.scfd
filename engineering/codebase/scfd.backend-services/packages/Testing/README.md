@@ -88,8 +88,9 @@ run-attributed ingest.
 - `FakeContentSourceOverviewBroker` has no adapters, so it stands in the module's generic ones: Post FollowUp Capture runs
   on the page, structured, site, feed and link families, discovery on a whole-site section (its sitemap catalog),
   processing everywhere; a section runs a stage when its source is readable and its pipeline active.
-- `SeedHostPause` shows only while the pause lasts, and every source on the host reports it; `SeedHostFailures` shows the
-  failures in the overview and summary of every source on the host, and 0 clears them.
+- `SeedHostPause` (on `FakeRunBroker`, forwarded by the overview fake) shows only while the pause lasts, in the host list
+  and in the health of every source on the host; `SeedHostFailures` shows the failures in the overview and summary of every
+  source on the host, and 0 clears them.
 - `SeedPending` stands in for the discovery index: the summary's Post FollowUp Capture stage reports the queued items as
   pending and the failed ones as failed.
 - Stages come from the source's runs, newest queued first, as the module does; the summary's sections and the overview's

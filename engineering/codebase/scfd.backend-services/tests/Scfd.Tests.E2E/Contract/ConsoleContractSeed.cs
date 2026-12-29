@@ -323,10 +323,11 @@ internal sealed class ConsoleContractSeed(
             INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,outcome,message,retry_at,http_status,discovered,
                     operations,observed_category_path)
                 VALUES(@run,@item,1,@now,@later,'blocked','The host refused the request.',@later,403,1,@operations::jsonb,'/archive/fairs');
-            INSERT INTO scfd.host_state(host_key,min_delay_ms,next_allowed_at,updated_at,paused_until,pause_reason,consecutive_failures)
-                VALUES('events.example.test',2000,@now,@now,@later,'blocked',3)
+            INSERT INTO scfd.host_state(host_key,min_delay_ms,next_allowed_at,updated_at,paused_until,pause_reason,consecutive_failures,
+                    pause_challenge_type)
+                VALUES('events.example.test',2000,@now,@now,@later,'blocked',3,'JsInterstitial')
                 ON CONFLICT(host_key) DO UPDATE SET paused_until=excluded.paused_until,pause_reason=excluded.pause_reason,
-                    consecutive_failures=excluded.consecutive_failures;
+                    consecutive_failures=excluded.consecutive_failures,pause_challenge_type=excluded.pause_challenge_type;
             INSERT INTO scfd.host_lane(host_key,lane,paused_until,consecutive_failures,last_challenge_type,updated_at)
                 VALUES('events.example.test','default',@later,3,'JsInterstitial',@now)
                 ON CONFLICT(host_key,lane) DO UPDATE SET paused_until=excluded.paused_until,

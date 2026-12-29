@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using Scfd.Api.Marketplace;
 using Scfd.Api.Ocharo;
+using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using Scfd.Api.Configurations;
@@ -39,17 +40,11 @@ internal static class SetupHost
     /// <param name="host">The host.</param>
     /// <param name="verb">The verb's name, <c>marketplace</c> or <c>ocharo</c>.</param>
     /// <param name="arguments">The arguments after the verb's name.</param>
-    internal static async Task<(int Exit, string Output, string Error)> RunAsync(WebApplication host, string verb, params string[] arguments)
-    {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = verb switch
+    internal static Task<(int Exit, string Output, string Error)> RunAsync(WebApplication host, string verb, params string[] arguments) =>
+        VerbOutput.CaptureAsync((output, error) => verb switch
         {
-            MarketplaceSetupVerb.Name => await MarketplaceSetupVerb.RunAsync(host.Services, arguments, output, error, CancellationToken.None),
-            OcharoSetupVerb.Name => await OcharoSetupVerb.RunAsync(host.Services, arguments, output, error, CancellationToken.None),
+            MarketplaceSetupVerb.Name => MarketplaceSetupVerb.RunAsync(host.Services, arguments, output, error, CancellationToken.None),
+            OcharoSetupVerb.Name => OcharoSetupVerb.RunAsync(host.Services, arguments, output, error, CancellationToken.None),
             _ => throw new ArgumentOutOfRangeException(nameof(verb), verb, "Name a setup verb."),
-        };
-
-        return (exit, output.ToString(), error.ToString());
-    }
+        });
 }

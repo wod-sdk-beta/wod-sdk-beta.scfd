@@ -4,6 +4,7 @@ import {
   DatePrecisionLevel,
   type FetchOutcomeType,
   type ChallengeType,
+  type HostPauseScopeType,
   type LinkSignalType,
   type LinkCheckRunKind,
   type PostDuplicateMatchType,
@@ -142,7 +143,12 @@ export interface RunModel {
 export interface HostHealthModel {
   readonly hostKey: string;
   readonly lane: string;
+  /** When the lane's work may be claimed again; absent when no pause holds it. */
   readonly pausedUntilUtc?: string;
+  /** Whose pause lasts longest, the whole host's or the lane's. */
+  readonly pauseScopeType?: HostPauseScopeType;
+  readonly pauseReasonType?: FetchOutcomeType;
+  readonly pauseChallengeType?: ChallengeType;
   readonly consecutiveFailures: number;
   readonly lastChallengeType?: ChallengeType;
   readonly queued: number;

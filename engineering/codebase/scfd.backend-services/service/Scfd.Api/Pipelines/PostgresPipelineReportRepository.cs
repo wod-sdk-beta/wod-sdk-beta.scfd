@@ -2,6 +2,7 @@ using System.Data;
 using Npgsql;
 using NpgsqlTypes;
 using Scfd.Api.Pipelines.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 namespace Scfd.Api.Pipelines;
 
@@ -18,13 +19,8 @@ internal static class PostgresPipelineReportRepository
         SELECT host_key,paused_until,retry_after_until,pause_reason FROM scfd.host_state WHERE host_key = ANY(@hosts)
         """;
 
-    /// <summary>Tells per host lane whether a claimable item belongs to a run kind the host's pause holds.</summary>
-    private const string HostHeldLanesSql = """
-        SELECT w.host_key,w.lane,bool_or(r.type<>'post_content_processing')
-        FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id
-        WHERE w.host_key = ANY(@hosts)
-          AND (w.state='queued' OR (w.state='running' AND w.lease_until<=@now))
-        GROUP BY w.host_key,w.lane
+    private const string LanePauseSql = """
+        SELECT host_key,lane,paused_until FROM scfd.host_lane WHERE host_key = ANY(@hosts) AND paused_until IS NOT NULL
         """;
 
     private const string Last24hSql = """
@@ -55,17 +51,18 @@ internal static class PostgresPipelineReportRepository
         return runs;
     }
 
-    /// <summary>Reads the pause of each given host and which of its lanes hold work that pause reaches.</summary>
+    /// <summary>Reads each given host's pause, each lane's own and which lanes hold work the host's reaches.</summary>
     /// <param name="dataSource">The store.</param>
     /// <param name="hostKeys">The hosts to read.</param>
     /// <param name="now">The time a running item's lease is judged against.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    /// <returns>Each host's pause and, per lane, whether the host's pause reaches its work.</returns>
-    internal static async Task<(Dictionary<string, HostStateModel> States, Dictionary<(string Host, string Lane), bool> HeldByLane)> ReadHostsAsync(
+    /// <returns>Each host's pause and, per lane, its own pause and whether the host's pause reaches its work.</returns>
+    internal static async Task<(Dictionary<string, HostStateModel> States, Dictionary<(string Host, string Lane), DateTimeOffset> LanePauses,
+        Dictionary<(string Host, string Lane), bool> HeldByLane)> ReadHostsAsync(
         NpgsqlDataSource dataSource, string[] hostKeys, DateTimeOffset now, CancellationToken ct)
     {
         var states = new Dictionary<string, HostStateModel>(StringComparer.Ordinal);
-        var heldByLane = new Dictionary<(string Host, string Lane), bool>();
+        var lanePauses = new Dictionary<(string Host, string Lane), DateTimeOffset>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await BeginReadOnlyAsync(connection, ct);
         await using (var command = new NpgsqlCommand(HostStateSql, connection, transaction))
@@ -81,16 +78,17 @@ internal static class PostgresPipelineReportRepository
                 };
         }
 
-        await using (var command = new NpgsqlCommand(HostHeldLanesSql, connection, transaction))
+        await using (var command = new NpgsqlCommand(LanePauseSql, connection, transaction))
         {
             command.Parameters.AddWithValue("hosts", hostKeys);
-            command.Parameters.AddWithValue("now", now);
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
-                heldByLane[(reader.GetString(0), reader.GetString(1))] = reader.GetBoolean(2);
+                lanePauses[(reader.GetString(0), reader.GetString(1))] = reader.GetFieldValue<DateTimeOffset>(2);
         }
 
-        return (states, heldByLane);
+        var heldByLane = await PostgresHostRepository.ReadHeldLanesAsync(connection, transaction, hostKeys, now, ct);
+
+        return (states, lanePauses, heldByLane);
     }
 
     /// <summary>Reads what the pipeline's runs of the last 24 hours used, per work kind.</summary>

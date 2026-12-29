@@ -83,18 +83,58 @@ public sealed class JoymeeCaptureReaderTests
         newRepair.ContentProjection.Should().NotBe(original.ContentProjection);
     }
 
+    [Theory]
+    [InlineData("<html></html>")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"id":1842}""")]
+    [InlineData("""{"id":1843,"title":"Another listing","status":1,"deal_type":2,"property_type":1,"region":{"id":59}}""")]
+    [InlineData("""{"id":1842,"title":"No facts"}""")]
+    [InlineData("""{"id":1842,"title":"No region","status":1,"deal_type":2,"property_type":1}""")]
+    public async Task Read_ShouldFail_WhenTheListingPageIsNotAListing(string body)
+    {
+        var result = await ReadAsync(Detail, body);
+
+        result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
+    }
+
+    [Theory]
+    [InlineData("<html></html>")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"results":[]}""")]
+    [InlineData("""{"page":1,"results":{}}""")]
+    [InlineData("""{"page":2,"results":[{"id":1842}]}""")]
+    [InlineData("""{"page":1,"results":[{"title":"No id"}]}""")]
+    public async Task Read_ShouldFail_WhenTheCatalogPageIsNotTheRequestedCatalog(string body)
+    {
+        var result = await ReadAsync(JoymeeSourceAdapter.RentCatalog, body);
+
+        result.Should().BeOfType<Result<CaptureReadResult>.Failure>();
+    }
+
+    [Fact]
+    public async Task Read_ShouldCaptureNothing_WhenTheListingStatesItIsOutsideTheRentalScope()
+    {
+        var result = await ReadAsync(Detail, Fixture.Replace("\"status\": 1", "\"status\": 2", StringComparison.Ordinal));
+
+        result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Should().BeEmpty();
+    }
+
     private static async Task<Capture> Read(string content)
     {
-        Result<CaptureReadResult> result = await new JoymeeCaptureReader().ReadAsync(new()
-        {
-            RequestUrl = new Uri(Detail),
-            FinalUrl = new Uri(Detail),
-            Body = Encoding.UTF8.GetBytes(content),
-            ContentType = "application/json",
-            StatusCode = 200,
-            FetchedAtUtc = new DateTimeOffset(2026, 11, 14, 12, 0, 0, TimeSpan.Zero),
-        });
+        Result<CaptureReadResult> result = await ReadAsync(Detail, content);
 
         return result.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value.Captures.Single();
     }
+
+    private static Task<Result<CaptureReadResult>> ReadAsync(string url, string content) => new JoymeeCaptureReader().ReadAsync(new()
+    {
+        RequestUrl = new Uri(url),
+        FinalUrl = new Uri(url),
+        Body = Encoding.UTF8.GetBytes(content),
+        ContentType = "application/json",
+        StatusCode = 200,
+        FetchedAtUtc = new DateTimeOffset(2026, 11, 14, 12, 0, 0, TimeSpan.Zero),
+    });
 }

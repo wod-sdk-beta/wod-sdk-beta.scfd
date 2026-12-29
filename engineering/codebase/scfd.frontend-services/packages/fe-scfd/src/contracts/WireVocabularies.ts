@@ -592,6 +592,16 @@ export const LinkCheckRunKind = {
 
 export type LinkCheckRunKind = (typeof LinkCheckRunKind)[keyof typeof LinkCheckRunKind];
 
+/** Defines what holds a host lane's work back, mirroring the backend `HostPauseScopeType`. */
+export const HostPauseScopeType = {
+  /** Refers to the pause or Retry-After of the whole host. */
+  Host: 'host',
+  /** Refers to the pause of the one lane. */
+  Lane: 'lane',
+} as const;
+
+export type HostPauseScopeType = (typeof HostPauseScopeType)[keyof typeof HostPauseScopeType];
+
 /** Defines the challenge a host last raised, as the Sources contract's `ChallengeType` names it. */
 export const ChallengeType = {
   /** Refers to a script interstitial. */

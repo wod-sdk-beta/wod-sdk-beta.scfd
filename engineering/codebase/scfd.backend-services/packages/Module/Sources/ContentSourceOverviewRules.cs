@@ -1,6 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
@@ -79,30 +80,40 @@ internal static class ContentSourceOverviewRules
     /// <param name="now">The clock's time.</param>
     internal static ContentSourceHealthModel Health(string hostKey, HostState? host, ContentSourceRefusalModel? refusal, DateTimeOffset now)
     {
-        DateTimeOffset? pausedUntil = null;
-        FetchOutcomeType? reason = null;
-        if (host?.PausedUntil is { } hostUntil && hostUntil > now)
-            (pausedUntil, reason) = (hostUntil, HostOutcome(host) ?? LaneOutcome(host));
-        if (host?.LanePausedUntil is { } laneUntil && laneUntil > now && (pausedUntil is null || laneUntil > pausedUntil))
-            (pausedUntil, reason) = (laneUntil, LaneOutcome(host) ?? HostOutcome(host));
+        var (pausedUntil, reason, _) = Pause(host?.PausedUntil, host?.PauseReason, host?.LanePausedUntil, host?.LaneReason, now);
 
         return new ContentSourceHealthModel
         {
             HostKey = hostKey,
             MinDelayMs = host?.MinDelayMs ?? ReadingPaceConstants.DefaultDelayMs,
             PausedUntil = pausedUntil,
-            PauseReasonType = pausedUntil is null ? null : reason,
+            PauseReasonType = reason,
             ConsecutiveFailures = Math.Max(host?.Failures ?? 0, host?.LaneFailures ?? 0),
             LastRefusal = refusal,
         };
     }
 
+    /// <summary>Picks the pause in force that lasts longest of a host's and a lane's; a tie is the host's.</summary>
+    /// <param name="hostUntil">When the host's pause ends, or null without one.</param>
+    /// <param name="hostReason">The host's stored pause reason.</param>
+    /// <param name="laneUntil">When the lane's pause ends, or null without one.</param>
+    /// <param name="laneChallenge">The challenge the lane stored.</param>
+    /// <param name="now">The time a pause is judged against.</param>
+    internal static (DateTimeOffset? Until, FetchOutcomeType? ReasonType, HostPauseScopeType? ScopeType) Pause(
+        DateTimeOffset? hostUntil, string? hostReason, DateTimeOffset? laneUntil, string? laneChallenge, DateTimeOffset now)
+    {
+        if (hostUntil > now && !(laneUntil > hostUntil))
+            return (hostUntil, HostOutcome(hostReason) ?? LaneOutcome(laneChallenge), HostPauseScopeType.Host);
+
+        return laneUntil > now ? (laneUntil, LaneOutcome(laneChallenge) ?? HostOutcome(hostReason), HostPauseScopeType.Lane) : (null, null, null);
+    }
+
     /// <summary>Reads the fetch outcome a host stored as its pause reason, in snake_case or the member name.</summary>
-    private static FetchOutcomeType? HostOutcome(HostState host) => SnakeCaseEnum<FetchOutcomeType>.ReadStored(host.PauseReason);
+    private static FetchOutcomeType? HostOutcome(string? reason) => SnakeCaseEnum<FetchOutcomeType>.ReadStored(reason);
 
     /// <summary>Reads the outcome behind the kind a lane stored; a captcha or an interstitial is a challenge.</summary>
-    private static FetchOutcomeType? LaneOutcome(HostState host) => host.LaneReason is null ? null
-        : SnakeCaseEnum<ChallengeType>.ReadStored(host.LaneReason) switch
+    private static FetchOutcomeType? LaneOutcome(string? challenge) => challenge is null ? null
+        : SnakeCaseEnum<ChallengeType>.ReadStored(challenge) switch
         {
             ChallengeType.WaitingRoom => FetchOutcomeType.WaitingRoom,
             ChallengeType.LoginWall => FetchOutcomeType.LoginRequired,
@@ -113,7 +124,7 @@ internal static class ContentSourceOverviewRules
 
     /// <summary>Represents a host's stored pace, pause and failures, with the worst of its lanes.</summary>
     /// <param name="MinDelayMs">The least gap between requests.</param>
-    /// <param name="PausedUntil">The host's own pause.</param>
+    /// <param name="PausedUntil">The later of the host's pause and its Retry-After.</param>
     /// <param name="PauseReason">Why the host paused itself.</param>
     /// <param name="Failures">The host's failures in a row.</param>
     /// <param name="LanePausedUntil">The latest lane pause.</param>

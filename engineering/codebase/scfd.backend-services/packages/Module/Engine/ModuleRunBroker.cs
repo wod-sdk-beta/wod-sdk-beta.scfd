@@ -173,7 +173,7 @@ internal sealed class ModuleRunBroker(
     {
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
 
-        return Result<IReadOnlyList<HostHealthModel>>.Ok(await PostgresHostRepository.ReadLanesAsync(connection, cancellationToken));
+        return Result<IReadOnlyList<HostHealthModel>>.Ok(await PostgresHostRepository.ReadLanesAsync(connection, clock.UtcNow, cancellationToken));
     }
 
     /// <inheritdoc />

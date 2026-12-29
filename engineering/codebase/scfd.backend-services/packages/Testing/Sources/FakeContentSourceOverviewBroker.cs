@@ -34,7 +34,6 @@ public sealed class FakeContentSourceOverviewBroker(
     IUtcClock clock) : IContentSourceOverviewBroker
 {
     private readonly Dictionary<Guid, ProcessedAnswerSeed> answers = [];
-    private readonly Dictionary<string, DateTimeOffset> pauses = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> failures = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, (long Pending, long Failed)> backlogs = [];
 
@@ -272,13 +271,7 @@ public sealed class FakeContentSourceOverviewBroker(
     /// <summary>Pauses a host until a moment, as a refusal would; the pause shows only while it lasts.</summary>
     /// <param name="hostKey">The host key, a source's handle in the fake.</param>
     /// <param name="until">When the pause ends.</param>
-    public void SeedHostPause(string hostKey, DateTimeOffset until)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(hostKey);
-
-        lock (posts.Gate)
-            pauses[hostKey] = until;
-    }
+    public void SeedHostPause(string hostKey, DateTimeOffset until) => runs.SeedHostPause(hostKey, until);
 
     /// <summary>Records a host's failures in a row, as failed requests would leave them; 0 clears them.</summary>
     /// <param name="hostKey">The host key, a source's handle in the fake.</param>
@@ -310,22 +303,14 @@ public sealed class FakeContentSourceOverviewBroker(
     /// <param name="isAvailable">Whether the host loaded the package; every source is available until set otherwise.</param>
     public void SeedAvailability(Guid contentSourceId, bool isAvailable) => registry.SetLoaded(contentSourceId, isAvailable);
 
-    /// <summary>Builds a source's host health from the run fake, with the seeded pause and failures.</summary>
+    /// <summary>Builds a source's host health from the run fake, with the seeded failures.</summary>
     private async Task<ContentSourceHealthModel> HealthAsync(ContentSourceModel source, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var health = await runs.HealthAsync(source, cancellationToken);
-        DateTimeOffset pausedUntil;
-        bool hostPaused;
+        var health = await runs.HealthAsync(source, now, cancellationToken);
         int failed;
 
         lock (posts.Gate)
-        {
-            hostPaused = pauses.TryGetValue(health.HostKey, out pausedUntil);
             failed = failures.GetValueOrDefault(health.HostKey, health.ConsecutiveFailures);
-        }
-
-        if (hostPaused && pausedUntil > now)
-            health = health with { PausedUntil = pausedUntil, PauseReasonType = FetchOutcomeType.Challenge };
 
         return health with { ConsecutiveFailures = failed };
     }

@@ -85,9 +85,14 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
             return Invalid("Joymee did not identify the requested listing.");
 
         var region = SourceJson.Property(root, "region");
+        long? status = SourceJson.Integer(root, "status"), dealType = SourceJson.Integer(root, "deal_type");
+        long? propertyType = SourceJson.Integer(root, "property_type"), regionId = SourceJson.Integer(region, "id");
 
-        if (SourceJson.Integer(root, "status") != Active || SourceJson.Integer(root, "deal_type") != LongTermRent
-            || SourceJson.Integer(root, "property_type") != Apartment || SourceJson.Integer(region, "id") != Tashkent)
+        // A listing outside the scope says so; one that says nothing is a page this reader does not know.
+        if (status is null || dealType is null || propertyType is null || regionId is null)
+            return Invalid("Joymee did not state the listing's status, deal type, property type and region.");
+
+        if (status != Active || dealType != LongTermRent || propertyType != Apartment || regionId != Tashkent)
             return Result<CaptureReadResult>.Ok(new() { IsComplete = false });
 
         string externalKey = id.ToString(CultureInfo.InvariantCulture);
