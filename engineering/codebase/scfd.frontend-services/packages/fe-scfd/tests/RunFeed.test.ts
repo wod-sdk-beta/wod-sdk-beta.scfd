@@ -221,6 +221,37 @@ describe('a console with a live run feed', () => {
     expect(api.asked().length).toBeLessThanOrEqual(aMinuteOfPolls);
   });
 
+  it('reads only the runs and the overview for a run whose status is the one shown', async () => {
+    const api = serve();
+    await openLive(api);
+    api.change('queued');
+    await wait(1000);
+    expect(api.asked()).toEqual(['/api/content-sources/overview', '/api/runs']);
+
+    // A move among the counters still reads every list.
+    api.change('running');
+    api.change('running');
+    await wait(PollMs);
+    expect(api.asked()).toEqual([...RunLists].sort());
+    api.change('running');
+    await wait(PollMs);
+    expect(api.asked()).toEqual(['/api/content-sources/overview', '/api/runs']);
+  });
+
+  it('reads the sources and pipelines again after their read failed, whatever the next change moves', async () => {
+    const api = serve();
+    const { session } = await openLive(api);
+    api.server.isDown = true;
+    api.change('running');
+    await wait(1000);
+    api.server.isDown = false;
+    await session.retryRuns();
+    api.asked();
+    api.change('running');
+    await wait(3000);
+    expect(api.asked()).toEqual([...RunLists].sort());
+  });
+
   it('reads again for a change that arrives while a refresh is out', async () => {
     const api = serve();
     const { session } = await openLive(api);

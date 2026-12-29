@@ -90,6 +90,8 @@ function mountHeader({
     pipelines: ref(shownPipelines),
     runs: ref(runs),
     capabilities: ref({}),
+    capabilityErrors: ref({}),
+    openCapabilities: () => () => undefined,
     client: ref(undefined),
     contentSourceOf: () => undefined,
     collectNow,

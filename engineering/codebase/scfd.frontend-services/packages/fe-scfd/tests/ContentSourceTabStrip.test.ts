@@ -1,9 +1,12 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import ContentSourcePanel from '../src/admin/scfdConsole/ContentSourcePanel.vue';
 import { ScfdConsoleKey, type ContentSourceTab } from '../src/admin/scfdConsole/ScfdConsole';
 import type { ContentSourceOverviewModel } from '../src/contracts';
+import { loadViews } from './LoadedViews';
+
+beforeAll(loadViews);
 
 const wrappers: ReturnType<typeof mount>[] = [];
 

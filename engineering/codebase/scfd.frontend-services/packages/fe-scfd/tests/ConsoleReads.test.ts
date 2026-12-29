@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createFeedbackBus } from '@wod-sdk-beta/fe/feedback';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, type Component } from 'vue';
 import type { ScfdConsole } from '../src/admin';
 import AvailableContentSources from '../src/admin/scfdConsole/AvailableContentSources.vue';
@@ -19,6 +19,10 @@ import SubscribersPanel from '../src/admin/scfdConsole/SubscribersPanel.vue';
 import { PipelinePollMs } from '../src/admin/scfdConsole/UsePipelineStages';
 import type { ScheduleModel } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
+import { StageLimits } from './StageLimits';
+import { loadViews } from './LoadedViews';
+
+beforeAll(loadViews);
 
 /** The console over a session that reads and writes a scripted API, one answer per route. */
 
@@ -295,6 +299,7 @@ describe('a second edit of a stage', () => {
           isAvailable: true,
           schedule: { ...captureOf({ every: 'PT1H' }), type: 'postFollowUpCapture', stage },
           options: stage,
+          limits: StageLimits.postFollowUpCapture,
           runs: [],
         },
       ]);
@@ -337,7 +342,16 @@ describe('a schedule written after a stage change', () => {
       'GET /api/pipelines': (_init, n) =>
         read(n, () => ok([pipelineOf('p1', { schedules: [captureOf({ every: 'PT6H' }), followUp()] })])),
       'GET /api/pipelines/p1/stages': () =>
-        ok([{ type: 'postFollowUpCapture', isAvailable: true, schedule: followUp(), options: stage, runs: [] }]),
+        ok([
+          {
+            type: 'postFollowUpCapture',
+            isAvailable: true,
+            schedule: followUp(),
+            options: stage,
+            limits: StageLimits.postFollowUpCapture,
+            runs: [],
+          },
+        ]),
       'PUT /api/pipelines/p1/stages': (init) => {
         stage = (JSON.parse(String(init!.body)) as { stage: typeof stage }).stage;
         return ok(true);
@@ -454,7 +468,13 @@ describe('a write whose answer is lost', () => {
   });
 
   it('reads the stages again after a stage run that got no answer', async () => {
-    const stage = { type: 'postFollowUpCapture', isAvailable: true, options: { batchSize: 20 }, runs: [] };
+    const stage = {
+      type: 'postFollowUpCapture',
+      isAvailable: true,
+      options: { batchSize: 20 },
+      limits: StageLimits.postFollowUpCapture,
+      runs: [],
+    };
     const api = serve({
       'GET /api/pipelines/p1/stages': () => ok([{ ...stage, pending: 1, failed: 0 }]),
       'POST /api/runs': () => failed(504),
@@ -476,7 +496,13 @@ describe('a write whose answer is lost', () => {
   it('holds Run now until the stages are read once, so one lost answer queues no second run', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let isDown = false;
-    const stage = { type: 'postFollowUpCapture', isAvailable: true, options: { batchSize: 20 }, runs: [] };
+    const stage = {
+      type: 'postFollowUpCapture',
+      isAvailable: true,
+      options: { batchSize: 20 },
+      limits: StageLimits.postFollowUpCapture,
+      runs: [],
+    };
     const api = serve({
       'GET /api/pipelines/p1/stages': () => (isDown ? failed(503) : ok([{ ...stage, pending: 1, failed: 0 }])),
       'POST /api/runs': () => failed(502),
@@ -504,10 +530,16 @@ describe('a write whose answer is lost', () => {
 
   it.each([
     ['a source’s Pipelines tab', ContentSourcePipelinesTab, { source: { ...overview, sections: [section] } }],
-    ['the section’s page', PipelinePanel, { pipelineId: 'p1' }],
-    ['the stage’s page', PipelinePanel, { pipelineId: 'p1', stage: 'postFollowUpCapture' }],
+    ['the section’s page', PipelinePanel, { pipelineId: 'p1', tab: 'overview' }],
+    ['the stage’s page', PipelinePanel, { pipelineId: 'p1', stage: 'postFollowUpCapture', tab: 'overview' }],
   ])('never offers Run now on %s before the stages read after it lands', async (_place, panel, props) => {
-    const stage = { type: 'postFollowUpCapture', isAvailable: true, options: { batchSize: 20 }, runs: [] };
+    const stage = {
+      type: 'postFollowUpCapture',
+      isAvailable: true,
+      options: { batchSize: 20 },
+      limits: StageLimits.postFollowUpCapture,
+      runs: [],
+    };
     const stages = () => ok([{ ...stage, pending: 1, failed: 0 }]);
     let release: (() => void) | undefined;
     let isHeld = false;
@@ -635,6 +667,88 @@ describe('a runs retry', () => {
     await retried;
     await settle();
     expect(session.runsOf('p1').map((run) => run.id)).toEqual(['r1']);
+  });
+});
+
+describe('what a page load asks for', () => {
+  const Capabilities = `GET /api/content-sources/${Source}/capabilities`;
+  const capabilities = () =>
+    ok({
+      contentSourceId: Source,
+      workTypes: ['capture'],
+      configuration: { displayName: 'A.uz', readinessType: 'ready', scopeSchema: {} },
+    });
+
+  it('is each list once, and no source’s capabilities while no page shows them', async () => {
+    const api = serve({ [Capabilities]: capabilities });
+    await open(api, HomePanel);
+    expect(api.sent().sort()).toEqual([
+      'GET /api/content-publishers',
+      'GET /api/content-sources',
+      'GET /api/content-sources/catalog',
+      'GET /api/content-sources/overview',
+      'GET /api/pipelines',
+      'GET /api/runs',
+      'GET /api/subscriptions',
+      'GET /api/tenants',
+    ]);
+  });
+
+  it('names a pipeline’s section from the overview, with its language where two share a name', async () => {
+    const sections = [
+      { pipelineId: 'p1', name: 'A · Events', label: 'Events', locale: 'ru', isPaused: false },
+      { pipelineId: 'p2', name: 'A · Events', label: 'Events', locale: 'uz', isPaused: false },
+      { pipelineId: 'p3', name: 'A · Theatre', label: 'Theatre', locale: 'ru', isPaused: false },
+      { pipelineId: 'p4', name: 'Archive', isPaused: false },
+    ];
+    const pipelines = [...['p1', 'p2', 'p3', 'p4'].map((id) => pipelineOf(id)), pipelineOf('p5', { scope: {} })];
+    const { session } = await open(
+      serve({
+        'GET /api/content-sources/overview': () => ok([{ ...overview, sections }]),
+        'GET /api/pipelines': () => ok(pipelines),
+      }),
+    );
+    expect(pipelines.map(({ id }) => session.sectionLabel(id))).toEqual([
+      'Events · Russian',
+      'Events · Uzbek',
+      'Theatre',
+      'Archive',
+      'Whole source',
+    ]);
+    expect([session.sectionParts('p1'), session.sectionParts('p4')]).toEqual([
+      { name: 'Events', locale: 'ru' },
+      { name: 'Archive' },
+    ]);
+  });
+
+  it('is a source’s capabilities once, however many parts of its page show them', async () => {
+    const api = serve({ [Capabilities]: capabilities });
+    const { session } = await open(api, PostPanel, { contentSourceId: Source, postId: 'x1' });
+    expect(api.count(Capabilities)).toBe(1);
+    const close = session.openCapabilities(Source);
+    await session.refresh();
+    close();
+    expect(api.count(Capabilities)).toBe(1);
+  });
+
+  it('asks no more for capabilities that failed once no page shows them', async () => {
+    const api = serve({ [Capabilities]: () => failed(503) });
+    const { session } = await open(api);
+    const close = session.openCapabilities(Source);
+    await settle();
+    await session.refresh();
+    expect(api.count(Capabilities)).toBe(2);
+    close();
+    await session.refresh();
+    expect(api.count(Capabilities)).toBe(2);
+  });
+
+  it('keeps the lists on screen as they are when the answers say the same', async () => {
+    const { session } = await open(serve({ 'GET /api/runs': () => ok([runOf('r1')]) }));
+    const shown = () => [session.overviews.value, session.pipelines.value, session.runs.value, session.tenants.value];
+    const before = shown();
+    await session.refresh();
+    expect(shown().every((list, index) => list === before[index])).toBe(true);
   });
 });
 
@@ -868,6 +982,8 @@ describe('a read that never answers', () => {
     const key = `GET /api/content-sources/${Source}/capabilities`;
     const api = serve({ [key]: (init, n) => (n === 1 ? hang(init) : ok({ contentSourceId: Source, workTypes: [] })) });
     const { session } = await open(api);
+    session.openCapabilities(Source);
+    await settle();
     expect(session.capabilityErrors.value[Source]).toBeUndefined();
     await timeOut();
     expect(session.capabilityErrors.value[Source]).toBeTruthy();

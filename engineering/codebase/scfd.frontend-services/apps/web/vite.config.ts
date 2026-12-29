@@ -1,4 +1,7 @@
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { colorModeScript } from '@wod-sdk-beta/fe/foundation/primitives';
@@ -46,6 +49,24 @@ function themeScript(): Plugin {
   };
 }
 
+/** Writes `.br` and `.gz` files beside each built text file over 1 KB; the host serves them as they are. */
+function compressedFiles(): Plugin {
+  return {
+    name: 'scfd-compressed-files',
+    writeBundle({ dir = 'dist' }) {
+      for (const name of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+        if (!/\.(css|html|js|json|mjs|svg|txt|webmanifest|xml)$/.test(name)) continue;
+        const file = join(dir, name);
+        const source = readFileSync(file);
+        if (source.length <= 1024) continue;
+        const brotli = { [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY };
+        writeFileSync(`${file}.br`, brotliCompressSync(source, { params: brotli }));
+        writeFileSync(`${file}.gz`, gzipSync(source, { level: constants.Z_BEST_COMPRESSION }));
+      }
+    },
+  };
+}
+
 export default defineConfig(({ command, mode }) => {
   // This app's env files and the shell, which wins.
   const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
@@ -61,6 +82,7 @@ export default defineConfig(({ command, mode }) => {
       tailwindcss(),
       themeStyles(),
       themeScript(),
+      compressedFiles(),
       ...(command === 'serve' && https ? [mkcert()] : []),
       {
         name: 'scfd-console-manifest',

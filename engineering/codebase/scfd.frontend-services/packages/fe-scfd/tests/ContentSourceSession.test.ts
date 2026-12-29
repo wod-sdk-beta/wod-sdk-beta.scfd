@@ -111,6 +111,8 @@ describe('source session recovery', () => {
 
   it('can retry capability failure without discarding its last usable metadata', async () => {
     const { session, fail } = await fixture();
+    session.openCapabilities('source');
+    await flushPromises();
     fail.add('/api/content-sources/source/capabilities');
     await session.retryCapabilities('source');
     expect(session.capabilityErrors.value['source']).toBeTruthy();

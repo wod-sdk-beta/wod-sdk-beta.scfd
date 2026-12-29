@@ -189,7 +189,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
   posts it had); then `3 failed` when items failed. `withReason` appends why the run stopped when that says more than
   its status: `page limit`, `rate limited`.
 - A value of a newer server, such as a run's kind or a source's state, reads as its own code in words (`workLabelOf`,
-  `codeToWords`), so a page drawn by an older console never breaks on it.
+  `wordsOfCode`), so a page drawn by an older console never breaks on it.
 - A run's kind reads lowercase in a sentence and by the stage's initials when `compact` suits a row, a cell or a chip;
   a kind without initials keeps its lowercase words either way, and a legacy full collection is `collection`. Headings
   and sentences keep the full pipeline name.
@@ -360,6 +360,11 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   (what the source gave), Processed (what the AI made of it), Pipelines, Runs and, for operators,
   Settings tabs. A tab label carries no count -- each tab counts in its own filter summary. Each tab is its own place,
   `/sources/{id}/{tab}`, so a change goes through the host app's router.
+- Each tab of a source and each view of a pipeline is a chunk of its own (`ContentSourceViews`, `PipelineViews`): the open
+  one loads beside the page's first reads, the others and the details of a canvas's node once the browser is idle. A tab
+  still loading holds a place as tall as the screen (`lazyView`), so nothing above it moves. One that did not load says
+  so, and **Retry** reloads the page, since a browser keeps a failed chunk until then. A new tab joins the loaders in
+  those files.
 - The tab strip scrolls sideways on a narrow screen and fades the edge with more tabs; labels drop to `text-xs` on a
   phone. The open tab is centred by setting the strip's own `scrollLeft` from the tab's offset in it (the strip is its
   offset parent), never `scrollIntoView`, so the page does not scroll. Centre again when the strip changes width (a
@@ -394,7 +399,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   It is a size container (`@container`), so its summary reads `12 / 88` once the bar is under 300px wide.
 - The `N new` pill sticks under the open tab's filter bar (under the tab row too on a phone); its sticky `top` is
   important, as it overrides the pill's own `top-2`. `ContentSourcePanel` measures the drawn heights of the tab row and the
-  open tab's filter bar into variables for them; a part with no box measures 0 and sets no variable.
+  open tab's filter bar into variables for them, the bar once its tab's code is here; a part with no box measures 0 and
+  sets no variable.
 - `SourceSticky.browser.ts` measures the stack on a desktop and a phone: what stays while the tab scrolls, and the
   space between its parts.
 
@@ -524,6 +530,9 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   icon. A row's dates cell reads the two ages, each with its exact time on hover; the section and dates columns drop
   when the tab is narrower than 46rem. A post gone from its source says when it was removed (`goneAt`), here and on its
   page.
+- A Posts card (`ContentSourcePostCard`) asks for the photo of its shown slide only. The two beside it follow once the
+  reader hovers, touches or focuses the card or turns a slide, so a swipe meets a drawn photo. A drawn photo stays
+  drawn, so a private copy is fetched once while the card is mounted.
 - Posts pages load through `useLoadMore`: `Show more` once, then by scroll, which stays automatic across a filter, sort
   or search change. A new or finished collection, tab focus and a return to the tab refresh the head; new posts wait
   behind the `N new` pill while the reader is away from the top.
@@ -654,7 +663,8 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   `ConnectionStore`, `AccessStore` (operator and scopes), `ActionStore` (one write at a time, and its notices),
   `ContentSourcesStore`, `PipelinesStore`, `RunsStore`, `PostsStore`, `SubjectsStore` and `SubscribersStore`. A new
   read or action goes into its area's store and one line of `createScfdConsole`'s answer.
-- Connecting loads the visible registry before the workspace shows. A refused key or sign-in drops the client; any other
+- Connecting loads the visible registry before the workspace shows, and the pool's first refresh takes that source list
+  instead of asking for it again. A refused key or sign-in drops the client; any other
   failure keeps it, so `retryConnect` can try again without a reload.
 - A console that connects with an API key learns from the source catalog whether the key operates SCFD: 401 and 403 say it
   does not; a 500 is past the access check, so it says the key does; any other failure fails the connect.
@@ -662,14 +672,23 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   then the server decides, and the console promises nothing and offers no Register form.
 - `ConsolePool` holds everything the console reads of the open workspace and keeps on screen, apart from the session's
   actions: one slot per list, each with its own state, so a list shows as soon as it arrives. Every read ends within 15
-  seconds, as failed when it hangs.
+  seconds, as failed when it hangs. An answer that says the same as the one on screen keeps the old value, so a read
+  that brings nothing new draws nothing (`createReadSlot`).
+- A source's adapter metadata is read for the part of the page that shows it -- the source's header, its Pipelines and
+  Settings tabs, a post -- through `useContentSourceCapabilities`, once per connection. Lists never ask for it: a
+  section's name comes with its overview row (`label`, `locale`).
 - The pool follows the client's `runFeed` (`RunFeedClient` in the kit) over one connection per console. By default it is
   the hub of [contract.md § Run feed](../architecture/contract.md#run-feed): a cookie session opens a WebSocket without
   negotiation; a console with an API key uses long polling, since a browser puts no header on a WebSocket. A client with
   its own `fetch` has no feed unless `createScfdClient` is given one, and a session that may not read runs opens none.
-- While the feed is connected nothing is asked on a timer. A change reads the four lists a run moves (runs, sources,
-  pipelines, overviews): 250 ms after the first, once for all that arrive together, then at most every three seconds,
-  which is 80 requests a minute under a steady stream. A change that arrives during a read gets the next one.
+- While the feed is connected nothing is asked on a timer. A change of a run's status reads the four lists a run moves
+  (runs, sources, pipelines, overviews); one whose status is on screen already moved only the run's counters and reads the
+  runs and the overviews. Either way it is 250 ms after the first, once for all that arrive together, then at most every
+  three seconds: 40 requests a minute while a run counts on, 80 under a steady stream of new and ended runs. A change that
+  arrives during a read gets the next one.
+- `useRunAudit` follows one run. A canvas reads its run, attempts and step sums when the feed names the run, at most once a
+  second, and every five seconds in case the feed missed something; without a feed it polls every second. A run's log
+  polls every four.
 - The other lists (publishers, subscriptions, subscribers) and other operators' edits are read again when the browser tab
   is seen again and after every write. A hidden tab asks nothing. A failed read brings the timer back until one succeeds;
   one the server refused (401, 403) does not, since another try cannot change it. A list it forbids (403) is left out of
@@ -800,8 +819,9 @@ them away and drops the demo client and its data.
   is paused after three refusals in a row, Concerts' discovery failed, its processing was cancelled and 12 found links
   wait for a Post FollowUp Capture; Exhibitions' discovery is overdue and its processing is running. uzexpocentre.uz
   failed once. caex.uz is healthy.
-- A run started in the demo waits 2 seconds, works 2 seconds and completes, whoever reads it; each step goes out on the
-  demo's own run feed (`DemoRunFeed`), which is always connected, so the console shows it as it does the hub's.
+- A run started in the demo waits 2 seconds, works 0.9 seconds on each step of two items (2 seconds for a run without
+  steps) and completes, whoever reads it; each step goes out on the demo's own run feed (`DemoRunFeed`), which is always
+  connected, so the console shows it as it does the hub's.
 - The run the demo keeps in progress never ends, so the Overview always has a running stage. A stage schedule's
   stored next time stands in for a scheduler that has not caught up; it comes due at that time, else rolled forward from
   its newest run by its interval.
@@ -816,6 +836,7 @@ them away and drops the demo client and its data.
   attention.
 - `GET api/runs` answers the newest runs of each named pipeline, or of every pipeline, as the service does; an unknown
   pipeline is 404.
+- `GET api/runs/{id}/steps` sums the demo run's own attempts by step, as the service sums a run's.
 - Runs answer `GET api/content-sources/{id}/runs`: newest queued first, the id breaking a tie; filtered by pipeline,
   attention and a finished-time range `[from, to)` that drops the active runs; with the source's counts per pipeline over
   the whole history. The page token is base64url of the run's queue time and id, as the service's keyset tokens are.
@@ -841,6 +862,7 @@ them away and drops the demo client and its data.
 the demo on its own port and stops it after. The package build must exist first (`pnpm build:packages`), as for
 `dev:demo`. `KeyRoutes.browser.ts` opens every key route at the sizes of `widths-automated.md`, and its assertions are
 generic only. `LiveRuns.browser.ts` shows a started run move on by itself while a quiet console asks nothing.
+`LazyViews.browser.ts` opens a tab whose code came while the page was idle, and one whose code did not load.
 
 A component test asserts what an operator sees or does -- a role, a name, words, a state -- never a class. What only a
 browser can measure is measured here: `ConsoleLayout.browser.ts` (the source page's header, filter bar and cards, the
@@ -870,8 +892,8 @@ sets `--coarse-hit-gap` to its own gap, so no touch hit area covers a neighbour.
   commit.
 - Each size starts from a fresh load, as a person opening the page on that device would: a mobile WebKit page resized in
   place keeps its old visual viewport. `settle` waits until the layout holds still -- two equal signatures 120ms apart,
-  with no animation or transition running and every image settled but a lazy one below the screen -- and fails a page
-  that never does.
+  with no animation or transition running, every view's code here and every image settled but a lazy one below the
+  screen -- and fails a page that never does.
 - The probes in `Probe.ts` run inside the page: each is self-contained, as Playwright sends its source, so none may use
   anything outside its own body.
 - `neutralScrollbarsScript` draws no scrollbar in any run. Thickness follows the OS setting (classic or overlay), not the

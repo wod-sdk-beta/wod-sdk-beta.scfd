@@ -1,4 +1,5 @@
 import { ref, shallowRef, type Ref, type ShallowRef } from 'vue';
+import { deepEqual } from '@wod-sdk-beta/fe/foundation/collections';
 import { ApiFailureExtensions, ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
@@ -20,9 +21,7 @@ export function timed(signal?: AbortSignal): AbortSignal {
 }
 
 /** The failure of a write that got no answer, which may have landed. */
-export const UnansweredWrite = ApiFailureFactory.create('timeout', undefined, {
-  detail: 'No answer came back, so the result is unknown. Check what is on screen before trying again.',
-});
+export const UnansweredWrite = ApiFailureFactory.create('timeout');
 
 /** The deadline one write runs under, longer than a read's, so a hung write always ends. */
 export function writeDeadline(): AbortSignal {
@@ -44,7 +43,7 @@ export function isReadKnown(state: ReadState): boolean {
   return state === ReadState.Ready || state === ReadState.Stale;
 }
 
-/** The state after a failed read: a value already loaded stays on screen as stale. */
+/** The state after a failed read: a value already loaded stays on screen as stale. @internal */
 function stateAfterFailure(previous: ReadState): ReadState {
   return isReadKnown(previous) ? ReadState.Stale : ReadState.Unavailable;
 }
@@ -76,7 +75,13 @@ export interface ReadSlot<T> {
   reset(): void;
 }
 
-export function createReadSlot<T>(empty: T): ReadSlot<T> {
+/** How a slot reads its answers. */
+export interface ReadSlotOptions {
+  /** Whether a 404 says the server has no such value, for one thing read by its id; a failed read otherwise. */
+  readonly canBeMissing?: boolean;
+}
+
+export function createReadSlot<T>(empty: T, options: ReadSlotOptions = {}): ReadSlot<T> {
   const data = shallowRef(empty) as ShallowRef<T>;
   const state = ref<ReadState>(ReadState.Loading);
   let isRetryable = false;
@@ -89,8 +94,10 @@ export function createReadSlot<T>(empty: T): ReadSlot<T> {
     async land(signal, read) {
       const result = await settle(read);
       if (signal.aborted) return result;
-      if (result.ok) data.value = result.value;
-      state.value = result.ok ? ReadState.Ready : stateAfterFailure(state.value);
+      // An answer that says the same keeps the old value, so nothing on screen is drawn again for it.
+      if (result.ok && !deepEqual(data.value, result.value)) data.value = result.value;
+      const isMissing = options.canBeMissing && !result.ok && result.failure.status === HttpStatus.NotFound;
+      state.value = result.ok ? ReadState.Ready : isMissing ? ReadState.Missing : stateAfterFailure(state.value);
       isRetryable = !result.ok && !isRefused(result.failure);
       return result;
     },

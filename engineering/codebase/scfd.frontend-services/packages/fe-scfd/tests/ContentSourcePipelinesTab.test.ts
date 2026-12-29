@@ -23,6 +23,8 @@ const source = {
 function show() {
   session = {
     capabilities: shallowRef({}),
+    capabilityErrors: shallowRef({}),
+    openCapabilities: () => () => undefined,
     client: shallowRef(undefined),
     focusedPipelineId: shallowRef(''),
     canOperate: shallowRef(false),

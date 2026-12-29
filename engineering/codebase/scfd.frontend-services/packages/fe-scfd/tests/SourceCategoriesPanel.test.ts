@@ -74,6 +74,7 @@ async function mountPanel(setup: Setup = {}) {
     pipelineState: ref('ready'),
     capabilities: shallowRef(setup.loaded === false ? {} : { anons: { workTypes: ['capture'] } }),
     capabilityErrors: shallowRef({}),
+    openCapabilities: () => () => undefined,
     sectionsOf: () => (setup.loaded === false ? [] : [concerts, theatre, expo]),
     sectionLabel: (id: string) => (id === 'p-extra' ? 'Other' : id),
     canCapture: () => true,

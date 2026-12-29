@@ -459,6 +459,7 @@ async function mountOverview(summary: ContentSourceSummaryModel, worker?: boolea
     sectionsOf: () => listed,
     capabilities: shallowRef({ anons: { workTypes: ['capture'] } }),
     capabilityErrors: shallowRef({}),
+    openCapabilities: () => () => undefined,
     canCapture: () => true,
     contentSourceOf: () => undefined,
     setSectionCollecting: vi.fn(async () => true),

@@ -1,37 +1,35 @@
 <script setup lang="ts">
-import { computed, shallowRef, ref, useId, watch } from 'vue';
+import { computed, ref, shallowRef, useId, watch } from 'vue';
+import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
+import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
-import { type RunModel, PipelineStageKind, ScfdScopeConstants } from '../../contracts';
-
-import type { ScheduleModel } from '../../contracts/PipelineModel';
-
-import type { PipelineStageModel, PipelineStageOptions } from '../../contracts/PipelineStagesModel';
-
+import {
+  type PipelineStageModel,
+  type PipelineStageOptions,
+  type RunModel,
+  type ScheduleModel,
+  PipelineStageKind,
+  ScfdScopeConstants,
+} from '../../contracts';
+import { activeRun } from './ConsoleFormat';
+import { consoleLocale, consoleTexts } from './ConsoleLanguage';
 import ConsoleLink from './ConsoleLink.vue';
 import { UnansweredWrite } from './ConsoleRead';
+import { clockOf } from './DateWords';
 import { failureText } from './FailureText';
-
-import { useScfdConsole, type ConsolePlace } from './ScfdConsole';
-
-import PillIcon from './PillIcon.vue';
-import { activeRun } from './ConsoleFormat';
-import { RunTones, workLabelOf } from './PipelineActivity';
-
-import { gapWords, parallelWords, postBatchLimit, scheduleWords, walkWords } from './PipelineSchedule';
-
-import PipelineStageSettings from './PipelineStageSettings.vue';
 import { modelLabel } from './ModelAnswerWords';
-
+import PillIcon from './PillIcon.vue';
+import { modelOfStage, RunTones, workLabelOf } from './PipelineActivity';
+import { gapWords, parallelWords, scheduleWords, walkWords } from './PipelineSchedule';
+import PipelineStageSettings from './PipelineStageSettings.vue';
+import { PlaceKind } from './PlaceKind';
+import { Glyph } from './PostGlyphs';
 import ProviderMark from './ProviderMark.vue';
 import RunFacts from './RunFacts.vue';
-import { clockOf } from './DateWords';
 import { statusWords } from './RunWords';
-import { CoarseHitArea, Padding, Size } from '@wod-sdk-beta/fe/foundation/styles';
-import { Glyph } from './PostGlyphs';
-
-import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
-import { PlaceKind } from './PlaceKind';
+import { useScfdConsole, type ConsolePlace } from './ScfdConsole';
+import StopRunButton from './StopRunButton.vue';
 
 /** Digits and nothing else. @internal */
 const WholeNumber = /^[0-9]+$/;
@@ -50,6 +48,8 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ updated: [run?: RunModel] }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().pipelines);
+const words = computed(() => texts.value.card);
 const unavailableReasonId = useId();
 /** Stage settings follow the server's rule: `pipelines:manage`. */
 const canEdit = computed(
@@ -62,6 +62,8 @@ const canRun = computed(
 const showsRun = computed(
   () => canRun.value || (!!props.unavailableReason && session.can(ScfdScopeConstants.pipelinesRun)),
 );
+/** Only an operator may stop a run, also one an unavailable source left waiting. */
+const canStop = computed(() => session.canOperate.value && session.can(ScfdScopeConstants.pipelinesRun));
 const submitted = shallowRef<RunModel>();
 const executing = computed(() => activeRun(props.stage.runs) ?? submitted.value);
 const latest = computed(() => executing.value ?? props.stage.runs[0]);
@@ -75,11 +77,7 @@ const name = computed(() => workLabelOf(props.stage.type));
 const savedBatch = ref(props.stage.options.batchSize);
 const editedBatch = ref<string>();
 const batchText = computed(() => editedBatch.value ?? String(savedBatch.value));
-const batchLimit = computed(() =>
-  props.stage.type === PipelineStageKind.PostPreviewCapture
-    ? undefined
-    : postBatchLimit(props.stage.type, props.stage.options.model),
-);
+const batchLimit = computed(() => props.stage.limits.maxBatchSize);
 const inputMax = computed(() => Math.max(batchLimit.value ?? 0, savedBatch.value));
 const batchChanged = computed(
   () =>
@@ -102,13 +100,15 @@ const latestPlace = computed<ConsolePlace | undefined>(() =>
 const queueWords = computed(() => {
   const { pending, failed } = props.stage;
   if (pending === undefined) return undefined;
-  return failed ? `${pending} queued · ${failed} failed` : `${pending} queued`;
+  const { queued, failed: failedOf } = texts.value;
+  return [queued(pending), ...(failed ? [failedOf(failed)] : [])].join(' · ');
 });
-const processing = computed(() => props.stage.type === PipelineStageKind.PostContentProcessing);
-const model = computed(() => (processing.value ? props.stage.options.model?.trim() || undefined : undefined));
+const model = computed(() => modelOfStage(props.stage));
 const processor = computed(() => {
   const key = props.stage.options.processor;
-  return processing.value && key ? (props.stage.processorLabels?.[key] ?? key) : undefined;
+  return props.stage.type === PipelineStageKind.PostContentProcessing && key
+    ? (props.stage.processorLabels?.[key] ?? key)
+    : undefined;
 });
 /** The provider mark's tooltip: the processor and the prompt version it runs. */
 const markLines = computed(() =>
@@ -170,7 +170,7 @@ async function saveOptions(changes: Partial<PipelineStageOptions>) {
     const body = { ...setting, stage: { ...options, ...changes } };
     const result = await session.writeStage((api, signal) => api.pipelineStages.save(props.pipelineId, body, signal));
     if (result?.ok) return true;
-    if (result) message.value = failureText(result.failure) || 'Stage could not be updated.';
+    if (result) message.value = failureText(result.failure) || words.value.notUpdated;
     return false;
   } finally {
     sending.value = false;
@@ -203,7 +203,7 @@ async function run() {
       submitted.value = activeRun([result.value]);
       emit('updated', result.value);
     } else if (result) {
-      message.value = failureText(result.failure) || 'The stage could not be queued.';
+      message.value = failureText(result.failure) || words.value.notQueued;
       // The run may be queued: Run stays off until the stages are read again.
       if (result.failure === UnansweredWrite) emit('updated');
     }
@@ -225,7 +225,7 @@ async function run() {
               :to="{ kind: PlaceKind.Pipeline, id: pipelineId, stage: stage.type }"
               class="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
               :class="['relative', CoarseHitArea.After]"
-              v-bind="{ 'aria-label': `Open ${name} pipeline` }"
+              v-bind="{ 'aria-label': words.openStage(name) }"
             >
               {{ name }}
               <PillIcon :name="Glyph.ArrowRight" :size="14" />
@@ -235,10 +235,10 @@ async function run() {
           <InertPill v-if="latest" :variant="RunTones[latest.status]">
             {{ statusWords(latest.status) }}
           </InertPill>
-          <InertPill v-if="!enabled" :variant="InertPillVariant.Neutral">disabled</InertPill>
+          <InertPill v-if="!enabled" :variant="InertPillVariant.Neutral">{{ texts.disabled }}</InertPill>
         </div>
         <RunFacts v-if="latest" :run="latest" compact v-bind="latestPlace ? { to: latestPlace } : {}" />
-        <p v-else class="text-xs text-muted-foreground">No runs yet.</p>
+        <p v-else class="text-xs text-muted-foreground">{{ words.noRuns }}</p>
       </header>
       <div
         v-if="model || processor"
@@ -254,7 +254,7 @@ async function run() {
           v-bind="{ 'data-stage-processor': '' }"
         >
           <template #leading><PillIcon :name="Glyph.Other" /></template>
-          {{ processor.toLowerCase() }}
+          {{ processor.toLocaleLowerCase(consoleLocale()) }}
         </InertPill>
       </div>
       <div class="flex min-w-0 flex-col items-start gap-2">
@@ -273,16 +273,16 @@ async function run() {
               step="1"
               :value="batchText"
               :disabled="busy"
-              :aria-label="`Batch size for ${name}`"
+              :aria-label="words.batchSize(name)"
               :aria-describedby="batchHint"
               class="w-12 bg-transparent pl-1 focus-visible:outline-hidden"
               @input="editBatch"
               @blur="restoreEmptyBatch"
               @keydown.esc.stop="editedBatch = undefined"
             />
-            <span>posts per run</span>
+            <span>{{ words.postsPerRun(Number(batchText || savedBatch)) }}</span>
           </InertPill>
-          <span :id="batchHint" class="sr-only">1–{{ batchLimit }} posts per run. Press Enter to save.</span>
+          <span :id="batchHint" class="sr-only">{{ words.batchHint(batchLimit) }}</span>
           <Button
             v-if="batchChanged"
             :type="ButtonType.Submit"
@@ -290,7 +290,7 @@ async function run() {
             :variant="ButtonVariant.Outline"
             :is-loading="busy"
           >
-            Apply
+            {{ words.apply }}
           </Button>
         </form>
         <InertPill
@@ -300,7 +300,7 @@ async function run() {
           class="tabular-nums"
         >
           <template #leading><PillIcon :name="Glyph.All" /></template>
-          {{ savedBatch }} posts per run
+          {{ words.postsPerRunOf(savedBatch) }}
         </InertPill>
         <PipelineStageSettings
           v-if="canEdit"
@@ -355,7 +355,7 @@ async function run() {
           :size="Size.Lg"
         >
           <template #leading><PillIcon :name="Glyph.History" /></template>
-          next {{ clockOf(schedule.nextDueAtUtc) }}
+          {{ texts.next(clockOf(schedule.nextDueAtUtc)) }}
         </InertPill>
       </div>
       <p v-if="unavailableReason" :id="unavailableReasonId" class="text-sm text-muted-foreground">
@@ -364,33 +364,35 @@ async function run() {
       <p v-else-if="stage.readinessError" class="text-sm text-muted-foreground">{{ stage.readinessError }}</p>
       <p v-else-if="!stage.isAvailable" class="text-sm text-muted-foreground">
         {{
-          stage.type === PipelineStageKind.PostPreviewCapture && !stage.catalog
-            ? 'This section has no published discovery catalog.'
-            : 'This stage is unavailable.'
+          stage.type === PipelineStageKind.PostPreviewCapture && !stage.catalog ? words.noCatalog : words.unavailable
         }}
       </p>
       <p v-if="message" class="text-sm text-destructive" role="alert">{{ message }}</p>
-      <footer v-if="canEdit || showsRun" class="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-4">
+      <footer
+        v-if="canEdit || showsRun || (canStop && executing)"
+        class="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-4"
+      >
         <Button
           v-if="canEdit"
           :size="Size.Sm"
           :variant="ButtonVariant.Outline"
           :is-disabled="busy"
-          :aria-label="`${enabled ? 'Disable' : 'Enable'} ${name.toLowerCase()} stage`"
+          :aria-label="enabled ? words.disableStage(name) : words.enableStage(name)"
           @click="toggleStage"
         >
-          {{ enabled ? 'Disable' : 'Enable' }}
+          {{ enabled ? words.disable : words.enable }}
         </Button>
         <Button
           v-if="showsRun"
           :size="Size.Sm"
           :is-disabled="!!unavailableReason || busy || !enabled || !!executing"
-          :aria-label="`Run ${name.toLowerCase()} now`"
+          :aria-label="words.runStage(name)"
           :aria-describedby="unavailableReason ? unavailableReasonId : undefined"
           @click="run"
         >
-          Run now
+          {{ words.runNow }}
         </Button>
+        <StopRunButton v-if="canStop && executing" :run="executing" @stopped="emit('updated')" />
       </footer>
     </Card>
   </article>

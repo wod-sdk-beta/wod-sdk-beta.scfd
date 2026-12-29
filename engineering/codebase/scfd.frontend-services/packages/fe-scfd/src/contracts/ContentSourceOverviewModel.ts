@@ -58,6 +58,10 @@ export interface ContentSourceSectionModel {
   readonly pipelineId: string;
   /** The pipeline's display name; absent where it was never named. */
   readonly name?: string;
+  /** The section's name as its source's reader declares it, in the reader's language; absent where it declares none. */
+  readonly label?: string;
+  /** The locale the source's reader declares for the section, such as `ru`. */
+  readonly locale?: string;
   readonly url?: string;
   /** The pipeline is not paused and has an enabled capture schedule. */
   readonly isCollecting: boolean;
@@ -192,6 +196,9 @@ export interface ContentSourcePostModel {
   readonly captureFlags?: readonly string[];
   /** Housing facts when SCFD recognizes the listing's source fields. */
   readonly listing?: ContentSourceListingSummary;
+  /** The publisher category's key, a value of the section facet. */
+  readonly publisherCategoryKey?: string;
+  /** The publisher category's label, in the reader's language. */
   readonly publisherCategory?: string;
   readonly eventTimingType?: EventTimingType;
   readonly venue?: string;

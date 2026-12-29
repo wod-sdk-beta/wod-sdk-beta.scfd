@@ -195,6 +195,8 @@
           {
             "pipelineId": "00000000-0000-7000-8000-000000000014",
             "name": "Rentals",
+            "label": "Rent",
+            "locale": "en",
             "url": "https://listings.example.test/rent",
             "isCollecting": false,
             "isPaused": true,

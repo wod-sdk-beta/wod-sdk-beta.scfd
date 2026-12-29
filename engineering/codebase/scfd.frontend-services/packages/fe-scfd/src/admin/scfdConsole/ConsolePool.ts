@@ -1,7 +1,7 @@
 import { computed, shallowRef } from 'vue';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { createPoller, PollerState } from '@wod-sdk-beta/fe/foundation/net';
-import type { Result } from '@wod-sdk-beta/fe/foundation/results';
+import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
 import {
   ContentSourceStatus,
   PipelineStatus,
@@ -11,6 +11,7 @@ import {
   type ContentSourceModel,
   type ContentSourceOverviewModel,
   type PipelineModel,
+  type RunChangedMessage,
   type RunModel,
   type SubscriptionModel,
   type TenantModel,
@@ -30,6 +31,9 @@ const HiddenVisibility = 'hidden';
 /** How often the pool refreshes without a live run feed, unless the host says otherwise (milliseconds). @internal */
 const DefaultRefreshMs = 5000;
 
+/** The shortest time between two reads for the changes of runs (milliseconds). @internal */
+const ChangeGapMs = 3000;
+
 /** The shortest time between two reads for a time that passed (milliseconds). @internal */
 const PassedDueGapMs = 30_000;
 
@@ -43,6 +47,9 @@ interface ConsolePoolOptions {
   readonly onRefreshed: (failure?: ApiFailure) => void;
   readonly refreshIntervalMs: number | undefined;
 }
+
+/** Hears that a run changed; without an id changes were missed, so any run may have. */
+export type RunListener = (runId?: string) => void;
 
 /** Orders runs newest first. @internal */
 function newestFirst(a: RunModel, b: RunModel) {
@@ -68,15 +75,24 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
   const capabilityErrors = shallowRef<Readonly<Record<string, string>>>({});
 
   let api: ScfdClient | null = null;
+  /** The source list the connect check read; the first refresh takes it instead of asking for it again. */
+  let checkedSources: readonly ContentSourceModel[] | undefined;
   /** Cancels the retries and change reads under way once a newer read starts: their answers would be older. */
   let retries = new AbortController();
   /** Cancels what the open connection reads outside a refresh. */
   let connection = new AbortController();
   /** Whether the run feed is connected and tells of changes, so nothing is asked on the timer. */
-  let isLive = false;
-  /** When the runs and the lists they move were last asked for (epoch milliseconds). */
+  const isFeedLive = shallowRef(false);
+  /** Hear each change of a run as the feed tells it. */
+  const runListeners = new Set<RunListener>();
+  /** Whether the sources and pipelines on screen may be old: a change may have moved them, or their read failed. */
+  let isRegistryOld = false;
+  /** When the sources, the pipelines and their runs were last asked for together (epoch milliseconds). */
   let askedAt = 0;
   let unsubscribe: (() => void) | undefined;
+  /** The parts of the page that show a source's adapter metadata. */
+  const capabilityViews = new Set<{ readonly contentSourceId: string }>();
+  /** The sources whose metadata was read, or is being read, over this connection. */
   const requestedCapabilities = new Set<string>();
 
   /** Reads a list into its slot; a forbidden one answers as before, so no timer asks for it again. */
@@ -99,7 +115,7 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     changes.clear();
     const reading = timed(signal);
     const [failure] = await Promise.all([
-      readRunLists(open, signal, reading),
+      readRunLists(open, signal, reading, true),
       land(publishers, signal, () => open.listContentPublishers(reading)),
       land(subscriptions, signal, () => open.listSubscriptions(reading)),
       land(tenants, signal, () => open.listTenants(reading)),
@@ -122,29 +138,36 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     retries.abort();
     retries = new AbortController();
     const signal = AbortSignal.any([opened, retries.signal]);
-    const failure = await readRunLists(open, signal, timed(signal));
+    const failure = await readRunLists(open, signal, timed(signal), isRegistryOld);
     if (!signal.aborted) onRefreshed(failure);
-  });
+  }, ChangeGapMs);
+
+  /** Reads the sources and the pipelines, the lists a run's counters never move. */
+  async function readRegistry(open: ScfdClient, signal: AbortSignal, reading: AbortSignal) {
+    askedAt = Date.now();
+    isRegistryOld = false;
+    const checked = checkedSources;
+    checkedSources = undefined;
+    const results = await Promise.all([
+      land(sources, signal, async () => (checked ? ResultExtensions.ok(checked) : open.listContentSources(reading))),
+      land(pipelines, signal, () => open.listPipelines(reading)),
+    ]);
+    if (!signal.aborted && results.some((result) => !result.ok)) isRegistryOld = true;
+    return results;
+  }
 
   /** Reads the runs and the lists they move; resolves to why the workspace could not be read, if it could not. */
-  async function readRunLists(open: ScfdClient, signal: AbortSignal, reading: AbortSignal) {
-    askedAt = Date.now();
-    // Adapter metadata is asked per source, so it waits for the lists that name them, and no slower list holds it.
-    const registryRead = Promise.all([
-      land(sources, signal, () => open.listContentSources(reading)),
-      land(pipelines, signal, () => open.listPipelines(reading)),
-    ]).then((results) => {
-      if (!signal.aborted) void loadCapabilities();
-      return results;
-    });
-    const [[sourceResult, pipelineResult], overviewResult] = await Promise.all([
-      registryRead,
+  async function readRunLists(open: ScfdClient, signal: AbortSignal, reading: AbortSignal, withRegistry: boolean) {
+    loadCapabilities();
+    const [registry, overviewResult] = await Promise.all([
+      withRegistry ? readRegistry(open, signal, reading) : undefined,
       land(overviews, signal, () => open.listContentSourceOverview(reading)),
       land(runList, signal, () => open.listRuns([], reading)),
     ]);
     if (signal.aborted) return undefined;
-    if (!overviewResult.ok && sourceResult.ok) keepSourceStatuses(sourceResult.value);
-    return [sourceResult, pipelineResult, overviewResult].find((result) => !result.ok)?.failure;
+    const sourceResult = registry?.[0];
+    if (!overviewResult.ok && sourceResult?.ok) keepSourceStatuses(sourceResult.value);
+    return [...(registry ?? []), overviewResult].find((result) => !result.ok)?.failure;
   }
 
   const catalogRead = createLatestRead(async (signal) => {
@@ -170,32 +193,32 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     await land(runList, signal, () => open.listRuns([], timed(signal)));
   }
 
-  /** Reads each source's adapter metadata once per connection; a failed read is asked again on the next refresh. */
-  async function loadCapabilities(onlyContentSourceId?: string) {
+  /** Reads a source's adapter metadata; a failed read keeps the last good one, and the next refresh asks again. */
+  async function readCapabilities(contentSourceId: string) {
     const open = api;
     if (!open) return;
     const { signal } = connection;
-    const ids = new Set([
-      ...sources.data.value.map((item) => item.id),
-      ...pipelines.data.value.map((item) => item.contentSourceId),
-    ]);
-    await Promise.all(
-      [...ids]
-        .filter((id) => (!onlyContentSourceId || id === onlyContentSourceId) && !requestedCapabilities.has(id))
-        .map(async (id) => {
-          requestedCapabilities.add(id);
-          const result = await settle(() => open.getContentSourceCapabilities(id, timed(signal)));
-          if (signal.aborted) return;
-          if (result.ok) capabilities.value = { ...capabilities.value, [id]: result.value };
-          else requestedCapabilities.delete(id);
-          capabilityErrors.value = { ...capabilityErrors.value, [id]: result.ok ? '' : failureText(result.failure) };
-        }),
-    );
+    requestedCapabilities.add(contentSourceId);
+    const result = await settle(() => open.getContentSourceCapabilities(contentSourceId, timed(signal)));
+    if (signal.aborted) return;
+    if (result.ok) capabilities.value = { ...capabilities.value, [contentSourceId]: result.value };
+    else requestedCapabilities.delete(contentSourceId);
+    const error = result.ok ? '' : failureText(result.failure);
+    capabilityErrors.value = { ...capabilityErrors.value, [contentSourceId]: error };
   }
 
-  /** Whether a list or a source's metadata failed its last read, so it is asked again without waiting for a change. */
+  /** Reads the adapter metadata the page shows and this connection has not asked for yet. */
+  function loadCapabilities() {
+    for (const { contentSourceId } of capabilityViews)
+      if (!requestedCapabilities.has(contentSourceId)) void readCapabilities(contentSourceId);
+  }
+
+  /** Whether a list or metadata on the page failed its last read, so it is asked again without waiting for a change. */
   function hasFailedRead() {
-    return refreshed.some((slot) => slot.isRetryable) || Object.values(capabilityErrors.value).some(Boolean);
+    return (
+      refreshed.some((slot) => slot.isRetryable) ||
+      [...capabilityViews].some(({ contentSourceId }) => capabilityErrors.value[contentSourceId])
+    );
   }
 
   /** Whether a schedule's time or a pause's end passed since the last read: neither starts a run to tell of it. */
@@ -218,8 +241,8 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
   function poll() {
     moveConsoleClock();
     if (poolRead.isReading) return;
-    if (!isLive || hasFailedRead()) void poolRead.start();
-    else if (hasPassedTime()) changes.note();
+    if (!isFeedLive.value || hasFailedRead()) void poolRead.start();
+    else if (hasPassedTime()) noteMove();
   }
 
   /** Takes its turns while the tab is seen, one of them at once when it is seen again. */
@@ -234,21 +257,40 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
   /** Reads what the feed does not tell of, such as another operator's edits, when a followed tab is seen again. */
   function onSeen() {
     forbidden.clear();
-    if (!isLive) return;
+    if (!isFeedLive.value) return;
     // The refresh under way may have asked before a change that came while the tab was hidden.
-    if (poolRead.isReading) changes.note();
+    if (poolRead.isReading) noteMove();
     else void poolRead.start();
+  }
+
+  /** Asks for every list a run moves: the change was more than a run's counters, or nobody can say what it was. */
+  function noteMove() {
+    isRegistryOld = true;
+    changes.note();
+  }
+
+  function onRunChanged({ runId, status }: RunChangedMessage) {
+    const shown = runList.data.value.find((run) => run.id === runId);
+    if (shown?.status === status) changes.note();
+    else noteMove();
+    for (const listener of runListeners) listener(runId);
+  }
+
+  /** Asks again after a time without the feed's word. */
+  function onChangesMissed() {
+    noteMove();
+    for (const listener of runListeners) listener();
   }
 
   function follow(client: ScfdClient) {
     if (!client.runFeed || !canReadRuns()) return;
     unsubscribe = client.runFeed.subscribe({
-      onRunChanged: changes.note,
-      onResync: changes.note,
+      onRunChanged,
+      onResync: onChangesMissed,
       onConnectionChanged(isConnected) {
-        isLive = isConnected;
+        isFeedLive.value = isConnected;
         // What changed before the connection opened was not told.
-        if (isConnected) changes.note();
+        if (isConnected) onChangesMissed();
       },
     });
   }
@@ -258,7 +300,7 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     poller.stop();
     unsubscribe?.();
     unsubscribe = undefined;
-    isLive = false;
+    isFeedLive.value = false;
     changes.clear();
     connection.abort();
     poolRead.cancel();
@@ -282,10 +324,12 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     runsState: runList.state,
     capabilities,
     capabilityErrors,
-    /** Starts reading with a connected client, from empty lists. */
-    open(client: ScfdClient) {
+    isFeedLive,
+    /** Starts reading with a connected client from empty lists, its sources as the connect check read them. */
+    open(client: ScfdClient, readSources: readonly ContentSourceModel[]) {
       close();
       api = client;
+      checkedSources = readSources;
       connection = new AbortController();
       poller.start();
       follow(client);
@@ -298,16 +342,33 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
       forbidden.clear();
       return poolRead.start();
     },
+    /** Reads everything on screen afresh, the adapters' metadata and an opened catalog too. */
+    readAgain() {
+      if (!api) return;
+      requestedCapabilities.clear();
+      forbidden.clear();
+      if (catalog.state.value !== ReadState.Loading) void catalogRead.start();
+      void poolRead.start();
+    },
     /** Reads the catalog, or joins the read under way. */
     loadCatalog: () => catalogRead.join(),
     /** Reads the catalog afresh. */
     refreshCatalog: () => catalogRead.start(),
     /** Reads every pipeline's runs again, unless a newer refresh starts meanwhile. */
     retryRuns,
+    /** Reads a source's adapter metadata for a part of the page that shows it, until the returned function is called. */
+    openCapabilities(contentSourceId: string) {
+      const view = { contentSourceId };
+      capabilityViews.add(view);
+      loadCapabilities();
+      return () => void capabilityViews.delete(view);
+    },
     /** Reads a source's adapter metadata again, keeping the last good description. */
-    retryCapabilities(contentSourceId: string) {
-      requestedCapabilities.delete(contentSourceId);
-      return loadCapabilities(contentSourceId);
+    retryCapabilities: readCapabilities,
+    /** Tells the listener of each run's change as the feed names it, until the returned function is called. */
+    onRunChanged(listener: RunListener) {
+      runListeners.add(listener);
+      return () => void runListeners.delete(listener);
     },
     /** Keeps the pipeline a write answered with, so the next edit builds on it even if the refresh fails. */
     keepPipeline(pipeline: PipelineModel) {

@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { ApiFailureFactory, type ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import type { Result } from '@wod-sdk-beta/fe/foundation/results';
 import {
+  type ContentSourceSectionModel,
   type PipelineModel,
   type PipelineUpdate,
   type ScheduleModel,
@@ -10,18 +11,21 @@ import {
   ScheduleModeType,
   WorkType,
 } from '../../contracts';
+import type { ScfdClient } from '../../kit';
 import type { AccessStore } from './AccessStore';
 import type { ActionStore, WriteOperation } from './ActionStore';
 import { CheckChoice } from './CheckChoice';
+import { consoleTexts } from './ConsoleLanguage';
 import type { ConsolePool } from './ConsolePool';
-import { sameSection, type ContentSourceSection } from './ContentSourceSections';
+import { sameSection, sectionWords, type ContentSourceSection } from './ContentSourceSections';
 import type { ContentSourcesStore } from './ContentSourcesStore';
 import { ReadState } from './ReadState';
 
+/** The words of a change to a pipeline, in the language on the screen. @internal */
+const storeWords = () => consoleTexts().pipelines.store;
+
 /** Why no schedule is written back while a stage change is unread. @internal */
-const UnreadStageChange = ApiFailureFactory.create('transport', undefined, {
-  detail: 'The pipelines could not be read since a stage changed. Try again once they load.',
-});
+const unreadStageChange = () => ApiFailureFactory.create('transport', undefined, { detail: storeWords().unread });
 
 /** The slashes at either end of a path. @internal */
 const EdgeSlashes = /^\/+|\/+$/g;
@@ -47,16 +51,8 @@ export interface SectionScheduleUpdate {
   readonly maxPages?: number;
 }
 
-/** The new pipeline a source and one of its sections describe. */
-interface PipelineDraft {
-  readonly contentSourceId: string;
-  readonly name?: string;
-  /** The chosen section's URL; omitted, the pipeline follows the whole source. */
-  readonly sectionUrl?: string;
-  readonly isRestrictedToPath?: boolean;
-  readonly everyMinutes: number;
-  readonly scheduleEnabled: boolean;
-}
+/** What a new pipeline is made of. @internal */
+type PipelineInput = Parameters<ScfdClient['declarePipeline']>[0];
 
 /** A pipeline's saved schedules as an update writes them back. @internal */
 function scheduleRows(pipeline: PipelineModel): Omit<ScheduleModel, 'id' | 'nextDueAtUtc'>[] {
@@ -116,30 +112,27 @@ export function createPipelinesStore(
     return pipelines.value.find((item) => item.id === id);
   }
 
-  /** The adapter section a pipeline follows, if its address matches one. */
-  function adapterOf(pipelineId: string) {
-    const pipeline = pipelineOf(pipelineId);
-    const owner = overviews.value.find((item) => item.sections.some((row) => row.pipelineId === pipelineId));
-    const section = owner?.sections.find((item) => item.pipelineId === pipelineId);
-    const contentSourceId = pipeline?.contentSourceId ?? owner?.contentSourceId;
-    const url = pipeline?.scope.url ?? section?.url;
-    const adapter = contentSourceId ? contentSources.adapterSectionOf(contentSourceId, url) : undefined;
-    return { pipeline, section, url, adapter };
+  /** The overview's row of a pipeline's section, among those of its source. */
+  function sectionOf(pipelineId: string) {
+    const isOwn = (section: ContentSourceSectionModel) => section.pipelineId === pipelineId;
+    const all = overviews.value.find(({ sections }) => sections.some(isOwn))?.sections ?? [];
+    return { section: all.find(isOwn), all };
   }
 
-  /** Names a section as the adapter does (`Fashion`), else by the name its collection was given. */
+  /** Names a section as its source's reader does (`Fashion`), else by the name its collection was given. */
   function sectionLabel(pipelineId: string) {
-    const { pipeline, section, url, adapter } = adapterOf(pipelineId);
-    if (adapter) return adapter.label;
-    if (pipeline && !url) return 'Whole source';
-    return section?.name ?? pipeline?.name ?? 'Section';
+    const { section, all } = sectionOf(pipelineId);
+    const { label, locale } = section ?? {};
+    if (label) return sectionWords({ label, locale }, all);
+    const pipeline = pipelineOf(pipelineId);
+    if (pipeline && !(pipeline.scope.url ?? section?.url)) return storeWords().wholeSource;
+    return section?.name ?? pipeline?.name ?? storeWords().section;
   }
 
-  /** A section's name and its language apart, as the adapter lists them: `Fashion` and `ru`. */
+  /** A section's name and its language apart, as the source's reader declares them: `Fashion` and `ru`. */
   function sectionParts(pipelineId: string): { name: string; locale?: string } {
-    const adapter = adapterOf(pipelineId).adapter;
-    if (!adapter) return { name: sectionLabel(pipelineId) };
-    return { name: adapter.name ?? adapter.label, ...(adapter.locale ? { locale: adapter.locale } : {}) };
+    const { label, locale } = sectionOf(pipelineId).section ?? {};
+    return { name: label ?? sectionLabel(pipelineId), ...(locale ? { locale } : {}) };
   }
 
   /** Names a pipeline as the section it follows. */
@@ -157,7 +150,7 @@ export function createPipelinesStore(
   /** Whether schedules may be written back: that would undo an unread stage change, so it is read again instead. */
   function canWriteSchedules() {
     if (!isStageUnread.value) return true;
-    report(UnreadStageChange);
+    report(unreadStageChange());
     void pool.refresh();
     return false;
   }
@@ -168,41 +161,30 @@ export function createPipelinesStore(
     return result;
   }
 
-  /** Declares a pipeline from a source and one of its sections; resolves the new pipeline, or nothing on failure. */
-  async function declarePipeline(draft: PipelineDraft): Promise<PipelineModel | undefined> {
-    if (!contentSources.canCapture(draft.contentSourceId)) return undefined;
+  /** Declares a pipeline; nothing on failure. */
+  async function declare(input: PipelineInput, notice: string): Promise<PipelineModel | undefined> {
     let created: PipelineModel | undefined;
     await mutate(async (api, signal) => {
-      const result = await api.declarePipeline(
-        {
-          contentSourceId: draft.contentSourceId,
-          name: draft.name?.trim() || undefined,
-          scope: draft.sectionUrl
-            ? { url: draft.sectionUrl, isRestrictedToPath: draft.isRestrictedToPath ?? true }
-            : {},
-          isPinned: true,
-          aiModeType: 'off',
-          schedules: [
-            {
-              type: WorkType.Capture,
-              modeType: ScheduleModeType.Interval,
-              every: `PT${draft.everyMinutes}M`,
-              isEnabled: draft.scheduleEnabled,
-              timeZone: DefaultTimeZone,
-            },
-          ],
-        },
-        signal,
-      );
+      const result = keep(await api.declarePipeline(input, signal), signal);
       if (result.ok && !signal.aborted) created = result.value;
-      return keep(result, signal);
-    }, 'Section turned on.');
+      return result;
+    }, notice);
     return created;
   }
 
-  function savePipeline(id: string, update: PipelineUpdate) {
+  /** Declares a pipeline over a source's section, which the server names it after; nothing on failure. */
+  async function declareSection(contentSourceId: string, { url, isRestrictedToPath = true }: ContentSourceSection) {
+    if (!contentSources.canCapture(contentSourceId)) return undefined;
+    const schedules = withSchedule([], WorkType.Capture, true, DefaultCaptureEvery);
+    return declare(
+      { contentSourceId, scope: { url, isRestrictedToPath }, isPinned: true, aiModeType: 'off', schedules },
+      storeWords().turnedOn,
+    );
+  }
+
+  function savePipeline(id: string, update: PipelineUpdate, notice: string) {
     if (!canWriteSchedules()) return Promise.resolve(false);
-    return mutate(async (api, signal) => keep(await api.updatePipeline(id, update, signal), signal), 'Section saved.');
+    return mutate(async (api, signal) => keep(await api.updatePipeline(id, update, signal), signal), notice);
   }
 
   /** Saves a custom URL as a pinned pipeline without starting or scheduling a collection. */
@@ -216,24 +198,16 @@ export function createPipelinesStore(
     } catch {
       // Registration still validates the original URL; its label falls back to the supplied address.
     }
-    let created: PipelineModel | undefined;
-    await mutate(async (api, signal) => {
-      const result = await api.declarePipeline(
-        {
-          contentSourceId,
-          name: name.slice(0, 200),
-          scope: { url: profileUrl, isRestrictedToPath: false, parameters: {} },
-          limits,
-          isPinned: true,
-          aiModeType: 'off',
-          schedules: [],
-        },
-        signal,
-      );
-      if (result.ok && !signal.aborted) created = result.value;
-      return keep(result, signal);
-    }, 'Profile saved. No collection is scheduled.');
-    return created;
+    const input: PipelineInput = {
+      contentSourceId,
+      name: name.slice(0, 200),
+      scope: { url: profileUrl, isRestrictedToPath: false, parameters: {} },
+      limits,
+      isPinned: true,
+      aiModeType: 'off',
+      schedules: [],
+    };
+    return declare(input, storeWords().profileSaved);
   }
 
   /** Changes run bounds without changing the saved identity, scope or schedules. */
@@ -241,13 +215,13 @@ export function createPipelinesStore(
     const pipeline = pipelineOf(id);
     if (!pipeline || !access.canOperate.value || !access.can(ScfdScopeConstants.pipelinesManage))
       return Promise.resolve(false);
-    return savePipeline(id, { ...updateOf(pipeline), limits });
+    return savePipeline(id, { ...updateOf(pipeline), limits }, storeWords().saved);
   }
 
   function setPipelinePaused(id: string, paused: boolean) {
     return mutate(
       async (api, signal) => keep(await api.setPipelinePaused(id, paused, signal), signal),
-      'Section updated.',
+      storeWords().updated,
     );
   }
 
@@ -265,15 +239,7 @@ export function createPipelinesStore(
     );
     if (!existing) {
       if (!on) return true;
-      const created = await declarePipeline({
-        contentSourceId,
-        name: `${contentSources.sourceName(contentSourceId)} · ${section.label}`,
-        sectionUrl: section.url,
-        isRestrictedToPath: section.isRestrictedToPath ?? true,
-        everyMinutes: 360,
-        scheduleEnabled: true,
-      });
-      return created !== undefined;
+      return (await declareSection(contentSourceId, section)) !== undefined;
     }
     return setPipelineCollecting(existing.id, on, section.label);
   }
@@ -296,14 +262,14 @@ export function createPipelinesStore(
         if (!saved.ok || !on || existing.status !== PipelineStatus.Paused) return saved;
         return keep(await api.setPipelinePaused(existing.id, false, signal), signal);
       },
-      on ? `${label} is collected.` : `${label} is no longer collected.`,
+      on ? storeWords().collected(label) : storeWords().notCollected(label),
     );
   }
 
   /** Changes how often a section is collected and checked, and where it stops. */
   function saveSectionSchedule(pipelineId: string, scheduleUpdate: SectionScheduleUpdate) {
     const pipeline = pipelineOf(pipelineId);
-    if (!pipeline || !canWriteSchedules()) return Promise.resolve(false);
+    if (!pipeline) return Promise.resolve(false);
     let rows = scheduleRows(pipeline);
     if (scheduleUpdate.everyHours !== undefined) {
       const capture = rows.find((row) => row.type === WorkType.Capture);
@@ -320,10 +286,7 @@ export function createPipelinesStore(
       ...updateOf(pipeline, rows),
       ...(scheduleUpdate.maxPages !== undefined ? { limits: { maxPages: scheduleUpdate.maxPages } } : {}),
     };
-    return mutate(
-      async (api, signal) => keep(await api.updatePipeline(pipelineId, update, signal), signal),
-      `${sectionLabel(pipelineId)} saved.`,
-    );
+    return savePipeline(pipelineId, update, storeWords().sectionSaved(sectionLabel(pipelineId)));
   }
 
   return {

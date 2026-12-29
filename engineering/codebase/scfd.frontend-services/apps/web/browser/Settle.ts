@@ -11,7 +11,7 @@ export async function load(page: Page, path: string, [width, height]: readonly [
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Waits until the layout holds still: two equal signatures 120ms apart, with no image, animation or transition on. */
+/** Waits until the layout holds still: two equal signatures 120ms apart, with no image, view or animation under way. */
 export async function settle(page: Page, rules: boolean) {
   let last = '';
   for (let attempt = 0; attempt < 30; attempt++) {

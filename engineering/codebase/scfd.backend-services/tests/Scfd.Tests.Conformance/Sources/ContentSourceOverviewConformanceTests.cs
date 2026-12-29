@@ -1,10 +1,12 @@
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -91,7 +93,10 @@ public sealed class ClientContentSourceOverviewConformanceTests(ContentSourceCli
 /// <summary>Runs the same reads over the test kit's fakes.</summary>
 public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOverviewBrokerConformance
 {
-    private readonly FakeRegistrationBroker registry = new(SystemUtcClock.Instance);
+    private readonly FakeRegistrationBroker registry = new(SystemUtcClock.Instance)
+    {
+        SectionCatalog = new GenericSourceAdapter(ContentSourceReadMethod.Sitemap),
+    };
     private readonly FakeRunBroker runs;
     private readonly FakePostBroker posts;
     private readonly FakeDeliveryBroker delivery;

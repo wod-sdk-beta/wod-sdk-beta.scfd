@@ -12,6 +12,9 @@ type PostSession = Pick<
   ScfdConsole,
   | 'overviewOf'
   | 'capabilities'
+  | 'capabilityErrors'
+  | 'openCapabilities'
+  | 'retryCapabilities'
   | 'readPost'
   | 'queryContentSourcePosts'
   | 'readContentSourceProcessedPost'
@@ -54,6 +57,9 @@ async function mountPost(details: PostDetails, { processed = false } = {}) {
   session = {
     overviewOf: () => undefined,
     capabilities: shallowRef({}),
+    capabilityErrors: shallowRef({}),
+    openCapabilities: () => () => undefined,
+    retryCapabilities: async () => undefined,
     pageTitle: shallowRef<string>(),
     readPost: async () => ResultExtensions.ok(details),
     queryContentSourcePosts: async () =>

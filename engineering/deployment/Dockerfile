@@ -9,8 +9,9 @@
 #   WOD_PACKAGES_TOKEN=... docker buildx build --secret id=wod_packages_token,env=WOD_PACKAGES_TOKEN \
 #     -f engineering/deployment/Dockerfile engineering/codebase
 
-# The console: fe-scfd first, then apps/web, into static files. Plain JavaScript, so it builds on the build machine's
-# own platform whatever the image's.
+# The console: fe-scfd first, then apps/web, into static files, each text file over 1 KB with a .br and a .gz copy the
+# host answers from (vite.config.ts). Plain JavaScript, so it builds on the build machine's own platform whatever the
+# image's.
 FROM --platform=$BUILDPLATFORM node:24.11.0-bookworm-slim AS console
 RUN npm install --global pnpm@10.33.2
 WORKDIR /src/scfd.frontend-services

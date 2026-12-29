@@ -38,6 +38,7 @@ beforeEach(() => {
     publishers: ref([]),
     capabilities: shallowRef({}),
     capabilityErrors: shallowRef({}),
+    openCapabilities: () => () => undefined,
     pipelines: ref([]),
     sectionsOf: () => [],
     sectionLabel: (id: string) => id,

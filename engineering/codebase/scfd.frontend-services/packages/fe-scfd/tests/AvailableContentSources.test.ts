@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createFeedbackBus, NoticeTone } from '@wod-sdk-beta/fe/feedback';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, type VNodeChild } from 'vue';
 import AvailableContentSources from '../src/admin/scfdConsole/AvailableContentSources.vue';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
@@ -8,6 +8,9 @@ import ContentSourcePanel from '../src/admin/scfdConsole/ContentSourcePanel.vue'
 import type { ConsoleNavigation, ScfdConsole, ScfdConsoleOptions } from '../src/admin';
 import type { CatalogContentSourceModel } from '../src/contracts';
 import { createScfdClient } from '../src/kit';
+import { loadViews } from './LoadedViews';
+
+beforeAll(loadViews);
 
 const wrappers: ReturnType<typeof mount>[] = [];
 /** The fixture's Kultura entry was turned off on 8 Nov 2026; the clock stays near it. */

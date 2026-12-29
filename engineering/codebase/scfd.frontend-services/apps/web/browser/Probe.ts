@@ -103,6 +103,7 @@ export function layoutSignature(): string {
     document.documentElement.scrollHeight,
     main?.scrollHeight ?? 0,
     [...document.images].filter(isComing).length +
+      document.querySelectorAll('[data-view-loading]').length +
       document.getAnimations().filter((animation) => animation.playState === 'running').length,
   ].join(':');
 }

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
@@ -23,6 +24,9 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(_webRoot, "index.html"), $"<!doctype html><html><body>{Shell}</body></html>");
         Directory.CreateDirectory(Path.Combine(_webRoot, "assets"));
         await File.WriteAllTextAsync(Path.Combine(_webRoot, "assets", Path.GetFileName(Asset)), "export {};");
+        // The copies the console's build writes beside its text files.
+        foreach (var file in new[] { "index.html", Asset[1..] })
+            await WriteBrotliCopyAsync(Path.Combine(_webRoot, file));
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             ApplicationName = typeof(Program).Assembly.GetName().Name,
@@ -83,6 +87,26 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(Asset, "assets/index-Bx3kQ9.js.br", "immutable")]
+    [InlineData("/", "index.html.br", "no-cache")]
+    [InlineData("/sources", "index.html.br", "no-cache")]
+    public async Task Get_ShouldServeTheBuiltCopy_WithTheSameHeaders_WhenTheCallerTakesBrotli(string path, string copy, string cache)
+    {
+        using HttpClient client = _host.GetTestClient();
+        client.DefaultRequestHeaders.Add("Accept-Encoding", "gzip, br");
+
+        using HttpResponseMessage response = await client.GetAsync(path);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentEncoding.Should().Equal("br");
+        // The file's own bytes: the host's response compression added no second layer.
+        (await response.Content.ReadAsByteArrayAsync()).Should().Equal(await File.ReadAllBytesAsync(Path.Combine(_webRoot, copy)));
+        response.Headers.Vary.Should().Contain("Accept-Encoding");
+        (response.Headers.CacheControl?.ToString()).Should().Contain(cache);
+        response.Headers.Contains("X-Content-Type-Options").Should().BeTrue("the copy passes the same pipeline as the file");
+    }
+
+    [Theory]
     [InlineData("/api/system/status", null, HttpStatusCode.OK)]
     [InlineData("/api/does-not-exist", null, HttpStatusCode.Unauthorized)]
     [InlineData("/api/does-not-exist", OperatorKey, HttpStatusCode.NotFound)]
@@ -102,5 +126,11 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
         response.StatusCode.Should().Be(expected);
         (response.Content.Headers.ContentType?.MediaType).Should().NotBe("text/html");
         (await response.Content.ReadAsStringAsync()).Should().NotContain(Shell);
+    }
+
+    private static async Task WriteBrotliCopyAsync(string path)
+    {
+        await using var copy = new BrotliStream(File.Create(path + ".br"), CompressionLevel.SmallestSize);
+        await copy.WriteAsync(await File.ReadAllBytesAsync(path));
     }
 }

@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Meta;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources.Enums;
 using WoD.Sdk.Beta.Be.Mediator;
+using WoD.Sdk.Beta.Be.Web.Compression;
 
 namespace Scfd.Api.Configurations;
 
@@ -47,6 +48,8 @@ public static partial class HostConfiguration
     /// <returns>The configured application.</returns>
     public static async Task<WebApplication> ConfigureAsync(this WebApplication app)
     {
+        // Before the pipeline that serves the console: the image holds .br and .gz copies of its files.
+        app.UsePrecompressedStaticFiles();
         await global::WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations.HostConfiguration.ConfigureAsync(app);
         await app.MigrateRentalTermsAiLocallyAsync(app.Lifetime.ApplicationStopping);
         // A failed sync stops startup here; the sync logged its own terminal event, so this message carries no error text.

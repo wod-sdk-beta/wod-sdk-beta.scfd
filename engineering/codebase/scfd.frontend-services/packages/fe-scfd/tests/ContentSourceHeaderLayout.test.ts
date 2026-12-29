@@ -48,6 +48,8 @@ function mountHeader({
     pipelineState: ref('ready'),
     runs: ref([]),
     capabilities: ref({}),
+    capabilityErrors: ref({}),
+    openCapabilities: () => () => undefined,
     client: ref(undefined),
     contentSourceOf: () => undefined,
     navigation: ref({ href: () => '/sources?group=group-1', go: vi.fn() }),

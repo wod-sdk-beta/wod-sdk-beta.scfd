@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { computed, ref, shallowRef } from 'vue';
 import { appFramePageKey, type AppFramePageContext } from '@wod-sdk-beta/fe/presentation/layout';
 import type { ScfdConsole, ContentSourceTab } from '../src/admin/scfdConsole/ScfdConsole';
@@ -9,6 +9,9 @@ import ContentSourceRunsTab from '../src/admin/scfdConsole/ContentSourceRunsTab.
 import ContentSourcePanel from '../src/admin/scfdConsole/ContentSourcePanel.vue';
 import ContentSourcePostsTab from '../src/admin/scfdConsole/ContentSourcePostsTab.vue';
 import ContentSourceProcessedTab from '../src/admin/scfdConsole/ContentSourceProcessedTab.vue';
+import { loadViews } from './LoadedViews';
+
+beforeAll(loadViews);
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', async (importOriginal) => ({
@@ -89,16 +92,19 @@ async function mountPanel(tab: ContentSourceTab, real?: 'processed', frame?: App
 class InstantResizeObserver {
   constructor(private readonly callback: ResizeObserverCallback) {}
   observe(target: Element) {
-    queueMicrotask(() => this.callback([{ target } as ResizeObserverEntry], this as unknown as ResizeObserver));
+    queueMicrotask(() =>
+      this.callback([{ target, contentRect: { width: 0 } } as ResizeObserverEntry], this as unknown as ResizeObserver),
+    );
   }
   unobserve() {}
   disconnect() {}
 }
 
-/** Draws the tab row at the given height; every other element has no height. */
-function stubHeights(tabRow: number) {
+/** Draws the tab row and the open tab's filter bar at the given heights; every other element has no height. */
+function stubHeights(tabRow: number, filterBar = 0) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    const height = this.hasAttribute('data-source-tab-row') ? tabRow : 0;
+    const isFilterBar = this.hasAttribute('data-source-filter-bar');
+    const height = this.hasAttribute('data-source-tab-row') ? tabRow : isFilterBar ? filterBar : 0;
     return { height, width: 0, top: 0, left: 0, right: 0, bottom: height, x: 0, y: 0 } as DOMRect;
   });
 }
@@ -140,6 +146,14 @@ describe('source page locked head', () => {
     const wrapper = await mountPanel('posts');
     const page = wrapper.get('[data-source-page]').element as HTMLElement;
     expect(page.style.getPropertyValue('--source-tabs-height')).toBe('64px');
+  });
+
+  it('measures the filter bar of a tab once its code is here', async () => {
+    vi.stubGlobal('ResizeObserver', InstantResizeObserver);
+    stubHeights(64, 48);
+    const wrapper = await mountPanel('processed', 'processed');
+    const page = wrapper.get('[data-source-page]').element as HTMLElement;
+    expect(page.style.getPropertyValue('--source-filter-height')).toBe('48px');
   });
 });
 

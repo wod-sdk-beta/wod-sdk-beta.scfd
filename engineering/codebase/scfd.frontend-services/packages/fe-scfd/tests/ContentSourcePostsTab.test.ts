@@ -4,9 +4,10 @@ import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { ArrowUpRight, Megaphone, ZoomIn } from 'lucide-vue-next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { shallowRef } from 'vue';
-import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
+import { type ScfdConsole, ScfdConsoleKey } from '../src/admin/scfdConsole/ScfdConsole';
 import { dateTimeOf } from '../src/admin/scfdConsole/DateWords';
 import type { ContentSourceOverviewModel, ContentSourcePostModel, ContentSourcePostPage } from '../src/contracts';
+import type { ScfdClient } from '../src/kit';
 import ContentSourcePostsTab from '../src/admin/scfdConsole/ContentSourcePostsTab.vue';
 import { hasIcon } from './Icons';
 
@@ -116,6 +117,60 @@ describe('posts cards', () => {
     expect(pictured(wrapper)).toEqual([false]);
     await wrapper.findAll('[data-post-image]')[1]!.trigger('load');
     expect(pictured(wrapper)).toEqual([true]);
+  });
+
+  const photos = (count: number) => Array.from({ length: count }, (_, at) => `https://afisha.uz/${at}.jpg`);
+  const drawn = (wrapper: VueWrapper) => wrapper.findAll('[data-post-image]').map((image) => image.attributes('src'));
+
+  it.each(['pointerenter', 'focusin'])(
+    'draws the shown photo alone until %s, then the two beside it',
+    async (event) => {
+      const imageUrls = photos(4);
+      const wrapper = await mountTab('cards', [post('four', { imageUrls })]);
+      expect(drawn(wrapper)).toEqual([imageUrls[0]]);
+      await wrapper.get('[data-post-card]').trigger(event);
+      expect(drawn(wrapper)).toEqual([imageUrls[0], imageUrls[1], imageUrls[3]]);
+      const loading = wrapper.findAll('[data-post-image]').map((image) => image.attributes('loading'));
+      expect(loading).toEqual(['lazy', 'eager', 'eager']);
+    },
+  );
+
+  it('draws the photos beside each turned slide, and keeps the drawn ones', async () => {
+    const imageUrls = photos(6);
+    const wrapper = await mountTab('cards', [post('six', { imageUrls })]);
+    const next = wrapper.get('button[aria-label="Next slide"]');
+    await next.trigger('click');
+    expect(drawn(wrapper)).toEqual(imageUrls.slice(0, 3));
+    await next.trigger('click');
+    await next.trigger('click');
+    expect(drawn(wrapper)).toEqual(imageUrls.slice(0, 5));
+  });
+
+  it('fetches a stored photo by the same rule, and once', async () => {
+    const asset = (at: number) => `00000000-0000-4000-8000-00000000000${at}`;
+    const fetched = vi.fn().mockResolvedValue(ResultExtensions.ok(new Blob(['photo'], { type: 'image/png' })));
+    const client = shallowRef({ getContentSourceAsset: fetched } as unknown as ScfdClient);
+    session = { ...session, client };
+    const imageUrls = [1, 2, 3, 4].map((at) => `/api/content-sources/${asset(0)}/assets/${asset(at)}`);
+    vi.mocked(session.queryContentSourcePosts).mockResolvedValue(
+      ResultExtensions.ok(page([post('stored', { imageUrls })])),
+    );
+    const wrapper = mount(ContentSourcePostsTab, {
+      props: { source, view: 'cards' },
+      global: { provide: { [ScfdConsoleKey as symbol]: session } },
+    });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const assets = () => fetched.mock.calls.map((call) => call[1] as string).sort();
+    expect(assets()).toEqual([asset(1)]);
+    await wrapper.get('[data-post-card]').trigger('pointerenter');
+    await flushPromises();
+    expect(assets()).toEqual([asset(1), asset(2), asset(4)]);
+    await wrapper.get('button[aria-label="Next slide"]').trigger('click');
+    await flushPromises();
+    await wrapper.get('button[aria-label="Previous slide"]').trigger('click');
+    await flushPromises();
+    expect(assets()).toEqual([asset(1), asset(2), asset(3), asset(4)]);
   });
 });
 

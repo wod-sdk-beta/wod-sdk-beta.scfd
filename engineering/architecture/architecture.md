@@ -93,7 +93,7 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 
 - The host serves the console the image builds into `wwwroot`: its files before routing and authentication, `index.html`
   for every other unmatched route so a deep link reloads, and a JSON `404` for an unmatched `/api` route, never the page.
-  Without a built console a page route answers `404`.
+  Text files go out from the `.br` or `.gz` copy the console's build made. Without a built console a page route answers `404`.
 - The console shows a post's images from the source's own host while SCFD's copy is pending, so no embedder policy blocks
   them.
 - The host verbs' lead docs, beside their code in `service/Scfd.Api/`:

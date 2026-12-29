@@ -21,7 +21,7 @@ async function open(browser: Browser, tab: string, width: number) {
   await context.clock.setFixedTime(Now);
   const page = await context.newPage();
   await page.goto(`${SourcePath}${tab}`);
-  await page.locator('[data-source-region] > *').first().waitFor();
+  await page.locator('[data-source-region] > :not([data-view-loading])').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
