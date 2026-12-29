@@ -16,7 +16,7 @@ public sealed class InterfaceDefaultTests
         "ICaptureProcessor.get_OperationKeys(0)",
         "ICaptureReader.MissingFields(1)",
         "IContentSourceConfigurationProvider.PostTimeZone(1)",
-        "IContentSourceConfigurationProvider.ReadPostFilter(3)",
+        "IContentSourceConfigurationProvider.ReadPostFilter(2)",
         "IDeliveryPostFilter.get_ShouldIgnoreTagOnlyUpdate(0)",
         "IFetchTransportFactory.AcquireAsync(4)",
         "IFetchTransportLease.get_CanStopBodyEarly(0)",

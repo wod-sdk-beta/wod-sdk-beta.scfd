@@ -28,7 +28,7 @@ internal static class PostgresDiscoveryRepository
     // The waits after failures 1 to DetailAttemptLimit - 1, by stored attempt count + 1; declared after its waits.
     private static readonly TimeSpan[] DetailRetries = [.. Enumerable.Range(1, DetailAttemptLimit - 1).Select(DetailRetryAfter)];
 
-    // A catalog observation that changes a saved listing's fingerprint; read in StoreListingAsync's ON CONFLICT update.
+    // A catalog observation that changes a saved listing's fingerprint; read in UpsertRangeAsync's ON CONFLICT update.
     private const string ListingChanged = "(saved.url<>excluded.url"
         + " OR excluded.source_modified_at>COALESCE(saved.source_modified_at,'-infinity')"
         + " OR (excluded.native_fields IS NOT NULL AND saved.native_fields IS DISTINCT FROM excluded.native_fields))";
@@ -83,7 +83,7 @@ internal static class PostgresDiscoveryRepository
                 pages.Add(new StepTarget
                 {
                     StepKey = step, Target = reader.GetString(0),
-                    Payload = reader.IsDBNull(1) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(1)),
+                    Payload = reader.IsDBNull(1) ? null : StoreJson.Deserialize<JsonElement>(reader, 1, JsonSerializerOptions.Default),
                 });
         }
         await RunPlanner.EnqueueRangeAsync(connection, transaction, frozen, run, pages, now, ct);
@@ -96,13 +96,15 @@ internal static class PostgresDiscoveryRepository
     {
         var ids = new List<Guid>();
         bool hasNew = false;
-        foreach (var (target, externalKey) in Admitted(frozen, next, StepRoleType.Detail).Select(target => (Target: target, Key: ExternalKeyOf(target)))
-            .OrderBy(listing => listing.Key, StringComparer.Ordinal))
-        {
-            var (id, isNew) = await StoreListingAsync(connection, transaction, item, target, externalKey, now, ct);
-            ids.Add(id);
-            hasNew |= isNew;
-        }
+        // A statement writes a row once: a listing the page names again goes into the next statement, over the first.
+        foreach (var listings in Admitted(frozen, next, StepRoleType.Detail).Select(target => (Target: target, Key: ExternalKeyOf(target)))
+            .OrderBy(listing => listing.Key, StringComparer.Ordinal).GroupBy(listing => listing.Key).SelectMany(same => same.Index())
+            .GroupBy(listing => listing.Index, listing => listing.Item))
+            foreach (var (id, isNew) in await UpsertRangeAsync(connection, transaction, item, [.. listings], now, ct))
+            {
+                ids.Add(id);
+                hasNew |= isNew;
+            }
 
         return new(ids, hasNew);
     }
@@ -158,26 +160,24 @@ internal static class PostgresDiscoveryRepository
             UPDATE scfd.catalog_pages SET completed_at=@now WHERE pipeline_id=@pipeline AND target_key=@key
             """, ct, ("pipeline", item.PipelineId), ("key", Key(item.Target)), ("now", now));
 
-    /// <summary>Saves one listing; tells its id and whether it is new or goes back to pending.</summary>
-    private static async Task<(Guid Id, bool IsNew)> StoreListingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
-        StepTarget target, string externalKey, DateTimeOffset now, CancellationToken ct)
-    {
-        var observation = target.Discovery;
-        await using var command = connection.Command(transaction, $$"""
-            WITH known AS (
-                SELECT id FROM scfd.post_links
-                WHERE content_source_id=@source AND external_key=@external
-                  AND retired_at IS NULL AND latest_capture_id IS NOT NULL
-            ), prior AS (
-                SELECT detail_state FROM scfd.discoveries
-                WHERE content_source_id=@source AND external_key=@external
+    /// <summary>Saves listings of different keys; tells each one's id and whether it is new or pending again.</summary>
+    private static Task<List<(Guid Id, bool IsNew)>> UpsertRangeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
+        (StepTarget Target, string Key)[] listings, DateTimeOffset now, CancellationToken ct) =>
+        connection.ListAsync(transaction, $$"""
+            WITH pending AS (
+                SELECT external_key FROM scfd.discoveries
+                WHERE content_source_id=@source AND external_key=ANY(@externals) AND detail_state='pending'
             ), recorded AS (
                 INSERT INTO scfd.discoveries AS saved
                     (id,content_source_id,external_key,url,title,published_at,source_modified_at,native_fields,
                      first_seen_at,last_seen_at,next_detail_at,detail_state,link_id)
-                VALUES (@id,@source,@external,@url,@title,@published,@modified,@native::jsonb,
-                    @now,@now,@now,CASE WHEN EXISTS(SELECT 1 FROM known) THEN 'captured' ELSE 'pending' END,
-                    (SELECT id FROM known))
+                SELECT listed.id,@source,listed.external_key,listed.url,listed.title,listed.published_at,listed.source_modified_at,
+                    listed.native_fields::jsonb,@now,@now,@now,CASE WHEN known.id IS NULL THEN 'pending' ELSE 'captured' END,known.id
+                FROM unnest(@ids,@externals,@urls,@titles,@published,@modified,@natives) WITH ORDINALITY
+                    AS listed(id,external_key,url,title,published_at,source_modified_at,native_fields,position)
+                LEFT JOIN scfd.post_links known ON known.content_source_id=@source AND known.external_key=listed.external_key
+                    AND known.retired_at IS NULL AND known.latest_capture_id IS NOT NULL
+                ORDER BY listed.position
                 ON CONFLICT (content_source_id,external_key) DO UPDATE
                     SET url=excluded.url,
                         title=COALESCE(excluded.title,saved.title),
@@ -189,18 +189,16 @@ internal static class PostgresDiscoveryRepository
                         detail_state=CASE WHEN {{ListingWakes}} THEN 'pending' ELSE saved.detail_state END,
                         next_detail_at=CASE WHEN {{ListingWakes}} AND (saved.detail_state IN ('captured','gone') OR saved.next_detail_at='infinity')
                             THEN excluded.next_detail_at ELSE saved.next_detail_at END
-                RETURNING id,detail_state
+                RETURNING id,external_key,detail_state
             )
-            SELECT id,detail_state='pending' AND NOT EXISTS(SELECT 1 FROM prior WHERE detail_state='pending') FROM recorded
-            """, ("id", Guid.CreateVersion7(now)), ("source", item.ContentSourceId),
-            ("external", externalKey), ("url", Address(target.Target)), ("now", now),
-            ("title", StoredText.Clean(observation?.Title)), ("published", observation?.PublishedAtUtc?.ToUniversalTime()),
-            ("modified", observation?.LastModifiedUtc?.ToUniversalTime()), ("native", StoredText.CleanJson(observation?.NativeFields)));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        await reader.ReadAsync(ct);
-
-        return (reader.GetGuid(0), reader.GetBoolean(1));
-    }
+            SELECT id,detail_state='pending' AND external_key NOT IN (SELECT external_key FROM pending) FROM recorded
+            """, reader => (reader.GetGuid(0), reader.GetBoolean(1)), ct, ("source", item.ContentSourceId), ("now", now),
+            ("ids", listings.Select(_ => Guid.CreateVersion7(now)).ToArray()), ("externals", listings.Select(listing => listing.Key).ToArray()),
+            ("urls", listings.Select(listing => Address(listing.Target.Target)).ToArray()),
+            ("titles", listings.Select(listing => StoredText.Clean(listing.Target.Discovery?.Title)).ToArray()),
+            ("published", listings.Select(listing => listing.Target.Discovery?.PublishedAtUtc?.ToUniversalTime()).ToArray()),
+            ("modified", listings.Select(listing => listing.Target.Discovery?.LastModifiedUtc?.ToUniversalTime()).ToArray()),
+            ("natives", listings.Select(listing => StoredText.CleanJson(listing.Target.Discovery?.NativeFields)).ToArray()));
 
     // Queues a Post FollowUp Capture run's details: the pending and failed discoveries whose next detail time has come.
     internal static async Task SeedDetailsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
@@ -357,7 +355,7 @@ internal static class PostgresDiscoveryRepository
                 reader.GetFieldValue<DateTimeOffset>(5), reader.GetString(6),
                 SnakeCaseEnum<DiscoveryStatus>.Parse(reader.GetString(7)), reader.GetFieldValue<DateTimeOffset>(8),
                 reader.IsDBNull(9) ? null : reader.GetGuid(9),
-                reader.IsDBNull(10) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(10))));
+                reader.IsDBNull(10) ? null : StoreJson.Deserialize<JsonElement>(reader, 10, JsonSerializerOptions.Default)));
             lastFirstSeenAt = reader.GetFieldValue<DateTimeOffset>(11);
         }
 

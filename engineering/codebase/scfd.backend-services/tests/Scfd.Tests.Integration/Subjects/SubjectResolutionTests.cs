@@ -600,6 +600,28 @@ public sealed class SubjectResolutionTests
     }
 
     [Fact]
+    public async Task Listing_ShouldBindItsMatch_WhenFiveHundredOtherFlatsWereSeenLater()
+    {
+        await using var host = await StartAsync();
+        var first = await host.PostAsync("a1", "Ijaraga 2 xonali kvartira 500");
+        await host.ExtractAsync(first, "extract-listing", Listing(500m), "real-estate/apartments");
+        var flat = (await host.Subjects().ResolveAsync(first)).ValueOrThrow().Outcomes.Single().SubjectId!.Value;
+        await host.ExecuteAsync("""
+            INSERT INTO scfd.subjects(id,subject_type,name,name_key,primary_domain,facts,first_seen_at,last_seen_at,created_at,updated_at)
+            SELECT gen_random_uuid(),subject_type,name,name_key,primary_domain,jsonb_set(facts,'{item,rooms}','3'),first_seen_at,
+                last_seen_at+interval '1 hour',created_at,updated_at
+            FROM scfd.subjects,generate_series(1,500) WHERE id=@flat
+            """, ("flat", flat));
+
+        var rival = await host.PostAsync("b1", "Сдается 2-комнатная квартира 520");
+        await host.ExtractAsync(rival, "extract-listing", Listing(520m, area: 63m), "real-estate/apartments");
+        var offer = (await host.Subjects().ResolveAsync(rival)).ValueOrThrow().Outcomes.Single();
+
+        offer.Outcome.Should().Be("bound");
+        offer.SubjectId.Should().Be(flat);
+    }
+
+    [Fact]
     public async Task Merge_ShouldKeepEachAuthorsLatestOffer_ByItsLastUpdate()
     {
         await using var host = await StartAsync();

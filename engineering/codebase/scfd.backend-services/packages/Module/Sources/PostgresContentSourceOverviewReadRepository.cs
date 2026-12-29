@@ -33,40 +33,41 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <summary>The column of <see cref="PostsSql"/> that holds the source of the duplicate reference link.</summary>
     private const int ReferenceContentSourceColumn = 24;
 
-    /// <summary>The column of both scans that tells whether the title or text holds the search.</summary>
-    private const int SearchHitColumn = 11;
-
     /// <summary>Selects what the filter set reads of every post of a source, or of the exact one.</summary>
-    internal static readonly string PostsScanSql = ScanSql("p.last_updated_at", "", "AND (CAST(@post_id AS uuid) IS NULL OR p.id=@post_id)");
+    internal static readonly string PostsScanSql = ScanSql("p.kind", "", "AND (CAST(@post_id AS uuid) IS NULL OR p.id=@post_id)");
 
     /// <summary>Selects the filter set's fields for the posts <see cref="ProcessedSql"/> selects.</summary>
-    internal static readonly string ProcessedScanSql = ScanSql("t.subject_type", $"""
-        JOIN LATERAL (
-            SELECT a.subject_type FROM (
-                SELECT t.subject_type,t.content_hash,t.created_at,count(*) OVER () AS answers
-                FROM scfd.post_tags t WHERE t.post_id=p.id AND t.status='done'
-            ) a
-            ORDER BY CASE WHEN a.answers>1 THEN a.content_hash={PostTagsContent.SqlHash("p.base")} ELSE false END DESC,a.created_at DESC
-            LIMIT 1
-        ) t ON true
-        """, "");
+    internal static readonly string ProcessedScanSql = """
+        -- The tags answers of the source's posts, read once: materialized, so that no plan reads them again per post or
+        -- per parallel worker. The hash breaks a tie, so both arrays keep one order.
+        WITH t AS MATERIALIZED (
+            SELECT a.post_id,array_agg(a.subject_type ORDER BY a.created_at DESC,a.content_hash) AS types,
+                array_agg(a.content_hash ORDER BY a.created_at DESC,a.content_hash) AS hashes
+            FROM (SELECT DISTINCT l.post_id FROM scfd.post_links l WHERE l.content_source_id=@source) s
+            JOIN scfd.post_tags a ON a.post_id=s.post_id AND a.status='done'
+            GROUP BY a.post_id
+        )
 
-    /// <summary>Scans the source's posts from their first links; each stored document is opened once.</summary>
-    /// <param name="column">The column only this scan reads.</param>
+        """ + ScanSql(
+        // The answer about the current text, else the newest; only a post with several answers opens its document to tell.
+        $"""
+        CASE WHEN cardinality(t.types)=1 THEN t.types[1]
+            ELSE coalesce(t.types[array_position(t.hashes,{PostTagsContent.SqlHash("p.base")})],t.types[1]) END
+        """, "JOIN t ON t.post_id=p.id", "");
+
+    /// <summary>Scans the source's posts from their first links; only a search the title misses opens a document.</summary>
+    /// <param name="type">The column the type facet counts.</param>
     /// <param name="join">The join that column needs, or empty.</param>
     /// <param name="filter">One more condition on the post, or empty.</param>
-    private static string ScanSql(string column, string join, string filter) => $"""
-        SELECT p.id,p.revision,p.first_seen_at,COALESCE(NULLIF(btrim(b.title),''),fl.url),fl.url,p.kind,p.status,
-            b."postedAt"->>'value',coalesce(nullif(b.language->>'code','und'),nullif(fl.locale,'')),fc.pipeline_id,
+    private static string ScanSql(string type, string join, string filter) => $"""
+        SELECT p.id,p.first_seen_at,fl.url,p.posted_at_text,coalesce(nullif(p.primary_locale,'und'),nullif(fl.locale,'')),fc.pipeline_id,
             CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
                 WHERE g.post_id=p.id AND g.content_source_id=@source) END,
-            (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(b.title),''),fl.url)),lower(@search))>0
-                OR strpos(lower(COALESCE(b.text,'')),lower(@search))>0),
-            {column}
+            (@search='' OR strpos(lower(COALESCE(NULLIF(btrim(p.title),''),fl.url)),lower(@search))>0
+                OR strpos(lower(COALESCE(p.base->>'text','')),lower(@search))>0),
+            {type},p.status='gone'
         FROM scfd.post_links fl
         JOIN scfd.posts p ON p.id=fl.post_id
-        -- Every ->> on the column would decompress the whole document again.
-        CROSS JOIN LATERAL jsonb_to_record(p.base) b(title text,text text,"postedAt" jsonb,language jsonb)
         {join}
         -- Each post's first capture, read in one pass of the captures instead of one search per post.
         LEFT JOIN (
@@ -502,6 +503,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             SELECT c.*,t.status AS t_status,t.error AS t_error,t.content_hash=c.hash AS t_current,t.subject_type,
                 (SELECT COALESCE(jsonb_agg(jsonb_build_object('key',d->>'node',
                         'label',COALESCE((SELECT n.label FROM scfd.taxonomy_nodes n WHERE n.key=d->>'node'),d->>'node'),
+                        'texts',(SELECT jsonb_object_agg(l.language,l.label) FROM scfd.taxonomy_node_labels l WHERE l.node_key=d->>'node'),
                         'isPrimary',COALESCE((d->>'primary')::boolean,false))
                     ORDER BY COALESCE((d->>'primary')::boolean,false) DESC,x.ord),'[]'::jsonb)
                  FROM jsonb_array_elements(t.domains) WITH ORDINALITY x(d,ord))::text AS t_domains,
@@ -608,9 +610,13 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     {
         var refusals = new Dictionary<Guid, ContentSourceRefusalModel>();
         await using var command = connection.Command(null, """
-            SELECT DISTINCT ON (p.content_source_id) p.content_source_id,COALESCE(r.finished_at,r.queued_at),r.fetch_outcome_type,r.message
-            FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id
-            WHERE p.content_source_id=ANY(@sources) AND r.fetch_outcome_type=ANY(@outcomes)
+            SELECT DISTINCT ON (p.content_source_id) p.content_source_id,COALESCE(r.finished_at,r.queued_at),r.fetch_outcome_type,r.message,r.message_key,
+                r.message_args::text
+            FROM scfd.pipelines p CROSS JOIN LATERAL (
+                SELECT x.* FROM scfd.runs x WHERE x.pipeline_id=p.id AND x.fetch_outcome_type=ANY(@outcomes)
+                ORDER BY x.queued_at DESC,x.id DESC LIMIT 1
+            ) r
+            WHERE p.content_source_id=ANY(@sources)
             ORDER BY p.content_source_id,r.queued_at DESC,r.id DESC
             """, ("sources", sources.ToArray()),
             ("outcomes", ContentSourceOverviewRules.Refusals.Select(SnakeCaseEnum<FetchOutcomeType>.ToText).ToArray()));
@@ -620,7 +626,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             {
                 At = reader.GetFieldValue<DateTimeOffset>(1),
                 OutcomeType = SnakeCaseEnum<FetchOutcomeType>.Parse(reader.GetString(2)),
-                Message = reader.IsDBNull(3) ? null : reader.GetString(3),
+                Message = StoredSentence.Read(reader, 3, 4),
             };
 
         return refusals;

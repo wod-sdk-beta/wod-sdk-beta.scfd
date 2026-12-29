@@ -23,6 +23,13 @@ internal sealed record ListingFacts
 /// <remarks>Described in <c>packages/Module/Subjects/subjects.md</c>.</remarks>
 internal static class ListingIdentity
 {
+    /// <summary>Holds the condition stored listing facts <c>e.facts</c> meet unless an item fact rules them out.</summary>
+    /// <remarks>Must rule out just what <see cref="Score"/> does: change the two together.</remarks>
+    internal static readonly string ItemAgreesSql = $"""
+        {FactAgreesSql("rooms")} AND {FactAgreesSql("floor")} AND {FactAgreesSql("floors")} AND {FactAgreesSql("yearBuilt")}
+        AND (abs(@areaM2-(e.facts->'item'->>'areaM2')::numeric)>(e.facts->'item'->>'areaM2')::numeric*@areaTolerance) IS NOT TRUE
+        """;
+
     /// <summary>Scores an ad against a listing.</summary>
     /// <param name="ad">The ad's facts.</param>
     /// <param name="listing">The listing's merged facts and its offers' prices.</param>
@@ -88,6 +95,10 @@ internal static class ListingIdentity
 
         return Math.Clamp(score, 0, 1);
     }
+
+    // The stored side is written as ix_subjects_listing_item holds it, or the index would not serve it.
+    private static string FactAgreesSql(string fact) =>
+        $"(CAST(@{fact} AS int) IS NULL OR COALESCE(e.facts->'item'->'{fact}','null') IN ('null',to_jsonb(CAST(@{fact} AS int))))";
 
     /// <summary>Scores the price against the listing's offers: +0.15 inside the band, -0.2 outside.</summary>
     private static double Band(IReadOnlyList<ListingPrice> ad, IReadOnlyList<ListingPrice> listing, double band)

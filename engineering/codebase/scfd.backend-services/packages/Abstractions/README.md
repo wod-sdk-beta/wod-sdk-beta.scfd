@@ -14,6 +14,8 @@ the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the sou
 |---|---|
 | `Registration` | `IRegistrationBroker` — tenants, API keys, sources, publishers, pipelines — its routes and errors |
 | `Tenants` · `Sources` · `Pipelines` | the registry's models, posture switches, capability policy, schedules, step overrides |
+| `Errors` | the languages SCFD answers in and `ScfdErrorText`, the declaration of an error's text; how errors are declared, built and moved: [errors](Errors/errors.md) |
+| `Localization` | `ScfdLocalizedText`, the declaration of a label or description in every language; where each text comes from: [texts in the reader's language](Localization/localized-texts.md) |
 | `Steps` | the step-broker contract source adapters implement: `ISourceAdapter`, `IStepBroker`, `IStepContext`, requirements, outcomes; `SourceReaderBinding`, which source a reader serves |
 | `Extraction` | `IPostExtractor` and the base envelope `wod.post.v1` (`PostEnvelope`) |
 | `Sources` | `IContentSourceOverviewBroker` for the console, post and revision reads, `IContentSourceDirectoryBroker` for the sources that are on, and the host's `ContentSourceRegistration` |
@@ -69,7 +71,7 @@ the registry-neutral `WoD.Sdk.Beta.Be.Scfd.Collection.Abstractions`, and the sou
 ### Post queries
 
 - `ContentSourcePostQuerySelection` is the filter engine both tabs share: search, any-of filters per key, facet counts that exclude their own selection, the three orders and a cursor bound to the normalized request
-- storage may hydrate the retained summaries with their media; a store whose summaries leave the event dates out times the hydrated items again
+- a post is added whole and returned by `Complete` with its counted language, category label and event timing; the store counts facts and reads the page's posts alone
 - the processed `type` facet lists the post kinds, then `ContentSourceProcessedQuery`'s tags-only subject types
 - `ProcessedEvidenceModel.Field` is the field's JSON path as the flags name it: `occurrences[0]`, `prices[1]`,
   `registration.opens`, `registration.deadline`, `price`, `rentalTerms.deposit`, `space.level`, `languages`, or an event's

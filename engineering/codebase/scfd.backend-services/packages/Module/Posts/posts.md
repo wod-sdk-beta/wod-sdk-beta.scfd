@@ -7,10 +7,12 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
 |---|---|
 | link upsert by `(content_source_id, external_key)`, dedup tiers 0–2, `ResolveAsync`, merge and undo, the link state machine and the post rollup | `Readers.Capture`, `Extraction.PostEnvelope`, `Readers.LinkObservation`; states `Posts.LinkStatus`, `Posts.PostStatus`, roles `Readers.LinkRoleType` |
 
-- Owns: `scfd.posts`, `scfd.post_texts` (trigram GIN on `match_text`), `scfd.post_links`,
+- Owns: `scfd.posts`, `scfd.post_texts`, `scfd.post_links`,
   `scfd.link_schedule`, `scfd.link_readings`, `scfd.link_events`, `scfd.link_check_log`, `scfd.captures`
   writes (monthly partitions; `CapturePartitions` keeps three months ahead), `scfd.post_revisions`
   writes.
+- `posts.title`, `posted_at_text` and `primary_locale` are generated from `base`, for the reads that look at every post:
+  the document stands outside its row, so a read of one member opens all of it.
 - Rules: a capture row only on a content-hash change; the post is derived from readings and the stored `post-tags` and
   `extract-event` answers (`Tagging/`, `PostExtraction/`), and only an unchanged capture patches it in place, refreshing
   `base.media`; no run infers `suspect` from a link missing in its enumeration; unverifiable links abstain.
@@ -71,12 +73,11 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
 - the resolve writes a `scfd.post_revisions` row in its transaction when it creates a post (`updated_fields = {created}`)
   or raises its revision; `updated_fields` names the top-level `base` fields whose jsonb differs from the previous `base`,
   never `extraction`, `fieldSources` or `flags`, and is empty when only state or provenance moved. A merge records the
-  loser's raised revision the same way; posts from before `006-source-groups` have no rows
+  loser's raised revision the same way
 - a revision row holds the hash of its title and text (`content_hash`, the key of a stored answer) and of its prices
   (`prices_hash`), so the cap on invalid answers finds every revision of a text that comes back
 - `updated_fields` comes from PostgreSQL's own jsonb comparison of the previous and the new `base`, so key order and
-  spacing never count as a change; a revision already recorded stays as it is, but for `106-stored-member-names`, which
-  renames `kind` to `type` and `eventKind` to `formatType` in it and rehashes the prices whose names it changed
+  spacing never count as a change; a revision already recorded stays as it is
 - `ResolveAsync`: the stored `post-tags` answer overlays the resolved envelope on every resolve and, from a done
   `extract-event` answer about the same content, the event kind and an estimated start when the readers state none; a
   title or text with no done answer whose every source section implies tags gets them in code (`WriteImpliedTagsAsync`),
@@ -133,11 +134,14 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
 - duplicate reference candidates (`ReadCandidatesAsync`) are the links with an equal projection hash or a similar text,
   best first; `ReadDuplicateCandidatesAsync` reads up to two posts a capture may be a copy of, unless kept apart;
   each rule (URL, declared origin, content, text) is a `UNION ALL` branch with its own index, since one `OR` reads the store
-- the text search sets `pg_trgm.similarity_threshold` to its own floor for the transaction, so the index drops the texts
-  the floor would drop afterwards; at pg_trgm's default of 0.3 it returns nearly every advertisement of one kind
-  - PostgreSQL costs a text comparison like that of two numbers, so it would rather compare every text than use the
-    trigram index: by a sequential scan, or on a table of a few thousand rows by a walk through the primary key. The
-    lookup turns `enable_seqscan` and `enable_indexscan` off while it runs; the trigram index is read by a bitmap scan
+- the text search compares only the texts of links whose reading has the same `link_readings.match_key`
+  (`ix_link_readings_match_key`). The store computes the key from the reading: the date values, the price amounts, the
+  contact values, the media types and the digits of the title and text, all of which `ContentSimilarity` wants equal
+  - the key is per link, not per post: a post of two links with different prices is found by the price of either
+  - it may be coarser than the rule, never finer: a copy with another key is never offered. A rule relaxed in
+    `ContentSimilarity` is relaxed in the column too; `PostDuplicateLookupTests` compares the two over pairs of readings
+  - no index serves the comparison itself, so its cost is the size of the group: ads with no digit in their text, one
+    price and equally many images are all compared with each other
 - when a reference changes, each of its copies is matched by projection hash and against the references already found in
   that save, and only then by text. One save runs at most 16 text searches (`TextSearchLimit`); a copy past them stands
   alone until its own reading changes

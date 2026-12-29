@@ -34,7 +34,7 @@ public sealed class AfishaCaptureReaderTests
             EndsAt = "2026-11-21",
             Url = "https://www.afisha.uz/ru/concerts/2026/10/14/show",
         };
-        adapter.ReadPostFilter(ContentSourcePostFilterKeys.PublisherCategory, post, now).Should().Be("concerts");
+        adapter.ReadPostFilter(ContentSourcePostFilterKeys.PublisherCategory, post.Url).Should().Be("concerts");
         ContentSourcePostDates.Timing(post, now.AddMinutes(-1)).Should().Be(EventTimingType.Upcoming);
         ContentSourcePostDates.Timing(post, now).Should().Be(EventTimingType.Ongoing);
         ContentSourcePostDates.Timing(post, now.AddDays(1)).Should().Be(EventTimingType.Finished);

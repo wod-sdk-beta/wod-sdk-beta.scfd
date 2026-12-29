@@ -1,10 +1,11 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
-using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using static WoD.Sdk.Beta.Be.Scfd.Sources.ContentSourcePostFilterKeys;
 
@@ -13,134 +14,119 @@ namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 /// <summary>Applies the general filter set to a source's Posts and retains one page in the requested order.</summary>
 public sealed class ContentSourcePostQuerySelection
 {
-    private readonly ContentSourceQuerySelection<ContentSourcePostModel> core;
-    private readonly ContentSourceQuerySections sections;
-    private readonly TimeZoneInfo? timeZone;
+    private readonly Dictionary<Guid, ContentSourcePostModel> added = [];
 
-    private ContentSourcePostQuerySelection(ContentSourceQuerySelection<ContentSourcePostModel> core, ContentSourceQuerySections sections, TimeZoneInfo? timeZone) =>
-        (this.core, this.sections, this.timeZone) = (core, sections, timeZone);
+    private ContentSourcePostQuerySelection(ContentSourceQuerySelection core) => Core = core;
 
-    /// <summary>Gets the effective time, fixed across a cursor's pages.</summary>
-    public DateTimeOffset AsOf => core.AsOf;
+    /// <summary>Gets the filter engine, which a store feeds with facts and asks for the posts to show.</summary>
+    internal ContentSourceQuerySelection Core { get; }
 
-    /// <summary>Validates the request and starts a query against a known source.</summary>
+    /// <summary>Starts a query against a known source and judges its cursor.</summary>
     /// <param name="source">The selected source.</param>
-    /// <param name="query">The requested filters, search, order and page.</param>
+    /// <param name="query">The requested filters, search, order and page, within the request's limits.</param>
     /// <param name="now">The time of the first page request.</param>
     /// <param name="pipelines">The source's registered Post FollowUp Capture sections.</param>
     /// <param name="provider">The selected adapter's optional section catalog and publisher categories.</param>
-    /// <returns>A selection ready to count and page summaries.</returns>
+    /// <returns>A selection ready to count and page summaries, or the refusal of the cursor.</returns>
     public static Result<ContentSourcePostQuerySelection> Start(ContentSourceModel source, ContentSourcePostQuery query, DateTimeOffset now,
         IReadOnlyList<PipelineModel> pipelines, IContentSourceConfigurationProvider? provider = null)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var sections = new ContentSourceQuerySections(source, pipelines, provider);
-        return ContentSourceQuerySelection<ContentSourcePostModel>.Start("posts", source, query, now, sections.Definitions(ContentSourceQuerySections.TypeValues))
-            .Match(core => Result<ContentSourcePostQuerySelection>.Ok(new(core, sections, provider?.PostTimeZone(source))),
-                Result<ContentSourcePostQuerySelection>.Fail);
+        return ContentSourceQuerySelection.Start("posts", source, query, now, ContentSourceQuerySections.TypeValues, pipelines, provider)
+            .Match(core => Result<ContentSourcePostQuerySelection>.Ok(new(core)), Result<ContentSourcePostQuerySelection>.Fail);
     }
 
-    /// <summary>Counts a stored summary across facets and retains it when it belongs to the current page.</summary>
-    /// <param name="post">The next source post.</param>
-    /// <param name="isSearchHit">Whether the store matched the search; null matches the title.</param>
-    public void Add(ContentSourcePostModel post, bool? isSearchHit = null)
+    /// <summary>Counts a post across facets and retains it when it belongs to the current page.</summary>
+    /// <param name="post">The next source post, which a search matches by its title.</param>
+    public void Add(ContentSourcePostModel post)
     {
         ArgumentNullException.ThrowIfNull(post);
 
-        core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, ContentSourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
-            post.Type.ToString().ToLowerInvariant(), sections.LanguageOf(post.Language, post.PipelineId), sections.Value(post, AsOf),
-            post.Status == PostStatus.Gone, isSearchHit));
+        added[post.PostId] = post;
+        Core.Add(new(post.PostId, post.FirstSeenAt, post.PostedAt, post.GoneAt, post.Type.ToString().ToLowerInvariant(), post.Language, post.PipelineId,
+            post.Status == PostStatus.Gone, Core.IsSearchHit(post.Title), post.Url));
     }
 
-    /// <summary>Returns the page with counts, each item timed by <see cref="Timing"/>.</summary>
-    /// <returns>The page in the selected order.</returns>
-    public ContentSourcePostPage Complete()
-    {
-        var result = core.Complete();
-        return new([.. result.Items.Select(post => post with { EventTimingType = Timing(post), Language = sections.LanguageOf(post.Language, post.PipelineId) })],
+    /// <summary>Returns the page of the posts added.</summary>
+    /// <returns>The page in the selected order, with its counts.</returns>
+    public ContentSourcePostPage Complete() => PageOf(Core.Complete(), added);
+
+    /// <summary>Builds the page, each post with its counted language, its category label and its event timing.</summary>
+    /// <param name="result">The posts to show and the counts.</param>
+    /// <param name="posts">The posts by id, at least those to show.</param>
+    internal ContentSourcePostPage PageOf(ContentSourceQueryResult result, IReadOnlyDictionary<Guid, ContentSourcePostModel> posts) =>
+        new([.. result.Shown.Select(shown => Core.Labelled(posts[shown.PostId] with { Language = shown.Language }))],
             result.NextCursor, result.Matched, result.Total, result.Ignored, result.Facets);
-    }
-
-    /// <summary>Returns a post's event timing at the query's reference time, in the adapter's time zone.</summary>
-    /// <param name="post">A post with its event dates.</param>
-    /// <returns>The timing of an event; none for another kind.</returns>
-    public EventTimingType? Timing(ContentSourcePostModel post)
-    {
-        ArgumentNullException.ThrowIfNull(post);
-
-        return ContentSourcePostDates.Timing(post, AsOf, timeZone);
-    }
-
-    /// <summary>Returns the publisher category label for a stored post when the adapter supplied evidence.</summary>
-    /// <param name="post">The source's saved post.</param>
-    /// <returns>A label from the declared category facet.</returns>
-    public string? CategoryLabel(ContentSourcePostModel post) => sections.CategoryLabel(post, AsOf);
 }
 
 /// <summary>Applies the general filter set to a source's Processed posts and retains one ordered page.</summary>
 public sealed class ContentSourceProcessedQuerySelection
 {
-    private readonly ContentSourceQuerySelection<ContentSourceProcessedPostModel> core;
-    private readonly ContentSourceQuerySections sections;
-    private readonly TimeZoneInfo? timeZone;
+    private readonly Dictionary<Guid, ContentSourceProcessedPostModel> added = [];
 
-    private ContentSourceProcessedQuerySelection(ContentSourceQuerySelection<ContentSourceProcessedPostModel> core, ContentSourceQuerySections sections, TimeZoneInfo? timeZone) =>
-        (this.core, this.sections, this.timeZone) = (core, sections, timeZone);
+    private ContentSourceProcessedQuerySelection(ContentSourceQuerySelection core) => Core = core;
 
-    /// <summary>Validates the request and starts a query against a known source.</summary>
+    /// <summary>Gets the filter engine, which a store feeds with facts and asks for the posts to show.</summary>
+    internal ContentSourceQuerySelection Core { get; }
+
+    /// <summary>Starts a query against a known source and judges its cursor.</summary>
     /// <param name="source">The selected source.</param>
-    /// <param name="query">The requested filters, search, order and page.</param>
+    /// <param name="query">The requested filters, search, order and page, within the request's limits.</param>
     /// <param name="now">The time of the first page request.</param>
     /// <param name="pipelines">The source's registered Post FollowUp Capture sections.</param>
     /// <param name="provider">The selected adapter's optional section catalog and publisher categories.</param>
-    /// <returns>A selection ready to count and page processed posts.</returns>
+    /// <returns>A selection ready to count and page processed posts, or the refusal of the cursor.</returns>
     public static Result<ContentSourceProcessedQuerySelection> Start(ContentSourceModel source, ContentSourceProcessedQuery query, DateTimeOffset now,
         IReadOnlyList<PipelineModel> pipelines, IContentSourceConfigurationProvider? provider = null)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var sections = new ContentSourceQuerySections(source, pipelines, provider);
         var request = new ContentSourcePostQuery
         {
             Search = query.Search, Filters = query.Filters, SortType = query.SortType, Limit = query.Limit, Cursor = query.Cursor,
         };
-        return ContentSourceQuerySelection<ContentSourceProcessedPostModel>.Start("processed", source, request, now,
-                sections.Definitions([.. ContentSourceQuerySections.TypeValues, .. ContentSourceProcessedQueryRules.UnclassifiedTypes]))
-            .Match(core => Result<ContentSourceProcessedQuerySelection>.Ok(new(core, sections, provider?.PostTimeZone(source))),
-                Result<ContentSourceProcessedQuerySelection>.Fail);
+        return ContentSourceQuerySelection.Start("processed", source, request, now,
+                [.. ContentSourceQuerySections.TypeValues, .. ContentSourceProcessedQueryRules.UnclassifiedTypes], pipelines, provider)
+            .Match(core => Result<ContentSourceProcessedQuerySelection>.Ok(new(core)), Result<ContentSourceProcessedQuerySelection>.Fail);
     }
 
     /// <summary>Counts a processed post across facets and retains it when it belongs to the current page.</summary>
-    /// <param name="post">The next processed post.</param>
-    /// <param name="isSearchHit">Whether the store matched the search; null matches the title.</param>
-    public void Add(ContentSourceProcessedPostModel post, bool? isSearchHit = null)
+    /// <param name="post">The next processed post, which a search matches by its title.</param>
+    public void Add(ContentSourceProcessedPostModel post)
     {
         ArgumentNullException.ThrowIfNull(post);
 
-        var summary = new ContentSourcePostModel
-        {
-            PostId = post.PostId, Title = post.Title, Type = post.Type, Status = post.Status, Revision = post.Revision,
-            FirstSeenAt = post.FirstSeenAt, LastUpdatedAt = post.FirstSeenAt, PipelineId = post.PipelineId, Url = post.Url,
-        };
-        core.Add(post, new(post.PostId, post.Title, post.FirstSeenAt, ContentSourcePostDates.Boundary(post.PostedAt, timeZone), post.GoneAt,
-            post.Tags.SubjectType?.ToString().ToLowerInvariant(), sections.LanguageOf(post.Language, post.PipelineId), sections.Value(summary, core.AsOf),
-            post.Status == PostStatus.Gone, isSearchHit));
+        added[post.PostId] = post;
+        Core.Add(new(post.PostId, post.FirstSeenAt, post.PostedAt, post.GoneAt, post.Tags.SubjectType?.ToString().ToLowerInvariant(), post.Language,
+            post.PipelineId, post.Status == PostStatus.Gone, Core.IsSearchHit(post.Title), post.Url));
     }
 
-    /// <summary>Returns the page with counts; storage prices the retained answers afterwards.</summary>
-    /// <returns>The page in the selected order.</returns>
-    public ContentSourceProcessedPage Complete()
-    {
-        var result = core.Complete();
-        return new([.. result.Items.Select(post => post with { Language = sections.LanguageOf(post.Language, post.PipelineId) })],
+    /// <summary>Returns the page of the posts added.</summary>
+    /// <returns>The page in the selected order, with its counts.</returns>
+    public ContentSourceProcessedPage Complete() => PageOf(Core.Complete(), added);
+
+    /// <summary>Builds the page, each post with the language its filter counted.</summary>
+    /// <param name="result">The posts to show and the counts.</param>
+    /// <param name="posts">The posts by id, at least those to show.</param>
+    internal ContentSourceProcessedPage PageOf(ContentSourceQueryResult result, IReadOnlyDictionary<Guid, ContentSourceProcessedPostModel> posts) =>
+        new([.. result.Shown.Select(shown => posts[shown.PostId] with { Language = shown.Language })],
             result.NextCursor, result.Matched, result.Total, result.Ignored, result.Facets);
-    }
 }
 
-/// <summary>Represents the facts used to filter a source post.</summary>
-internal sealed record ContentSourceQueryFacts(Guid PostId, string Title, DateTimeOffset FirstSeenAt, DateTimeOffset? PostedAt,
-    DateTimeOffset? GoneAt, string? Type, string? Language, string? Section, bool IsGone, bool? IsSearchHit);
+/// <summary>Represents what the filter set reads of one post.</summary>
+/// <param name="PostId">The post.</param>
+/// <param name="FirstSeenAt">When the post was first captured.</param>
+/// <param name="PostedAt">When the source says it was published, as written there.</param>
+/// <param name="GoneAt">When the post went gone at the source.</param>
+/// <param name="Type">The post's value in the type facet.</param>
+/// <param name="Language">The post's own language.</param>
+/// <param name="PipelineId">The section whose run captured the post first.</param>
+/// <param name="IsGone">Whether the post is gone at the source.</param>
+/// <param name="IsSearchHit">Whether the search matches the post.</param>
+/// <param name="Url">The post's address, which an adapter's own facet reads; needed only where the source has one.</param>
+internal readonly record struct ContentSourceQueryFacts(Guid PostId, DateTimeOffset FirstSeenAt, string? PostedAt, DateTimeOffset? GoneAt,
+    string? Type, string? Language, Guid? PipelineId, bool IsGone, bool IsSearchHit, string? Url);
 
 /// <summary>Resolves a source's sections, or the adapter's publisher categories where it declares them.</summary>
 internal sealed class ContentSourceQuerySections
@@ -153,41 +139,44 @@ internal sealed class ContentSourceQuerySections
     private readonly IReadOnlyDictionary<Guid, ContentSourceSectionDefinition> pipelines;
     private readonly ContentSourcePostFilterDefinition? categories;
 
+    /// <summary>Whether the adapter reads the section from a post's address, instead of the post's pipeline.</summary>
+    internal bool IsAddressRead => categories is not null;
+
     internal ContentSourceQuerySections(ContentSourceModel source, IReadOnlyList<PipelineModel> pipelines, IContentSourceConfigurationProvider? provider)
     {
         this.provider = provider;
         catalog = [.. (provider as IContentSourceSectionCatalog)?.Sections(source) ?? []];
         this.pipelines = pipelines.Where(pipeline => pipeline.ContentSourceId == source.Id).ToDictionary(pipeline => pipeline.Id, pipeline =>
             catalog.FirstOrDefault(section => IsSameSection(section.Url, pipeline.Scope.Url))
-            ?? new(pipeline.Scope.Url is null ? "Whole source" : pipeline.Name ?? "Section", pipeline.Scope.Url ?? "", "") { Key = pipeline.Id.ToString() });
+            ?? new(pipeline.Scope.Url is null ? ContentSourceFilterTexts.WholeSource : pipeline.Name ?? ContentSourceFilterTexts.Section, pipeline.Scope.Url ?? "", "") { Key = pipeline.Id.ToString() });
         categories = provider?.DescribeConfiguration(source).PostFilters.FirstOrDefault(definition => definition.Key == PublisherCategory);
     }
 
     internal ContentSourcePostFilterDefinition[] Definitions(IEnumerable<string> types) =>
     [
-        new(ContentSourcePostFilterKeys.Type, "Type", [.. types.Select(type => new ContentSourcePostFilterOption(type, ContentSourceQueryLabels.Of(ContentSourcePostFilterKeys.Type, type)))]),
-        new(Section, categories?.Label ?? "Section", categories?.Options
+        new(ContentSourcePostFilterKeys.Type, ContentSourceFilterTexts.Type, [.. types.Select(type => new ContentSourcePostFilterOption(type, ContentSourceFilterTexts.Of(ContentSourcePostFilterKeys.Type, type)))]),
+        new(Section, categories?.Label ?? ContentSourceFilterTexts.Section, categories?.Options
             ?? [.. catalog.Concat(pipelines.Values).Select(section => new ContentSourcePostFilterOption(SectionValue(section), section.Label)).DistinctBy(option => option.Value)]),
-        new(Language, "Language", [.. catalog.Select(section => section.Locale).Where(locale => !string.IsNullOrWhiteSpace(locale)).Distinct()
-            .Select(locale => new ContentSourcePostFilterOption(locale, ContentSourceQueryLabels.Of(Language, locale)))]),
-        new(Availability, "Availability", [new("live", "Live"), new("gone", "Gone")]),
+        new(Language, ContentSourceFilterTexts.Language, [.. catalog.Select(section => section.Locale).Where(locale => !string.IsNullOrWhiteSpace(locale)).Distinct()
+            .Select(locale => new ContentSourcePostFilterOption(locale, ContentSourceFilterTexts.Of(Language, locale)))]),
+        new(Availability, ContentSourceFilterTexts.Availability, [.. new[] { "live", "gone" }.Select(value => new ContentSourcePostFilterOption(value, ContentSourceFilterTexts.Of(Availability, value)))]),
     ];
 
     /// <summary>A post's own language, else the locale its section declares.</summary>
     internal string? LanguageOf(string? language, Guid? pipelineId) => language
         ?? (pipelines.TryGetValue(pipelineId ?? Guid.Empty, out var section) && !string.IsNullOrWhiteSpace(section.Locale) ? section.Locale : null);
 
-    internal string? Value(ContentSourcePostModel post, DateTimeOffset asOf) =>
-        categories is not null ? provider!.ReadPostFilter(PublisherCategory, post, asOf)
+    internal string? Value(in ContentSourceQueryFacts post) =>
+        categories is not null ? provider!.ReadPostFilter(PublisherCategory, post.Url)
         : pipelines.TryGetValue(post.PipelineId ?? Guid.Empty, out var section) ? SectionValue(section) : null;
 
-    internal string? CategoryLabel(ContentSourcePostModel post, DateTimeOffset asOf)
+    internal ContentSourcePostFilterOption? Category(ContentSourcePostModel post)
     {
-        var value = categories is null ? null : provider?.ReadPostFilter(PublisherCategory, post, asOf);
-        return value is null ? null : categories!.Options.FirstOrDefault(option => option.Value == value)?.Label ?? value;
+        var value = categories is null ? null : provider?.ReadPostFilter(PublisherCategory, post.Url);
+        return value is null ? null : categories!.Options.FirstOrDefault(option => option.Value == value) ?? new(value, value);
     }
 
-    private static string SectionValue(ContentSourceSectionDefinition section) => section.Key ?? section.Label;
+    private static string SectionValue(ContentSourceSectionDefinition section) => section.Key ?? section.Label.Text;
 
     /// <summary>Whether two addresses name one section; <c>www.</c> and a trailing slash do not count.</summary>
     /// <param name="expected">The section's address.</param>
@@ -201,28 +190,13 @@ internal sealed class ContentSourceQuerySections
     private static string Host(Uri uri) => uri.IdnHost.StartsWith("www.", StringComparison.Ordinal) ? uri.IdnHost[4..] : uri.IdnHost;
 }
 
-/// <summary>Names facet values the operator sees.</summary>
-internal static class ContentSourceQueryLabels
-{
-    internal static string Of(string key, string value) => (key, value) switch
-    {
-        (Language, "ru") => "Russian",
-        (Language, "uz") => "Uzbek",
-        (Language, "en") => "English",
-        (Language, _) => value.ToUpperInvariant(),
-        _ => value.Length == 0 ? value : char.ToUpperInvariant(value[0]) + value[1..],
-    };
-}
-
-/// <summary>Represents a selected page of source posts and its counts and facets.</summary>
-internal sealed record ContentSourceQueryResult<TItem>(IReadOnlyList<TItem> Items, string? NextCursor, int Matched, int Total,
+/// <summary>Represents the posts of a page, each with the language its filter counted, and the counts.</summary>
+internal sealed record ContentSourceQueryResult(IReadOnlyList<(Guid PostId, string? Language)> Shown, string? NextCursor, int Matched, int Total,
     IReadOnlyList<string> Ignored, IReadOnlyList<ContentSourcePostFacet> Facets);
 
 /// <summary>The general filter engine both tabs share: search, filters, facet counts, orders and a cursor.</summary>
-internal sealed class ContentSourceQuerySelection<TItem>
+internal sealed class ContentSourceQuerySelection
 {
-    private const int MaxValues = 50;
-
     private readonly string search;
     private readonly ContentSourcePostSortType sort;
     private readonly int limit;
@@ -232,13 +206,17 @@ internal sealed class ContentSourceQuerySelection<TItem>
     private readonly Facet[] facets;
     private readonly string[] ignored;
     private readonly string?[] values;
-    private readonly SortedList<SortKey, TItem> page = [];
+    private readonly ContentSourceQuerySections sections;
+    private readonly TimeZoneInfo? timeZone;
+    // The posts of the page so far, each with its language.
+    private readonly SortedList<SortKey, string?> page = [];
     private int matched;
     private int total;
 
     private ContentSourceQuerySelection(string scope, ContentSourceModel source, ContentSourcePostQuery query, DateTimeOffset now,
-        IReadOnlyList<ContentSourcePostFilterDefinition> definitions)
+        IReadOnlyList<ContentSourcePostFilterDefinition> definitions, ContentSourceQuerySections sections, TimeZoneInfo? timeZone)
     {
+        (this.sections, this.timeZone) = (sections, timeZone);
         search = query.Search?.Trim() ?? "";
         sort = query.SortType ?? ContentSourcePostSortType.Posted;
         limit = query.Limit;
@@ -261,48 +239,53 @@ internal sealed class ContentSourceQuerySelection<TItem>
         values = new string?[facets.Length];
     }
 
+    /// <summary>Gets the effective time, fixed across a cursor's pages.</summary>
     internal DateTimeOffset AsOf { get; }
 
-    internal static Result<ContentSourceQuerySelection<TItem>> Start(string scope, ContentSourceModel source, ContentSourcePostQuery query, DateTimeOffset now,
-        IReadOnlyList<ContentSourcePostFilterDefinition> definitions)
-    {
-        if (query.Limit is < 1 or > ContentSourcePostQuery.MaxLimit || query.Search?.Length > 200
-            || query.Cursor?.Length > 1024 || (query.SortType is { } order && !Enum.IsDefined(order))
-            || query.Filters is null || query.Filters.Count > 16
-            || query.Filters.Any(pair => pair.Key.Length > 40 || pair.Value?.Count > MaxValues || pair.Value?.Any(value => value?.Length > 200) == true))
-            return Result<ContentSourceQuerySelection<TItem>>.Fail(RegistrationErrors.Invalid("The query exceeds its request limits."));
+    /// <inheritdoc cref="ContentSourceQuerySections.IsAddressRead" />
+    internal bool IsAddressRead => sections.IsAddressRead;
 
-        ContentSourceQuerySelection<TItem> selection;
+    internal static Result<ContentSourceQuerySelection> Start(string scope, ContentSourceModel source, ContentSourcePostQuery query, DateTimeOffset now,
+        IEnumerable<string> types, IReadOnlyList<PipelineModel> pipelines, IContentSourceConfigurationProvider? provider)
+    {
+        var sections = new ContentSourceQuerySections(source, pipelines, provider);
+        var definitions = sections.Definitions(types);
+        var timeZone = provider?.PostTimeZone(source);
+        ContentSourceQuerySelection selection;
 
         try
         {
-            selection = new(scope, source, query, now, definitions);
+            selection = new(scope, source, query, now, definitions, sections, timeZone);
         }
         catch (Exception error) when (error is JsonException or FormatException)
         {
-            return Result<ContentSourceQuerySelection<TItem>>.Fail(RegistrationErrors.Invalid("The cursor is invalid."));
+            return Result<ContentSourceQuerySelection>.Fail(ContentSourceQueryErrorTexts.CursorInvalid.ToError(AppErrorType.Validation));
         }
 
         if (query.Cursor is not null && (selection.after is not { } after || after.Signature != selection.signature
                 || after.PostId == Guid.Empty || after.At > after.AsOf || after.AsOf > now))
-            return Result<ContentSourceQuerySelection<TItem>>.Fail(RegistrationErrors.Invalid("The cursor belongs to a different query."));
+            return Result<ContentSourceQuerySelection>.Fail(ContentSourceQueryErrorTexts.CursorMismatch.ToError(AppErrorType.Validation));
 
-        return Result<ContentSourceQuerySelection<TItem>>.Ok(selection);
+        return Result<ContentSourceQuerySelection>.Ok(selection);
     }
 
-    internal void Add(TItem item, ContentSourceQueryFacts facts)
+    /// <summary>Whether the search matches a title; a store judges the text too.</summary>
+    internal bool IsSearchHit(string title) => title.Contains(search, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Counts a post across facets and retains it when it belongs to the current page.</summary>
+    internal void Add(in ContentSourceQueryFacts facts)
     {
         if ((postId is { } id && id != facts.PostId) || facts.FirstSeenAt > AsOf)
             return;
 
         total++;
 
-        if (!(facts.IsSearchHit ?? facts.Title.Contains(search, StringComparison.OrdinalIgnoreCase)))
+        if (!facts.IsSearchHit)
             return;
 
         values[0] = facts.Type;
-        values[1] = facts.Section;
-        values[2] = facts.Language;
+        values[1] = sections.Value(facts);
+        values[2] = sections.LanguageOf(facts.Language, facts.PipelineId);
         values[3] = facts.IsGone ? "gone" : "live";
         var failed = -1;
         for (var index = 0; index < facets.Length; index++)
@@ -327,19 +310,33 @@ internal sealed class ContentSourceQuerySelection<TItem>
             return;
         if (page.Count > limit && key.CompareTo(page.Keys[^1]) >= 0) return;
 
-        page.Add(key, item);
+        page.Add(key, values[2]);
         if (page.Count > limit + 1) page.RemoveAt(page.Count - 1);
     }
 
-    internal ContentSourceQueryResult<TItem> Complete()
+    /// <summary>Returns the posts of the page in the selected order, with the counts.</summary>
+    internal ContentSourceQueryResult Complete()
     {
         string? next = page.Count > limit ? EncodeNext(page.Keys[limit - 1]) : null;
-        return new([.. page.Values.Take(limit)], next, matched, total, ignored, [.. facets.Select(facet => facet.Build())]);
+        return new([.. page.Take(limit).Select(post => (post.Key.PostId, post.Value))], next, matched, total, ignored, [.. facets.Select(facet => facet.Build())]);
     }
 
-    private SortKey Key(ContentSourceQueryFacts facts)
+    /// <summary>Returns the post with its publisher category and its event timing at the effective time.</summary>
+    internal ContentSourcePostModel Labelled(ContentSourcePostModel post)
     {
-        var posted = -(facts.PostedAt ?? facts.FirstSeenAt).UtcTicks;
+        var category = sections.Category(post);
+
+        return post with
+        {
+            PublisherCategoryKey = category?.Value,
+            PublisherCategory = category?.Label,
+            EventTimingType = ContentSourcePostDates.Timing(post, AsOf, timeZone),
+        };
+    }
+
+    private SortKey Key(in ContentSourceQueryFacts facts)
+    {
+        var posted = -(ContentSourcePostDates.Boundary(facts.PostedAt, timeZone) ?? facts.FirstSeenAt).UtcTicks;
         var (group, date) = sort switch
         {
             ContentSourcePostSortType.Collected => (0, -facts.FirstSeenAt.UtcTicks),
@@ -391,7 +388,7 @@ internal sealed class ContentSourceQuerySelection<TItem>
             return new(Key, definition.Label,
             [
                 .. definition.Options.Select(option => new ContentSourcePostFacetOption(option.Value, option.Label, counts.GetValueOrDefault(option.Value))),
-                .. extra.Select(value => new ContentSourcePostFacetOption(value, ContentSourceQueryLabels.Of(Key, value), counts.GetValueOrDefault(value))),
+                .. extra.Select(value => new ContentSourcePostFacetOption(value, ContentSourceFilterTexts.Of(Key, value), counts.GetValueOrDefault(value))),
             ]);
         }
     }

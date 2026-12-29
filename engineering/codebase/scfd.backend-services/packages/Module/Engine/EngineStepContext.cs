@@ -59,6 +59,8 @@ internal sealed class EngineStepContext(
 
     private async Task<IContentSourceRequestLease> AcquireAsync(TimeSpan? minimumDelay, bool queueAtHostPace, CancellationToken ct)
     {
+        // The host's turn may be minutes away.
+        await trace.PublishEndAsync();
         var lease = await ContentSourceRequestGate.AcquireAsync(
             HostRequests ?? throw new InvalidOperationException("Durable request pacing is not registered."),
             Plan.HostKey, Clock, timeProvider, ct, minimumDelay, queueAtHostPace);

@@ -16,12 +16,12 @@ public sealed partial class AfishaSourceAdapter : ISourceAdapter, IContentSource
         return new()
         {
             DisplayName = "Afisha Uzbekistan",
-            Message = "The source adapter is installed. Remote access is evaluated during each run.",
+            Message = ContentSourceTexts.CheckedDuringRuns,
             ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             PostView = new() { ShouldShowSourceText = true },
             PostFilters =
             [
-                new(ContentSourcePostFilterKeys.PublisherCategory, "Publisher category",
+                new(ContentSourcePostFilterKeys.PublisherCategory, ContentSourceFilterTexts.PublisherCategory,
                     [.. AfishaUrls.Sections.Select(section => new ContentSourcePostFilterOption(section.Key, section.Value))]),
             ],
         };
@@ -39,12 +39,12 @@ public sealed partial class AfishaSourceAdapter : ISourceAdapter, IContentSource
             }];
 
     /// <inheritdoc />
-    public string? ReadPostFilter(string key, ContentSourcePostModel post, DateTimeOffset asOf)
+    public string? ReadPostFilter(string key, string? url)
     {
-        if (key == ContentSourcePostFilterKeys.PublisherCategory && Uri.TryCreate(post.Url, UriKind.Absolute, out var url)
-            && AfishaUrls.IsArticle(url) && url.Segments.Length >= 7)
+        if (key == ContentSourcePostFilterKeys.PublisherCategory && Uri.TryCreate(url, UriKind.Absolute, out var address)
+            && AfishaUrls.IsArticle(address) && address.Segments.Length >= 7)
         {
-            string category = url.Segments[2].TrimEnd('/');
+            string category = address.Segments[2].TrimEnd('/');
             return AfishaUrls.Sections.ContainsKey(category) ? category : null;
         }
 

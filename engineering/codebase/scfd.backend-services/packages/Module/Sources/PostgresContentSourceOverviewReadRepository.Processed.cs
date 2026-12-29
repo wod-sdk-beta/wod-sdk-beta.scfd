@@ -2,8 +2,9 @@ using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -21,29 +22,23 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <summary>Reads a processed page in two phases over one snapshot: a filter scan, then the page in full.</summary>
     /// <param name="dataSource">The store.</param>
     /// <param name="contentSourceId">The source whose processed posts are read.</param>
-    /// <param name="selection">The query's selection, which takes each post's facts and answers with the page.</param>
+    /// <param name="selection">The query's selection, which counts each post's facts and settles the page.</param>
     /// <param name="search">The search text, or empty.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    /// <returns>The page and its posts in full, in the page's order.</returns>
-    internal static async Task<(ContentSourceProcessedPage Page, List<ProcessedPostModel> Shown)> ReadProcessedPageAsync(NpgsqlDataSource dataSource,
-        Guid contentSourceId, ContentSourceProcessedQuerySelection selection, string search, CancellationToken ct)
+    /// <returns>The posts to show with the counts, and those posts in full.</returns>
+    internal static async Task<(ContentSourceQueryResult Selected, List<ProcessedPostModel> Shown)> ReadProcessedPageAsync(NpgsqlDataSource dataSource,
+        Guid contentSourceId, ContentSourceQuerySelection selection, string search, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         await WithoutJitAsync(connection, transaction, ct);
         await using (var scan = ProcessedScan(connection, transaction, contentSourceId, search))
-        await using (var reader = await scan.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-                selection.Add(ReadProcessedFacts(reader), reader.GetBoolean(SearchHitColumn));
+            await ScanAsync(scan, selection, type => Stored<PostSubjectType>(type).ToString(), ct);
 
-        var page = selection.Complete();
+        var selected = selection.Complete();
 
-        if (page.Items.Count == 0)
-            return (page, []);
-
-        var byId = (await ReadProcessedPostsAsync(connection, transaction, contentSourceId, [.. page.Items.Select(post => post.PostId)], ct))
-            .ToDictionary(row => row.Post.PostId);
-        return (page, [.. page.Items.Select(post => byId[post.PostId])]);
+        return (selected, selected.Shown.Count == 0 ? []
+            : await ReadProcessedPostsAsync(connection, transaction, contentSourceId, [.. selected.Shown.Select(post => post.PostId)], ct));
     }
 
     /// <summary>Runs <see cref="ProcessedSql"/> for named posts; one not held or not processed has no row.</summary>
@@ -65,28 +60,6 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         return rows;
     }
 
-    /// <summary>Reads one row of <see cref="ProcessedScanSql"/> as the filter set sees a processed post.</summary>
-    private static ContentSourceProcessedPostModel ReadProcessedFacts(NpgsqlDataReader reader) => new()
-    {
-        PostId = reader.GetGuid(0),
-        Revision = reader.GetInt32(1),
-        FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(2),
-        Title = reader.GetString(3),
-        Url = reader.GetString(4),
-        Type = StoredKind(reader.GetString(5)),
-        Status = Enum.Parse<PostStatus>(reader.GetString(6), true),
-        PostedAt = reader.IsDBNull(7) ? null : reader.GetString(7),
-        Language = reader.IsDBNull(8) ? null : reader.GetString(8),
-        PipelineId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
-        GoneAt = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
-        Tags = new ProcessedTagsModel
-        {
-            Status = ExtractionStatus.Done,
-            SubjectType = StoredOrNone<PostSubjectType>(reader.IsDBNull(12) ? null : reader.GetString(12)),
-            Answer = new ProcessedAnswerModel { AnsweredAt = DateTimeOffset.MinValue },
-        },
-    };
-
     private static ProcessedPostModel ReadProcessed(NpgsqlDataReader reader)
     {
         string? Text(int index) => reader.IsDBNull(index) ? null : reader.GetString(index);
@@ -101,13 +74,13 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             ErrorType = StoredOrNone<AiFailureReasonType>(Text(6)),
             IsCurrent = reader.GetBoolean(7),
             SubjectType = StoredOrNone<PostSubjectType>(Text(8)),
-            Domains = JsonSerializer.Deserialize<ProcessedDomainModel[]>(reader.GetString(9), JsonOptionsConstants.Default) ?? [],
+            Domains = Domains(reader, 9),
             Topics = reader.GetFieldValue<string[]>(10),
             About = Text(11),
             TimeframeType = StoredOrNone<PostTimeframeType>(Text(12)),
             TitleEn = Text(13),
             Confidence = reader.IsDBNull(14) ? null : reader.GetDecimal(14),
-            Flags = Flags(reader.GetString(15)),
+            Flags = Flags(reader, 15),
             Answer = Answer(Text(16), Number(17), reader.GetFieldValue<DateTimeOffset>(19)) with { Rule = rule },
             IsParked = reader.GetBoolean(40),
             FailureCount = reader.GetInt32(41),
@@ -124,7 +97,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
                 RoleType = StoredOrNone<SubjectRoleType>(Text(24)),
                 Event = answer is not null && useCase == "extract-event" ? EventSummary(answer) : null,
                 Listing = answer is not null && useCase == "extract-listing" ? ListingSummary(answer) : null,
-                Flags = Flags(reader.GetString(26)),
+                Flags = Flags(reader, 26),
                 Answer = Answer(Text(27), Number(28), reader.GetFieldValue<DateTimeOffset>(30)),
                 IsParked = reader.GetBoolean(42),
                 FailureCount = reader.GetInt32(43),
@@ -174,10 +147,14 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         };
     }
 
-    private static IReadOnlyList<ProcessedFlagModel> Flags(string json)
+    private static IReadOnlyList<ProcessedDomainModel> Domains(NpgsqlDataReader reader, int ordinal) =>
+        [.. StoreJson.Read<StoredDomain[]>(reader, ordinal, []).Select(domain => new ProcessedDomainModel(
+            domain.Key, domain.Texts is { } texts ? new LocalizedText(domain.Label, texts) : domain.Label, domain.IsPrimary))];
+
+    private static IReadOnlyList<ProcessedFlagModel> Flags(NpgsqlDataReader reader, int ordinal)
     {
-        using var document = JsonDocument.Parse(json);
-        return [.. document.RootElement.EnumerateArray().Where(flag => flag.ValueKind == JsonValueKind.Object)
+        var flags = StoreJson.Deserialize<JsonElement>(reader, ordinal, JsonSerializerOptions.Default);
+        return [.. flags.EnumerateArray().Where(flag => flag.ValueKind == JsonValueKind.Object)
             .Select(flag => new ProcessedFlagModel(Str(flag, "field") ?? "", Str(flag, "reason") ?? "", Str(flag, "proposed")))];
     }
 
@@ -238,4 +215,11 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     private static string? Currency(string? currency) => currency is null or "unsure" ? null : currency.ToUpperInvariant();
 
     private static string? Period(string? period) => period == "unsure" ? null : period;
+
+    /// <summary>Represents one taxonomy node of an answer as <see cref="ProcessedSql"/> writes it.</summary>
+    /// <param name="Key">The node's key.</param>
+    /// <param name="Label">The node's English label; the key when the taxonomy does not hold it.</param>
+    /// <param name="IsPrimary">Whether the node is the answer's primary domain.</param>
+    /// <param name="Texts">The label in other languages; none when the taxonomy holds no other.</param>
+    private sealed record StoredDomain(string Key, string Label, bool IsPrimary, IReadOnlyDictionary<string, string>? Texts);
 }

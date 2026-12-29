@@ -59,7 +59,7 @@ internal sealed partial class ModulePostBroker
         if (normalized.Length < MinimumDuplicateText && incoming.Media.Count == 0)
             return null;
 
-        // Match text is a bounded index probe. The decision below compares the source readings in full.
+        // The search compares a bounded text. The decision below compares the source readings in full.
         string prefix = TextExtensions.Cut(normalized, 1000);
         var candidates = await PostgresPostDuplicateRepository.ReadCandidatesAsync(connection, transaction, linkId, [.. givenLinkIds], prefix,
             isTextSearched && prefix.Length >= MinimumDuplicateText, SimilarityFloor, CandidateLimit, ct);
@@ -78,7 +78,9 @@ internal sealed partial class ModulePostBroker
         return best;
     }
 
-    private float ContentSimilarity(PostEnvelope incoming, string normalized, PostEnvelope candidate, bool isExactProjection)
+    /// <summary>Scores how alike two readings are: 1 for the same content, 0 when any fact of theirs differs.</summary>
+    /// <remarks>Two readings that score by text share <c>link_readings.match_key</c>: relax both together.</remarks>
+    internal float ContentSimilarity(PostEnvelope incoming, string normalized, PostEnvelope candidate, bool isExactProjection)
     {
         if (!NumberSignature(incoming).AsSpan().SequenceEqual(NumberSignature(candidate))
             || !PostDuplicateRules.HasSameContacts(incoming, candidate)

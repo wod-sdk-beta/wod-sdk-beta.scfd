@@ -21,7 +21,7 @@ internal static class PostgresLinkRepository
     /// <summary>Holds the reason a capture scrubbed for its age records.</summary>
     private const string ExpiredScrubReason = "expired";
 
-    // Skips a row another host holds; the two IS tests are the predicate of ix_captures_body_expiry (064).
+    // Skips a row another host holds; the two IS tests are the predicate of ix_captures_body_expiry.
     private const string ScrubExpiredSql = """
         WITH due AS (
             SELECT captured_at, id FROM scfd.captures
@@ -35,13 +35,6 @@ internal static class PostgresLinkRepository
         FROM due
         WHERE capture.captured_at = due.captured_at AND capture.id = due.id
         """;
-
-    /// <summary>Reads whether the link can be checked: it is live, checkable and its source is active.</summary>
-    internal static async Task<bool> IsCheckableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct) =>
-        await connection.ScalarAsync(transaction, """
-            SELECT 1 FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
-            WHERE l.id=@link AND l.check_capability<>'none' AND l.retired_at IS NULL AND s.status='active'
-            """, ct, ("link", linkId)) is not null;
 
     /// <summary>Logs a direct-fetch check of the link once per run; returns the rows written, 0 on a replay.</summary>
     internal static Task<int> LogCheckAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now,
@@ -140,8 +133,10 @@ internal static class PostgresLinkRepository
     {
         await using var command = connection.Command(transaction,
             """
-            SELECT l.id,l.post_id,l.latest_content_hash,l.status,GREATEST(s.last_read_at,l.latest_captured_at),GREATEST(s.last_seen_at,s.last_checked_at)
+            SELECT l.id,l.post_id,l.latest_content_hash,l.status,GREATEST(s.last_read_at,l.latest_captured_at),GREATEST(s.last_seen_at,s.last_checked_at),
+                (l.check_capability<>'none' AND l.retired_at IS NULL AND source.status='active') IS TRUE
             FROM scfd.post_links l LEFT JOIN scfd.link_schedule s ON s.link_id=l.id
+            LEFT JOIN scfd.content_source_settings source ON source.content_source_id=l.content_source_id
             WHERE l.content_source_id=@source AND l.external_key=@key
             """, ("source", contentSourceId), ("key", externalKey));
         await using var reader = await command.ExecuteReaderAsync(ct);
@@ -151,7 +146,7 @@ internal static class PostgresLinkRepository
             {
                 Id = reader.GetGuid(0), PostId = reader.GetGuid(1), Hash = reader.IsDBNull(2) ? null : reader.GetFieldValue<byte[]>(2),
                 Status = Enum.Parse<LinkStatus>(reader.GetString(3), true), ReadAtUtc = reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
-                EvidenceAtUtc = reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5),
+                EvidenceAtUtc = reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5), IsCheckable = reader.GetBoolean(6),
             }
             : null;
     }
@@ -171,11 +166,11 @@ internal static class PostgresLinkRepository
             ("key", urlKey), ("can_check", canCheck),
             ("origin", capture.OriginKey), ("role", capture.RoleType.ToString().ToLowerInvariant()), ("locale", capture.Locale), ("now", now));
 
-    /// <summary>Starts the link's check schedule: first check six hours after the capture.</summary>
+    /// <summary>Starts the link's schedule at its first capture: read and seen then, first check six hours on.</summary>
     internal static Task<int> InsertScheduleAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset capturedAtUtc,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction,
-            "INSERT INTO scfd.link_schedule(link_id,next_check_at,last_seen_at) VALUES(@id,@next,@now)", ct,
+            "INSERT INTO scfd.link_schedule(link_id,next_check_at,last_seen_at,last_read_at) VALUES(@id,@next,@now,@now)", ct,
             ("id", linkId), ("next", capturedAtUtc.AddHours(6)), ("now", capturedAtUtc));
 
     /// <summary>Inserts an immutable capture of the link, with the retention its source's class gives.</summary>
@@ -217,11 +212,11 @@ internal static class PostgresLinkRepository
             "UPDATE scfd.link_schedule SET last_read_at=@at,last_seen_at=GREATEST(last_seen_at,@at) WHERE link_id=@id", ct,
             ("at", readAtUtc), ("id", linkId));
 
-    /// <summary>Records a sighting on the link's schedule: counters reset, next check six hours on.</summary>
+    /// <summary>Records a reading that also sighted the link: counters reset, next check six hours on.</summary>
     internal static Task<int> TouchScheduleAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset capturedAtUtc,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
-            UPDATE scfd.link_schedule SET last_seen_at=GREATEST(last_seen_at,@at),
+            UPDATE scfd.link_schedule SET last_read_at=@at,last_seen_at=GREATEST(last_seen_at,@at),
                 consecutive_missing=0,fail_count=0,next_check_at=GREATEST(next_check_at,@next),is_due=true WHERE link_id=@id
             """, ct, ("at", capturedAtUtc), ("next", capturedAtUtc.AddHours(6)), ("id", linkId));
 

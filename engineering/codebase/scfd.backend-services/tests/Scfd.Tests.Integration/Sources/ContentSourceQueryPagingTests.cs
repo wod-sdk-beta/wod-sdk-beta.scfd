@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using AwesomeAssertions;
@@ -53,8 +54,12 @@ public sealed class ContentSourceQueryPagingTests
         }
 
         var at = host.Clock.GetUtcNow();
-        await TagAsync(host, a, "event", at, domains: """[{"node":"style-fashion/womens-fashion","primary":true},{"node":"zz-unknown"}]""");
+        // No answer about a's text: the newest of the earlier ones stands. A newer failure on b is no answer.
+        await TagAsync(host, a, "listing", at.AddMinutes(-5), current: false);
+        await TagAsync(host, a, "event", at, current: false,
+            domains: """[{"node":"style-fashion/womens-fashion","primary":true},{"node":"zz-unknown"}]""");
         await TagAsync(host, b, "listing", at);
+        await TagAsync(host, b, null, at.AddMinutes(5), status: "failed", current: false);
         await TagAsync(host, c, "none", at);
         await TagAsync(host, d, "unsure", at);
         await TagAsync(host, e, "event", at);
@@ -96,7 +101,9 @@ public sealed class ContentSourceQueryPagingTests
         shown.Single(post => post.PostId == g).Url.Should().Be($"https://{Handle}/g-kept", "a merged post shows its first link");
         shown.Single(post => post.PostId == e).Should().Match<ContentSourceProcessedPostModel>(post => post.Status == PostStatus.Gone && post.GoneAt != null);
         shown.Single(post => post.PostId == a).Tags.Domains.Should().Equal(
-            new ProcessedDomainModel("style-fashion/womens-fashion", "Women's Fashion", true), new ProcessedDomainModel("zz-unknown", "zz-unknown", false));
+            new ProcessedDomainModel("style-fashion/womens-fashion",
+                ScfdLocalizedText.Of("Women's Fashion", ru: "Женская мода", uz: "Ayollar modasi"), true),
+            new ProcessedDomainModel("zz-unknown", "zz-unknown", false));
         shown.Select(post => post.PostId).Should().NotContain([h, untagged, failed, foreign]);
         var uzbek = (await host.Overview.QueryContentSourcePostsAsync(source, new()
         {
@@ -209,7 +216,7 @@ public sealed class ContentSourceQueryPagingTests
         host.ExecuteAsync($"""
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,model,subject_type,domains,timeframe_type,
                 status,error,created_at)
-            SELECT p.id,CASE WHEN @current THEN {Hash} ELSE sha256(convert_to('earlier ' || p.id::text,'UTF8')) END,p.revision,
+            SELECT p.id,CASE WHEN @current THEN {Hash} ELSE sha256(convert_to('earlier ' || p.id::text || CAST(@at AS timestamptz)::text,'UTF8')) END,p.revision,
                 1,'anthropic/claude-haiku-5-5',NULLIF(@type,''),CAST(@domains AS jsonb),CASE WHEN @status='done' THEN 'upcoming' END,
                 @status,CASE WHEN @status='done' THEN NULL ELSE 'rateLimited' END,@at
             FROM scfd.posts p WHERE p.id=@post

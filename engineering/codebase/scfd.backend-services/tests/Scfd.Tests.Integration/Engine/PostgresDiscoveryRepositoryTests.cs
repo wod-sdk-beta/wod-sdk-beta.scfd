@@ -1,5 +1,7 @@
+using System.Globalization;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
@@ -9,6 +11,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace Scfd.Tests.Integration.Engine;
 
@@ -38,6 +41,38 @@ public sealed class PostgresDiscoveryRepositoryTests
         (await host.ScalarAsync<string>("SELECT external_key FROM scfd.discoveries WHERE id=@id", ("id", id)))
             .Should().Be(externalKey);
         (await host.ScalarAsync<long>("SELECT revision FROM scfd.discoveries WHERE id=@id", ("id", id))).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task StoreListings_ShouldApplyEachSightingInThePagesOrder_WhenThePageNamesAListingTwice()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(Host);
+        using var scope = host.Services.CreateScope();
+        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
+        var claim = (await scope.ServiceProvider.GetRequiredService<ScfdEngine>().ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None))!;
+        StepTarget[] page =
+        [
+            Sighting("twice", 1, "Two rooms", "2026-10-26T09:00:00Z"), Sighting("once", 2, "One room", null),
+            Sighting("twice", 3, null, "2026-10-25T09:00:00Z"),
+        ];
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        Task<PostgresDiscoveryRepository.StoredListings> StoreAsync() => PostgresDiscoveryRepository.StoreListingsAsync(connection, transaction,
+            claim.Frozen, claim.Item, page, host.Clock.GetUtcNow(), CancellationToken.None);
+
+        var first = await StoreAsync();
+        var again = await StoreAsync();
+        await transaction.CommitAsync();
+
+        first.Ids.Should().HaveCount(3, "a page counts what it names").And.Subject.Distinct().Should().HaveCount(2);
+        (first.HasNew, again.HasNew).Should().Be((true, false));
+        again.Ids.Should().BeEquivalentTo(first.Ids);
+        (await host.ScalarAsync<string>("""
+            SELECT string_agg(concat_ws(' ',external_key,right(url,1),title,revision,to_char(source_modified_at AT TIME ZONE 'UTC','DD')),', ' ORDER BY external_key)
+            FROM scfd.discoveries
+            """)).Should().Be("once 2 One room 1, twice 3 Two rooms 4 26", "the later sighting's address stands, over what only the first one said");
     }
 
     [Fact]
@@ -368,6 +403,16 @@ public sealed class PostgresDiscoveryRepositoryTests
         "application/xml");
 
     private static string Listing(int number) => $"https://{Host}/events/{number}";
+
+    private static StepTarget Sighting(string key, int number, string? title, string? lastModified) => new()
+    {
+        StepKey = "detail", Target = Listing(number),
+        Discovery = new()
+        {
+            Url = Listing(number), ExternalKey = key, Title = title,
+            LastModifiedUtc = lastModified is null ? null : DateTimeOffset.Parse(lastModified, CultureInfo.InvariantCulture),
+        },
+    };
 
     private static async Task RunAsync(EngineHost host, Guid pipelineId, WorkType kind)
     {

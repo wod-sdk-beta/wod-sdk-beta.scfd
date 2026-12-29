@@ -185,8 +185,7 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         else
         {
             var apart = await PostgresSubjectRepository.ReadKeptApartAsync(connection, transaction, bound, ct);
-            var candidates = (await PostgresSubjectRepository.ReadListingCandidatesAsync(connection, transaction, ad.OfferType,
-                    ListingFactsMapper.CityKey(ad.City), ct))
+            var candidates = (await PostgresSubjectRepository.ReadListingCandidatesAsync(connection, transaction, ad, options, ct))
                 .Where(candidate => !apart.Contains(candidate.Id) && SubjectMatching.HasDomainOverlap(domains, candidate.PrimaryDomain)).ToList();
             var authored = await PostgresSubjectRepository.ReadAuthoredAsync(connection, transaction, candidates.Select(candidate => candidate.Id).ToArray(),
                 post.AuthorKey, ct);

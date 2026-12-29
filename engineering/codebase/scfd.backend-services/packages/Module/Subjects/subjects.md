@@ -138,8 +138,10 @@ asks under the spend guard and the source modes (`engineering/development/subjec
     keeping the last run's length
 - Listings: the same post or the same `(content_source_id, external_key)` is an `update` on its listing; otherwise
   `ListingIdentity` scores item identity against the open listings of the same offer type and city (where
-  both are known), most recently seen first, the same author (a hash of the post's author url, handle or name on its
-  source) adding 0.2.
+  both are known), the same author (a hash of the post's author url, handle or name on its source) adding 0.2.
+  - the query leaves out what rooms, floor, floor count, year built or area rule out (`ListingIdentity.ItemAgreesSql`,
+    the same rule as `Score`), so its limit, the 500 most recently seen, holds only listings the ad could be about;
+    `ix_subjects_listing_item` finds them by rooms and floors
   - a known fact that differs rules the pair out: offer type, category path (neither a prefix of the other), city,
     district, rooms, area beyond the tolerance (5% by default), floor, floor count, building or year built
   - each fact both sides know and share adds its weight: area 0.3, district 0.2, rooms 0.2, price band 0.15, building

@@ -95,8 +95,8 @@ internal static class PostgresPostRepository
     private static PostModel ReadPostRow(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetGuid(0), Status = Enum.Parse<PostStatus>(reader.GetString(1), true), Revision = reader.GetInt32(2),
-        Base = StoreJson.Read(reader.GetString(3), EmptyEnvelope()),
-        FieldSources = StoreJson.Read(reader.GetString(4), new Dictionary<string, Guid>()),
+        Base = StoreJson.Read(reader, 3, EmptyEnvelope()),
+        FieldSources = StoreJson.Read(reader, 4, new Dictionary<string, Guid>()),
         FirstSeenAtUtc = reader.GetFieldValue<DateTimeOffset>(5), LastUpdatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6),
         MergedInto = reader.IsDBNull(7) ? null : reader.GetGuid(7),
     };
@@ -114,7 +114,7 @@ internal static class PostgresPostRepository
         LastCheckRunId = reader.IsDBNull(13) ? null : reader.GetGuid(13),
         LastCheckRunType = reader.IsDBNull(14) ? null : SnakeCaseEnum<WorkType>.Parse(reader.GetString(14)),
         CheckCount = reader.GetInt32(15),
-        SourceFields = reader.IsDBNull(16) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(16)),
+        SourceFields = reader.IsDBNull(16) ? null : StoreJson.Deserialize<JsonElement>(reader, 16, JsonSerializerOptions.Default),
         Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 17) is { } duplicate ? duplicate with { ReferenceContentSourceId = reader.GetGuid(23) } : null,
     };
 
@@ -146,14 +146,13 @@ internal static class PostgresPostRepository
             $"SELECT NOT {CatalogGate.ContentSourceOff} FROM scfd.content_source_settings s WHERE s.content_source_id=@source", ct,
             ("source", contentSourceId));
 
-    /// <summary>Inserts a settled post of a kind with the base its first capture gave.</summary>
+    /// <summary>Inserts a settled post of a kind, its base empty until its first capture resolves it.</summary>
     internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string kind, DateTimeOffset now,
-        PostEnvelope envelope, DateTimeOffset? publishedAtUtc, CancellationToken ct) =>
+        DateTimeOffset? publishedAtUtc, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
-            INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at,base,dedup_state,published_at)
-            VALUES(@id,@kind,@now,@now,@now,CAST(@base AS jsonb),'settled',@published)
-            """, ct, ("id", postId), ("kind", kind), ("now", now), ("base", StoreJson.Write(envelope)),
-            ("published", publishedAtUtc?.ToUniversalTime()));
+            INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at,dedup_state,published_at)
+            VALUES(@id,@kind,@now,@now,@now,'settled',@published)
+            """, ct, ("id", postId), ("kind", kind), ("now", now), ("published", publishedAtUtc?.ToUniversalTime()));
 
     /// <summary>Sets the post's publication time when it has none.</summary>
     internal static Task<int> SetPublishedAtAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, DateTimeOffset publishedAtUtc,
@@ -209,7 +208,7 @@ internal static class PostgresPostRepository
             JOIN scfd.link_readings r ON r.link_id=l.id
             WHERE l.post_id=@post AND l.retired_at IS NULL
             ORDER BY CASE WHEN l.status IN ('live','relisted') THEN 0 ELSE 1 END,r.captured_at DESC,l.id
-            """, reader => (reader.GetGuid(0), StoreJson.Read(reader.GetString(1), EmptyEnvelope())), ct, ("post", postId));
+            """, reader => (reader.GetGuid(0), StoreJson.Read(reader, 1, EmptyEnvelope())), ct, ("post", postId));
     }
 
     /// <summary>Reads whether the post's stored base equals the envelope.</summary>
@@ -239,7 +238,7 @@ internal static class PostgresPostRepository
         Guid linkId, CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             UPDATE scfd.posts SET base=CAST(@base AS jsonb),field_prov=CAST(@prov AS jsonb),kind=@kind,
-                revision=revision+@bump,last_updated_at=@now,dedup_state='settled',primary_locale=@locale
+                revision=revision+@bump,last_updated_at=@now,dedup_state='settled'
             WHERE id=@post;
             DELETE FROM scfd.post_texts t WHERE t.post_id=@post AND t.locale<>@textLocale AND NOT EXISTS(
                 SELECT 1 FROM scfd.post_links l JOIN scfd.link_readings r ON r.link_id=l.id
@@ -250,7 +249,7 @@ internal static class PostgresPostRepository
             ON CONFLICT(post_id,locale) DO UPDATE SET title=EXCLUDED.title,body=EXCLUDED.body,match_text=EXCLUDED.match_text,
                 text_norm_hash=EXCLUDED.text_norm_hash,num_sig=EXCLUDED.num_sig,link_id=EXCLUDED.link_id,updated_at=EXCLUDED.updated_at
             """, ct, ("base", StoreJson.Write(resolved)), ("prov", StoreJson.Write(provenance)), ("kind", kind), ("bump", bump),
-            ("now", now), ("post", postId), ("locale", resolved.Language?.Code),
+            ("now", now), ("post", postId),
             ("textLocale", resolved.Language?.Code ?? "und"), ("title", resolved.Title), ("text", resolved.Text),
             ("match", matchText),
             ("hash", textHash), ("signature", signature), ("link", linkId));

@@ -10,10 +10,9 @@ public interface IContentSourceConfigurationProvider
     /// <summary>Provides the source's time zone for dates without an offset, or uses the SCFD default.</summary>
     TimeZoneInfo? PostTimeZone(ContentSourceModel source) => null;
 
-    /// <summary>Reads a declared source-specific facet from the stored post, without outbound I/O.</summary>
+    /// <summary>Reads a declared source-specific facet from a stored post's address, without outbound I/O.</summary>
     /// <param name="key">The declared facet identifier.</param>
-    /// <param name="post">The stored summary for this source's post.</param>
-    /// <param name="asOf">The reference instant used throughout the search.</param>
-    /// <returns>The facet value, or null when the post has no applicable evidence.</returns>
-    string? ReadPostFilter(string key, ContentSourcePostModel post, DateTimeOffset asOf) => null;
+    /// <param name="url">The post's address at this source, when it has one.</param>
+    /// <returns>The facet value, or null when the address names none.</returns>
+    string? ReadPostFilter(string key, string? url) => null;
 }

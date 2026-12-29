@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -73,54 +72,51 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         await WithoutJitAsync(connection, transaction, ct);
         await using (var scan = connection.Command(transaction, PostsScanSql,
             ("source", source.Id), ("post_id", query.PostId), ("search", query.Search?.Trim() ?? "")))
-        await using (var reader = await scan.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-                selection.Add(ReadPostFacts(reader), reader.GetBoolean(SearchHitColumn));
+            await ScanAsync(scan, selection.Core, type => StoredKind(type).ToString(), ct);
 
-        var page = selection.Complete();
+        var selected = selection.Core.Complete();
+        var posts = new Dictionary<Guid, ContentSourcePostModel>(selected.Shown.Count);
 
-        if (page.Items.Count == 0)
-            return page;
-
-        var items = new Dictionary<Guid, ContentSourcePostModel>(page.Items.Count);
-        await using (var hydrate = ReadPosts(connection, transaction, source.Id, [.. page.Items.Select(post => post.PostId)],
-            isExact: query.PostId is not null))
-        await using (var reader = await hydrate.ExecuteReaderAsync(ct))
+        if (selected.Shown.Count > 0)
         {
+            await using var hydrate = ReadPosts(connection, transaction, source.Id, [.. selected.Shown.Select(post => post.PostId)],
+                isExact: query.PostId is not null);
+            await using var reader = await hydrate.ExecuteReaderAsync(ct);
+
             while (await reader.ReadAsync(ct))
             {
                 var post = ReadPost(reader, listingMaps);
-                items.Add(post.PostId, post);
+                posts.Add(post.PostId, post);
             }
         }
 
-        // The scan reads no event dates, so each shown post is timed once hydrated; its language is the one the filter counted.
-        return page with
-        {
-            Items = [.. page.Items.Select(item => items[item.PostId] with { Language = item.Language }).Select(post => post with
-            {
-                PublisherCategory = selection.CategoryLabel(post),
-                EventTimingType = selection.Timing(post),
-            })],
-        };
+        return selection.PageOf(selected, posts);
     }
 
-    /// <summary>Reads one row of <see cref="PostsScanSql"/> as the filter set sees a post.</summary>
-    private static ContentSourcePostModel ReadPostFacts(NpgsqlDataReader reader) => new()
+    /// <summary>Feeds a scan's rows to the selection; a row's address is read for an adapter's own facet alone.</summary>
+    /// <param name="scan">The command over <see cref="PostsScanSql"/> or <see cref="ProcessedScanSql"/>.</param>
+    /// <param name="selection">The selection that counts the rows.</param>
+    /// <param name="typeOf">Names the member a stored type stands for.</param>
+    /// <param name="ct">The token that cancels the read.</param>
+    private static async Task ScanAsync(NpgsqlCommand scan, ContentSourceQuerySelection selection, Func<string, string> typeOf, CancellationToken ct)
     {
-        PostId = reader.GetGuid(0),
-        Revision = reader.GetInt32(1),
-        FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(2),
-        Title = reader.GetString(3),
-        Url = reader.GetString(4),
-        Type = StoredKind(reader.GetString(5)),
-        Status = Enum.Parse<PostStatus>(reader.GetString(6), true),
-        PostedAt = reader.IsDBNull(7) ? null : reader.GetString(7),
-        Language = reader.IsDBNull(8) ? null : reader.GetString(8),
-        PipelineId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
-        GoneAt = reader.IsDBNull(10) ? null : reader.GetFieldValue<DateTimeOffset>(10),
-        LastUpdatedAt = reader.GetFieldValue<DateTimeOffset>(12),
-    };
+        // A source's posts share a few types, so each is worked out once.
+        var types = new Dictionary<string, string>(StringComparer.Ordinal);
+        await using var reader = await scan.ExecuteReaderAsync(ct);
+
+        while (await reader.ReadAsync(ct))
+        {
+            var stored = reader.GetString(8);
+
+            if (!types.TryGetValue(stored, out var type))
+                types.Add(stored, type = typeOf(stored).ToLowerInvariant());
+
+            selection.Add(new(reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1), reader.IsDBNull(3) ? null : reader.GetString(3),
+                reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6), type, reader.IsDBNull(4) ? null : reader.GetString(4),
+                reader.IsDBNull(5) ? null : reader.GetGuid(5), reader.GetBoolean(9), reader.GetBoolean(7),
+                selection.IsAddressRead ? reader.GetString(2) : null));
+        }
+    }
 
     private static ContentSourcePostModel ReadPost(NpgsqlDataReader reader, ListingFieldMaps listingMaps)
     {
@@ -143,7 +139,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
             ImageUrl = images.FirstOrDefault(),
             ImageUrls = images,
             Language = reader.IsDBNull(13) ? null : reader.GetString(13),
-            Listing = reader.IsDBNull(14) ? null : ListingSummary(reader.GetString(14), url, listingMaps),
+            Listing = reader.IsDBNull(14) ? null : ListingSummary(StoreJson.Deserialize<PostEnvelope>(reader, 14, JsonOptionsConstants.Default), url, listingMaps),
             Duplicate = PostgresPostDuplicateRepository.ReadDuplicate(reader, 15) is { } duplicate
                 ? duplicate with { ReferenceContentSourceId = reader.GetGuid(ReferenceContentSourceColumn) } : null,
             CaptureFlags = reader.GetFieldValue<string[]>(20),
@@ -153,10 +149,8 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         };
     }
 
-    private static ContentSourceListingSummary? ListingSummary(string envelope, string url, ListingFieldMaps listingMaps)
+    private static ContentSourceListingSummary? ListingSummary(PostEnvelope? source, string url, ListingFieldMaps listingMaps)
     {
-        var source = JsonSerializer.Deserialize<PostEnvelope>(envelope, JsonOptionsConstants.Default);
-
         if (source is null || ListingSchemaMapper.ReadOrProject(source, listingMaps, url) is not { } listing) return null;
 
         var offer = listing.Offers.FirstOrDefault();

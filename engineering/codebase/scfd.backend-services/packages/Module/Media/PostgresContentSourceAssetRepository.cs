@@ -28,9 +28,10 @@ internal sealed class PostgresContentSourceAssetRepository(
         $@"^https://([a-z0-9-]+\.)+({string.Join('|', hosts.Suffixes.Select(suffix => Regex.Escape(suffix[1..])))})(:443)?/")];
 
     /// <summary>Holds the order jobs are claimed in, over alias <c>a</c>: favicons first, then the longest due.</summary>
-    private const string ClaimOrder = "CASE WHEN a.kind='favicon' THEN 0 ELSE 1 END,a.retry_at,a.id";
+    /// <remarks>The columns of <c>ix_source_assets_pending</c>: a claim reads the head of the queue alone.</remarks>
+    private const string ClaimOrder = "a.kind,a.retry_at,a.id";
 
-    /// <summary>Holds how many due jobs one claim checks against their posts.</summary>
+    /// <summary>Holds how many due jobs one claim checks against their posts at most.</summary>
     private const int JudgedPerClaim = 20;
 
     /// <summary>Holds how many images one pass queues; a pass that finds more leaves the rest to the next.</summary>
@@ -97,7 +98,7 @@ internal sealed class PostgresContentSourceAssetRepository(
         // A declared domain matches only a plain https authority; userinfo or a port never reads as a host.
         await using var command = new NpgsqlCommand($"""
             INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
-            SELECT scfd.new_uuid_v7(),s.content_source_id,'favicon','https://' || sh.host || '/',@now
+            SELECT uuidv7(),s.content_source_id,'favicon','https://' || sh.host || '/',@now
             FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
             CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
             WHERE cs.platform_instance_type='other' AND sh.host IS NOT NULL AND s.status='active'
@@ -138,7 +139,7 @@ internal sealed class PostgresContentSourceAssetRepository(
         await using var command = new NpgsqlCommand($"""
             {SourcesSql}, missing AS MATERIALIZED (
                 -- The images with no job yet come first: the URL checks below are slow and then run for these alone.
-                SELECT DISTINCT l.content_source_id,m.value->>'url' AS url
+                SELECT DISTINCT ON (l.content_source_id,m.value->>'url') l.content_source_id,m.value->>'url' AS url,p.id AS post_id
                 FROM {(readFrom is null ? "scfd.post_links l" : ChangedLinks)}
                 JOIN sources s ON s.content_source_id=l.content_source_id
                 JOIN scfd.posts p ON p.id=l.post_id
@@ -149,8 +150,9 @@ internal sealed class PostgresContentSourceAssetRepository(
                     AND length(m.value->>'url')<=2000
                     AND NOT EXISTS (SELECT 1 FROM scfd.source_assets a WHERE a.content_source_id=l.content_source_id
                         AND a.kind='image' AND a.origin_url=m.value->>'url')
+                ORDER BY l.content_source_id,m.value->>'url',p.id
             ), found AS MATERIALIZED (
-                SELECT u.content_source_id,u.url
+                SELECT u.content_source_id,u.url,u.post_id
                 FROM missing u JOIN sources s ON s.content_source_id=u.content_source_id
                 CROSS JOIN LATERAL (SELECT lower(substring(u.url from '^https://([A-Za-z0-9.-]+)/')) AS host) h
                 WHERE (s.platform_instance_type<>ALL(@signed_platforms) AND s.host IS NOT NULL
@@ -162,8 +164,8 @@ internal sealed class PostgresContentSourceAssetRepository(
                             WHERE signed.platform=s.platform_instance_type AND u.url ~* signed.pattern))
                 ORDER BY u.content_source_id,u.url LIMIT @queued
             ), added AS (
-                INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,retry_at)
-                SELECT scfd.new_uuid_v7(),content_source_id,'image',url,@now FROM found ORDER BY content_source_id,url
+                INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url,post_id,retry_at)
+                SELECT uuidv7(),content_source_id,'image',url,post_id,@now FROM found ORDER BY content_source_id,url
                 ON CONFLICT DO NOTHING
             )
             SELECT count(*)::int FROM found
@@ -195,11 +197,11 @@ internal sealed class PostgresContentSourceAssetRepository(
 
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand($"""
-            WITH limits AS (
+            WITH RECURSIVE limits AS (
                 SELECT r.content_source_id,min(r.max_images) AS max_images
                 FROM unnest(@rule_sources,@rule_domains,@rule_limits) AS r(content_source_id,domain,max_images) GROUP BY r.content_source_id
             ), head AS MATERIALIZED (
-                SELECT a.id,a.content_source_id,a.kind,a.origin_url,a.retry_at,sh.host,cs.platform_instance_type
+                SELECT a.id,a.content_source_id,a.kind,a.origin_url,a.post_id,a.retry_at,sh.host,cs.platform_instance_type
                 FROM scfd.source_assets a JOIN scfd.content_source_settings s ON s.content_source_id=a.content_source_id
                 JOIN scfd.content_sources cs ON cs.id=s.content_source_id
                 CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
@@ -214,10 +216,21 @@ internal sealed class PostgresContentSourceAssetRepository(
                     AND (f.next_allowed_at IS NULL OR f.next_allowed_at<=@now+@reach)
                 ORDER BY {ClaimOrder}
                 LIMIT @judged FOR UPDATE OF a SKIP LOCKED
-            ), judged AS MATERIALIZED (
-                -- Reading the posts of a source costs milliseconds per image, so only the head of the queue pays it.
-                SELECT a.*,a.kind='favicon' OR EXISTS (
-                    SELECT 1 FROM scfd.posts p JOIN scfd.post_links l ON l.post_id=p.id
+            ), queue AS MATERIALIZED (
+                SELECT a.*,row_number() OVER (ORDER BY {ClaimOrder}) AS place FROM head a
+            ), judged AS (
+                -- One job after the other up to the first that is wanted: those behind it keep their turn.
+                SELECT 0::bigint AS place,false AS is_wanted
+                UNION ALL
+                SELECT a.place,a.kind='favicon' OR EXISTS (
+                    SELECT 1 FROM (
+                        -- The post the image was queued for answers alone, unless it no longer wants the image. OFFSET 0 keeps
+                        -- the lookup of the others on ix_posts_media: joined to the links, it reads every post of the source.
+                        SELECT q.* FROM scfd.posts q WHERE q.id=a.post_id
+                        UNION ALL
+                        SELECT q.* FROM scfd.posts q WHERE q.base->'media' @> jsonb_build_array(jsonb_build_object('url',a.origin_url))
+                        OFFSET 0
+                    ) p JOIN scfd.post_links l ON l.post_id=p.id
                     CROSS JOIN LATERAL {Images("p")} m(value,position)
                     WHERE l.content_source_id=a.content_source_id AND l.retired_at IS NULL AND p.merged_into IS NULL AND p.status<>'gone'
                         AND m.value->>'url'=a.origin_url
@@ -225,14 +238,12 @@ internal sealed class PostgresContentSourceAssetRepository(
                         -- A post whose every link is a source the instance turned off is not fetched; its copy stays queued and
                         -- unclaimed until one is on.
                         AND EXISTS (SELECT 1 FROM scfd.post_links gl JOIN scfd.content_source_settings gs ON gs.content_source_id=gl.content_source_id
-                            WHERE gl.post_id=p.id AND gl.retired_at IS NULL AND NOT {CatalogGate.Off("gs")})) AS is_wanted
-                FROM head a
-            ), next AS (
-                SELECT a.id FROM judged a WHERE a.is_wanted ORDER BY {ClaimOrder} LIMIT 1
+                            WHERE gl.post_id=p.id AND gl.retired_at IS NULL AND NOT {CatalogGate.Off("gs")}))
+                FROM judged j JOIN queue a ON a.place=j.place+1 WHERE NOT j.is_wanted
             )
             UPDATE scfd.source_assets a SET retry_at=@now+CASE WHEN j.is_wanted THEN interval '15 minutes' ELSE interval '1 hour' END
-            FROM judged j WHERE a.id=j.id AND (NOT j.is_wanted OR j.id=(SELECT id FROM next))
-            RETURNING a.id,a.content_source_id,a.kind,a.origin_url,j.host,j.platform_instance_type,j.is_wanted
+            FROM judged j JOIN queue q ON q.place=j.place WHERE a.id=q.id
+            RETURNING a.id,a.content_source_id,a.kind,a.origin_url,q.host,q.platform_instance_type,j.is_wanted
             """, connection);
         command.Parameters.AddWithValue("images", PostMediaCopyConstants.MaxImagesPerPost);
         command.Parameters.AddWithValue("eligible", eligibleContentSourceIds.ToArray());

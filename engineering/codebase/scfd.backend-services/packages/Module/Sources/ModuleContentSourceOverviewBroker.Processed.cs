@@ -6,6 +6,8 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Ai.Inferences;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -36,21 +38,21 @@ internal sealed partial class ModuleContentSourceOverviewBroker
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourceProcessedPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
+        if (processedValidator.Check(query) is { } invalid)
+            return Result<ContentSourceProcessedPage>.Fail(invalid);
+
         var adapter = readers.Of(source) as IContentSourceConfigurationProvider;
         var started = ContentSourceProcessedQuerySelection.Start(source, query, clock.UtcNow, pipelines, adapter);
 
         if (started is Result<ContentSourceProcessedQuerySelection>.Failure { Error: var error })
-            return Result<ContentSourceProcessedPage>.Fail(error);
+            return Result<ContentSourceProcessedPage>.Fail(error.AtField(nameof(ContentSourceProcessedQuery.Cursor)));
 
         var selection = ((Result<ContentSourceProcessedQuerySelection>.Success)started).Value;
-        var (page, shown) = await PostgresContentSourceOverviewReadRepository.ReadProcessedPageAsync(dataSource, source.Id, selection,
+        var (selected, shown) = await PostgresContentSourceOverviewReadRepository.ReadProcessedPageAsync(dataSource, source.Id, selection.Core,
             query.Search?.Trim() ?? "", cancellationToken);
         var attempts = ById(await SubjectsAsync(shown, cancellationToken));
-        // Each shown item keeps the language its filter counted.
-        return Result<ContentSourceProcessedPage>.Ok(page with
-        {
-            Items = [.. shown.Zip(page.Items, (row, counted) => Priced(row, attempts) with { Language = counted.Language })],
-        });
+
+        return Result<ContentSourceProcessedPage>.Ok(selection.PageOf(selected, shown.ToDictionary(row => row.Post.PostId, row => Priced(row, attempts))));
     }
 
     /// <inheritdoc />

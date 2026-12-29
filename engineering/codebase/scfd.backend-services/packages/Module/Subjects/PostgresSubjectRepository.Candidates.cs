@@ -40,9 +40,9 @@ internal static partial class PostgresSubjectRepository
                 AND merged_into IS NULL AND updated_at=@version
             """, ct, ("id", subjectId), ("version", version)) is not null;
 
-    /// <summary>Reads open listing subjects that could offer the same thing, most recently seen first.</summary>
+    /// <summary>Reads open listings an ad's offer type, city and item numbers do not rule out, latest seen first.</summary>
     internal static async Task<List<SubjectEntity>> ReadListingCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        string? offerType, string? cityKey, CancellationToken ct)
+        ListingFacts ad, SubjectOptions options, CancellationToken ct)
     {
         var candidates = new List<SubjectEntity>();
         await using var command = connection.Command(transaction, $"""
@@ -50,8 +50,10 @@ internal static partial class PostgresSubjectRepository
             WHERE e.subject_type='listing' AND e.merged_into IS NULL
               AND (CAST(@offer AS text) IS NULL OR e.facts->>'offerType' IS NULL OR e.facts->>'offerType'=@offer)
               AND (CAST(@city AS text) IS NULL OR e.facts->'location'->>'cityKey' IS NULL OR e.facts->'location'->>'cityKey'=@city)
+              AND {ListingIdentity.ItemAgreesSql}
             ORDER BY e.last_seen_at DESC,e.id LIMIT 500
-            """, ("offer", offerType), ("city", cityKey));
+            """, ("offer", ad.OfferType), ("city", ListingFactsMapper.CityKey(ad.City)), ("rooms", ad.Rooms), ("floor", ad.Floor),
+            ("floors", ad.Floors), ("yearBuilt", ad.YearBuilt), ("areaM2", ad.AreaM2), ("areaTolerance", (decimal)options.ListingAreaTolerance));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             candidates.Add(ReadSubject(reader));

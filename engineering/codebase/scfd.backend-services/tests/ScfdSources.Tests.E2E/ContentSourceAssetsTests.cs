@@ -268,6 +268,15 @@ public sealed partial class ContentSourceAssetsTests
 
         preset.StatusCode.Should().Be(HttpStatusCode.OK);
         fixture.Files.RequestedPresets.Should().Equal("s3");
+
+        using var unknown = await fixture.Client.GetAsync(images[0] + "?preset=wrong");
+
+        unknown.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var unknownProblem = JsonDocument.Parse(await unknown.Content.ReadAsStringAsync());
+        var unknownError = unknownProblem.RootElement.GetProperty("errors").EnumerateArray().Should().ContainSingle().Subject;
+        unknownError.GetProperty("property").GetString().Should().Be("preset");
+        unknownError.GetProperty("code").GetString().Should().Be("content_sources.image_preset_unknown");
+        unknownError.GetProperty("message").GetString().Should().Be("Choose an image preset from s1 through s5.");
         using var anonymous = fixture.Host.GetTestClient();
         (await anonymous.GetAsync(images[0])).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
@@ -319,9 +328,14 @@ public sealed partial class ContentSourceAssetsTests
 
         forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        using var invalid = await fixture.Client.PutAsJsonAsync(settings, new { postPresets = new[] { "wrong" } });
-
-        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await fixture.Client.FieldErrorsAsync(HttpMethod.Put, settings, new { postPresets = new[] { "s1", "wrong" } }, null))
+            .Should().Equal(("postPresets[1]", "content_sources.image_preset_unknown", "Choose an image preset from s1 through s5."));
+        (await fixture.Client.FieldErrorsAsync(HttpMethod.Put, settings, new { postPresets = new[] { "s1", "s2", "s3", "s4", "s5", "s1" } }, "ru"))
+            .Should().Equal(("postPresets", "MaximumCountValidator", "Отправьте не больше 5 элементов."));
+        (await fixture.Client.FieldErrorsAsync(HttpMethod.Put, settings, new { }, "uz"))
+            .Should().Equal(("postPresets", "NotNullValidator", "Qiymatni kiriting."));
+        (await fixture.Client.PutAsJsonAsync(settings, new { postPresets = new[] { "s1", "s1", "s2", "s3", "s4" } }))
+            .StatusCode.Should().Be(HttpStatusCode.OK, "five presets fit, repeated or not");
 
         await fixture.CaptureAsync(lane, CdnImage);
         await fixture.ExecuteAsync("""
@@ -536,6 +550,58 @@ public sealed partial class ContentSourceAssetsTests
         (await fixture.ClaimAssetAsync()).Should().NotBeNull("the post is not held by off sources alone");
         (await fixture.ClaimAssetAsync()).Should().NotBeNull("the off source's own copy of the same post fetches as well");
         (await fixture.ClaimAssetAsync()).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Claim_ShouldTakeAnImage_WhenThePostItWasQueuedForDroppedItAndAnotherShowsIt()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var lane = await fixture.ContentSourceAsync("instagram", "publisher", "official");
+        await fixture.CaptureAsync(lane, CdnImage);
+        await fixture.QueueAssetsAsync();
+        await fixture.CaptureAsync(lane, SecondImage, CdnImage);
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.posts p JOIN scfd.source_assets a ON a.post_id=p.id"))
+            .Should().Be(1, "the job names the post it was queued for");
+        await fixture.ExecuteAsync("UPDATE scfd.posts SET base=jsonb_set(base,'{media}','[]') WHERE id=(SELECT post_id FROM scfd.source_assets)");
+
+        (await fixture.ClaimAssetAsync())!.Url.Should().Be(CdnImage);
+
+        await fixture.ExecuteAsync("UPDATE scfd.posts SET status='gone'");
+        await fixture.PassTheHourAsync();
+        (await fixture.ClaimAssetAsync()).Should().BeNull("no post wants it now");
+    }
+
+    [Fact]
+    public async Task Claim_ShouldLeaveAnUnwantedImageItsTurn_WhenAWantedOneIsBeforeIt()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var lane = await fixture.ContentSourceAsync("instagram", "publisher", "official");
+        await fixture.CaptureAsync(lane, CdnImage);
+        await fixture.QueueAssetsAsync();
+        await fixture.ExecuteAsync("UPDATE scfd.source_assets SET retry_at=@due", ("due", fixture.Now.AddDays(-2)));
+        await fixture.QueueUnwantedAsync(lane, 3);
+
+        (await fixture.ClaimAssetAsync())!.Url.Should().Be(CdnImage);
+
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets WHERE retry_at<now()")).Should().Be(3);
+        (await fixture.ClaimAssetAsync()).Should().BeNull();
+        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.source_assets WHERE retry_at<now()")).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Claim_ShouldGiveEachImageToOneHost_WhenHostsClaimAtOnce()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var lane = await fixture.ContentSourceAsync("instagram", "publisher", "official");
+        string[][] posts = [.. Enumerable.Range(0, 160).Select(index => $"https://scontent.example.cdninstagram.com/{index}.jpg").Chunk(20)];
+        foreach (string[] images in posts)
+            await fixture.CaptureAsync(lane, images);
+        await fixture.QueueAssetsAsync();
+
+        // A claim holds the twenty jobs it may judge, so eight at once find work in 160.
+        var claimed = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => fixture.ClaimAssetAsync()));
+
+        claimed.Should().NotContainNulls().And.OnlyHaveUniqueItems(asset => asset!.Id);
     }
 
     [Fact]

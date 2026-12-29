@@ -22,4 +22,7 @@ internal sealed record CapturedLinkModel
 
     /// <summary>Gets when the link's page was last read for any evidence, or null before any.</summary>
     public DateTimeOffset? EvidenceAtUtc { get; init; }
+
+    /// <summary>Gets whether a check of the link counts: it is not retired, checkable, and its source is active.</summary>
+    public bool IsCheckable { get; init; }
 }
