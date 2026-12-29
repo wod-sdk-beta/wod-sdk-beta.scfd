@@ -137,8 +137,9 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
     decision; an entry is dropped once it is made, and none is added without one.
 - `HostVerbGuardTests`: a first word that names no verb exits 2 with the verb list and builds no host; `help` lists the
   verbs. A setting such as `--urls=http://127.0.0.1:0` or no argument starts the host. A bare `urls=...` exits 2
-  before boot. A host verb's store error exits 1 with one line. `ServiceVerbGuardTests`, beside the staged guard, checks the
-  other endings: a timeout exits 1, a cancelled verb 130.
+  before boot. A host verb's store error exits 1 with one line, and so does every sub-command on an empty or older store,
+  writing nothing (`EarlierStoreTests` for an earlier release's). `ServiceVerbGuardTests`, beside the staged guard, checks
+  the other endings: a timeout exits 1, a cancelled verb 130.
 - `RequestSizeLimitTests` boots Kestrel because the in-memory test server enforces no body limit; `POST api/posts/captures`
   declares no limit yet, so it has no case.
   - Kestrel refuses an over-limit body with 413, but the API's error handler answers 500 Unexpected until core maps

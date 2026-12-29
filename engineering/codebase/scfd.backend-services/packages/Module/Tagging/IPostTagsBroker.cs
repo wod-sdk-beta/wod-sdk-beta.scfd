@@ -113,11 +113,27 @@ public sealed record PostTagsReportModel
     /// <summary>Gets their cost in micro-USD.</summary>
     public long? CostMicroUsd { get; init; }
 
+    /// <summary>Gets the same attempts and cost per model, dearest first.</summary>
+    public IReadOnlyList<PostTagsModelCost>? Models { get; init; }
+
     /// <summary>Gets the 95th percentile attempt latency in milliseconds, over the newest attempts sampled.</summary>
     public long? P95LatencyMs { get; init; }
 
     /// <summary>Gets the number of attempts in the latency sample.</summary>
     public int LatencySample { get; init; }
+}
+
+/// <summary>Represents what one model's attempts cost.</summary>
+public sealed record PostTagsModelCost
+{
+    /// <summary>Gets the model, <c>{provider}/{model}</c>.</summary>
+    public required string Model { get; init; }
+
+    /// <summary>Gets its attempts.</summary>
+    public required long Attempts { get; init; }
+
+    /// <summary>Gets their cost in micro-USD.</summary>
+    public required long CostMicroUsd { get; init; }
 }
 
 /// <summary>Represents how often a field was flagged with one proposed value.</summary>

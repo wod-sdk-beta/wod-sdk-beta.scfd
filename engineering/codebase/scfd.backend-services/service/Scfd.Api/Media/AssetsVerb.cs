@@ -1,4 +1,3 @@
-using System.Data.Common;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -32,7 +31,7 @@ public static class AssetsVerb
     /// <param name="output">Standard output for one JSON line.</param>
     /// <param name="error">Standard error for usage or a sanitized diagnostic.</param>
     /// <param name="ct">The token that cancels the verb.</param>
-    /// <returns>Zero on success, one when the store could not be read, and two for invalid arguments.</returns>
+    /// <returns>Zero on success, one for a store this image may not read, and two for invalid arguments.</returns>
     public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output, TextWriter error,
         CancellationToken ct)
     {
@@ -43,24 +42,18 @@ public static class AssetsVerb
         if (!VerbArguments.TryIds(options, "sources", out var only))
             return await InvalidAsync(error, "--sources");
 
-        try
-        {
-            var report = await ReadAsync(services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
-                services.GetRequiredService<IUtcClock>(), only, ct);
-            string line = JsonSerializer.Serialize(report, Json);
-            int bytes = Encoding.UTF8.GetByteCount(line);
-            if (bytes > ResultLineLimit)
-                await error.WriteLineAsync($"The result line is {bytes} bytes; Wheelhouse keeps a last line whole only up to {ResultLineLimit / 1024} KiB. Name fewer sources with --sources.");
-            await output.WriteLineAsync(line);
-
-            return 0;
-        }
-        catch (DbException)
-        {
-            await error.WriteLineAsync("The store could not be read. Check the SCFD migrations.");
-
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
             return 1;
-        }
+
+        var report = await ReadAsync(services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
+            services.GetRequiredService<IUtcClock>(), only, ct);
+        string line = JsonSerializer.Serialize(report, Json);
+        int bytes = Encoding.UTF8.GetByteCount(line);
+        if (bytes > ResultLineLimit)
+            await error.WriteLineAsync($"The result line is {bytes} bytes; Wheelhouse keeps a last line whole only up to {ResultLineLimit / 1024} KiB. Name fewer sources with --sources.");
+        await output.WriteLineAsync(line);
+
+        return 0;
     }
 
     private static async Task<Report> ReadAsync(NpgsqlDataSource dataSource, IUtcClock clock, IReadOnlyList<Guid> only,

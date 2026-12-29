@@ -5,10 +5,11 @@ using System.Text.RegularExpressions;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace Scfd.Api.Configurations;
 
-/// <summary>Reads the AI host verbs' options (<c>post-tags</c>, <c>extract</c>) and registers use cases.</summary>
+/// <summary>Reads the host verbs' options and registers the AI verbs' use cases.</summary>
 internal static partial class VerbArguments
 {
     private static readonly JsonSerializerOptions Wire = new(JsonSerializerDefaults.Web)
@@ -46,18 +47,36 @@ internal static partial class VerbArguments
     internal static bool HasOnly(IReadOnlyDictionary<string, string?> options, params string[] allowed) =>
         options.Keys.All(key => allowed.Contains(key, StringComparer.Ordinal));
 
-    /// <summary>Reads an optional <c>--since</c> date as UTC.</summary>
+    /// <summary>Reads an optional <c>--since</c>, as <see cref="TryInstant"/> does.</summary>
     internal static bool TrySince(IReadOnlyDictionary<string, string?> options, out DateTimeOffset? since)
     {
         since = null;
 
         if (!options.TryGetValue("since", out var raw))
             return true;
-        if (!DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed))
+        if (!TryInstant(raw, out var instant))
             return false;
 
-        since = parsed.ToUniversalTime();
+        since = instant;
         return true;
+    }
+
+    /// <summary>Reads a date or a time as UTC: a date alone is midnight in Tashkent, a time with no offset is UTC.</summary>
+    internal static bool TryInstant(string? raw, out DateTimeOffset instant)
+    {
+        // DateOnly also takes a written midnight, which the colon tells apart; the first day cannot shift to UTC.
+        if (DateOnly.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var day) && day > DateOnly.MinValue
+            && !raw.Contains(':'))
+        {
+            var midnight = day.ToDateTime(TimeOnly.MinValue);
+            var offset = TimeZoneInfo.FindSystemTimeZoneById(PipelineConstants.DefaultTimeZone).GetUtcOffset(midnight);
+            instant = new DateTimeOffset(midnight, offset).ToUniversalTime();
+
+            return true;
+        }
+
+        return DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out instant);
     }
 
     /// <summary>Reads an optional positive integer, or takes <paramref name="fallback"/>.</summary>

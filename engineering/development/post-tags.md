@@ -125,7 +125,7 @@ never hold a number the prompt did not.
 |---|---|
 | `post-tags run --post <id> [--dry-run]` | tags one post now and prints the answer; a dry run stores nothing and raises no revision |
 | `post-tags backfill [--since <date>] [--limit N] [--source <id>]` | queues stored posts whose current title and text have no done answer (default limit 1000) |
-| `post-tags report [--since <date>]` | one JSON line: answers by status, subject type and primary domain, flags by proposed value, queue depth, attempts, cost and p95 latency from the inference log; no post text |
+| `post-tags report [--since <date>]` | one JSON line: answers by status, subject type and primary domain, flags by proposed value, queue depth, attempts, cost (in all and per model, `models`) and p95 latency from the inference log; no post text |
 
 The `post-tags` and `extract` verbs register prompts per use case, run, backfill and report; a report carries no post
 text, and tests answer with a scripted caller, never a live model.

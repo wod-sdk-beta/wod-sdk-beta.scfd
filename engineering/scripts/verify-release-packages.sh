@@ -153,9 +153,9 @@ for project in "${projects[@]}"; do
     # pinned dependencies into this nuspec. The shared checks above enforce SDK and family versions.
     others=$(grep -oE 'dependency id="[^"]+"' <<< "$nuspec" \
       | grep -vE '^dependency id="WoD\.Sdk\.Beta\.Be(\.Scfd\.SourceCollection\.Abstractions|\.Abstractions|\.Data\.Abstractions)?"$' \
-      | grep -vE '^dependency id="(Cronos|Microsoft\.AspNetCore\.SignalR\.StackExchangeRedis|Microsoft\.Extensions\.AI\.Abstractions|YamlDotNet)"$' || true)
+      | grep -vE '^dependency id="(Cronos|Microsoft\.Extensions\.AI\.Abstractions|YamlDotNet)"$' || true)
     [ -z "$others" ] || fail "$id: unexpected source aggregate dependency: $others"
-    for dependency in Cronos Microsoft.AspNetCore.SignalR.StackExchangeRedis Microsoft.Extensions.AI.Abstractions YamlDotNet; do
+    for dependency in Cronos Microsoft.Extensions.AI.Abstractions YamlDotNet; do
       grep -Fq "dependency id=\"$dependency\"" <<< "$nuspec" || continue
       pin=$(awk -F'"' -v name="$dependency" '/<PackageVersion Include=/ && $2 == name {print $4}' "${backend[0]}/Directory.Packages.props")
       if [ -z "$pin" ] || ! grep -Fq "dependency id=\"$dependency\" version=\"$pin\"" <<< "$nuspec"; then

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Scfd.Api.Configurations;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 
 namespace Scfd.Api.Subscriptions.Models;
@@ -87,7 +88,7 @@ internal sealed class SubscriptionsRequest
 
         if (values.TryGetValue("since", out var rawSince))
         {
-            if (!DateTimeOffset.TryParse(rawSince, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var since))
+            if (!VerbArguments.TryInstant(rawSince, out var since))
             {
                 problem = "--since is not a date.";
                 return false;

@@ -75,6 +75,36 @@ public sealed class EarlierStoreTests
         (await ReadAsync(database)).Should().Be(before);
     }
 
+    [Theory]
+    [MemberData(nameof(Stores))]
+    public async Task HostVerb_ShouldRefuseOnOneLineAndWriteNothing_WhenAnEarlierReleaseFilledTheDatabase(string set, int level, string schema)
+    {
+        await using var database = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("earlier", "UTF8");
+        await FillAsync(database, set, level, schema);
+        string before = await ReadAsync(database);
+
+        foreach (string command in (string[])["pipelines active", "sources catalog on olx", "assets report"])
+        {
+            string[] args = command.Split(' ');
+
+            var run = await VerbOutput.CaptureAsync((output, error) => Program.Verbs.RunAsync(args,
+                builder =>
+                {
+                    builder.Configuration.AddInMemoryCollection(Settings(database));
+                    builder.Configure();
+                    builder.Services.AddFakeFiles();
+                },
+                _ => throw new InvalidOperationException("A verb must never configure or start the HTTP host."),
+                output, error, CancellationToken.None));
+
+            (run.Exit, run.Output).Should().Be((1, ""), command + Environment.NewLine + run.Error);
+            run.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries).Should().ContainSingle(command)
+                .Which.Should().StartWith($"{args[0]}: Set 'scfd': {Reason}").And.Contain("nothing in it was changed");
+        }
+
+        (await ReadAsync(database)).Should().Be(before);
+    }
+
     private static Dictionary<string, string?> Settings(string database) => new()
     {
         ["DB_CONNECTION"] = database,
@@ -101,7 +131,7 @@ public sealed class EarlierStoreTests
     }
 
     /// <summary>Reads every relation, column and routine outside the system schemas, and each table's rows.</summary>
-    private static async Task<string> ReadAsync(string database)
+    internal static async Task<string> ReadAsync(string database)
     {
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();

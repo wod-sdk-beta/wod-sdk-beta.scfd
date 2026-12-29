@@ -1,7 +1,5 @@
-using System.Data.Common;
 using System.Text.Json;
 using Scfd.Api.Configurations;
-using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Foundation.Text;
@@ -42,32 +40,26 @@ public static class ProcessingVerb
         await using var scope = services.CreateAsyncScope();
         var reprocessing = scope.ServiceProvider.GetRequiredService<IPostReprocessingBroker>();
 
-        try
+        return arguments[0] switch
         {
-            return arguments[0] switch
-            {
-                "rerun" => await RerunAsync(reprocessing, options, output, error, ct),
-                "status" => await StatusAsync(reprocessing, options, output, error, ct),
-                "budget" => await BudgetAsync(scope.ServiceProvider.GetRequiredService<IProcessingBudget>(), options, output, error, ct),
-                "eval-set" => await EvalSetAsync(reprocessing, options, output, error, ct),
-                _ => await UsageAsync(error),
-            };
-        }
-        catch (Exception exception) when (exception is DbException or DbUpdateException)
-        {
-            await error.WriteLineAsync("The store could not be reached. Check the SCFD and ai migrations.");
-
-            return 1;
-        }
+            "rerun" => await RerunAsync(scope.ServiceProvider, reprocessing, options, output, error, ct),
+            "status" => await StatusAsync(scope.ServiceProvider, reprocessing, options, output, error, ct),
+            "budget" => await BudgetAsync(scope.ServiceProvider, options, output, error, ct),
+            "eval-set" => await EvalSetAsync(scope.ServiceProvider, reprocessing, options, output, error, ct),
+            _ => await UsageAsync(error),
+        };
     }
 
-    private static async Task<int> RerunAsync(IPostReprocessingBroker reprocessing, IReadOnlyDictionary<string, string?> options,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> RerunAsync(IServiceProvider services, IPostReprocessingBroker reprocessing,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "posts", "sources", "all-sources", "use-case", "since", "prompt-before", "dry-run", "by")
             || !VerbArguments.TryIds(options, "posts", out var posts) || !VerbArguments.TryIds(options, "sources", out var sources)
             || !VerbArguments.TrySince(options, out var since) || !TryOptionalInt(options, "prompt-before", out var before))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         var result = await reprocessing.RerunAsync(new PostRerunRequest
         {
@@ -86,14 +78,17 @@ public static class ProcessingVerb
         return 0;
     }
 
-    private static async Task<int> StatusAsync(IPostReprocessingBroker reprocessing, IReadOnlyDictionary<string, string?> options,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> StatusAsync(IServiceProvider services, IPostReprocessingBroker reprocessing,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "run"))
             return await UsageAsync(error);
 
         if (!options.TryGetValue("run", out var run))
         {
+            if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+                return 1;
+
             await output.WriteLineAsync(JsonSerializer.Serialize(await reprocessing.GetStatusAsync(ct), JsonOptionsConstants.Default));
 
             return 0;
@@ -101,6 +96,9 @@ public static class ProcessingVerb
 
         if (!Guid.TryParseExact(run, "D", out var runId))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         var result = await reprocessing.GetRunAsync(runId, ct);
 
@@ -112,25 +110,32 @@ public static class ProcessingVerb
         return 0;
     }
 
-    private static async Task<int> BudgetAsync(IProcessingBudget budget, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> BudgetAsync(IServiceProvider services,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options))
             return await UsageAsync(error);
 
-        await output.WriteLineAsync(JsonSerializer.Serialize(await budget.ReadAsync(ct), JsonOptionsConstants.Default));
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
+        var reading = await services.GetRequiredService<IProcessingBudget>().ReadAsync(ct);
+        await output.WriteLineAsync(JsonSerializer.Serialize(reading, JsonOptionsConstants.Default));
 
         return 0;
     }
 
-    private static async Task<int> EvalSetAsync(IPostReprocessingBroker reprocessing, IReadOnlyDictionary<string, string?> options,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> EvalSetAsync(IServiceProvider services, IPostReprocessingBroker reprocessing,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "set", "use-case", "sources", "sample", "seed", "expected", "since", "score-fields", "note")
             || options.GetValueOrDefault("set") is not { } set || options.GetValueOrDefault("use-case") is not { } useCase
             || !VerbArguments.TryIds(options, "sources", out var sources) || !VerbArguments.TryInt(options, "sample", 50, out var sample)
             || !VerbArguments.TryInt(options, "seed", 1, out var seed) || !VerbArguments.TrySince(options, out var since))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         var result = await reprocessing.BuildEvalSetAsync(new PostEvalSetRequest
         {

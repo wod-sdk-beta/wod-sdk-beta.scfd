@@ -1,7 +1,5 @@
-using System.Data.Common;
 using System.Text.Json;
 using Scfd.Api.Configurations;
-using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
@@ -56,27 +54,18 @@ public static class PostExtractionVerb
             return 1;
         }
 
-        try
+        return arguments[0] switch
         {
-            return arguments[0] switch
-            {
-                "prompt" => await PromptAsync(scope.ServiceProvider, options, input, output, error, ct),
-                "run" => await RunPostAsync(extraction, options, output, error, ct),
-                "backfill" => await BackfillAsync(extraction, options, output, error, ct),
-                "report" => await ReportAsync(extraction, options, output, error, ct),
-                _ => await UsageAsync(error),
-            };
-        }
-        catch (Exception exception) when (exception is DbException or DbUpdateException)
-        {
-            await error.WriteLineAsync("The store could not be reached. Check the SCFD and ai migrations.");
-
-            return 1;
-        }
+            "prompt" => await PromptAsync(scope.ServiceProvider, options, input, output, error, ct),
+            "run" => await RunPostAsync(scope.ServiceProvider, extraction, options, output, error, ct),
+            "backfill" => await BackfillAsync(scope.ServiceProvider, extraction, options, output, error, ct),
+            "report" => await ReportAsync(scope.ServiceProvider, extraction, options, output, error, ct),
+            _ => await UsageAsync(error),
+        };
     }
 
-    private static async Task<int> PromptAsync(IServiceProvider services, IReadOnlyDictionary<string, string?> options, Stream input,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> PromptAsync(IServiceProvider services,
+        IReadOnlyDictionary<string, string?> options, Stream input, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "use-case", "file", "by") || options.GetValueOrDefault("file") is not { } file
             || !UseCases.TryGetValue(options.GetValueOrDefault("use-case") ?? "", out var useCase))
@@ -119,6 +108,9 @@ public static class PostExtractionVerb
             return 1;
         }
 
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
         if (!await VerbArguments.EnsureUseCaseAsync(prompts, useCase.Key, useCase.Description,
                 PostExtractionDefinitions.OutputSchema(useCase.Key)!, ct, refreshSchema: true))
         {
@@ -145,11 +137,14 @@ public static class PostExtractionVerb
         return 0;
     }
 
-    private static async Task<int> RunPostAsync(IPostExtractionBroker extraction, IReadOnlyDictionary<string, string?> options,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> RunPostAsync(IServiceProvider services, IPostExtractionBroker extraction,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "post", "dry-run") || !Guid.TryParseExact(options.GetValueOrDefault("post"), "D", out var postId))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         var result = await extraction.RunAsync(postId, options.ContainsKey("dry-run"), ct);
 
@@ -161,12 +156,15 @@ public static class PostExtractionVerb
         return run.Status == ExtractionStatus.Done ? 0 : 1;
     }
 
-    private static async Task<int> BackfillAsync(IPostExtractionBroker extraction, IReadOnlyDictionary<string, string?> options,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> BackfillAsync(IServiceProvider services, IPostExtractionBroker extraction,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "since", "limit") || !VerbArguments.TrySince(options, out var since)
             || !VerbArguments.TryInt(options, "limit", 1000, out var limit))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         var result = await extraction.BackfillAsync(new PostExtractionBackfillRequest { SinceUtc = since, Limit = limit }, ct);
 
@@ -178,11 +176,14 @@ public static class PostExtractionVerb
         return 0;
     }
 
-    private static async Task<int> ReportAsync(IPostExtractionBroker extraction, IReadOnlyDictionary<string, string?> options,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> ReportAsync(IServiceProvider services, IPostExtractionBroker extraction,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "since") || !VerbArguments.TrySince(options, out var since))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         var result = await extraction.ReportAsync(since, ct);
 

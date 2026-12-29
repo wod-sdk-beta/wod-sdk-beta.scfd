@@ -69,6 +69,9 @@ public static class PipelinesVerb
 
             return 1;
         }
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
         // A run starts in a fresh process whose eligible sources are empty until the serving startup's sync fills them.
         if (request.Command == "run" && !await services.TrySyncContentPackagesAsync("pipelines run", "no run was started", error, ct))
             return 1;

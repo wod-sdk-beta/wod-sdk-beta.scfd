@@ -1,10 +1,8 @@
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
-using System.Data.Common;
 using System.Globalization;
 using System.Text.Json;
 using Scfd.Api.Configurations;
-using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
@@ -57,45 +55,42 @@ public static class SubjectsVerb
             return 1;
         }
 
-        try
+        return arguments[0] switch
         {
-            return arguments[0] switch
-            {
-                "resolve" => await ResolveAsync(subjects, options, output, error, ct),
-                "backfill" => await BackfillAsync(subjects, options, output, error, ct),
-                "show" => await ShowAsync(subjects, options, output, error, ct),
-                "search" => await SearchAsync(subjects, options, output, error, ct),
-                "merge" => await MergeAsync(subjects, options, output, error, ct),
-                "split" => await SplitAsync(subjects, options, output, error, ct),
-                "posts" => await PostsAsync(subjects, scope.ServiceProvider, options, output, error, ct),
-                "calendar" => await CalendarAsync(scope.ServiceProvider, options, output, error, ct),
-                "report" => await ReportAsync(subjects, options, output, error, ct),
-                _ => await UsageAsync(error),
-            };
-        }
-        catch (Exception exception) when (exception is DbException or DbUpdateException)
-        {
-            await error.WriteLineAsync("The store could not be reached. Check the SCFD migrations.");
-
-            return 1;
-        }
+            "resolve" => await ResolveAsync(scope.ServiceProvider, subjects, options, output, error, ct),
+            "backfill" => await BackfillAsync(scope.ServiceProvider, subjects, options, output, error, ct),
+            "show" => await ShowAsync(scope.ServiceProvider, subjects, options, output, error, ct),
+            "search" => await SearchAsync(scope.ServiceProvider, subjects, options, output, error, ct),
+            "merge" => await MergeAsync(scope.ServiceProvider, subjects, options, output, error, ct),
+            "split" => await SplitAsync(scope.ServiceProvider, subjects, options, output, error, ct),
+            "posts" => await PostsAsync(subjects, scope.ServiceProvider, options, output, error, ct),
+            "calendar" => await CalendarAsync(scope.ServiceProvider, options, output, error, ct),
+            "report" => await ReportAsync(scope.ServiceProvider, subjects, options, output, error, ct),
+            _ => await UsageAsync(error),
+        };
     }
 
-    private static async Task<int> ResolveAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> ResolveAsync(IServiceProvider services, ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "post", "dry-run") || !TryId(options, "post", out var postId))
             return await UsageAsync(error);
 
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
         return await WriteAsync(await subjects.ResolveAsync(postId, options.ContainsKey("dry-run"), ct), output, error);
     }
 
-    private static async Task<int> BackfillAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> BackfillAsync(IServiceProvider services, ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "since", "limit") || !VerbArguments.TrySince(options, out var since)
             || !VerbArguments.TryInt(options, "limit", 1000, out var limit))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         var result = await subjects.BackfillAsync(new SubjectBackfillRequest { SinceUtc = since, Limit = limit }, ct);
 
@@ -107,21 +102,27 @@ public static class SubjectsVerb
         return 0;
     }
 
-    private static async Task<int> ShowAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> ShowAsync(IServiceProvider services, ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "id") || !TryId(options, "id", out var id))
             return await UsageAsync(error);
 
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
         return await WriteAsync(await subjects.GetAsync(id, ct), output, error, Document);
     }
 
-    private static async Task<int> SearchAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> SearchAsync(IServiceProvider services, ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "q", "type", "domain", "limit") || options.GetValueOrDefault("q") is not { } query
             || !VerbArguments.TryInt(options, "limit", 20, out var limit))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         return await WriteAsync(await subjects.SearchAsync(new SubjectSearchRequest
         {
@@ -129,20 +130,26 @@ public static class SubjectsVerb
         }, ct), output, error, Document);
     }
 
-    private static async Task<int> MergeAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> MergeAsync(IServiceProvider services, ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "from", "into") || !TryId(options, "from", out var from) || !TryId(options, "into", out var into))
             return await UsageAsync(error);
 
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
         return await WriteAsync(await subjects.MergeAsync(from, into, ct), output, error);
     }
 
-    private static async Task<int> SplitAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> SplitAsync(IServiceProvider services, ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "a", "b") || !TryId(options, "a", out var left) || !TryId(options, "b", out var right))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         return await WriteAsync(await subjects.SplitAsync(left, right, ct), output, error);
     }
@@ -153,6 +160,9 @@ public static class SubjectsVerb
         if (!VerbArguments.HasOnly(options, "id", "year", "role", "limit", "cursor") || !TryId(options, "id", out var id)
             || !VerbArguments.TryInt(options, "limit", SubjectRouteConstants.DefaultPostsLimit, out var limit) || !TryYear(options, out var year))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         var found = await subjects.GetAsync(id, ct);
 
@@ -168,8 +178,8 @@ public static class SubjectsVerb
             options.GetValueOrDefault("cursor"), ct), output, error, Document);
     }
 
-    private static async Task<int> CalendarAsync(IServiceProvider services, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> CalendarAsync(IServiceProvider services,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "from", "to", "domain", "type") || !TryDay(options, "from", out var from)
             || !TryDay(options, "to", out var to))
@@ -178,15 +188,21 @@ public static class SubjectsVerb
         if (!SubjectQueryRules.TryRead<SubjectType>(options.GetValueOrDefault("type"), out var subjectType))
             return await WriteAsync(Result<IReadOnlyList<SubjectCalendarEntryModel>>.Fail(SubjectQueryRules.UnknownType()), output, error, Document);
 
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
         return await WriteAsync(await services.GetRequiredService<ISubjectsBroker>().CalendarAsync(from, to,
             options.GetValueOrDefault("domain"), subjectType, ct), output, error, Document);
     }
 
-    private static async Task<int> ReportAsync(ISubjectBroker subjects, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> ReportAsync(IServiceProvider services, ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (options.Count > 0)
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         return await WriteAsync(await subjects.ReportAsync(ct), output, error);
     }

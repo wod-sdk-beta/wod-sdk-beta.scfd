@@ -1,4 +1,3 @@
-using System.Data.Common;
 using System.Text;
 using System.Text.Json;
 using Scfd.Api.Configurations;
@@ -48,6 +47,9 @@ public static class SubscriptionsVerb
             return 2;
         }
 
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
         await using var scope = services.CreateAsyncScope();
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
         var lookup = new SubscriptionLookupService(delivery, scope.ServiceProvider.GetRequiredService<IRegistrationBroker>(), ct);
@@ -62,12 +64,6 @@ public static class SubscriptionsVerb
         catch (VerbRefusal refusal)
         {
             await error.WriteLineAsync($"subscriptions {request.Command}: {refusal.Message}");
-
-            return 1;
-        }
-        catch (DbException)
-        {
-            await error.WriteLineAsync("The store could not be reached. Check the SCFD migrations.");
 
             return 1;
         }

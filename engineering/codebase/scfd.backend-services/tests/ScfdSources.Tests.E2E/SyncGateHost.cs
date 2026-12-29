@@ -5,7 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Scfd.Api.Configurations;
 using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -13,6 +15,7 @@ namespace ScfdSources.Tests.E2E;
 internal static class SyncGateHost
 {
     /// <summary>Builds a host whose sync answers as <paramref name="sync"/>; a verb runs on its services.</summary>
+    /// <remarks>The database gets every migration set, as <c>migrate apply</c> leaves it: a verb checks them all.</remarks>
     /// <param name="sync">The scripted sync.</param>
     /// <param name="database">The caller's database to run over, or null for a fresh one the host owns.</param>
     /// <param name="audience">The <c>Scfd:Sources:Audience</c> value.</param>
@@ -27,7 +30,10 @@ internal static class SyncGateHost
         sync.ReplaceSyncIn(builder.Services);
         configure?.Invoke(builder.Services);
 
-        return builder.BuildOwning(owned);
+        var host = builder.BuildOwning(owned);
+        (await host.Services.ApplyMigrationSetsAsync("test", null, CancellationToken.None)).ValueOrThrow();
+
+        return host;
     }
 
     /// <summary>Reads one value from a database the host runs over.</summary>

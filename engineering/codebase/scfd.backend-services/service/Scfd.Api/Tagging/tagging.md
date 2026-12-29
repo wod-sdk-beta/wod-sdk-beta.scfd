@@ -9,7 +9,7 @@ verbs and rollout: `engineering/development/post-tags.md`.
   true) and saves an immutable version; no prompt text lives in code; `-` reads the draft from standard input
 - `run --post <id> [--dry-run]` tags one post and prints the answer; a dry run writes nothing
 - `backfill [--since <date>] [--limit N] [--source <id>]` queues stored posts without a done answer
-- `report [--since <date>]` prints counts, flags, cost and p95 latency as one JSON line, no post text
+- `report [--since <date>]` prints counts, flags, cost in all and per model, and p95 latency as one JSON line, no post text
 
 ## Rules
 

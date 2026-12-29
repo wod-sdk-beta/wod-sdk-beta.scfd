@@ -19,8 +19,8 @@ A dump keeps each event's transaction number (`tx`) but not the cluster's transa
 subscription's pull and `GET /api/subjects/events`) read only rows below that counter, so a restored store hides
 events, and a subscriber's saved cursor skips every event written until the counter passes it. `pg_upgrade` keeps the
 counter. After a dump and restore, once the migrations have run and before any worker starts, move it past the stored
-numbers with `psql` in autocommit. A host refuses to start until then and names each feed that is behind. The verbs
-still run and `migrate check` does not report it, so run none that writes before the repair:
+numbers with `psql` in autocommit. Until then a host refuses to start, its own verbs refuse to run, and both name each
+feed that is behind; `migrate check` does not report it:
 
 ```sql
 SET synchronous_commit = off;
@@ -215,6 +215,11 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
   `--selector-reset` (only with `--selector`) puts the file's selector back as a selector change by `ocharo setup`, and
   a file equal to the stored selector keeps the version. The per-pipeline `ocharo-fashion-v1` subscriptions keep being
   created beside it until they retire.
+- The selector switches no AI on. A target that extracts Ocharo's events names both of the file's domains in its settings:
+  `Scfd__Processing__Extraction__Wanted__0__SubjectType` `event` with `__0__Domain` `style-fashion`, and
+  `Scfd__Processing__Extraction__Wanted__2__SubjectType` `event` with `__2__Domain`
+  `business-and-finance/industries/apparel-industry`. A new domain in the file, or in a tenant's own selector, needs its pair
+  there too; `subscriptions preview` counts what is missing as `unextracted`.
 - `--run` queues one bounded capture run per pipeline for the running worker. `--refresh` queues one refresh run per
   pipeline: the worker re-reads every known post, so a changed reader emits `post.changed` for each post whose
   projection changed.
@@ -237,7 +242,8 @@ runs on the target's own settings through Wheelhouse Run, with no listener and n
 `dotnet Scfd.Api.dll ocharo status [--publisher afisha]` writes nothing. Its last stdout line names the tenant
 and, per channel, each schedule's cadence, next due time and latest run of its kind, for example
 `afisha/fashion capture cron due 11-11T02:00Z last partial/page_limit 11-10T20:03Z; check 1d due …`; it exits `1`
-when setup has not run for the tenant.
+when setup has not run for the tenant. Its `subscriptions` say whether Events still reads: per subscription that is not
+archived, how many events wait and when it last pulled (`ocharo-events at least 1000 waiting, read 2026-12-29T10:00Z`).
 
 The HTTP form, `POST /api/ocharo/content-sources/setup`, takes `{ shouldEnableSchedules, shouldIncludeInstagram, contentPublisherIds?,
 shouldSetSelector, shouldResetSelector }` with the operator key or token: `engineering/architecture/contract.md` § Source host.
@@ -264,9 +270,9 @@ logo is referenced only by its id in SCFD's table, so an orphan expiry would pur
 ## Start a new store
 
 The migration set starts a new schema and shares no file with the one of earlier releases. On a store they filled, each
-`migrate` verb over the journal exits `1` and a host stops at start, before any write, with one line: `this version
-starts a new schema and needs an empty database`. Give the release an empty database, and keep the old one until you no
-longer need it.
+`migrate` verb over the journal and each own verb that reads the store exits `1`, and a host stops at start, before any
+write, with one line: `this version starts a new schema and needs an empty database`. Give the release an empty database,
+and keep the old one until you no longer need it.
 
 Without the old rows that is all: a `Development` start, or `migrate apply` on a target, makes the store, the first start
 declares the packages' publishers and sources, and pipelines and subscriptions are provisioned as on any new target.
@@ -390,6 +396,8 @@ Media rules:
 - Official Instagram media URLs deliver signed API artifacts, not website documents to crawl, so only those image jobs
   omit robots discovery; Meta CDN destination, public-IP, redirect, host pacing and response guards stay active. Web
   images, including those from a declared image domain, and favicons keep the default robots checks.
+- A claim first lists the sources it may copy for now: active, with a host that is neither paused nor waited for. With
+  none it reads no job; with some it passes the jobs of the others inside `ix_source_assets_pending`, without their rows.
 - A claim takes the next due job and defers its retry by fifteen minutes, so one worker holds it; it checks the job's
   image is still within its post's limit. The post the image was queued for (`post_id`) answers first; only when that one
   no longer wants it does the claim look the image up in the other posts that show it. It checks the longest due jobs one
@@ -439,7 +447,7 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
 - AI results for Haven (`development/extraction.md`, `architecture/contract.md` § Listing delivery): set the host's
   `Scfd__Processing__Ai__Enabled`, the provider key, `Scfd__Processing__Tags__Enabled` and Haven's wanted pair beside
   Ocharo's, `Scfd__Processing__Extraction__Wanted__1__SubjectType` `listing` and `Scfd__Processing__Extraction__Wanted__1__Domain`
-  `real-estate` (`deploy.yml` declares `:1`; `:0` is Ocharo's `event` + `style-fashion`), register the listing prompt with
+  `real-estate` (`deploy.yml` declares `:1`; `:0` and `:2` are Ocharo's, § Provisioning Ocharo on a target), register the listing prompt with
   `extract prompt --use-case listing --file …`, with the OLX source declared `auto`. The three
   OLX searches skip `post-tags`: their sections imply `listing` and `real-estate/apartments`,
   `real-estate/houses` and `real-estate/real-estate-renting-and-leasing`, which the write stores in code (tier `Rules`), and `extract-listing` queues on
@@ -475,7 +483,8 @@ A profile is data (`sources/Module/Marketplace/MarketplaceProfiles.cs`); another
 
 `dotnet Scfd.Api.dll marketplace status --profile haven` writes nothing; its last stdout line gives the active
 key count and, per search, each schedule's cadence, next due time, latest run and the events its subscription's first
-pull page holds (`events 5`, `events 100+`), so the deployed host proves delivery with no consumer key.
+pull page holds (`events 5`, `events 100+`), so the deployed host proves delivery with no consumer key. The look does not
+count as Haven's read; `subscriptions list --tenant haven` says when Haven last read and what waits.
 
 Through Wheelhouse Run, the job record never holds the issued secret: the runner cuts token-like runs out of the last
 line and keeps that line for the owner to read once, within 15 minutes, beside the job. Issue the key when Haven's
@@ -748,7 +757,7 @@ own verbs (every verb in the index but the built-in `migrate` and `config`):
 | Code | Means |
 |---|---|
 | `0` | done |
-| `1` | refused, not found, nothing to read, or a store error (every own verb but `help`): the last stderr line is ``<verb>: the store failed (…); check the database connection and run `migrate check`.``, no stack trace |
+| `1` | refused, not found, nothing to read, a store this image may not run on, or a store error: one stderr line, no stack trace |
 | `2` | usage: the verb prints its usage on stderr; an unknown first word prints `unknown verb '…'; known verbs: …` and builds no host, so nothing serves, no worker starts and the database is never opened |
 
 The built-in `migrate` and `config` keep core's codes and end stdout with a prefixed result line, not a bare JSON object:
@@ -762,10 +771,19 @@ The built-in `migrate` and `config` keep core's codes and end stdout with a pref
   with `-` is a host setting (a test host passes `--environment=Development`), and with no argument at all the host serves.
   Any other first word is refused; a bare `Key=value` or `/Key` gets the hint to write it as `--Key=value`.
 - `help` lists the verbs in the order: the host's own verbs, then the built-in `migrate` and `config`, then `help`.
-- A store error a host verb lets through (`DbException`, `DbUpdateException` or `TimeoutException`) ends stderr with a line
-  naming the verb and the error's type and SQLSTATE, never its message, exit `1`; EF's own log of the failed call comes before
-  it, with the message left out. A `DbUpdateException` reports the database's own inner error; any other exception still
-  escapes, so a bug stays loud.
+- Every own verb but `help` checks each migration set's level, then the database as a start does, once its arguments and
+  input files read and before it reads the store, so a usage mistake still exits `2` with no database. A store on a
+  compatible newer image's level runs. Else it writes nothing and prints one line:
+  - behind, an empty database included: ``<verb>: the store is behind this image (…); run `migrate apply` first.``
+  - otherwise: ``<verb>: the store does not fit this image (…); run `migrate check`.``
+  - an earlier release's store: the line of [Start a new store](#start-a-new-store), led by the verb
+  - a database no host starts on, such as a restored one ([Local Compose](#local-compose)):
+    ``<verb>: SCFD cannot use this database: …`` with what to do
+- A `--since` date with no time is midnight in Tashkent; one with a time is read as written, as UTC when it names no offset.
+- A store error a host verb lets through (`DbException`, `DbUpdateException` or `TimeoutException`) ends stderr with
+  ``<verb>: the store failed (…); check the database connection and run `migrate check`.``, exit `1`. It names the error's
+  type and SQLSTATE, never its message; EF's own log of the failed call comes before it, with the message left out. A
+  `DbUpdateException` reports the database's own inner error; any other exception still escapes, so a bug stays loud.
 - A cancelled verb exits `130` only through the test overload of `ServiceVerbList.RunAsync`, whose token reaches the verb; the
   process overload passes `CancellationToken.None` to `ServiceHost`, so a deployed verb is never cancelled this way.
 
@@ -811,7 +829,8 @@ The built-in `migrate` and `config` keep core's codes and end stdout with a pref
 
 ### Boot refused on migration level
 
-- Symptom: a deployed host exits at boot naming a migration set below the image's level; `/health` never answers.
+- Symptom: a deployed host exits at boot naming a migration set below the image's level; `/health` never answers. A verb
+  prints `<verb>: the store is behind this image (…)` instead.
 - Check compatibility with `migrate check` and list pending migrations with `migrate plan`.
 - When the message says that this version starts a new schema, follow [Start a new store](#start-a-new-store). Otherwise run
   `migrate apply` with the service settings before starting the host.

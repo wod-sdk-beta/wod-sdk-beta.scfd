@@ -1,9 +1,7 @@
-using System.Data.Common;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Scfd.Api.Configurations;
-using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -93,37 +91,31 @@ public static partial class RentalTermsPromptVerb
             return 1;
         }
 
-        try
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
+        if (!await EnsureUseCaseAsync(prompts, ct))
         {
-            if (!await EnsureUseCaseAsync(prompts, ct))
-            {
-                await error.WriteLineAsync("The rental-terms use case requires the versioned SCFD prompt contract.");
-
-                return 1;
-            }
-
-            var result = await prompts.SavePromptAsync(draft with { By = actor.Trim() }, ct);
-
-            if (result is not Result<PromptModel>.Success { Value: var saved })
-            {
-                await error.WriteLineAsync("The prompt was refused. Check the model match and prompt parameters.");
-
-                return 1;
-            }
-
-            await output.WriteLineAsync(JsonSerializer.Serialize(new
-            {
-                useCase = saved.UseCase, version = saved.Version, contentHash = saved.ContentHash, id = saved.Id,
-            }));
-
-            return 0;
-        }
-        catch (Exception exception) when (exception is DbException or DbUpdateException)
-        {
-            await error.WriteLineAsync("The prompt registry write could not be confirmed. Check the SCFD ai migration.");
+            await error.WriteLineAsync("The rental-terms use case requires the versioned SCFD prompt contract.");
 
             return 1;
         }
+
+        var result = await prompts.SavePromptAsync(draft with { By = actor.Trim() }, ct);
+
+        if (result is not Result<PromptModel>.Success { Value: var saved })
+        {
+            await error.WriteLineAsync("The prompt was refused. Check the model match and prompt parameters.");
+
+            return 1;
+        }
+
+        await output.WriteLineAsync(JsonSerializer.Serialize(new
+        {
+            useCase = saved.UseCase, version = saved.Version, contentHash = saved.ContentHash, id = saved.Id,
+        }));
+
+        return 0;
     }
 
     private static async Task<PromptDraft?> ReadDraftAsync(string file, Stream input, CancellationToken ct)

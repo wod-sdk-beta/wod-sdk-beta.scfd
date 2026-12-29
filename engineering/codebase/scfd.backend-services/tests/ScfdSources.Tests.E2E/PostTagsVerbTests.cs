@@ -170,6 +170,10 @@ public sealed class PostTagsVerbTests
             counts.RootElement.GetProperty("domains").GetProperty("style-fashion").GetInt64().Should().Be(1);
             counts.RootElement.GetProperty("flags")[0].GetProperty("proposed").GetString().Should().Be("fashion-weeks");
             counts.RootElement.GetProperty("attempts").GetInt64().Should().Be(1);
+            var model = counts.RootElement.GetProperty("models").EnumerateArray().Should().ContainSingle().Subject;
+            model.GetProperty("model").GetString().Should().Be(caller.Requests[0].Model.ToString());
+            model.GetProperty("attempts").GetInt64().Should().Be(1);
+            model.GetProperty("costMicroUsd").GetInt64().Should().Be(counts.RootElement.GetProperty("costMicroUsd").GetInt64());
         }
 
         (await RunAsync(host.Services, ["run", "--post", Guid.NewGuid().ToString()])).Exit.Should().Be(1);

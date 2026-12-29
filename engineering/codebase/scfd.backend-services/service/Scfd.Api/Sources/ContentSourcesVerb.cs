@@ -55,6 +55,8 @@ public static class ContentSourcesVerb
 
             return 1;
         }
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         try
         {
@@ -109,6 +111,8 @@ public static class ContentSourcesVerb
 
             return 1;
         }
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         if (key is null)
         {

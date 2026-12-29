@@ -1,7 +1,5 @@
-using System.Data.Common;
 using System.Text.Json;
 using Scfd.Api.Configurations;
-using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -49,27 +47,18 @@ public static class PostTagsVerb
             return 1;
         }
 
-        try
+        return arguments[0] switch
         {
-            return arguments[0] switch
-            {
-                "prompt" => await PromptAsync(scope.ServiceProvider, options, input, output, error, ct),
-                "run" => await RunPostAsync(tags, options, output, error, ct),
-                "backfill" => await BackfillAsync(tags, options, output, error, ct),
-                "report" => await ReportAsync(tags, options, output, error, ct),
-                _ => await UsageAsync(error),
-            };
-        }
-        catch (Exception exception) when (exception is DbException or DbUpdateException)
-        {
-            await error.WriteLineAsync("The store could not be reached. Check the SCFD and ai migrations.");
-
-            return 1;
-        }
+            "prompt" => await PromptAsync(scope.ServiceProvider, options, input, output, error, ct),
+            "run" => await RunPostAsync(scope.ServiceProvider, tags, options, output, error, ct),
+            "backfill" => await BackfillAsync(scope.ServiceProvider, tags, options, output, error, ct),
+            "report" => await ReportAsync(scope.ServiceProvider, tags, options, output, error, ct),
+            _ => await UsageAsync(error),
+        };
     }
 
-    private static async Task<int> PromptAsync(IServiceProvider services, IReadOnlyDictionary<string, string?> options, Stream input,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> PromptAsync(IServiceProvider services,
+        IReadOnlyDictionary<string, string?> options, Stream input, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "file", "by") || options.GetValueOrDefault("file") is not { } file)
             return await UsageAsync(error);
@@ -105,6 +94,9 @@ public static class PostTagsVerb
             return 1;
         }
 
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
         if (!await VerbArguments.EnsureUseCaseAsync(prompts, PostTagsConstants.UseCase,
                 "Tag every SCFD post: subject type, IAB domains, English topics and routing fields.", PostTagsDefinition.OutputSchema, ct))
         {
@@ -130,11 +122,14 @@ public static class PostTagsVerb
         return 0;
     }
 
-    private static async Task<int> RunPostAsync(IPostTagsBroker tags, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> RunPostAsync(IServiceProvider services, IPostTagsBroker tags,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "post", "dry-run") || !Guid.TryParseExact(options.GetValueOrDefault("post"), "D", out var postId))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         var result = await tags.RunAsync(postId, options.ContainsKey("dry-run"), ct);
 
@@ -146,8 +141,8 @@ public static class PostTagsVerb
         return run.Status == ExtractionStatus.Done ? 0 : 1;
     }
 
-    private static async Task<int> BackfillAsync(IPostTagsBroker tags, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> BackfillAsync(IServiceProvider services, IPostTagsBroker tags,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "since", "limit", "source") || !VerbArguments.TrySince(options, out var since)
             || !VerbArguments.TryInt(options, "limit", 1000, out var limit))
@@ -161,6 +156,9 @@ public static class PostTagsVerb
 
             source = parsed;
         }
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
         var result = await tags.BackfillAsync(new PostTagsBackfillRequest { SinceUtc = since, Limit = limit, ContentSourceId = source }, ct);
 
         if (result is not Result<int>.Success { Value: var queued })
@@ -171,11 +169,14 @@ public static class PostTagsVerb
         return 0;
     }
 
-    private static async Task<int> ReportAsync(IPostTagsBroker tags, IReadOnlyDictionary<string, string?> options, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> ReportAsync(IServiceProvider services, IPostTagsBroker tags,
+        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "since") || !VerbArguments.TrySince(options, out var since))
             return await UsageAsync(error);
+
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         var result = await tags.ReportAsync(since, ct);
 

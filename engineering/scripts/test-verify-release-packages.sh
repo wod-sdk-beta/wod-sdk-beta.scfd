@@ -24,7 +24,6 @@ setup() { # setup <folder> <assembly>: a throwaway repository whose one packable
   <PropertyGroup><BackendSdkVersion>$core</BackendSdkVersion></PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Cronos" Version="0.10.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="10.8.3" />
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
@@ -205,7 +204,7 @@ accepts 'source aggregates may use the SDK and source contract'
 
 pack "WoD.Sdk.Beta.Be=$core" "WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions=$version" \
   "WoD.Sdk.Beta.Be.Abstractions=$core" "WoD.Sdk.Beta.Be.Data.Abstractions=$core" \
-  "Cronos=0.10.0" "Microsoft.AspNetCore.SignalR.StackExchangeRedis=11.0.0" "Microsoft.Extensions.AI.Abstractions=10.8.3" \
+  "Cronos=0.10.0" "Microsoft.Extensions.AI.Abstractions=10.8.3" \
   "YamlDotNet=18.1.2"
 accepts 'source aggregates accept centrally pinned dependencies promoted by NuGet'
 

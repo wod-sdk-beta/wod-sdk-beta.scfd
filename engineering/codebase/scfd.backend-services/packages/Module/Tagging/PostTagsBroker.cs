@@ -80,25 +80,30 @@ internal sealed partial class PostTagsBroker(
             return Result<PostTagsReportModel>.Fail(invalid);
 
         var report = await PostgresPostTagsRepository.CountAsync(dataSource, since, cancellationToken);
-        var (attempts, cost, p95, sampled) = await InferenceStatsAsync(since, now, cancellationToken);
+        var (models, p95, sampled) = await InferenceStatsAsync(since, now, cancellationToken);
 
-        return Result<PostTagsReportModel>.Ok(report with { Attempts = attempts, CostMicroUsd = cost, P95LatencyMs = p95, LatencySample = sampled });
+        return Result<PostTagsReportModel>.Ok(report with
+        {
+            Models = models, Attempts = models?.Sum(model => model.Attempts), CostMicroUsd = models?.Sum(model => model.CostMicroUsd),
+            P95LatencyMs = p95, LatencySample = sampled,
+        });
     }
 
-    /// <summary>Reads the use case's attempts, cost and p95 latency; null with no inference log.</summary>
-    private async Task<(long? Attempts, long? Cost, long? P95, int Sampled)> InferenceStatsAsync(DateTimeOffset since, DateTimeOffset now,
-        CancellationToken ct)
+    /// <summary>Reads the use case's attempts and cost per model and its p95 latency; null with no inference log.</summary>
+    private async Task<(IReadOnlyList<PostTagsModelCost>? Models, long? P95, int Sampled)> InferenceStatsAsync(DateTimeOffset since,
+        DateTimeOffset now, CancellationToken ct)
     {
         if (services.GetService<IInferencesBroker>() is not { } inferences)
-            return (null, null, null, 0);
+            return (null, null, 0);
 
-        long? attempts = null, cost = null;
+        IReadOnlyList<PostTagsModelCost>? models = null;
         if (await inferences.TotalsAsync(since, now.AddSeconds(1), ct) is Result<IReadOnlyList<InferenceTotals>>.Success { Value: var totals })
-        {
-            var mine = totals.Where(total => total.UseCase == PostTagsConstants.UseCase).ToArray();
-            attempts = mine.Sum(total => total.Attempts);
-            cost = mine.Sum(total => total.CostMicroUsd);
-        }
+            models = [.. totals.Where(total => total.UseCase == PostTagsConstants.UseCase)
+                .Select(total => new PostTagsModelCost
+                {
+                    Model = $"{total.Provider}/{total.Model}", Attempts = total.Attempts, CostMicroUsd = total.CostMicroUsd,
+                })
+                .OrderByDescending(model => model.CostMicroUsd).ThenBy(model => model.Model, StringComparer.Ordinal)];
         long? p95 = null;
         int sampled = 0;
         if (await inferences.ListAsync(new InferenceQuery { UseCase = PostTagsConstants.UseCase, FromUtc = since, Limit = LatencySample },
@@ -109,7 +114,7 @@ internal sealed partial class PostTagsBroker(
             p95 = latencies[Math.Max(0, (int)Math.Ceiling(latencies.Length * 0.95) - 1)];
         }
 
-        return (attempts, cost, p95, sampled);
+        return (models, p95, sampled);
     }
 
     /// <inheritdoc />
