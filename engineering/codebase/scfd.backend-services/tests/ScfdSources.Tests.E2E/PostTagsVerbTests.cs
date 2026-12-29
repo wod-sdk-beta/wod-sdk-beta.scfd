@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Npgsql;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Providers;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
@@ -38,7 +37,7 @@ public sealed class PostTagsVerbTests
     [Theory]
     [InlineData(null)]
     [InlineData("false")]
-    public async Task Host_refuses_post_tags_without_shared_ai(string? enabled)
+    public async Task PostTags_ShouldRefuse_WhenSharedAiIsOff(string? enabled)
     {
         await using var host = Build(new Dictionary<string, string?> { [AiEnabledSetting] = enabled });
 
@@ -51,7 +50,7 @@ public sealed class PostTagsVerbTests
     }
 
     [Fact]
-    public async Task Host_keeps_only_tag_routes_whose_provider_is_configured()
+    public async Task Host_ShouldKeepOnlyTagRoutesWithAConfiguredProvider()
     {
         await using var host = Build(new Dictionary<string, string?>
         {
@@ -70,7 +69,7 @@ public sealed class PostTagsVerbTests
     }
 
     [Fact]
-    public async Task Prompt_saves_versions_under_the_code_schema_and_refuses_unbound_drafts()
+    public async Task Prompt_ShouldSaveVersionsUnderTheCodeSchemaAndRefuseUnboundDrafts()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
@@ -114,7 +113,7 @@ public sealed class PostTagsVerbTests
     }
 
     [Fact]
-    public async Task Run_backfill_and_report_drive_the_pass_with_a_scripted_model()
+    public async Task RunBackfillAndReport_ShouldDriveThePass_WhenTheModelIsScripted()
     {
         var caller = new ScriptedAiModelCaller();
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
@@ -147,7 +146,7 @@ public sealed class PostTagsVerbTests
             answer.RootElement.GetProperty("answer").GetProperty("domains")[0].GetProperty("node").GetString().Should().Be("style-fashion");
         }
 
-        (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
+        (await SyncGateHost.ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
 
         var run = await RunAsync(host.Services, ["run", "--post", postId.ToString()]);
 
@@ -219,15 +218,6 @@ public sealed class PostTagsVerbTests
         doc.RootElement.EnumerateObject().Select(property => property.Name)
             .Should().BeEquivalentTo(new[] { "useCase", "version", "contentHash", "id" });
         return doc.RootElement.GetProperty("version").GetInt32();
-    }
-
-    private static async Task<T> ScalarAsync<T>(string connectionString, string sql)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
-
-        return (T)(await command.ExecuteScalarAsync())!;
     }
 
     private static WebApplication Build(Dictionary<string, string?> settings, Action<IServiceCollection>? services = null)

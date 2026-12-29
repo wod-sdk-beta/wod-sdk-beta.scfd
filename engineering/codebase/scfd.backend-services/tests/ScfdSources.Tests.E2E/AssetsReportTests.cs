@@ -1,11 +1,10 @@
-using Scfd.Domain.Media.Models;
-using Scfd.Application.Media.Repositories;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Api.Media;
-using Scfd.Infrastructure.Media.BackgroundServices;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using Scfd.Tests.Shared;
 using static Scfd.Tests.Shared.ApiResponses;
@@ -20,7 +19,7 @@ public sealed partial class ContentSourceAssetsTests
     private const string SellerHandle = "@seller_example";
 
     [Fact]
-    public async Task A_successful_copy_records_copied_the_bytes_uploaded_and_when_it_finished()
+    public async Task Copy_ShouldRecordCopiedTheBytesUploadedAndTheFinishTime_WhenItSucceeds()
     {
         await using var fixture = await Fixture.CreateAsync();
         var lane = await fixture.ContentSourceAsync("site", "web.example.test", "ownFetch");
@@ -38,7 +37,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task A_failed_attempt_records_why_it_did_not_copy_and_keeps_the_wait_it_always_had()
+    public async Task Copy_ShouldRecordWhyItDidNotCopyAndKeepTheRetryWait_WhenAnAttemptFails()
     {
         await using var fixture = await Fixture.CreateAsync();
         var lane = await fixture.ContentSourceAsync("site", "web.example.test", "ownFetch");
@@ -69,7 +68,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task Assets_report_counts_copies_by_state_outcome_and_bytes_and_live_posts_by_contact_and_prints_no_row_data()
+    public async Task AssetsReport_ShouldCountCopiesAndLivePostsByContactAndPrintNoRowData()
     {
         await using var fixture = await Fixture.CreateAsync();
         var shop = await fixture.ContentSourceAsync("site", "shop.example.test", "ownFetch");
@@ -179,7 +178,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task Assets_report_refuses_an_unknown_sub_command_and_a_bad_argument_naming_only_the_argument()
+    public async Task AssetsReport_ShouldRefuseNamingOnlyTheArgument_WhenTheSubCommandOrArgumentIsBad()
     {
         await using var fixture = await Fixture.CreateAsync();
 
@@ -213,7 +212,7 @@ public sealed partial class ContentSourceAssetsTests
         Guid id = Guid.NewGuid();
         await fixture.ExecuteAsync($"INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url) VALUES('{id}','{lane.ContentSource}','image','{url}')");
 
-        return new ContentSourceAsset(id, Guid.Parse(lane.ContentSource), false, url, "web.example.test", false);
+        return new ContentSourceAsset(id, Guid.Parse(lane.ContentSource), false, url, "web.example.test", PlatformInstanceType.Other);
     }
 
     /// <summary>Runs one attempt against a fetch and a Files that the arguments configure.</summary>

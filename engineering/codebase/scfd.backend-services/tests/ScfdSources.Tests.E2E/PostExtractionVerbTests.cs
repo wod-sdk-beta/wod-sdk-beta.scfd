@@ -12,7 +12,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Npgsql;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Providers;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
@@ -40,7 +39,7 @@ public sealed class PostExtractionVerbTests
     [Theory]
     [InlineData(null)]
     [InlineData("false")]
-    public async Task Host_refuses_extract_without_shared_ai(string? enabled)
+    public async Task Extract_ShouldRefuse_WhenSharedAiIsOff(string? enabled)
     {
         await using var host = Build(new Dictionary<string, string?> { [AiEnabledSetting] = enabled });
 
@@ -52,7 +51,7 @@ public sealed class PostExtractionVerbTests
     }
 
     [Fact]
-    public async Task Host_binds_wanted_pairs_pins_and_only_configured_routes()
+    public async Task Host_ShouldBindWantedPairsPinsAndOnlyConfiguredRoutes()
     {
         await using var host = Build(new Dictionary<string, string?>
         {
@@ -86,7 +85,7 @@ public sealed class PostExtractionVerbTests
     }
 
     [Fact]
-    public async Task Prompt_saves_versions_per_use_case_under_the_code_schema_and_refuses_unbound_drafts()
+    public async Task Prompt_ShouldSaveVersionsPerUseCaseUnderTheCodeSchemaAndRefuseUnboundDrafts()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
@@ -141,7 +140,7 @@ public sealed class PostExtractionVerbTests
     }
 
     [Fact]
-    public async Task Prompt_allows_the_attributes_section_and_seller_variables_for_listing_only()
+    public async Task Prompt_ShouldAllowAttributesSectionAndSellerVariablesForListingOnly()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
@@ -169,7 +168,7 @@ public sealed class PostExtractionVerbTests
     }
 
     [Fact]
-    public async Task Prompt_replaces_an_older_code_schema_of_the_listing_use_case_in_place()
+    public async Task Prompt_ShouldReplaceTheSchemaInPlace_WhenTheListingUseCaseHasAnOlderOne()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
@@ -206,7 +205,7 @@ public sealed class PostExtractionVerbTests
     }
 
     [Fact]
-    public async Task Prompt_refuses_a_listing_use_case_stored_without_kept_outputs_and_leaves_it_as_it_is()
+    public async Task Prompt_ShouldRefuseAndLeaveTheUseCaseUnchanged_WhenItKeepsNoOutputs()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
@@ -241,7 +240,7 @@ public sealed class PostExtractionVerbTests
     }
 
     [Fact]
-    public async Task Run_backfill_and_report_drive_extraction_with_a_scripted_model()
+    public async Task RunBackfillAndReport_ShouldDriveExtraction_WhenTheModelIsScripted()
     {
         var caller = new ScriptedAiModelCaller();
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
@@ -278,7 +277,7 @@ public sealed class PostExtractionVerbTests
         })));
         await using (var scope = host.Services.CreateAsyncScope())
             (await scope.ServiceProvider.GetRequiredService<IPostTagsBroker>().ProcessDueAsync()).Should().Be(1);
-        (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(1);
+        (await SyncGateHost.ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(1);
         caller.Enqueue(ScriptedAiModelCaller.Answer(EventAnswer()));
 
         var dry = await RunAsync(host.Services, ["run", "--post", postId.ToString(), "--dry-run"]);
@@ -292,7 +291,7 @@ public sealed class PostExtractionVerbTests
             answer.RootElement.GetProperty("answer").GetProperty("occurrences").GetArrayLength().Should().Be(1);
         }
 
-        (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_extractions")).Should().Be(0);
+        (await SyncGateHost.ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_extractions")).Should().Be(0);
 
         var run = await RunAsync(host.Services, ["run", "--post", postId.ToString()]);
 
@@ -300,7 +299,7 @@ public sealed class PostExtractionVerbTests
         using (var stored = JsonDocument.Parse(run.Output))
             stored.RootElement.GetProperty("isStored").GetBoolean().Should().BeTrue();
         caller.Requests.Should().HaveCount(2, "the run reused the dry run's stored answer");
-        (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(0);
+        (await SyncGateHost.ScalarAsync<long>(database, "SELECT count(*) FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(0);
 
         var backfill = await RunAsync(host.Services, ["backfill", "--since", "2020-01-01", "--limit", "10"]);
 
@@ -390,15 +389,6 @@ public sealed class PostExtractionVerbTests
         doc.RootElement.EnumerateObject().Select(property => property.Name)
             .Should().BeEquivalentTo(new[] { "useCase", "version", "contentHash", "id" });
         return doc.RootElement.GetProperty("version").GetInt32();
-    }
-
-    private static async Task<T> ScalarAsync<T>(string connectionString, string sql)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
-
-        return (T)(await command.ExecuteScalarAsync())!;
     }
 
     private static WebApplication Build(Dictionary<string, string?> settings, Action<IServiceCollection>? services = null)

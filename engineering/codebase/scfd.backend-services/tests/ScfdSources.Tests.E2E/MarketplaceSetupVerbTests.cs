@@ -22,7 +22,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class MarketplaceSetupVerbTests
 {
     [Fact]
-    public async Task Setup_provisions_the_profile_and_prints_its_ids_last()
+    public async Task Setup_ShouldProvisionTheProfileAndPrintItsIdsLast()
     {
         await using var host = await StartAsync();
 
@@ -50,7 +50,7 @@ public sealed class MarketplaceSetupVerbTests
     }
 
     [Fact]
-    public async Task Setup_issues_the_consumer_key_once_and_keeps_its_secret_off_stderr()
+    public async Task Setup_ShouldIssueTheConsumerKeyOnceAndKeepItsSecretOffStderr()
     {
         await using var host = await StartAsync();
 
@@ -74,7 +74,31 @@ public sealed class MarketplaceSetupVerbTests
     }
 
     [Fact]
-    public async Task Status_reads_each_search_cadence_in_one_short_line_and_writes_nothing()
+    public async Task Setup_ShouldLeaveOneKeyAndOneSubscriptionPerSearch_WhenSeveralCallersRotateAtOnce()
+    {
+        await using var host = await StartAsync();
+        using var together = new Barrier(4);
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+        {
+            together.SignalAndWait(TimeSpan.FromSeconds(30)).Should().BeTrue();
+            return await Run(host.Services, ["setup", "--profile", "haven", "--rotate-key"]);
+        })));
+        var status = await Run(host.Services, ["status", "--profile", "haven"]);
+        var kept = await Run(host.Services, ["setup", "--profile", "haven", "--issue-key"]);
+
+        answers.Should().OnlyContain(answer => answer.Exit == 0);
+        JsonElement[] setups = [.. answers.Select(answer => Last(answer.Output))];
+        setups.Select(setup => string.Join(',', setup.GetProperty("searches").EnumerateArray().Select(search => search.GetProperty("subscriptionId").GetGuid())))
+            .Distinct().Should().ContainSingle("equal calls find or make the same subscriptions");
+        Guid[] keys = [.. setups.Select(setup => setup.GetProperty("consumerKey").GetProperty("id").GetGuid())];
+        keys.Should().OnlyHaveUniqueItems("every caller gets a secret of its own");
+        Last(status.Output).GetProperty("activeKeys").GetInt32().Should().Be(1, "each rotation revokes the key of the one before it");
+        keys.Should().Contain(Last(kept.Output).GetProperty("consumerKey").GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task Status_ShouldReadEachSearchCadenceInOneShortLineAndWriteNothing()
     {
         await using var host = await StartAsync();
 
@@ -126,7 +150,7 @@ public sealed class MarketplaceSetupVerbTests
     }
 
     [Fact]
-    public async Task Setup_registers_collected_sources_closed_and_a_repeat_keeps_them_closed()
+    public async Task Setup_ShouldKeepCollectedSourcesClosed_WhenRegisteringAndRepeating()
     {
         await using var host = await StartAsync();
         var startup = (await SourcesAsync(host)).ToDictionary(source => source.Key, source => source.Id);
@@ -147,7 +171,7 @@ public sealed class MarketplaceSetupVerbTests
     [InlineData("marketplace setup --profile nowhere")]
     [InlineData("marketplace setup --profile haven --issue-key --rotate-key")]
     [InlineData("marketplace status --profile haven --run")]
-    public async Task Setup_answers_its_usage_without_serving(string commandLine)
+    public async Task Setup_ShouldAnswerItsUsageWithoutServing_WhenArgumentsAreInvalid(string commandLine)
     {
         string[] args = commandLine.Split(' ');
         using var output = new StringWriter();

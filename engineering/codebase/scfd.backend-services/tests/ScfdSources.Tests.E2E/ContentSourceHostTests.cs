@@ -29,7 +29,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class ContentSourceHostTests
 {
     [Fact]
-    public async Task Public_catalog_uses_generic_site_support_for_declared_sources_and_reserves_source_changes_for_operators()
+    public async Task PublicCatalog_ShouldUseGenericReadersAndReserveSourceChangesForOperators()
     {
         const string operatorKey = "hv_PublicCatalogTestOperator0000000";
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
@@ -82,7 +82,56 @@ public sealed class ContentSourceHostTests
     }
 
     [Fact]
-    public async Task Public_catalog_keeps_the_sources_an_internal_host_stored_readable_and_runs_none_of_them()
+    public async Task PublicCatalog_ShouldAnswerEveryListEmpty_WhenNoSourceIsStored()
+    {
+        const string operatorKey = "hv_PublicCatalogTestOperator0000000";
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
+        await using var host = PublicHost(database, operatorKey).Build();
+        await host.ConfigureAsync();
+        await host.StartAsync();
+        using HttpClient client = host.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
+        string tenant = (await DataAsync(await client.PostAsJsonAsync("/api/tenants", new { name = "Catalog reader", slug = "catalog-reader" })))
+            .GetProperty("id").GetString()!;
+        JsonElement issued = await DataAsync(await client.PostAsJsonAsync($"/api/tenants/{tenant}/api-keys",
+            new { name = "Reader", scopes = new[] { "posts:read", "pipelines:read", "subscriptions:manage", "events:read" } }));
+        using HttpClient reader = host.GetTestClient();
+        reader.DefaultRequestHeaders.Add("X-Api-Key", issued.GetProperty("secret").GetString());
+
+        string[] lists =
+        [
+            "/api/content-publishers", "/api/content-sources", "/api/content-sources/overview", "/api/content-sources/available",
+            "/api/pipelines", "/api/runs", "/api/hosts", "/api/posts", "/api/subscriptions", "/api/subjects", "/api/subjects?q=fair",
+            "/api/subjects/calendar?from=2026-01-01&to=2026-12-31", "/api/subjects/events",
+        ];
+        foreach (HttpClient caller in new[] { client, reader })
+            foreach (string path in lists)
+                Items(await DataAsync(await caller.GetAsync(path))).Should().Be(0, path);
+        Items(await DataAsync(await client.GetAsync("/api/content-sources/catalog"))).Should().Be(0);
+
+        var subscription = await DataAsync(await reader.PostAsJsonAsync("/api/subscriptions", new { tenantId = tenant, name = "everything", selector = new { } }));
+        string events = $"/api/subscriptions/{subscription.GetProperty("id").GetString()}/events";
+        JsonElement page = await DataAsync(await reader.GetAsync(events));
+        Items(page).Should().Be(0);
+        string cursor = page.GetProperty("next").GetString()!;
+        (await DataAsync(await reader.GetAsync($"{events}?cursor={Uri.EscapeDataString(cursor)}"))).GetProperty("next").GetString()
+            .Should().Be(cursor, "an empty poll keeps its place");
+
+        // Counts the items of a list, or of every list an object holds; an answer without one fails.
+        static int Items(JsonElement data)
+        {
+            if (data.ValueKind == JsonValueKind.Array)
+                return data.GetArrayLength();
+
+            int[] held = [.. data.EnumerateObject().Where(member => member.Value.ValueKind == JsonValueKind.Array).Select(member => member.Value.GetArrayLength())];
+            held.Should().NotBeEmpty(data.GetRawText());
+
+            return held.Sum();
+        }
+    }
+
+    [Fact]
+    public async Task PublicCatalog_ShouldKeepSourcesReadableAndRunNone_WhenAnInternalHostStoredThem()
     {
         const string operatorKey = "hv_PublicCatalogTestOperator0000000";
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
@@ -122,7 +171,7 @@ public sealed class ContentSourceHostTests
     }
 
     [Fact]
-    public async Task Private_host_reuses_public_api_and_requires_operator_for_source_setup()
+    public async Task PrivateHost_ShouldReuseThePublicApiAndRequireTheOperatorForSourceSetup()
     {
         const string operatorKey = "hv_SourceHostTestOperator0000000000";
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
@@ -216,7 +265,7 @@ public sealed class ContentSourceHostTests
     }
 
     [Fact]
-    public async Task Private_host_exposes_the_api_without_serving_a_console()
+    public async Task PrivateHost_ShouldExposeTheApiWithoutServingAConsole()
     {
         const string operatorKey = "hv_SourceConsoleOperator00000000000";
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();

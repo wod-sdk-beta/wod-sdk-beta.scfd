@@ -44,7 +44,7 @@ public sealed class InferenceLogReadTests
     [Theory]
     [InlineData(null, null)]
     [InlineData("internal", "false")]
-    public async Task Host_without_shared_ai_composes_the_inference_log_and_nothing_that_calls_a_model(string? audience, string? enabled)
+    public async Task Host_ShouldComposeTheInferenceLogAndNothingThatCallsAModel_WhenSharedAiIsOff(string? audience, string? enabled)
     {
         var builder = Compose(new Dictionary<string, string?>
         {
@@ -76,7 +76,7 @@ public sealed class InferenceLogReadTests
     [Theory]
     [InlineData("false")]
     [InlineData("true")]
-    public async Task Public_host_composes_no_inference_log(string enabled)
+    public async Task Host_ShouldComposeNoInferenceLog_WhenItIsPublic(string enabled)
     {
         await using var host = Compose(new Dictionary<string, string?>
         {
@@ -90,7 +90,7 @@ public sealed class InferenceLogReadTests
     }
 
     [Fact]
-    public async Task Processed_read_prices_a_pass_from_its_log_row_with_shared_ai_off()
+    public async Task ProcessedRead_ShouldPriceAPassFromItsLogRow_WhenSharedAiIsOff()
     {
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("inference");
         var tagged = await TagOnePostWithSharedAiAsync(database);
@@ -120,7 +120,7 @@ public sealed class InferenceLogReadTests
     }
 
     [Fact]
-    public async Task Database_without_the_ai_schema_boots_with_shared_ai_off_and_serves_the_pass_unpriced()
+    public async Task Boot_ShouldServeThePassUnpriced_WhenTheDatabaseHasNoAiSchema()
     {
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("inference");
         var tagged = await TagOnePostWithSharedAiAsync(database);
@@ -129,7 +129,7 @@ public sealed class InferenceLogReadTests
         await using var host = Compose(new Dictionary<string, string?> { ["DB_CONNECTION"] = database }).Build();
         await host.ConfigureAsync();
 
-        (await ScalarAsync<long>(database, "SELECT count(*) FROM ai.ai_inferences")).Should().Be(0, "the boot applied the log's set");
+        (await SyncGateHost.ScalarAsync<long>(database, "SELECT count(*) FROM ai.ai_inferences")).Should().Be(0, "the boot applied the log's set");
         await using var scope = host.Services.CreateAsyncScope();
         var overview = scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>();
 
@@ -148,7 +148,7 @@ public sealed class InferenceLogReadTests
     [Theory]
     [InlineData("HarvestSources.Api")]
     [InlineData("SCFD.Api")]
-    public async Task Local_boot_moves_an_ai_claim_held_under_a_former_host_name_and_prices_the_pass(string formerApplication)
+    public async Task Boot_ShouldMoveTheAiClaimAndPriceThePass_WhenItIsHeldUnderAFormerHostName(string formerApplication)
     {
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("inference");
         var tagged = await TagOnePostWithSharedAiAsync(database);
@@ -161,8 +161,8 @@ public sealed class InferenceLogReadTests
 
         await host.ConfigureAsync();
 
-        (await ScalarAsync<string>(database, "SELECT instance FROM ai.migration_schema_owner")).Should().Be(instance);
-        (await ScalarAsync<string>(database, "SELECT claimed_by FROM ai.migration_schema_owner")).Should().Be("claim");
+        (await SyncGateHost.ScalarAsync<string>(database, "SELECT instance FROM ai.migration_schema_owner")).Should().Be(instance);
+        (await SyncGateHost.ScalarAsync<string>(database, "SELECT claimed_by FROM ai.migration_schema_owner")).Should().Be("claim");
         await using var scope = host.Services.CreateAsyncScope();
         var page = (await scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>()
             .QueryContentSourceProcessedAsync(tagged.ContentSourceId, new ContentSourceProcessedQuery())).ValueOrThrow();
@@ -171,7 +171,7 @@ public sealed class InferenceLogReadTests
     }
 
     [Fact]
-    public async Task Local_boot_still_refuses_an_ai_schema_another_instance_claimed()
+    public async Task Boot_ShouldStillRefuse_WhenAnotherInstanceClaimedTheAiSchema()
     {
         const string Foreign = "Other.Api@local";
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("inference");
@@ -183,7 +183,7 @@ public sealed class InferenceLogReadTests
         var boot = () => host.ConfigureAsync();
 
         await boot.Should().ThrowAsync<Exception>().WithMessage($"*'{Foreign}'*may not migrate or use the schema*");
-        (await ScalarAsync<string>(database, "SELECT instance FROM ai.migration_schema_owner")).Should().Be(Foreign);
+        (await SyncGateHost.ScalarAsync<string>(database, "SELECT instance FROM ai.migration_schema_owner")).Should().Be(Foreign);
     }
 
     /// <summary>Tags one post on a scripted shared-AI host, then stops it; the answer and its log row remain.</summary>
@@ -213,7 +213,7 @@ public sealed class InferenceLogReadTests
         var run = await TagsVerbAsync(host.Services, ["run", "--post", postId.ToString()]);
 
         run.Exit.Should().Be(0, run.Error);
-        Guid inferenceId = await ScalarAsync<Guid>(database, "SELECT inference_id FROM scfd.post_tags WHERE post_id=@post AND status='done'",
+        Guid inferenceId = await SyncGateHost.ScalarAsync<Guid>(database, "SELECT inference_id FROM scfd.post_tags WHERE post_id=@post AND status='done'",
             ("post", postId));
         return (contentSourceId, postId, inferenceId);
     }
@@ -266,17 +266,6 @@ public sealed class InferenceLogReadTests
 
     private static string AiOwnerInstance(IServiceProvider services) =>
         services.GetRequiredService<IOptionsMonitor<MigrationOptions>>().Get(AiModuleConstants.MigrationSetName).OwnerInstance!;
-
-    private static async Task<T> ScalarAsync<T>(string database, string sql, params (string Name, object Value)[] parameters)
-    {
-        await using var connection = new NpgsqlConnection(database);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
-        foreach (var (name, value) in parameters)
-            command.Parameters.AddWithValue(name, value);
-
-        return (T)(await command.ExecuteScalarAsync())!;
-    }
 
     private static async Task ExecuteAsync(string database, string sql)
     {

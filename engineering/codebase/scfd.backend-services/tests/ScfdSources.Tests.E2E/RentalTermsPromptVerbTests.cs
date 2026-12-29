@@ -29,7 +29,7 @@ public sealed class RentalTermsPromptVerbTests
     [InlineData(null, null)]
     [InlineData("internal", "false")]
     [InlineData("public", "true")]
-    public async Task Host_requires_internal_audience_and_explicit_opt_in_for_shared_ai(string? audience, string? enabled)
+    public async Task Host_ShouldLeaveSharedAiOff_WhenNotInternalAndExplicitlyEnabled(string? audience, string? enabled)
     {
         await using var host = Build(new Dictionary<string, string?>
         {
@@ -48,7 +48,7 @@ public sealed class RentalTermsPromptVerbTests
     }
 
     [Fact]
-    public async Task Host_uses_the_harvest_database_and_only_advertises_routes_with_configured_providers()
+    public async Task Host_ShouldUseTheHarvestDatabaseAndOnlyRoutesWithConfiguredProviders()
     {
         await using var host = Build(new Dictionary<string, string?>
         {
@@ -78,7 +78,7 @@ public sealed class RentalTermsPromptVerbTests
     }
 
     [Fact]
-    public async Task Local_host_migrates_ai_and_saves_private_file_and_stdin_as_immutable_versions()
+    public async Task Prompt_ShouldSaveFileAndStdinAsImmutableVersions_WhenTheHostIsLocal()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
@@ -137,7 +137,7 @@ public sealed class RentalTermsPromptVerbTests
     }
 
     [Fact]
-    public async Task Registration_refuses_a_rewrite_use_case_without_replacing_it()
+    public async Task Prompt_ShouldRefuseWithoutReplacing_WhenTheUseCaseIsInRewriteMode()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
@@ -168,7 +168,7 @@ public sealed class RentalTermsPromptVerbTests
     }
 
     [Fact]
-    public async Task Invalid_arguments_and_drafts_never_echo_private_text()
+    public async Task Prompt_ShouldNeverEchoPrivateText_WhenArgumentsOrDraftsAreInvalid()
     {
         await using var host = Build(new Dictionary<string, string?> { [AiEnabledSetting] = "true" });
         var usage = await RunAsync(host.Services, ["prompt", "--file", "-"]);

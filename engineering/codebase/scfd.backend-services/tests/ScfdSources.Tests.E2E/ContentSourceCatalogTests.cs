@@ -21,7 +21,7 @@ public sealed class ContentSourceCatalogTests
     private const string OperatorKey = "hv_SourceCatalogOperator00000000000";
 
     [Fact]
-    public async Task Catalog_read_serves_the_operator_only()
+    public async Task CatalogRead_ShouldServeTheOperatorOnly()
     {
         await using var host = await StartAsync();
         using var client = Client(host, OperatorKey);
@@ -49,7 +49,7 @@ public sealed class ContentSourceCatalogTests
     }
 
     [Fact]
-    public async Task Catalog_switch_serves_the_operator_answers_not_found_and_drives_the_sources_page()
+    public async Task CatalogSwitch_ShouldServeTheOperatorAndDriveTheSourcesPage()
     {
         await using var host = await StartAsync();
         using var client = Client(host, OperatorKey);
@@ -121,7 +121,7 @@ public sealed class ContentSourceCatalogTests
     }
 
     [Fact]
-    public async Task Catalog_verb_lists_filters_and_switches_one_json_line_each()
+    public async Task Catalog_ShouldListFilterAndSwitchPrintingOneJsonLineEach()
     {
         await using var host = await StartAsync();
 

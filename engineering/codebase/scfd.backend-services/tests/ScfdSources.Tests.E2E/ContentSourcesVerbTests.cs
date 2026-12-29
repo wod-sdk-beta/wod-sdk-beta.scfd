@@ -23,7 +23,7 @@ public sealed partial class ContentSourcesVerbTests
     private const string AfishaPublisher = "Afisha Uzbekistan";
 
     [Fact]
-    public async Task List_prints_each_sources_id_family_handle_and_mode_and_writes_nothing()
+    public async Task List_ShouldPrintEachSourcesIdKeyAndModeAndWriteNothing()
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup");
@@ -43,7 +43,7 @@ public sealed partial class ContentSourcesVerbTests
     }
 
     [Fact]
-    public async Task Listing_a_publisher_by_name_prints_each_declared_mode_and_leaves_the_others_out()
+    public async Task List_ShouldPrintOnlyThatPublishersSourcesAndModes_WhenAPublisherIsNamed()
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup");
@@ -61,7 +61,7 @@ public sealed partial class ContentSourcesVerbTests
     }
 
     [Fact]
-    public async Task Listing_by_id_and_by_family_handle_names_each_source_once()
+    public async Task List_ShouldNameEachSourceOnce_WhenSelectedByIdKeyAndPublisher()
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup");
@@ -80,7 +80,7 @@ public sealed partial class ContentSourcesVerbTests
     [Theory]
     [InlineData("--source", "nothing/here")]
     [InlineData("--publisher", "No such publisher")]
-    public async Task A_selector_that_matches_nothing_refuses_the_whole_list(string option, string value)
+    public async Task List_ShouldRefuseTheWholeList_WhenASelectorMatchesNothing(string option, string value)
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup");
@@ -93,7 +93,7 @@ public sealed partial class ContentSourcesVerbTests
     }
 
     [Fact]
-    public async Task The_verb_answers_its_usage_through_the_service_host_without_serving()
+    public async Task SourcesProcessing_ShouldAnswerItsUsageWithoutServing_WhenArgumentsAreMissing()
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
@@ -143,11 +143,9 @@ public sealed partial class ContentSourcesVerbTests
 
     private static async Task Ocharo(IServiceProvider services, params string[] arguments)
     {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
+        var run = await VerbOutput.CaptureAsync((output, error) => OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
 
-        exit.Should().Be(0, error.ToString());
+        run.Exit.Should().Be(0, run.Error);
     }
 
     private static async Task<WebApplication> StartAsync()

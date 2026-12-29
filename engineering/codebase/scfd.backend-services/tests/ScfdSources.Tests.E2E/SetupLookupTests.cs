@@ -22,7 +22,7 @@ public sealed class SetupLookupTests
     [Theory]
     [InlineData("marketplace")]
     [InlineData("ocharo")]
-    public async Task Setup_fails_naming_the_key_and_changes_no_row_when_no_loaded_package_declares_the_source(string verb)
+    public async Task Setup_ShouldFailNamingTheKeyAndChangeNoRow_WhenNoLoadedPackageDeclaresTheSource(string verb)
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = await SetupHost.StartAsync(database, []);
@@ -40,7 +40,7 @@ public sealed class SetupLookupTests
     [Theory]
     [InlineData("marketplace")]
     [InlineData("ocharo")]
-    public async Task Setup_fails_the_same_when_the_source_is_stored_but_this_host_loads_no_package_for_it(string verb)
+    public async Task Setup_ShouldFailTheSame_WhenTheSourceIsStoredButThisHostLoadsNoPackageForIt(string verb)
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using (await SetupHost.StartAsync(database, Packages(verb)))
@@ -65,7 +65,7 @@ public sealed class SetupLookupTests
     [Theory]
     [InlineData("marketplace")]
     [InlineData("ocharo")]
-    public async Task Setup_twice_writes_no_publisher_source_or_category_row(string verb)
+    public async Task Setup_ShouldWriteNoPublisherSourceOrCategoryRow_WhenRunTwice(string verb)
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = await SetupHost.StartAsync(database, Packages(verb));
@@ -126,7 +126,7 @@ public sealed class SetupLookupTests
     [Theory]
     [InlineData("marketplace")]
     [InlineData("ocharo")]
-    public async Task Setup_never_changes_the_stored_row_of_a_publisher_or_source_nothing_declares(string verb)
+    public async Task Setup_ShouldNeverChangeTheStoredRowOfAPublisherOrSource_WhenNothingDeclaresIt(string verb)
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = await SetupHost.StartAsync(database, Packages(verb));
@@ -140,7 +140,7 @@ public sealed class SetupLookupTests
     }
 
     [Fact]
-    public async Task Ocharo_setup_with_a_model_processing_mode_updates_only_that_mode_and_time_of_the_sources_settings()
+    public async Task OcharoSetup_ShouldUpdateOnlyTheModeAndTimeOfSourceSettings_WhenAProcessingModeIsGiven()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = await SetupHost.StartAsync(database, EverySource.OcharoSpecsOf("anons"));
@@ -157,7 +157,7 @@ public sealed class SetupLookupTests
     }
 
     [Fact]
-    public async Task Marketplace_setup_with_a_model_processing_mode_updates_only_that_mode_and_time_of_the_sources_settings()
+    public async Task MarketplaceSetup_ShouldUpdateOnlyTheModeAndTimeOfSourceSettings_WhenAProcessingModeIsGiven()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = await SetupHost.StartAsync(database, Packages("marketplace"));

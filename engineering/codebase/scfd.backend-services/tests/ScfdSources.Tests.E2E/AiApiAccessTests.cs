@@ -29,7 +29,7 @@ public sealed class AiApiAccessTests
     private const string Audience = "https://scfd.example.test/";
 
     [Fact]
-    public async Task Ai_api_refuses_a_tenant_token_with_ai_scopes_and_serves_the_operator()
+    public async Task AiApi_ShouldReturn403ToATenantTokenAndServeTheOperator_WhenItListsAiScopes()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         string tenantId;

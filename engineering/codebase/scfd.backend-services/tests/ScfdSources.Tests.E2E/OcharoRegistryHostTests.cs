@@ -23,7 +23,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class OcharoRegistryHostTests
 {
     [Fact]
-    public async Task Operator_provisions_a_publisher_and_pulls_reviewable_calendar_revisions()
+    public async Task Operator_ShouldPullReviewableCalendarRevisions_WhenAPublisherIsProvisioned()
     {
         const string operatorKey = "hv_OcharoRegistryTestOperator000000";
         var fetcher = new CalendarFixtureFetcher();
@@ -107,8 +107,10 @@ public sealed class OcharoRegistryHostTests
         {
             var page = await DataAsync(await client.GetAsync(url));
 
-            if (page.GetProperty("data").GetArrayLength() > 0 || attempt == 20)
+            if (page.GetProperty("data").GetArrayLength() > 0)
                 return page;
+            if (attempt == 240)
+                throw new TimeoutException($"No awaited page within a minute: {page.GetRawText()}");
 
             await Task.Delay(TimeSpan.FromMilliseconds(250));
         }

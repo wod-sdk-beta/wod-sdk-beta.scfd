@@ -29,7 +29,7 @@ public sealed class ProcessingBudgetTests
     private const string UnreachableDatabase = "Host=127.0.0.1;Port=1;Database=synthetic;Username=synthetic;Timeout=1";
 
     [Fact]
-    public async Task Budget_route_serves_the_operator_only_and_the_verb_prints_the_same_reading()
+    public async Task BudgetRoute_ShouldServeTheOperatorOnlyAndMatchTheVerbsReading()
     {
         await using var host = await StartAsync(new Dictionary<string, string?> { [AiEnabledSetting] = "true", [Limit] = "10", [$"{ProcessingBudgetConstants.SectionName}:SoftShare"] = "0.5" });
         using var client = Client(host, OperatorKey);
@@ -68,7 +68,7 @@ public sealed class ProcessingBudgetTests
     }
 
     [Fact]
-    public async Task Budget_is_off_without_a_limit_or_without_shared_ai_though_the_host_reads_the_log_and_the_verb_still_exits_zero()
+    public async Task Budget_ShouldReadOffAndTheVerbExitZero_WhenThereIsNoLimitOrNoSharedAi()
     {
         await using var noLimit = await StartAsync(new Dictionary<string, string?> { [AiEnabledSetting] = "true" });
         using var noLimitClient = Client(noLimit, OperatorKey);
@@ -95,7 +95,7 @@ public sealed class ProcessingBudgetTests
     }
 
     [Fact]
-    public async Task Host_binds_the_budget_options_and_refuses_values_outside_their_range()
+    public async Task Host_ShouldBindTheBudgetOptionsAndRefuseValuesOutsideTheirRange()
     {
         await using var host = Build(new Dictionary<string, string?>
         {
@@ -131,7 +131,7 @@ public sealed class ProcessingBudgetTests
     [InlineData("Scfd:Processing:Budget:SoftShare", "1.5", 1)]
     [InlineData("Scfd:Processing:Budget:CycleStartDay", "29", 1)]
     [InlineData("Scfd:Processing:Budget:RefreshInterval", "00:00:00", 1)]
-    public async Task Configuration_check_rejects_a_bad_budget_setting(string key, string value, int expected)
+    public async Task ConfigCheck_ShouldRejectABadBudgetSetting(string key, string value, int expected)
     {
         var run = await Run(["config", "check"], new Dictionary<string, string?>
         {

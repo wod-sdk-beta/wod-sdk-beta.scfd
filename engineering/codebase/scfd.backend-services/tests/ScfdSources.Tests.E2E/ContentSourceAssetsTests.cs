@@ -1,10 +1,4 @@
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
-using Scfd.Domain.Media.Models;
-using Scfd.Infrastructure.Media.Services;
-using Scfd.Application.Media.Repositories;
-using Scfd.Infrastructure.Media.Policies;
-using Scfd.Infrastructure.Media.BackgroundServices;
-using Scfd.Infrastructure.Media.Settings;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -33,6 +27,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -42,6 +37,7 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 using static Scfd.Tests.Shared.ApiResponses;
 
 namespace ScfdSources.Tests.E2E;
@@ -51,6 +47,7 @@ public sealed partial class ContentSourceAssetsTests
     private const string CdnImage = "https://scontent.example.cdninstagram.com/post.jpg?signature=fixture";
     private const string SecondImage = "https://scontent.example.fbcdn.net/post.jpg?signature=fixture";
     private static readonly string[] DefaultPresets = ["s1", "s2", "s3", "s4", "s5"];
+    private const int FaviconLimit = 512 * 1024;
 
     [Fact]
     public async Task PackageStartup_ShouldKeepLogosPublicAndFaviconsPrivate_WhenSitesHavePipelines()
@@ -76,7 +73,7 @@ public sealed partial class ContentSourceAssetsTests
             .Select(source => source.Id);
         var pipelines = (await registry.ListPipelinesAsync()).ValueOrThrow();
         var expected = sites.Intersect(pipelines.Select(pipeline => pipeline.ContentSourceId)).ToArray();
-        expected.Should().NotBeEmpty("the host registers passive sections at startup");
+        expected.Should().NotBeEmpty("the packages' plans give sites their pipelines at startup");
 
         await fixture.QueueAssetsAsync();
         await fixture.QueueAssetsAsync();
@@ -123,6 +120,79 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
+    public async Task Copy_ShouldTakeTheFirstRasterIconThePageNames_WhenVectorsAndOtherHostsComeBeforeIt()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var asset = await fixture.FaviconAsync();
+        fixture.Fetcher.Reply = request => request.Uri.AbsolutePath switch
+        {
+            "/" => Answer(request, "text/html; charset=utf-8", """
+                <html><head>
+                <link rel="stylesheet" href="/style.css">
+                <link rel="icon" type="image/svg+xml" href="/typed-vector">
+                <link rel="icon" href="/named-vector.svg">
+                <link rel="icon" href="https://elsewhere.example.test/icon.png">
+                <link rel="icon">
+                <link rel="shortcut icon" href="icons/small.png">
+                <link rel="apple-touch-icon" href="/touch.png">
+                </head></html>
+                """u8.ToArray()),
+            _ => null,
+        };
+        using var worker = fixture.Worker();
+
+        await worker.CopyAsync(asset, default);
+
+        fixture.Fetcher.Requests.Select(request => request.Uri.AbsoluteUri).Should().Equal(asset.Url, asset.Url + "icons/small.png");
+        fixture.Files.Uploads.Should().ContainSingle(upload => upload.IdempotencyKey == asset.Id.ToString("D") && upload.Name == "favicon.png");
+    }
+
+    [Theory]
+    [InlineData("over the limit")]
+    [InlineData("empty")]
+    [InlineData("a vector the page does not tell")]
+    public async Task Copy_ShouldTakeTheNextIcon_WhenTheFirstIs(string first)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var asset = await fixture.FaviconAsync();
+        fixture.Fetcher.Reply = request => request.Uri.AbsolutePath switch
+        {
+            "/" => Answer(request, "text/html", """<link rel="icon" href="/first"><link rel="icon" href="/second">"""u8.ToArray()),
+            "/first" when first == "over the limit" => Answer(request, "image/png", new byte[FaviconLimit + 1]),
+            "/first" when first == "empty" => Answer(request, "image/png", []),
+            "/first" => Answer(request, "image/svg+xml", "<svg/>"u8.ToArray()),
+            _ => Answer(request, "image/png", new byte[FaviconLimit]),
+        };
+        using var worker = fixture.Worker();
+
+        await worker.CopyAsync(asset, default);
+
+        fixture.Fetcher.Requests.Select(request => request.Uri.AbsolutePath).Should().Equal("/", "/first", "/second");
+        fixture.Files.Uploads.Should().ContainSingle(upload => upload.IdempotencyKey == asset.Id.ToString("D"));
+        (await fixture.ScalarAsync<string>("SELECT outcome FROM scfd.source_assets WHERE kind='favicon'")).Should().Be("copied");
+    }
+
+    [Fact]
+    public async Task Copy_ShouldRecordThatTheIconIsTooLarge_WhenNoOtherOneFits()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var asset = await fixture.FaviconAsync();
+        fixture.Fetcher.Reply = request => request.Uri.AbsolutePath switch
+        {
+            "/" => Answer(request, "text/html", """<link rel="icon" href="/first">"""u8.ToArray()),
+            "/first" => Answer(request, "image/png", new byte[FaviconLimit + 1]),
+            _ => new FetchResponse { OutcomeType = FetchOutcomeType.Gone },
+        };
+        using var worker = fixture.Worker();
+
+        await worker.CopyAsync(asset, default);
+
+        fixture.Fetcher.Requests.Select(request => request.Uri.AbsolutePath).Should().Equal("/", "/first", "/favicon.ico");
+        fixture.Files.Uploads.Should().BeEmpty();
+        (await fixture.ScalarAsync<string>("SELECT outcome FROM scfd.source_assets WHERE kind='favicon'")).Should().Be("too_large");
+    }
+
+    [Fact]
     public async Task Claim_ShouldLeaveAnImageQueued_WhileTheHostItIsOnIsFurtherOffThanAFetchWaits()
     {
         await using var fixture = await Fixture.CreateAsync(new MediaAdapter("shop.example.test", new ContentSourceMediaHosts { Domains = ["cdn.example"] }));
@@ -148,7 +218,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task New_Instagram_posts_are_copied_privately_and_served_only_through_their_source()
+    public async Task Copy_ShouldStorePrivatelyAndServeThroughTheSource_WhenAnInstagramPostIsNew()
     {
         await using var fixture = await Fixture.CreateAsync();
         var lane = await fixture.ContentSourceAsync("instagram", "publisher", "official");
@@ -161,7 +231,7 @@ public sealed partial class ContentSourceAssetsTests
         var worker = fixture.Worker();
         var asset = (await fixture.ClaimAssetAsync())!;
 
-        asset.IsInstagram.Should().BeTrue();
+        asset.PlatformInstanceType.Should().Be(PlatformInstanceType.Instagram);
         asset.IsFavicon.Should().BeFalse();
 
         await worker.CopyAsync(asset, default);
@@ -217,7 +287,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task The_worker_keeps_its_default_waits_and_deadline()
+    public async Task WorkerOptions_ShouldKeepTheDefaultWaitsAndDeadline()
     {
         await using var fixture = await Fixture.CreateAsync();
 
@@ -234,7 +304,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task Image_policy_is_operator_only_and_applies_to_new_posts_without_backfilling()
+    public async Task ImageSettings_ShouldAllowTheOperatorOnlyAndApplyToNewPostsWithoutBackfill()
     {
         const string settings = "/api/settings/content-source-images";
         await using var fixture = await Fixture.CreateAsync();
@@ -277,7 +347,7 @@ public sealed partial class ContentSourceAssetsTests
     [InlineData(15, 15)]
     [InlineData(20, 20)]
     [InlineData(21, 20)]
-    public async Task Full_carousels_are_copied_with_a_bounded_image_list_and_web_images_still_obey_robots(int count, int expected)
+    public async Task Copy_ShouldTakeAtMost20CarouselImagesAndKeepRobotsForWebImages(int count, int expected)
     {
         await using var fixture = await Fixture.CreateAsync();
         var instagram = await fixture.ContentSourceAsync("instagram", "carousel", "official");
@@ -321,7 +391,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task Instagram_copies_respect_shared_host_backoff_source_switches_and_existing_web_rules()
+    public async Task Copy_ShouldHoldOrDropAnInstagramImage_WhenHostSourceOrResponseRulesForbidIt()
     {
         await using var fixture = await Fixture.CreateAsync();
         var instagram = await fixture.ContentSourceAsync("instagram", "publisher", "official");
@@ -380,7 +450,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task Image_copies_of_a_post_whose_every_link_is_an_off_source_stay_queued_and_unclaimed_until_it_is_turned_on()
+    public async Task Claim_ShouldLeaveAnImageQueued_WhenEveryLinkOfItsPostIsAnOffSource()
     {
         await using var fixture = await Fixture.CreateAsync();
         var off = await fixture.ContentSourceAsync("instagram", "offpublisher", "official");
@@ -415,7 +485,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task Image_copy_queued_before_a_source_turns_off_resumes_once_with_the_same_id()
+    public async Task Copy_ShouldResumeOnceWithTheSameId_WhenTheSourceIsTurnedBackOn()
     {
         await using var fixture = await Fixture.CreateAsync();
         var source = await fixture.ContentSourceAsync("instagram", "offpublisher", "official");
@@ -447,7 +517,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task Image_copies_still_fetch_when_another_source_that_is_on_also_links_the_post()
+    public async Task Claim_ShouldTakeAnOffSourcesImage_WhenASourceThatIsOnAlsoLinksThePost()
     {
         await using var fixture = await Fixture.CreateAsync();
         var off = await fixture.ContentSourceAsync("instagram", "offpublisher", "official");
@@ -514,11 +584,11 @@ public sealed partial class ContentSourceAssetsTests
     [InlineData("https://fbcdn.net/a.jpg", false)]
     [InlineData("https://fbcdn.net.evil.test/a.jpg", false)]
     [InlineData("https://127.0.0.1/a.jpg", false)]
-    public void Instagram_destination_only_allows_credential_free_Meta_CDN_images(string url, bool allowed)
+    public void InstagramDestination_ShouldAllowOnlyCredentialFreeMetaCdnImages(string url, bool allowed)
     {
-        new ContentSourceAssetDestination("publisher", isInstagram: true).IsAllowed(new Uri(url)).Should().Be(allowed);
-        new ContentSourceAssetDestination("web.example.test", isInstagram: false).IsAllowed(new Uri(url)).Should().BeFalse();
-        new ContentSourceAssetDestination("web.example.test", isInstagram: false).IsAllowed(new Uri("https://web.example.test/image.jpg")).Should().BeTrue();
+        new ContentSourceAssetDestination("publisher", InstagramMedia.SignedHosts.Suffixes).IsAllowed(new Uri(url)).Should().Be(allowed);
+        new ContentSourceAssetDestination("web.example.test", []).IsAllowed(new Uri(url)).Should().BeFalse();
+        new ContentSourceAssetDestination("web.example.test", []).IsAllowed(new Uri("https://web.example.test/image.jpg")).Should().BeTrue();
     }
 
     [Theory]
@@ -539,18 +609,18 @@ public sealed partial class ContentSourceAssetsTests
     [InlineData("https://user:password@apollo.olxcdn.com/a.jpg", false)]
     [InlineData("https://127.0.0.1/a.jpg", false)]
     [InlineData("https://scontent.example.fbcdn.net/a.jpg", false)]
-    public void Web_destination_allows_the_source_host_and_the_declared_domain_family_only(string url, bool allowed)
+    public void WebDestination_ShouldAllowOnlyTheSourceHostAndDeclaredDomains(string url, bool allowed)
     {
-        new ContentSourceAssetDestination("www.olx.uz", isInstagram: false, ["olxcdn.com"]).IsAllowed(new Uri(url)).Should().Be(allowed);
+        new ContentSourceAssetDestination("www.olx.uz", [], ["olxcdn.com"]).IsAllowed(new Uri(url)).Should().Be(allowed);
         // Undeclared sources allow their own host and nothing else.
-        new ContentSourceAssetDestination("www.olx.uz", isInstagram: false).IsAllowed(new Uri(url)).Should().Be(new Uri(url).Host == "www.olx.uz");
+        new ContentSourceAssetDestination("www.olx.uz", []).IsAllowed(new Uri(url)).Should().Be(new Uri(url).Host == "www.olx.uz");
         // Declared domains never widen the Instagram branch, which still allows Meta's media CDNs only.
-        new ContentSourceAssetDestination("www.olx.uz", isInstagram: true, ["olxcdn.com"]).IsAllowed(new Uri(url))
+        new ContentSourceAssetDestination("www.olx.uz", InstagramMedia.SignedHosts.Suffixes, ["olxcdn.com"]).IsAllowed(new Uri(url))
             .Should().Be(url == "https://scontent.example.fbcdn.net/a.jpg");
     }
 
     [Fact]
-    public async Task A_declared_image_domain_queues_the_first_images_only_and_copies_them_privately_at_the_declared_pace()
+    public async Task Copy_ShouldTakeOnlyTheFirstImagesPrivatelyAtTheDeclaredPace_WhenADomainIsDeclared()
     {
         await using var fixture = await Fixture.CreateAsync(new MediaAdapter("shop.example.test", new ContentSourceMediaHosts { Domains = ["cdn.example"], Limit = 2 }));
         var lane = await fixture.ContentSourceAsync("site", "shop.example.test", "ownFetch");
@@ -621,7 +691,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task A_declared_image_domain_covers_its_apex_and_every_subdomain_without_regard_to_case_and_keeps_the_source_host()
+    public async Task Queue_ShouldCoverTheApexSubdomainsAndSourceHost_WhenADomainIsDeclared()
     {
         await using var fixture = await Fixture.CreateAsync(new MediaAdapter("shop.example.test", new ContentSourceMediaHosts { Domains = ["cdn.example"] }));
         var lane = await fixture.ContentSourceAsync("site", "shop.example.test", "ownFetch");
@@ -640,7 +710,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task A_site_source_without_declared_media_still_queues_only_its_own_host_images()
+    public async Task Queue_ShouldTakeOnlyOwnHostImages_WhenASiteSourceDeclaresNoMedia()
     {
         await using var fixture = await Fixture.CreateAsync();
         var plain = await fixture.ContentSourceAsync("site", "plain.example.test", "ownFetch");
@@ -661,7 +731,7 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     [Fact]
-    public async Task The_reader_that_serves_a_source_decides_its_media_rules_and_they_are_read_once_a_minute()
+    public async Task MediaRules_ShouldFollowTheServingReaderAndBeCachedForOneMinute()
     {
         var declared = new ContentSourceMediaHosts { Domains = [".CDN.Example", "localhost", "not a host.example"], Limit = 3, MinDelay = TimeSpan.FromSeconds(5) };
         await using var fixture = await Fixture.CreateAsync(
@@ -697,8 +767,6 @@ public sealed partial class ContentSourceAssetsTests
     {
         var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var fixture = await Fixture.CreateAsync(useStartupPackages: false, time);
-        // Images are copied from the cut-off the database stamped while it migrated, so the capture has to follow it.
-        time.Advance(TimeSpan.FromMinutes(5));
         var lane = await fixture.ContentSourceAsync("site", "plain.example.test", "ownFetch");
         await fixture.CaptureAsync(lane, "https://plain.example.test/own.png");
         await fixture.QueueAssetsAsync();
@@ -725,6 +793,15 @@ public sealed partial class ContentSourceAssetsTests
             .Should().BeCloseTo(fixture.Now, TimeSpan.FromSeconds(1));
         (await fixture.ClaimAssetAsync()).Should().NotBeNull();
     }
+
+    private static FetchResponse Answer(FetchRequest request, string contentType, byte[] body) => new()
+    {
+        OutcomeType = FetchOutcomeType.Ok,
+        Document = new FetchedDocument
+        {
+            RequestUrl = request.Uri, FinalUrl = request.Uri, StatusCode = 200, ContentType = contentType, Body = body, FetchedAtUtc = DateTimeOffset.UtcNow,
+        },
+    };
 
     private sealed record Lane(string Tenant, string ContentSource);
 
@@ -791,13 +868,25 @@ public sealed partial class ContentSourceAssetsTests
             return await Host.Services.GetRequiredService<IContentSourceAssetRepository>().ClaimAsync(rules, Eligible.Ids, default);
         }
 
+        /// <summary>Declares a website with a pipeline and claims the job of its favicon.</summary>
+        public async Task<ContentSourceAsset> FaviconAsync()
+        {
+            var lane = await ContentSourceAsync("site", "shop.example.test", "official");
+            await DataAsync(await Client.PostAsJsonAsync("/api/pipelines", new { contentSourceId = lane.ContentSource }));
+            await QueueAssetsAsync();
+            var asset = (await ClaimAssetAsync())!;
+            asset.IsFavicon.Should().BeTrue();
+
+            return asset;
+        }
+
         public ContentSourceAssetWorker Worker() => Worker(NullLogger<ContentSourceAssetWorker>.Instance);
 
         public ContentSourceAssetWorker Worker(ILogger<ContentSourceAssetWorker> logger) =>
             new(Host.Services.GetRequiredService<IContentSourceAssetRepository>(),
                 Host.Services.GetRequiredService<IContentSourceImagePolicyRepository>(),
                 Host.Services.GetRequiredService<ContentSourceMediaRules>(),
-                Eligible, Fetcher, Files, new UtcClock(Clock), Clock, new ContentSourceAssetWorkerOptions(), logger);
+                Host.Services.GetServices<SignedMediaHosts>(), Eligible, Fetcher, Files, new UtcClock(Clock), Clock, new ContentSourceAssetWorkerOptions(), logger);
 
         public async Task<Lane> ContentSourceAsync(string family, string handle, string posture)
         {

@@ -12,7 +12,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Npgsql;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Providers;
 using WoD.Sdk.Beta.Be.Ai.Runs;
@@ -43,7 +42,7 @@ public sealed class ListingRouteTests
     private const string Work = "SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind";
 
     [Fact]
-    public async Task Host_binds_havens_wanted_pair_beside_ocharos()
+    public async Task Host_ShouldBindHavensWantedPairBesideOcharos()
     {
         await using var stack = await StartAsync();
 
@@ -54,7 +53,7 @@ public sealed class ListingRouteTests
     }
 
     [Fact]
-    public async Task Haven_sections_tag_their_ads_in_code_with_real_nodes_and_queue_extraction_under_auto()
+    public async Task SaveAd_ShouldTagInCodeAndQueueExtraction_WhenHavenProcessingIsAuto()
     {
         await using var stack = await StartAsync();
         var haven = await SetupHavenAsync(stack, "auto");
@@ -83,7 +82,7 @@ public sealed class ListingRouteTests
     }
 
     [Fact]
-    public async Task A_done_answer_reaches_only_the_subscription_that_holds_the_ad_and_a_failed_one_nothing()
+    public async Task PostExtracted_ShouldReachOnlyTheSubscriptionHoldingTheAd_WhenTheAnswerIsDone()
     {
         await using var stack = await StartAsync();
         var haven = await SetupHavenAsync(stack, "auto");
@@ -125,7 +124,7 @@ public sealed class ListingRouteTests
     [Theory]
     [InlineData("manual")]
     [InlineData("off")]
-    public async Task Manual_and_off_tag_in_code_but_queue_nothing(string mode)
+    public async Task SaveAd_ShouldTagInCodeButQueueNothing_WhenProcessingIsManualOrOff(string mode)
     {
         await using var stack = await StartAsync();
         var haven = await SetupHavenAsync(stack, mode);
@@ -140,7 +139,7 @@ public sealed class ListingRouteTests
     }
 
     [Fact]
-    public async Task A_tag_only_revision_raises_no_post_changed_for_a_marketplace_subscription_but_still_does_for_any_other()
+    public async Task PostChanged_ShouldSkipOnlyTheMarketplaceSubscription_WhenARevisionChangesOnlyTags()
     {
         await using var stack = await StartAsync();
         var haven = await SetupHavenAsync(stack, "auto");
@@ -179,7 +178,7 @@ public sealed class ListingRouteTests
     }
 
     [Fact]
-    public async Task An_afisha_post_still_queues_its_tagging_call()
+    public async Task SaveAfishaPost_ShouldStillQueueItsTaggingCall()
     {
         await using var stack = await StartAsync();
         await using (var declare = stack.Host.Services.CreateAsyncScope())
@@ -286,30 +285,17 @@ public sealed class ListingRouteTests
         return (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(contentSourceId, runId, capture, envelope)).ValueOrThrow();
     }
 
-    /// <summary>Pulls a subscription's page, waiting up to 5 s for <paramref name="expected"/> events.</summary>
+    /// <summary>Pulls a subscription's page once it holds <paramref name="expected"/> events.</summary>
     private static async Task<IReadOnlyList<DeliveryEvent>> EventsAsync(Stack stack, Guid subscription, int expected = 0)
     {
-        for (var attempt = 1; ; attempt++)
-        {
-            await using var scope = stack.Host.Services.CreateAsyncScope();
-            var page = (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().PullAsync(subscription)).ValueOrThrow().Data;
+        await using var scope = stack.Host.Services.CreateAsyncScope();
 
-            if (page.Count >= expected || attempt == 20)
-                return page;
-
-            await Task.Delay(TimeSpan.FromMilliseconds(250));
-        }
+        return (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>()
+            .PullUntilAsync(subscription, page => page.Data.Count >= expected, cursor: null, limit: 100)).Data;
     }
 
-    private static async Task<T> ScalarAsync<T>(Stack stack, string sql, params (string Name, object Value)[] parameters)
-    {
-        await using var connection = new NpgsqlConnection(stack.Database);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
-        foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);
-
-        return (T)(await command.ExecuteScalarAsync())!;
-    }
+    private static Task<T> ScalarAsync<T>(Stack stack, string sql, params (string Name, object Value)[] parameters) =>
+        SyncGateHost.ScalarAsync<T>(stack.Database, sql, parameters);
 
     private sealed record Haven(Dictionary<string, JsonElement> Searches, Dictionary<Guid, Guid> Runs)
     {

@@ -10,7 +10,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class DeploymentVerbsTests
 {
     [Fact]
-    public async Task ContentSource_image_describes_its_migrations_without_target_secrets_or_startup()
+    public async Task MigrateSets_ShouldDescribeTheMigrationsWithoutStartup_WhenNoTargetSecretsAreSet()
     {
         var run = await Run(["migrate", "sets", "--json"], new Dictionary<string, string?>());
 
@@ -19,7 +19,7 @@ public sealed class DeploymentVerbsTests
     }
 
     [Fact]
-    public async Task ContentSource_configuration_check_rejects_unknown_provider_settings_without_echoing_credentials()
+    public async Task ConfigCheck_ShouldRejectWithoutEchoingCredentials_WhenAProviderSettingIsUnknown()
     {
         const string credential = "synthetic-private-credential-must-not-appear";
         var run = await Run(["config", "check"], new Dictionary<string, string?>
@@ -37,7 +37,7 @@ public sealed class DeploymentVerbsTests
     [InlineData("geonode-uz", 0)]
     [InlineData("lease-uz", 0)]
     [InlineData("missing", 1)]
-    public async Task ContentSource_configuration_check_resolves_named_proxy_profiles(string profile, int expected)
+    public async Task ConfigCheck_ShouldResolveNamedProxyProfiles(string profile, int expected)
     {
         const string credential = "synthetic-profile-secret-must-not-appear";
         var run = await Run(["config", "check"], new Dictionary<string, string?>
@@ -61,7 +61,7 @@ public sealed class DeploymentVerbsTests
     [Theory]
     [InlineData("00:00:05", 0)]
     [InlineData("00:00:00", 1)]
-    public async Task ContentSource_configuration_check_holds_the_files_timeout_of_the_startup_sync_to_its_range(string value, int expected)
+    public async Task ConfigCheck_ShouldHoldTheStartupSyncFilesTimeoutToItsRange(string value, int expected)
     {
         var run = await Run(["config", "check"], new Dictionary<string, string?>
         {

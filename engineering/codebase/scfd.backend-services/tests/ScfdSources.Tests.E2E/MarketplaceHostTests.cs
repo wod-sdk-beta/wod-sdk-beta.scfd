@@ -32,7 +32,7 @@ public sealed class MarketplaceHostTests
     private const string SalomUyListingUrl = "https://ikkilamchi.salomuy.uz/ru/prodazha/kvartira/1001";
 
     [Fact]
-    public async Task Consumer_key_pulls_olx_listings_with_their_source_fields()
+    public async Task ConsumerKey_ShouldPullOlxListingsWithTheirSourceFields()
     {
         var fetcher = new OlxFixtureFetcher();
         await using var host = await StartAsync(fetcher);
@@ -99,7 +99,7 @@ public sealed class MarketplaceHostTests
     [Theory]
     [InlineData("birbir", "birbir.ad.v1", "https://birbir.uz/ru/tashkent/cat/nedvizhimost/arenda/kvartiry/o/test-1842")]
     [InlineData("domtut", "domtut.rental.v1", "https://domtut.uz/nedvizhimost/test")]
-    public async Task Operator_import_delivers_one_listing_and_does_not_fetch_its_url(string site, string schema, string url)
+    public async Task OperatorImport_ShouldDeliverOneListingWithoutFetchingItsUrl(string site, string schema, string url)
     {
         var fetcher = new OlxFixtureFetcher();
         await using var host = await StartAsync(fetcher);
@@ -136,7 +136,7 @@ public sealed class MarketplaceHostTests
     }
 
     [Fact]
-    public async Task BirBir_registered_schema_matches_the_collected_feed_and_default_setup_stays_idle()
+    public async Task BirBirCapture_ShouldMatchTheRegisteredSchemaWhileDefaultSetupStaysIdle()
     {
         var fetcher = new BirBirFixtureFetcher();
         await using var host = await StartAsync(fetcher);
@@ -202,7 +202,7 @@ public sealed class MarketplaceHostTests
     }
 
     [Fact]
-    public async Task Joymee_capture_delivers_only_matching_rentals_with_the_public_listing_url()
+    public async Task JoymeeCapture_ShouldDeliverOnlyMatchingRentalsWithThePublicListingUrl()
     {
         await using var host = await StartAsync(new JoymeeFixtureFetcher());
         using HttpClient client = host.GetTestClient();
@@ -234,7 +234,7 @@ public sealed class MarketplaceHostTests
     }
 
     [Fact]
-    public async Task SalomUy_catalog_delivers_a_normalized_resale_apartment()
+    public async Task SalomUyCapture_ShouldDeliverANormalizedResaleApartment()
     {
         var fetcher = new SalomUyFixtureFetcher();
         await using var host = await StartAsync(fetcher);
@@ -325,8 +325,10 @@ public sealed class MarketplaceHostTests
         {
             var page = await DataAsync(await client.GetAsync(url));
 
-            if (page.GetProperty("data").GetArrayLength() >= expected || attempt == 20)
+            if (page.GetProperty("data").GetArrayLength() >= expected)
                 return page;
+            if (attempt == 240)
+                throw new TimeoutException($"No awaited page within a minute: {page.GetRawText()}");
 
             await Task.Delay(TimeSpan.FromMilliseconds(250));
         }

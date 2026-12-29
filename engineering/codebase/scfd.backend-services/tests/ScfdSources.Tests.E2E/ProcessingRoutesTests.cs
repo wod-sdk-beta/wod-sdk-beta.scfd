@@ -35,7 +35,7 @@ public sealed class ProcessingRoutesTests
     private const string AiEnabledSetting = "Scfd:Processing:Ai:Enabled";
 
     [Fact]
-    public async Task Processing_routes_serve_the_operator_only_and_mirror_the_verbs()
+    public async Task ProcessingRoutes_ShouldServeTheOperatorOnlyAndMirrorTheVerbs()
     {
         await using var host = await StartAsync(ai: true);
         using var client = Client(host, OperatorKey);
@@ -110,7 +110,7 @@ public sealed class ProcessingRoutesTests
     }
 
     [Fact]
-    public async Task Ai_routes_stay_unmounted_and_reruns_refused_without_shared_ai()
+    public async Task AiRoutes_ShouldReturn404AndReruns409_WhenSharedAiIsOff()
     {
         await using var host = await StartAsync(ai: false);
         using var client = Client(host, OperatorKey);
@@ -123,7 +123,7 @@ public sealed class ProcessingRoutesTests
     }
 
     [Fact]
-    public async Task Processing_status_counts_the_parked_posts_without_a_rerun()
+    public async Task ProcessingStatus_ShouldCountTheParkedPosts_WhenNoRerunIsQueued()
     {
         await using var host = await StartAsync(ai: true);
         using var client = Client(host, OperatorKey);

@@ -31,7 +31,7 @@ public sealed class SubjectsVerbTests
     private const string PrivateText = "Moda haftaligi 19-24 oktabr kunlari Uzexpocentre'da bo'ladi";
 
     [Fact]
-    public async Task Host_binds_subject_options_and_refuses_inverted_thresholds()
+    public async Task Host_ShouldBindSubjectOptionsAndRefuseInvertedThresholds()
     {
         await using var host = Build(new Dictionary<string, string?>
         {
@@ -60,7 +60,7 @@ public sealed class SubjectsVerbTests
     }
 
     [Fact]
-    public async Task Verbs_resolve_read_correct_and_report_subjects_without_post_text()
+    public async Task Verbs_ShouldResolveReadCorrectAndReportSubjectsWithoutPostText()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
@@ -84,7 +84,7 @@ public sealed class SubjectsVerbTests
 
         dry.Exit.Should().Be(0, dry.Error);
         Line(dry.Output).GetProperty("isDryRun").GetBoolean().Should().BeTrue();
-        (await ScalarAsync<long>(database, "SELECT count(*) FROM scfd.subjects")).Should().Be(0);
+        (await SyncGateHost.ScalarAsync<long>(database, "SELECT count(*) FROM scfd.subjects")).Should().Be(0);
 
         var one = Outcome(await RunAsync(host.Services, ["resolve", "--post", p1.ToString()]));
 
@@ -165,7 +165,7 @@ public sealed class SubjectsVerbTests
     }
 
     [Fact]
-    public async Task Verbs_list_an_subjects_posts_and_the_calendar_without_post_text()
+    public async Task Verbs_ShouldListASubjectsPostsAndTheCalendarWithoutPostText()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?>
@@ -258,7 +258,7 @@ public sealed class SubjectsVerbTests
     }
 
     [Fact]
-    public async Task Backfill_refuses_while_the_layer_is_off()
+    public async Task Backfill_ShouldRefuse_WhenTheLayerIsOff()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using var host = Build(new Dictionary<string, string?> { ["DB_CONNECTION"] = database });
@@ -352,15 +352,6 @@ public sealed class SubjectsVerbTests
         command.Parameters.AddWithValue("answer", answer);
         command.Parameters.AddWithValue("domains", "[{\"node\":\"style-fashion\",\"primary\":true}]");
         await command.ExecuteNonQueryAsync();
-    }
-
-    private static async Task<T> ScalarAsync<T>(string connectionString, string sql)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(sql, connection);
-
-        return (T)(await command.ExecuteScalarAsync())!;
     }
 
     private static WebApplication Build(Dictionary<string, string?> settings)

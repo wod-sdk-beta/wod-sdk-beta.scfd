@@ -27,7 +27,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class OcharoSetupVerbTests
 {
     [Fact]
-    public async Task Setup_provisions_the_tenant_and_subscriptions_and_prints_their_ids_last()
+    public async Task Setup_ShouldProvisionTheTenantAndSubscriptionsAndPrintTheirIdsLast()
     {
         await using var host = await StartAsync();
 
@@ -48,7 +48,7 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Instagram_is_explicit_idempotent_and_keeps_schedules_off_when_capture_is_queued()
+    public async Task Setup_ShouldKeepSchedulesOff_WhenInstagramCaptureIsQueued()
     {
         await using var host = await StartAsync();
 
@@ -81,7 +81,7 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Selected_Instagram_publishers_switch_between_hourly_collection_and_manual_tests()
+    public async Task Setup_ShouldSwitchSchedules_WhenInstagramGoesFromHourlyToManual()
     {
         await using var database = await ContentSourcePostgres.NewDatabaseAsync();
         await using (var deployed = await StartAsync(database, [], null))
@@ -125,7 +125,7 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Instagram_refresh_is_rejected_before_resolving_or_mutating_services()
+    public async Task Setup_ShouldRejectBeforeResolvingServices_WhenInstagramIsCombinedWithRefresh()
     {
         await using var services = new ServiceCollection().BuildServiceProvider();
 
@@ -137,7 +137,7 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Setup_with_refresh_queues_one_refresh_run_per_pipeline()
+    public async Task Setup_ShouldQueueOneRefreshRunPerPipeline_WhenRefreshIsAsked()
     {
         await using var host = await StartAsync();
 
@@ -151,7 +151,7 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Status_reads_each_channels_cadence_in_one_short_line_and_writes_nothing()
+    public async Task Status_ShouldReadEachChannelsCadenceInOneShortLineAndWriteNothing()
     {
         await using var host = await StartAsync();
 
@@ -175,7 +175,7 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Setup_with_schedules_gives_a_pipeline_without_schedules_the_cron_capture_and_the_daily_check()
+    public async Task Setup_ShouldAddTheCronCaptureAndDailyCheck_WhenAPipelineHasNoSchedules()
     {
         await using var host = await StartAsync();
 
@@ -200,7 +200,7 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Setup_with_schedules_keeps_tuned_stages_and_does_not_enable_capture()
+    public async Task Setup_ShouldKeepTunedStagesAndCaptureOff_WhenRunWithSchedules()
     {
         await using var host = await StartAsync();
         var initial = await Run(host.Services, ["setup", "--publisher", "afisha"]);
@@ -243,7 +243,7 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Setup_gives_another_tenant_its_own_subscriptions()
+    public async Task Setup_ShouldGiveItsOwnSubscriptions_WhenAnotherTenantIsNamed()
     {
         await using var host = await StartAsync();
 
@@ -260,7 +260,7 @@ public sealed class OcharoSetupVerbTests
     }
 
     [Fact]
-    public async Task Setup_registers_sources_closed_and_a_repeat_keeps_them_closed()
+    public async Task Setup_ShouldKeepSourcesClosed_WhenRegisteringAndRepeating()
     {
         await using var host = await StartAsync();
 
@@ -471,7 +471,7 @@ public sealed class OcharoSetupVerbTests
     [InlineData("ocharo setup --publisher")]
     [InlineData("ocharo setup --force")]
     [InlineData("ocharo setup --selector-reset")]
-    public async Task Setup_answers_its_usage_without_serving(string commandLine)
+    public async Task Setup_ShouldAnswerItsUsageWithoutServing_WhenArgumentsAreInvalid(string commandLine)
     {
         string[] args = commandLine.Split(' ');
         using var output = new StringWriter();
