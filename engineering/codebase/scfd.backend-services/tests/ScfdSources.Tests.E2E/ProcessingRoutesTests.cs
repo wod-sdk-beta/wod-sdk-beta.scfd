@@ -87,6 +87,8 @@ public sealed class ProcessingRoutesTests
         verbDry.Output.TrimEnd().Split('\n').Should().ContainSingle();
         using (var line = JsonDocument.Parse(verbDry.Output))
             line.RootElement.GetProperty("isDryRun").GetBoolean().Should().BeTrue();
+        (await VerbAsync(host.Services, "rerun", "--all-sources", "--dry-run", "--by", new string('b', 101))).Exit
+            .Should().Be(0, "a note on who asked never stops the operator's re-run");
         (await VerbAsync(host.Services, "rerun")).Exit.Should().Be(1, "a re-run names exactly one scope");
         (await VerbAsync(host.Services, "rerun", "--posts", "not-a-guid")).Exit.Should().Be(2);
         (await VerbAsync(host.Services, "status", "--run", Guid.NewGuid().ToString())).Exit.Should().Be(1);

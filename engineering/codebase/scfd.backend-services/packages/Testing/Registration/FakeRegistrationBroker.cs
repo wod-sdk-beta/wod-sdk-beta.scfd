@@ -1,5 +1,6 @@
 using Cronos;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Foundation.Time.Parsers;
 using System.Security.Cryptography;
 using System.Text;
@@ -9,9 +10,11 @@ using System.Globalization;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines.Validators;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Registration.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Constants;
@@ -26,11 +29,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 /// <summary>Integrates an in-memory stand-in for SCFD's registry.</summary>
 /// <remarks>Only the module judges whether a cron ever falls due, and whether a registered processor can run.</remarks>
 /// <param name="clock">The clock rows are stamped with.</param>
-public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroker, IContentSourceDeclarer
+public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroker, IContentSourceDeclarer
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
-    private static readonly ICronExpressionParser CronParser = new CronExpressionParser();
+    private readonly IValidator<TenantRegistration> tenantValidator = Adapt(new TenantRegistrationValidator());
+    private readonly IValidator<ApiKeyIssue> apiKeyValidator = Adapt(new ApiKeyIssueValidator(clock));
 
     private readonly Lock gate = new();
     private readonly List<TenantModel> tenants = [];
@@ -47,15 +51,16 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
     /// <summary>Gets the keys of the capture processors the host registers beside the default one; none at first.</summary>
     public ISet<string> CaptureProcessorKeys { get; } = new HashSet<string>(StringComparer.Ordinal);
 
+    /// <summary>Gets or sets the sections the sources' adapters declare; none at first.</summary>
+    public IContentSourceSectionCatalog? SectionCatalog { get; set; }
+
     /// <inheritdoc />
     public Task<Result<TenantModel>> RegisterTenantAsync(TenantRegistration registration, CancellationToken cancellationToken = default)
     {
-        var slug = registration.Slug?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (tenantValidator.Check(registration) is { } invalid)
+            return Fail<TenantModel>(invalid);
 
-        if (slug.Length is 0 or > RegistrationConstants.MaxSlugLength || !SlugRegex().IsMatch(slug))
-            return Fail<TenantModel>(RegistrationErrors.Invalid("The slug is malformed."));
-        if (Name(registration.Name, RegistrationConstants.MaxNameLength) is not { } name)
-            return Fail<TenantModel>(RegistrationErrors.Invalid("The name is malformed."));
+        var slug = TenantSlug.Normalize(registration.Slug);
 
         lock (gate)
         {
@@ -67,7 +72,7 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
             {
                 Id = Guid.CreateVersion7(now),
                 Slug = slug,
-                Name = name,
+                Name = registration.Name.Trim(),
                 Status = TenantStatus.Active,
                 IsPlatformCredentialsAllowed = registration.IsPlatformCredentialsAllowed,
                 CreatedAtUtc = now,
@@ -103,19 +108,15 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
 
             var now = clock.UtcNow;
 
-            if (Name(issue.Name, ApiKeyConstants.MaxNameLength) is not { } name)
-                return Fail<IssuedApiKeyModel>(RegistrationErrors.Invalid("The key name is malformed."));
-            if (issue.Scopes is not { Count: > 0 } || issue.Scopes.Any(scope => !ScfdScopeConstants.TenantScopes.Contains(scope)))
-                return Fail<IssuedApiKeyModel>(RegistrationErrors.Invalid("A key grants one or more tenant scopes."));
-            if (issue.ExpiresAtUtc is { } expires && expires <= now)
-                return Fail<IssuedApiKeyModel>(RegistrationErrors.Invalid("A key must expire in the future."));
+            if (apiKeyValidator.Check(issue) is { } invalid)
+                return Fail<IssuedApiKeyModel>(invalid);
 
             var secret = ApiKeyConstants.Marker + new string(RandomNumberGenerator.GetItems<char>(Alphabet, ApiKeyConstants.RandomLength));
             var key = new ApiKeyModel
             {
                 Id = Guid.CreateVersion7(now),
                 TenantId = tenantId,
-                Name = name,
+                Name = issue.Name.Trim(),
                 Prefix = secret[..(ApiKeyConstants.Marker.Length + 8)],
                 Scopes = [.. issue.Scopes.Distinct(StringComparer.Ordinal)
                     .Select(scope => JsonSerializer.SerializeToElement(scope).Deserialize<ApiKeyScopeType>())],
@@ -308,16 +309,11 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
         if (source is null)
             return Fail<PipelineModel>(RegistrationErrors.ContentSourceNotFound(declaration.ContentSourceId));
 
-        var scopeKey = ScopeKey(declaration.Scope);
+        if (Adapt(new PipelineDeclarationValidator(Capabilities)).Check(declaration) is { } invalid)
+            return Fail<PipelineModel>(invalid);
 
-        if (ScheduleError(declaration.Schedules, null) is { } refused)
-            return Fail<PipelineModel>(refused);
-        if (scopeKey is null
-            || (declaration.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
-            || !IsValid(declaration.Steps) || !IsValid(declaration.Limits))
-            return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline is malformed."));
-        if (NormalizeScope(declaration.Scope ?? new()) is not { } scope)
-            return Fail<PipelineModel>(RegistrationErrors.Invalid("The scope's parameters are malformed."));
+        var scope = PipelineScopes.Normalize(declaration.Scope ?? new());
+        var scopeKey = PipelineScopes.KeyOf(scope)!;
 
         lock (gate)
         {
@@ -332,7 +328,7 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
                 ContentSourceId = declaration.ContentSourceId,
                 ScopeKey = scopeKey,
                 Scope = scope,
-                Name = declaration.Name?.Trim(),
+                Name = declaration.Name?.Trim() ?? PipelineNames.OfSection(source, SectionCatalog?.Sections(source) ?? [], scope),
                 Status = PipelineStatus.Active,
                 IsPinned = declaration.IsPinned,
                 AiModeType = declaration.AiModeType,
@@ -370,16 +366,18 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
 
             var pipeline = pipelines[index];
             var source = sources.Single(candidate => candidate.Id == pipeline.ContentSourceId);
-            var scopeKey = ScopeKey(update.Scope);
-            var disabledStages = pipeline.Schedules.Where(row => row.Stage?.IsDisabled is true).Select(row => row.Type).ToHashSet();
+            bool isSameScope = update.Scope is not null && PipelineScopes.IsSame(pipeline.Scope, update.Scope);
 
-            if (update.Schedules is not null && ScheduleError(update.Schedules, disabledStages) is { } refused)
-                return Fail<PipelineModel>(refused);
-            if (update.Scope is null || update.Schedules is null || scopeKey is null
-                || (update.Name is { } name && Name(name, PipelineConstants.MaxNameLength) is null)
-                || update.Limits?.MaxPages is < 1 or > PipelineConstants.MaxPagesOnUpdate)
-                return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline is malformed."));
+            if (Adapt(new PipelineUpdateValidator(Capabilities)).Check(update with
+                {
+                    Scope = isSameScope ? new PipelineScope() : update.Scope!,
+                    Schedules = update.Schedules is not { } rows ? null! : [.. rows.Select(row => row is null ? null! : PipelineScheduleRules.AsItRuns(
+                        row, pipeline.Schedules.FirstOrDefault(stored => stored.Type == row.Type)?.Stage))],
+                }) is { } invalid)
+                return Fail<PipelineModel>(invalid);
 
+            var scope = isSameScope ? pipeline.Scope : PipelineScopes.Normalize(update.Scope!);
+            var scopeKey = isSameScope ? pipeline.ScopeKey : PipelineScopes.KeyOf(scope)!;
             var limits = update.Limits is not { } stated ? pipeline.Limits : pipeline.Limits with
             {
                 PageSize = stated.PageSize ?? pipeline.Limits.PageSize,
@@ -393,10 +391,6 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
 
             if (pipeline.TargetKey is { } targetKey && scopeKey != pipeline.ScopeKey)
                 return Fail<PipelineModel>(RegistrationErrors.PipelineScopePlanned(targetKey));
-            if (!IsValid(limits))
-                return Fail<PipelineModel>(RegistrationErrors.Invalid("The pipeline's limits are malformed."));
-            if ((IsSameScope(pipeline.Scope, update.Scope) ? pipeline.Scope : NormalizeScope(update.Scope)) is not { } scope)
-                return Fail<PipelineModel>(RegistrationErrors.Invalid("The scope's parameters are malformed."));
             if (pipelines.Any(candidate => candidate.Id != pipelineId
                     && candidate.ContentSourceId == pipeline.ContentSourceId && candidate.ScopeKey == scopeKey))
                 return Fail<PipelineModel>(RegistrationErrors.PipelineExists(scopeKey));
@@ -462,7 +456,7 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
                     Id = Guid.CreateVersion7(now),
                     ContentSourceId = source.Id,
                     TargetKey = target.Key,
-                    ScopeKey = ScopeKey(new PipelineScope { Url = target.Url })!,
+                    ScopeKey = PipelineScopes.KeyOf(new PipelineScope { Url = target.Url })!,
                     Scope = new PipelineScope { Url = target.Url },
                     Name = target.Name,
                     Status = PipelineStatus.Active,
@@ -546,84 +540,12 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
 
     private static Task<Result<T>> Fail<T>(AppError error) where T : notnull => Task.FromResult(Result<T>.Fail(error));
 
-    private static string? Name(string? value, int maxLength) =>
-        value?.Trim() is { Length: > 0 } trimmed && trimmed.Length <= maxLength ? trimmed : null;
+    /// <summary>Gets what the validators ask of a host: the processors a test names; every cadence falls due.</summary>
+    private FakePipelineCapabilities Capabilities => new(CaptureProcessorKeys);
+
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static string? ScopeKey(PipelineScope? scope)
-    {
-        var url = scope?.Url?.Trim();
-        var parameters = scope?.Parameters ?? new Dictionary<string, string>();
-
-        if (scope?.IsRestrictedToPath == true && string.IsNullOrEmpty(url))
-            return null;
-        if (string.IsNullOrEmpty(url) && parameters.Count == 0)
-            return PipelineConstants.WholeScopeKey;
-
-        var parts = new List<string>();
-        if (!string.IsNullOrEmpty(url))
-        {
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-                return null;
-
-            var query = string.Join('&', uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).OrderBy(pair => pair, StringComparer.Ordinal));
-            var normalized = uri.Scheme + "://" + uri.IdnHost.ToLowerInvariant()
-                + (uri.IsDefaultPort ? string.Empty : ":" + uri.Port.ToString(CultureInfo.InvariantCulture))
-                + uri.AbsolutePath + (query.Length > 0 ? "?" + query : string.Empty);
-            parts.Add("url=" + Uri.EscapeDataString(normalized));
-        }
-
-        foreach (var (name, value) in parameters.OrderBy(pair => pair.Key.Trim(), StringComparer.Ordinal))
-        {
-            if (string.IsNullOrWhiteSpace(name))
-                return null;
-
-            parts.Add(Uri.EscapeDataString(name.Trim()) + "=" + Uri.EscapeDataString(value?.Trim() ?? string.Empty));
-        }
-
-        var key = (scope?.IsRestrictedToPath == true ? "path:" : string.Empty) + string.Join('&', parts);
-        return key.Length <= PipelineConstants.MaxScopeKeyLength ? key : null;
-    }
-
-    /// <summary>Returns the scope with its parameters trimmed, or null when one is named url or stated twice.</summary>
-    private static PipelineScope? NormalizeScope(PipelineScope scope)
-    {
-        var parameters = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (name, value) in scope.Parameters ?? new Dictionary<string, string>())
-            if (name.Trim() == "url" || !parameters.TryAdd(name.Trim(), value?.Trim() ?? string.Empty))
-                return null;
-
-        return scope with { Parameters = parameters };
-    }
-
-    private static bool IsSameScope(PipelineScope stored, PipelineScope stated)
-    {
-        static IEnumerable<(string, string)> Parameters(PipelineScope scope) => (scope.Parameters ?? new Dictionary<string, string>())
-            .Select(pair => (Name: pair.Key.Trim(), Value: pair.Value?.Trim() ?? string.Empty))
-            .OrderBy(pair => pair.Name, StringComparer.Ordinal).ThenBy(pair => pair.Value, StringComparer.Ordinal);
-
-        return (stored.Url?.Trim() ?? string.Empty) == (stated.Url?.Trim() ?? string.Empty)
-            && stored.IsRestrictedToPath == stated.IsRestrictedToPath
-            && Parameters(stored).SequenceEqual(Parameters(stated));
-    }
-
-    /// <summary>Returns the module's refusal of the rows by what they state, or null.</summary>
-    private AppError? ScheduleError(IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlySet<WorkType>? disabledStages) =>
-        PipelineScheduleRules.Validate(schedules, CaptureProcessorKeys.Contains, CanReadCron, checkFirstSlot: _ => null, disabledStages);
-
-    private static bool CanReadCron(string? expression)
-    {
-        try
-        {
-            CronParser.Parse(expression!.Trim());
-            return true;
-        }
-        catch (CronFormatException)
-        {
-            return false;
-        }
-    }
 
     /// <summary>Tells whether the scheduler recomputes a row's next due time, as the module's update does.</summary>
     private static bool IsCadenceChanged(ScheduleModel previous, ScheduleDeclaration spec, PipelineStageOptions? stage) =>
@@ -632,23 +554,4 @@ public sealed partial class FakeRegistrationBroker(IUtcClock clock) : IRegistrat
         || previous.Window != spec.Window || previous.IsEnabled != spec.IsEnabled
         || (stage is not null && (previous.Stage?.StartsOn != stage.StartsOn
             || (previous.Stage?.IsDisabled is true) != (stage.IsDisabled is true)));
-
-    private static bool IsValid(IReadOnlyDictionary<string, StepOverride> steps) =>
-        steps.All(pair => StepKeyRegex().IsMatch(pair.Key) && IsStep(pair.Value.Lane, pair.Value.MaxUsdPerMonth));
-
-    private static bool IsValid(PipelineLimits limits) =>
-        limits.PageSize is null or (>= 1 and <= 1000)
-        && limits.MaxPages is null or (>= 1 and <= PipelineConstants.MaxPagesCap)
-        && limits.MaxItems is null or (>= 1 and <= PipelineConstants.MaxItemsCap)
-        && limits.MaxRequests is not <= 0 && limits.MaxBytes is not <= 0 && limits.MaxProbes is not <= 0
-        && (limits.MaxDuration is not { } duration || duration > TimeSpan.Zero);
-
-    private static bool IsStep(string? lane, decimal? maxUsdPerMonth) =>
-        (lane is null || StepKeyRegex().IsMatch(lane)) && maxUsdPerMonth is not < 0;
-
-    [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
-    private static partial Regex SlugRegex();
-
-    [GeneratedRegex(StepConstants.KeyPattern)]
-    private static partial Regex StepKeyRegex();
 }

@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\WoD.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
+    <ProjectReference Include="..\Validation\WoD.Sdk.Beta.Be.Scfd.Validation.csproj" />
     <ProjectReference Include="..\..\to-extract\eca\packages\Testing\WoD.Sdk.Beta.Be.Eca.Testing.ToExtract.csproj" />
   </ItemGroup>
 

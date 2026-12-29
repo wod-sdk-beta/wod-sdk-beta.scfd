@@ -3,7 +3,6 @@ using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Foundation.Validation.Formats;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
-using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Validators;
 

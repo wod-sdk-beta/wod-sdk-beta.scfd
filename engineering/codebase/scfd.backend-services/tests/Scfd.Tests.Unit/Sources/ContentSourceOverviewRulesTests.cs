@@ -203,11 +203,10 @@ public sealed class ContentSourceOverviewRulesTests
     {
         var stored = new PipelineLimits { MaxPages = 3, MaxItems = 100 };
 
-        RegistrationRules.MergeLimits(stored, null).Limits.Should().Be(stored);
-        RegistrationRules.MergeLimits(stored, new PipelineLimits { MaxPages = 50 }).Limits.Should().Be(stored with { MaxPages = 50 });
-        RegistrationRules.MergeLimits(stored, new PipelineLimits { MaxPages = 51 }).Error.Should().NotBeNull();
-        RegistrationRules.MergeLimits(stored, new PipelineLimits { MaxPages = 0 }).Error.Should().NotBeNull();
-        RegistrationRules.MergeLimits(stored, new PipelineLimits { MaxItems = 0 }).Error.Should().NotBeNull();
+        RegistrationRules.MergeLimits(stored, null).Should().Be(stored);
+        RegistrationRules.MergeLimits(stored, new PipelineLimits { MaxPages = 50 }).Should().Be(stored with { MaxPages = 50 });
+        foreach (var refused in new PipelineLimits[] { new() { MaxPages = PipelineConstants.MaxPagesCap + 1 }, new() { MaxPages = 0 }, new() { MaxItems = 0 } })
+            RegistrationRules.ValidateLimits(refused).Should().NotBeNull();
     }
 
     private static ContentSourcePostFollowUpCaptureModel PostFollowUpCapture(RunStatus status) => new()

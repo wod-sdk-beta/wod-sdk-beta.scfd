@@ -33,7 +33,8 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - [ECA](scfd.backend-services/to-extract/eca/eca.md) supplies `Domain`, `Abstractions`, `Testing` and the social media
   contracts. [SourceCollection.Abstractions](scfd.backend-services/packages/SourceCollection.Abstractions/README.md)
   exposes public read models. [SourceCollection.Aggregates](scfd.backend-services/packages/SourceCollection.Aggregates/README.md)
-  owns entities, their validators and repository interfaces. [Module](scfd.backend-services/packages/Module/ContentPackages/content-packages.md)
+  owns entities, their validators and repository interfaces. `packages/Validation` holds the request validators the module and the
+  fakes share ([request validation](scfd.backend-services/packages/Abstractions/Errors/validation.md)). [Module](scfd.backend-services/packages/Module/ContentPackages/content-packages.md)
   provides the PostgreSQL implementations and startup sync.
 - [AI](scfd.backend-services/to-extract/ai/ai.md) stages the spend guard and the answer repair bound for the AI repository.
 - [Shared backend packages](scfd.backend-services/to-extract/be/be.md) stage kernel, data, runtime and testing code
@@ -58,7 +59,7 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   store, partitions, the post-tags and extraction passes on the real AI runner with `ScriptedAiModelCaller`, subject
   resolution, reads and the change feed over scripted extraction rows), `E2E` (`Scfd.Api` in
   process: boot and refusal, access, the wire, the subject routes, `/health`, the descriptor's dev check), `Conformance`
-  (one suite per broker against module, client and fake), `Migrations` (the module's SQL set and the be sdk migration lint from `011` on).
+  (one suite per broker against module, client and fake), `Migrations` (the module's SQL set and the be sdk migration lint over all of it).
   `ScfdAdapters.Tests.Unit` (readers against source fixtures, fake providers, the registry),
   `ScfdAdapters.Tests.Integration` (the Afisha, OLX, Telegram, Instagram, catalog, setup and rental terms pipelines over
   PostgreSQL) and `ScfdSources.Tests.E2E` (the same `Scfd.Api` with its sources: setup authority, capability metadata, the
@@ -103,11 +104,11 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
   starts with a missing database. `ModuleHost.StartAsync()` starts with a migrated clone.
 - Append each migration label to [ScfdTestMigrations.Names](scfd.backend-services/tests/Shared/ScfdTestMigrations.cs)
   and update `Tables` when the schema changes. Cold startup and the migration suite check both lists independently
-  of the production migration registry. Derive partial upgrades and rollbacks from the same ordered labels.
+  of the production migration registry. Derive rollbacks from the same ordered labels.
 - PostgreSQL's snapshot horizon spans the cluster: a feed or pull shows an event only once no older transaction of the
   server is open, which another parallel test's transaction may be, so a concurrent test can briefly hide a committed event.
-  - Tests that read a feed wait for it: `SectionImpliedTagsTests` pulls for up to five seconds, `MigratedRowReadTests` polls
-    the delivered events, and the Conformance pull helpers wait up to five seconds for the expected events, the subject
+  - Tests that read a feed wait for it: `SectionImpliedTagsTests` pulls for up to five seconds, and
+    the Conformance pull helpers wait up to five seconds for the expected events, the subject
     feed's head up to thirty.
   - Keep `Delivery/PostDeliveryCollection` serialized. A deliberately open transaction affects even separate databases
     on the same server.

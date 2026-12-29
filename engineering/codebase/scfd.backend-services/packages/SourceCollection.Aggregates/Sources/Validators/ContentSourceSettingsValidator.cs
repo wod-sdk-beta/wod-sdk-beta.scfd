@@ -1,7 +1,7 @@
 using FluentValidation;
+using WoD.Sdk.Beta.Be.Foundation.Validation.Formats;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
-using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources.Validators;
 
@@ -32,7 +32,7 @@ internal sealed class ContentSourceSettingsValidator : AbstractValidator<Content
 
         RuleFor(settings => settings.CapabilityPolicy)
             .NotEmpty()
-            .Must(StoreTextExtensions.IsStorableJson)
+            .Must(StorableText.IsStorableJson)
             .WithMessage("Supply the policy as JSON the store can hold.");
 
         RuleFor(settings => settings.CatalogKey)

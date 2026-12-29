@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The input rules of the contract's request types: one FluentValidation validator per request type. The module, the fakes
+    of the test kit and the host's mediator run the same rules; the contract itself stays free of the validation library.
+  -->
+  <PropertyGroup>
+    <RootNamespace>WoD.Sdk.Beta.Be.Scfd</RootNamespace>
+    <Description>SCFD request validators: the input rules the module and the test kit's fakes share.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
+    <ProjectReference Include="../Abstractions/WoD.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
+    <ProjectReference Include="../../to-extract/be/packages/Core/WoD.Sdk.Beta.Be.ToExtract.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WoD.Sdk.Beta.Be.Scfd.Module" />
+    <InternalsVisibleTo Include="WoD.Sdk.Beta.Be.Scfd.Testing" />
+    <InternalsVisibleTo Include="WoD.Sdk.Beta.Be.Scfd.Hosting" />
+    <InternalsVisibleTo Include="Scfd.Tests.Unit" />
+    <InternalsVisibleTo Include="Scfd.Tests.Architecture" />
+  </ItemGroup>
+</Project>

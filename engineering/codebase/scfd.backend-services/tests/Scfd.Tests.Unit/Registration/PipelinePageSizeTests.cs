@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -24,16 +25,14 @@ public sealed class PipelinePageSizeTests
     [InlineData(-1)]
     [InlineData(0)]
     [InlineData(1001)]
-    public void PageSizeRules_ShouldRejectAndKeepStoredLimits_WhenPageSizeIsOutOfRange(int pageSize)
+    public void PageSizeRules_ShouldRejectADeclarationAndAnUpdate_WhenPageSizeIsOutOfRange(int pageSize)
     {
-        var stored = new PipelineLimits { PageSize = 25, MaxPages = 3, MaxItems = 100 };
         (RegistrationRules.ValidateLimits(new PipelineLimits { PageSize = pageSize })?.Message)
             .Should().Be("PageSize must be 1–1000.");
 
-        var update = RegistrationRules.MergeLimits(stored, new PipelineLimits { PageSize = pageSize });
+        var update = RequestValidators.Update().Check(new PipelineUpdate { Scope = new(), Schedules = [], Limits = new() { PageSize = pageSize } });
 
-        update.Error.Should().NotBeNull();
-        update.Limits.Should().Be(stored);
+        (update?.Message).Should().Be("PageSize must be 1–1000.");
     }
 
     [Fact]
@@ -43,11 +42,9 @@ public sealed class PipelinePageSizeTests
 
         var update = RegistrationRules.MergeLimits(stored, new PipelineLimits { PageSize = 10 });
 
-        update.Error.Should().BeNull();
-        update.Limits.Should().Be(stored with { PageSize = 10 });
-        var cadenceOnly = RegistrationRules.MergeLimits(update.Limits, new PipelineLimits { MaxPages = 2 });
-        cadenceOnly.Error.Should().BeNull();
-        cadenceOnly.Limits.Should().Be(stored with { PageSize = 10, MaxPages = 2 });
+        update.Should().Be(stored with { PageSize = 10 });
+        var cadenceOnly = RegistrationRules.MergeLimits(update, new PipelineLimits { MaxPages = 2 });
+        cadenceOnly.Should().Be(stored with { PageSize = 10, MaxPages = 2 });
     }
 
     [Fact]

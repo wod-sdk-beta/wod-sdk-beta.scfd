@@ -499,7 +499,7 @@ public sealed class PipelinePlanSyncTests
 
         var moved = await PipelinesAsync(host);
         moved.Select(row => (row.TargetKey, row.Scope.Url)).Should().BeEquivalentTo(targets.Select(target => ((string?)target.Key, (string?)target.Url)));
-        moved.Select(row => row.ScopeKey).Should().BeEquivalentTo(targets.Select(target => RegistrationRules.CanonicalScopeKey(new() { Url = target.Url }).ScopeKey));
+        moved.Select(row => row.ScopeKey).Should().BeEquivalentTo(targets.Select(target => PipelineScopes.KeyOf(new() { Url = target.Url })));
         foreach (var row in stored)
             moved.Single(item => item.TargetKey == row.TargetKey).Id.Should().Be(row.Id, "a target keeps its pipeline when its URL moves");
     }

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using static Scfd.Tests.Shared.ApiResponses;
 
 namespace Scfd.Tests.E2E;
@@ -57,7 +58,7 @@ public sealed class ContentSourceConsoleEndpointTests(ScfdApiFixture fixture)
 
         limited.GetProperty("limits").GetProperty("maxPages").GetInt32().Should().Be(7);
 
-        await ExpectAsync(admin.PutAsJsonAsync($"/api/pipelines/{lane.PipelineId}", Edit(lane, new { maxPages = 51 })), HttpStatusCode.BadRequest);
+        await ExpectAsync(admin.PutAsJsonAsync($"/api/pipelines/{lane.PipelineId}", Edit(lane, new { maxPages = PipelineConstants.MaxPagesCap + 1 })), HttpStatusCode.BadRequest);
 
         var overview = (await DataAsync(await admin.GetAsync($"/api/content-sources/overview"))).EnumerateArray()
             .Single(source => source.GetProperty("contentSourceId").GetString() == lane.ContentSourceId);

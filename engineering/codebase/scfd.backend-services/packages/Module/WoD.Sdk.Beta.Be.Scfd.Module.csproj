@@ -18,6 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\WoD.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
+    <ProjectReference Include="..\Validation\WoD.Sdk.Beta.Be.Scfd.Validation.csproj" />
     <ProjectReference Include="../SourceCollection.Aggregates/WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates.csproj" />
     <ProjectReference Include="../../to-extract/be/packages/Data.Abstractions/WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract.csproj" />
     <ProjectReference Include="../../to-extract/ai/packages/Abstractions/WoD.Sdk.Beta.Be.Ai.Abstractions.ToExtract.csproj" />

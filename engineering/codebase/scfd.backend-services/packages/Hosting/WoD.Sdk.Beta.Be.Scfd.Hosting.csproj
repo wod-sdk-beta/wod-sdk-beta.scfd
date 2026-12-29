@@ -13,6 +13,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Scfd.RealEstate.Api" />
     <InternalsVisibleTo Include="Scfd.Tests.E2E" />
+    <InternalsVisibleTo Include="Scfd.Tests.Unit" />
   </ItemGroup>
 
   <!-- The Collection family names its own namespaces; its seams are in Scfd.Collection.Abstractions. -->

@@ -4,6 +4,7 @@ using Scfd.Api.Configurations;
 using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Ai.Budgets;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
@@ -72,7 +73,9 @@ public static class ProcessingVerb
         {
             PostIds = posts, ContentSourceIds = sources, ShouldIncludeAllContentSources = options.ContainsKey("all-sources"),
             UseCases = VerbArguments.List(options, "use-case"), SinceUtc = since, PromptBefore = before,
-            IsDryRun = options.ContainsKey("dry-run"), RequestedBy = options.GetValueOrDefault("by") ?? "verb",
+            IsDryRun = options.ContainsKey("dry-run"),
+            // Only a note on the row, so a long one is cut; the API refuses it instead.
+            RequestedBy = TextExtensions.Cut((options.GetValueOrDefault("by") ?? "verb").Trim(), PostReprocessingConstants.MaxRequestedByLength),
         }, ct);
 
         if (result is not Result<PostRerunModel>.Success { Value: var run })

@@ -2,6 +2,7 @@ using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -102,6 +103,50 @@ public sealed class PostStoreTests
     }
 
     [Fact]
+    public async Task SaveCapture_ShouldKeepThePost_WhenItsPageHoldsLongTextsAndAddresses()
+    {
+        await using var host = await PostHost.StartAsync();
+        // A share link repeats the description percent-encoded: six characters for each Cyrillic letter.
+        var share = "https://t.me/share/url?text=" + Uri.EscapeDataString(string.Concat(Enumerable.Repeat("Концерт в парке. ", 150)));
+        var key = "https://mstar.uz/" + Uri.EscapeDataString(string.Join('-', Enumerable.Range(1000, 100).Select(number => $"афиша{number}")));
+        var capture = Capture(host, "long", "A page with long texts and addresses.") with
+        {
+            ExternalKey = key, OriginKey = key, Links = [new CaptureLink { Url = share, Text = new string('t', 12_000) }],
+        };
+        var envelope = Envelope("Long", capture.ContentProjection) with
+        {
+            Author = new PostAuthor { Name = string.Join(", ", Enumerable.Range(0, 500).Select(number => $"Author {number}")) },
+            Links = [.. Enumerable.Range(0, 10_001).Select(number => new PostLink { Type = PostLinkType.Other, Url = $"https://mstar.uz/{number}" })],
+        };
+
+        var saved = (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).ValueOrThrow();
+
+        share.Length.Should().BeGreaterThan(8192);
+        key.Length.Should().BeGreaterThan(2600);
+        saved.Post.Links.Single().ExternalKey.Should().Be(key);
+        saved.Post.Base.Author!.Name.Should().Be(envelope.Author.Name);
+    }
+
+    [Theory]
+    [InlineData("Capture.ExternalKey", 3000)]
+    [InlineData("Capture.OriginKey", 3000)]
+    [InlineData("Capture.OriginKey", PostCaptureConstants.MaxKeyLength)]
+    public async Task SaveCapture_ShouldNameTheKey_WhenItsIndexCannotHoldIt(string property, int length)
+    {
+        await using var host = await PostHost.StartAsync();
+        var random = new Random(7);
+        var key = string.Concat(Enumerable.Range(0, length).Select(_ => (char)random.Next('а', 'я' + 1)));
+        var capture = Capture(host, "key", "A post whose key does not fit its index.");
+        capture = property == "Capture.OriginKey" ? capture with { OriginKey = key } : capture with { ExternalKey = key };
+
+        var refused = await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, Envelope("Key", capture.ContentProjection));
+
+        var error = refused.Should().BeOfType<Result<CaptureSaveResult>.Failure>().Which.Error.Should().BeOfType<ValidationError>().Which;
+        error.Failures.Select(failure => $"{failure.Property} {failure.Code}").Should().Equal($"{property} posts.key_too_long");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(0);
+    }
+
+    [Fact]
     public async Task SaveCapture_ShouldTakeOneConnection_WhenTheLinkIsNew()
     {
         await using var host = await PostHost.StartAsync();
@@ -176,7 +221,7 @@ public sealed class PostStoreTests
             ("textRich", true), ("text", key), ("signature", key), ("contacts", "[]"));
 
         plan.Should().Contain("ix_post_links_url_key").And.Contain("ix_post_links_origin_key")
-            .And.Contain("ix_links_duplicate_hash").And.Contain("ix_post_texts_norm_hash");
+            .And.Contain("ix_post_links_duplicate_hash").And.Contain("ix_post_texts_norm_hash");
         plan.Should().NotContain("Seq Scan on post_links").And.NotContain("Seq Scan on post_texts");
     }
 

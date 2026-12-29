@@ -1,6 +1,7 @@
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Models;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
 
@@ -8,7 +9,5 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 
 internal sealed record ListPipelineDiscoveriesQuery(
     Guid PipelineId,
-    string? Status,
-    string? Cursor,
-    int Limit,
+    PipelineDiscoveryPage Page,
     Caller? Caller) : IQuery<AppResult<CursorPage<PipelineDiscoveryModel>>>;

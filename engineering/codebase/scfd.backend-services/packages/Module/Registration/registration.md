@@ -21,9 +21,9 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
   `updated_at`, in one statement without the scheduler lock: a processing run reads the mode again when it executes.
   Setup calls it when `modelProcessing` is asked, and a source without settings answers `NotFound`.
 
-- Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.pipelines` and `scfd.schedules` (migration `001-baseline`), and a new
+- Writes: `scfd.tenants`, `scfd.api_keys`, `scfd.pipelines` and `scfd.schedules` (migrations `001-access` and `006-pipelines`), and a new
   source's `scfd.content_source_settings` row (`ScfdContentPackageSyncHook`). Reads only: `scfd.content_publishers`
-  (`006-source-groups`, renamed by `088`) and the instance's `scfd.catalog_sources` (`019-source-catalog`), so an off
+  and the instance's `scfd.catalog_sources`, so an off
   catalog entry reads as turned off.
 - SQL it issues beside the context: `SELECT … FOR NO KEY UPDATE` on the pipeline it updates (a finished work item holds
   the row's key until it commits). A pipeline update always takes
@@ -47,28 +47,33 @@ schedules. Form 1 of the contract's core broker; Client's `ApiRegistrationBroker
     it states off or omits, and keeps a time that is set.
   - Auto-off, a declaration, the startup sync and the startup stage seeds never set it, so a planned row nobody touched has none.
   - The product setups read it as `ScheduleModel.TurnedOffAtUtc` and leave such a row off. A stage seed leaves the whole row as stored.
-- `RegistrationRules` holds the pure normalization and validation (no store access); `RegistrationMapper` maps rows to the
+- The input rules are the validators of `packages/Validation` ([request validation](../../Abstractions/Errors/validation.md)); `RegistrationRules`
+  runs them for code without a container and merges limits; `RegistrationMapper` maps rows to the
   contract's models. An adapter's sections add no pipeline of their own: a source's pipelines come from its plan or from a
   declaration.
+- A declaration without a name gets one when its scope's URL is a section the adapter lists: the source's name and the section's
+  English label (`Afisha · Theatre`), with the language where two sections share a label. It is stored, so it never follows the
+  reader's language. Any other pipeline stays unnamed (`PipelineNames`).
 - The suite `RegistrationBrokerConformance` (`packages/Testing`) runs against this broker, the Client and the fake in
   `Scfd.Tests.Conformance`.
 
-- `RegistrationRules`: each rule returns the error for the first problem it finds, or null; a source's address is not
-  normalized and the registry stores the declared one.
+- A refused request names every broken field with its first broken rule; a source's address is not normalized and the
+  registry stores the declared one.
 - Source gate: `ContentSourceRegistrationChecks` (package tests) checks the processing mode and the robots and capability
   policies; the publisher is held by the source range (`PublisherNotStored`), and the retention class is left to the store's
   retention policies: the sync fails when it seeds an unseeded class.
-- Pipeline rules: `ValidatePipeline` checks the display name, `ValidateSchedules`, `ValidateStepOverrides` and
-  `ValidateLimits`; a schedule's first slot is computed from `now`, which the caller reads from its clock, and a disabled row is
-  checked as if enabled. `ValidateSchedules` checks schedulable kinds, one row per kind, the spec each mode needs, a
-  known zone and a first slot for every row that is not manual; `ValidateFirstSlot` refuses a row the scheduler could
-  compute no slot for, such as a cron that never names a time inside its daily window, or a date that never occurs.
+- Pipeline rules: `PipelineDeclarationValidator` and `PipelineUpdateValidator` share the rules of the scope, the schedules and the
+  limits. `ScheduleDeclarationValidator` checks a schedulable kind, the spec the mode needs, a known zone, the stage settings of
+  the kind and a first slot for every row that is not manual, computed from the clock's now as if the row were enabled:
+  `IPipelineCapabilities.HasSlot` refuses a row the scheduler could compute no slot for, such as a cron that never names a time
+  inside its daily window, or a date that never occurs. The list holds one row per kind, and capture never beside a live stage.
+- An update is judged by what it changes: a scope stated again as stored is not judged, and a row that leaves the switch of a
+  turned-off stage out counts as off.
 - An adapter's own rules (`IContentSourcePipelineValidator`) are checked on a declaration and on an update that changes the scope
   or a limit, so a stored scope its adapter no longer takes can still be renamed or turned off.
-- `MergeLimits` replaces each stored limit with the stated one, and a stated maximum of pages must be 1 to
-  `PipelineConstants.MaxPagesOnUpdate`; `CanonicalScopeKey` is `*` for the whole source, else the normalized URL and the
-  parameters sorted by name, query-encoded; `NormalizeScopeUrl` lowercases the scheme and host, drops the default port
-  and the fragment and sorts the query by name.
+- `MergeLimits` replaces each stored limit with the stated one; a declaration and an update take the same bounds.
+  `PipelineScopes.KeyOf` is `*` for the whole source, else the normalized URL and the parameters sorted by name, query-encoded;
+  `NormalizeUrl` lowercases the scheme and host, drops the default port and the fragment and sorts the query by name.
 
 Pointers: the contract, `engineering/architecture/contract.md`; the schema, `../Migrations/migrations.md`; the HTTP
 operations that call this broker, `../ApiOperations/api-operations.md`.

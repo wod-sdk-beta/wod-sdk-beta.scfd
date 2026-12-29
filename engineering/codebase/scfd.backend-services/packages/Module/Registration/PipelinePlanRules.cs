@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Identifiers;
 using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Foundation.Validation.Formats;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
@@ -96,8 +97,8 @@ internal static partial class PipelinePlanRules
         if (target.Key.Length > MaxTargetKeyLength || !TargetKeyRegex().IsMatch(target.Key))
             yield return ("InvalidTargetKey", nameof(PipelineTargetSpec.Key),
                 $"the key must be 1–{MaxTargetKeyLength} characters of lowercase snake_case.");
-        if (RegistrationRules.NormalizeName(target.Name, PipelineConstants.MaxNameLength).Error is { } nameError)
-            yield return ("InvalidName", nameof(PipelineTargetSpec.Name), nameError.Message);
+        if (target.Name?.Trim() is not { Length: > 0 and <= PipelineConstants.MaxNameLength } name || !StorableText.IsStorable(name))
+            yield return ("InvalidName", nameof(PipelineTargetSpec.Name), $"the name must be 1–{PipelineConstants.MaxNameLength} characters.");
 
         var selection = target.Selection;
         if (new[] { selection.ExternalCategoryKey, selection.Region, selection.Section, selection.Locale }.All(string.IsNullOrWhiteSpace))
@@ -110,7 +111,7 @@ internal static partial class PipelinePlanRules
 
         if (source is not null && !IsOnHost(target.Url, source.Url))
             yield return ("ForeignUrl", nameof(PipelineTargetSpec.Url), $"the URL must be an absolute https URL on {source.Url.IdnHost}.");
-        else if (RegistrationRules.CanonicalScopeKey(ScopeOf(target)).Error is { } scopeError)
+        else if (RegistrationRules.ValidateScope(ScopeOf(target)) is { } scopeError)
             yield return ("InvalidUrl", nameof(PipelineTargetSpec.Url), scopeError.Message);
 
         if (RegistrationRules.ValidateLimits(target.Limits) is { } limitError)
@@ -139,7 +140,7 @@ internal static partial class PipelinePlanRules
 
     private static PipelineScope ScopeOf(PipelineTargetSpec target) => new() { Url = target.Url };
 
-    private static string? ScopeKey(PipelineTargetSpec target) => RegistrationRules.CanonicalScopeKey(ScopeOf(target)).ScopeKey;
+    private static string? ScopeKey(PipelineTargetSpec target) => PipelineScopes.KeyOf(ScopeOf(target));
 
     private static IEnumerable<IGrouping<TKey, TItem>> Repeated<TItem, TKey>(IEnumerable<TItem> items, Func<TItem, TKey> keyOf) =>
         items.GroupBy(keyOf).Where(group => group.Count() > 1);

@@ -12,9 +12,6 @@ public static class PipelineConstants
     /// <summary>Holds the most listing pages a filtered run may read.</summary>
     public const int MaxPagesCap = 100;
 
-    /// <summary>Holds the most listing pages an update may set.</summary>
-    public const int MaxPagesOnUpdate = 50;
-
     /// <summary>Holds the most items a filtered run may capture.</summary>
     public const int MaxItemsCap = 2000;
 
@@ -32,6 +29,21 @@ public static class PipelineConstants
 
     /// <summary>Holds the longest allowed canonical scope key length.</summary>
     public const int MaxScopeKeyLength = 2000;
+
+    /// <summary>Holds the most items one provider page may ask for.</summary>
+    public const int MaxPageSize = 1000;
+
+    /// <summary>Holds the most steps a pipeline may override.</summary>
+    public const int MaxSteps = 100;
+
+    /// <summary>Holds the longest cron expression.</summary>
+    public const int MaxCronLength = 500;
+
+    /// <summary>Holds the longest title filter of a processing stage.</summary>
+    public const int MaxTitleFilterLength = 200;
+
+    /// <summary>Holds the longest processor key or model route of a processing stage.</summary>
+    public const int MaxStageKeyLength = 100;
 
     /// <summary>Gets the shortest schedule interval, per kind in <see cref="MinIntervalFor"/>.</summary>
     public static TimeSpan MinInterval { get; } = TimeSpan.FromMinutes(5);

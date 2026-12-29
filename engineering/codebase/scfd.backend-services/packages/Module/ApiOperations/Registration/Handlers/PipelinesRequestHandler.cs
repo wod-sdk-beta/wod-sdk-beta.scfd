@@ -1,5 +1,6 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -8,13 +9,15 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Commands;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Handlers;
 
-internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, PipelineStages stages)
+internal sealed class PipelinesRequestHandler(
+    IRegistrationBroker broker, PipelineStages stages, IValidator<PipelineDiscoveryPage> pageValidator)
     : ICommandHandler<UpdatePipelineCommand, AppResult<PipelineModel>>,
         IQueryHandler<GetPipelineQuery, AppResult<PipelineModel>>,
         IQueryHandler<ListPipelinesQuery, AppResult<IReadOnlyList<PipelineModel>>>,
@@ -23,12 +26,6 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         IQueryHandler<ListPipelineDiscoveriesQuery, AppResult<CursorPage<PipelineDiscoveryModel>>>,
         ICommandHandler<DeclarePipelineCommand, AppResult<PipelineModel>>
 {
-    private const string OperatorPacing =
-        "Only an operator sets a stage's request gap and parallel fetches; they pace a host every tenant shares.";
-
-    private const string OperatorPort =
-        "Only an operator names a port other than the scheme's default in a pipeline's scope URL.";
-
     /// <inheritdoc />
     public async ValueTask<AppResult<PipelineModel>> HandleAsync(UpdatePipelineCommand message, CancellationToken ct)
     {
@@ -40,11 +37,11 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
             return AppResult<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
         if (update.Limits is not null && !caller.IsOperator)
-            return AppResult<PipelineModel>.Fail(AppErrorFactory.Forbidden("Only the operator sets a pipeline's limits."));
+            return AppResult<PipelineModel>.Fail(PipelineErrorTexts.LimitsOperatorOnly.ToError(AppErrorType.Forbidden));
         if (!caller.IsOperator && update.Schedules is { } schedules && IsSettingOperatorPacing(schedules, pipeline.Schedules))
-            return AppResult<PipelineModel>.Fail(AppErrorFactory.Forbidden(OperatorPacing));
+            return AppResult<PipelineModel>.Fail(PipelineErrorTexts.PacingOperatorOnly.ToError(AppErrorType.Forbidden));
         if (!caller.IsOperator && IsNamingAnotherPort(update.Scope, pipeline.Scope))
-            return AppResult<PipelineModel>.Fail(AppErrorFactory.Forbidden(OperatorPort));
+            return AppResult<PipelineModel>.Fail(PipelineErrorTexts.PortOperatorOnly.ToError(AppErrorType.Forbidden));
 
         return (await broker.UpdatePipelineAsync(pipelineId, update, ct)).ToAppResult();
     }
@@ -93,7 +90,7 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
             return AppResult<bool>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
 
         if (resolvedCaller is not { IsOperator: true } && IsSettingOperatorPacing([schedule], scope.Pipeline.Schedules))
-            return AppResult<bool>.Fail(AppErrorFactory.Forbidden(OperatorPacing));
+            return AppResult<bool>.Fail(PipelineErrorTexts.PacingOperatorOnly.ToError(AppErrorType.Forbidden));
 
         return (await stages.SaveAsync(scope.Pipeline, scope.ContentSource, schedule, seedOnly: false, ct)).ToAppResult();
     }
@@ -101,21 +98,22 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
     /// <inheritdoc />
     public async ValueTask<AppResult<CursorPage<PipelineDiscoveryModel>>> HandleAsync(ListPipelineDiscoveriesQuery message, CancellationToken ct)
     {
-        var (pipelineId, status, cursor, limit, resolvedCaller) = message;
+        var (pipelineId, page, resolvedCaller) = message;
 
         if (await VisibleAsync(pipelineId, ct, resolvedCaller) is null)
             return AppResult<CursorPage<PipelineDiscoveryModel>>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
-        if (limit is < 1 or > 200 || status is not (null or "pending" or "captured" or "failed" or "gone"))
-            return AppResult<CursorPage<PipelineDiscoveryModel>>.Fail(AppErrorFactory.Validation("Use a known discovery status and a page size from 1 to 200."));
+        if (pageValidator.Check(page) is { } invalid)
+            return AppResult<CursorPage<PipelineDiscoveryModel>>.Fail(invalid);
 
-        return (await stages.DiscoveriesAsync(pipelineId, status, cursor, limit, ct)).ToAppResult();
+        return (await stages.DiscoveriesAsync(pipelineId, page.Status, page.Cursor, page.Limit, ct)).ToAppResult();
     }
 
     private static bool IsSettingOperatorPacing(IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> stored) =>
         schedules.Any(schedule =>
         {
-            var current = stored.FirstOrDefault(row => row.Type == schedule.Type)?.Stage;
-            return schedule.Stage is { } stage && (stage.GapMs != current?.GapMs || stage.Parallel != current?.Parallel);
+            // Access is judged before the rows are validated, so a row may still be null here.
+            var current = stored.FirstOrDefault(row => row.Type == schedule?.Type)?.Stage;
+            return schedule?.Stage is { } stage && (stage.GapMs != current?.GapMs || stage.Parallel != current?.Parallel);
         });
 
     /// <summary>Tells whether a scope URL names a non-default port that <paramref name="stored"/> lacks.</summary>
@@ -145,9 +143,9 @@ internal sealed class PipelinesRequestHandler(IRegistrationBroker broker, Pipeli
         if (!caller.IsOperator)
         {
             if (IsSettingOperatorPacing(declaration.Schedules, []))
-                return AppResult<PipelineModel>.Fail(AppErrorFactory.Forbidden(OperatorPacing));
+                return AppResult<PipelineModel>.Fail(PipelineErrorTexts.PacingOperatorOnly.ToError(AppErrorType.Forbidden));
             if (IsNamingAnotherPort(declaration.Scope, null))
-                return AppResult<PipelineModel>.Fail(AppErrorFactory.Forbidden(OperatorPort));
+                return AppResult<PipelineModel>.Fail(PipelineErrorTexts.PortOperatorOnly.ToError(AppErrorType.Forbidden));
         }
 
         return (await broker.DeclarePipelineAsync(declaration, ct)).ToAppResult();

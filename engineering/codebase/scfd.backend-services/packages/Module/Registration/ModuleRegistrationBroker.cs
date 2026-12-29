@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
@@ -26,8 +26,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <summary>Integrates the registry over the module's store: validates, normalizes and writes its tables.</summary>
 /// <remarks>Duplicates are checked before the insert for a readable error; the unique indexes catch the race.</remarks>
 internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock, IContentPublisherRepository publishers,
-    IContentSourceSettingsRepository settings, IServiceProviderIsKeyedService keyedServices, IServiceProvider services,
-    SourceReaders readers)
+    IContentSourceSettingsRepository settings, IServiceProvider services, SourceReaders readers,
+    IValidator<TenantRegistration> tenantValidator, IValidator<ApiKeyIssue> apiKeyValidator,
+    IValidator<PipelineDeclaration> declarationValidator, IValidator<PipelineUpdate> updateValidator)
     : IRegistrationBroker
 {
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
@@ -38,6 +39,12 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
         ContentSourceModel model = source.ToModel();
         return readers.Of(model) is IContentSourcePipelineValidator validator
             ? validator.ValidatePipeline(model, scope, limits) : Result.Ok();
+    }
+
+    private string? SectionName(ContentSourceSettingsEntity source, PipelineScope scope)
+    {
+        ContentSourceModel model = source.ToModel();
+        return readers.Of(model) is IContentSourceSectionCatalog catalog ? PipelineNames.OfSection(model, catalog.Sections(model), scope) : null;
     }
 
     private async Task<AppError?> ValidateProcessSchedulesAsync(ContentSourceSettingsEntity source,
@@ -69,31 +76,27 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
     /// <inheritdoc />
     public async Task<Result<TenantModel>> RegisterTenantAsync(TenantRegistration registration, CancellationToken cancellationToken = default)
     {
-        var (slug, slugError) = RegistrationRules.NormalizeSlug(registration.Slug);
+        if (tenantValidator.Check(registration) is { } invalid)
+            return Result<TenantModel>.Fail(invalid);
 
-        if (slugError is not null)
-            return Result<TenantModel>.Fail(slugError);
+        var slug = TenantSlug.Normalize(registration.Slug);
 
-        var (name, nameError) = RegistrationRules.NormalizeName(registration.Name);
-
-        if (nameError is not null)
-            return Result<TenantModel>.Fail(nameError);
         if (await db.Tenants.AnyAsync(row => row.Slug == slug, cancellationToken))
-            return Result<TenantModel>.Fail(RegistrationErrors.TenantSlugTaken(slug!));
+            return Result<TenantModel>.Fail(RegistrationErrors.TenantSlugTaken(slug));
 
         var now = clock.UtcNow;
         var row = new TenantEntity
         {
             Id = Guid.CreateVersion7(now),
-            Slug = slug!,
-            Name = name!,
+            Slug = slug,
+            Name = registration.Name.Trim(),
             Status = TenantStatus.Active,
             IsPlatformCredentialsAllowed = registration.IsPlatformCredentialsAllowed,
             CreatedAt = now,
         };
         db.Tenants.Add(row);
 
-        return await SaveAsync(row.ToModel, () => RegistrationErrors.TenantSlugTaken(slug!), cancellationToken);
+        return await SaveAsync(row.ToModel, () => RegistrationErrors.TenantSlugTaken(slug), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -116,11 +119,10 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
         if (!await db.Tenants.AnyAsync(row => row.Id == tenantId, cancellationToken))
             return Result<IssuedApiKeyModel>.Fail(RegistrationErrors.TenantNotFound(tenantId));
 
+        if (apiKeyValidator.Check(issue) is { } invalid)
+            return Result<IssuedApiKeyModel>.Fail(invalid);
+
         var now = clock.UtcNow;
-
-        if (RegistrationRules.ValidateApiKeyIssue(issue, now) is { } error)
-            return Result<IssuedApiKeyModel>.Fail(error);
-
         var secret = Secrets.Create();
         var row = new ApiKeyEntity
         {
@@ -222,25 +224,21 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
 
         if (source is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.ContentSourceNotFound(declaration.ContentSourceId));
-        if (RegistrationRules.ValidatePipeline(declaration, clock.UtcNow, key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } pipelineError)
-            return Result<PipelineModel>.Fail(pipelineError);
+        if (declarationValidator.Check(declaration) is { } invalid)
+            return Result<PipelineModel>.Fail(invalid);
         if (await ValidateProcessSchedulesAsync(source, declaration.Schedules, [], cancellationToken) is { } processingError)
             return Result<PipelineModel>.Fail(processingError);
 
-        var (scopeKey, scopeError) = RegistrationRules.CanonicalScopeKey(declaration.Scope);
+        var scope = PipelineScopes.Normalize(declaration.Scope ?? new());
+        var scopeKey = PipelineScopes.KeyOf(scope)!;
 
-        if (scopeError is not null)
-            return Result<PipelineModel>.Fail(scopeError);
-        var (scope, parameterError) = RegistrationRules.NormalizeScope(declaration.Scope ?? new());
-        if (parameterError is not null)
-            return Result<PipelineModel>.Fail(parameterError);
-        if (ValidateContentSourcePipeline(source, scope!, declaration.Limits)
+        if (ValidateContentSourcePipeline(source, scope, declaration.Limits)
             is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(
                 row => row.ContentSourceId == declaration.ContentSourceId && row.ScopeKey == scopeKey,
                 cancellationToken))
-            return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey!));
+            return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey));
 
         var now = clock.UtcNow;
         var pipeline = new PipelineEntity
@@ -248,9 +246,9 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
             Id = Guid.CreateVersion7(now),
             
             ContentSourceId = declaration.ContentSourceId,
-            ScopeKey = scopeKey!,
-            Scope = StoreJson.Write(scope!),
-            Name = declaration.Name?.Trim(),
+            ScopeKey = scopeKey,
+            Scope = StoreJson.Write(scope),
+            Name = declaration.Name?.Trim() ?? SectionName(source, scope),
             Status = PipelineStatus.Active,
             StateSince = now,
             IsPinned = declaration.IsPinned,
@@ -280,7 +278,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
         await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, cancellationToken);
         db.Pipelines.Add(pipeline);
         db.Schedules.AddRange(schedules);
-        var result = await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey!), cancellationToken);
+        var result = await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey), cancellationToken);
         if (result is Result<PipelineModel>.Success)
         {
             if (schedules.Any(row => row.Type == WorkType.Check))
@@ -294,15 +292,12 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
     /// <inheritdoc />
     public async Task<Result<PipelineModel>> UpdatePipelineAsync(Guid pipelineId, PipelineUpdate update, CancellationToken cancellationToken = default)
     {
-        if (update.Scope is null || update.Schedules is null)
-            return Result<PipelineModel>.Fail(RegistrationErrors.Invalid("Scope and schedules are required."));
-
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // Use the scheduler's gate before the pipeline lock, so an edited cadence cannot race a frozen run.
         await db.Database.ExecuteSqlRawAsync(
             AdvisoryLocks.LockScheduler, cancellationToken);
         // Before the pipeline row, as in a capture's save.
-        if (update.Schedules.Any(spec => spec.Type == WorkType.Check))
+        if (update.Schedules?.Any(spec => spec?.Type == WorkType.Check) is true)
             await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, cancellationToken);
         var pipeline = await PostgresPipelineRepository.GetByIdForUpdateAsync(db, pipelineId, isTracked: true, cancellationToken);
 
@@ -314,54 +309,35 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
         var schedules = await db.Schedules.Where(row => row.PipelineId == pipelineId).ToListAsync(cancellationToken);
         foreach (var row in schedules)
             await db.Entry(row).ReloadAsync(cancellationToken);
-        var disabledStages = schedules.Where(row => row.ToModel().Stage?.IsDisabled is true)
-            .Select(row => row.Type).ToHashSet();
-        var declaration = new PipelineDeclaration
-        {
-            ContentSourceId = pipeline.ContentSourceId,
-            Name = update.Name, Scope = update.Scope, Schedules = update.Schedules,
-        };
+        var storedScope = StoreJson.Read(pipeline.Scope, new PipelineScope());
+        bool isSameScope = update.Scope is not null && PipelineScopes.IsSame(storedScope, update.Scope);
 
-        if (RegistrationRules.ValidatePipeline(declaration, clock.UtcNow, key => CaptureProcessors.IsRegistered(keyedServices, key),
-                disabledStages) is { } error)
-            return Result<PipelineModel>.Fail(error);
-        if (await ValidateProcessSchedulesAsync(source, update.Schedules,
+        if (updateValidator.Check(NewInput(update, isSameScope, schedules)) is { } invalid)
+            return Result<PipelineModel>.Fail(invalid);
+        IReadOnlyList<ScheduleDeclaration> rows = update.Schedules!;
+        if (await ValidateProcessSchedulesAsync(source, rows,
             schedules.Select(row => row.ToModel()).ToArray(), cancellationToken) is { } processingError)
             return Result<PipelineModel>.Fail(processingError);
 
-        var (scopeKey, scopeError) = RegistrationRules.CanonicalScopeKey(update.Scope);
+        var scope = isSameScope ? storedScope : PipelineScopes.Normalize(update.Scope!);
+        var scopeKey = isSameScope ? pipeline.ScopeKey : PipelineScopes.KeyOf(scope)!;
 
-        if (scopeError is not null)
-            return Result<PipelineModel>.Fail(scopeError);
         if (pipeline.TargetKey is { } targetKey && scopeKey != pipeline.ScopeKey)
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineScopePlanned(targetKey));
 
         var storedLimits = StoreJson.Read(pipeline.Limits, new PipelineLimits());
-        var (limits, limitsError) = RegistrationRules.MergeLimits(storedLimits, update.Limits);
-
-        if (limitsError is not null)
-            return Result<PipelineModel>.Fail(limitsError);
-        // The stored scope stated again is left as it is, so a row the rules now refuse can still be edited.
-        var scope = StoreJson.Read(pipeline.Scope, new PipelineScope());
-        bool isSameScope = RegistrationRules.IsSameScope(scope, update.Scope);
-        if (!isSameScope)
-        {
-            var (stated, parameterError) = RegistrationRules.NormalizeScope(update.Scope);
-            if (parameterError is not null)
-                return Result<PipelineModel>.Fail(parameterError);
-            scope = stated!;
-        }
+        var limits = RegistrationRules.MergeLimits(storedLimits, update.Limits);
         // A stored scope its adapter no longer takes can still be renamed or turned off.
         if ((!isSameScope || limits != storedLimits)
             && ValidateContentSourcePipeline(source, scope, limits) is Result.Failure { Error: var adapterError })
             return Result<PipelineModel>.Fail(adapterError);
         if (await db.Pipelines.AnyAsync(row => row.Id != pipelineId
                 && row.ContentSourceId == pipeline.ContentSourceId && row.ScopeKey == scopeKey, cancellationToken))
-            return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey!));
+            return Result<PipelineModel>.Fail(RegistrationErrors.PipelineExists(scopeKey));
 
         foreach (var row in schedules)
         {
-            if (update.Schedules.All(spec => spec.Type != row.Type))
+            if (rows.All(spec => spec.Type != row.Type))
             {
                 Switch(row, isEnabled: false);
                 row.NextDueAt = null;
@@ -369,7 +345,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
         }
         bool isTurnedOn = false;
         bool enablesCheck = false;
-        foreach (var spec in update.Schedules)
+        foreach (var spec in rows)
         {
             var row = schedules.SingleOrDefault(candidate => candidate.Type == spec.Type);
             bool existed = row is not null;
@@ -422,13 +398,13 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
         pipeline.Name = update.Name?.Trim();
         if (!isSameScope)
             pipeline.Scope = StoreJson.Write(scope);
-        pipeline.ScopeKey = scopeKey!;
+        pipeline.ScopeKey = scopeKey;
         if (update.Limits is not null)
             pipeline.Limits = StoreJson.Write(limits);
         // Before the row takes its full lock: a saved processing result holds its link and then asks for the pipeline's key.
         if (enablesCheck)
             await StoredLinkChecks.EnableAsync(db, readers, source.ToModel(), cancellationToken);
-        var result = await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey!), cancellationToken);
+        var result = await SaveAsync(() => pipeline.ToModel(schedules), () => RegistrationErrors.PipelineExists(scopeKey), cancellationToken);
         if (result is Result<PipelineModel>.Success)
             await transaction.CommitAsync(cancellationToken);
 
@@ -460,6 +436,15 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
 
         return Result<IReadOnlyList<PipelineModel>>.Ok([.. rows.Select(row => row.ToModel(schedules[row.Id]))]);
     }
+
+    /// <summary>Returns the part of an update its rules judge: what differs from the stored pipeline, as it will run.</summary>
+    /// <remarks>A scope stated again as stored passes, so a row the rules now refuse can still be edited.</remarks>
+    private static PipelineUpdate NewInput(PipelineUpdate update, bool isSameScope, IReadOnlyList<ScheduleEntity> stored) => update with
+    {
+        Scope = isSameScope ? new PipelineScope() : update.Scope,
+        Schedules = update.Schedules is not { } rows ? null! : [.. rows.Select(row => row is null ? null! : PipelineScheduleRules.AsItRuns(
+            row, stored.SingleOrDefault(candidate => candidate.Type == row.Type)?.ToModel().Stage))],
+    };
 
     /// <summary>Turns a row on or off as an operator does; a row that was on remembers when it went off.</summary>
     private void Switch(ScheduleEntity row, bool isEnabled)

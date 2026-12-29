@@ -12,6 +12,7 @@ using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Web.Contracts;
 using WoD.Sdk.Beta.Be.Web.ExceptionHandling.Extensions;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Commands;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Queries;
 using WoD.Sdk.Beta.Be.Mediator;
 
@@ -121,7 +122,7 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
         [FromQuery] int limit = 50, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new ListPipelineDiscoveriesQuery(pipelineId, status, cursor, limit, resolvedCaller), ct);
+        var result = await sender.SendAsync(new ListPipelineDiscoveriesQuery(pipelineId, new PipelineDiscoveryPage(status, cursor, limit), resolvedCaller), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<CursorPage<PipelineDiscoveryModel>>.Ok(success.Data)),

@@ -6,6 +6,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers.Models;
@@ -417,31 +418,47 @@ public abstract class RegistrationBrokerConformance
         var source = await ContentSourceAsync();
         var capture = Scheduled(WorkType.Capture, null);
 
-        (ScheduleDeclaration[] Schedules, string Problem)[] refused =
+        (ScheduleDeclaration[] Schedules, string Problem, string Field)[] refused =
         [
-            ([capture, Scheduled(WorkType.PostPreviewCapture, null)], BothPaths),
-            ([capture, Scheduled(WorkType.PostFollowUpCapture, null)], BothPaths),
-            ([Scheduled(WorkType.PostFollowUpCapture, new() { BatchSize = 100_000 })], "The Post FollowUp Capture batch size must be 1–500."),
-            ([Scheduled(WorkType.PostFollowUpCapture, new() { BatchSize = 4, Parallel = 1000 })], "Parallel fetches must be 1–16."),
-            ([Scheduled(WorkType.PostFollowUpCapture, new() { BatchSize = 4, WalkType = DiscoveryWalkType.New })], WrongKind),
-            ([Scheduled(WorkType.Check, new() { BatchSize = 4 })], WrongKind),
+            ([capture, Scheduled(WorkType.PostPreviewCapture, null)], BothPaths,
+                "Schedules pipelines.schedule_paths_conflict"),
+            ([capture, Scheduled(WorkType.PostFollowUpCapture, null)], BothPaths,
+                "Schedules pipelines.schedule_paths_conflict"),
+            ([Scheduled(WorkType.PostFollowUpCapture, new() { BatchSize = 100_000 })], "The Post FollowUp Capture batch size must be 1–500.",
+                "Schedules[0].Stage.BatchSize schedules.follow_up_batch_out_of_range"),
+            ([Scheduled(WorkType.PostFollowUpCapture, new() { BatchSize = 4, Parallel = 1000 })], "Parallel fetches must be 1–16.",
+                "Schedules[0].Stage.Parallel schedules.parallel_out_of_range"),
+            ([Scheduled(WorkType.PostFollowUpCapture, new() { BatchSize = 4, WalkType = DiscoveryWalkType.New })], WrongKind,
+                "Schedules[0].Stage.WalkType schedules.stage_setting_foreign"),
+            ([Scheduled(WorkType.Check, new() { BatchSize = 4 })], WrongKind,
+                "Schedules[0].Stage schedules.stage_setting_foreign"),
             ([Scheduled(WorkType.PostContentProcessing, new() { BatchSize = 4, Model = "x" })],
-                "The saved-reading processor does not use a model; select a model processor."),
-            ([Scheduled(WorkType.PostContentProcessing, new() { BatchSize = 100_000 })], "The Post Content Processing batch size must be 1–2000."),
-            ([Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 4, GapMs = -1 })], "The request gap must be 0–60000 ms."),
-            ([capture with { Window = new() { Start = new(1, 0), End = new(1, 0) } }], "A schedule window must not open and close at the same time."),
-            ([capture with { Every = TimeSpan.FromMinutes(1) }], "An interval schedule runs every 5 minutes or more."),
+                "The saved-reading processor does not use a model; select a model processor.",
+                "Schedules[0].Stage.Model schedules.model_unused"),
+            ([Scheduled(WorkType.PostContentProcessing, new() { BatchSize = 100_000 })], "The Post Content Processing batch size must be 1–2000.",
+                "Schedules[0].Stage.BatchSize schedules.processing_batch_out_of_range"),
+            ([Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 4, GapMs = -1 })], "The request gap must be 0–60000 ms.",
+                "Schedules[0].Stage.GapMs schedules.gap_out_of_range"),
+            ([capture with { Window = new() { Start = new(1, 0), End = new(1, 0) } }], "A schedule window must not open and close at the same time.",
+                "Schedules[0].Window schedules.window_empty"),
+            ([capture with { Every = TimeSpan.FromMinutes(1) }], "An interval schedule runs every 5 minutes or more.",
+                "Schedules[0].Every schedules.interval_too_short"),
             ([new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Cron, Cron = "99 * * * *" }],
-                "The capture schedule's cron expression '99 * * * *' cannot be read."),
+                "The capture schedule's cron expression '99 * * * *' cannot be read.",
+                "Schedules[0].Cron schedules.cron_unreadable"),
             ([Scheduled(WorkType.PostContentProcessing, new() { BatchSize = 4, Processor = "missing@1" })],
-                "Select a registered capture processor."),
+                "Select a registered capture processor.",
+                "Schedules[0].Stage.Processor schedules.processor_unknown"),
         ];
 
-        foreach (var (schedules, problem) in refused)
+        foreach (var (schedules, problem, field) in refused)
         {
             var error = Error(await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = schedules }));
 
             (error.Type, error.Message).Should().Be((AppErrorType.Validation, problem));
+            // A client reads the path as the wire writes it, in camelCase.
+            error.Should().BeOfType<ValidationError>().Which.Failures.Select(failure => $"{failure.Property} {failure.Code}").Should()
+                .ContainSingle().Which.Should().BeEquivalentTo(field, problem);
         }
 
         (await Broker.DeclarePipelineAsync(Pipeline(source) with
@@ -645,15 +662,15 @@ public abstract class RegistrationBrokerConformance
 
         PipelineUpdate Update(PipelineLimits? limits) => new() { Scope = original.Scope, Schedules = [], Limits = limits };
 
-        var updated = (await Broker.UpdatePipelineAsync(original.Id, Update(new PipelineLimits { MaxPages = PipelineConstants.MaxPagesOnUpdate }))).ValueOrThrow();
+        var updated = (await Broker.UpdatePipelineAsync(original.Id, Update(new PipelineLimits { MaxPages = PipelineConstants.MaxPagesCap }))).ValueOrThrow();
 
-        updated.Limits.MaxPages.Should().Be(PipelineConstants.MaxPagesOnUpdate);
+        updated.Limits.MaxPages.Should().Be(PipelineConstants.MaxPagesCap);
         updated.Limits.MaxItems.Should().Be(100);
         (await Broker.UpdatePipelineAsync(original.Id, Update(null))).ValueOrThrow().Limits.Should().BeEquivalentTo(updated.Limits);
-        Error(await Broker.UpdatePipelineAsync(original.Id, Update(new PipelineLimits { MaxPages = PipelineConstants.MaxPagesOnUpdate + 1 })))
+        Error(await Broker.UpdatePipelineAsync(original.Id, Update(new PipelineLimits { MaxPages = PipelineConstants.MaxPagesCap + 1 })))
             .Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.UpdatePipelineAsync(original.Id, Update(new PipelineLimits { MaxPages = 0 }))).Type.Should().Be(AppErrorType.Validation);
-        (await Broker.GetPipelineAsync(original.Id)).ValueOrThrow().Limits.MaxPages.Should().Be(PipelineConstants.MaxPagesOnUpdate);
+        (await Broker.GetPipelineAsync(original.Id)).ValueOrThrow().Limits.MaxPages.Should().Be(PipelineConstants.MaxPagesCap);
     }
 
     /// <summary>A declared address as long as its column reads back as declared.</summary>
@@ -791,6 +808,23 @@ public abstract class RegistrationBrokerConformance
         (await Broker.GetContentSourceAsync(held.Id)).ValueOrThrow().Should().BeEquivalentTo(again);
         (await Broker.ListContentSourcesAsync()).ValueOrThrow().Count(source => source.Key == held.Key).Should().Be(1);
         (await Broker.GetPipelineAsync(pipeline.Id)).ValueOrThrow().Should().BeEquivalentTo(pipeline);
+    }
+
+    /// <summary>A pipeline declared without a name takes its section's; one that follows no section stays unnamed.</summary>
+    [Fact]
+    public async Task DeclarePipeline_ShouldNameThePipelineAfterItsSection_WhenTheRequestLeavesTheNameOut()
+    {
+        var source = await ContentSourceAsync();
+        string sitemap = $"https://{source.Url.IdnHost}/sitemap.xml";
+
+        var section = (await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = sitemap } })).ValueOrThrow();
+        var page = (await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = $"https://{source.Url.IdnHost}/news" } })).ValueOrThrow();
+        var whole = (await Broker.DeclarePipelineAsync(Pipeline(source))).ValueOrThrow();
+
+        section.Name.Should().Be($"{source.Name} · Sitemap");
+        (await Broker.GetPipelineAsync(section.Id)).ValueOrThrow().Name.Should().Be(section.Name);
+        page.Name.Should().BeNull("no declared section starts there");
+        whole.Name.Should().BeNull("the whole source is no section");
     }
 
     /// <summary>Returns twelve lowercase hex characters, unique per call.</summary>

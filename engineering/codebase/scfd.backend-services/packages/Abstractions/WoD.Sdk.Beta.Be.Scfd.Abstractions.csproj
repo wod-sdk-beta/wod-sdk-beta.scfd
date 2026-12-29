@@ -25,6 +25,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="WoD.Sdk.Beta.Be.Scfd.Module" />
     <InternalsVisibleTo Include="WoD.Sdk.Beta.Be.Scfd.Testing" />
+    <InternalsVisibleTo Include="WoD.Sdk.Beta.Be.Scfd.Validation" />
     <InternalsVisibleTo Include="Scfd.Tests.Unit" />
+    <InternalsVisibleTo Include="Scfd.Tests.Integration" />
   </ItemGroup>
 </Project>

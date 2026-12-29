@@ -95,7 +95,7 @@ internal sealed class PipelinePlanSyncService(
                 && validator.ValidatePipeline(source, scope, target.Limits) is Result.Failure { Error: var refused })
                 return Fail(PipelinePlanErrors.Refused(target.Key, refused));
 
-            string scopeKey = RegistrationRules.CanonicalScopeKey(scope).ScopeKey!;
+            string scopeKey = PipelineScopes.KeyOf(scope)!;
             var keyed = pipelines.SingleOrDefault(row => row.TargetKey == target.Key);
             // A target the plan dropped still collects under its switch, so a new key would collect its selection twice.
             if (keyed is null && pipelines.FirstOrDefault(row => row.TargetKey is not null && plan.Targets.All(other => other.Key != row.TargetKey)
@@ -104,7 +104,7 @@ internal sealed class PipelinePlanSyncService(
 
             // A target that starts from another URL in this plan gives this one up, whichever of the two comes first.
             var holder = pipelines.SingleOrDefault(row => row.ScopeKey == scopeKey && row != keyed && !plan.Targets.Any(other =>
-                other.Key == row.TargetKey && RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = other.Url }).ScopeKey != scopeKey));
+                other.Key == row.TargetKey && PipelineScopes.KeyOf(new PipelineScope { Url = other.Url }) != scopeKey));
             if (holder is not null && (keyed is not null || holder.TargetKey is not null))
                 return Fail(PipelinePlanErrors.RouteTaken(target.Key,
                     holder.TargetKey is { } other ? $"the target {other}" : $"the pipeline {holder.Id}"));

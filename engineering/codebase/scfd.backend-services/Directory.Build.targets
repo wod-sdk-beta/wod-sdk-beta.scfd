@@ -87,8 +87,8 @@
   </Target>
 
   <!--
-    The SCFD packages' layers (engineering/architecture/package-registry.md): Domain, the contract over it, then Module
-    and Client over the contract, Hosting over Module and the test kit over the contract. Each target lists the direct
+    The SCFD packages' layers (engineering/architecture/package-registry.md): Domain, the contract over it, the request
+    validators over the contract, then Module and Client, Hosting over Module and the test kit over the contract and the validators. Each target lists the direct
     references its package takes, so any other one fails the build; a reference that belongs is added here.
   -->
   <Target Name="CheckScfdDomainReferences"
@@ -120,18 +120,31 @@
            Text="$(MSBuildProjectName) cannot reference a host framework. Found %(FrameworkReference.Identity)." />
   </Target>
 
+  <Target Name="CheckScfdValidationReferences"
+          BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
+          Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Validation'">
+    <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Abstractions'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.ToExtract'"
+           Text="$(MSBuildProjectName) can reference only the SCFD contract and staged Core. Found %(ProjectReference.Identity)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
+                      And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be'"
+           Text="$(MSBuildProjectName) cannot reference the package %(PackageReference.Identity)." />
+  </Target>
+
   <Target Name="CheckScfdModuleReferences"
           BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Module'">
     <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
                       And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Abstractions'
                       And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.SourceCollection.Aggregates'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Validation'
                       And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Collection'
                       And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract'
                       And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Ai.Abstractions.ToExtract'
                       And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Ai.Budgets.ToExtract'
                       And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract'"
-           Text="$(MSBuildProjectName) can reference only its contracts, stored model and Collection. Found %(ProjectReference.Identity)." />
+           Text="$(MSBuildProjectName) can reference only its contracts, request validators, stored model and Collection. Found %(ProjectReference.Identity)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
                       And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be'
                       And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Identity.Auth'
@@ -165,8 +178,9 @@
           Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Testing'">
     <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
                       And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Abstractions'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Validation'
                       And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Eca.Testing.ToExtract'"
-           Text="$(MSBuildProjectName) can reference only the SCFD contract and the ECA test kit. Found %(ProjectReference.Identity)." />
+           Text="$(MSBuildProjectName) can reference only the SCFD contract, its request validators and the ECA test kit. Found %(ProjectReference.Identity)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
                       And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be'
                       And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Testing'"
@@ -202,7 +216,7 @@
     package by package. Register each other to-extract target here with its folder and its project-name prefix.
     Registered here: posts, ai (to-extract/ai/) and be (to-extract/be/, the pieces bound for the core
     SDK: WoD.Sdk.Beta.Be.Abstractions.ToExtract in to-extract/be/packages/Abstractions/, bound for the kernel package
-    WoD.Sdk.Beta.Be.Abstractions, CheckBeIsolation, BCL-only; WoD.Sdk.Beta.Be.Testing.ToExtract in to-extract/be/packages/Testing/,
+    WoD.Sdk.Beta.Be.Abstractions, CheckBeIsolation, BCL and that package only; WoD.Sdk.Beta.Be.Testing.ToExtract in to-extract/be/packages/Testing/,
     bound for the test kit package WoD.Sdk.Beta.Be.Testing, CheckBeTestingIsolation).
   -->
   <Target Name="CheckPostsIsolation"
@@ -217,15 +231,15 @@
   <!--
     The pieces bound for the core kernel package WoD.Sdk.Beta.Be.Abstractions (to-extract/be/packages/Abstractions/, WoD.Sdk.Beta.Be.Abstractions.ToExtract)
     follow the kernel's rules: BCL-only, so no project reference (the documentation analyzer, ReferenceOutputAssembly=false, is no
-    reference), no package reference (the implicit ones aside) and no framework reference. The tests (to-extract/be/tests/) reference the project and are outside this check.
+    reference), no package reference but the published kernel they join (the implicit ones aside) and no framework reference. The tests (to-extract/be/tests/) reference the project and are outside this check.
   -->
   <Target Name="CheckBeIsolation"
           BeforeTargets="CollectPackageReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(DomainProjectFolder)' == 'to-extract/be/packages/Abstractions'">
     <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'"
            Text="$(MSBuildProjectName): a core kernel piece is BCL-only and references no project, not %(ProjectReference.Identity) (domain-structure.md § To extract, § Kernel)." />
-    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'"
-           Text="$(MSBuildProjectName): a core kernel piece is BCL-only and references no package, not %(PackageReference.Identity) (domain-structure.md § To extract, § Kernel)." />
+    <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Abstractions'"
+           Text="$(MSBuildProjectName): a core kernel piece references no package but the published kernel it joins, not %(PackageReference.Identity) (domain-structure.md § To extract, § Kernel)." />
     <Error Condition="'%(FrameworkReference.Identity)' != '' And '%(FrameworkReference.Identity)' != 'Microsoft.NETCore.App'"
            Text="$(MSBuildProjectName): a core kernel piece carries no framework reference: %(FrameworkReference.Identity) (domain-structure.md § To extract, § Kernel)." />
   </Target>
@@ -304,6 +318,18 @@
            Text="$(MSBuildProjectName): a core analyzer references no project, not %(ProjectReference.Identity) (domain-structure.md § To extract)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'"
            Text="$(MSBuildProjectName): a core analyzer references no package, not %(PackageReference.Identity) (domain-structure.md § To extract)." />
+  </Target>
+
+  <!--
+    The OpenAPI generator turns every XML comment into code for the project that calls AddOpenApi. The SDK makes that call, never a
+    project here, and NuGet hands the generator to every project that reaches the SDK's runtime package, so its output would be
+    dead code in each assembly and a reference its layer rules refuse. A project that calls AddOpenApi itself sets UsesOpenApiGenerator.
+  -->
+  <Target Name="RemoveUnusedOpenApiGenerator" AfterTargets="ResolvePackageAssets" Condition="'$(UsesOpenApiGenerator)' != 'true'">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Filename)' == 'Microsoft.AspNetCore.OpenApi.SourceGenerators'" />
+      <ResolvedAnalyzers Remove="@(ResolvedAnalyzers)" Condition="'%(Filename)' == 'Microsoft.AspNetCore.OpenApi.SourceGenerators'" />
+    </ItemGroup>
   </Target>
 
 </Project>

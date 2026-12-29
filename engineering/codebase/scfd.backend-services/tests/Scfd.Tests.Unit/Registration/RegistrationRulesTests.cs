@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -22,7 +23,8 @@ public sealed class RegistrationRulesTests
     [InlineData("a1", "a1")]
     public void NormalizeSlug_ShouldTrimAndLowercase_WhenTheSlugIsWellFormed(string slug, string expected)
     {
-        RegistrationRules.NormalizeSlug(slug).Slug.Should().Be(expected);
+        TenantSlug.Normalize(slug).Should().Be(expected);
+        SlugError(slug).Should().BeNull();
     }
 
     [Theory]
@@ -31,30 +33,31 @@ public sealed class RegistrationRulesTests
     [InlineData("dot.ted")]
     public void NormalizeSlug_ShouldFail_WhenTheSlugIsMalformed(string slug)
     {
-        RegistrationRules.NormalizeSlug(slug).Error.Should().NotBeNull();
+        SlugError(slug).Should().NotBeNull();
     }
 
     [Fact]
     public void NormalizeSlug_ShouldFail_WhenTheSlugIsTooLong()
     {
-        RegistrationRules.NormalizeSlug(new string('a', 64)).Error.Should().NotBeNull();
+        SlugError(new string('a', 64)).Should().NotBeNull();
+        SlugError(new string('a', 63)).Should().BeNull();
     }
 
     [Fact]
     public void CanonicalScopeKey_ShouldBeTheWholeContentSourceKey_WhenTheScopeIsEmpty()
     {
-        RegistrationRules.CanonicalScopeKey(null).ScopeKey.Should().Be(PipelineConstants.WholeScopeKey);
-        RegistrationRules.CanonicalScopeKey(new PipelineScope()).ScopeKey.Should().Be(PipelineConstants.WholeScopeKey);
+        PipelineScopes.KeyOf(null).Should().Be(PipelineConstants.WholeScopeKey);
+        PipelineScopes.KeyOf(new PipelineScope()).Should().Be(PipelineConstants.WholeScopeKey);
     }
 
     [Fact]
     public void CanonicalScopeKey_ShouldSortTheQueryAndParametersAndDropTheFragment_WhenAUrlAndParametersAreGiven()
     {
-        var key = RegistrationRules.CanonicalScopeKey(new PipelineScope
+        var key = PipelineScopes.KeyOf(new PipelineScope
         {
             Url = "HTTPS://OLX.uz:443/list?b=2&a=1#top",
             Parameters = new Dictionary<string, string> { ["z"] = " last ", ["city"] = "tashkent" },
-        }).ScopeKey;
+        });
 
         key.Should().Be("url=" + Uri.EscapeDataString("https://olx.uz/list?a=1&b=2") + "&city=tashkent&z=last");
     }
@@ -64,7 +67,7 @@ public sealed class RegistrationRulesTests
     [InlineData("/relative/path")]
     public void CanonicalScopeKey_ShouldFail_WhenTheUrlIsNotAbsoluteHttp(string url)
     {
-        RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = url }).Error.Should().NotBeNull();
+        RegistrationRules.ValidateScope(new PipelineScope { Url = url }).Should().NotBeNull();
     }
 
     [Fact]
@@ -119,7 +122,7 @@ public sealed class RegistrationRulesTests
     public void ValidateSchedules_ShouldRefuseACronThatDoesNotParse_WhenItHasFiveOrSixFields(string cron)
     {
         var error = RegistrationRules.ValidateSchedules(
-            [new ScheduleDeclaration { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Cron, Cron = cron, Stage = new() }], now: Now);
+            [new ScheduleDeclaration { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Cron, Cron = cron, Stage = new() { BatchSize = 1 } }], now: Now);
 
         (error?.Message).Should().Be($"The Post FollowUp Capture schedule's cron expression '{cron}' cannot be read.");
     }
@@ -368,7 +371,7 @@ public sealed class RegistrationRulesTests
     [Fact]
     public void ValidateStepOverrides_ShouldAcceptALaneAndACap_WhenBothAreWellFormed()
     {
-        RegistrationRules.ValidateStepOverrides(new Dictionary<string, StepOverride>
+        StepsError(new Dictionary<string, StepOverride>
         {
             ["contact"] = new() { IsEnabled = true, Lane = "olx-contact", MaxUsdPerMonth = 5 },
         }).Should().BeNull();
@@ -377,14 +380,14 @@ public sealed class RegistrationRulesTests
     [Fact]
     public void ValidateStepOverrides_ShouldFail_WhenTheMonthlyCapIsNegative()
     {
-        RegistrationRules.ValidateStepOverrides(new Dictionary<string, StepOverride> { ["detail"] = new() { MaxUsdPerMonth = -1 } })
+        StepsError(new Dictionary<string, StepOverride> { ["detail"] = new() { MaxUsdPerMonth = -1 } })
             .Should().NotBeNull();
     }
 
     [Fact]
     public void ValidateStepOverrides_ShouldFail_WhenTheLaneIsMalformed()
     {
-        RegistrationRules.ValidateStepOverrides(new Dictionary<string, StepOverride> { ["detail"] = new() { Lane = "Lane One" } })
+        StepsError(new Dictionary<string, StepOverride> { ["detail"] = new() { Lane = "Lane One" } })
             .Should().NotBeNull();
     }
 
@@ -399,7 +402,11 @@ public sealed class RegistrationRulesTests
     [Fact]
     public void ValidateApiKeyIssue_ShouldAcceptEveryTenantScope_WhenNoOperatorScopeIsAsked()
     {
-        RegistrationRules.ValidateApiKeyIssue(new ApiKeyIssue { Name = "all", Scopes = ScfdScopeConstants.TenantScopes }, Now).Should().BeNull();
+        RequestValidators.ApiKeyIssue(Now).Check(new ApiKeyIssue { Name = "all", Scopes = ScfdScopeConstants.TenantScopes }).Should().BeNull();
     }
 
+    private static AppError? SlugError(string slug) => RequestValidators.Tenant.Check(new TenantRegistration { Slug = slug, Name = "Tenant" });
+
+    private static AppError? StepsError(IReadOnlyDictionary<string, StepOverride> steps) =>
+        RegistrationRules.ValidatePipeline(new PipelineDeclaration { ContentSourceId = Guid.NewGuid(), Steps = steps }, Now);
 }

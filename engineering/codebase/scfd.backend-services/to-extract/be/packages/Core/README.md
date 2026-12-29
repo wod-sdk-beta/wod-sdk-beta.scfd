@@ -3,12 +3,29 @@
 `WoD.Sdk.Beta.Be.ToExtract` stages additions to Core. It has no SCFD or ECA dependency. It references the published
 `WoD.Sdk.Beta.Be`, the package it joins, for the OAuth2 options, the service host and EF's update error.
 
-## Key validation
+## Validation rules
 
-`KeyValidationExtensions` belongs in Core's `src/Foundation/Validation/Formats/`. Import
-`WoD.Sdk.Beta.Be.Foundation.Validation.Formats` and call `MustBeKey(maxLength, pattern)` on a FluentValidation
-string rule. The key type supplies its length limit and pattern. The rule applies `NotEmpty`, `MaximumLength`
-and `Matches` in that order.
+`Foundation/Validation/` holds the rules a request or an entity needs beside the library's own: storable text, trimmed length,
+names, keys and list bounds, with the helpers that report and read field errors: [validation rules](Foundation/Validation/validation.md).
+
+## Error texts and field errors
+
+`AddErrorTexts(assemblies)`, `AddValidatorTexts()` and `AddLocalizableTexts()` belong in Core's `src/Web/ErrorTranslation/`, `WithText` in
+`src/Foundation/Validation/` and `AddFieldProblems()` in `src/Web/ExceptionHandling/`. They register the texts a package declares
+as `ErrorText`, translate the standard validator codes without a field name, say a kept sentence in the reader's language, and answer validators and model binding in one shape:
+[error texts](../Abstractions/Foundation/Errors/errors.md).
+
+## Reader's language
+
+`AddReaderLanguage()`, `UseReaderLanguage()` and `HttpContext.ReaderCulture()` belong in Core's `src/Web/Localization/`. Controllers then
+write each `LocalizedText` in the language error translation picks for the request, and a JSON answer names that language and varies by
+`Accept-Language`: [localized texts](../Abstractions/Foundation/Localization/localized-texts.md).
+
+## Precompressed files
+
+`UsePrecompressedStaticFiles()` belongs in Core's `src/Web/Compression/`, beside `AddBrotliGzipCompression`. It answers a
+web root file from the `.br` or `.gz` copy a build left beside it, under the file's own content type and cache headers:
+[precompressed files](Web/Compression/precompressed-files.md).
 
 ## UTC clock
 

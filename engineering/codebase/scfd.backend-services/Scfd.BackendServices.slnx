@@ -46,6 +46,7 @@
     <Project Path="packages/Module/WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
     <Project Path="packages/SourceCollection.Abstractions/WoD.Sdk.Beta.Be.Scfd.SourceCollection.Abstractions.csproj" />
     <Project Path="packages/Testing/WoD.Sdk.Beta.Be.Scfd.Testing.csproj" />
+    <Project Path="packages/Validation/WoD.Sdk.Beta.Be.Scfd.Validation.csproj" />
   </Folder>
   <Folder Name="/Packages/Scfd/Tests/">
     <Project Path="tests/Scfd.Tests.Architecture/Scfd.Tests.Architecture.csproj" />
