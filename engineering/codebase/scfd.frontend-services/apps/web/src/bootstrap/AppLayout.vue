@@ -37,6 +37,9 @@ const titleOf = (title: ShellTitle | undefined) => title && shellTexts()[title];
 
 /** The routes that carry the Cards | Rows switch: Sources, Available and a source's Posts. @internal */
 const ViewSwitchRoutes: readonly string[] = [RouteName.Sources, RouteName.Available, RouteName.ContentSourcePosts];
+
+/** The routes outside a source and a pipeline whose panel draws the page's heading, under its back link. @internal */
+const OwnHeadingRoutes: readonly string[] = [RouteName.Subject, RouteName.Run];
 </script>
 
 <script setup lang="ts">
@@ -124,6 +127,8 @@ const crumbs = computed<TrailItem[]>(() => {
       { label: page.label, href: router.resolve({ name: page.route }).href },
       { label: session.pageTitle.value ?? shellTexts().subject },
     ];
+  if (routeName.value === RouteName.Run)
+    return [{ label: page.label, href: router.resolve({ name: page.route }).href }, { label: shellTexts().runAudit }];
   if (!isContentSource.value) return [{ label: page.label }];
   const source = session.overviewOf(id);
   const publisher = source ? session.publisherOf(source.contentPublisherId) : undefined;
@@ -234,7 +239,7 @@ watch(
         <GalleryViewSwitch v-if="hasViewSwitch" />
       </div>
       <RoutePageHeader
-        v-if="!isContentSource && !isPipeline && routeName !== RouteName.Subject"
+        v-if="!isContentSource && !isPipeline && !OwnHeadingRoutes.includes(routeName)"
         :size="SectionHeadingSize.Xl"
       />
       <slot></slot>

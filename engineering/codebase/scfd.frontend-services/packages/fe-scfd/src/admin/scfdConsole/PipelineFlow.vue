@@ -2,10 +2,11 @@
 import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
-import { CircleAlert, CircleCheck, CircleMinus, LoaderCircle, type LucideIcon } from 'lucide-vue-next';
+import type { LucideIcon } from 'lucide-vue-next';
 import { AiBrandMark } from '@wod-sdk-beta/fe/domain/aiBrands';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import type { RunOperationModel } from '../../contracts/PipelineStagesModel';
+import { FlowNodeMarks } from '../../to-extract/presentation/display/flowCanvas';
 
 import { consoleTexts } from './ConsoleLanguage';
 import { modelLabel } from './ModelAnswerWords';
@@ -26,11 +27,19 @@ const props = defineProps<{
 const stateAppearance: Record<OperationState, { border: string; icon?: LucideIcon; color?: string }> = {
   [OperationState.Planned]: { border: 'border-border-strong' },
   [OperationState.Pending]: { border: 'border-border-strong' },
-  [OperationState.Running]: { border: 'border-info', icon: LoaderCircle, color: 'text-info motion-safe:animate-spin' },
-  [OperationState.Completed]: { border: 'border-success/70', icon: CircleCheck, color: 'text-success' },
-  [OperationState.Failed]: { border: 'border-destructive', icon: CircleAlert, color: 'text-destructive' },
-  [OperationState.Skipped]: { border: 'border-border-strong', icon: CircleMinus, color: 'text-muted-foreground' },
-  [OperationState.Interrupted]: { border: 'border-warning', icon: CircleAlert, color: 'text-warning' },
+  [OperationState.Running]: {
+    border: 'border-info',
+    icon: FlowNodeMarks.running,
+    color: 'text-info motion-safe:animate-spin',
+  },
+  [OperationState.Completed]: { border: 'border-success/70', icon: FlowNodeMarks.completed, color: 'text-success' },
+  [OperationState.Failed]: { border: 'border-destructive', icon: FlowNodeMarks.failed, color: 'text-destructive' },
+  [OperationState.Skipped]: {
+    border: 'border-border-strong',
+    icon: FlowNodeMarks.skipped,
+    color: 'text-muted-foreground',
+  },
+  [OperationState.Interrupted]: { border: 'border-warning', icon: FlowNodeMarks.interrupted, color: 'text-warning' },
 };
 
 const texts = computed(() => consoleTexts().runs);

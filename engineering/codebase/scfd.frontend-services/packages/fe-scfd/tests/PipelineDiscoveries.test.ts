@@ -13,6 +13,7 @@ vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => s
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+  window.history.replaceState(null, '', '/');
 });
 
 /** Renders a link with the place it names, so a test can read where it goes. */
@@ -84,6 +85,40 @@ describe('discoveries', () => {
     wrapper.getComponent(ChoicePicker).vm.$emit('update:modelValue', 'failed');
     await flushPromises();
     expect(asked()).toEqual(['p1', undefined, 50, 'failed']);
+  });
+
+  it('keeps the state filter in the address, and starts over when Back brings another one', async () => {
+    window.history.replaceState(null, '', '/?status=pending');
+    const discoveries = vi.fn((...[, cursor]: [string, string | undefined, number, string?, AbortSignal?]) =>
+      Promise.resolve({ ok: true, value: { data: [discoveryOf(cursor ?? 'first')], next: 'c1', hasMore: true } }),
+    );
+    session = { client: shallowRef({ pipelineStages: { discoveries } }) } as unknown as ScfdConsole;
+    const wrapper = mount(PipelineDiscoveries, {
+      props: { contentSourceId: 'olx', pipelineId: 'p1' },
+      global: { stubs: { ConsoleLink: LinkStub } },
+    });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const asked = () => discoveries.mock.calls.map((call) => [call[1], call[3]]);
+    expect(asked()).toEqual([[undefined, 'pending']]);
+
+    wrapper.getComponent(ChoicePicker).vm.$emit('update:modelValue', 'failed');
+    await flushPromises();
+    expect(window.location.search).toBe('?status=failed');
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === 'Next')!
+      .trigger('click');
+    await flushPromises();
+
+    window.history.replaceState(null, '', '/?status=pending');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await flushPromises();
+    expect(asked().slice(1)).toEqual([
+      [undefined, 'failed'],
+      ['c1', 'failed'],
+      [undefined, 'pending'],
+    ]);
   });
 
   it('starts another section on its first page, never with the cursor of the section before', async () => {

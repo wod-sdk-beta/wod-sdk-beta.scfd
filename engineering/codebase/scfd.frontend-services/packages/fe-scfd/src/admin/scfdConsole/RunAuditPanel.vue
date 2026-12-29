@@ -21,6 +21,7 @@ import { durationWords } from './PipelineSchedule';
 
 import ConsoleLink from './ConsoleLink.vue';
 import RunFacts from './RunFacts.vue';
+import RunStepTotals from './RunStepTotals.vue';
 import { agoOf, dateTimeOf } from './DateWords';
 import { statusWords } from './RunWords';
 import { stopReasonWords } from './StopReasonWords';
@@ -61,10 +62,9 @@ interface AttemptGroup {
 }
 const session = useScfdConsole();
 const texts = computed(() => consoleTexts().runs);
-const { client, run, active, attempts, attempt, selected, offset, failed, movePage, retry } = useRunAudit(() => ({
-  ...props,
-  isCanvas: props.canvas,
-}));
+const { client, run, active, attempts, attempt, totals, selected, offset, failed, movePage, retry } = useRunAudit(
+  () => ({ ...props, isCanvas: props.canvas, hasTotals: !props.canvas }),
+);
 const operations = computed(() => attempt.value?.operations ?? []);
 const planned = computed(() => !active.value && !operations.value.length);
 const attemptChoices = computed(() => attemptChoicesOf(attempts.value));
@@ -179,6 +179,16 @@ function previousLine(row: RunAttemptModel) {
           {{ consoleTexts().pipelines.canvasRuns.showOnCanvas }}
         </ConsoleLink>
       </header>
+      <section v-if="totals.length" class="min-w-0" :aria-label="texts.audit.stepTotals">
+        <component
+          :is="embedded ? 'div' : Card"
+          v-bind="embedded ? {} : { padding: Padding.Xl }"
+          class="grid min-w-0 gap-3"
+        >
+          <component :is="embedded ? 'h3' : 'h2'" class="text-lg font-semibold">{{ texts.audit.stepTotals }}</component>
+          <RunStepTotals :totals="totals" :is-active="active" />
+        </component>
+      </section>
       <section v-if="client && !canvas" class="min-w-0" :aria-label="texts.audit.stepAttempts">
         <component
           :is="embedded ? 'div' : Card"
@@ -198,7 +208,7 @@ function previousLine(row: RunAttemptModel) {
               class="grid min-w-0 gap-2 py-3"
               v-bind="{ 'data-work-item': group.id }"
             >
-              <div class="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2 [--coarse-hit-gap-y:8px]">
+              <div class="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2 [--coarse-hit-gap-y:10px]">
                 <div class="grid min-w-0 flex-1 basis-48 gap-0.5">
                   <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span class="text-sm font-semibold wrap-anywhere">{{ attemptTarget(group.final.target) }}</span>
@@ -218,8 +228,8 @@ function previousLine(row: RunAttemptModel) {
                     :href="webUrlOf(group.final.target)"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="w-fit rounded-sm text-xs wrap-anywhere text-muted-foreground hover:text-foreground hover:underline"
-                    :class="FocusRing.Default"
+                    class="w-fit rounded-sm text-xs wrap-anywhere text-muted-foreground [--coarse-hit-gap-y:24px] hover:text-foreground hover:underline"
+                    :class="['relative', CoarseHitArea.After, FocusRing.Default]"
                   >
                     {{ group.final.target }}
                   </a>
@@ -260,7 +270,7 @@ function previousLine(row: RunAttemptModel) {
               <details v-if="group.previous.length" class="text-xs" v-bind="{ 'data-previous-attempts': '' }">
                 <summary
                   class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground"
-                  :class="FocusRing.Default"
+                  :class="['relative', CoarseHitArea.After, FocusRing.Default]"
                 >
                   {{ texts.audit.previousAttempts(group.previous.length) }}
                 </summary>
@@ -323,7 +333,7 @@ function previousLine(row: RunAttemptModel) {
       <component
         :is="embedded && !canvas ? 'div' : Card"
         v-bind="embedded && !canvas ? {} : { padding: Padding.Xl }"
-        class="grid min-w-0 gap-3"
+        class="grid min-w-0 grid-cols-1 gap-3"
       >
         <div class="flex flex-wrap items-center justify-between gap-3">
           <component :is="embedded ? 'h3' : 'h2'" class="text-lg font-semibold">

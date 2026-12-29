@@ -5,6 +5,7 @@ import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vu
 import PipelinePanel from '../src/admin/scfdConsole/PipelinePanel.vue';
 import type { ConsolePlace, ScfdConsole } from '../src/admin';
 import type { RunModel } from '../src/contracts';
+import { ChoicePicker } from '../src/to-extract/presentation/forms/choicePicker';
 import type { PipelineStageKind, PipelineStageModel } from '../src/contracts/PipelineStagesModel';
 import { createScfdClient } from '../src/kit';
 import { FetchOutcomeType } from '../src/contracts';
@@ -17,6 +18,7 @@ beforeAll(loadViews);
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+  window.history.replaceState(null, '', '/');
 });
 
 const run: RunModel = {
@@ -253,6 +255,38 @@ describe('run history', () => {
     await vi.waitFor(() =>
       expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe('Post Preview Capture'),
     );
+  });
+});
+
+describe('the stage filter of the run history', () => {
+  const rows = (wrapper: ReturnType<typeof mount>) => wrapper.get('[aria-label="Run history"]').findAll('li').length;
+  const picker = (wrapper: ReturnType<typeof mount>) =>
+    wrapper.get('[aria-label="Run history"]').getComponent(ChoicePicker);
+
+  it('is read from the address, so a reload keeps it, and is written back to it', async () => {
+    window.history.replaceState(null, '', '/?stage=postContentProcessing');
+    const { wrapper } = await show({ tab: 'logs' });
+    await vi.waitFor(() => expect(wrapper.text()).toContain('No matching runs.'));
+    expect(picker(wrapper).text()).toContain('Post Content Processing');
+
+    picker(wrapper).vm.$emit('update:modelValue', 'postPreviewCapture');
+    await vi.waitFor(() => expect(rows(wrapper)).toBe(1));
+    expect(window.location.search).toBe('?stage=postPreviewCapture');
+    picker(wrapper).vm.$emit('update:modelValue', 'all');
+    await vi.waitFor(() => expect(window.location.search).toBe(''));
+    expect(rows(wrapper)).toBe(1);
+  });
+
+  it('names a stage of the address the section has no run of, and reads an unknown one as none', async () => {
+    window.history.replaceState(null, '', '/?stage=sweep');
+    const { wrapper } = await show({ tab: 'logs' });
+    await vi.waitFor(() => expect(wrapper.text()).toContain('No matching runs.'));
+    expect(picker(wrapper).text()).toContain('Sweep');
+
+    window.history.replaceState(null, '', '/?stage=nonsense');
+    const other = await show({ tab: 'logs' });
+    await vi.waitFor(() => expect(rows(other.wrapper)).toBe(1));
+    expect(picker(other.wrapper).text()).toContain('All stages');
   });
 });
 

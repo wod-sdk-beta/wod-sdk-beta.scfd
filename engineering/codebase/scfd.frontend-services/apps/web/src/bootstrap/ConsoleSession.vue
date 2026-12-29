@@ -42,7 +42,7 @@ async function chooseLanguage(language: ConsoleLanguage) {
 const navigation: ConsoleNavigation = {
   router,
   href: (place) => router.resolve(placeLocation(place)).href,
-  go: (place) => void router.push(placeLocation(place)),
+  go: (place, opening) => void router[opening?.isReplacing ? 'replace' : 'push'](placeLocation(place)),
 };
 
 function localConnectionStorage() {

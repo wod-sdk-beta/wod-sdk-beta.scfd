@@ -1,10 +1,12 @@
 import { defineComponent, h, shallowRef, type PropType } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
+import { CircleAlert, CircleCheck, CircleMinus, CirclePause, Clock, LoaderCircle } from 'lucide-vue-next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { ContentSourceOverviewModel, PipelineModel, RunModel } from '../src/contracts';
 import PipelinesPanel from '../src/admin/scfdConsole/PipelinesPanel.vue';
 import { FetchOutcomeType, RunReasonType } from '../src/contracts';
+import { hasIcon } from './Icons';
 import { spokenText } from './SpokenText';
 
 let session: ScfdConsole;
@@ -149,6 +151,38 @@ describe('stage chips', () => {
     await vi.waitFor(() =>
       expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe('Post FollowUp Capture'),
     );
+  });
+
+  it.each([
+    ['queued', Clock],
+    ['running', LoaderCircle],
+    ['completed', CircleCheck],
+    ['partial', CirclePause],
+    ['failed', CircleAlert],
+    ['cancelled', CircleMinus],
+    ['interrupted', CirclePause],
+    ['paused', CirclePause],
+  ] as const)('marks a %s run as the canvas marks a step, so its colour is not alone in saying it', (status, icon) => {
+    const { wrapper } = show([pipelineOf('p1')], [runOf('p1', { type: 'postPreviewCapture', status })]);
+    const chip = (kind: string) => rowOf(wrapper, 'p1').get(`[data-stage-chip="${kind}"]`);
+    expect(hasIcon(wrapper, chip('postPreviewCapture').element, icon)).toBe(true);
+    expect(chip('postPreviewCapture').findAll('svg')).toHaveLength(1);
+    expect(chip('postFollowUpCapture').find('svg').exists()).toBe(false);
+  });
+
+  it('marks a chip whose run came only after the first draw, and changes the mark with the status', async () => {
+    const { wrapper } = show([pipelineOf('p1')]);
+    const runs = session.runs as unknown as { value: readonly RunModel[] };
+    const chip = () => rowOf(wrapper, 'p1').get('[data-stage-chip="postPreviewCapture"]');
+    expect(chip().find('svg').exists()).toBe(false);
+    for (const [status, icon] of [
+      ['running', LoaderCircle],
+      ['failed', CircleAlert],
+    ] as const) {
+      runs.value = [runOf('p1', { type: 'postPreviewCapture', status })];
+      await flushPromises();
+      expect(hasIcon(wrapper, chip().element, icon)).toBe(true);
+    }
   });
 
   it("keeps the Last run cell for the run in flight and names its stage, and the next run's, by initials", async () => {

@@ -1068,6 +1068,7 @@ describe('a page whose read fails once', () => {
     const api = serve({
       'GET /api/runs/r1': (_init, n) => (n === 1 ? failed(503) : ok(runOf('r1'))),
       'GET /api/runs/r1/audit': () => ok([]),
+      'GET /api/runs/r1/steps': () => ok([]),
     });
     const { wrapper } = await open(api, RunAuditPanel, { contentSourceId: Source, runId: 'r1' });
     expect(wrapper.text()).toContain('could not be loaded.');

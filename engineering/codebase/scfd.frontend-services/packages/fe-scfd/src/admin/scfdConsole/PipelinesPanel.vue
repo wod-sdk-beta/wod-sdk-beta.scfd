@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { computed, ref } from 'vue';
 import { FilterSummary, SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
-import { type RunModel, PipelineStatus, ScfdScopeConstants } from '../../contracts';
+import { type RunModel, PipelineStatus, RunStatus, ScfdScopeConstants } from '../../contracts';
 
 import { wordsOfCode } from './CodeWords';
 import { consoleLocale, consoleTexts } from './ConsoleLanguage';
@@ -20,7 +21,7 @@ import { useConsoleAddress } from './UseConsoleAddress';
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
 import { activeRun, isFailedRun } from './ConsoleFormat';
 
-import { runKindWords, RunTones, StageOrder, WorkInitials, workLabelOf } from './PipelineActivity';
+import { runKindWords, RunMarks, RunTones, StageOrder, WorkInitials, workLabelOf } from './PipelineActivity';
 
 import { autoOffWords, nextAutomaticSchedule } from './PipelineSchedule';
 
@@ -80,6 +81,7 @@ const pipelines = computed(() => {
           kind,
           run,
           at,
+          mark: run && RunMarks[run.status],
           name: run
             ? words.openStageRan(workLabelOf(kind), label, statusWords(run.status), agoOf(at))
             : words.openStage(workLabelOf(kind), label),
@@ -235,7 +237,10 @@ function clearAll() {
                   {{ row.label }}
                 </ConsoleLink>
                 <div class="mt-0.5 break-words text-muted-foreground">{{ row.source }}</div>
-                <div class="mt-2 flex flex-wrap gap-1.5 [--coarse-hit-gap:6px]">
+                <div
+                  class="mt-2 flex flex-wrap gap-1.5 [--coarse-hit-gap:6px]"
+                  v-bind="{ 'data-touch-change': 'dense' }"
+                >
                   <Tooltip v-for="stage in row.stages" :key="stage.kind" :content="stage.hint" :open-delay="200">
                     <ConsoleLink
                       :to="{ kind: PlaceKind.Pipeline, id: row.pipeline.id, stage: stage.kind }"
@@ -243,11 +248,14 @@ function clearAll() {
                       class="inline-flex max-w-full rounded-full hover:opacity-80"
                       :class="['relative', CoarseHitArea.After]"
                     >
+                      <!-- The pill looks for its leading slot once, so a chip that gains a mark is a new pill. -->
                       <InertPill
+                        :key="String(!!stage.mark)"
                         :variant="stage.run ? RunTones[stage.run.status] : InertPillVariant.Dashed"
+                        :is-spinning="stage.run?.status === RunStatus.Running"
                         is-wrapping
-                        class="flex-wrap gap-y-0"
                       >
+                        <template v-if="stage.mark" #leading><Icon :icon="stage.mark" :size="12" /></template>
                         {{ runKindWords(stage.kind, true) }}
                         <span v-if="stage.at" class="font-normal whitespace-nowrap">· {{ shortAgeOf(stage.at) }}</span>
                       </InertPill>

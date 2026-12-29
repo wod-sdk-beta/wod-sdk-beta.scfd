@@ -205,6 +205,15 @@ export const routes: RouteConfig = [
       ),
       pipelinePage(`${StagePath}/runs/:runId`, RouteName.PipelineStageRun, titleHandle('runAudit'), PipelineTab.Logs),
       {
+        path: 'runs/:runId',
+        id: RouteName.Run,
+        handle: titleHandle('runAudit'),
+        lazy: lazyPage(
+          () => import('../../presentation/console/pages/RunAddressPage.vue'),
+          (route) => ({ runId: String(route.params['runId'] ?? '') }),
+        ),
+      },
+      {
         path: 'subjects',
         id: RouteName.Subjects,
         handle: pageHandle('subjects'),

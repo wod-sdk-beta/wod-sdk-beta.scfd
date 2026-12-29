@@ -14,11 +14,11 @@ import { useScfdConsole } from './ScfdConsole';
 import { useLanguageRead } from './UseLanguageRead';
 import { PipelinePollMs } from './UsePipelineStages';
 
-/** How often a run on a canvas is read at most, and polled without a run feed (ms). @internal */
+/** How often a run is read at most, and one on a canvas is polled without a run feed (ms). @internal */
 const CanvasPollMs = 1000;
 
-/** How often a run on a canvas is polled while a run feed names its changes (ms). @internal */
-const FedCanvasPollMs = 5000;
+/** How often a run is polled while a run feed names its changes (ms). @internal */
+const FedPollMs = 5000;
 
 /** The shortest time between two reads of what the steps of a run at work did (ms). @internal */
 const TotalsPollMs = 2000;
@@ -35,7 +35,7 @@ export interface RunAuditOptions {
   readonly stage?: PipelineStageKind | undefined;
   /** The run as the caller already knows it, shown until the first read lands. */
   readonly initialRun?: RunModel | undefined;
-  /** Whether a canvas follows the run: it asks oftener and for the newest attempts first. */
+  /** Whether a canvas follows the run: it polls oftener without a feed, and asks for the newest attempts first. */
   readonly isCanvas: boolean;
   /** Whether what each step did over the whole run is read too, and shown until the reader chooses an attempt. */
   readonly hasTotals?: boolean | undefined;
@@ -54,7 +54,7 @@ export function useRunAudit(options: MaybeRefOrGetter<RunAuditOptions>) {
   const { data: totals } = totalSlot;
   /** When the run was last asked for (epoch milliseconds). */
   const askedAt = ref(0);
-  /** When the totals are due again (epoch milliseconds); never once those of an ended run are in. */
+  /** When the totals are due again (`performance.now()`); never once those of an ended run are in. */
   let totalsDueAt = 0;
   const failed = ref(false);
   /** Whether the attempts of the run asked for were read at least once. */
@@ -126,7 +126,7 @@ export function useRunAudit(options: MaybeRefOrGetter<RunAuditOptions>) {
     }
     // Read the attempts after the status so a terminal snapshot includes its last finished step.
     const isOver = !isActiveRun(execution.value!);
-    const now = Date.now();
+    const now = performance.now();
     const areTotalsDue = hasTotals && (isOver ? totalsDueAt < Infinity : now >= totalsDueAt);
     const [steps, sums] = await Promise.all([
       attemptSlot.land(signal, () => api.audit(runId, offset.value, RunAuditLimit, reading, isCanvas)),
@@ -168,8 +168,8 @@ export function useRunAudit(options: MaybeRefOrGetter<RunAuditOptions>) {
   /** Whether the run may still change, or its last read failed. */
   const isFollowed = computed(() => isAskable.value && (active.value || (!!run.value && failed.value)));
   const pollMs = computed(() => {
-    if (!asked.value.isCanvas) return PipelinePollMs;
-    return session.isRunFeedLive.value ? FedCanvasPollMs : CanvasPollMs;
+    if (session.isRunFeedLive.value) return FedPollMs;
+    return asked.value.isCanvas ? CanvasPollMs : PipelinePollMs;
   });
 
   function poll() {
@@ -187,12 +187,12 @@ export function useRunAudit(options: MaybeRefOrGetter<RunAuditOptions>) {
     { immediate: true },
   );
 
-  /** Reads a canvas's run for the changes the feed names together; a page out of sight reads once it is seen. */
+  /** Reads the run for the changes the feed names together; a page out of sight reads once it is seen. */
   const changes = createBundledRead(async () => {
     if (isAskable.value && !document.hidden) await read.start();
   }, CanvasPollMs);
   const stopListening = session.onRunChanged((runId) => {
-    if (asked.value.isCanvas && (runId ? runId === asked.value.runId : isFollowed.value)) changes.note();
+    if (runId ? runId === asked.value.runId : isFollowed.value) changes.note();
   });
   onScopeDispose(() => {
     stopListening();

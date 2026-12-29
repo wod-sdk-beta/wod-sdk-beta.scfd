@@ -36,8 +36,8 @@ The handle has `el`, `fit()`, `reveal(id)` and `focusNode(id)`.
 
 - Kinds: a step is a card, a trigger a dashed card, a store a disc.
 - A badge wider than its column goes on in a second line, broken only at a `·` between two figures.
-- States: planned, pending, running, completed, failed, skipped, interrupted. Each but planned has its own mark in the
-  corner beside its ring, so none is told by colour alone. Running and failed glow.
+- States: planned, pending, running, completed, failed, skipped, interrupted. Each but planned has its own mark
+  (`FlowNodeMarks`) in the corner beside its ring, so none is told by colour alone. Running and failed glow.
 - Connectors: dashed while waiting, moving into a node at work, solid when passed, faded into a skipped node, red into a
   failed one. Between neighbours they are straight; any other runs out between two columns and enters its target from
   above, under the head of the target's lane. Two routed connectors into one lane share that room.

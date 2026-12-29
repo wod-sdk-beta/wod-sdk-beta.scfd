@@ -63,6 +63,8 @@ export type ConsolePlace =
       readonly stage?: PipelineStageKind;
       readonly tab?: PipelineTab;
       readonly run?: string;
+      /** The stage the run history of Logs and of a run's page keeps to (`?stage=`); other tabs ignore it. */
+      readonly filter?: string;
       /** The runs the canvas shows in place of the latest, one per stage at most (`?run=`); other tabs ignore them. */
       readonly canvasRuns?: readonly string[];
     }
@@ -71,12 +73,18 @@ export type ConsolePlace =
   | { readonly kind: typeof PlaceKind.Subscribers; readonly section?: string }
   | { readonly kind: typeof PlaceKind.Access };
 
+/** How a place is opened. */
+export interface PlaceOpening {
+  /** Whether the place takes the open one's step in the history, so Back skips an address that only leads on. */
+  readonly isReplacing?: boolean;
+}
+
 /** Lets panels link to places: the host app resolves each place to its own route. */
 export interface ConsoleNavigation {
   /** The place's address, for the link's `href`. */
   href(place: ConsolePlace): string;
   /** Opens the place in the app, without reloading the page. */
-  go(place: ConsolePlace): void;
+  go(place: ConsolePlace, opening?: PlaceOpening): void;
   /** The host's router, which then holds the page filters; omitted, they sit in the window's address. */
   readonly router?: ConsoleRouter;
 }
@@ -234,6 +242,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     tenantState: shallowReadonly(pool.tenants.state),
     subscriptions: shallowReadonly(pool.subscriptions.data),
     subscriptionState: shallowReadonly(pool.subscriptions.state),
+    readSubscriptions: pool.readSubscriptions,
     registerTenant: subscribers.registerTenant,
     subscribe: subscribers.subscribe,
 

@@ -4,6 +4,7 @@ export {
   useScfdConsole,
   type ConsoleNavigation,
   type ConsolePlace,
+  type PlaceOpening,
   type ScfdConsole,
   type ScfdConsoleOptions,
   type PostDetails,
@@ -41,6 +42,7 @@ export type { ContentSourcesGalleryState } from './scfdConsole/UseContentSources
 export { default as AvailableContentSources } from './scfdConsole/AvailableContentSources.vue';
 export { default as ContentPublishersDialog } from './scfdConsole/ContentPublishersDialog.vue';
 export { default as ContentSourcePanel } from './scfdConsole/ContentSourcePanel.vue';
+export { default as RunAddressPanel } from './scfdConsole/RunAddressPanel.vue';
 export { default as RunAuditPanel } from './scfdConsole/RunAuditPanel.vue';
 export { default as PipelinesPanel } from './scfdConsole/PipelinesPanel.vue';
 export { default as PipelinePanel } from './scfdConsole/PipelinePanel.vue';

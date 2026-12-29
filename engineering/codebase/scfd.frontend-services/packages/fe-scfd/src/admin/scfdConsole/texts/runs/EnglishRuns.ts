@@ -178,7 +178,10 @@ export const EnglishRuns = {
     /** The subjects of a failed read. */
     read: { audit: 'The run audit', details: 'Some run details' },
     loading: 'Loading run…',
+    notFound: 'Run not found',
+    notFoundNote: 'This run is not among the runs you can see.',
     title: (work: string) => `${work} run`,
+    stepTotals: 'Step totals',
     stepAttempts: 'Step attempts',
     waiting: 'Waiting for the worker.',
     noneOnPage: 'No recorded attempts on this page.',

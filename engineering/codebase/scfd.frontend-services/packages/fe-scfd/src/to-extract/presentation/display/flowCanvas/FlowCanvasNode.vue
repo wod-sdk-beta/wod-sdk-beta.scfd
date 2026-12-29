@@ -1,17 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleMinus,
-  CirclePause,
-  Clock,
-  LoaderCircle,
-  type LucideIcon,
-} from 'lucide-vue-next';
+import type { LucideIcon } from 'lucide-vue-next';
 import { FlowMetrics, type PlacedFlowNode } from './FlowLayout';
 import { FlowNodeKind } from './FlowNodeKind';
+import { FlowNodeMarks } from './FlowNodeMarks';
 import { FlowNodeState } from './FlowNodeState';
 
 /** One node of a flow as a button: its box with a state ring and mark, then its texts and figures. */
@@ -46,26 +39,30 @@ const Glow = 'shadow-[0_0_20px_3px_color-mix(in_srgb,currentColor_32%,transparen
 
 const Looks: Record<FlowNodeState, StateLook> = {
   [FlowNodeState.Planned]: { ring: 'ring-1 ring-border-strong' },
-  [FlowNodeState.Pending]: { ring: 'ring-1 ring-border-strong', mark: Clock, tone: 'text-muted-foreground' },
+  [FlowNodeState.Pending]: {
+    ring: 'ring-1 ring-border-strong',
+    mark: FlowNodeMarks.pending,
+    tone: 'text-muted-foreground',
+  },
   [FlowNodeState.Running]: {
     ring: 'ring-2 ring-info',
     glow: `${Glow} text-info motion-safe:animate-pulse`,
-    mark: LoaderCircle,
+    mark: FlowNodeMarks.running,
     tone: 'text-info motion-safe:animate-spin',
   },
-  [FlowNodeState.Completed]: { ring: 'ring-2 ring-success/70', mark: CircleCheck, tone: 'text-success' },
+  [FlowNodeState.Completed]: { ring: 'ring-2 ring-success/70', mark: FlowNodeMarks.completed, tone: 'text-success' },
   [FlowNodeState.Failed]: {
     ring: 'ring-2 ring-destructive',
     glow: `${Glow} text-destructive`,
-    mark: CircleAlert,
+    mark: FlowNodeMarks.failed,
     tone: 'text-destructive',
   },
   [FlowNodeState.Skipped]: {
     ring: 'ring-1 ring-border-strong',
-    mark: CircleMinus,
+    mark: FlowNodeMarks.skipped,
     tone: 'text-muted-foreground',
   },
-  [FlowNodeState.Interrupted]: { ring: 'ring-2 ring-warning', mark: CirclePause, tone: 'text-warning' },
+  [FlowNodeState.Interrupted]: { ring: 'ring-2 ring-warning', mark: FlowNodeMarks.interrupted, tone: 'text-warning' },
 };
 
 /** The box of each kind: a card, a dashed card for what starts a lane, a disc for what waits. @internal */

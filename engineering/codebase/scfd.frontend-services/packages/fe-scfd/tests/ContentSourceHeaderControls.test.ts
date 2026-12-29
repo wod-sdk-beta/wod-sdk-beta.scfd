@@ -2,7 +2,9 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { Activity, Clock, ClockAlert, FastForward, Hourglass, Pause, SearchCheck, Square } from 'lucide-vue-next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
+import { moveConsoleClock } from '../src/admin/scfdConsole/ConsoleClock';
+import { ConsoleLanguage, showConsoleLanguage } from '../src/admin/scfdConsole/ConsoleLanguage';
 import ContentSourceHeader from '../src/admin/scfdConsole/ContentSourceHeader.vue';
 import ContentSourceHeaderReading from '../src/admin/scfdConsole/ContentSourceHeaderReading.vue';
 import { type ActionOptions, ScfdConsoleKey } from '../src/admin/scfdConsole/ScfdConsole';
@@ -451,6 +453,55 @@ describe('the run control', () => {
       }).wrapper,
     );
     expect(look(finished).state).toBe('scheduled');
+  });
+
+  it('says how long the run at work has lasted, from its first full minute, and moves with the clock', async () => {
+    const startedAt = (time: string) => ({ ...run('a', 'running'), startedAtUtc: `2026-11-10T${time}Z` });
+    const words = (wrapper: ReturnType<typeof mount>) => runControl(wrapper).get('[data-knob-words]').text();
+    const { wrapper } = mountHeader({ runs: [startedAt('11:59:01')] });
+    expect(words(wrapper)).toBe('running');
+
+    vi.setSystemTime(new Date('2026-11-10T12:03:00Z'));
+    moveConsoleClock();
+    await nextTick();
+    expect(words(wrapper)).toBe('running · 3 min');
+    expect(words(mountHeader({ runs: [startedAt('10:58:00')] }).wrapper)).toBe('running · 1 h 5 min');
+  });
+
+  it('moves the wait for the next run and the age of the last one with the same clock', async () => {
+    const { wrapper } = mountHeader();
+    const words = () => [reading(wrapper).text(), runControl(wrapper).get('[data-knob-words]').text()];
+    expect(words()).toEqual(['last successful collection 3 h', 'next scheduled run 2 h']);
+    vi.setSystemTime(new Date('2026-11-10T13:00:00Z'));
+    moveConsoleClock();
+    await nextTick();
+    expect(words()).toEqual(['last successful collection 4 h', 'next scheduled run 1 h']);
+  });
+
+  it('counts no time for a run that waits, or whose start is not known', () => {
+    const words = (runs: RunModel[]) => runControl(mountHeader({ runs }).wrapper).get('[data-knob-words]').text();
+    const startedAtUtc = '2026-11-10T11:00:00Z';
+    expect(words([run('a', 'queued')])).toBe('queued');
+    expect(words([{ ...run('a', 'paused'), startedAtUtc }])).toBe('paused');
+    expect(words([run('a', 'running')])).toBe('running');
+  });
+
+  it('keeps the status and the time in full in the title, where a longer language is cut short', async () => {
+    const { wrapper } = mountHeader({ runs: [{ ...run('a', 'running'), startedAtUtc: '2026-11-10T11:57:00Z' }] });
+    const shown = () => {
+      const words = runControl(wrapper).get('[data-knob-words]');
+      return [words.text(), words.get('[title]').attributes('title')].map((text) => text?.replace(/\u00a0/g, ' '));
+    };
+    try {
+      await showConsoleLanguage(ConsoleLanguage.Russian);
+      await nextTick();
+      expect(shown()).toEqual(['выполняется · 3 мин', 'выполняется · 3 мин']);
+      await showConsoleLanguage(ConsoleLanguage.Uzbek);
+      await nextTick();
+      expect(shown()).toEqual(['bajarilmoqda · 3 daq', 'bajarilmoqda · 3 daqiqa']);
+    } finally {
+      await showConsoleLanguage(ConsoleLanguage.English);
+    }
   });
 
   it('stops every run of the source: the knob spins, then slides back once no run remains', async () => {

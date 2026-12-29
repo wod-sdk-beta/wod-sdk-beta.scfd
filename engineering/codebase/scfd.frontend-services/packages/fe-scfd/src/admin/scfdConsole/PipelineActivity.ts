@@ -1,7 +1,9 @@
 import { capitalize } from '@wod-sdk-beta/fe/foundation/formatters';
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
+import type { LucideIcon } from 'lucide-vue-next';
 import { type PipelineStageModel, type RunModel, PipelineStageKind, WorkType } from '../../contracts';
 import { codeToWords } from '../../to-extract/foundation/formatters/Text';
+import { FlowNodeMarks } from '../../to-extract/presentation/display/flowCanvas';
 import { consoleLocale, consoleTable, consoleTexts } from './ConsoleLanguage';
 import { distinctReasonWords } from './RunWords';
 
@@ -48,6 +50,18 @@ export const RunTones = {
   interrupted: InertPillVariant.Warning,
   paused: InertPillVariant.Warning,
 } as const satisfies Record<RunModel['status'], InertPillVariant>;
+
+/** Each status's mark, that of a step which stands the same; statuses of one tone share one. */
+export const RunMarks = {
+  queued: FlowNodeMarks.pending,
+  running: FlowNodeMarks.running,
+  completed: FlowNodeMarks.completed,
+  partial: FlowNodeMarks.interrupted,
+  failed: FlowNodeMarks.failed,
+  cancelled: FlowNodeMarks.skipped,
+  interrupted: FlowNodeMarks.interrupted,
+  paused: FlowNodeMarks.interrupted,
+} as const satisfies Record<RunModel['status'], LucideIcon>;
 
 /** One fact of a run's counts; `isFailure` marks the failed items, which a view tints. */
 export interface RunCountPart {

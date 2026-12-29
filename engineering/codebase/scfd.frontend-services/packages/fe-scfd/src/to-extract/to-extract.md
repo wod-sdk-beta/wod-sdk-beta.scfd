@@ -72,9 +72,9 @@ Present in the pinned 0.0.97 and in the newer source, so nothing here copies the
 
 ## router
 
-| File under `router/`        | Holds                                                                                                | SCFD uses it in                                     |
-| --------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `hooks/UseFilterAddress.ts` | `useFilterAddress` and, for filters of one text each, `useTextFilterAddress`: filters in the address | the source filter bar, Runs, Pipelines and Subjects |
+| File under `router/`        | Holds                                                                                                | SCFD uses it in                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `hooks/UseFilterAddress.ts` | `useFilterAddress` and, for filters of one text each, `useTextFilterAddress`: filters in the address | the filter bar, Runs, Pipelines, Logs, Discoveries |
 
 - It takes the app's router as an option and falls back to the window's address, so it needs no vue-router. A binding in
   `router/adapters/vueRouter/hooks` can pass `useRouter()`.

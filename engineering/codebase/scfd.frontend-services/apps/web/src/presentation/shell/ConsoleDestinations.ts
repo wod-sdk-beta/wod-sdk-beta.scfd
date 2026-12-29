@@ -98,7 +98,9 @@ export const ConsoleSections: readonly ConsoleSection[] = [
       within: ContentSourceRoutes,
     }),
     destination('available', RouteName.Available, ConsoleIconKey.Available, { operatorOnly: true }),
-    destination('pipelines', RouteName.Pipelines, ConsoleIconKey.Pipelines, { within: PipelineRoutes }),
+    destination('pipelines', RouteName.Pipelines, ConsoleIconKey.Pipelines, {
+      within: [...PipelineRoutes, RouteName.Run],
+    }),
     destination('subjects', RouteName.Subjects, ConsoleIconKey.Subjects, { within: [RouteName.Subject] }),
   ]),
   group('deliver', [destination('subscribers', RouteName.Subscribers, ConsoleIconKey.Subscribers)]),

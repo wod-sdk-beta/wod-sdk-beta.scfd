@@ -22,7 +22,8 @@ screens a console composes.
   inline feedback. The provider's optional `ScfdClient` works in every form. Without a client it offers an API-key
   connection held only in memory, and makes no authenticated requests until the user connects. The host app owns routes
   and the frame; its `navigation` option resolves each `ConsolePlace` a panel links to, and that option's `router` (a Vue
-  Router) keeps the page filters in the address; without it they are written to the window's address.
+  Router) keeps the page filters in the address; without it they are written to the window's address. `go` may be asked
+  with `isReplacing` to open a place in the open one's step of the history.
 - **Identity** — a host can supply a managed cookie client, sign-in path, granted permissions and account slot.
   `RegistryClientOptions` forwards the frontend SDK's `scope`, `onUnauthorized` and `antiforgery` options to all
   three SCFD clients. The app composes the shared BFF strategy; the panels hold no client secret or OIDC token.
@@ -83,7 +84,7 @@ theme. The service applies the `platform` chalk/forest ambient-glass theme.
 - An evidence key is the field's JSON path as the flags name it: `occurrences[0]`, `prices[1]`, `registration.opens`, `registration.deadline`, `price` or `rentalTerms.deposit`.
 - A pass's attempts are every call the inference log holds for it over the revision its answer is about, oldest first: failed calls and earlier re-runs beside the one whose id is `inferenceId`; empty for a rule's answer or without an inference log.
 - `CatalogContentSourceModel` is one source the image registers, a publisher or a site, keyed like `ocharo.afisha`, with whether this instance turned it on; operators read the whole catalog.
-- `createSubjectsClient` implements `ISubjectsBroker` over `api/subjects`, over the pool: search, a subject with its occurrences by year, its posts page by page, the calendar of occurrences and the change feed; every read needs `posts:read`.
+- `createSubjectsClient` implements `ISubjectsBroker` over `api/subjects`, over the pool: the subjects page by page or the best matches of a name, a subject with its occurrences by year, its posts page by page, the calendar of occurrences and the change feed; every read needs `posts:read`.
 
 ## Package build
 

@@ -15,6 +15,7 @@ import {
 import type { PipelineDiscoveryModel } from '../../contracts/PipelineStagesModel';
 
 import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
+import { useTextFilterAddress } from '../../to-extract/router/hooks/UseFilterAddress';
 import { wordsOfCode } from './CodeWords';
 import { consoleTexts } from './ConsoleLanguage';
 import { createLatestRead, createReadSlot, timed } from './ConsoleRead';
@@ -25,10 +26,11 @@ import { useScfdConsole } from './ScfdConsole';
 import ConsoleLink from './ConsoleLink.vue';
 import { agoOf, clockOf, dateTimeOf } from './DateWords';
 import { webUrlOf } from './WebAddresses';
+import { useConsoleAddress } from './UseConsoleAddress';
 import { useLanguageRead } from './UseLanguageRead';
 import { type CursorPage, DiscoveryStatus } from '../../contracts';
 
-import { Padding, Radius, Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, Padding, Radius, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { DiscoveryFilter } from './DiscoveryFilter';
 
 import { PlaceKind } from './PlaceKind';
@@ -41,6 +43,10 @@ const texts = computed(() => consoleTexts().pipelines);
 const words = computed(() => texts.value.discoveries);
 const client = computed(() => session.client.value?.pipelineStages);
 const filter = ref<DiscoveryFilter>(DiscoveryFilter.All);
+useTextFilterAddress(
+  { status: { state: filter, unset: DiscoveryFilter.All, choices: Object.values(DiscoveryFilter) } },
+  useConsoleAddress(),
+);
 const NoRows: CursorPage<PipelineDiscoveryModel> = { data: [], next: '', hasMore: false };
 const { data: page, state: readState, land, reset } = createReadSlot(NoRows);
 const rows = computed(() => page.value.data);
@@ -69,10 +75,6 @@ const StateTones: Readonly<Record<DiscoveryStatus, InertPillVariant>> = {
 function restart() {
   if (cursors.value.length > 1) cursors.value = [undefined];
 }
-function filterBy(value: DiscoveryFilter) {
-  restart();
-  filter.value = value;
-}
 function showNext() {
   cursors.value = [...cursors.value, page.value.next];
 }
@@ -90,7 +92,7 @@ function load() {
   reset();
   return read.start();
 }
-watch(() => props.pipelineId, restart);
+watch([() => props.pipelineId, filter], restart);
 watch([client, () => props.pipelineId, cursors, filter], load, { immediate: true });
 useLanguageRead(read.start);
 onScopeDispose(read.cancel);
@@ -104,12 +106,7 @@ onScopeDispose(read.cancel);
         <div class="flex items-center gap-2 text-sm">
           <span>{{ words.status }}</span>
           <div class="w-32">
-            <ChoicePicker
-              :model-value="filter"
-              :choices="states"
-              :label="words.status"
-              @update:model-value="filterBy"
-            />
+            <ChoicePicker v-model="filter" :choices="states" :label="words.status" />
           </div>
         </div>
       </div>
@@ -139,6 +136,7 @@ onScopeDispose(read.cancel);
                   v-if="item.postId"
                   :to="{ kind: PlaceKind.Source, id: contentSourceId, post: item.postId }"
                   class="break-words text-primary hover:underline"
+                  :class="['relative', CoarseHitArea.After]"
                 >
                   {{ item.title || words.untitled }}
                 </ConsoleLink>
@@ -148,6 +146,7 @@ onScopeDispose(read.cancel);
                   target="_blank"
                   rel="noopener noreferrer"
                   class="break-words text-primary hover:underline"
+                  :class="['relative', CoarseHitArea.After]"
                 >
                   {{ item.title || words.untitled }}
                 </a>
@@ -167,6 +166,7 @@ onScopeDispose(read.cancel);
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-primary hover:underline"
+                :class="['relative', CoarseHitArea.After]"
               >
                 {{ words.page }}
               </a>

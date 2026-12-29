@@ -127,6 +127,14 @@ export function shortAgeOf(value?: string, now = consoleNow()) {
   return formatShortAge(value, now, ViewerTimeZone, { ...spanWords(), ...consoleTexts().dates.short }) ?? NoValue;
 }
 
+/** How long a run at work has lasted, from its first full minute on: `3 min`, `1 h 5 min`; compact cuts units short. */
+export function lastedOf(startedAt: string | undefined, compact: boolean, now = consoleNow()) {
+  const start = viewerInstant(startedAt);
+  const minutes = start ? Math.floor((now.getTime() - start.getTime()) / MillisecondsPerMinute) : 0;
+  const words = { ...spanWords(), ...(compact && consoleTexts().dates.short) };
+  return minutes > 0 ? formatSpan(minutes, words, true) : undefined;
+}
+
 /** How long a run took: `took 40 s`, `took 4 min`, `took 1 h 5 min`; nothing until both times are known. */
 export function tookWords(startedAt?: string, finishedAt?: string) {
   const length = formatElapsed(startedAt, finishedAt, ViewerTimeZone, spanWords());

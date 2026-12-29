@@ -95,10 +95,25 @@ function stepsOf({ stage, attempt, whole, isActive }: CanvasStage): PipelineStep
   );
 }
 
+/** A count in the reader's own digits, where there is one. @internal */
+const countOf = (count?: number) => (count === undefined ? undefined : formatNumber(count, consoleLocale()));
+
+/** How often the whole run carried a step out, by how it ended; nothing stands for a count of none. */
+export function stepCounts(total: RunStepModel | undefined, isActive: boolean) {
+  const words = consoleTexts().pipelines.canvasRuns.counts;
+  const { completed, failed, skipped, interrupted, running } = total ?? {};
+  return [
+    { id: 'completed', label: words.completed, value: countOf(completed || undefined) },
+    { id: 'failed', label: words.failed, value: countOf(failed || undefined) },
+    { id: 'skipped', label: words.skipped, value: countOf(skipped || undefined) },
+    { id: 'interrupted', label: words.interrupted, value: countOf(interrupted || undefined) },
+    { id: 'running', label: words.running, value: isActive ? countOf(running || undefined) : undefined },
+  ];
+}
+
 /** The figures of a step, in the attempt or the whole run it is shown for; the ones it has. */
 export function stepFigures({ operation, total }: PipelineStep) {
   const counts = total ?? operation?.result;
-  const countOf = (count?: number) => (count === undefined ? undefined : formatNumber(count, consoleLocale()));
   return {
     elapsed: total ? totalElapsed(total) : operationElapsed(operation),
     input: countOf(counts?.input),

@@ -5,6 +5,7 @@ import { Card, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { type PipelineStageKind, type PipelineStageModel, type RunModel, WorkType } from '../../contracts';
 import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
+import { useTextFilterAddress } from '../../to-extract/router/hooks/UseFilterAddress';
 import { activeRun } from './ConsoleFormat';
 import { consoleTexts } from './ConsoleLanguage';
 import ConsoleLink from './ConsoleLink.vue';
@@ -17,6 +18,7 @@ import RunAuditPanel from './RunAuditPanel.vue';
 import RunFacts from './RunFacts.vue';
 import { statusWords } from './RunWords';
 import { useScfdConsole } from './ScfdConsole';
+import { useConsoleAddress } from './UseConsoleAddress';
 
 /** The run filter that keeps every stage's runs. @internal */
 const AllStages = 'all';
@@ -44,14 +46,24 @@ const props = defineProps<{
 const session = useScfdConsole();
 const { runsState } = session;
 const texts = computed(() => consoleTexts().pipelines);
+const kind = ref<WorkType | typeof AllStages>(AllStages);
+useTextFilterAddress(
+  { stage: { state: kind, unset: AllStages, choices: Object.values(WorkType) } },
+  useConsoleAddress(),
+);
+/** The pipeline's page, the history kept to its chosen stage as a run is opened from it. */
 const place = computed(() => ({
   kind: PlaceKind.Pipeline,
   id: props.pipelineId,
-  ...(props.stage ? { stage: props.stage } : {}),
+  ...(props.stage ? { stage: props.stage } : kind.value === AllStages ? {} : { filter: kind.value }),
 }));
-const kind = ref<WorkType | typeof AllStages>(AllStages);
 const kinds = computed(() => [
-  ...new Set([...props.stages.map((stage) => stage.type), ...props.runs.map((run) => run.type)]),
+  ...new Set([
+    ...props.stages.map((stage) => stage.type),
+    ...props.runs.map((run) => run.type),
+    // The address may name a stage before the section's stages are read, or one it has no run of.
+    ...(kind.value === AllStages ? [] : [kind.value]),
+  ]),
 ]);
 const choices = computed(() => [
   { value: AllStages, label: texts.value.page.allStages },

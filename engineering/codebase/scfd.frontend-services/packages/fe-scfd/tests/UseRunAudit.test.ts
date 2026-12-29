@@ -93,15 +93,15 @@ afterEach(() => {
   for (const call of Object.values(calls)) call.mockReset();
 });
 
-/** Follows a run the way a canvas does. */
-async function follow({ hasTotals = true } = {}) {
+/** Follows a run the way a canvas does, or a run's log. */
+async function follow({ hasTotals = true, isCanvas = true } = {}) {
   const runId = ref('run-1');
   let audit!: ReturnType<typeof useRunAudit>;
   const options = computed(() => ({
     contentSourceId: 'source-1',
     pipelineId: 'pipeline-1',
     runId: runId.value,
-    isCanvas: true,
+    isCanvas,
     hasTotals,
   }));
   const wrapper = mount({
@@ -123,6 +123,13 @@ describe('the totals of a followed run', () => {
     expect([calls.audit.mock.calls.length, calls.runSteps.mock.calls.length]).toEqual([2, 1]);
     await vi.advanceTimersByTimeAsync(5000);
     expect([calls.audit.mock.calls.length, calls.runSteps.mock.calls.length]).toEqual([7, 4]);
+  });
+
+  it('are read on after the device’s clock was set back', async () => {
+    await follow();
+    vi.setSystemTime(Date.now() - 2 * 3_600_000);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(calls.runSteps.mock.calls.length).toBeGreaterThan(1);
   });
 
   it('are read once more when the run has ended, and never after it', async () => {
@@ -269,5 +276,32 @@ describe('a canvas beside a live run feed', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(calls.audit).toHaveBeenCalledTimes(2);
     expect(audit.attempts.value).toBe(shown);
+  });
+});
+
+describe("a run's log beside a live run feed", () => {
+  const reads = () => [calls.run.mock.calls.length, calls.audit.mock.calls.length, calls.runSteps.mock.calls.length];
+
+  it('reads the run, its attempts and its totals when the feed names it, and polls only as a fallback', async () => {
+    isRunFeedLive.value = true;
+    const { audit } = await follow({ isCanvas: false });
+    await vi.advanceTimersByTimeAsync(4500);
+    expect(reads()).toEqual([1, 1, 1]);
+    say('another run');
+    server.status = 'completed';
+    say('run-1');
+    await vi.advanceTimersByTimeAsync(300);
+    expect([reads(), audit.run.value?.status]).toEqual([[2, 2, 2], 'completed']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reads()).toEqual([2, 2, 2]);
+  });
+
+  it('polls every four seconds without the feed, the attempts oldest first', async () => {
+    await follow({ isCanvas: false });
+    await vi.advanceTimersByTimeAsync(3900);
+    expect(reads()).toEqual([1, 1, 1]);
+    await vi.advanceTimersByTimeAsync(4100);
+    expect(reads()).toEqual([3, 3, 3]);
+    expect(calls.audit.mock.lastCall?.at(-1)).toBe(false);
   });
 });

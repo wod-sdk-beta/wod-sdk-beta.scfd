@@ -52,6 +52,8 @@ export const RouteName = {
   PipelineStageDiscoveries: 'pipeline-stage-discoveries',
   /** Refers to the pipeline stage run route. */
   PipelineStageRun: 'pipeline-stage-run',
+  /** Refers to the route of a run named alone. */
+  Run: 'run',
   /** Refers to the subjects route. */
   Subjects: 'subjects',
   /** Refers to the subject route. */

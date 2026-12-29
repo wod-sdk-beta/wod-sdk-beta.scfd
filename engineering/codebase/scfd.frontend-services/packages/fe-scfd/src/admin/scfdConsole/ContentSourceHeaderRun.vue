@@ -25,6 +25,7 @@ import { consoleTexts } from './ConsoleLanguage';
 import { isReadKnown } from './ConsoleRead';
 import { contentSourceProfileSchema } from './ContentSourceProfileSchema';
 import { ContentSourceControlLabels } from './ContentSourceWords';
+import { lastedOf } from './DateWords';
 import KnobButton from './KnobButton.vue';
 import { KnobSide } from './KnobSide';
 import { KnobTone } from './KnobTone';
@@ -109,10 +110,20 @@ const current = computed(() => {
   // The stored run, so a run an unavailable source left queued can still be stopped.
   const collection = props.source.lastPostFollowUpCapture;
   const stored = collection && !session.runs.value.some((run) => run.id === collection.runId) ? [collection] : [];
-  return activeRun<{ readonly status: RunStatus }>([...loaded, ...stored]);
+  return activeRun<{ readonly status: RunStatus; readonly startedAtUtc?: string }>([...loaded, ...stored]);
 });
 const running = computed(() => current.value !== undefined);
-const runWords = computed(() => statusWords(current.value?.status ?? RunStatus.Running));
+/** The run's status and, while it is at work, how long it has lasted; a run that waits counts no time. */
+const runWords = computed(() => {
+  const { status = RunStatus.Running, startedAtUtc } = current.value ?? {};
+  const startedAt = status === RunStatus.Running ? startedAtUtc : undefined;
+  const words = statusWords(status);
+  return {
+    status: words,
+    lasted: lastedOf(startedAt, true),
+    title: [words, lastedOf(startedAt, false)].filter(Boolean).join(' · '),
+  };
+});
 /** What a press of the run control is doing; the runs themselves come from the session's data. */
 const phase = ref<RunPhase>(RunPhase.Idle);
 /** The server's reason for the last refused start; empty when it gave none. */
@@ -227,7 +238,7 @@ function pressRun() {
     <span
       :tabindex="runWhy ? 0 : undefined"
       :aria-label="runWhy || undefined"
-      class="flex min-w-0 rounded-full @min-[48rem]/source:max-w-44 @min-[48rem]/source:min-w-40"
+      class="flex min-w-0 rounded-full @min-[48rem]/source:max-w-56 @min-[48rem]/source:min-w-40"
       :class="FocusRing.Default"
     >
       <KnobButton
@@ -248,7 +259,16 @@ function pressRun() {
         <span v-if="stopFailed" class="min-w-0 truncate" :title="ContentSourceControlLabels.StopFailed">
           {{ ContentSourceControlLabels.StopFailed }}
         </span>
-        <span v-else-if="runActive" class="min-w-0 truncate" :title="runWords">{{ runWords }}</span>
+        <!-- One line high, its last line on top: a control too narrow for both words shows the time and wraps the status away. -->
+        <span
+          v-else-if="runActive && runWords.lasted"
+          class="flex h-[1lh] min-w-0 flex-wrap-reverse content-end overflow-hidden"
+          :title="runWords.title"
+        >
+          <span class="whitespace-pre">{{ `${runWords.status} · ` }}</span>
+          <span class="max-w-full truncate tabular-nums">{{ runWords.lasted }}</span>
+        </span>
+        <span v-else-if="runActive" class="min-w-0 truncate" :title="runWords.title">{{ runWords.status }}</span>
         <span
           v-else-if="runState === RunControlState.Failed"
           class="min-w-0 truncate"

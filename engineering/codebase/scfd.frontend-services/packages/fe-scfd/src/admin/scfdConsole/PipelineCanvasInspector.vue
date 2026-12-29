@@ -3,15 +3,14 @@ import { computed } from 'vue';
 import { Card, InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import { CoarseHitArea, FocusRing, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import type { RunModel } from '../../contracts/EngineModels';
-import { formatNumber } from '../../to-extract/foundation/i18n/NumberFormatters';
 import { FlowNodeKind } from '../../to-extract/presentation/display/flowCanvas';
-import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { consoleTexts } from './ConsoleLanguage';
 import ConsoleLink from './ConsoleLink.vue';
 import { dateTimeOf } from './DateWords';
 import { modelLabel } from './ModelAnswerWords';
 import { OperationState } from './OperationState';
 import { modelOfStage } from './PipelineActivity';
-import { httpAnswerOf, stepFigures, type CanvasStage, type PipelineCanvasNode } from './PipelineCanvasPlan';
+import { httpAnswerOf, stepCounts, stepFigures, type CanvasStage, type PipelineCanvasNode } from './PipelineCanvasPlan';
 import { stepStateWords } from './PipelineCanvasWords';
 import PipelineStageCard from './PipelineStageCard.vue';
 import { CallModel, StepTones } from './PipelineSteps';
@@ -42,23 +41,6 @@ const result = computed(() => step.value?.operation?.result);
 const total = computed(() => step.value?.total);
 const attempt = computed(() => (step.value?.operation ? props.entry.attempt : undefined));
 
-/** How often the whole run carried the step out, by how it ended; a count of none is left out. */
-const counts = computed(() => {
-  const text = wholeWords.value.counts;
-  const { completed, failed, skipped, interrupted, running } = total.value ?? {};
-  return [
-    { id: 'completed', label: text.completed, value: countWords(completed) },
-    { id: 'failed', label: text.failed, value: countWords(failed) },
-    { id: 'skipped', label: text.skipped, value: countWords(skipped) },
-    { id: 'interrupted', label: text.interrupted, value: countWords(interrupted) },
-    { id: 'running', label: text.running, value: props.entry.isActive ? countWords(running) : undefined },
-  ];
-});
-
-function countWords(count?: number) {
-  return count ? formatNumber(count, consoleLocale()) : undefined;
-}
-
 /** A step's figures, the ones it has. */
 const figures = computed(() => {
   const text = words.value;
@@ -76,7 +58,7 @@ const figures = computed(() => {
   const finishedAt = total.value?.finishedAtUtc;
   return [
     { id: 'model', label: text.model, value: model && modelLabel(model) },
-    ...counts.value,
+    ...stepCounts(total.value, props.entry.isActive),
     { id: 'started', label: text.started, value: startedAt && dateTimeOf(startedAt) },
     { id: 'finished', label: wholeWords.value.finished, value: finishedAt && dateTimeOf(finishedAt) },
     { id: 'duration', label: total.value ? wholeWords.value.totalTime : text.duration, value: elapsed },

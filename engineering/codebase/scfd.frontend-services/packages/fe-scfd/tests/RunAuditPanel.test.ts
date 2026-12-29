@@ -5,8 +5,10 @@ import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vu
 import RunAuditPanel from '../src/admin/scfdConsole/RunAuditPanel.vue';
 import type { ConsolePlace, ScfdConsole } from '../src/admin';
 import type { RunModel } from '../src/contracts';
-import type { RunAttemptModel } from '../src/contracts/PipelineStagesModel';
+import type { RunAttemptModel, RunStepModel } from '../src/contracts/PipelineStagesModel';
 import { createScfdClient } from '../src/kit';
+import { FlowNodeMarks } from '../src/to-extract/presentation/display/flowCanvas';
+import { hasIcon } from './Icons';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
@@ -70,7 +72,14 @@ const attempts: RunAttemptModel[] = [
   },
 ];
 
-function fetchOf() {
+/** What the server says of the run, its attempts and its steps, where a test needs more than the two items above. */
+interface Answers {
+  readonly status?: RunModel['status'];
+  readonly rows?: readonly RunAttemptModel[];
+  readonly steps?: readonly RunStepModel[];
+}
+
+function fetchOf({ status = run.status, rows = attempts, steps = [] }: Answers) {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
     const reply = (data: unknown) => Response.json({ data });
@@ -90,14 +99,15 @@ function fetchOf() {
       return reply([
         { id: 'pipeline-1', name: 'Rentals', status: 'active', contentSourceId: 'source-1', scope: {}, schedules: [] },
       ]);
-    if (url.pathname === '/api/runs/run-1') return reply(run);
-    if (url.pathname === '/api/runs/run-1/audit') return reply(attempts);
-    if (url.pathname === '/api/runs') return reply([run]);
+    if (url.pathname === '/api/runs/run-1') return reply({ ...run, status });
+    if (url.pathname === '/api/runs/run-1/audit') return reply(rows);
+    if (url.pathname === '/api/runs/run-1/steps') return reply(steps);
+    if (url.pathname === '/api/runs') return reply([{ ...run, status }]);
     return reply([]);
   });
 }
 
-async function showRunPage() {
+async function showRunPage(answers: Answers = {}) {
   const places: ConsolePlace[] = [];
   const navigation = {
     href: (place: ConsolePlace) => {
@@ -110,7 +120,7 @@ async function showRunPage() {
     setup: () => () =>
       h(
         ScfdConsoleProvider,
-        { client: createScfdClient({ fetch: fetchOf() }), navigation },
+        { client: createScfdClient({ fetch: fetchOf(answers) }), navigation },
         {
           default: ({ session }: { session: ScfdConsole }) =>
             session.connected.value ? h(RunAuditPanel, { contentSourceId: 'source-1', runId: 'run-1' }) : null,
@@ -119,7 +129,7 @@ async function showRunPage() {
   });
   const wrapper = mount(Console, { attachTo: document.body });
   wrappers.push(wrapper);
-  await vi.waitFor(() => expect(wrapper.findAll('[data-work-item]')).toHaveLength(2));
+  await vi.waitFor(() => expect(wrapper.find('[data-work-item]').exists()).toBe(true));
   return { wrapper, places };
 }
 
@@ -182,5 +192,70 @@ describe('run page', () => {
       .find((link) => link.text() === 'https://rentals.example/flats/show-a');
     expect(target?.attributes('target')).toBe('_blank');
     expect(target?.attributes('rel')).toBe('noopener noreferrer');
+  });
+
+  /** One step of the run as the server sums it. */
+  const totalOf = (key: string, fields: Partial<RunStepModel> = {}): RunStepModel => ({
+    key,
+    completed: 0,
+    failed: 0,
+    skipped: 0,
+    running: 0,
+    interrupted: 0,
+    elapsed: 'PT0S',
+    startedAtUtc: '2026-11-10T08:12:00Z',
+    ...fields,
+  });
+  /** The row of each step in the totals: its state, then its figures. */
+  const totalRows = (wrapper: ReturnType<typeof mount>) =>
+    wrapper
+      .get('[aria-label="Step totals"]')
+      .findAll('li')
+      .map((row) => [
+        row.get('[data-step-total]').text(),
+        row.get('[data-variant]').text(),
+        ...row.findAll('dl > div').map((figure) => figure.text()),
+      ]);
+
+  it('sums what each step did over the whole run, above the attempts it still lists', async () => {
+    const steps = [
+      totalOf('fetch', { completed: 1240, failed: 1, elapsed: 'PT1M4.5S', output: 1240 }),
+      totalOf('save-capture', { completed: 1, failed: 2, elapsed: 'PT0.4S' }),
+    ];
+    const { wrapper } = await showRunPage({ steps });
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="Step totals"]').exists()).toBe(true));
+    expect(totalRows(wrapper)).toEqual([
+      ['Fetch source', 'completed', 'Completed1,240', 'Failed1', 'Total time1m 5s', 'Output1,240'],
+      ['Save capture', 'failed', 'Completed1', 'Failed2', 'Total time400 ms'],
+    ]);
+    const sections = wrapper.findAll('section').map((section) => section.attributes('aria-label'));
+    expect(sections).toEqual(['Step totals', 'Step attempts']);
+    expect(wrapper.findAll('[data-work-item]')).toHaveLength(2);
+  });
+
+  it('says which step a run at work is at, and none of a run that has ended', async () => {
+    const steps = [totalOf('fetch', { completed: 3, running: 1, elapsed: 'PT3S' })];
+    const { wrapper } = await showRunPage({ status: 'running', steps });
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="Step totals"]').exists()).toBe(true));
+    expect(totalRows(wrapper)).toEqual([['Fetch source', 'running', 'Completed3', 'Running1', 'Total time3.0 s']]);
+
+    const ended = await showRunPage({ steps });
+    await vi.waitFor(() => expect(ended.wrapper.find('[aria-label="Step totals"]').exists()).toBe(true));
+    expect(totalRows(ended.wrapper)).toEqual([['Fetch source', 'completed', 'Completed3', 'Total time3.0 s']]);
+  });
+
+  it('marks an interrupted step of an attempt apart from a failed one, as the canvas does', async () => {
+    const at = '2026-11-10T08:13:00Z';
+    const operations = (['failed', 'interrupted'] as const).map((status, index) => ({
+      key: ['fetch', 'save-capture'][index]!,
+      startedAtUtc: at,
+      finishedAtUtc: at,
+      result: { status },
+    }));
+    const { wrapper } = await showRunPage({ rows: [{ ...attempts[0]!, operations }] });
+    const step = (key: string) => wrapper.get(`[data-operation="${key}"]`).element;
+    expect(hasIcon(wrapper, step('fetch'), FlowNodeMarks.failed)).toBe(true);
+    expect(hasIcon(wrapper, step('save-capture'), FlowNodeMarks.failed)).toBe(false);
+    expect(hasIcon(wrapper, step('save-capture'), FlowNodeMarks.interrupted)).toBe(true);
   });
 });

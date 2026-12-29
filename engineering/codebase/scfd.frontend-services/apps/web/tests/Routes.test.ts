@@ -227,6 +227,45 @@ describe('console routes', () => {
     );
   });
 
+  it('opens a run by its address alone, and Back leaves it for the page before', async () => {
+    const run = '00000000-0000-4000-8000-000000000089';
+    const { router, wrapper } = await renderAt('/subscribers');
+    await router.push(`/runs/${run}`);
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('pipeline-run'));
+    expect(router.currentRoute.value.path).toMatch(new RegExp(`^/pipelines/[0-9a-f-]+/runs/${run}$`));
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="Step totals"]').exists()).toBe(true), { timeout: 5000 });
+    expect(wrapper.get('[aria-label="Run monitor"]').text()).toContain('Selected run');
+    router.back();
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/subscribers'));
+  });
+
+  it('keeps the run history on the chosen stage from run to run', async () => {
+    const pipeline = '/pipelines/00000000-0000-4000-8000-000000000008';
+    const { router, wrapper } = await renderAt(`${pipeline}/logs?stage=postContentProcessing`);
+    const runs = () => wrapper.findAll('[aria-label="Run history"] li a');
+    const stages = () => runs().map((run) => run.get('[data-run-stage]').attributes('data-run-stage'));
+    await vi.waitFor(() => expect(runs().length).toBeGreaterThan(1), { timeout: 5000 });
+    for (const index of [0, 1]) {
+      const [path] = runs()[index]!.attributes('href')!.split('?');
+      await runs()[index]!.trigger('click');
+      await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(path));
+      await vi.waitFor(() => expect(runs().length).toBeGreaterThan(1));
+      expect(router.currentRoute.value.query).toEqual({ stage: 'postContentProcessing' });
+      expect(new Set(stages())).toEqual(new Set(['postContentProcessing']));
+    }
+  });
+
+  it('says that an address names no run, under Pipelines in the trail and the sidebar', async () => {
+    const { router, wrapper } = await renderAt('/runs/nobody');
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Run not found'));
+    expect(router.currentRoute.value.path).toBe('/runs/nobody');
+    expect(wrapper.findAll('h1').map((heading) => heading.text())).toEqual(['Run']);
+    const bar = wrapper.get('[data-app-frame-bar]');
+    expect(bar.get('a[href="/pipelines"]').text()).toBe('Pipelines');
+    expect(bar.text()).toContain('Run audit');
+    expect(wrapper.get('nav[aria-label="Console"] [aria-current="page"]').text()).toContain('Pipelines');
+  });
+
   it('opens the runs a canvas is linked with, and goes back to the latest', async () => {
     const pipeline = '/pipelines/00000000-0000-4000-8000-000000000008';
     const earlier = '00000000-0000-4000-8002-000000000001';
@@ -679,6 +718,20 @@ describe('filters in the address', () => {
     await vi.waitFor(() => expect(wrapper.find('input[aria-label="Search subjects"]').exists()).toBe(true));
     expect(searchOf(wrapper, 'Search subjects')).toBe('fashion');
     expect(router.currentRoute.value.query).toEqual({ q: 'fashion', type: 'event', year: '2026' });
+  });
+
+  it('keeps the stage of a run history and the state of discoveries over a reload, each on its own tab', async () => {
+    const { router, wrapper } = await openAt(`${FashionPipeline}/logs?stage=refresh`, 'Run history');
+    const kinds = () =>
+      wrapper.findAll('[aria-label="Run history"] [data-run-stage]').map((row) => row.attributes('data-run-stage'));
+    await vi.waitFor(() => expect(kinds().length).toBeGreaterThan(0));
+    expect(new Set(kinds())).toEqual(new Set(['refresh']));
+
+    await router.push(`${FashionPipeline}/discoveries?status=failed`);
+    await vi.waitFor(() => expect(wrapper.find('[aria-label="Discoveries"]').exists()).toBe(true));
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ status: 'failed' });
+    expect(wrapper.get('[aria-label="Discoveries"]').text()).toContain('Failed');
   });
 
   it('reads a filter the page does not know as none', async () => {
