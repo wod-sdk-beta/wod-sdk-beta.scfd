@@ -1,11 +1,14 @@
 import { appendFileSync } from 'node:fs';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
+import { openTab, sizeOf, test, type Size } from './OpenTab';
 import {
   auditReach,
+  edgesOf,
   inputRulesScript,
   neutralScrollbarsScript,
   shootPage,
   type ElementShot,
+  type PageEdges,
   type PageShot,
 } from './Probe';
 import { load, settle } from './Settle';
@@ -21,19 +24,9 @@ const Routes = {
   sources: '/sources',
 } as const;
 
-type Size = readonly [number, number];
-
-/** The sizes of `widths-automated.md` in three groups; each group of a route is its own test. */
+/** The sizes of `widths-automated.md` in three groups, a phone's less Safari's bars; each group is its own test. */
 const SizeGroups: Readonly<Record<'phone' | 'tablet' | 'desktop', readonly Size[]>> = {
-  phone: [
-    [320, 568],
-    [568, 320],
-    [375, 667],
-    [667, 375],
-    [425, 926],
-    [926, 425],
-    [844, 390],
-  ],
+  phone: [sizeOf(320), [568, 270], sizeOf(375), [667, 325], sizeOf(425), [926, 375], [844, 340]],
   tablet: [
     [768, 1024],
     [1024, 768],
@@ -52,23 +45,15 @@ const SizeGroups: Readonly<Record<'phone' | 'tablet' | 'desktop', readonly Size[
   ],
 };
 
-const Now = new Date('2026-11-27T09:00:00Z');
 type Run = 'mouse' | 'touch' | 'touch rules';
 
-/** A context for one run, with its input and init scripts; `load` opens a route in it. */
-async function openRun(browser: Browser, run: Run, [width, height]: Size): Promise<Page> {
-  const context = await browser.newContext({
-    viewport: { width, height },
+/** A tab for one run, with its input and init scripts; `load` opens a route in it. */
+const openRun = (browser: Browser, run: Run, size: Size): Promise<Page> =>
+  openTab(browser, size, {
     deviceScaleFactor: 1,
-    reducedMotion: 'reduce',
     hasTouch: run === 'touch',
-    isMobile: run === 'touch',
+    scripts: [neutralScrollbarsScript(), ...(run === 'touch rules' ? [inputRulesScript('touch')] : [])],
   });
-  await context.clock.setFixedTime(Now);
-  await context.addInitScript({ content: neutralScrollbarsScript() });
-  if (run === 'touch rules') await context.addInitScript({ content: inputRulesScript('touch') });
-  return context.newPage();
-}
 
 function boxMoved(a: readonly number[], b: readonly number[]) {
   return a.some((value, index) => Math.abs(value - b[index]) > 0.5);
@@ -177,12 +162,12 @@ function testRoute(route: string, path: string, group: string, sizes: readonly S
         names.map(async (name) => {
           await load(runs[name], path, size);
           await settle(runs[name], name === 'rules');
-          return runs[name].evaluate(shootPage);
+          return { ...(await runs[name].evaluate(edgesOf)), ...(await runs[name].evaluate(shootPage)) };
         }),
       );
       const shots = Object.fromEntries(names.map((name, index) => [name, loaded[index]])) as Record<
         keyof typeof runs,
-        PageShot
+        PageEdges & PageShot
       >;
       for (const name of names) {
         const { extents, escapes } = shots[name];
@@ -230,7 +215,6 @@ function testRoute(route: string, path: string, group: string, sizes: readonly S
         );
       }
     }
-    for (const page of Object.values(runs)) await page.context().close();
     if (notes.length) test.info().annotations.push({ type: 'declared', description: notes.join('\n') });
     test.info().annotations.push({ type: 'allowed', description: [...allowed].sort().join(', ') });
     if (process.env.BROWSER_SUITE_DUMP) {
@@ -262,7 +246,6 @@ test('bottom bar: no label is cut at a phone size', async ({ browser }) => {
     expect(labels).toHaveLength(5);
     for (const { label } of labels.filter((item) => item.isCut)) failures.push(`${label} @${size.join('x')} is cut`);
   }
-  await page.context().close();
   expect(failures, failures.join('\n')).toEqual([]);
 });
 
@@ -289,13 +272,12 @@ test('phone trail: the source crumb is not cut at a phone size', async ({ browse
     for (const { label, words, box } of crumbs)
       if (words > box) failures.push(`${label} @${size.join('x')}: ${words}px of words in ${box}px`);
   }
-  await page.context().close();
   expect(shown).toBeGreaterThan(0);
   expect(failures, failures.join('\n')).toEqual([]);
 });
 
 /** The phone the drawer step opens at: under 768px wide, where the bottom bar's More tab holds the full sidebar. */
-const DrawerSize: Size = [375, 667];
+const DrawerSize = sizeOf(375);
 
 /** The phone's navigation drawer under touch: the generic checks of the routes run inside it. */
 test('navigation drawer: 44px rows under touch at a phone width', async ({ browser }) => {
@@ -323,7 +305,7 @@ test('navigation drawer: 44px rows under touch at a phone width', async ({ brows
   for (const row of rows)
     if (row.height !== 44) failures.push(`${at} row "${row.label}" ${row.height}px, declared 44px`);
 
-  const { extents, escapes } = await page.evaluate(shootPage);
+  const { extents, escapes } = await page.evaluate(edgesOf);
   if (extents.scrollWidth > extents.clientWidth)
     failures.push(`${at}: page scrolls sideways (${extents.scrollWidth} > ${extents.clientWidth})`);
   for (const escape of escapes) failures.push(`${at}: ${escape} leaves the viewport sideways`);
@@ -346,7 +328,6 @@ test('navigation drawer: 44px rows under touch at a phone width', async ({ brows
       `${at} reach: ${miss.tag} "${miss.label}" box ${miss.box} own ${miss.own}% none ${miss.none}%${miss.core24 ? '' : ' core < 24px'}${miss.thieves.length ? ` ← ${miss.thieves.join(' / ')}` : ''} · ${miss.cls.slice(0, 120)}`,
     );
   }
-  await page.context().close();
   test.info().annotations.push({ type: 'allowed', description: [...allowed].sort().join(', ') });
   if (process.env.BROWSER_SUITE_DUMP) {
     const lines = [

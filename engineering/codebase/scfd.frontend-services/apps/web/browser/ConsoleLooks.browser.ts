@@ -1,5 +1,6 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { leastContrast } from './Contrast';
+import { openTab, Phone, PhoneWidth, sizeOf, test } from './OpenTab';
 import { reachDown, Snap } from './Probe';
 import { settle } from './Settle';
 
@@ -9,19 +10,10 @@ const id = (end: string) => `00000000-0000-4000-8000-000000000${end}`;
 const source = (end: string) => `/sources/${id(end)}`;
 const Afisha = source('200');
 const Pipeline = `/pipelines/${id('008')}`;
-const Now = new Date('2026-11-27T09:00:00Z');
 
-/** Opens a page at one width, under touch below a desktop. */
+/** Opens a page at one width and waits until it holds still. */
 async function open(browser: Browser, path: string, width: number, colorScheme: 'light' | 'dark' = 'light') {
-  const context = await browser.newContext({
-    viewport: { width, height: 900 },
-    hasTouch: width < 1024,
-    isMobile: width < 1024,
-    reducedMotion: 'reduce',
-    colorScheme,
-  });
-  await context.clock.setFixedTime(Now);
-  const page = await context.newPage();
+  const page = await openTab(browser, sizeOf(width), { colorScheme });
   await page.goto(path);
   await page.locator('main h1, main h2').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -30,10 +22,10 @@ async function open(browser: Browser, path: string, width: number, colorScheme: 
   return page;
 }
 
-/** Shows a part from `Harness.ts` over a loaded page and returns its box. */
+/** Shows a part from `Harness.ts`, which the suite's build serves, over a loaded page and returns its box. */
 async function harness(page: Page, part: string, props: object, width: number) {
   const call = `show(${JSON.stringify(part)}, ${JSON.stringify(props)}, ${width})`;
-  await page.evaluate(`import('/browser/Harness.ts').then((harness) => harness.${call})`);
+  await page.evaluate(`import('/harness.js').then((harness) => harness.${call})`);
   const box = page.locator('[data-harness]');
   await box.locator('*').first().waitFor();
   return box;
@@ -56,9 +48,8 @@ test('trail: full crumbs on a desktop, the short one on a phone, long names trim
   const desktop = await open(browser, Afisha, 1440);
   await expect(desktop.locator('[data-trail="full"]')).toBeVisible();
   for (const short of await desktop.locator('[data-trail="short"]').all()) await expect(short).toBeHidden();
-  await desktop.context().close();
 
-  const phone = await open(browser, Afisha, 390);
+  const phone = await open(browser, Afisha, PhoneWidth);
   await expect(phone.locator('[data-trail="full"]')).toBeHidden();
   const trail = phone.locator('nav[data-trail="short"]');
   const [parent, current] = [trail.locator('li').first(), trail.locator('[aria-current="page"]')];
@@ -66,21 +57,19 @@ test('trail: full crumbs on a desktop, the short one on a phone, long names trim
   await current.locator('span span').evaluate((label) => (label.textContent = 'A very long section name '.repeat(4)));
   const [bar, last] = [await boxOf(trail), await boxOf(current)];
   expect(last.x + last.width, 'the current crumb ends inside the trail').toBeLessThanOrEqual(bar.x + bar.width + 1);
-  expect(bar.x + bar.width).toBeLessThanOrEqual(390);
+  expect(bar.x + bar.width).toBeLessThanOrEqual(PhoneWidth);
   expect(bar.height, 'the trail stays on one line').toBe(height);
   expect((await boxOf(parent)).width, 'the crumb above keeps its name').toBe(parentWidth);
   await parent.locator('span span').evaluate((label) => (label.textContent = 'A very long publisher name '.repeat(4)));
   expect((await boxOf(parent)).width, 'and takes half the trail at most').toBeLessThanOrEqual(bar.width / 2 + 1);
-  await phone.context().close();
 
-  const plain = await open(browser, '/sources', 390);
+  const plain = await open(browser, '/sources', PhoneWidth);
   const title = plain.locator('p[data-trail="short"]');
   const before = await boxOf(title);
   await title.evaluate((element) => (element.textContent = 'A very long page title '.repeat(5)));
   const after = await boxOf(title);
   expect(after.height, 'the title trims to one line').toBe(before.height);
-  expect(after.x + after.width).toBeLessThanOrEqual(390);
-  await plain.context().close();
+  expect(after.x + after.width).toBeLessThanOrEqual(PhoneWidth);
 });
 
 test('view switch: in the top bar on a desktop, above the page on a phone as icons that keep their names', async ({
@@ -88,7 +77,7 @@ test('view switch: in the top bar on a desktop, above the page on a phone as ico
 }) => {
   for (const [width, inBar] of [
     [1440, true],
-    [390, false],
+    [PhoneWidth, false],
   ] as const) {
     const page = await open(browser, '/sources', width);
     const view = page.getByRole('group', { name: 'View' });
@@ -100,7 +89,7 @@ test('view switch: in the top bar on a desktop, above the page on a phone as ico
     else expect(wordsWidth, 'the icon alone').toBeLessThanOrEqual(1);
     await page.context().close();
   }
-  const page = await open(browser, '/access', 390);
+  const page = await open(browser, '/access', PhoneWidth);
   const gap = await page
     .locator('main > div > div')
     .first()
@@ -109,7 +98,27 @@ test('view switch: in the top bar on a desktop, above the page on a phone as ico
       return first.getBoundingClientRect().top - column.getBoundingClientRect().top;
     });
   expect(gap, 'a page with no view switch gives it no room').toBe(0);
-  await page.context().close();
+});
+
+test('phone top bar: the mark, the page’s title and the profile, and no other control', async ({ browser }) => {
+  for (const [path, title] of [
+    ['/sources', 'Content sources'],
+    [Afisha, 'Afisha'],
+  ] as const) {
+    const page = await open(browser, path, PhoneWidth);
+    const bar = page.locator('[data-app-frame-bar]');
+    const mark = bar.getByRole('link', { name: 'SCFD home' });
+    const words = bar.locator('[data-trail="short"]');
+    const profile = bar.getByRole('button', { name: /^Account menu/ });
+    for (const part of [mark, words, profile]) await expect(part, path).toBeVisible();
+    await expect(words).toContainText(title);
+    await expect(bar.getByRole('button')).toHaveCount(1);
+    const [first, middle, last] = [await boxOf(mark), await boxOf(words), await boxOf(profile)];
+    expect(first.x + first.width, `${path}: the mark leads`).toBeLessThanOrEqual(middle.x);
+    expect(middle.x + middle.width, `${path}: the title sits between`).toBeLessThanOrEqual(last.x);
+    expect(last.x + last.width, `${path}: the profile ends inside the bar`).toBeLessThanOrEqual(PhoneWidth);
+    await page.context().close();
+  }
 });
 
 test('keyboard focus: a 2px ring on a link, a tile, a subject row and a calendar entry', async ({ browser }) => {
@@ -146,13 +155,12 @@ test('keyboard focus: a 2px ring on a link, a tile, a subject row and a calendar
   const entry = page.locator('section[aria-label] li a').first();
   await entry.waitFor();
   await expectRing(page, entry, 'the calendar entry', '::after');
-  await page.context().close();
 });
 
 test('media tiles: a finger reaches 44px, a long label wraps, the code reads quieter, states look apart', async ({
   browser,
 }) => {
-  const page = await open(browser, '/settings/media', 390);
+  const page = await open(browser, '/settings/media', PhoneWidth);
   const [chosen, other] = [
     page.locator('[data-tile][aria-pressed="true"]').first(),
     page.locator('[data-tile][aria-pressed="false"]').first(),
@@ -187,7 +195,6 @@ test('media tiles: a finger reaches 44px, a long label wraps, the code reads qui
   expect(Number(await opacityOf('stopped'))).toBeLessThan(1);
   const [on, busy] = [await boxOf(tiles.locator('[data-tile="on"]')), await boxOf(tiles.locator('[data-tile="busy"]'))];
   expect(busy.y, 'two columns').toBe(on.y);
-  await page.context().close();
 });
 
 /** The pages whose cards are measured, each with a part that stands inside every card to be read. */
@@ -205,7 +212,7 @@ const CardPages = {
 
 for (const [name, [path, inside]] of Object.entries(CardPages))
   test(`cards of ${name}: the one 24px padding step, on a desktop and on a phone`, async ({ browser }) => {
-    for (const width of [1440, 390]) {
+    for (const width of [1440, PhoneWidth]) {
       const page = await open(browser, path, width);
       await page.locator(inside).first().waitFor();
       const paddings = await page.locator(inside).evaluateAll((targets) =>
@@ -234,15 +241,13 @@ test('overview: Attention a 22rem column beside the rest on a desktop, first on 
   expect(side.x).toBeGreaterThan(main.x + main.width);
   expect(side.y).toBe(main.y);
   expect(side.x - main.x - main.width, 'the gap between the columns').toBe(32);
-  await desktop.context().close();
 
-  const phone = await open(browser, source('203'), 390);
+  const phone = await open(browser, source('203'), PhoneWidth);
   const [first, below] = [await boxOf(panel(phone)), await boxOf(rest(phone))];
   expect(below.y - first.y - first.height, 'a phone’s smaller gap').toBe(12);
   expect((await boxOf(phone.getByRole('heading', { name: 'Attention' }))).width).toBeGreaterThan(40);
   const link = phone.locator('[data-attention] a').first();
   expect((await link.evaluate(reachDown)).height, 'an attention link under a finger').toBeGreaterThanOrEqual(44 - Snap);
-  await phone.context().close();
 });
 
 test('settings, subject and pipeline: their 22rem side columns, and what a narrower page does with them', async ({
@@ -260,7 +265,6 @@ test('settings, subject and pipeline: their 22rem side columns, and what a narro
     await boxOf(aside.locator(':scope > *').nth(1)),
   ];
   expect(publisher.y, 'Reading and Publisher side by side').toBe(reading.y);
-  await settings.context().close();
 
   for (const [path, name] of [
     [`/subjects/${id('900')}`, 'Subject facts'],
@@ -272,7 +276,7 @@ test('settings, subject and pipeline: their 22rem side columns, and what a narro
     const [side, rest] = [await boxOf(facts), await boxOf(main)];
     expect(Math.round(side.width), path).toBe(352);
     expect(side.x).toBeGreaterThan(rest.x + rest.width);
-    await desktop.setViewportSize({ width: 390, height: 900 });
+    await desktop.setViewportSize({ width: PhoneWidth, height: Phone[1] });
     await settle(desktop, false);
     const [first, below] = [await boxOf(facts), await boxOf(main)];
     expect(first.y + first.height, `${path} on a phone`).toBeLessThanOrEqual(below.y);
@@ -284,22 +288,19 @@ test('settings, subject and pipeline: their 22rem side columns, and what a narro
   await expect(stages).toHaveCount(3);
   const tops = await stages.evaluateAll((all) => all.map((card) => card.getBoundingClientRect().top));
   expect(new Set(tops).size, 'three stage cards in a row').toBe(1);
-  await pipeline.context().close();
 });
 
 test('words for a screen reader alone take no room beside what is drawn', async ({ browser }) => {
-  const header = await open(browser, Afisha, 390);
+  const header = await open(browser, Afisha, PhoneWidth);
   const state = header.locator('[data-source-state]').getByText('Website ·', { exact: true });
   expect((await boxOf(state)).width).toBeLessThanOrEqual(1);
-  await header.context().close();
 
-  const pipelines = await open(browser, '/pipelines', 390);
+  const pipelines = await open(browser, '/pipelines', PhoneWidth);
   const stage = pipelines.locator('[data-run-stage]').first();
   expect((await boxOf(stage.getByText(/^Post /))).width).toBeLessThanOrEqual(1);
   expect((await boxOf(stage.locator('[aria-hidden="true"]'))).width).toBeGreaterThan(10);
   // The next and the last run stay on a phone's table.
   await expect(pipelines.getByRole('columnheader', { name: 'Last run' })).toBeVisible();
-  await pipelines.context().close();
 });
 
 test('source tabs: a narrow strip scrolls inside itself with no bar, in smaller words on a phone', async ({
@@ -315,7 +316,6 @@ test('source tabs: a narrow strip scrolls inside itself with no bar, in smaller 
   const phoneSize = parseFloat(await cssOf(tab, 'font-size'));
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect.poll(async () => parseFloat(await cssOf(tab, 'font-size'))).toBeGreaterThan(phoneSize);
-  await page.context().close();
 });
 
 test('new posts strip: a finger reaches it 44px high, and its drawn box stays as it is', async ({ browser }) => {
@@ -324,7 +324,7 @@ test('new posts strip: a finger reaches it 44px high, and its drawn box stays as
     ['/sources', 28],
     [Afisha, 40],
   ] as const) {
-    const page = await open(browser, path, 390);
+    const page = await open(browser, path, PhoneWidth);
     const strip = page.getByRole('slider').first();
     expect((await boxOf(strip)).height, path).toBe(drawn);
     expect((await strip.evaluate(reachDown)).height, path).toBeGreaterThanOrEqual(44 - Snap);
@@ -365,7 +365,7 @@ test('source header: the initial reads on its rounded tile, in light and in dark
 test('processed post page: whole photos, a wrapping title, a set-apart quote, a header without a photo', async ({
   browser,
 }) => {
-  const page = await open(browser, `${Afisha}/processed/${id('052')}`, 390);
+  const page = await open(browser, `${Afisha}/processed/${id('052')}`, PhoneWidth);
   const header = page.locator('[aria-label="Post header"] header');
   const photo = header.locator('img').first();
   await photo.waitFor();
@@ -382,7 +382,9 @@ test('processed post page: whole photos, a wrapping title, a set-apart quote, a 
   expect(parseFloat(await cssOf(title, 'font-size'))).toBeGreaterThanOrEqual(24);
   await title.evaluate((element) => (element.textContent = 'word'.repeat(40)));
   expect(await isWhole(title)).toBe(true);
-  expect((await boxOf(title)).x + (await boxOf(title)).width, 'the title wraps on screen').toBeLessThanOrEqual(390);
+  expect((await boxOf(title)).x + (await boxOf(title)).width, 'the title wraps on screen').toBeLessThanOrEqual(
+    PhoneWidth,
+  );
   const quote = page.locator('blockquote[data-evidence]').first();
   expect(await cssOf(quote, 'font-style')).toBe('italic');
   expect(parseFloat(await cssOf(quote, 'border-inline-start-width'))).toBeGreaterThan(0);
@@ -395,11 +397,10 @@ test('processed post page: whole photos, a wrapping title, a set-apart quote, a 
   const previews = page.locator('main button img');
   await previews.first().waitFor();
   for (const image of await previews.all()) expect(await cssOf(image, 'object-fit')).toBe('contain');
-  await page.context().close();
 });
 
 test('processed cards: every pill 24px high in one type size, and a long date line wraps', async ({ browser }) => {
-  const page = await open(browser, `${Afisha}/processed`, 390);
+  const page = await open(browser, `${Afisha}/processed`, PhoneWidth);
   const pills = page.locator('article [data-variant]:not(svg)');
   await pills.first().waitFor();
   const sizes = await pills.evaluateAll((all) =>
@@ -413,7 +414,6 @@ test('processed cards: every pill 24px high in one type size, and a long date li
   await words.evaluate((element) => (element.textContent = '21 November and every day after it '.repeat(3)));
   expect((await boxOf(line)).height, 'the dates wrap').toBeGreaterThan(height);
   expect(await isWhole(line)).toBe(true);
-  await page.context().close();
 });
 
 test('filter bar: its count shortens to n / m by the bar’s own width', async ({ browser }) => {
@@ -436,7 +436,7 @@ test('narrow screens: every state filter stays on screen, a long collection name
 }) => {
   const sources = await open(browser, '/sources', 320);
   const states = sources.locator('[aria-label="Filter by state"]');
-  await expect(states.getByRole('button')).toHaveCount(5);
+  await expect(states.getByRole('button')).toHaveCount(6);
   const strip = await boxOf(states);
   expect(strip.x).toBeGreaterThanOrEqual(0);
   expect(strip.x + strip.width).toBeLessThanOrEqual(320);
@@ -444,7 +444,6 @@ test('narrow screens: every state filter stays on screen, a long collection name
   await states.getByRole('button').last().scrollIntoViewIfNeeded();
   const last = await boxOf(states.getByRole('button').last());
   expect(last.x + last.width, 'the last state scrolls into the strip').toBeLessThanOrEqual(strip.x + strip.width + 1);
-  await sources.context().close();
 
   const home = await open(browser, '/', 320);
   const row = home.getByRole('list', { name: 'Latest collections' }).getByRole('listitem').first();
@@ -454,7 +453,6 @@ test('narrow screens: every state filter stays on screen, a long collection name
   const box = await boxOf(row);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
   expect((await boxOf(name)).height, 'the name trims to one line').toBe(height);
-  await home.context().close();
 });
 
 test('post page: the links drop under a title narrower than 16rem, and the pills wrap whole', async ({ browser }) => {
@@ -465,14 +463,12 @@ test('post page: the links drop under a title narrower than 16rem, and the pills
   const [outer, link] = [await boxOf(header(desktop)), await boxOf(original(desktop))];
   expect(outer.x + outer.width - link.x - link.width, 'top right').toBeLessThanOrEqual(1);
   expect(link.y - outer.y).toBeLessThanOrEqual(1);
-  await desktop.context().close();
 
   // A header with no room for the title's 16rem and the links drops them under it, not beside.
   const tablet = await open(browser, path, 700);
   const narrow = await boxOf(header(tablet).locator('h1'));
   expect(narrow.width).toBeGreaterThanOrEqual(256);
   expect((await boxOf(original(tablet))).y).toBeGreaterThanOrEqual(narrow.y + narrow.height);
-  await tablet.context().close();
 
   const phone = await open(browser, path, 320);
   const title = header(phone).locator('h1');
@@ -483,7 +479,6 @@ test('post page: the links drop under a title narrower than 16rem, and the pills
   for (const label of (await labels.all()).slice(0, 2))
     await label.evaluate((element) => (element.textContent = 'a rather long section name'));
   for (const label of await labels.all()) expect(await isWhole(label), await label.innerText()).toBe(true);
-  await phone.context().close();
 });
 
 test('post cards: the pills over a photo keep to one line', async ({ browser }) => {
@@ -501,7 +496,6 @@ test('post cards: the pills over a photo keep to one line', async ({ browser }) 
   );
   expect(Math.max(...lines.map((line) => line.pills)), 'a card with two pills or more').toBeGreaterThan(1);
   expect(Math.max(...lines.map((line) => line.tops))).toBe(1);
-  await page.context().close();
 });
 
 /** The least contrast words of this size may have (WCAG 1.4.3). */
@@ -550,7 +544,6 @@ test('runs filters: on a desktop the chips and the count keep one strip', async 
     return [parts[0]!, parts.at(-1)!].map(({ top, bottom }) => ({ top, bottom }));
   });
   expect(last!.top).toBeLessThan(first!.bottom);
-  await page.context().close();
 });
 
 test('stage schedule: on the narrowest phone the title stops short of the close button', async ({ browser }) => {
@@ -570,7 +563,6 @@ test('stage schedule: on the narrowest phone the title stops short of the close 
   const close = await boxOf(dialog.getByRole('button', { name: /close/i }));
   expect(textRight).toBeLessThanOrEqual(close.x + 1);
   expect(await isWhole(dialog), 'nothing runs sideways').toBe(true);
-  await page.context().close();
 });
 
 test('pipeline discoveries: the table fills its card, its words from the left', async ({ browser }) => {
@@ -584,11 +576,10 @@ test('pipeline discoveries: the table fills its card, its words from the left', 
   }));
   expect(Math.abs(filled)).toBeLessThanOrEqual(1);
   expect(align).toBe('left');
-  await page.context().close();
 });
 
 test('listing facts: a long amount and place trim in their pills, the icons keep their size', async ({ browser }) => {
-  const page = await open(browser, '/access', 390);
+  const page = await open(browser, '/access', PhoneWidth);
   const price = await harness(
     page,
     'ListingCardFacts',
@@ -627,5 +618,4 @@ test('listing facts: a long amount and place trim in their pills, the icons keep
   expect((await boxOf(places.nth(0).locator('svg'))).width).toBeGreaterThanOrEqual(10);
   for (const list of ['Place', 'Property facts'])
     expect((await boxOf(price.getByRole('list', { name: list }))).height, `${list} row`).toBe(24);
-  await page.context().close();
 });

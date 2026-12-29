@@ -1,19 +1,12 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
+import { Desktop, openTab, Phone, test } from './OpenTab';
 
 /** The console's controls: carousel, picker and calendar by mouse, keys and finger; search; the names of controls. */
 
 const sourcePath = (id: string) => `/sources/00000000-0000-4000-8000-000000000${id}`;
-const Now = new Date('2026-11-27T09:00:00Z');
 
 async function open(browser: Browser, path: string, isTouch = false): Promise<Page> {
-  const context = await browser.newContext({
-    viewport: isTouch ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-    hasTouch: isTouch,
-    isMobile: isTouch,
-    reducedMotion: 'reduce',
-  });
-  await context.clock.setFixedTime(Now);
-  const page = await context.newPage();
+  const page = await openTab(browser, isTouch ? Phone : Desktop);
   await page.goto(path);
   return page;
 }
@@ -55,7 +48,6 @@ test('card carousel: a mouse sees the arrows on hover, and a press turns the pho
   await previous.click();
   await expect.poll(shown).toBe(0);
   expect(new URL(page.url()).pathname).toBe(`${sourcePath('200')}/posts`);
-  await page.context().close();
 });
 
 test('card carousel: keys reach the arrows, which show while focused', async ({ browser }) => {
@@ -66,7 +58,6 @@ test('card carousel: keys reach the arrows, which show while focused', async ({ 
   await page.keyboard.press('Enter');
   await expect.poll(shown).toBe(1);
   await expect(next).toBeFocused();
-  await page.context().close();
 });
 
 test('card carousel: a finger finds the arrows at rest', async ({ browser }) => {
@@ -77,7 +68,6 @@ test('card carousel: a finger finds the arrows at rest', async ({ browser }) => 
   await next.tap();
   await expect.poll(shown).toBe(1);
   expect(new URL(page.url()).pathname).toBe(`${sourcePath('200')}/posts`);
-  await page.context().close();
 });
 
 test('choice picker: a mouse, keys and a finger choose an option, and Escape keeps the old one', async ({
@@ -106,14 +96,12 @@ test('choice picker: a mouse, keys and a finger choose an option, and Escape kee
   await page.keyboard.press('Enter');
   await expect(field).toHaveText(names[0]!);
   expect(before).toBe(names[0]);
-  await page.context().close();
 
   const phone = await open(browser, '/subjects', true);
   const touched = phone.getByRole('combobox', { name: 'Subject type' });
   await touched.tap();
   await phone.getByRole('option').nth(1).tap();
   await expect(touched).toHaveText(names[1]!);
-  await phone.context().close();
 });
 
 const day = (page: Page, date: string) => page.locator(`[data-date="${date}"]`);
@@ -130,7 +118,6 @@ test('activity calendar: a hover shows a day’s card, and a click opens the day
   await expect(card).toHaveCount(0);
   await day(page, '2026-11-10').click();
   await expect(page).toHaveURL(/\/runs\?.*2026-11-10/);
-  await page.context().close();
 });
 
 test('activity calendar: arrow keys move one tab stop, and Escape hides the card without moving it', async ({
@@ -150,7 +137,6 @@ test('activity calendar: arrow keys move one tab stop, and Escape hides the card
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
   await expect(day(page, '2026-11-19')).toBeFocused();
-  await page.context().close();
 });
 
 test('activity calendar: a tap holds the card open, its button opens the day, and a tap outside hides it', async ({
@@ -166,7 +152,6 @@ test('activity calendar: a tap holds the card open, its button opens the day, an
   await day(page, '2026-11-10').tap();
   await card.getByRole('button').tap();
   await expect(page).toHaveURL(/\/runs\?.*2026-11-10/);
-  await page.context().close();
 });
 
 test('search: typing narrows the posts, and the clear button by keys brings them back and keeps the focus', async ({
@@ -184,7 +169,6 @@ test('search: typing narrows the posts, and the clear button by keys brings them
   await expect(search).toHaveValue('');
   await expect(search).toBeFocused();
   await expect(cards).toHaveCount(total);
-  await page.context().close();
 });
 
 for (const path of ['/sources', `${sourcePath('200')}/posts`, `${sourcePath('200')}/settings`, '/subscribers'])
@@ -193,5 +177,4 @@ for (const path of ['/sources', `${sourcePath('200')}/posts`, `${sourcePath('200
     await expect(page.locator('main').getByRole('button').first()).toBeVisible();
     for (const role of ['button', 'link', 'combobox', 'searchbox', 'textbox', 'tab'] as const)
       await expect(page.getByRole(role, { name: /^$/ })).toHaveCount(0);
-    await page.context().close();
   });

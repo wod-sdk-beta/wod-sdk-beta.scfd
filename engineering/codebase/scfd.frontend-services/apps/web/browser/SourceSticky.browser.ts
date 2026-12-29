@@ -1,28 +1,21 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
+import { openTab, sizeOf, test, type Size } from './OpenTab';
+import { settle } from './Settle';
 
 /** What stays put on the source page while its content scrolls, and the space between the parts that stack. */
 
 const SourcePath = '/sources/00000000-0000-4000-8000-000000000200';
-const Now = new Date('2026-11-27T09:00:00Z');
 
-const Devices = [
-  ['desktop', 1440],
-  ['phone', 390],
-] as const;
+/** Both are low, which leaves every tab something to scroll. */
+const Devices = { desktop: [1440, 600], phone: sizeOf(375) } as const satisfies Record<string, Size>;
 
-/** Opens a tab of the source page; the low window leaves every tab something to scroll. */
-async function open(browser: Browser, tab: string, width: number) {
-  const context = await browser.newContext({
-    viewport: { width, height: 600 },
-    hasTouch: width < 1024,
-    isMobile: width < 1024,
-    reducedMotion: 'reduce',
-  });
-  await context.clock.setFixedTime(Now);
-  const page = await context.newPage();
+/** Opens a tab of the source page and waits until it holds still. */
+async function open(browser: Browser, tab: string, size: Size) {
+  const page = await openTab(browser, size);
   await page.goto(`${SourcePath}${tab}`);
   await page.locator('[data-source-region] > :not([data-view-loading])').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
+  await settle(page, false);
   return page;
 }
 
@@ -69,7 +62,7 @@ const scroll = (page: Page, by: number) =>
 test('desktop: the header and the tabs stay while the tab scrolls, and the filter bar pins under them', async ({
   browser,
 }) => {
-  const page = await open(browser, '/posts', 1440);
+  const page = await open(browser, '/posts', Devices.desktop);
   const atRest = await measure(page);
   expect(await scroll(page, 400)).toBe(400);
   const scrolled = await measure(page);
@@ -82,14 +75,13 @@ test('desktop: the header and the tabs stay while the tab scrolls, and the filte
   expect(end.body.bottom - end.content.bottom, 'the page end').toBeGreaterThanOrEqual(40);
   const chain = await page.locator('[data-locked-body]').evaluate((body) => getComputedStyle(body).overscrollBehaviorY);
   expect(chain).toBe('contain');
-  await page.context().close();
 });
 
 test('phone: the header scrolls away, the tab row sticks with its fill and the filter bar under it', async ({
   browser,
 }) => {
   for (const tab of ['/posts', '/processed']) {
-    const page = await open(browser, tab, 390);
+    const page = await open(browser, tab, Devices.phone);
     expect(await scroll(page, 400), tab).toBeGreaterThan(200);
     const scrolled = await measure(page);
     expect(scrolled.header.bottom, 'the header has left').toBeLessThan(scrolled.main.top + 1);
@@ -101,18 +93,18 @@ test('phone: the header scrolls away, the tab row sticks with its fill and the f
   }
 });
 
-for (const [device, width] of Devices)
+for (const [device, size] of Object.entries(Devices))
   test(`${device}: 20px under the tabs, or a filter bar right at them with 12px above and below it`, async ({
     browser,
   }) => {
     for (const tab of ['', '/pipelines', '/settings']) {
-      const page = await open(browser, tab, width);
+      const page = await open(browser, tab, size);
       const { tabs, content } = await measure(page);
       expect(content.top - tabs.bottom, tab || 'overview').toBe(20);
       await page.context().close();
     }
     for (const tab of ['/posts', '/processed', '/runs']) {
-      const page = await open(browser, tab, width);
+      const page = await open(browser, tab, size);
       const { tabs, bar, after } = await measure(page);
       expect(bar.top, `${tab}: no band under the tabs`).toBe(tabs.bottom);
       expect([bar.above, after - (bar.bottom - bar.below)], tab).toEqual([12, 12]);

@@ -1,4 +1,6 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
+import { openTab, Phone, sizeOf, test, type Size } from './OpenTab';
+import { settle } from './Settle';
 
 /** The pipeline canvas over the demo: its lanes, a run moving through them, its runs, keys, details and gate. */
 
@@ -15,18 +17,15 @@ const processing = (page: Page) => laneOf(page, 'postContentProcessing').locator
 const currentTab = (page: Page) => page.locator('nav[aria-label="Pipeline views"] [aria-current="page"]');
 const gate = (page: Page) => page.locator('[data-orientation-gate]');
 
-/** Opens `path` in a window of this size, on a screen of the same size, under a finger or a mouse. */
-async function open(browser: Browser, path: string, width: number, height: number, hasTouch: boolean) {
-  const context = await browser.newContext({
-    viewport: { width, height },
-    screen: hasTouch ? { width, height } : { width: 1920, height: 1080 },
-    hasTouch,
-    isMobile: hasTouch,
-  });
-  const page = await context.newPage();
+/** Opens `path` at this size under a finger, or in a window under a mouse, with motion on and time passing. */
+async function open(browser: Browser, path: string, size: Size, hasTouch = true) {
+  const page = await openTab(browser, size, { hasTouch, isLive: true, reducedMotion: 'no-preference' });
   await page.goto(path);
   return page;
 }
+
+/** A small phone on its side, less Safari's bar. */
+const SmallLandscape: Size = [667, 325];
 
 test('canvas: a lane per stage in order, a queue where the server counts one, a plain hand-over elsewhere', async ({
   page,
@@ -176,22 +175,27 @@ const isFocusSeen = (page: Page) =>
     return [top + 2, bottom - 2].every((y) => focused.contains(document.elementFromPoint(left + width / 2, y)));
   });
 
-test('canvas: on a small phone Tab and the arrows never leave the focus out of sight', async ({ browser }) => {
-  const page = await open(browser, `${Pipeline}/canvas`, 667, 375, true);
-  await nodeOf(page, preview('trigger')).focus();
-  for (const key of [...Array<string>(6).fill('ArrowRight'), 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowUp']) {
-    await page.keyboard.press(key);
-    await expect.poll(() => isFocusSeen(page), { message: `after ${key}`, timeout: 2_000 }).toBe(true);
-  }
-  await page.locator('[aria-roledescription]').focus();
-  for (let stop = 1; stop <= 11; stop += 1) {
-    await page.keyboard.press('Tab');
-    await expect.poll(() => isFocusSeen(page), { message: `at stop ${stop}`, timeout: 2_000 }).toBe(true);
-  }
-});
+for (const reducedMotion of ['no-preference', 'reduce'] as const)
+  test(`canvas: on a small phone Tab and the arrows never leave the focus out of sight, motion ${reducedMotion}`, async ({
+    browser,
+  }) => {
+    const page = await openTab(browser, SmallLandscape, { isLive: true, reducedMotion });
+    // A press while the page still loads can be scrolled away by what comes in above.
+    await page.goto(`${Pipeline}/canvas`, { waitUntil: 'networkidle' });
+    await nodeOf(page, preview('trigger')).focus();
+    for (const key of [...Array<string>(6).fill('ArrowRight'), 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowUp']) {
+      await page.keyboard.press(key);
+      await expect.poll(() => isFocusSeen(page), { message: `after ${key}`, timeout: 2_000 }).toBe(true);
+    }
+    await page.locator('[aria-roledescription]').focus();
+    for (let stop = 1; stop <= 11; stop += 1) {
+      await page.keyboard.press('Tab');
+      await expect.poll(() => isFocusSeen(page), { message: `at stop ${stop}`, timeout: 2_000 }).toBe(true);
+    }
+  });
 
 test('canvas: on a small phone the last step can be read beside the zoom buttons', async ({ browser }) => {
-  const page = await open(browser, `${Pipeline}/canvas`, 667, 375, true);
+  const page = await open(browser, `${Pipeline}/canvas`, SmallLandscape);
   await expect(page.locator('[data-flow-lane]')).toHaveCount(3);
   // The plane at its lower end, where nothing can move the last lane any higher.
   await page.locator('[aria-roledescription]').focus();
@@ -217,9 +221,9 @@ test('canvas: the details of a queue lead to its discoveries, and back returns t
 });
 
 test('canvas: a phone starts on Overview, and is asked to turn only for the canvas', async ({ browser }) => {
-  const first = await open(browser, Pipeline, 390, 844, true);
+  const first = await open(browser, Pipeline, Phone);
   await expect(currentTab(first)).toHaveText('Overview');
-  const upright = await open(browser, `${Pipeline}/canvas`, 390, 844, true);
+  const upright = await open(browser, `${Pipeline}/canvas`, Phone);
   await expect(gate(upright)).toBeVisible();
   await expect(upright.locator('[data-pipeline-canvas]')).toBeHidden();
   await upright.getByRole('link', { name: 'Open the overview instead' }).click();
@@ -227,13 +231,52 @@ test('canvas: a phone starts on Overview, and is asked to turn only for the canv
   await expect(gate(upright)).toHaveCount(0);
 });
 
-for (const [name, width, height, hasTouch] of [
-  ['a phone on its side', 844, 390, true],
-  ['a narrow desktop window', 390, 844, false],
-  ['an upright tablet', 820, 1180, true],
+/** The parts of the gate that a bar of the page hides, without a scroll by the reader. */
+const hiddenOfGate = (page: Page) =>
+  gate(page).evaluate((element) => {
+    // The page scrolls inside `main`, which fills the room between the two bars.
+    const { top, bottom } = element.closest('main')!.getBoundingClientRect();
+    return [...element.querySelectorAll('svg, h2, p, a, button')]
+      .filter((part) => part.getBoundingClientRect().top < top || part.getBoundingClientRect().bottom > bottom)
+      .map((part) => part.textContent?.trim() || part.tagName);
+  });
+
+/** Takes the demo's banner away, which a console over a real host never shows. */
+const NoBanner = `(() => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync('main div:has(> aside) { display: none }');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+})();`;
+
+for (const language of ['en', 'ru', 'uz'])
+  test(`canvas: a phone shows the whole gate between its bars, in ${language}`, async ({ browser }) => {
+    for (const width of [320, 375, 402])
+      for (const scripts of [[], [NoBanner]]) {
+        const page = await openTab(browser, sizeOf(width), { kept: { 'scfd.language': language }, scripts });
+        await page.goto(`${Pipeline}/canvas`);
+        await gate(page).waitFor();
+        await settle(page, false);
+        const place = `${width}px, ${scripts.length ? 'no banner' : 'the demo'}`;
+        expect(await hiddenOfGate(page), place).toEqual([]);
+        // The same by a press on the view's tab: the router puts the page at its top first.
+        const tabs = page.locator('main nav a');
+        await tabs.nth(1).click();
+        await expect(gate(page)).toHaveCount(0);
+        await tabs.first().click();
+        await gate(page).waitFor();
+        await settle(page, false);
+        expect(await hiddenOfGate(page), `${place}, by its tab`).toEqual([]);
+        await page.context().close();
+      }
+  });
+
+for (const [name, size, hasTouch] of [
+  ['a phone on its side', [844, 340], true],
+  ['a narrow desktop window', [390, 844], false],
+  ['an upright tablet', [820, 1180], true],
 ] as const) {
   test(`canvas: ${name} passes the gate`, async ({ browser }) => {
-    const page = await open(browser, `${Pipeline}/canvas`, width, height, hasTouch);
+    const page = await open(browser, `${Pipeline}/canvas`, size, hasTouch);
     await expect(page.locator('[data-flow-lane]').first()).toBeAttached();
     await expect(page.locator('[data-pipeline-canvas]')).toBeVisible();
     await expect(gate(page)).toHaveCount(0);

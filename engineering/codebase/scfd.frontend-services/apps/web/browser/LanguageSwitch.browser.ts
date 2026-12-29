@@ -1,10 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { Desktop, Now, openTab, test } from './OpenTab';
 import { load, settle } from './Settle';
 
 /** A switch of the language on an open page: the page reads again and ends as one opened in that language. */
 
-const Desktop = [1440, 900] as const;
-const Now = new Date('2026-11-27T09:00:00Z');
 const idOf = (ordinal: number) => `00000000-0000-4000-8000-${String(ordinal).padStart(12, '0')}`;
 const Source = `/sources/${idOf(200)}`;
 
@@ -63,13 +62,9 @@ for (const { code, name } of [
 ] as const)
   for (const [title, place] of Object.entries(Pages))
     test(`${title}: no text of the old language is left after a switch to ${name}`, async ({ browser, page }) => {
-      const context = await browser.newContext({ locale: 'en-US' });
-      await context.clock.setFixedTime(Now);
-      await context.addInitScript((kept) => localStorage.setItem('scfd.language', JSON.stringify(kept)), code);
-      const opened = await context.newPage();
+      const opened = await openTab(browser, Desktop, { kept: { 'scfd.language': code } });
       await open(opened, place.path);
       const expected = await textsOf(opened);
-      await context.close();
       expect(expected.join('\n')).toContain(place[code] ?? '');
 
       await open(page, place.path);

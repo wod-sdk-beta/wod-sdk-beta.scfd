@@ -1,16 +1,22 @@
 import { defineConfig, devices } from '@playwright/test';
 
-/** The key-route browser suite: the demo client in Chromium and WebKit under a mouse and under touch. */
+/** The console's browser suite: the built demo in Chromium and WebKit, under a mouse and under touch, with no window. */
 const port = Number(process.env.BROWSER_SUITE_PORT ?? 8466);
+
+/** What a run writes, a folder a port, so two suites at once share none; in node_modules, so none is committed. */
+const output = `node_modules/.playwright/${port}`;
+const demo = `${output}/demo`;
 
 export default defineConfig({
   testDir: 'browser',
   testMatch: '**/*.browser.ts',
-  // Kept inside node_modules so a run leaves nothing to commit.
-  outputDir: 'node_modules/.playwright/results',
-  // Each route runs as one test per size group, all at once; 16 workers is this machine's core count.
+  // Every page in every language at every width takes minutes: `pnpm test:sweep` (`playwright.sweep.config.ts`).
+  testIgnore: '**/Sweep.browser.ts',
+  outputDir: `${output}/results`,
+  // Each route runs as one test per size group, all at once.
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 16,
+  // A key route holds three pages, and other suites share the machine: more workers made a run slower.
+  workers: process.env.CI ? 2 : 4,
   forbidOnly: !!process.env.CI,
   retries: 0,
   timeout: 120_000,
@@ -26,12 +32,14 @@ export default defineConfig({
         launchOptions: { args: ['--disable-features=MediaSessionService'] },
       },
     },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'webkit', workers: 2, use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
-    command: `pnpm exec vite --mode demo --port ${port} --strictPort`,
+    command:
+      `pnpm exec vite build --logLevel error --config vite.browser.config.ts --mode demo --outDir ${demo} && ` +
+      `pnpm exec vite preview --mode demo --outDir ${demo} --port ${port} --strictPort`,
     url: `http://localhost:${port}/`,
     reuseExistingServer: false,
-    timeout: 60_000,
+    timeout: 180_000,
   },
 });

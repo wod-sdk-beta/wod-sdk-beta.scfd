@@ -13,8 +13,11 @@
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:browser": "playwright test",
+    "test:browser": "playwright test --project=chromium",
+    "test:browser:webkit": "playwright test --project=webkit",
     "test:browser:route": "playwright test --project chromium -g",
+    "test:sweep": "playwright test --config playwright.sweep.config.ts",
+    "iphone-check": "node scripts/iphone-check.mjs",
     "format": "prettier --write src tests scripts *.ts *.mjs *.json index.html",
     "format:check": "prettier --check src tests scripts *.ts *.mjs *.json index.html",
     "lint": "eslint ."
@@ -28,7 +31,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.14.0",
-    "@playwright/test": "1.62.1",
+    "@playwright/test": "1.63.0",
     "@tailwindcss/vite": "^4.1.0",
     "@types/node": "^24.0.0",
     "@vitejs/plugin-vue": "^5.2.1",

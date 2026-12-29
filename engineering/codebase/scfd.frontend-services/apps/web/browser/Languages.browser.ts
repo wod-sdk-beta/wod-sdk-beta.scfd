@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { Desktop, openTab, Phone, test } from './OpenTab';
 
 /** The console in Russian and Uzbek: a choice is kept over a reload, and the longer words still fit. */
 
-const Sizes = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } } as const;
+const Sizes = { desktop: Desktop, phone: Phone };
 
 /** What a reader of each language sees on the two pages whose texts have moved. */
 const Languages = [
@@ -39,10 +40,10 @@ async function chooseLanguage(page: Page, name: string) {
   await page.getByRole('menuitemradio', { name }).click();
 }
 
-for (const [size, viewport] of Object.entries(Sizes))
+for (const [device, size] of Object.entries(Sizes))
   for (const { code, name, subscribers, access, session, more } of Languages)
-    test(`${name} stays after a reload and fits on a ${size}`, async ({ page }) => {
-      await page.setViewportSize(viewport);
+    test(`${name} stays after a reload and fits on a ${device}`, async ({ browser }) => {
+      const page = await openTab(browser, size);
       await page.goto('/subscribers');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Subscribers');
       await chooseLanguage(page, name);
@@ -61,7 +62,7 @@ for (const [size, viewport] of Object.entries(Sizes))
       await expect(page.getByRole('heading', { level: 2, name: session })).toBeVisible();
       expect(await page.evaluate(misfits)).toEqual([]);
 
-      if (size === 'phone') {
+      if (size === Phone) {
         await page.getByRole('button', { name: more, exact: true }).click();
         await expect(page.getByRole('dialog').getByRole('link', { name: subscribers })).toBeVisible();
         expect(await page.evaluate(misfits)).toEqual([]);
@@ -69,11 +70,9 @@ for (const [size, viewport] of Object.entries(Sizes))
     });
 
 test('a new reader gets the language of their browser', async ({ browser }) => {
-  const context = await browser.newContext({ locale: 'uz-UZ' });
-  const page = await context.newPage();
+  const page = await openTab(browser, Desktop, { locale: 'uz-UZ' });
   await page.goto('/access');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kirish huquqi');
-  await context.close();
 });
 
 test('a kept language whose texts are slow opens the page in English and shows once they are here', async ({
