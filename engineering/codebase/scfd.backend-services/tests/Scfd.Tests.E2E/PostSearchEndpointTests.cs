@@ -526,18 +526,29 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         var saturday = new DateOnly(2026, 10, 17);
         var single = await SaveAsync(services, source, "Studio bazaar", "Silversmiths present new work in the gallery.",
             published: start.AddDays(1), dates: [new() { RoleType = DateRoleType.Start, Value = "2026-10-17", PrecisionLevel = DatePrecisionLevel.Day }]);
-        host.Clock.Advance(TimeSpan.FromDays(1));
         var ongoing = await SaveAsync(services, source with { Url = source.Url + "/ongoing" }, "Studio bazaar week", "Meet seven visiting artists.",
             published: start, dates:
             [
                 new() { RoleType = DateRoleType.Start, Value = "2026-10-13", PrecisionLevel = DatePrecisionLevel.Day },
                 new() { RoleType = DateRoleType.End, Value = "2026-10-19", PrecisionLevel = DatePrecisionLevel.Day },
             ]);
-        host.Clock.Advance(TimeSpan.FromDays(1));
         var monthwide = await SaveAsync(services, source with { Url = source.Url + "/november" }, "November studio bazaar", "Tickets are available from the curator.",
             published: start.AddDays(2), dates: [new() { RoleType = DateRoleType.Start, Value = "2026-11", PrecisionLevel = DatePrecisionLevel.Month }]);
         var fallback = await SaveAsync(services, source with { Url = source.Url + "/extracted" }, "Studio bazaar ceramic edition", "Shows on 23 September and 18–20 October.",
             dates: [new() { RoleType = DateRoleType.Start, Value = "--09-23", PrecisionLevel = DatePrecisionLevel.Day }]);
+        var today = DateOnly.FromDateTime(fallback.Post.FirstSeenAtUtc.UtcDateTime);
+        await using var db = new NpgsqlConnection(database);
+        await db.OpenAsync();
+        // The two first posts were collected on earlier days; a clock moved by days would replay every timer of the host.
+        await using (var collected = new NpgsqlCommand("""
+            UPDATE scfd.posts SET first_seen_at = first_seen_at - CASE id WHEN @single THEN interval '2 days' ELSE interval '1 day' END
+            WHERE id IN (@single, @ongoing)
+            """, db))
+        {
+            collected.Parameters.AddWithValue("single", single.Post.Id);
+            collected.Parameters.AddWithValue("ongoing", ongoing.Post.Id);
+            (await collected.ExecuteNonQueryAsync()).Should().Be(2);
+        }
         var request = Request(source, "studio bazaar");
 
         var post = await DataAsync(await SearchAsync(admin, request with
@@ -550,8 +561,7 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
 
         var postFollowUpCapture = await DataAsync(await SearchAsync(admin, request with
         {
-            DateFilter = new(PostSearchDateType.CollectedDate, DateOnly.FromDateTime(single.Post.FirstSeenAtUtc.UtcDateTime),
-                DateOnly.FromDateTime(ongoing.Post.FirstSeenAtUtc.UtcDateTime)),
+            DateFilter = new(PostSearchDateType.CollectedDate, today.AddDays(-2), today.AddDays(-1)),
         }));
 
         postFollowUpCapture.GetProperty("method").GetProperty("sortType").GetString().Should().Be("collectedDate");
@@ -573,8 +583,6 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             PageSize = events.GetProperty("pageSize").GetInt32(),
         };
 
-        await using var db = new NpgsqlConnection(database);
-        await db.OpenAsync();
         await using (var legacy = new NpgsqlCommand("""
             UPDATE scfd.search_snapshots
             SET criteria = criteria || '{"pageSize":null,"query":null,"pageToken":0,"includeAnswer":false}'::jsonb

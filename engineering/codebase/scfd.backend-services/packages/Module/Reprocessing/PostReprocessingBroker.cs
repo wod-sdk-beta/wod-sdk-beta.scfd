@@ -58,10 +58,20 @@ internal sealed partial class PostReprocessingBroker(
         {
             string? by = string.IsNullOrWhiteSpace(request.RequestedBy) ? null : TextExtensions.Cut(request.RequestedBy.Trim(), 100);
             await PostgresReprocessingRepository.InsertRunAsync(connection, transaction, runId, useCases, scope, by, now, cancellationToken);
-            // Tags first: an extraction of the same run leaves out the posts queued for tags, whose extraction follows them.
+            var found = new Dictionary<string, IReadOnlyList<ScopedPost>>(StringComparer.Ordinal);
             foreach (var useCase in useCases)
-                counts[useCase] = await PostgresReprocessingRepository.QueueAsync(connection, transaction, runId, scope, useCase, wanted, now,
-                    cancellationToken);
+                found[useCase] = await PostgresReprocessingRepository.FindAsync(connection, transaction, scope, useCase, wanted, cancellationToken);
+            // Taken after the reading, which takes seconds on a big pool: every post write waits for this lock.
+            await connection.LockPostsAsync(transaction, cancellationToken);
+            // Tags first: an extraction of the same run leaves out the posts queued for tags, whose extraction follows them.
+            var tagged = new HashSet<Guid>();
+            foreach (var useCase in useCases)
+            {
+                (counts[useCase], var queued) = await PostgresReprocessingRepository.QueueAsync(connection, transaction, runId, scope, useCase,
+                    [.. found[useCase].Where(post => !tagged.Contains(post.PostId))], now, cancellationToken);
+                if (useCase == PostTagsConstants.UseCase)
+                    tagged.UnionWith(queued);
+            }
             await PostgresReprocessingRepository.SaveCountsAsync(connection, transaction, runId, counts, cancellationToken);
             // A dry run takes the same path and rolls it back, so its counts are exactly what a run would queue.
             if (request.IsDryRun)

@@ -9,10 +9,11 @@ sets from stored posts, so a prompt can change and its answers be re-run and re-
 | `IPostReprocessingBroker` (re-run, run status, parked counts, eval set) | the Tagging and PostExtraction lanes' queue, gates, options and SQL (`PostgresPostTagsRepository.ModeSql`, `AutoSql`); the shared AI contract's inference log (`IInferencesBroker`) and eval bench (`IEvalsBroker`) |
 
 - Owns: `scfd.processing_runs`, and the `run_id` and `is_explicit` columns of `scfd.post_work` (017).
-- Re-run (`PostgresReprocessingRepository.QueueAsync`): one statement per use case, tags first, inside one transaction that records
-  the run and its counts. The scope's current posts with a title or text, the since and prompt-version filters, for
-  extraction the use case's subject type (and, outside named posts, the demand's pairs), minus the posts the same run
-  queued for tags. A post runs when its strictest mode is `auto`, or not `off` for named posts and listed sources (an
+- Re-run: one transaction records the run and its counts. It finds each use case's posts (`PostgresReprocessingRepository.FindAsync`),
+  then takes the posts lock and queues them (`QueueAsync`), tags first; a post whose text changed in between is tagged by
+  its new one, and its extraction, which waits for those tags, counts as in flight. The scope is the current posts with a
+  title or text, the since and prompt-version filters, and for extraction the use case's subject type (and, outside named
+  posts, the demand's pairs), minus the posts the same run queued for tags. A post runs when its strictest mode is `auto`, or not `off` for named posts and listed sources (an
   explicit choice; only a run over every source leaves `manual` out); a row a worker holds stays. A queued row replaces a waiting one, takes the run and starts its attempts over.
 - Dry run: the same transaction rolled back, so its counts are exact. The estimate prices each use case from the
   newest production inferences of 30 days on its first configured route, summed per subject and averaged.

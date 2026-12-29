@@ -85,7 +85,7 @@ public sealed class PostContractPagesTests
                 var page = json.RootElement.GetProperty("data").Clone();
                 JsonElement[] items = [.. page.GetProperty("data").EnumerateArray()];
 
-                if (items.Length < types.Length && attempt < 100)
+                if (items.Length < types.Length && attempt < 600)
                 {
                     await Task.Delay(100);
                     continue;

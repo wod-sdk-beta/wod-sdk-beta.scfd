@@ -139,8 +139,9 @@ public sealed partial class ConsoleContractPagesTests
             var served = JsonNode.Parse(content)!;
 
             // A feed row is readable once no older transaction runs on the shared server, so it may lag its write.
-            if (feedRows > 0 && attempt < 100 && served["data"]!["data"]!.AsArray().Count < feedRows)
+            if (feedRows > 0 && served["data"]!["data"]!.AsArray().Count < feedRows)
             {
+                attempt.Should().BeLessThan(600, $"{path} answers its {feedRows} rows within a minute: {content}");
                 await Task.Delay(100);
                 continue;
             }

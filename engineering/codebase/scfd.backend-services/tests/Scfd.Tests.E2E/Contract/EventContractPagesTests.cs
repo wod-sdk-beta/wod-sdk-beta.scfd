@@ -108,7 +108,7 @@ public sealed class EventContractPagesTests
                 var page = Data(bytes);
                 var count = page.GetProperty("data").GetArrayLength();
 
-                if (count == expected || attempt == 100)
+                if (count == expected || attempt == 600)
                 {
                     count.Should().Be(expected, Encoding.UTF8.GetString(bytes));
                     delivered.UnionWith(Events(page).Select(item => item.GetProperty("postId").GetGuid()));

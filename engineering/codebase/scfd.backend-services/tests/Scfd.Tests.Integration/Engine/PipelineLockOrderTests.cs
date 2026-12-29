@@ -9,6 +9,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -307,6 +308,55 @@ public sealed class PipelineLockOrderTests
         (await claiming).Should().BeNull();
         (await host.ScalarAsync<string>("SELECT detail_state||' '||detail_attempts||' '||(reserved_run_id IS NULL) FROM scfd.discoveries"))
             .Should().Be("failed 1 true", "the failed item still releases its listing");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PartitionUpkeep_ShouldAddItsMonth_WhileAPageStoresItsCapture(bool isPageFirst)
+    {
+        const string ad = "https://mstar.uz/events/1";
+        await using var host = await EngineHost.StartAsync();
+        var pipeline = (await host.RegisterAsync()).PipelineId;
+        host.Fetcher.Set("https://mstar.uz/sitemap.xml", $"<urlset><url><loc>{ad}</loc></url></urlset>", "application/xml");
+        await StartAsync(host, pipeline, WorkType.Capture);
+        await host.ProcessAsync();
+        const string partitions = "SELECT array_agg(inhrelid::regclass::text ORDER BY 1) FROM pg_inherits WHERE inhparent='scfd.captures'::regclass";
+        var months = await host.ScalarAsync<string[]>(partitions);
+        await host.ExecuteAsync($"DROP TABLE {months[^1]}; UPDATE scfd.host_lane SET consecutive_failures=1");
+        await using var rival = new NpgsqlConnection(host.ConnectionString);
+        await rival.OpenAsync();
+        await using var held = await rival.BeginTransactionAsync();
+        async Task TakeAsync(string sql)
+        {
+            await using var take = new NpgsqlCommand(sql, rival, held);
+            await take.ExecuteNonQueryAsync();
+        }
+        // The page writes its lane after its capture and waits there; a read of captures holds the upkeep back instead.
+        if (!isPageFirst)
+            await TakeAsync("SELECT count(*) FROM scfd.captures");
+        host.Fetcher.Set(ad, async (_, _) =>
+        {
+            if (isPageFirst)
+                await TakeAsync("SELECT 1 FROM scfd.host_lane FOR NO KEY UPDATE");
+
+            return host.Fetcher.Response(ad, """
+                <html lang="en"><script type="application/ld+json">{"@type":"Event","@id":"#event",
+                "name":"The fixture","description":"An event with music.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
+                """);
+        });
+        Func<Task>[] writers = [() => host.ProcessAsync(), () => host.Services.GetRequiredService<CapturePartitions>().EnsureAsync(CancellationToken.None)];
+
+        var first = Task.Run(writers[isPageFirst ? 0 : 1]);
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 1);
+        var second = Task.Run(writers[isPageFirst ? 1 : 0]);
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 2);
+        await held.RollbackAsync();
+        await Task.WhenAll(first, second);
+
+        (await host.ScalarAsync<string[]>(partitions)).Should().Equal(months);
+        (await host.ScalarAsync<string>("SELECT string_agg(state||' '||attempts,',') FROM scfd.work_item")).Should().Be("done 1,done 1", "the page is not read again");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.captures")).Should().Be(1);
     }
 
     private static async Task<ScfdEngine.WorkClaim?> ClaimAsync(EngineHost host, ScfdEngine.ClaimPoolType pool)

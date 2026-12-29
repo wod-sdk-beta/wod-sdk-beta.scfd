@@ -68,6 +68,9 @@ internal sealed class FetchTestHost
         /// <summary>Gets or sets whether a wait ends at once with the clock moved on by it.</summary>
         internal bool IsSkippingWaits { get; set; }
 
+        /// <summary>Gets or sets what happens during a skipped wait, before the waiting caller goes on.</summary>
+        internal Action? OnWait { get; set; }
+
         public override DateTimeOffset GetUtcNow() => Now;
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
@@ -77,6 +80,7 @@ internal sealed class FetchTestHost
                 return base.CreateTimer(callback, state, dueTime, period);
 
             Now += dueTime;
+            OnWait?.Invoke();
 
             return base.CreateTimer(callback, state, TimeSpan.Zero, period);
         }
@@ -101,6 +105,13 @@ internal sealed class FetchTestHost
         internal FetchHostState State { get; } = new() { AdaptiveDelayMilliseconds = 0, MinimumDelayMilliseconds = 0 };
         internal int Acquisitions { get; private set; }
         internal int Disposals { get; private set; }
+
+        /// <summary>Gets or sets what happens once the host's lock is taken.</summary>
+        internal Action? OnAcquired { get; set; }
+
+        /// <summary>Gets or sets what a save does before it keeps the state; it may throw.</summary>
+        internal Action? OnSaving { get; set; }
+
         private readonly Dictionary<string, ResponseValidators> _validators = [];
         private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -108,6 +119,8 @@ internal sealed class FetchTestHost
         {
             await _gate.WaitAsync(cancellationToken);
             Acquisitions++;
+            OnAcquired?.Invoke();
+
             return new Lease(this);
         }
 
@@ -116,6 +129,7 @@ internal sealed class FetchTestHost
             public FetchHostState State { get; } = host.State.CopyTo(new());
             public Task SaveAsync(CancellationToken cancellationToken)
             {
+                host.OnSaving?.Invoke();
                 State.CopyTo(host.State);
                 return Task.CompletedTask;
             }

@@ -122,22 +122,26 @@ public sealed class PacedFetchTests
     public async Task Paced_ShouldStartTwoRequestsOneGapApartAndOverlapThemInFlight()
     {
         var host = Create();
-        var starts = new List<long>();
+        host.Clock.IsSkippingWaits = true;
+        var starts = new List<DateTimeOffset>();
+        var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var clock = Stopwatch.StartNew();
         host.Transport.SendOverride = async (_, cancellation) =>
         {
             int index;
 
             lock (starts)
             {
-                starts.Add(clock.ElapsedMilliseconds);
+                starts.Add(host.Clock.Now);
                 index = starts.Count;
             }
 
             // The first reply waits for the second request to start: with the lock held through a request, this never ends.
             if (index == 1)
+            {
+                firstStarted.TrySetResult();
                 await secondStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellation);
+            }
             else
                 secondStarted.TrySetResult();
 
@@ -145,13 +149,13 @@ public sealed class PacedFetchTests
         };
 
         var first = host.Fetcher.FetchAsync(Request(Gap));
-        await UntilReleasedAsync(host); // The first request reserved its start; its reply is still in flight.
+        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
         var second = host.Fetcher.FetchAsync(Request(Gap));
         var answers = await Task.WhenAll(first, second);
 
         answers.Should().OnlyContain(answer => answer.OutcomeType == FetchOutcomeType.Ok);
         starts.Should().HaveCount(2);
-        (starts[1] - starts[0]).Should().BeGreaterThanOrEqualTo(200, "the second start waits for the first request's reserved gap");
+        (starts[1] - starts[0]).Should().Be(Gap, "the second start waits for the first request's reserved gap");
         host.Hosts.Disposals.Should().Be(host.Hosts.Acquisitions);
     }
 
@@ -348,15 +352,17 @@ public sealed class PacedFetchTests
         // A sibling's reservation puts this request's start 400 ms ahead.
         host.Hosts.State.NextAllowedAt = host.Clock.Now.AddMilliseconds(400);
         host.Transport.Responses.Enqueue(FetchTestHost.Response());
+        host.Clock.IsSkippingWaits = true;
+        host.Clock.OnWait = () =>
+        {
+            host.Hosts.State.PauseReason = reason;
+            if (pausedUntil)
+                host.Hosts.State.PausedUntil = host.Clock.Now.AddMinutes(5);
+            else
+                host.Hosts.State.RetryAfterUntil = host.Clock.Now.AddMinutes(5);
+        };
 
-        var request = host.Fetcher.FetchAsync(Request(Gap));
-        await UntilReleasedAsync(host); // The request reserved its start and is waiting for it.
-        host.Hosts.State.PauseReason = reason;
-        if (pausedUntil)
-            host.Hosts.State.PausedUntil = host.Clock.Now.AddMinutes(5);
-        else
-            host.Hosts.State.RetryAfterUntil = host.Clock.Now.AddMinutes(5);
-        var result = await request;
+        var result = await host.Fetcher.FetchAsync(Request(Gap));
 
         result.OutcomeType.Should().Be(Enum.Parse<FetchOutcomeType>(reason));
         result.RetryAfter.Should().Be(TimeSpan.FromMinutes(5));
