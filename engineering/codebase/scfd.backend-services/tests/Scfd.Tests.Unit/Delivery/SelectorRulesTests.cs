@@ -16,7 +16,6 @@ public sealed class SelectorRulesTests
     public static TheoryData<string, SubscriptionSelector, string> Refusals => new()
     {
         { "unknown subject type", new() { SubjectTypes = [(SubjectType)99] }, "Subject type" },
-        { "uppercase domain key", new() { Domains = [new() { Key = "Style-Fashion" }] }, "taxonomy key" },
         { "domain key with a space", new() { Domains = [new() { Key = "style fashion" }] }, "taxonomy key" },
         { "domain key with a trailing slash", new() { Domains = [new() { Key = "style-fashion/" }] }, "taxonomy key" },
         { "empty domain key", new() { Domains = [new() { Key = "" }] }, "taxonomy key" },
@@ -25,8 +24,7 @@ public sealed class SelectorRulesTests
         { "except beside its key", new() { Domains = [new() { Key = "style-fashion", Except = ["style-fashionable/beauty"] }] }, "strictly under" },
         { "except of another domain", new() { Domains = [new() { Key = "style-fashion", Except = ["sports/running"] }] }, "strictly under" },
         { "except above its key", new() { Domains = [new() { Key = "style-fashion/beauty", Except = ["style-fashion"] }] }, "strictly under" },
-        { "bad except key", new() { Domains = [new() { Key = "style-fashion", Except = ["style-fashion/Beauty"] }] }, "taxonomy key" },
-        { "uppercase topic", new() { Topics = ["Fashion-Show"] }, "Topic" },
+        { "bad except key", new() { Domains = [new() { Key = "style-fashion", Except = ["style-fashion/beauty_care"] }] }, "taxonomy key" },
         { "topic with a space", new() { Topics = ["fashion show"] }, "Topic" },
         { "topic with a leading hyphen", new() { Topics = ["-runway"] }, "Topic" },
         { "topic over 40 characters", new() { Topics = [new string('a', 41)] }, "Topic" },
@@ -41,7 +39,7 @@ public sealed class SelectorRulesTests
         { "topics over the limit", new() { Topics = Enumerable.Range(0, SelectorRules.MaxTopics + 1).Select(index => "topic-" + index).ToArray() }, "at most 100 topics" },
         { "excluded topics over the limit", new() { ExcludeTopics = Enumerable.Range(0, SelectorRules.MaxTopics + 1).Select(index => "topic-" + index).ToArray() }, "excludes at most 100 topics" },
         { "excluded domains over the limit", new() { ExcludeDomains = Enumerable.Range(0, SelectorRules.MaxExcludeDomains + 1).Select(index => "domain-" + index).ToArray() }, "excludes at most 50 domains" },
-        { "excluded timeframes over the limit", new() { ExcludeTimeframes = [PostTimeframeType.Upcoming, PostTimeframeType.Ongoing, PostTimeframeType.Past, PostTimeframeType.Evergreen, PostTimeframeType.Unsure, PostTimeframeType.Upcoming] }, "excludes at most 5 timeframes" },
+        { "excluded timeframes over the limit", new() { ExcludeTimeframes = [PostTimeframeType.Upcoming, PostTimeframeType.Ongoing, PostTimeframeType.Past, PostTimeframeType.Evergreen, PostTimeframeType.Unsure, (PostTimeframeType)99] }, "excludes at most 5 timeframes" },
         { "includes over the limit", new() { ContentSources = new() { Include = Refs(SelectorRules.MaxRefs + 1) } }, "include list" },
         { "excludes over the limit", new() { ContentSources = new() { Exclude = Refs(SelectorRules.MaxRefs + 1) } }, "exclude list" },
         { "context pairs over the limit", new() { ContentSources = new() { Include = [new() { ContentSourceId = ContentSourceId, Context = Pairs(SelectorRules.MaxRefContext + 1) }] } }, "at most 32 pairs" },
@@ -50,11 +48,30 @@ public sealed class SelectorRulesTests
         { "context value over the limit", new() { ContentSources = new() { Include = [new() { ContentSourceId = ContentSourceId, Context = new Dictionary<string, string> { ["k"] = new string('v', 513) } }] } }, "at most 512" },
     };
 
+    public static TheoryData<string, SubscriptionSelector> WrittenLoosely => new()
+    {
+        { "uppercase domain key", new() { Domains = [new() { Key = " Style-Fashion " }] } },
+        { "uppercase except key", new() { Domains = [new() { Key = "style-fashion", Except = ["style-fashion/Beauty"] }] } },
+        { "uppercase topic", new() { Topics = ["Fashion-Show"] } },
+        { "repeats past the limit", new() { Topics = Enumerable.Repeat("runway", SelectorRules.MaxTopics + 1).ToArray() } },
+        { "a repeated timeframe", new() { ExcludeTimeframes = [.. Enum.GetValues<PostTimeframeType>(), PostTimeframeType.Upcoming] } },
+        { "a null domain", new() { Domains = [null!] } },
+        { "a repeated domain whose exceptions are dropped", new() { Domains = [new() { Key = "style-fashion" }, new() { Key = "Style-Fashion", Except = ["sports"] }] } },
+    };
+
+    [Theory]
+    [MemberData(nameof(WrittenLoosely))]
+    public void Validate_ShouldAccept_WhatTheStoredFormDrops(string reason, SubscriptionSelector selector)
+    {
+        Validate(selector).Should().BeNull(reason);
+        Validate(SelectorRules.Normalize(selector)).Should().BeNull(reason);
+    }
+
     [Theory]
     [MemberData(nameof(Refusals))]
     public void Validate_ShouldRefuse(string reason, SubscriptionSelector selector, string expected)
     {
-        var problem = SelectorRules.Validate(selector);
+        var problem = Validate(selector);
 
         problem.Should().NotBeNull(reason);
         problem.Should().Contain(expected, because: reason);
@@ -63,7 +80,7 @@ public sealed class SelectorRulesTests
     [Fact]
     public void Validate_ShouldAccept_AnEmptySelector_AndOneAtEveryLimit()
     {
-        SelectorRules.Validate(new SubscriptionSelector()).Should().BeNull();
+        Validate(new SubscriptionSelector()).Should().BeNull();
 
         var atTheLimits = new SubscriptionSelector
         {
@@ -83,7 +100,7 @@ public sealed class SelectorRulesTests
             },
         };
 
-        SelectorRules.Validate(atTheLimits).Should().BeNull();
+        Validate(atTheLimits).Should().BeNull();
     }
 
     [Theory]
@@ -94,7 +111,7 @@ public sealed class SelectorRulesTests
     [InlineData(PostTimeframeType.Unsure)]
     public void Validate_ShouldAcceptEachTimeframe(PostTimeframeType timeframe)
     {
-        SelectorRules.Validate(new SubscriptionSelector { ExcludeTimeframes = [timeframe] }).Should().BeNull();
+        Validate(new SubscriptionSelector { ExcludeTimeframes = [timeframe] }).Should().BeNull();
     }
 
     [Fact]
@@ -113,7 +130,7 @@ public sealed class SelectorRulesTests
             ContentSources = new SelectorContentSources { Include = [new() { ContentPublisherId = ContentPublisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "trade-fair" } }] },
         };
 
-        SelectorRules.Validate(selector).Should().BeNull();
+        Validate(selector).Should().BeNull();
     }
 
     [Fact]
@@ -144,7 +161,7 @@ public sealed class SelectorRulesTests
             },
         };
 
-        SelectorRules.Validate(raw).Should().NotBeNull();
+        Validate(raw).Should().BeNull("the rules judge the stored form");
         var normalized = SelectorRules.Normalize(raw);
 
         normalized.SubjectTypes.Should().Equal(SubjectType.Event, SubjectType.Listing);
@@ -158,7 +175,7 @@ public sealed class SelectorRulesTests
         normalized.ContentSources.Include[0].Context.Should().BeEquivalentTo(Pairs(2));
         normalized.ContentSources.Include[1].Context.Should().BeEquivalentTo(Pairs(3));
         normalized.ContentSources.Exclude.Should().ContainSingle();
-        SelectorRules.Validate(normalized).Should().BeNull();
+        Validate(normalized).Should().BeNull();
         SelectorRules.Normalize(normalized).Should().BeEquivalentTo(normalized);
     }
 
@@ -176,7 +193,7 @@ public sealed class SelectorRulesTests
         normalized.Domains.Should().BeEmpty();
         normalized.ContentSources.Include.Should().ContainSingle().Which.Context["defaultKind"].Should().Be("Trade-Fair");
         normalized.ContentSources.Exclude.Should().BeEmpty();
-        SelectorRules.Validate(normalized).Should().BeNull();
+        Validate(normalized).Should().BeNull();
     }
 
     [Fact]
@@ -276,7 +293,7 @@ public sealed class SelectorRulesTests
         var back = JsonSerializer.Deserialize<SubscriptionSelector>(json, JsonOptionsConstants.Default)!;
         back.Should().BeEquivalentTo(selector);
         back.ExcludeTimeframes.Should().Equal(PostTimeframeType.Past, PostTimeframeType.Evergreen);
-        SelectorRules.Validate(back).Should().BeNull();
+        Validate(back).Should().BeNull();
     }
 
     [Fact]
@@ -298,7 +315,7 @@ public sealed class SelectorRulesTests
         selector.Domains.Should().ContainSingle().Which.Except.Should().Equal("style-fashion/beauty");
         selector.ContentSources.Include[0].ContentPublisherId.Should().Be(ContentPublisherId);
         selector.ContentSources.Exclude[0].ContentSourceId.Should().Be(ContentSourceId);
-        SelectorRules.Validate(selector).Should().BeNull();
+        Validate(selector).Should().BeNull();
 
         var empty = JsonSerializer.Deserialize<SubscriptionSelector>("{}", JsonOptionsConstants.Default)!;
         empty.ExcludeTimeframes.Should().BeEmpty();
@@ -357,4 +374,6 @@ public sealed class SelectorRulesTests
 
     private static SelectorContentSourceRef[] Refs(int count) =>
         Enumerable.Range(0, count).Select(_ => new SelectorContentSourceRef { ContentSourceId = Guid.NewGuid() }).ToArray();
+
+    private static string? Validate(SubscriptionSelector selector) => SelectorValidation.Check(selector)?.Message;
 }

@@ -10,7 +10,6 @@ internal static class SubscriptionPreviewRules
     /// <summary>The most posts one preview window judges.</summary>
     internal const int MaxPosts = 5_000;
 
-    private const int MaxSamples = 50;
     private const int MaxNearMisses = 10;
     private const string TypeClause = "type";
     private const string ExceptPrefix = "except:";
@@ -23,31 +22,12 @@ internal static class SubscriptionPreviewRules
     private static readonly IReadOnlyDictionary<string, string> NoContext = new Dictionary<string, string>();
     private static readonly PostEnvelope AdmissionEnvelope = new() { Extraction = new ExtractionStamp { NormVersion = "preview", RulesVersion = "preview" } };
 
-    /// <summary>Reads what a request asks for before anything is read from the store.</summary>
-    /// <param name="request">The request as it came.</param>
+    /// <summary>Reads what a request that passed its rules asks for, before anything is read from the store.</summary>
+    /// <param name="request">The request.</param>
     /// <param name="now">The present instant.</param>
-    /// <param name="selector">The selector, normalized; meaningless on a refusal.</param>
-    /// <param name="since">The window's start; meaningless on a refusal.</param>
-    /// <returns>Why the request is refused, or null.</returns>
-    internal static string? Read(SubscriptionPreviewRequest? request, DateTimeOffset now, out SubscriptionSelector selector, out DateTimeOffset since)
-    {
-        selector = new SubscriptionSelector();
-        since = default;
-
-        if (request?.Selector is null) return "A preview needs a selector.";
-        if (request.Samples is < 0 or > MaxSamples) return $"Samples must be between 0 and {MaxSamples}.";
-        if (SubscriptionSchemas.Problem(request.Schema) is { } unknown) return unknown;
-
-        since = request.SinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
-
-        if (since > now) return "The preview window cannot start in the future.";
-        if (since < now.AddDays(-SelectorRules.MaxWindowDays))
-            return $"The preview window reaches at most {SelectorRules.MaxWindowDays} days back.";
-
-        selector = SelectorRules.Normalize(request.Selector);
-
-        return SelectorRules.Validate(selector);
-    }
+    /// <returns>The selector in its stored form and the window's start.</returns>
+    internal static (SubscriptionSelector Selector, DateTimeOffset Since) Read(SubscriptionPreviewRequest request, DateTimeOffset now) =>
+        (SelectorRules.Normalize(request.Selector), request.SinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays));
 
     /// <summary>Counts what the selector would deliver over the window's posts.</summary>
     /// <param name="selector">The selector, normalized.</param>

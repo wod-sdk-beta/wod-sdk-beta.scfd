@@ -684,8 +684,12 @@ public abstract class PostDeliveryBrokerConformance
         var second = (await Delivery.SubscribeAsync(Declaration(context) with { Context = new Dictionary<string, string> { ["copy"] = "second" } })).ValueOrThrow();
         var cursor = (await Delivery.PullAsync(first.Id)).ValueOrThrow().Next;
 
-        Error(await Delivery.PullAsync(second.Id, cursor)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Delivery.PullAsync(second.Id, limit: 0)).Type.Should().Be(AppErrorType.Validation);
+        var foreign = Error(await Delivery.PullAsync(second.Id, cursor));
+        foreign.Type.Should().Be(AppErrorType.Validation);
+        foreign.ShouldName("Cursor subscriptions.cursor_invalid");
+        var unbounded = Error(await Delivery.PullAsync(second.Id, limit: 0));
+        unbounded.Type.Should().Be(AppErrorType.Validation);
+        unbounded.ShouldName("Limit request.limit_out_of_range");
     }
 
     /// <summary>An unknown configured filter cannot silently turn into an unfiltered subscription.</summary>
@@ -694,8 +698,9 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
 
-        Error(await Delivery.SubscribeAsync(Declaration(context) with { FilterKey = "unregistered-" + Guid.NewGuid().ToString("N") }))
-            .Type.Should().Be(AppErrorType.Validation);
+        var error = Error(await Delivery.SubscribeAsync(Declaration(context) with { FilterKey = "unregistered-" + Guid.NewGuid().ToString("N") }));
+        error.Type.Should().Be(AppErrorType.Validation);
+        error.ShouldName("FilterKey subscriptions.filter_unknown");
     }
 
     /// <summary>A filter that ignores tag-only updates gets no <c>post.changed</c> for a tag answer.</summary>

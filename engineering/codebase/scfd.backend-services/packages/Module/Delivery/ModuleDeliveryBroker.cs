@@ -3,11 +3,11 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -28,6 +28,10 @@ internal sealed partial class ModuleDeliveryBroker(
     IEnumerable<ISelectorUpdateHook> hooks,
     ListingFieldMaps listingMaps,
     ApplicationDeadlineMappers deadlineMappers,
+    IValidator<SubscriptionDeclaration> declarationValidator,
+    IValidator<SelectorUpdate> updateValidator,
+    IValidator<SubscriptionStateUpdate> stateValidator,
+    IValidator<DeliveryEventPage> pageValidator,
     ILogger<ModuleDeliveryBroker> logger) : IDeliveryBroker
 {
     private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
@@ -35,13 +39,9 @@ internal sealed partial class ModuleDeliveryBroker(
     /// <inheritdoc />
     public async Task<Result<SubscriptionModel>> SubscribeAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken = default)
     {
-        if (declaration?.Context is null) return Invalid<SubscriptionModel>("A subscription and its routing context are required.");
+        if (declaration is null) return Result<SubscriptionModel>.Fail(SubscriptionErrors.DeclarationRequired());
+        if (declarationValidator.Check(declaration) is { } invalid) return Result<SubscriptionModel>.Fail(invalid);
         if (declaration.Selector is not null) return await SubscribeSelectorAsync(declaration, cancellationToken);
-        if (declaration.PipelineId is null) return Invalid<SubscriptionModel>("A channel subscription needs its pipeline.");
-        if (declaration.Name is not null) return Invalid<SubscriptionModel>("Only a selector subscription has a name.");
-        if (CommonProblem(declaration) is { } problem) return Invalid<SubscriptionModel>(problem);
-        if (declaration.FilterKey is { } filterKey && (string.IsNullOrWhiteSpace(filterKey) || filterKey.Length > 200 || !postFilters.HasMatch(filterKey)))
-            return Invalid<SubscriptionModel>("The requested post filter is not registered or its key is invalid.");
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
@@ -79,7 +79,7 @@ internal sealed partial class ModuleDeliveryBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var subscription = await PostgresSubscriptionRepository.ReadAsync(connection, null, subscriptionId, cancellationToken);
 
-        return subscription is null ? Missing<SubscriptionModel>("Subscription not found.") : Result<SubscriptionModel>.Ok(subscription);
+        return subscription is null ? Result<SubscriptionModel>.Fail(SubscriptionErrors.NotFound()) : Result<SubscriptionModel>.Ok(subscription);
     }
 
     /// <inheritdoc />
@@ -93,20 +93,20 @@ internal sealed partial class ModuleDeliveryBroker(
     /// <inheritdoc />
     public async Task<Result<CursorPage<DeliveryEvent>>> PullAsync(Guid subscriptionId, string? cursor = null, int limit = 100, CancellationToken cancellationToken = default)
     {
-        if (limit is < 1 or > 500) return Invalid<CursorPage<DeliveryEvent>>("The limit must be between 1 and 500.");
+        if (pageValidator.Check(new DeliveryEventPage(limit)) is { } invalid) return Result<CursorPage<DeliveryEvent>>.Fail(invalid);
         if (!TryCursor(subscriptionId, cursor, out var transactionId, out var rowId))
-            return Invalid<CursorPage<DeliveryEvent>>("The cursor is malformed or belongs to a different subscription.");
+            return Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrorTexts.CursorInvalid.ToFieldError("Cursor"));
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var subscription = await PostgresSubscriptionRepository.ReadAsync(connection, null, subscriptionId, cancellationToken);
 
-        if (subscription is null) return Missing<CursorPage<DeliveryEvent>>("Subscription not found.");
+        if (subscription is null) return Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrors.NotFound());
 
         var rows = new List<(ulong TransactionId, long Id, DeliveryEvent Event)>();
         foreach (var row in await PostgresSubscriptionRepository.ReadEventsAsync(connection, subscriptionId, transactionId, rowId, limit + 1, cancellationToken))
         {
-            var matched = row.Matched is null ? null : JsonSerializer.Deserialize<StoredMatch>(row.Matched, JsonOptionsConstants.Default);
-            var data = row.Payload is null ? (JsonElement?)null : RenderPayload(JsonSerializer.Deserialize<JsonElement>(row.Payload), subscription.Schema, deadlineMappers);
+            var matched = row.Matched;
+            var data = row.Payload is { } stored ? RenderPayload(stored, subscription.Schema, deadlineMappers) : (JsonElement?)null;
             if (data is { } payload && matched?.Context is { } matchedContext)
                 data = WithContext(payload, matchedContext);
             rows.Add((row.TransactionId, row.Id, new DeliveryEvent
@@ -133,12 +133,10 @@ internal sealed partial class ModuleDeliveryBroker(
     /// <inheritdoc />
     public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate update, CancellationToken cancellationToken = default)
     {
-        if (update?.Selector is null) return Invalid<SelectorUpdateModel>("A selector change needs its selector.");
-        if (update.UpdatedBy is { Length: > 200 }) return Invalid<SelectorUpdateModel>("The changer's name is too long.");
+        if (update is null) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.SelectorRequired());
 
-        var asked = clock.UtcNow;
-        var window = update.WindowSinceUtc?.ToUniversalTime() ?? asked.AddDays(-SelectorRules.DefaultWindowDays);
-        var written = await WriteSelectorAsync(subscriptionId, update, asked, window, cancellationToken);
+        var window = update.WindowSinceUtc?.ToUniversalTime() ?? clock.UtcNow.AddDays(-SelectorRules.DefaultWindowDays);
+        var written = await WriteSelectorAsync(subscriptionId, update, window, cancellationToken);
         // After the write gave its connection back: the hooks open connections of their own.
         if (written is Result<SelectorUpdateModel>.Success { Value.IsUpdated: true })
             await RunHooksAsync(subscriptionId, window, cancellationToken);
@@ -147,22 +145,19 @@ internal sealed partial class ModuleDeliveryBroker(
     }
 
     /// <summary>Stores a selector change and the events it causes in the window, in one transaction.</summary>
-    private async Task<Result<SelectorUpdateModel>> WriteSelectorAsync(Guid subscriptionId, SelectorUpdate update, DateTimeOffset asked,
-        DateTimeOffset window, CancellationToken cancellationToken)
+    private async Task<Result<SelectorUpdateModel>> WriteSelectorAsync(Guid subscriptionId, SelectorUpdate update, DateTimeOffset window,
+        CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var known = await ReadUpdatableAsync(connection, null, subscriptionId, cancellationToken);
 
         if (known is not Result<SelectorSubscriptionModel>.Success { Value: var stored }) return Refused(known);
+        if (updateValidator.Check(update) is { } invalid) return Result<SelectorUpdateModel>.Fail(invalid);
 
         var selector = SelectorRules.Normalize(update.Selector);
 
-        if (await PostgresSelectorRepository.ValidateAsync(connection, null, selector, cancellationToken) is { } problem)
-            return Invalid<SelectorUpdateModel>(problem);
-
-        if (window > asked) return Invalid<SelectorUpdateModel>("The window's lower bound cannot be in the future.");
-        if (window < asked.AddDays(-SelectorRules.MaxWindowDays))
-            return Invalid<SelectorUpdateModel>($"The window cannot reach back more than {SelectorRules.MaxWindowDays} days.");
+        if (await PostgresSelectorRepository.FindUnknownReferenceAsync(connection, null, selector, cancellationToken) is { } unknown)
+            return Result<SelectorUpdateModel>.Fail(unknown);
 
         var json = StoreJson.Write(selector);
         var judge = new SelectorJudge(connection, listingMaps, selector, stored.Schema, stored.Context, isPreparing: false);
@@ -173,7 +168,7 @@ internal sealed partial class ModuleDeliveryBroker(
         {
             var early = await PostgresSelectorRepository.ReadWindowAsync(connection, null, subscriptionId, window, SelectorRules.MaxWindowPosts + 1, cancellationToken);
 
-            if (WindowProblem(early) is { } tooMany) return Invalid<SelectorUpdateModel>(tooMany);
+            if (IsWindowTooLarge(early)) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.WindowTooLarge());
 
             await judge.JudgeAsync(null, early, cancellationToken);
             followers = await PrepareHooksAsync(connection, subscriptionId, selector, window, cancellationToken);
@@ -191,7 +186,7 @@ internal sealed partial class ModuleDeliveryBroker(
         var candidates = await PostgresSelectorRepository.ReadWindowAsync(connection, transaction, subscriptionId, window,
             SelectorRules.MaxWindowPosts + 1, cancellationToken);
 
-        if (WindowProblem(candidates) is { } grown) return Invalid<SelectorUpdateModel>(grown);
+        if (IsWindowTooLarge(candidates)) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.WindowTooLarge());
 
         await judge.JudgeAsync(transaction, candidates, cancellationToken);
         var now = clock.UtcNow;
@@ -229,7 +224,7 @@ internal sealed partial class ModuleDeliveryBroker(
     /// <inheritdoc />
     public async Task<Result<SubscriptionModel>> SetStateAsync(Guid subscriptionId, SubscriptionStatus state, CancellationToken cancellationToken = default)
     {
-        if (!Enum.IsDefined(state)) return Invalid<SubscriptionModel>("The subscription state is not one of active, suspended or archived.");
+        if (stateValidator.Check(new SubscriptionStateUpdate { Status = state }) is { } invalid) return Result<SubscriptionModel>.Fail(invalid);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -237,12 +232,12 @@ internal sealed partial class ModuleDeliveryBroker(
         await connection.LockPostsAsync(transaction, cancellationToken);
 
         if (await PostgresSubscriptionRepository.ReadStateAsync(connection, transaction, subscriptionId, cancellationToken) is not { } current)
-            return Missing<SubscriptionModel>("Subscription not found.");
+            return Result<SubscriptionModel>.Fail(SubscriptionErrors.NotFound());
 
         var wanted = state.ToString().ToLowerInvariant();
         if (current != wanted)
         {
-            if (current == "archived") return Conflict<SubscriptionModel>("An archived subscription stays archived.");
+            if (current == "archived") return Result<SubscriptionModel>.Fail(SubscriptionErrors.ArchivedIsFinal());
 
             await PostgresSubscriptionRepository.UpdateStateAsync(connection, transaction, subscriptionId, wanted, cancellationToken);
         }
@@ -255,16 +250,7 @@ internal sealed partial class ModuleDeliveryBroker(
     /// <summary>Subscribes a tenant to a selector over the pool and backfills the posts it matches.</summary>
     private async Task<Result<SubscriptionModel>> SubscribeSelectorAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken)
     {
-        if (declaration.PipelineId is not null) return Invalid<SubscriptionModel>("A selector subscription follows no pipeline; its sources are in the selector.");
-        if (declaration.FilterKey is not null) return Invalid<SubscriptionModel>("A selector subscription takes no filter key; its selector is the filter.");
-        if (!SelectorRules.IsName(declaration.Name))
-            return Invalid<SubscriptionModel>("A selector subscription needs a name: a lowercase letter or digit, then up to 63 letters, digits or hyphens.");
-        if (CommonProblem(declaration) is { } common) return Invalid<SubscriptionModel>(common);
-
         var selector = SelectorRules.Normalize(declaration.Selector!);
-
-        if (SelectorRules.Validate(selector) is { } shape) return Invalid<SubscriptionModel>(shape);
-
         var since = declaration.BackfillModeType == BackfillModeType.Since ? declaration.BackfillSinceUtc?.ToUniversalTime() : null;
         var stored = await InsertSelectorAsync(declaration, selector, since, cancellationToken);
         // After the insert gave its connection back: the hooks open connections of their own.
@@ -307,7 +293,7 @@ internal sealed partial class ModuleDeliveryBroker(
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
         {
-            return NameTaken(declaration);
+            return Result<SubscriptionModel>.Fail(SubscriptionErrors.NameTaken(declaration.Name!));
         }
 
         int considered = 0, newMatches = 0, pending = 0;
@@ -337,12 +323,12 @@ internal sealed partial class ModuleDeliveryBroker(
         SubscriptionDeclaration declaration, CancellationToken cancellationToken)
     {
         if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, declaration.TenantId, cancellationToken))
-            return Missing<SubscriptionModel>("Active tenant not found.");
+            return Result<SubscriptionModel>.Fail(SubscriptionErrors.TenantInactive());
         if (await PostgresSubscriptionRepository.ReadPipelineSectionAsync(connection, transaction, declaration.PipelineId!.Value, cancellationToken) is null)
-            return Missing<SubscriptionModel>("Pipeline not found.");
+            return Result<SubscriptionModel>.Fail(SubscriptionErrors.PipelineNotFound());
 
         return !await PostgresSubscriptionRepository.IsChannelTakenAsync(connection, transaction, declaration, cancellationToken) ? null
-            : Conflict<SubscriptionModel>("The tenant already has this subscription: the same pipeline, schema, filter and context.");
+            : Result<SubscriptionModel>.Fail(SubscriptionErrors.ChannelTaken());
     }
 
     /// <summary>Returns why a selector declaration is refused by what is stored, or null.</summary>
@@ -350,37 +336,33 @@ internal sealed partial class ModuleDeliveryBroker(
         SubscriptionDeclaration declaration, SubscriptionSelector selector, CancellationToken cancellationToken)
     {
         if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, declaration.TenantId, cancellationToken))
-            return Missing<SubscriptionModel>("Active tenant not found.");
+            return Result<SubscriptionModel>.Fail(SubscriptionErrors.TenantInactive());
         if (await PostgresSubscriptionRepository.IsNameTakenAsync(connection, transaction, declaration.TenantId, declaration.Name, cancellationToken))
-            return NameTaken(declaration);
+            return Result<SubscriptionModel>.Fail(SubscriptionErrors.NameTaken(declaration.Name!));
 
-        return await PostgresSelectorRepository.ValidateAsync(connection, transaction, selector, cancellationToken) is { } problem
-            ? Invalid<SubscriptionModel>(problem) : null;
+        return await PostgresSelectorRepository.FindUnknownReferenceAsync(connection, transaction, selector, cancellationToken) is { } unknown
+            ? Result<SubscriptionModel>.Fail(unknown) : null;
     }
-
-    private static Result<SubscriptionModel> NameTaken(SubscriptionDeclaration declaration) =>
-        Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
 
     /// <summary>Reads the subscription whose selector may change, or why it may not.</summary>
     private static async Task<Result<SelectorSubscriptionModel>> ReadUpdatableAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid subscriptionId, CancellationToken cancellationToken)
     {
         if (await PostgresSubscriptionRepository.ReadRowAsync(connection, transaction, subscriptionId, cancellationToken) is not { } stored)
-            return Missing<SelectorSubscriptionModel>("Subscription not found.");
+            return Result<SelectorSubscriptionModel>.Fail(SubscriptionErrors.NotFound());
         if (stored.Type != "selector" || stored.Version is null)
-            return Invalid<SelectorSubscriptionModel>("Only a selector subscription has a selector.");
+            return Result<SelectorSubscriptionModel>.Fail(SubscriptionErrors.NotASelector());
 
-        return stored.Status == "archived" ? Conflict<SelectorSubscriptionModel>("An archived subscription cannot change its selector.")
+        return stored.Status == "archived" ? Result<SelectorSubscriptionModel>.Fail(SubscriptionErrors.ArchivedSelectorLocked())
             : Result<SelectorSubscriptionModel>.Ok(stored);
     }
 
     private static Result<SelectorUpdateModel> Refused(Result<SelectorSubscriptionModel> result) =>
         Result<SelectorUpdateModel>.Fail(((Result<SelectorSubscriptionModel>.Failure)result).Error);
 
-    /// <summary>Returns why a window holds too much, or null; the posts the log already holds do not count.</summary>
-    private static string? WindowProblem(IReadOnlyList<SelectorCandidate> candidates) =>
-        candidates.Count(candidate => !candidate.WasSeen) <= SelectorRules.MaxWindowPosts ? null
-            : $"The window holds more than {SelectorRules.MaxWindowPosts} posts the subscription does not hold; narrow it.";
+    /// <summary>Tells whether a window holds more than a change judges; posts the log holds do not count.</summary>
+    private static bool IsWindowTooLarge(IReadOnlyList<SelectorCandidate> candidates) =>
+        candidates.Count(candidate => !candidate.WasSeen) > SelectorRules.MaxWindowPosts;
 
     /// <summary>Asks each selector-change hook what the change stores with itself.</summary>
     private async Task<IReadOnlyList<SelectorUpdateWrite>> PrepareHooksAsync(NpgsqlConnection connection, Guid? subscriptionId, SubscriptionSelector selector,
@@ -408,19 +390,6 @@ internal sealed partial class ModuleDeliveryBroker(
                 LogSelectorHookFailed(hookType, subscriptionId, ExceptionNames.NameOf(exception));
             }
         }
-    }
-
-    /// <summary>Returns the first problem in a declaration's shared backfill, routing context and schema.</summary>
-    private string? CommonProblem(SubscriptionDeclaration declaration)
-    {
-        if (!Enum.IsDefined(declaration.BackfillModeType) || (declaration.BackfillModeType == BackfillModeType.Since) != declaration.BackfillSinceUtc.HasValue)
-            return "A since-backfill requires its lower bound; other modes do not accept one.";
-        if (declaration.BackfillSinceUtc > clock.UtcNow)
-            return "The backfill lower bound cannot be in the future.";
-        if (declaration.Context.Count > 64 || declaration.Context.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Key.Length > 256 || pair.Value is null || pair.Value.Length > 4096))
-            return "Subscription context exceeds its size limits.";
-
-        return SubscriptionSchemas.Problem(declaration.Schema);
     }
 
     private static string EncodeCursor(Guid subscriptionId, ulong transactionId, long rowId) =>
@@ -481,10 +450,6 @@ internal sealed partial class ModuleDeliveryBroker(
 
         return JsonSerializer.Deserialize<JsonElement>(stream.ToArray());
     }
-
-    private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
-    private static Result<T> Conflict<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Conflict(message));
-    private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
 
     [LoggerMessage(EventId = 1702, Level = LogLevel.Warning,
         Message = "Selector change hook {HookType} failed for subscription {SubscriptionId} ({ExceptionType})")]

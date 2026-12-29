@@ -1,4 +1,5 @@
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -60,8 +61,8 @@ internal static class PostgresSelectorRepository
                 ORDER BY e.id DESC LIMIT 1) revision ON true
             WHERE s.type='selector' AND s.status='active'
             ORDER BY s.created_at,s.id
-            """, reader => new SelectorSubscription(reader.GetGuid(0), reader.GetInt32(1), ReadSelector(reader.GetString(2)),
-                reader.IsDBNull(3) ? null : reader.GetString(3), StoreJson.Read(reader.GetString(4), new Dictionary<string, string>()),
+            """, reader => new SelectorSubscription(reader.GetGuid(0), reader.GetInt32(1), ReadSelector(reader, 2),
+                reader.IsDBNull(3) ? null : reader.GetString(3), StoreJson.Read(reader, 4, new Dictionary<string, string>()),
                 reader.GetBoolean(5), reader.IsDBNull(6) ? null : reader.GetString(6), reader.GetBoolean(7)), ct, ("post", postId));
     }
 
@@ -130,12 +131,10 @@ internal static class PostgresSelectorRepository
     internal static string Matched(int version, SelectorEvaluation evaluation) =>
         StoreJson.Write(new StoredMatch(version, evaluation.VerdictType, evaluation.Clauses, evaluation.Context));
 
-    /// <summary>Returns a normalized selector's problem, or null when valid: limits, taxonomy keys and refs.</summary>
-    internal static async Task<string?> ValidateAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, SubscriptionSelector selector, CancellationToken ct)
+    /// <summary>Returns the error of the first key or ref of a normalized selector that is not stored, or null.</summary>
+    internal static async Task<AppError?> FindUnknownReferenceAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        SubscriptionSelector selector, CancellationToken ct)
     {
-        if (SelectorRules.Validate(selector) is { } problem)
-            return problem;
-
         var keys = selector.Domains.Select(domain => domain.Key).Concat(selector.Domains.SelectMany(domain => domain.Except))
             .Concat(selector.ExcludeDomains).Distinct(StringComparer.Ordinal).ToArray();
         if (keys.Length > 0)
@@ -148,15 +147,18 @@ internal static class PostgresSelectorRepository
                 known.Add(reader.GetString(0));
 
             if (keys.FirstOrDefault(key => !known.Contains(key)) is { } unknown)
-                return $"Domain key '{unknown}' is not an active taxonomy node.";
+                return SubscriptionErrors.TaxonomyNodeInactive(unknown);
         }
 
         var refs = Refs(selector).ToList();
-        foreach (var (table, label, ids) in new[]
+        foreach (var (table, unknownRef, ids) in new (string, Func<Guid, AppError>, IEnumerable<Guid>)[]
                  {
-                     ("scfd.content_publishers", "Content publisher", refs.Where(reference => reference.ContentPublisherId.HasValue).Select(reference => reference.ContentPublisherId!.Value)),
-                     ("scfd.content_sources", "Source", refs.Where(reference => reference.ContentSourceId.HasValue).Select(reference => reference.ContentSourceId!.Value)),
-                     ("scfd.pipelines", "Pipeline", refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)),
+                     ("scfd.content_publishers", SubscriptionErrors.ContentPublisherUnknown,
+                         refs.Where(reference => reference.ContentPublisherId.HasValue).Select(reference => reference.ContentPublisherId!.Value)),
+                     ("scfd.content_sources", SubscriptionErrors.ContentSourceUnknown,
+                         refs.Where(reference => reference.ContentSourceId.HasValue).Select(reference => reference.ContentSourceId!.Value)),
+                     ("scfd.pipelines", SubscriptionErrors.PipelineUnknown,
+                         refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value)),
                  })
         {
             var wanted = ids.Distinct().ToArray();
@@ -172,7 +174,7 @@ internal static class PostgresSelectorRepository
                 found.Add(reader.GetGuid(0));
             foreach (var id in wanted)
                 if (!found.Contains(id))
-                    return $"{label} {id} does not exist.";
+                    return unknownRef(id);
         }
 
         return null;
@@ -208,14 +210,14 @@ internal static class PostgresSelectorRepository
     }
 
     /// <summary>Reads a stored selector.</summary>
-    internal static SubscriptionSelector ReadSelector(string json) => StoreJson.Read(json, new SubscriptionSelector());
+    internal static SubscriptionSelector ReadSelector(NpgsqlDataReader reader, int ordinal) => StoreJson.Read(reader, ordinal, new SubscriptionSelector());
 
     private static async Task<IReadOnlyList<SubscriptionSelector>> ReadSelectorColumnAsync(NpgsqlCommand command, CancellationToken ct)
     {
         var selectors = new List<SubscriptionSelector>();
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            selectors.Add(ReadSelector(reader.GetString(0)));
+            selectors.Add(ReadSelector(reader, 0));
 
         return selectors;
     }
@@ -297,14 +299,14 @@ internal static class PostgresSelectorRepository
             SELECT count(*) FROM scfd.posts WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since
             """, ct, ("since", since)))!;
 
-    /// <summary>Reads each post of a diff window with its envelope and field provenance as JSON text, by id.</summary>
-    internal static async Task<List<(Guid PostId, string Base, string FieldProvenance)>> ReadWindowRowsAsync(NpgsqlConnection connection,
+    /// <summary>Reads each post of a diff window with its envelope and field provenance as JSON bytes, by id.</summary>
+    internal static async Task<List<(Guid PostId, byte[] Base, byte[] FieldProvenance)>> ReadWindowRowsAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, DateTimeOffset since, CancellationToken ct)
     {
         return await connection.ListAsync(transaction, """
             SELECT id,base::text,field_prov::text FROM scfd.posts
             WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since ORDER BY id
-            """, reader => (reader.GetGuid(0), reader.GetString(1), reader.GetString(2)), ct, ("since", since));
+            """, reader => (reader.GetGuid(0), reader.GetFieldValue<byte[]>(1), reader.GetFieldValue<byte[]>(2)), ct, ("since", since));
     }
 
     /// <summary>Reads each source by its key.</summary>

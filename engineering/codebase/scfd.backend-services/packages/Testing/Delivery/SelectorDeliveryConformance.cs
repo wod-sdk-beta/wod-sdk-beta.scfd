@@ -306,31 +306,34 @@ public abstract class SelectorDeliveryConformance
         var valid = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
 
         await RefusedAsync(Declaration(context, Fashion), AppErrorType.Conflict);
-        await RefusedAsync(Declaration(context, Fashion, name: null), AppErrorType.Validation);
-        await RefusedAsync(Declaration(context, Fashion, name: "Not A Slug"), AppErrorType.Validation);
-        await RefusedAsync(Declaration(context, Fashion, name: "with-pipeline") with { PipelineId = context.Pipeline }, AppErrorType.Validation);
-        await RefusedAsync(Declaration(context, Fashion, name: "with-filter") with { FilterKey = "tag:concert" }, AppErrorType.Validation);
-        await RefusedAsync(Declaration(context, Fashion, name: "bad-since") with { BackfillModeType = BackfillModeType.Since }, AppErrorType.Validation);
+        await RefusedAsync(Declaration(context, Fashion, name: null), AppErrorType.Validation, "Name subscriptions.name_malformed");
+        await RefusedAsync(Declaration(context, Fashion, name: "Not A Slug"), AppErrorType.Validation, "Name subscriptions.name_malformed");
+        await RefusedAsync(Declaration(context, Fashion, name: "with-pipeline") with { PipelineId = context.Pipeline }, AppErrorType.Validation, "PipelineId subscriptions.selector_with_pipeline");
+        await RefusedAsync(Declaration(context, Fashion, name: "with-filter") with { FilterKey = "tag:concert" }, AppErrorType.Validation, "FilterKey subscriptions.selector_with_filter");
+        await RefusedAsync(Declaration(context, Fashion, name: "bad-since") with { BackfillModeType = BackfillModeType.Since }, AppErrorType.Validation,
+            "BackfillSinceUtc subscriptions.backfill_bound_mismatch");
         await RefusedAsync(Declaration(context, Fashion with { SubjectTypes = [(SubjectType)99] }, name: "bad-type"), AppErrorType.Validation);
-        await RefusedAsync(Declaration(context, Fashion with { Domains = [new SelectorDomain { Key = "Not A Key" }] }, name: "bad-key"), AppErrorType.Validation);
-        await RefusedAsync(Declaration(context, Fashion with { Domains = [new SelectorDomain { Key = "style-fashion", Except = ["sports"] }] }, name: "bad-except"), AppErrorType.Validation);
-        await RefusedAsync(Declaration(context, Fashion with { Topics = ["Not A Topic"] }, name: "bad-topic"), AppErrorType.Validation);
+        await RefusedAsync(Declaration(context, Fashion with { Domains = [new SelectorDomain { Key = "Not A Key" }] }, name: "bad-key"), AppErrorType.Validation, "Selector.Domains[0].Key selectors.domain_key_malformed");
+        await RefusedAsync(Declaration(context, Fashion with { Domains = [new SelectorDomain { Key = "style-fashion", Except = ["sports"] }] }, name: "bad-except"), AppErrorType.Validation,
+            "Selector.Domains[0].Except[0] selectors.exception_outside_domain");
+        await RefusedAsync(Declaration(context, Fashion with { Topics = ["Not A Topic"] }, name: "bad-topic"), AppErrorType.Validation, "Selector.Topics[0] selectors.topic_malformed");
         await RefusedAsync(Declaration(context, Fashion with
         {
             ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = context.ContentSource, ContentPublisherId = Guid.NewGuid() }] },
-        }, name: "two-ids"), AppErrorType.Validation);
+        }, name: "two-ids"), AppErrorType.Validation, "Selector.ContentSources.Include[0] selectors.ref_target_count");
         await RefusedAsync(Declaration(context, Fashion with
         {
             ContentSources = new SelectorContentSources { Exclude = [new SelectorContentSourceRef { ContentSourceId = context.ContentSource, Context = new Dictionary<string, string> { ["a"] = "b" } }] },
-        }, name: "exclude-context"), AppErrorType.Validation);
+        }, name: "exclude-context"), AppErrorType.Validation,
+            "Selector.ContentSources.Exclude[0].Context selectors.excluded_ref_context");
         await RefusedAsync(Declaration(context, Fashion with
         {
             ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = Guid.NewGuid() }] },
         }, name: "foreign-source"), AppErrorType.Validation);
         await RefusedAsync(Declaration(context, Fashion, name: "foreign-tenant") with { TenantId = Guid.NewGuid() }, AppErrorType.NotFound);
         await RefusedAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline, Name = "channel-with-a-name" },
-            AppErrorType.Validation);
-        await RefusedAsync(new SubscriptionDeclaration { TenantId = context.Tenant}, AppErrorType.Validation);
+            AppErrorType.Validation, "Name subscriptions.name_without_selector");
+        await RefusedAsync(new SubscriptionDeclaration { TenantId = context.Tenant}, AppErrorType.Validation, "PipelineId subscriptions.pipeline_required");
 
         (await Delivery.ListSubscriptionsAsync(context.Tenant)).ValueOrThrow().Should().ContainSingle().Which.Id.Should().Be(valid.Id);
     }
@@ -344,8 +347,9 @@ public abstract class SelectorDeliveryConformance
         var channel = (await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline })).ValueOrThrow();
         var now = Clock.UtcNow;
 
-        await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = now.AddDays(-SelectorRules.MaxWindowDays - 1) }, AppErrorType.Validation);
-        await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = now.AddHours(1) }, AppErrorType.Validation);
+        await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = now.AddDays(-SelectorRules.MaxWindowDays - 1) }, AppErrorType.Validation,
+            "WindowSinceUtc subscriptions.window_too_old");
+        await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = now.AddHours(1) }, AppErrorType.Validation, "WindowSinceUtc subscriptions.window_in_future");
         await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports with { SubjectTypes = [(SubjectType)99] } }, AppErrorType.Validation);
         await UpdateRefusedAsync(Guid.NewGuid(), new SelectorUpdate { Selector = Sports }, AppErrorType.NotFound);
         await UpdateRefusedAsync(channel.Id, new SelectorUpdate { Selector = Sports }, AppErrorType.Validation);
@@ -369,7 +373,8 @@ public abstract class SelectorDeliveryConformance
         var context = await ContextAsync();
         var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
 
-        await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = new string('x', 201) }, AppErrorType.Validation);
+        await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = new string('x', 201) }, AppErrorType.Validation,
+            "UpdatedBy subscriptions.updated_by_too_long");
 
         (await Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow().SelectorVersion.Should().Be(1);
         (await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = new string('x', 200) })).ValueOrThrow()
@@ -599,11 +604,21 @@ public abstract class SelectorDeliveryConformance
         }
     }
 
-    private async Task RefusedAsync(SubscriptionDeclaration declaration, AppErrorType type) =>
-        Error(await Delivery.SubscribeAsync(declaration)).Type.Should().Be(type, $"a declaration named '{declaration.Name}' is refused");
+    private async Task RefusedAsync(SubscriptionDeclaration declaration, AppErrorType type, params string[] fields)
+    {
+        var error = Error(await Delivery.SubscribeAsync(declaration));
+        error.Type.Should().Be(type, $"a declaration named '{declaration.Name}' is refused");
+        if (fields.Length > 0)
+            error.ShouldName(fields);
+    }
 
-    private async Task UpdateRefusedAsync(Guid subscriptionId, SelectorUpdate update, AppErrorType type) =>
-        Error(await Delivery.SetSelectorAsync(subscriptionId, update)).Type.Should().Be(type);
+    private async Task UpdateRefusedAsync(Guid subscriptionId, SelectorUpdate update, AppErrorType type, params string[] fields)
+    {
+        var error = Error(await Delivery.SetSelectorAsync(subscriptionId, update));
+        error.Type.Should().Be(type);
+        if (fields.Length > 0)
+            error.ShouldName(fields);
+    }
 
     private static SubscriptionDeclaration Declaration(Context context, SubscriptionSelector selector, string? name = SubscriptionName) => new()
     {

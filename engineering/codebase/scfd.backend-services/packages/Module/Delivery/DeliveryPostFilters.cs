@@ -18,8 +18,6 @@ internal sealed partial class DeliveryPostFilters(IEnumerable<IDeliveryPostFilte
 
     private readonly Dictionary<string, IDeliveryPostFilter> byKey = filters.ToDictionary(filter => filter.Key, StringComparer.Ordinal);
 
-    internal bool HasMatch(string key) => byKey.ContainsKey(key) || DeliveryTagFilter.IsValid(key);
-
     internal bool IsMatch(string? key, PostEnvelope envelope) => IsPassing(key, envelope) == true;
 
     /// <summary>Tells whether the post passes, fails or cannot be judged: the filter is absent or threw.</summary>

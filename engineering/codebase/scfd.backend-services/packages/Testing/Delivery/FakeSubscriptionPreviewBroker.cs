@@ -1,8 +1,9 @@
 using System.Text.Json;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -20,22 +21,28 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     private readonly FakePostBroker posts;
     private readonly IRegistrationBroker registry;
     private readonly IUtcClock clock;
+    private readonly IValidator<SubscriptionPreviewRequest> previewValidator;
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
     public FakeSubscriptionPreviewBroker(FakePostBroker posts, IRegistrationBroker registry, IUtcClock clock)
     {
         this.posts = posts; this.registry = registry; this.clock = clock;
+        previewValidator = new FluentValidationAdapter<SubscriptionPreviewRequest>([new SubscriptionPreviewRequestValidator(clock)]);
     }
 
     /// <inheritdoc />
     public async Task<Result<SubscriptionPreviewModel>> PreviewAsync(SubscriptionPreviewRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (SubscriptionPreviewRules.Read(request, clock.UtcNow, out var selector, out var since) is { } problem) return Invalid(problem);
+        if (request is null) return Result<SubscriptionPreviewModel>.Fail(SubscriptionErrors.PreviewSelectorRequired());
+        if (previewValidator.Check(request) is { } invalid) return Result<SubscriptionPreviewModel>.Fail(invalid);
+
+        var (selector, since) = SubscriptionPreviewRules.Read(request, clock.UtcNow);
 
         if (await registry.GetTenantAsync(request.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
-            return Missing("Active tenant not found.");
-        if (await FakeDeliveryBroker.RefsProblemAsync(registry, selector, cancellationToken) is { } refusal) return Invalid(refusal);
+            return Result<SubscriptionPreviewModel>.Fail(SubscriptionErrors.TenantInactive());
+        if (await FakeDeliveryBroker.FindUnknownReferenceAsync(registry, selector, cancellationToken) is { } unknown)
+            return Result<SubscriptionPreviewModel>.Fail(unknown);
 
         var sources = await registry.ListContentSourcesAsync(cancellationToken) is Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var listed }
             ? listed.ToDictionary(source => source.Id, source => new PreviewContentSource(source.Name, source.ContentPublisherId)) : [];
@@ -61,7 +68,4 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     private static string? TitleEn(PostEnvelope envelope) =>
         envelope.Extras.TryGetValue(PostTagsExtras, out var tags) && tags.ValueKind == JsonValueKind.Object
             && tags.TryGetProperty("titleEn", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() : null;
-
-    private static Result<SubscriptionPreviewModel> Invalid(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.Validation(message));
-    private static Result<SubscriptionPreviewModel> Missing(string message) => Result<SubscriptionPreviewModel>.Fail(AppErrorFactory.NotFound(message));
 }

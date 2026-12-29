@@ -13,49 +13,6 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <summary>Holds the reads a subscription preview makes over the pool; no table group's repository owns it.</summary>
 internal static class PostgresSubscriptionPreviewReadRepository
 {
-    /// <summary>Refuses a taxonomy key that is not an active node and a source ref to nothing stored.</summary>
-    internal static async Task<string?> ValidateStoreAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubscriptionSelector selector, CancellationToken ct)
-    {
-        string[] keys = [.. selector.Domains.Select(domain => domain.Key).Concat(selector.Domains.SelectMany(domain => domain.Except))
-            .Concat(selector.ExcludeDomains).Distinct(StringComparer.Ordinal)];
-        if (keys.Length > 0)
-        {
-            var known = new HashSet<string>(StringComparer.Ordinal);
-            await using (var command = connection.Command(transaction,
-                             "SELECT key FROM scfd.taxonomy_nodes WHERE is_active AND key = ANY(@keys)", ("keys", keys)))
-            await using (var reader = await command.ExecuteReaderAsync(ct))
-                while (await reader.ReadAsync(ct)) known.Add(reader.GetString(0));
-
-            if (keys.FirstOrDefault(key => !known.Contains(key)) is { } unknown)
-                return $"Taxonomy key '{unknown}' is not an active node.";
-        }
-
-        var refs = selector.ContentSources.Include.Concat(selector.ContentSources.Exclude).ToList();
-        foreach (var (label, ids, table) in new[]
-                 {
-                     ("publisher", Ids(refs, reference => reference.ContentPublisherId), "scfd.content_publishers"),
-                     ("source", Ids(refs, reference => reference.ContentSourceId), "scfd.content_sources"),
-                     ("pipeline", Ids(refs, reference => reference.PipelineId), "scfd.pipelines"),
-                 })
-        {
-            if (ids.Length == 0) continue;
-
-            var present = new HashSet<Guid>();
-            await using var command = connection.Command(transaction,
-                $"SELECT id FROM {table} WHERE id = ANY(@ids)", ("ids", ids));
-            await using var reader = await command.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct)) present.Add(reader.GetGuid(0));
-
-            if (ids.Where(id => !present.Contains(id)).Select(id => (Guid?)id).FirstOrDefault() is { } missing)
-                return $"The {label} {missing} does not exist.";
-        }
-
-        return null;
-    }
-
-    private static Guid[] Ids(IEnumerable<SelectorContentSourceRef> refs, Func<SelectorContentSourceRef, Guid?> pick) =>
-        [.. refs.Select(pick).Where(id => id.HasValue).Select(id => id!.Value).Distinct()];
-
     /// <summary>Reads each source's publisher and display name.</summary>
     internal static async Task<IReadOnlyDictionary<Guid, PreviewContentSource>> ReadContentSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         CancellationToken ct)
@@ -85,8 +42,8 @@ internal static class PostgresSubscriptionPreviewReadRepository
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            var envelope = StoreJson.Read(reader.GetString(2), PostgresPostRepository.EmptyEnvelope());
-            var provenance = StoreJson.Read(reader.GetString(3), new Dictionary<string, Guid>());
+            var envelope = StoreJson.Read(reader, 2, PostgresPostRepository.EmptyEnvelope());
+            var provenance = StoreJson.Read(reader, 3, new Dictionary<string, Guid>());
             // The verdict reads the kind, the tags and the title's link only, so the bulky fields are dropped at once.
             var extras = envelope.Extras.TryGetValue(PostTagsConstants.ExtrasNamespace, out var postTags)
                 ? new Dictionary<string, JsonElement> { [PostTagsConstants.ExtrasNamespace] = postTags }

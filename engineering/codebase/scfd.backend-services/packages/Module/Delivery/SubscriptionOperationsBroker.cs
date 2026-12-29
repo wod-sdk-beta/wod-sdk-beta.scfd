@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -16,6 +17,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
@@ -26,10 +28,11 @@ internal sealed class SubscriptionOperationsBroker(
     IUtcClock clock,
     IEnumerable<IDeliveryPostFilter> filters,
     ListingFieldMaps listingMaps,
+    IValidator<SelectorDiffRequest> diffValidator,
+    IValidator<SelectorAdoptRequest> adoptValidator,
     ILogger<SubscriptionOperationsBroker> logger) : ISubscriptionOperationsBroker
 {
     private const int DefaultDiffDays = 7;
-    private const int MaxDiffItems = 1_000;
     private const int MaxTitleLength = 140;
 
     private static readonly IReadOnlyDictionary<string, string> NoContext = new Dictionary<string, string>();
@@ -40,30 +43,24 @@ internal sealed class SubscriptionOperationsBroker(
     /// <inheritdoc />
     public async Task<Result<SelectorDiffModel>> DiffAsync(SelectorDiffRequest request, CancellationToken cancellationToken = default)
     {
-        if (request is null) return Invalid<SelectorDiffModel>("A diff needs its request.");
-        if (string.IsNullOrWhiteSpace(request.FilterKey) || request.FilterKey.Length > 200 || !postFilters.HasMatch(request.FilterKey))
-            return Invalid<SelectorDiffModel>("The requested post filter is not registered or its key is invalid.");
-        if (request.Limit is < 1 or > MaxDiffItems) return Invalid<SelectorDiffModel>($"The limit must be between 1 and {MaxDiffItems}.");
+        if (request is null) return Result<SelectorDiffModel>.Fail(SubscriptionOperationErrorTexts.DiffRequired.ToError(AppErrorType.Validation));
+        if (diffValidator.Check(request) is { } invalid) return Result<SelectorDiffModel>.Fail(invalid);
 
-        var now = clock.UtcNow;
-        var since = request.SinceUtc?.ToUniversalTime() ?? now.AddDays(-DefaultDiffDays);
-
-        if (since > now) return Invalid<SelectorDiffModel>("The diff window cannot start in the future.");
-        if (since < now.AddDays(-SelectorRules.MaxWindowDays))
-            return Invalid<SelectorDiffModel>($"The diff window reaches at most {SelectorRules.MaxWindowDays} days back.");
+        var since = request.SinceUtc?.ToUniversalTime() ?? clock.UtcNow.AddDays(-DefaultDiffDays);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var subscription = await PostgresSubscriptionRepository.ReadRowAsync(connection, transaction, request.SubscriptionId, cancellationToken);
 
-        if (subscription is null) return Missing<SelectorDiffModel>("Subscription not found.");
+        if (subscription is null) return Result<SelectorDiffModel>.Fail(SubscriptionErrors.NotFound());
         if (subscription.Selector is not { } selector || subscription.Version is not { } version)
-            return Invalid<SelectorDiffModel>("Only a selector subscription can be compared with a filter.");
+            return Result<SelectorDiffModel>.Fail(SubscriptionOperationErrorTexts.DiffNeedsSelector.ToError(AppErrorType.Validation));
 
         var windowPosts = await PostgresSelectorRepository.CountWindowPostsAsync(connection, transaction, since, cancellationToken);
 
         if (windowPosts > SelectorRules.MaxWindowPosts)
-            return Invalid<SelectorDiffModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts; narrow it.");
+            return Result<SelectorDiffModel>.Fail(SubscriptionOperationErrorTexts.DiffWindowTooLarge.ToError(AppErrorType.Validation,
+                [("max", SelectorRules.MaxWindowPosts)]));
 
         var publishers = await PostgresSelectorRepository.ReadContentPublishersAsync(connection, transaction, cancellationToken);
         var sources = await PostgresSelectorRepository.ReadContentSourceNamesAsync(connection, transaction, cancellationToken);
@@ -76,7 +73,7 @@ internal sealed class SubscriptionOperationsBroker(
         var filterOnlyItems = new List<SelectorDiffItem>();
         var selectorOnlyItems = new List<SelectorDiffItem>();
         var pendingItems = new List<SelectorDiffItem>();
-        foreach (var (postId, baseJson, provenanceJson) in await PostgresSelectorRepository.ReadWindowRowsAsync(connection, transaction, since, cancellationToken))
+        foreach (var (postId, storedBase, storedProvenance) in await PostgresSelectorRepository.ReadWindowRowsAsync(connection, transaction, since, cancellationToken))
         {
             posts++;
             var postLinks = links.TryGetValue(postId, out var found) ? found : [];
@@ -88,8 +85,8 @@ internal sealed class SubscriptionOperationsBroker(
                 continue;
             }
 
-            var envelope = StoreJson.Read(baseJson, PostgresPostRepository.EmptyEnvelope());
-            var provenance = StoreJson.Read(provenanceJson, new Dictionary<string, Guid>());
+            var envelope = StoreJson.Deserialize<PostEnvelope>(storedBase, JsonOptionsConstants.Default) ?? PostgresPostRepository.EmptyEnvelope();
+            var provenance = StoreJson.Deserialize<Dictionary<string, Guid>>(storedProvenance, JsonOptionsConstants.Default) ?? [];
             Guid? primary = provenance.TryGetValue("title", out var titleLink) ? titleLink : null;
             var evaluation = SubscriptionSelectorMatcher.Evaluate(selector,
                 new SelectorPostFacts { Envelope = envelope, Links = postLinks, PrimaryLinkId = primary }, sections, subscription.Schema, subscription.Context);
@@ -133,11 +130,11 @@ internal sealed class SubscriptionOperationsBroker(
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var subscription = await PostgresSubscriptionRepository.ReadRowAsync(connection, transaction, subscriptionId, cancellationToken);
 
-        if (subscription is null) return Missing<SelectorExplainModel>("Subscription not found.");
+        if (subscription is null) return Result<SelectorExplainModel>.Fail(SubscriptionErrors.NotFound());
         if (subscription.Selector is not { } selector)
-            return Invalid<SelectorExplainModel>("Only a selector subscription has a verdict to explain.");
+            return Result<SelectorExplainModel>.Fail(SubscriptionOperationErrorTexts.ExplainNeedsSelector.ToError(AppErrorType.Validation));
         if (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, postId, cancellationToken) is not { } post)
-            return Missing<SelectorExplainModel>("Post not found.");
+            return Result<SelectorExplainModel>.Fail(PostErrors.NotFound());
 
         var publishers = await PostgresSelectorRepository.ReadContentPublishersAsync(connection, transaction, cancellationToken);
         var sections = await PostgresSelectorRepository.ReadSectionsAsync(connection, transaction, [selector], post.Links.Select(link => link.Id), cancellationToken);
@@ -159,27 +156,27 @@ internal sealed class SubscriptionOperationsBroker(
     /// <inheritdoc />
     public async Task<Result<SelectorAdoptModel>> AdoptAsync(SelectorAdoptRequest request, CancellationToken cancellationToken = default)
     {
-        if (request?.FromSubscriptionIds is null) return Invalid<SelectorAdoptModel>("An adoption needs the subscriptions to adopt from.");
+        if (request is null)
+            return Result<SelectorAdoptModel>.Fail(SubscriptionOperationErrorTexts.AdoptionSourcesRequired.ToError(AppErrorType.Validation));
+        if (adoptValidator.Check(request) is { } invalid) return Result<SelectorAdoptModel>.Fail(invalid);
 
         var from = request.FromSubscriptionIds.Distinct().ToArray();
-
-        if (from.Length == 0) return Invalid<SelectorAdoptModel>("An adoption needs at least one subscription to adopt from.");
-        if (from.Contains(request.IntoSubscriptionId)) return Invalid<SelectorAdoptModel>("A subscription cannot adopt its own posts.");
-
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var into = await PostgresSubscriptionRepository.ReadRowAsync(connection, null, request.IntoSubscriptionId, cancellationToken);
 
-        if (into is null) return Missing<SelectorAdoptModel>("Subscription not found.");
+        if (into is null) return Result<SelectorAdoptModel>.Fail(SubscriptionErrors.NotFound());
         if (into.Selector is not { } selector || into.Version is not { } version)
-            return Invalid<SelectorAdoptModel>("Only a selector subscription adopts posts.");
-        if (into.Status != "active") return Conflict<SelectorAdoptModel>("Only an active selector subscription adopts posts.");
+            return Result<SelectorAdoptModel>.Fail(SubscriptionOperationErrorTexts.AdoptionNeedsSelector.ToError(AppErrorType.Validation));
+        if (into.Status != "active")
+            return Result<SelectorAdoptModel>.Fail(SubscriptionOperationErrorTexts.AdoptionNeedsActive.ToError(AppErrorType.Conflict));
 
         var sources = await PostgresSubscriptionRepository.ReadTenantsAsync(connection, null, from, cancellationToken);
         foreach (var id in from)
         {
-            if (!sources.TryGetValue(id, out var sourceTenantId)) return Missing<SelectorAdoptModel>($"Subscription {id} not found.");
+            if (!sources.TryGetValue(id, out var sourceTenantId))
+                return Result<SelectorAdoptModel>.Fail(SubscriptionOperationErrorTexts.AdoptionSourceNotFound.ToError(AppErrorType.NotFound, [("id", id)]));
             if (sourceTenantId != into.TenantId)
-                return Invalid<SelectorAdoptModel>("Every subscription of an adoption belongs to one tenant.");
+                return Result<SelectorAdoptModel>.Fail(SubscriptionOperationErrorTexts.AdoptionAcrossTenants.ToError(AppErrorType.Validation));
         }
 
         // The posts lock stops every post write, so the reading and judging run before it and only what moved runs again.
@@ -192,7 +189,7 @@ internal sealed class SubscriptionOperationsBroker(
         await connection.LockPostsAsync(transaction, cancellationToken);
 
         if (await PostgresSubscriptionRepository.ReadRowAsync(connection, transaction, into.Id, cancellationToken) is not { Status: "active" } current || current.Version != version)
-            return Conflict<SelectorAdoptModel>("The subscription changed while its posts were judged; adopt again.");
+            return Result<SelectorAdoptModel>.Fail(SubscriptionOperationErrorTexts.AdoptionOutdated.ToError(AppErrorType.Conflict));
 
         var candidates = await PostgresSubscriptionRepository.ReadAdoptionCandidatesAsync(connection, transaction, into.Id, from, cancellationToken);
         await judge.JudgeAsync(transaction, [.. candidates.Where(candidate => !candidate.WasSeen)], cancellationToken);
@@ -260,8 +257,4 @@ internal sealed class SubscriptionOperationsBroker(
 
         return TextExtensions.Cut(PostExtractionValidation.Scrub(title.Trim()), MaxTitleLength);
     }
-
-    private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
-    private static Result<T> Conflict<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Conflict(message));
-    private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
 }

@@ -119,7 +119,7 @@ public sealed class OcharoSelectorTests
             { ["defaultKind"] = "trade-fair", ["contentPublisher"] = "uzexpocentre", ["sourceName"] = "Uzexpocentre" });
         resolved.ContentSources.Exclude.Should().BeEmpty();
         (resolved with { ContentSources = Resolved.ContentSources }).Should().BeEquivalentTo(Resolved, "only the sources differ from the explicit form");
-        SelectorRules.Validate(resolved).Should().BeNull();
+        SelectorValidation.Check(resolved).Should().BeNull();
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class OcharoSelectorTests
     [Fact]
     public void Selector_ShouldBeValid_AndStayAsItIsWhenNormalized()
     {
-        SelectorRules.Validate(Resolved).Should().BeNull();
+        SelectorValidation.Check(Resolved).Should().BeNull();
         SelectorRules.Normalize(Resolved).Should().BeEquivalentTo(Resolved, options => options.WithStrictOrdering());
         Resolved.SubjectTypes.Should().Equal(SubjectType.Event);
         Resolved.Domains.Select(domain => domain.Key).Should().Equal("style-fashion", "business-and-finance/industries/apparel-industry");

@@ -1,4 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
@@ -20,7 +19,7 @@ internal sealed class SubscriptionPreviewRequestHandler(ISubscriptionPreviewBrok
         Caller? caller = resolvedCaller;
 
         if (caller is null || (!caller.IsOperator && caller.TenantId != request.TenantId))
-            return AppResult<SubscriptionPreviewModel>.Fail(AppErrorFactory.NotFound("The tenant was not found."));
+            return AppResult<SubscriptionPreviewModel>.Fail(SubscriptionErrors.TenantNotFound());
 
         return (await preview.PreviewAsync(request, ct)).ToAppResult();
     }

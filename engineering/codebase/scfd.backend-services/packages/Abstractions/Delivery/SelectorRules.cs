@@ -6,8 +6,8 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 
-/// <summary>Holds the limits, validation and tree rules of a <see cref="SubscriptionSelector"/>.</summary>
-/// <remarks>Judges no store state: the module also checks taxonomy keys and ref ids against the store.</remarks>
+/// <summary>Holds the limits, the stored form and the tree rules of a <see cref="SubscriptionSelector"/>.</summary>
+/// <remarks>Its input rules are <c>SubscriptionSelectorValidator</c> of <c>Scfd.Validation</c>.</remarks>
 public static partial class SelectorRules
 {
     /// <summary>Holds the most domain includes a selector names.</summary>
@@ -48,76 +48,6 @@ public static partial class SelectorRules
 
     /// <summary>Holds the most live and suspect posts, new to the log, a change window may judge; more are refused.</summary>
     public const int MaxWindowPosts = 10_000;
-
-    /// <summary>Returns the first problem in the selector in plain English, or null when it is valid.</summary>
-    /// <remarks>Judges the selector as given; <see cref="Normalize"/> it first so case and duplicates pass.</remarks>
-    public static string? Validate(SubscriptionSelector selector)
-    {
-        if (selector is null)
-            return "A selector is required.";
-
-        foreach (var type in Items(selector.SubjectTypes))
-            if (!Enum.IsDefined(type))
-                return $"Subject type '{type}' is not one of {Names<SubjectType>()}.";
-
-        var domains = Items(selector.Domains);
-
-        if (domains.Count > MaxDomains)
-            return $"A selector names at most {MaxDomains} domains.";
-
-        foreach (var domain in domains)
-        {
-            if (domain is null || !IsKey(domain.Key))
-                return $"Domain key '{domain?.Key}' is not a taxonomy key: lowercase words joined by '-' and '/'.";
-
-            var except = Items(domain.Except);
-
-            if (except.Count > MaxExcept)
-                return $"Domain '{domain.Key}' names at most {MaxExcept} exceptions.";
-
-            foreach (string excluded in except)
-            {
-                if (!IsKey(excluded))
-                    return $"Exception '{excluded}' is not a taxonomy key: lowercase words joined by '-' and '/'.";
-                if (!excluded.StartsWith(domain.Key + "/", StringComparison.Ordinal))
-                    return $"Exception '{excluded}' is not strictly under domain '{domain.Key}'.";
-            }
-        }
-
-        if (Items(selector.Topics).Count > MaxTopics)
-            return $"A selector names at most {MaxTopics} topics.";
-        if (Items(selector.ExcludeTopics).Count > MaxTopics)
-            return $"A selector excludes at most {MaxTopics} topics.";
-
-        foreach (string topic in Items(selector.Topics).Concat(Items(selector.ExcludeTopics)))
-            if (!IsTopic(topic))
-                return $"Topic '{topic}' is not a lowercase word, or words joined by '-', of at most {MaxTopicLength} characters.";
-
-        var excludeDomains = Items(selector.ExcludeDomains);
-
-        if (excludeDomains.Count > MaxExcludeDomains)
-            return $"A selector excludes at most {MaxExcludeDomains} domains.";
-
-        foreach (string key in excludeDomains)
-            if (!IsKey(key))
-                return $"Excluded domain key '{key}' is not a taxonomy key: lowercase words joined by '-' and '/'.";
-
-        var excludeTimeframes = Items(selector.ExcludeTimeframes);
-
-        if (excludeTimeframes.Count > MaxExcludeTimeframes)
-            return $"A selector excludes at most {MaxExcludeTimeframes} timeframes.";
-
-        foreach (var timeframe in excludeTimeframes)
-            if (!Enum.IsDefined(timeframe))
-                return $"Timeframe '{timeframe}' is not one of {Names<PostTimeframeType>()}.";
-
-        var sources = selector.ContentSources;
-
-        if (sources is null)
-            return null;
-
-        return ValidateRefs(Items(sources.Include), "include", exclude: false) ?? ValidateRefs(Items(sources.Exclude), "exclude", exclude: true);
-    }
 
     /// <summary>Returns the selector in its stored form: trimmed, lowercased, deduplicated, no nulls.</summary>
     public static SubscriptionSelector Normalize(SubscriptionSelector selector)
@@ -189,49 +119,19 @@ public static partial class SelectorRules
     /// <param name="tag">The envelope's tag.</param>
     public static bool IsAnswerTag(PostTag tag) => tag.TierLevel is ExtractionTierLevel.SmallModel or ExtractionTierLevel.Rules;
 
-    private static string? ValidateRefs(IReadOnlyList<SelectorContentSourceRef> refs, string list, bool exclude)
-    {
-        if (refs.Count > MaxRefs)
-            return $"The {list} list names at most {MaxRefs} source refs.";
-
-        foreach (var reference in refs)
-        {
-            if (reference is null || (reference.ContentPublisherId.HasValue ? 1 : 0) + (reference.ContentSourceId.HasValue ? 1 : 0) + (reference.PipelineId.HasValue ? 1 : 0) != 1)
-                return "A source ref names exactly one of contentPublisherId, contentSourceId or pipelineId.";
-
-            var context = reference.Context;
-
-            if (context is null || context.Count == 0)
-                continue;
-            if (exclude)
-                return "An excluded source ref carries no context.";
-            if (context.Count > MaxRefContext)
-                return $"A source ref's context holds at most {MaxRefContext} pairs.";
-
-            foreach (var (key, value) in context)
-            {
-                if (string.IsNullOrWhiteSpace(key) || key.Length > MaxContextKeyLength)
-                    return $"Context key '{key}' must be 1 to {MaxContextKeyLength} characters.";
-                if (value is null || value.Length > MaxContextValueLength)
-                    return $"The value of context key '{key}' must be at most {MaxContextValueLength} characters.";
-            }
-        }
-
-        return null;
-    }
-
     private static IReadOnlyList<T> Items<T>(IReadOnlyList<T>? list) => list ?? [];
 
     private static string Wire<TEnum>(TEnum value) where TEnum : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
 
-    private static string Names<TEnum>() where TEnum : struct, Enum => string.Join(", ", Enum.GetValues<TEnum>().Select(Wire));
+    /// <summary>Returns a term or key in its stored form: trimmed and lowercased, empty for null.</summary>
+    internal static string CleanOne(string? value) => (value ?? string.Empty).Trim().ToLowerInvariant();
 
-    private static string CleanOne(string? value) => (value ?? string.Empty).Trim().ToLowerInvariant();
+    /// <summary>Returns a list of terms or keys in its stored form, each once.</summary>
+    internal static IReadOnlyList<string> Clean(IEnumerable<string>? values) =>
+        [.. (values ?? []).Select(CleanOne).Distinct(StringComparer.Ordinal)];
 
-    private static IReadOnlyList<string> Clean(IReadOnlyList<string>? values) =>
-        [.. Items(values).Select(CleanOne).Distinct(StringComparer.Ordinal)];
-
-    private static IReadOnlyList<SelectorContentSourceRef> Refs(IReadOnlyList<SelectorContentSourceRef>? refs) =>
+    /// <summary>Returns a list of source refs in its stored form, a repeated ref once.</summary>
+    internal static IReadOnlyList<SelectorContentSourceRef> Refs(IReadOnlyList<SelectorContentSourceRef>? refs) =>
     [
         .. Items(refs).Where(reference => reference is not null)
             .Select(reference => reference with { Context = new Dictionary<string, string>(reference.Context ?? new Dictionary<string, string>(), StringComparer.Ordinal) })
@@ -239,9 +139,11 @@ public static partial class SelectorRules
                 string.Join('\u0001', reference.Context.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + '\u0002' + pair.Value)))),
     ];
 
-    private static bool IsKey(string? key) => key is not null && KeyRegex().IsMatch(key);
+    /// <summary>Tells whether a value has the form of a taxonomy key.</summary>
+    internal static bool IsKey(string? key) => key is not null && KeyRegex().IsMatch(key);
 
-    private static bool IsTopic(string? topic) => topic is not null && topic.Length <= MaxTopicLength && TopicRegex().IsMatch(topic);
+    /// <summary>Tells whether a value has the form of a topic term.</summary>
+    internal static bool IsTopic(string? topic) => topic is not null && topic.Length <= MaxTopicLength && TopicRegex().IsMatch(topic);
 
     [GeneratedRegex(@"^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*\z", RegexOptions.CultureInvariant)]
     private static partial Regex KeyRegex();

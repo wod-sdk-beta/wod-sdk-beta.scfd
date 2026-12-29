@@ -5,8 +5,10 @@ using System.Text.Json.Nodes;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.ContentPublishers;
@@ -28,6 +30,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private readonly Dictionary<string, IDeliveryPostFilter> postFilters;
     private readonly Dictionary<Guid, Entry> subscriptions = [];
     private readonly Dictionary<Guid, PostModel> known;
+    private readonly IValidator<SubscriptionDeclaration> declarationValidator;
+    private readonly IValidator<SelectorUpdate> updateValidator;
+    private readonly IValidator<SubscriptionStateUpdate> stateValidator = Adapt(new SubscriptionStateUpdateValidator());
+    private readonly IValidator<DeliveryEventPage> pageValidator = Adapt(new DeliveryEventPageValidator());
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
     public FakeDeliveryBroker(FakePostBroker posts, IRegistrationBroker registry, IUtcClock clock)
@@ -38,6 +44,8 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         this.posts = posts; this.registry = registry; this.clock = clock;
         postFilters = (filters ?? []).ToDictionary(filter => filter.Key, StringComparer.Ordinal);
+        declarationValidator = Adapt(new SubscriptionDeclarationValidator(clock, new FakeDeliveryCapabilities(postFilters)));
+        updateValidator = Adapt(new SelectorUpdateValidator(clock));
 
         lock (posts.Gate) known = posts.Snapshot().ToDictionary(post => post.Id);
 
@@ -48,23 +56,20 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     /// <inheritdoc />
     public async Task<Result<SubscriptionModel>> SubscribeAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken = default)
     {
-        if (declaration?.Context is null) return Invalid<SubscriptionModel>("A subscription and its routing context are required.");
+        if (declaration is null) return Result<SubscriptionModel>.Fail(SubscriptionErrors.DeclarationRequired());
+        if (declarationValidator.Check(declaration) is { } invalid) return Result<SubscriptionModel>.Fail(invalid);
         if (declaration.Selector is not null) return await SubscribeSelectorAsync(declaration, cancellationToken);
-        if (declaration.PipelineId is not { } pipelineId) return Invalid<SubscriptionModel>("A channel subscription needs its pipeline.");
-        if (declaration.Name is not null) return Invalid<SubscriptionModel>("Only a selector subscription has a name.");
-        if (IsMalformed(declaration)) return Invalid<SubscriptionModel>("The subscription is malformed.");
-        if (declaration.FilterKey is { } filterKey && (string.IsNullOrWhiteSpace(filterKey) || filterKey.Length > 200
-            || !(postFilters.ContainsKey(filterKey) || DeliveryTagFilter.IsValid(filterKey))))
-            return Invalid<SubscriptionModel>("The requested post filter is not registered or its key is invalid.");
+
+        var pipelineId = declaration.PipelineId!.Value;
         if (await registry.GetTenantAsync(declaration.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
-            return Missing<SubscriptionModel>("Active tenant not found.");
+            return Result<SubscriptionModel>.Fail(SubscriptionErrors.TenantInactive());
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
-            return Missing<SubscriptionModel>("Pipeline not found.");
+            return Result<SubscriptionModel>.Fail(SubscriptionErrors.PipelineNotFound());
 
         lock (posts.Gate)
         {
             if (subscriptions.Values.Any(entry => IsSameChannel(entry.Subscription, declaration)))
-                return Conflict<SubscriptionModel>("The tenant already has this subscription: the same pipeline, schema, filter and context.");
+                return Result<SubscriptionModel>.Fail(SubscriptionErrors.ChannelTaken());
 
             var now = clock.UtcNow;
             var subscription = new SubscriptionModel
@@ -90,7 +95,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (posts.Gate) return Task.FromResult(subscriptions.TryGetValue(subscriptionId, out var entry)
-            ? Result<SubscriptionModel>.Ok(entry.Subscription) : Missing<SubscriptionModel>("Subscription not found."));
+            ? Result<SubscriptionModel>.Ok(entry.Subscription) : Result<SubscriptionModel>.Fail(SubscriptionErrors.NotFound()));
     }
 
     /// <inheritdoc />
@@ -106,12 +111,15 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     public Task<Result<CursorPage<DeliveryEvent>>> PullAsync(Guid subscriptionId, string? cursor = null, int limit = 100, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (limit is < 1 or > 500) return Task.FromResult(Invalid<CursorPage<DeliveryEvent>>("The limit must be between 1 and 500."));
-        if (!TryCursor(subscriptionId, cursor, out var offset)) return Task.FromResult(Invalid<CursorPage<DeliveryEvent>>("Malformed cursor or wrong subscription."));
+        if (pageValidator.Check(new DeliveryEventPage(limit)) is { } invalid)
+            return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Fail(invalid));
+        if (!TryCursor(subscriptionId, cursor, out var offset))
+            return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrorTexts.CursorInvalid.ToFieldError("Cursor")));
 
         lock (posts.Gate)
         {
-            if (!subscriptions.TryGetValue(subscriptionId, out var entry)) return Task.FromResult(Missing<CursorPage<DeliveryEvent>>("Subscription not found."));
+            if (!subscriptions.TryGetValue(subscriptionId, out var entry))
+                return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrors.NotFound()));
 
             var data = entry.Events.Skip(offset).Take(limit).Select(item => Rendered(entry, item)).ToArray();
             return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Ok(new CursorPage<DeliveryEvent>
@@ -125,34 +133,33 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate update, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (update?.Selector is null) return Invalid<SelectorUpdateModel>("A selector change needs its selector.");
-        if (update.UpdatedBy is { Length: > 200 }) return Invalid<SelectorUpdateModel>("The changer's name is too long.");
+        if (update is null) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.SelectorRequired());
 
         Entry? found;
 
         lock (posts.Gate) subscriptions.TryGetValue(subscriptionId, out found);
 
-        if (found is null) return Missing<SelectorUpdateModel>("Subscription not found.");
-        if (found.Subscription.Type != SubscriptionType.Selector) return Invalid<SelectorUpdateModel>("Only a selector subscription has a selector.");
-        if (found.Subscription.Status == SubscriptionStatus.Archived) return Conflict<SelectorUpdateModel>("An archived subscription cannot change its selector.");
+        if (found is null) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.NotFound());
+        if (found.Subscription.Type != SubscriptionType.Selector) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.NotASelector());
+        if (found.Subscription.Status == SubscriptionStatus.Archived)
+            return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.ArchivedSelectorLocked());
+        if (updateValidator.Check(update) is { } invalid) return Result<SelectorUpdateModel>.Fail(invalid);
 
         var selector = SelectorRules.Normalize(update.Selector);
 
-        if (SelectorRules.Validate(selector) is { } shape) return Invalid<SelectorUpdateModel>(shape);
-        if (await RefsProblemAsync(registry, selector, cancellationToken) is { } problem) return Invalid<SelectorUpdateModel>(problem);
+        if (await FindUnknownReferenceAsync(registry, selector, cancellationToken) is { } unknown)
+            return Result<SelectorUpdateModel>.Fail(unknown);
 
         lock (posts.Gate)
         {
             var entry = found;
 
-            if (entry.Subscription.Status == SubscriptionStatus.Archived) return Conflict<SelectorUpdateModel>("An archived subscription cannot change its selector.");
+            if (entry.Subscription.Status == SubscriptionStatus.Archived)
+                return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.ArchivedSelectorLocked());
 
             var now = clock.UtcNow;
             var window = update.WindowSinceUtc?.ToUniversalTime() ?? now.AddDays(-SelectorRules.DefaultWindowDays);
 
-            if (window > now) return Invalid<SelectorUpdateModel>("The window's lower bound cannot be in the future.");
-            if (window < now.AddDays(-SelectorRules.MaxWindowDays))
-                return Invalid<SelectorUpdateModel>($"The window cannot reach back more than {SelectorRules.MaxWindowDays} days.");
             if (IsSame(selector, entry.Subscription.Selector!))
                 return Result<SelectorUpdateModel>.Ok(new SelectorUpdateModel { Subscription = entry.Subscription, IsUpdated = false });
 
@@ -161,7 +168,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
                 .OrderBy(post => post.FirstSeenAtUtc).ThenBy(post => post.Id).ToList();
 
             if (candidates.Count(post => entry.Events.All(item => item.PostId != post.Id)) > SelectorRules.MaxWindowPosts)
-                return Invalid<SelectorUpdateModel>($"The window holds more than {SelectorRules.MaxWindowPosts} posts the subscription does not hold; narrow it.");
+                return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.WindowTooLarge());
 
             int version = entry.Subscription.SelectorVersion!.Value + 1;
             entry.Subscription = entry.Subscription with { Selector = selector, SelectorVersion = version };
@@ -199,15 +206,18 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     public Task<Result<SubscriptionModel>> SetStateAsync(Guid subscriptionId, SubscriptionStatus state, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!Enum.IsDefined(state)) return Task.FromResult(Invalid<SubscriptionModel>("The subscription state is not one of active, suspended or archived."));
+        if (stateValidator.Check(new SubscriptionStateUpdate { Status = state }) is { } invalid)
+            return Task.FromResult(Result<SubscriptionModel>.Fail(invalid));
 
         lock (posts.Gate)
         {
-            if (!subscriptions.TryGetValue(subscriptionId, out var entry)) return Task.FromResult(Missing<SubscriptionModel>("Subscription not found."));
+            if (!subscriptions.TryGetValue(subscriptionId, out var entry))
+                return Task.FromResult(Result<SubscriptionModel>.Fail(SubscriptionErrors.NotFound()));
 
             if (entry.Subscription.Status != state)
             {
-                if (entry.Subscription.Status == SubscriptionStatus.Archived) return Task.FromResult(Conflict<SubscriptionModel>("An archived subscription stays archived."));
+                if (entry.Subscription.Status == SubscriptionStatus.Archived)
+                    return Task.FromResult(Result<SubscriptionModel>.Fail(SubscriptionErrors.ArchivedIsFinal()));
 
                 entry.Subscription = entry.Subscription with { Status = state };
             }
@@ -219,28 +229,22 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     /// <summary>Subscribes a tenant to a selector over the pool and backfills the posts it matches.</summary>
     private async Task<Result<SubscriptionModel>> SubscribeSelectorAsync(SubscriptionDeclaration declaration, CancellationToken cancellationToken)
     {
-        if (declaration.PipelineId is not null) return Invalid<SubscriptionModel>("A selector subscription follows no pipeline; its sources are in the selector.");
-        if (declaration.FilterKey is not null) return Invalid<SubscriptionModel>("A selector subscription takes no filter key; its selector is the filter.");
-        if (!SelectorRules.IsName(declaration.Name))
-            return Invalid<SubscriptionModel>("A selector subscription needs a name: a lowercase letter or digit, then up to 63 letters, digits or hyphens.");
-        if (IsMalformed(declaration)) return Invalid<SubscriptionModel>("The subscription is malformed.");
-
         var selector = SelectorRules.Normalize(declaration.Selector!);
 
-        if (SelectorRules.Validate(selector) is { } shape) return Invalid<SubscriptionModel>(shape);
         if (await registry.GetTenantAsync(declaration.TenantId, cancellationToken) is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
-            return Missing<SubscriptionModel>("Active tenant not found.");
+            return Result<SubscriptionModel>.Fail(SubscriptionErrors.TenantInactive());
 
         lock (posts.Gate)
             if (IsNameTaken(declaration.TenantId, declaration.Name!))
-                return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
+                return Result<SubscriptionModel>.Fail(SubscriptionErrors.NameTaken(declaration.Name!));
 
-        if (await RefsProblemAsync(registry, selector, cancellationToken) is { } problem) return Invalid<SubscriptionModel>(problem);
+        if (await FindUnknownReferenceAsync(registry, selector, cancellationToken) is { } unknown)
+            return Result<SubscriptionModel>.Fail(unknown);
 
         lock (posts.Gate)
         {
             if (IsNameTaken(declaration.TenantId, declaration.Name!))
-                return Conflict<SubscriptionModel>($"The tenant already has a subscription named '{declaration.Name}'.");
+                return Result<SubscriptionModel>.Fail(SubscriptionErrors.NameTaken(declaration.Name!));
 
             var now = clock.UtcNow;
             var subscription = new SubscriptionModel
@@ -458,11 +462,6 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private static bool IsTagOnlyUpdate(JsonElement received, PostModel current) =>
         ChannelDeliveryRules.IsTagOnlyUpdate(JsonObject.Create(received), JsonSerializer.SerializeToNode(current, TestWireJson.Options));
 
-    private bool IsMalformed(SubscriptionDeclaration declaration) =>
-        !Enum.IsDefined(declaration.BackfillModeType) || (declaration.BackfillModeType == BackfillModeType.Since) != declaration.BackfillSinceUtc.HasValue
-        || declaration.BackfillSinceUtc > clock.UtcNow || SubscriptionSchemas.Problem(declaration.Schema) is not null
-        || declaration.Context.Count > 64 || declaration.Context.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Key.Length > 256 || pair.Value is null || pair.Value.Length > 4096);
-
     private static bool IsSameChannel(SubscriptionModel held, SubscriptionDeclaration declaration) =>
         held.TenantId == declaration.TenantId && held.PipelineId == declaration.PipelineId && held.Status != SubscriptionStatus.Archived
         && held.Schema == declaration.Schema && held.FilterKey == declaration.FilterKey && held.Context.Count == declaration.Context.Count
@@ -528,7 +527,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <summary>Returns the problem in a normalized selector that needs the registry, or null.</summary>
-    internal static async Task<string?> RefsProblemAsync(IRegistrationBroker registry, SubscriptionSelector selector, CancellationToken ct)
+    internal static async Task<AppError?> FindUnknownReferenceAsync(IRegistrationBroker registry, SubscriptionSelector selector, CancellationToken ct)
     {
         var refs = Refs(selector).ToList();
 
@@ -537,13 +536,13 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         var publishers = await registry.ListContentPublishersAsync(ct) is Result<IReadOnlyList<ContentPublisherDto>>.Success { Value: var listed }
             ? listed.Select(publisher => publisher.Id).ToHashSet() : [];
         foreach (var id in refs.Where(reference => reference.ContentPublisherId.HasValue).Select(reference => reference.ContentPublisherId!.Value).Distinct())
-            if (!publishers.Contains(id)) return $"Content publisher {id} does not exist.";
+            if (!publishers.Contains(id)) return SubscriptionErrors.ContentPublisherUnknown(id);
         foreach (var id in refs.Where(reference => reference.ContentSourceId.HasValue).Select(reference => reference.ContentSourceId!.Value).Distinct())
             if (await registry.GetContentSourceAsync(id, ct) is not Result<ContentSourceModel>.Success)
-                return $"Source {id} does not exist.";
+                return SubscriptionErrors.ContentSourceUnknown(id);
         foreach (var id in refs.Where(reference => reference.PipelineId.HasValue).Select(reference => reference.PipelineId!.Value).Distinct())
             if (await registry.GetPipelineAsync(id, ct) is not Result<PipelineModel>.Success)
-                return $"Pipeline {id} does not exist.";
+                return SubscriptionErrors.PipelineUnknown(id);
 
         return null;
     }
@@ -567,9 +566,8 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         catch (FormatException) { return false; }
     }
 
-    private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
-    private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
-    private static Result<T> Conflict<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Conflict(message));
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+
     private sealed class Entry(SubscriptionModel subscription)
     {
         internal SubscriptionModel Subscription { get; set; } = subscription;

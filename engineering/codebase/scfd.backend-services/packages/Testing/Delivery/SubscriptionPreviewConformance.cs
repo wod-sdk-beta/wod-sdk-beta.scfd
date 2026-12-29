@@ -115,16 +115,19 @@ public abstract class SubscriptionPreviewConformance
         var now = Clock.UtcNow;
 
         Error(await Preview.PreviewAsync(Request(context, Fashion) with { TenantId = Guid.NewGuid() })).Type.Should().Be(AppErrorType.NotFound);
-        Error(await Preview.PreviewAsync(Request(context, Fashion) with { SinceUtc = now.AddDays(-SelectorRules.MaxWindowDays).AddMinutes(-10) })).Type.Should().Be(AppErrorType.Validation);
-        Error(await Preview.PreviewAsync(Request(context, Fashion) with { SinceUtc = now.AddMinutes(10) })).Type.Should().Be(AppErrorType.Validation);
-        Error(await Preview.PreviewAsync(Request(context, Fashion) with { Samples = 51 })).Type.Should().Be(AppErrorType.Validation);
-        Error(await Preview.PreviewAsync(Request(context, Fashion) with { Samples = -1 })).Type.Should().Be(AppErrorType.Validation);
-        Error(await Preview.PreviewAsync(Request(context, Fashion) with { Schema = "wod.event.V1" })).Type.Should().Be(AppErrorType.Validation);
+        await RefusesAsync(Request(context, Fashion) with { SinceUtc = now.AddDays(-SelectorRules.MaxWindowDays).AddMinutes(-10) }, "SinceUtc subscriptions.preview_window_too_old");
+        await RefusesAsync(Request(context, Fashion) with { SinceUtc = now.AddMinutes(10) }, "SinceUtc subscriptions.preview_window_in_future");
+        await RefusesAsync(Request(context, Fashion) with { Samples = 51 }, "Samples subscriptions.samples_out_of_range");
+        await RefusesAsync(Request(context, Fashion) with { Samples = -1 }, "Samples subscriptions.samples_out_of_range");
+        await RefusesAsync(Request(context, Fashion) with { Schema = "wod.event.V1" }, "Schema subscriptions.schema_unknown");
         Error(await Preview.PreviewAsync(Request(context, new SubscriptionSelector { SubjectTypes = [(SubjectType)99] }))).Type.Should().Be(AppErrorType.Validation);
-        Error(await Preview.PreviewAsync(Request(context, Fashion with
+        var foreign = Guid.NewGuid();
+        var unknown = Error(await Preview.PreviewAsync(Request(context, Fashion with
         {
-            ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = Guid.NewGuid() }] },
-        }))).Type.Should().Be(AppErrorType.Validation);
+            ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = foreign }] },
+        })));
+        unknown.Type.Should().Be(AppErrorType.Validation);
+        unknown.Message.Should().Be($"Source {foreign} does not exist.", "a preview answers as a subscribe would");
 
         var empty = (await Preview.PreviewAsync(Request(context, Fashion with
         {
@@ -230,6 +233,13 @@ public abstract class SubscriptionPreviewConformance
 
     private static SubscriptionPreviewRequest Request(Context context, SubscriptionSelector selector) =>
         new() { TenantId = context.Tenant, Selector = selector };
+
+    private async Task RefusesAsync(SubscriptionPreviewRequest request, string field)
+    {
+        var error = Error(await Preview.PreviewAsync(request));
+        error.Type.Should().Be(AppErrorType.Validation);
+        error.ShouldName(field);
+    }
 
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
     private sealed record Context(string Unique, Guid Tenant, Guid ContentSource);

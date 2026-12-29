@@ -29,9 +29,9 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
             return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(AppErrorFactory.Unauthorized());
         if (!caller.Scopes.Contains(ScfdScopeConstants.SubscriptionsManage)
             && !(caller.IsIdentitySession && caller.Scopes.Contains(ScfdScopeConstants.EventsRead)))
-            return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(AppErrorFactory.Forbidden("The caller cannot list subscriptions."));
+            return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(SubscriptionErrorTexts.ListForbidden.ToError(AppErrorType.Forbidden));
         if (!caller.IsOperator && tenantId is not null && tenantId != caller.TenantId)
-            return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(AppErrorFactory.NotFound("The tenant was not found."));
+            return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(SubscriptionErrors.TenantNotFound());
 
         return (await delivery.ListSubscriptionsAsync(caller.IsOperator ? tenantId : caller.TenantId, ct)).ToAppResult();
     }
@@ -43,7 +43,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
 
         SubscriptionModel? subscription = await OwnedAsync(subscriptionId, ct, resolvedCaller);
 
-        return subscription is null ? AppResult<SubscriptionModel>.Fail(AppErrorFactory.NotFound("The subscription was not found."))
+        return subscription is null ? AppResult<SubscriptionModel>.Fail(SubscriptionErrors.NotFound())
             : AppResult<SubscriptionModel>.Ok(subscription);
     }
 
@@ -53,7 +53,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         var (subscriptionId, cursor, limit, resolvedCaller) = message;
 
         if (await OwnedAsync(subscriptionId, ct, resolvedCaller) is null)
-            return AppResult<CursorPage<DeliveryEvent>>.Fail(AppErrorFactory.NotFound("The subscription was not found."));
+            return AppResult<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrors.NotFound());
 
         return (await delivery.PullAsync(subscriptionId, cursor, limit, ct)).ToAppResult();
     }
@@ -66,7 +66,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         Caller? caller = resolvedCaller;
 
         if (caller is null || await OwnedAsync(caller, subscriptionId, ct, resolvedCaller) is null)
-            return AppResult<SelectorUpdateModel>.Fail(AppErrorFactory.NotFound("The subscription was not found."));
+            return AppResult<SelectorUpdateModel>.Fail(SubscriptionErrors.NotFound());
 
         var named = change with { UpdatedBy = caller.IsOperator ? "operator" : $"tenant:{caller.TenantId}" };
 
@@ -81,7 +81,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         Caller? caller = resolvedCaller;
 
         if (caller is null || await OwnedAsync(caller, subscriptionId, ct, resolvedCaller) is null)
-            return AppResult<SubscriptionModel>.Fail(AppErrorFactory.NotFound("The subscription was not found."));
+            return AppResult<SubscriptionModel>.Fail(SubscriptionErrors.NotFound());
 
         return (await delivery.SetStateAsync(subscriptionId, change.Status, ct)).ToAppResult();
     }
@@ -105,7 +105,7 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
         Caller? caller = resolvedCaller;
 
         if (caller is null || (!caller.IsOperator && caller.TenantId != declaration.TenantId))
-            return AppResult<SubscriptionModel>.Fail(AppErrorFactory.NotFound("The tenant was not found."));
+            return AppResult<SubscriptionModel>.Fail(SubscriptionErrors.TenantNotFound());
 
         return (await delivery.SubscribeAsync(declaration, ct)).ToAppResult();
     }
