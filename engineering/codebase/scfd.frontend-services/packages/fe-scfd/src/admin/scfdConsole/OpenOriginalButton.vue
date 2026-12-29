@@ -5,6 +5,7 @@ import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { CoarseHitArea } from '@wod-sdk-beta/fe/foundation/styles';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { OverMediaStyle } from '../../to-extract/presentation/display/overMedia';
+import { consoleTexts } from './ConsoleLanguage';
 
 /** The round glass button over a post's photo that opens the post at its source in a new tab. */
 defineOptions({ name: 'OpenOriginalButton', inheritAttrs: false });
@@ -19,8 +20,10 @@ const props = defineProps<{
   unavailable?: string;
 }>();
 
-const SuspectWords = 'Open the original — the last check could not confirm it is still there';
-const tip = computed(() => (props.suspect ? SuspectWords : 'Open the original'));
+const tip = computed(() => {
+  const { original } = consoleTexts().posts;
+  return props.suspect ? original.suspect : original.open;
+});
 </script>
 
 <template>

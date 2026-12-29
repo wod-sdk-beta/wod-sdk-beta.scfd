@@ -6,6 +6,7 @@ import {
 } from '../../contracts';
 import { TooltipLineTone, type TooltipLine } from '../../to-extract/presentation/overlays/tooltipLines';
 import { isActiveRun } from './ConsoleFormat';
+import { consoleTexts } from './ConsoleLanguage';
 import { contentSourceLastCollection } from './ContentSourcePresentation';
 import { ContentSourceControlLabels } from './ContentSourceWords';
 import { whenOf } from './DateWords';
@@ -21,23 +22,25 @@ export function useContentSourceLastCollection(source: () => ContentSourceOvervi
   const success = computed(() => source().lastSuccessfulPostFollowUpCapture);
   /** An active run, one fact per line: what it is doing, then since when it waits or works. */
   function liveHint({ status, at }: ContentSourcePostFollowUpCaptureModel): TooltipLine[] {
-    if (status === RunStatus.Queued) return [{ text: 'Collection queued' }, { text: whenOf(at, now()) }];
-    const queued = { text: `queued ${whenOf(at, now())}` };
+    const words = consoleTexts().runs.lastCollection;
+    if (status === RunStatus.Queued) return [{ text: words.queued }, { text: whenOf(at, now()) }];
+    const queued = { text: words.queuedAt(whenOf(at, now())) };
     return status === RunStatus.Paused
-      ? [{ text: 'Collection paused' }, { text: 'It resumes when the provider allows more reads' }, queued]
-      : [{ text: 'Collecting now' }, queued];
+      ? [{ text: words.paused }, { text: words.resumes }, queued]
+      : [{ text: words.collecting }, queued];
   }
   /** The runs, one fact per line: the run in flight, else the last successful one, then a latest run that failed. */
   const lastHint = computed<TooltipLine[]>(() => {
     if (live.value) return liveHint(live.value);
     const collection = last.value;
     const good = success.value;
+    const { lastCollection: words, counts } = consoleTexts().runs;
     const lines: TooltipLine[] = good
-      ? [{ text: 'Last successful collection' }, { text: `${whenOf(good.at, now())} · ${good.newPosts} new` }]
+      ? [{ text: words.successful }, { text: `${whenOf(good.at, now())} · ${counts.added(good.newPosts)}` }]
       : [{ text: ContentSourceControlLabels.NoCollectionYet }];
     if (collection && collection.status !== RunStatus.Completed && collection.status !== RunStatus.Partial)
       lines.push({
-        text: [`Latest run ${whenOf(collection.at, now())}`, lastPostFollowUpCaptureNote(collection)]
+        text: [words.latestRun(whenOf(collection.at, now())), lastPostFollowUpCaptureNote(collection)]
           .filter(Boolean)
           .join(' · '),
         tone: collection.status === RunStatus.Failed ? TooltipLineTone.Danger : TooltipLineTone.Warning,

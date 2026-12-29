@@ -1,3 +1,11 @@
+import { wordsOfCode } from './CodeWords';
+import { consoleTexts } from './ConsoleLanguage';
+
+/** A post's kind in words, as its pill says it; a kind with no words yet reads as its own code in words. */
+export function postKindWords(kind: string) {
+  return wordsOfCode(consoleTexts().posts.kinds, kind);
+}
+
 /** Defines the labels a post card can carry that a list filter may state. */
 export const PostLabel = {
   /** Refers to the kind label. */

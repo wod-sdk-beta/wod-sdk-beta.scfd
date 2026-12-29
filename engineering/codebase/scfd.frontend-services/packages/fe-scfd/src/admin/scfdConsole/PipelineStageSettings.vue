@@ -16,6 +16,7 @@ import {
 import { type ScheduleModel, DiscoveryWalkType, PipelineStageKind, ScheduleModeType } from '../../contracts';
 import type { PipelineStageModel, PipelineStageOptions } from '../../contracts/PipelineStagesModel';
 import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
+import { consoleTexts } from './ConsoleLanguage';
 import { failureText } from './FailureText';
 import PillIcon from './PillIcon.vue';
 import { useScfdConsole } from './ScfdConsole';
@@ -24,14 +25,10 @@ import {
   calendarCron,
   defaultCalendar,
   intervalMinutes,
-  MaxGapMs,
-  MaxParallel,
-  minimumInterval,
-  postBatchLimit,
   readCalendar,
   scheduleWords,
   walkWords,
-  Weekdays,
+  weekdayChoices,
 } from './PipelineSchedule';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { Glyph } from './PostGlyphs';
@@ -48,6 +45,7 @@ const Whitespace = /\s/;
 const props = defineProps<{ pipelineId: string; stage: PipelineStageModel; isDisabled?: boolean }>();
 const emit = defineEmits<{ saved: [batchSize: number] }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().schedules.stage);
 const formId = useId();
 const open = ref(false);
 const busy = ref(false);
@@ -56,17 +54,19 @@ const inputClass = 'w-full min-w-0 rounded-md border border-border bg-background
 const name = computed(() => workLabelOf(props.stage.type));
 /** The interval unit: seconds for Post FollowUp Capture, minutes for every other kind. */
 const inSeconds = computed(() => props.stage.type === PipelineStageKind.PostFollowUpCapture);
-const everyMinimum = computed(() => minimumInterval(props.stage.type) / (inSeconds.value ? 1 : 60));
-const Walks = (['resume', 'full', 'new'] as const).map((value) => ({ value, label: walkWords(value) }));
-const Repeats = [
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-] as const;
-const MonthDays = [
+const everyMinimum = computed(() => props.stage.limits.minIntervalSeconds / (inSeconds.value ? 1 : SecondsPerMinute));
+const walkChoices = computed(() =>
+  (['resume', 'full', 'new'] as const).map((value) => ({ value, label: walkWords(value) })),
+);
+const repeatChoices = computed(() =>
+  Object.values(ScheduleRepeat).map((value) => ({ value, label: texts.value.repeats[value] })),
+);
+const monthDayChoices = computed(() => [
   ...Array.from({ length: MaxDayOfMonth }, (_, index) => ({ value: String(index + 1), label: String(index + 1) })),
-  { value: 'L', label: 'Last day' },
-];
+  { value: 'L', label: texts.value.lastDay },
+]);
+const weekdays = computed(weekdayChoices);
+const hostPace = computed(() => consoleTexts().schedules.hostPace);
 const SavedReading = 'saved-reading@1';
 const SharedRentalTerms = 'rental-terms@2';
 const MaxPromptVersion = 2_147_483_647;
@@ -80,16 +80,17 @@ const timeZoneChoices = computed(() =>
     .map((zone) => ({ value: zone, label: zone })),
 );
 const scheduleChoices = computed(() => {
+  const { modes } = texts.value;
   const choices: { value: ScheduleModel['modeType'] | 'saved'; label: string }[] = [
-    { value: 'manual', label: 'On demand' },
-    { value: ScheduleModeType.Interval, label: 'Fixed interval' },
-    { value: ScheduleModeType.Cron, label: 'Calendar' },
+    { value: 'manual', label: modes.manual },
+    { value: ScheduleModeType.Interval, label: modes.interval },
+    { value: ScheduleModeType.Cron, label: modes.cron },
   ];
   const schedule = props.stage.schedule;
   if (schedule?.modeType === ScheduleModeType.Adaptive)
-    choices.push({ value: ScheduleModeType.Adaptive, label: 'Adaptive interval' });
+    choices.push({ value: ScheduleModeType.Adaptive, label: modes.adaptive });
   if (schedule?.modeType === ScheduleModeType.Cron && !readCalendar(schedule.cron)) {
-    choices.push({ value: 'saved', label: 'Saved calendar' });
+    choices.push({ value: 'saved', label: modes.saved });
   }
   return choices;
 });
@@ -137,15 +138,6 @@ const usesSharedModel = computed(
   () => props.stage.type === PipelineStageKind.PostContentProcessing && draft.value.processor === SharedRentalTerms,
 );
 const selectedModel = computed(() => (showsModel.value ? draft.value.model.trim() : ''));
-const batchSize = computed(() => {
-  const current = props.stage.options.batchSize;
-  if (
-    props.stage.type !== PipelineStageKind.PostContentProcessing ||
-    selectedModel.value === (props.stage.options.model ?? '').trim()
-  )
-    return current;
-  return Math.min(current, postBatchLimit(PipelineStageKind.PostContentProcessing, selectedModel.value));
-});
 const hasCalendar = computed(() => draft.value.mode === ScheduleModeType.Cron || draft.value.mode === SavedMode);
 const needsTimeZone = computed(
   () => hasCalendar.value || (draft.value.mode !== ScheduleModeType.Manual && !!props.stage.schedule?.window),
@@ -171,12 +163,13 @@ function intervalValue(count: number, previous?: string) {
 /** What a save sends for the stage's requests: the gap and the parallel fetches, or why one is refused. */
 function pacingOf(fields: ReturnType<typeof fieldsOf>): Pick<PipelineStageOptions, 'gapMs' | 'parallel'> | string {
   const stored = props.stage.options;
+  const { maxGapMs, maxParallel } = props.stage.limits;
   const gap = fields.gapMs === '' ? undefined : Number(fields.gapMs);
-  if (gap !== undefined && (!Number.isInteger(gap) || gap < 0 || gap > MaxGapMs))
-    return `Enter a whole gap from 0 to ${MaxGapMs} ms, or leave it empty for the host pace.`;
+  if (gap !== undefined && (!Number.isInteger(gap) || gap < 0 || gap > maxGapMs))
+    return texts.value.errors.gap(maxGapMs);
   const parallel = props.stage.type === PipelineStageKind.PostFollowUpCapture ? Number(fields.parallel) : undefined;
-  if (parallel !== undefined && (!Number.isInteger(parallel) || parallel < 1 || parallel > MaxParallel))
-    return `Enter a whole number of parallel fetches from 1 to ${MaxParallel}.`;
+  if (parallel !== undefined && (!Number.isInteger(parallel) || parallel < 1 || parallel > maxParallel))
+    return texts.value.errors.parallel(maxParallel);
   return {
     ...(gap !== undefined ? { gapMs: gap } : {}),
     ...(parallel !== undefined && (parallel > 1 || stored.parallel !== undefined) ? { parallel } : {}),
@@ -195,7 +188,7 @@ async function save() {
         ? calendarCron(fields.calendar)
         : undefined;
   if (mode === ScheduleModeType.Cron && !cron) {
-    error.value = 'Choose the calendar days and a time.';
+    error.value = texts.value.errors.calendar;
     return;
   }
   const model = selectedModel.value;
@@ -203,11 +196,11 @@ async function save() {
   if (promptVersion !== undefined) {
     const separator = model.indexOf('/');
     if (separator <= 0 || separator === model.length - 1 || Whitespace.test(model)) {
-      error.value = 'Enter a model route in provider/model format.';
+      error.value = texts.value.errors.modelRoute;
       return;
     }
     if (!Number.isInteger(promptVersion) || promptVersion < 1 || promptVersion > MaxPromptVersion) {
-      error.value = `Enter a whole prompt version between 1 and ${MaxPromptVersion}.`;
+      error.value = texts.value.errors.promptVersion(MaxPromptVersion);
       return;
     }
   }
@@ -222,7 +215,7 @@ async function save() {
     return;
   }
   const stage: PipelineStageOptions = {
-    batchSize: batchSize.value,
+    batchSize: props.stage.options.batchSize,
     ...(props.stage.type === PipelineStageKind.PostPreviewCapture ? { walkType: fields.walk } : {}),
     ...pacing,
     ...(mode === ScheduleModeType.Cron && fields.startsOn ? { startsOn: fields.startsOn } : {}),
@@ -258,7 +251,7 @@ async function save() {
     if (result?.ok) {
       open.value = false;
       emit('saved', stage.batchSize);
-    } else if (result) error.value = failureText(result.failure) || 'Stage settings could not be saved.';
+    } else if (result) error.value = failureText(result.failure) || texts.value.errors.notSaved;
   } finally {
     busy.value = false;
   }
@@ -274,7 +267,7 @@ async function save() {
         :shape="ButtonShape.Pill"
         is-multiline
         :is-disabled="isDisabled"
-        :aria-label="`Schedule for ${name}`"
+        :aria-label="texts.scheduleFor(name)"
       >
         <PillIcon :name="Glyph.Clock" />
         {{ scheduleWords(stage.schedule) }}
@@ -283,45 +276,55 @@ async function save() {
     <ModalContent :size="ModalSize.Lg">
       <ModalHeader>
         <!-- The close button sits over the top right corner, so the title wraps before it. -->
-        <ModalTitle class="pr-8 leading-snug">{{ name }} schedule</ModalTitle>
-        <ModalDescription>Choose when this stage runs.</ModalDescription>
+        <ModalTitle class="pr-8 leading-snug">{{ texts.title(name) }}</ModalTitle>
+        <ModalDescription>{{ texts.description }}</ModalDescription>
         <ModalClose />
       </ModalHeader>
       <ModalBody>
         <form :id="formId" class="grid grid-cols-1 gap-4" @submit.prevent="save">
           <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
             <div class="grid min-w-0 grid-cols-1 gap-1.5 text-sm">
-              <span>Schedule</span>
-              <ChoicePicker v-model="draft.mode" :choices="scheduleChoices" label="Schedule" :is-disabled="busy" />
+              <span>{{ texts.schedule }}</span>
+              <ChoicePicker
+                v-model="draft.mode"
+                :choices="scheduleChoices"
+                :label="texts.schedule"
+                :is-disabled="busy"
+              />
             </div>
             <label
               v-if="draft.mode === ScheduleModeType.Interval || draft.mode === ScheduleModeType.Adaptive"
               class="grid gap-1.5 text-sm"
             >
-              Every ({{ inSeconds ? 'seconds' : 'minutes' }})
+              {{ inSeconds ? texts.everySeconds : texts.everyMinutes }}
               <input v-model.number="draft.every" type="number" :min="everyMinimum" required :class="inputClass" />
             </label>
             <label v-if="draft.mode === ScheduleModeType.Adaptive" class="grid gap-1.5 text-sm">
-              Maximum interval ({{ inSeconds ? 'seconds' : 'minutes' }})
+              {{ inSeconds ? texts.maxSeconds : texts.maxMinutes }}
               <input v-model.number="draft.maxEvery" type="number" :min="draft.every" required :class="inputClass" />
             </label>
           </div>
           <template v-if="draft.mode === ScheduleModeType.Cron">
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div class="grid min-w-0 grid-cols-1 gap-1.5 text-sm">
-                <span>Repeat</span>
-                <ChoicePicker v-model="draft.calendar.repeat" :choices="Repeats" label="Repeat" :is-disabled="busy" />
+                <span>{{ texts.repeat }}</span>
+                <ChoicePicker
+                  v-model="draft.calendar.repeat"
+                  :choices="repeatChoices"
+                  :label="texts.repeat"
+                  :is-disabled="busy"
+                />
               </div>
               <label class="grid gap-1.5 text-sm">
-                Run at
+                {{ texts.runAt }}
                 <input v-model="draft.calendar.time" type="time" required :class="inputClass" />
               </label>
             </div>
             <fieldset v-if="draft.calendar.repeat === ScheduleRepeat.Weekly" class="min-w-0">
-              <legend class="mb-2 text-sm">Days of the week</legend>
+              <legend class="mb-2 text-sm">{{ texts.weekdays }}</legend>
               <div class="flex flex-wrap gap-2">
                 <label
-                  v-for="day in Weekdays"
+                  v-for="day in weekdays"
                   :key="day.value"
                   class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 py-2 text-sm has-checked:border-primary/50 has-checked:bg-primary/10"
                 >
@@ -334,11 +337,11 @@ async function save() {
               v-if="draft.calendar.repeat === ScheduleRepeat.Monthly"
               class="grid min-w-0 grid-cols-1 gap-1.5 text-sm sm:max-w-[50%]"
             >
-              <span>Day of each month</span>
+              <span>{{ texts.monthDay }}</span>
               <ChoicePicker
                 v-model="draft.calendar.monthDay"
-                :choices="MonthDays"
-                label="Day of each month"
+                :choices="monthDayChoices"
+                :label="texts.monthDay"
                 :is-disabled="busy"
               />
             </div>
@@ -346,15 +349,15 @@ async function save() {
           <template v-if="draft.mode !== ScheduleModeType.Manual">
             <div v-if="needsTimeZone" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label v-if="hasCalendar" class="grid gap-1.5 text-sm">
-                Start date (optional)
+                {{ texts.startDate }}
                 <input v-model="draft.startsOn" type="date" :class="inputClass" />
               </label>
               <div class="grid min-w-0 grid-cols-1 gap-1.5 text-sm">
-                <span>{{ hasCalendar ? 'Time zone' : 'Time zone for the daily window' }}</span>
+                <span>{{ hasCalendar ? texts.timeZone : texts.windowTimeZone }}</span>
                 <ChoicePicker
                   v-model="draft.timeZone"
                   :choices="timeZoneChoices"
-                  label="Time zone"
+                  :label="texts.timeZone"
                   is-searchable
                   has-trigger-width
                   :is-disabled="busy"
@@ -363,85 +366,84 @@ async function save() {
             </div>
             <label class="flex items-center gap-2 text-sm">
               <input v-model="draft.enabled" type="checkbox" />
-              Enable scheduled runs
+              {{ texts.enable }}
             </label>
           </template>
           <fieldset
             v-if="stage.type !== PipelineStageKind.PostContentProcessing"
             class="grid min-w-0 grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2"
           >
-            <legend class="px-1 text-sm font-medium">Requests</legend>
+            <legend class="px-1 text-sm font-medium">{{ texts.requests }}</legend>
             <div
               v-if="stage.type === PipelineStageKind.PostPreviewCapture"
               class="grid min-w-0 grid-cols-1 gap-1.5 text-sm sm:col-span-2"
             >
-              <span>Walk</span>
-              <ChoicePicker v-model="draft.walk" :choices="Walks" label="Walk" :is-disabled="busy" />
+              <span>{{ texts.walk }}</span>
+              <ChoicePicker v-model="draft.walk" :choices="walkChoices" :label="texts.walk" :is-disabled="busy" />
             </div>
             <label class="grid gap-1.5 text-sm">
-              Gap between requests (ms)
+              {{ texts.gap }}
               <input
                 v-model.number="draft.gapMs"
                 type="number"
                 min="0"
-                :max="MaxGapMs"
+                :max="stage.limits.maxGapMs"
                 step="1"
-                placeholder="Host pace"
+                :placeholder="hostPace"
                 :disabled="busy"
                 :class="inputClass"
               />
             </label>
             <label v-if="stage.type === PipelineStageKind.PostFollowUpCapture" class="grid gap-1.5 text-sm">
-              Parallel fetches
+              {{ texts.parallel }}
               <input
                 v-model.number="draft.parallel"
                 type="number"
                 min="1"
-                :max="MaxParallel"
+                :max="stage.limits.maxParallel"
                 step="1"
                 :disabled="busy"
                 :class="inputClass"
               />
             </label>
             <p class="text-sm text-muted-foreground sm:col-span-2">
-              An empty gap follows the host pace. A gap of its own replaces the host pace for this stage’s requests;
-              robots delays and refusals still hold the host.
+              {{ texts.pacingNote }}
             </p>
           </fieldset>
           <fieldset
             v-if="stage.type === PipelineStageKind.PostContentProcessing"
             class="grid min-w-0 grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2"
           >
-            <legend class="px-1 text-sm font-medium">Processing</legend>
+            <legend class="px-1 text-sm font-medium">{{ texts.processing }}</legend>
             <div v-if="processorChoices.length" class="grid min-w-0 grid-cols-1 gap-1.5 text-sm sm:col-span-2">
-              <span>Processor</span>
+              <span>{{ texts.processor }}</span>
               <ChoicePicker
                 v-model="draft.processor"
                 :choices="processorChoices"
-                label="Processor"
+                :label="texts.processor"
                 :is-disabled="busy"
               />
             </div>
             <label class="grid gap-1.5 text-sm">
-              Title contains
-              <input v-model="draft.titleContains" maxlength="200" :class="inputClass" />
+              {{ texts.titleContains }}
+              <input v-model="draft.titleContains" :maxlength="stage.limits.maxTitleFilterLength" :class="inputClass" />
             </label>
             <label class="grid gap-1.5 text-sm">
-              Published since (UTC)
+              {{ texts.publishedSince }}
               <input v-model="draft.publishedSince" type="date" :class="inputClass" />
             </label>
             <label v-if="showsModel" class="grid gap-1.5 text-sm" :class="{ 'sm:col-span-2': !usesSharedModel }">
-              {{ usesSharedModel ? 'Model route' : 'Model' }}
+              {{ usesSharedModel ? texts.modelRoute : texts.model }}
               <input
                 v-model="draft.model"
-                maxlength="100"
-                :placeholder="usesSharedModel ? 'provider/model' : 'Local processor'"
+                :maxlength="stage.limits.maxModelLength"
+                :placeholder="usesSharedModel ? 'provider/model' : texts.localProcessor"
                 :required="usesSharedModel"
                 :class="inputClass"
               />
             </label>
             <label v-if="usesSharedModel" class="grid gap-1.5 text-sm">
-              Prompt version
+              {{ texts.promptVersion }}
               <input
                 v-model.number="draft.promptVersion"
                 type="number"
@@ -453,18 +455,15 @@ async function save() {
               />
             </label>
           </fieldset>
-          <p v-if="batchSize < stage.options.batchSize" class="text-sm text-muted-foreground">
-            The model will run with a batch of {{ batchSize }} posts.
-          </p>
           <p v-if="error" class="text-sm text-destructive" role="alert">{{ error }}</p>
         </form>
       </ModalBody>
       <ModalFooter>
         <Button :size="Size.Sm" :variant="ButtonVariant.Outline" :is-disabled="busy" @click="open = false">
-          Cancel
+          {{ texts.cancel }}
         </Button>
         <Button :size="Size.Sm" :type="ButtonType.Submit" :form="formId" :is-loading="busy" :is-disabled="busy">
-          Save settings
+          {{ texts.save }}
         </Button>
       </ModalFooter>
     </ModalContent>

@@ -6,26 +6,16 @@ import {
   PostSubjectType,
   RentalTermStatus,
 } from '../../contracts';
-
-/** The words of each subject type a tags answer names. @internal */
-const SubjectTypeWords: Record<string, string> = {
-  [PostSubjectType.Event]: 'event',
-  [PostSubjectType.Listing]: 'listing',
-  [PostSubjectType.None]: 'other post',
-  [PostSubjectType.Unsure]: 'unsure',
-};
+import { wordsOfCode } from './CodeWords';
+import { consoleTexts } from './ConsoleLanguage';
 
 /** The words of a tags answer's subject type. */
 export function subjectTypeWords(type?: PostSubjectType) {
-  return type ? (SubjectTypeWords[type] ?? type) : 'no type';
+  const { processing, subjects } = consoleTexts();
+  return type ? wordsOfCode(subjects.kinds, type) : processing.noType;
 }
 
-/** The fields the model or the checks were unsure of, each once: tags first, then extraction. */
-export function unsureFields(tags: ProcessedTagsModel, extraction?: ProcessedExtractionModel) {
-  return [...new Set([...tags.flags, ...(extraction?.flags ?? [])].map((flag) => flag.field).filter(Boolean))];
-}
-
-/** The flags behind `unsureFields`, one per field: the field, why it is unsure and the value proposed for it. */
+/** What the model or the checks were unsure of, one per field: the field, why, and the value proposed for it. */
 export function unsureFlags(tags: ProcessedTagsModel, extraction?: ProcessedExtractionModel) {
   const flags = new Map<string, { field: string; reason: string; proposed?: string }>();
   for (const flag of [...tags.flags, ...(extraction?.flags ?? [])]) {
@@ -39,21 +29,15 @@ export function unsureFlags(tags: ProcessedTagsModel, extraction?: ProcessedExtr
   return [...flags.values()];
 }
 
-/** The words that name each field of a tags answer. @internal */
-const TagFieldWords: Record<string, string> = {
-  subjectType: 'Subject type',
-  domains: 'Domains',
-  topics: 'Topics',
-  /** The service flags the field as `timeframe`; a model names it by the answer's property, `timeframeType`. */
-  timeframe: 'Timeframe',
-  timeframeType: 'Timeframe',
-  about: 'About',
-  titleEn: 'English title',
-};
-
 /** The flags of a tags answer, each with the words that name its field. */
 export function tagFlagLabel(field: string) {
-  return TagFieldWords[field] ?? field;
+  const fields: Readonly<Record<string, string>> = consoleTexts().processing.tagFields;
+  return fields[field] ?? field;
+}
+
+/** How a date or a rental term is known, in words. */
+export function certaintyWords(certainty: string) {
+  return wordsOfCode(consoleTexts().subjects.event.certainties, certainty);
 }
 
 /** The class of a certainty's pill: a date the post states reads calm, an estimate or a conflict warns. */

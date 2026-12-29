@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import type { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { type AiFailureReasonType, type ProcessingPassType, ExtractionStatus } from '../../contracts';
-import { parkedWords, retryVerbOf } from './ProcessingPassWords';
+import { consoleTexts } from './ConsoleLanguage';
+import { failureReasonWords, parkedWords, retryVerbOf } from './ProcessingPassWords';
 
 /** Says SCFD gave a pass up; the console has no re-run, so its tooltip names the host verb. */
 defineOptions({ name: 'ParkedPassPill' });
@@ -17,6 +19,7 @@ const props = defineProps<{
   variant?: InertPillVariant;
   size?: Size;
 }>();
+const texts = computed(() => consoleTexts().processing.parked);
 </script>
 
 <template>
@@ -32,9 +35,9 @@ const props = defineProps<{
     </InertPill>
     <template #content>
       <span class="grid max-w-72 gap-1 text-xs leading-4">
-        <span v-if="props.errorType">Last error: {{ props.errorType }}</span>
-        <span v-if="props.status === ExtractionStatus.Done">The answer shown is from an earlier try.</span>
-        <span>To try again, run on the host:</span>
+        <span v-if="props.errorType">{{ texts.lastError(failureReasonWords(props.errorType)) }}</span>
+        <span v-if="props.status === ExtractionStatus.Done">{{ texts.earlierAnswer }}</span>
+        <span>{{ texts.rerun }}</span>
         <code class="break-all">{{ retryVerbOf(props.postId, props.passType) }}</code>
       </span>
     </template>

@@ -21,6 +21,7 @@ import {
 } from '../../to-extract/presentation/overlays/tooltipLines';
 import { NextRunTiming } from './CollectionScheduleWords';
 import { activeRun } from './ConsoleFormat';
+import { consoleTexts } from './ConsoleLanguage';
 import { isReadKnown } from './ConsoleRead';
 import { contentSourceProfileSchema } from './ContentSourceProfileSchema';
 import { ContentSourceControlLabels } from './ContentSourceWords';
@@ -33,6 +34,7 @@ import { RunControlState } from './RunControlState';
 import { RunPhase } from './RunPhase';
 import { statusWords } from './RunWords';
 import { useScfdConsole } from './ScfdConsole';
+import { useContentSourceCapabilities } from './UseContentSourceCapabilities';
 import { useContentSourceLastCollection } from './UseContentSourceLastCollection';
 import { useContentSourceNextRun } from './UseContentSourceNextRun';
 
@@ -40,7 +42,9 @@ import { useContentSourceNextRun } from './UseContentSourceNextRun';
 defineOptions({ name: 'ContentSourceHeaderRun' });
 const props = defineProps<{ source: ContentSourceOverviewModel; now: Date }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().pipelines.headerRun);
 const { pending, canOperate, can } = session;
+const { capabilities } = useContentSourceCapabilities(() => props.source.contentSourceId);
 const { hint: lastHint } = useContentSourceLastCollection(
   () => props.source,
   () => props.now,
@@ -60,8 +64,6 @@ const {
 
 /** How long a refused stop stays red on its control. */
 const FailureShownMs = 4000;
-/** @internal The action name shared by the active collection control and its tooltip. */
-const StopCollectingLabel = 'Stop the collection';
 let stopFailedTimer: ReturnType<typeof setTimeout> | undefined;
 onUnmounted(() => clearTimeout(stopFailedTimer));
 
@@ -73,9 +75,7 @@ const TimingLook: Record<NextRunTiming, { icon: IconAdapter; tone?: string }> = 
 };
 const timingLook = computed(() => TimingLook[timing.value]);
 const fixedPublisher = computed(
-  () =>
-    contentSourceProfileSchema(session.capabilities.value[props.source.contentSourceId]?.configuration.scopeSchema)
-      ?.fixedUrl,
+  () => contentSourceProfileSchema(capabilities.value?.configuration.scopeSchema)?.fixedUrl,
 );
 const canCollect = computed(
   () =>
@@ -86,22 +86,19 @@ const canCollect = computed(
 );
 const collectReason = computed(() => {
   if (unavailableReason.value) return unavailableReason.value;
-  if (props.source.contentSourceStatus !== ContentSourceStatus.Active)
-    return 'This source is currently unavailable for collecting.';
+  const words = texts.value;
+  if (props.source.contentSourceStatus !== ContentSourceStatus.Active) return words.sourceUnavailable;
   if (!pipelines.value.length) {
-    if (session.pipelineState.value === ReadState.Loading) return 'Loading the sections…';
-    return isReadKnown(session.pipelineState.value)
-      ? 'Configure a section in Settings before collecting.'
-      : 'The sections could not be loaded.';
+    if (session.pipelineState.value === ReadState.Loading) return words.loadingSections;
+    return isReadKnown(session.pipelineState.value) ? words.noSection : words.sectionsNotLoaded;
   }
-  if (!pipelines.value.some((pipeline) => pipeline.status !== PipelineStatus.Paused))
-    return 'Enable a section to run a collection.';
+  if (!pipelines.value.some((pipeline) => pipeline.status !== PipelineStatus.Paused)) return words.allPaused;
   if (
     !props.source.sections.some(
       (section) => !section.isPaused && (section.postFollowUpCaptureType || section.isCollecting),
     )
   )
-    return 'Configure a collection action for a section before running it.';
+    return words.noAction;
   return '';
 });
 
@@ -159,20 +156,21 @@ const runLook = computed(() => {
   return { side: KnobSide.Start, tone: KnobTrackTone.Off, knob: KnobTone.Off } as const;
 });
 const runAttrs = computed(() => ({
-  'aria-label': canCollect.value ? (runActive.value ? StopCollectingLabel : 'Collect now') : undefined,
+  'aria-label': canCollect.value ? (runActive.value ? texts.value.stop : texts.value.collectNow) : undefined,
   'data-source-run': '',
   'data-state': runState.value,
 }));
 const runTip = computed<TooltipLine[]>(() => {
-  if (stopFailed.value && canCollect.value) return [{ text: 'The collection could not stop. Press to try again.' }];
-  if (runActive.value) return canCollect.value ? [{ text: StopCollectingLabel }] : lastHint.value;
+  const words = texts.value;
+  if (stopFailed.value && canCollect.value) return [{ text: words.stopRefused }];
+  if (runActive.value) return canCollect.value ? [{ text: words.stop }] : lastHint.value;
   if (!canCollect.value) return nextHint.value;
   if (runWhy.value) return [{ text: runWhy.value }];
   if (runState.value === RunControlState.Failed)
     return refusal.value
-      ? [{ text: refusal.value, tone: TooltipLineTone.Danger }, { text: 'Press to try again.' }]
-      : [{ text: 'The collection could not start. Press to try again.' }];
-  return [...nextHint.value, { text: 'Run the configured collection now', tone: TooltipLineTone.Muted }];
+      ? [{ text: refusal.value, tone: TooltipLineTone.Danger }, { text: words.pressAgain }]
+      : [{ text: words.startRefused }];
+  return [...nextHint.value, { text: words.runConfigured, tone: TooltipLineTone.Muted }];
 });
 
 async function startCollecting() {
@@ -210,9 +208,9 @@ async function stopCollecting() {
 
 /** What the live region announces: a refused start, with the server's reason, or a refused stop. */
 const announcement = computed(() => {
-  if (stopFailed.value) return "Couldn't stop the collection";
+  if (stopFailed.value) return texts.value.notStopped;
   if (runState.value !== RunControlState.Failed) return '';
-  return ["Couldn't start the collection", refusal.value].filter(Boolean).join('. ');
+  return texts.value.notStarted(refusal.value);
 });
 
 function pressRun() {
@@ -229,7 +227,7 @@ function pressRun() {
     <span
       :tabindex="runWhy ? 0 : undefined"
       :aria-label="runWhy || undefined"
-      class="flex min-w-0 rounded-full @min-[48rem]/source:w-40"
+      class="flex min-w-0 rounded-full @min-[48rem]/source:max-w-44 @min-[48rem]/source:min-w-40"
       :class="FocusRing.Default"
     >
       <KnobButton

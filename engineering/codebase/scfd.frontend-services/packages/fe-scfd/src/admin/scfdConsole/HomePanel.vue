@@ -29,8 +29,8 @@ import {
   contentSourceStateLabel,
 } from './ContentSourcePresentation';
 
+import { consoleLocale, consoleTexts } from './ConsoleLanguage';
 import { outcomeWords, statusWords } from './RunWords';
-import { plural } from './ContentSourceWords';
 import { whenOf } from './DateWords';
 import { ReadState } from './ReadState';
 
@@ -41,6 +41,7 @@ import { AttentionReasonKey } from './AttentionReasonKey';
 /** The console's home: how the open workspace is doing -- collections, failures, attention and subscriptions. */
 defineOptions({ name: 'HomePanel' });
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().schedules);
 const { runs, overviews, overviewState, subscriptions, subscriptionState, pipelines, pipelineState, navigation } =
   session;
 
@@ -70,11 +71,15 @@ function unavailableSourceOf(run: RunModel) {
 }
 /** The runs that are waiting or working; an unavailable source's runs never move. */
 const activeRuns = computed(() => runs.value.filter((run) => isActiveRun(run) && !unavailableSourceOf(run)).length);
+/** A source's state in the middle of a line. */
+function stateWords(source: ContentSourceOverviewModel) {
+  return contentSourceStateLabel(source).toLocaleLowerCase(consoleLocale());
+}
 /** A latest run's line: its counts, or what holds a queued one. */
 function foundWords(run: RunModel) {
   if (run.status !== RunStatus.Queued) return runCounts(run, true);
   const source = unavailableSourceOf(run);
-  return source ? contentSourceStateLabel(source).toLowerCase() : 'waiting to start';
+  return source ? stateWords(source) : texts.value.home.waiting;
 }
 const failedRuns = computed(() => runs.value.filter(isFailedRun).length);
 const attention = computed(() =>
@@ -91,16 +96,15 @@ const followedWords = computed(() => {
   const followed = activeSubscriptions.value.map((item) => item.pipelineId);
   const sections = new Set(followed.filter((id) => id)).size;
   const selections = followed.filter((id) => !id).length;
-  return [
-    ...(sections || !selections ? [plural(sections, 'section')] : []),
-    ...(selections ? [plural(selections, 'selection')] : []),
-  ].join(' and ');
+  const words = texts.value.home;
+  if (!selections) return words.followingSections(sections);
+  return sections ? words.followingBoth(sections, selections) : words.followingSelections(selections);
 });
 const latestRuns = computed(() => runs.value.slice(0, 6));
 
 /** The line under a figure that cannot be shown yet. */
 function pendingWords(state: ReadState) {
-  return state === ReadState.Loading ? 'Loading…' : 'Could not load';
+  return state === ReadState.Loading ? texts.value.home.loading : texts.value.home.notLoaded;
 }
 
 /** The pills that say why a source needs attention, beside its last collection. */
@@ -110,19 +114,19 @@ function reasonsOf(source: ContentSourceOverviewModel): AttentionReason[] {
   if (source.contentSourceStatus !== ContentSourceStatus.Active)
     reasons.push({
       key: AttentionReasonKey.State,
-      text: contentSourceStateLabel(source).toLowerCase(),
+      text: stateWords(source),
       tone: InertPillVariant.Danger,
     });
   if (pausedUntil && Date.parse(pausedUntil) > consoleNow().getTime())
     reasons.push({
       key: AttentionReasonKey.Paused,
-      text: ['reading paused', pauseReason && outcomeWords(pauseReason)].filter(Boolean).join(' · '),
+      text: [texts.value.home.readingPaused, pauseReason && outcomeWords(pauseReason)].filter(Boolean).join(' · '),
       tone: InertPillVariant.Warning,
     });
   if (consecutiveFailures > 0)
     reasons.push({
       key: AttentionReasonKey.Failures,
-      text: `${plural(consecutiveFailures, 'failure')} in a row`,
+      text: consoleTexts().sources.header.failuresInRow(consecutiveFailures),
       tone: InertPillVariant.Danger,
     });
   return reasons;
@@ -145,44 +149,36 @@ const subscribersLink = computed(() => {
 
 <template>
   <div class="space-y-6">
-    <section aria-label="Health" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section :aria-label="texts.home.health" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard
-        label="Collections running"
+        :label="texts.home.running"
         :value="isReadKnown(collectionsState) ? activeRuns : Unknown"
-        :helper="
-          isReadKnown(collectionsState)
-            ? `Across ${plural(pipelines.length, 'section')}`
-            : pendingWords(collectionsState)
-        "
+        :helper="isReadKnown(collectionsState) ? texts.home.across(pipelines.length) : pendingWords(collectionsState)"
       />
       <StatCard
-        label="Failed collections"
+        :label="texts.home.failed"
         :value="isReadKnown(collectionsState) ? failedRuns : Unknown"
-        :helper="
-          isReadKnown(collectionsState)
-            ? 'Failed, interrupted or stopped early, recently; not page or item limits'
-            : pendingWords(collectionsState)
-        "
+        :helper="isReadKnown(collectionsState) ? texts.home.failedNote : pendingWords(collectionsState)"
       />
       <StatCard
-        label="Sources needing attention"
+        :label="texts.home.attentionSources"
         :value="isReadKnown(overviewState) ? attention.length : Unknown"
         :helper="
           isReadKnown(overviewState)
-            ? `${collected.length} of ${plural(overviews.length, 'source')} collected`
+            ? texts.home.collected(collected.length, overviews.length)
             : pendingWords(overviewState)
         "
       />
       <StatCard
-        label="Active subscriptions"
+        :label="texts.home.subscriptions"
         :value="isReadKnown(subscriptionState) ? activeSubscriptions.length : Unknown"
         v-bind="subscribersLink"
       >
         <template #helper>
-          {{ isReadKnown(subscriptionState) ? `Following ${followedWords}` : pendingWords(subscriptionState) }}
+          {{ isReadKnown(subscriptionState) ? followedWords : pendingWords(subscriptionState) }}
           <!-- The Retry sits above the tile's link, which covers the whole card. -->
           <ReadFailure
-            what="The subscriptions"
+            :what="texts.read.subscriptions"
             :state="subscriptionState"
             :retry="session.refresh"
             class="relative z-10 mt-1"
@@ -193,13 +189,13 @@ const subscribersLink = computed(() => {
     <WorkerOffNotice />
     <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <Card :padding="Padding.Xl">
-        <h2 class="mb-4 text-lg font-semibold">Latest collections</h2>
+        <h2 class="mb-4 text-lg font-semibold">{{ texts.home.latest }}</h2>
         <p v-if="collectionsState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
-          Loading collections…
+          {{ texts.home.loadingCollections }}
         </p>
         <template v-else>
-          <ReadFailure what="The collections" :state="collectionsState" :retry="session.refresh" />
-          <ul v-if="latestRuns.length" class="divide-y divide-border" aria-label="Latest collections">
+          <ReadFailure :what="texts.read.collections" :state="collectionsState" :retry="session.refresh" />
+          <ul v-if="latestRuns.length" class="divide-y divide-border" :aria-label="texts.home.latest">
             <li
               v-for="run in latestRuns"
               :key="run.id"
@@ -224,16 +220,18 @@ const subscribersLink = computed(() => {
               </span>
             </li>
           </ul>
-          <p v-else-if="isReadKnown(collectionsState)" class="text-sm text-muted-foreground">No collections yet.</p>
+          <p v-else-if="isReadKnown(collectionsState)" class="text-sm text-muted-foreground">
+            {{ texts.home.noCollections }}
+          </p>
         </template>
       </Card>
       <Card :padding="Padding.Xl" class="self-start">
-        <h2 class="mb-4 text-lg font-semibold">Needs attention</h2>
+        <h2 class="mb-4 text-lg font-semibold">{{ texts.home.needsAttention }}</h2>
         <p v-if="overviewState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
-          Loading sources…
+          {{ texts.home.loadingSources }}
         </p>
-        <ReadFailure what="The sources" :state="overviewState" :retry="session.refresh" />
-        <ul v-if="attention.length" class="divide-y divide-border" aria-label="Sources needing attention">
+        <ReadFailure :what="texts.read.sources" :state="overviewState" :retry="session.refresh" />
+        <ul v-if="attention.length" class="divide-y divide-border" :aria-label="texts.home.attentionSources">
           <li
             v-for="source in attention"
             :key="source.contentSourceId"
@@ -255,6 +253,7 @@ const subscribersLink = computed(() => {
                 v-for="reason in reasonsOf(source)"
                 :key="reason.key"
                 :variant="reason.tone"
+                is-wrapping
                 v-bind="{ 'data-attention-reason': reason.key }"
               >
                 {{ reason.text }}
@@ -263,9 +262,9 @@ const subscribersLink = computed(() => {
           </li>
         </ul>
         <p v-else-if="isReadKnown(overviewState)" class="text-sm text-muted-foreground">
-          <template v-if="!overviews.length">Sources appear here once they are registered.</template>
+          <template v-if="!overviews.length">{{ texts.home.noSources }}</template>
           <template v-else>
-            {{ unavailable.size ? 'Every available source is fine.' : 'Every source is fine.' }}
+            {{ unavailable.size ? texts.home.availableFine : texts.home.allFine }}
           </template>
         </p>
       </Card>

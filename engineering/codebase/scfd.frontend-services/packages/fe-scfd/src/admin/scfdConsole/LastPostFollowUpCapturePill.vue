@@ -7,6 +7,8 @@ import { TooltipLines, tooltipLinesText, type TooltipLine } from '../../to-extra
 
 import ConsoleLink from './ConsoleLink.vue';
 import { isActiveRun } from './ConsoleFormat';
+import { consoleTexts } from './ConsoleLanguage';
+import { ContentSourceControlLabels } from './ContentSourceWords';
 import LastPostFollowUpCaptureIcon from './LastPostFollowUpCaptureIcon.vue';
 import { ageOf, dateTimeOf } from './DateWords';
 import { lastPostFollowUpCaptureNote, lastPostFollowUpCaptureTone, statusWords } from './RunWords';
@@ -27,6 +29,7 @@ const props = withDefaults(
     size: Size.Sm,
   },
 );
+const texts = computed(() => consoleTexts().runs);
 const active = computed(() => !!props.collection && isActiveRun(props.collection));
 /** The run ended short of a full collection. */
 const incomplete = computed(
@@ -34,18 +37,22 @@ const incomplete = computed(
 );
 const text = computed(() => {
   const run = props.collection;
-  if (!run) return 'no collection yet';
+  if (!run) return ContentSourceControlLabels.NoCollectionYet;
   if (active.value) return statusWords(run.status);
-  return `${ageOf(run.at, undefined, true)} · ${run.newPosts} new${incomplete.value ? ` · ${statusWords(run.status)}` : ''}`;
+  return [
+    ageOf(run.at, undefined, true),
+    texts.value.counts.added(run.newPosts),
+    ...(incomplete.value ? [statusWords(run.status)] : []),
+  ].join(' · ');
 });
 /** The last run, one fact per line: what it is, when and how it ended, then what it found. */
 const hint = computed<TooltipLine[]>(() => {
   const run = props.collection;
-  if (!run) return [{ text: 'This source has not been collected yet' }];
+  if (!run) return [{ text: texts.value.pill.notCollected }];
   return [
-    { text: 'Last collection' },
+    { text: texts.value.pill.lastCollection },
     { text: [dateTimeOf(run.at), lastPostFollowUpCaptureNote(run)].filter(Boolean).join(' · ') },
-    { text: `${run.found} found` },
+    { text: texts.value.counts.found(run.found) },
   ];
 });
 </script>
@@ -58,7 +65,7 @@ const hint = computed<TooltipLine[]>(() => {
       :to="{ kind: PlaceKind.Source, id: props.contentSourceId, run: props.collection.runId }"
       class="relative z-10 max-w-full rounded-full"
       :class="[CoarseHitArea.After, FocusRing.Default]"
-      v-bind="{ 'aria-label': `${text}. Open run audit`, tabindex: 0 }"
+      v-bind="{ 'aria-label': texts.pill.openAudit(text), tabindex: 0 }"
     >
       <InertPill
         :variant="props.collection.status === RunStatus.Failed ? InertPillVariant.Danger : InertPillVariant.Warning"

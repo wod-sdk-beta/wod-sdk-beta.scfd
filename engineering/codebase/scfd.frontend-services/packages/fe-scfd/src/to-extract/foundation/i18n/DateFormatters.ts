@@ -3,6 +3,8 @@ import { createLocaleFormatters, monthName } from '@wod-sdk-beta/fe/foundation/i
 import { instantOf } from '../datetime/IsoInstant';
 import { MaxDayOfMonth, MonthsPerYear } from '../datetime/TimeUnits';
 import { wallClockIn } from '../datetime/WallClock';
+import { uzbekOrdinal } from './PluralForms';
+import { primaryLanguageOf } from './UiLanguage';
 
 /** The year, month and optional day a stated value starts with. @internal */
 const CalendarDateRegex = /^(\d{4})-(\d{2})(?:-(\d{2}))?/;
@@ -19,6 +21,36 @@ const DayMonth: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
 /** The fields of a whole date, `9 Nov 2026`. @internal */
 const FullDate: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
 
+/** How a language writes a date where `Intl` has no data for it or writes it for paper. @internal */
+interface DateStyle {
+  readonly month: (month: number) => string;
+  /** The day, or days, of a month: `9 ноября`, `21–23-noyabr`. */
+  readonly dayMonth: (days: string, month: number) => string;
+  readonly withYear: (date: string, year: number) => string;
+}
+
+/** An Uzbek month, in lower case where a runtime's own data has a capital. @internal */
+const uzbekMonth = (month: number) => monthName(month, 'uz').toLowerCase();
+
+/** The Russian months in the genitive, as they stand after a day; `Intl` would build a formatter per date. @internal */
+const RussianMonthsAfterDay = 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(
+  ' ',
+);
+
+/** The dates of Russian, whose month after a day is in the genitive, and of Uzbek, whose year leads. @internal */
+const DateStyles: Readonly<Record<string, DateStyle>> = {
+  ru: {
+    month: (month) => monthName(month, 'ru'),
+    dayMonth: (days, month) => `${days}\u00a0${RussianMonthsAfterDay[month - 1]}`,
+    withYear: (date, year) => `${date}\u00a0${year}`,
+  },
+  uz: {
+    month: (month) => uzbekMonth(month),
+    dayMonth: (days, month) => uzbekOrdinal(days, uzbekMonth(month)),
+    withYear: (date, year) => `${uzbekOrdinal(year, 'yil')} ${date}`,
+  },
+};
+
 /** The words that name a day by how near it is. */
 export interface DayWords {
   readonly today: string;
@@ -30,6 +62,20 @@ function write(date: Date, fields: Intl.DateTimeFormatOptions, timeZone: string,
   return createLocaleFormatters(locale).date(date, { ...fields, timeZone });
 }
 
+/** A date with or without its year, on `timeZone`'s clocks. @internal */
+function writeDay(date: Date, isYearShown: boolean, timeZone: string, locale: string) {
+  const style = DateStyles[primaryLanguageOf(locale)];
+  if (!style) return write(date, isYearShown ? FullDate : DayMonth, timeZone, locale);
+  const day = wallClockIn(date, timeZone);
+  const text = style.dayMonth(String(day.getDate()), day.getMonth() + 1);
+  return isYearShown ? style.withYear(text, day.getFullYear()) : text;
+}
+
+/** A day before a time of day: `9 Nov 13:12`, and with a comma where the language takes one. @internal */
+function joinTime(day: string, time: string, locale: string) {
+  return DateStyles[primaryLanguageOf(locale)] ? `${day}, ${time}` : `${day} ${time}`;
+}
+
 /** A time of day for today (`13:12`), else the day and time (`9 Nov 13:12`); nothing for an unreadable value. */
 export function formatClock(value: string | undefined, now: Date, timeZone: string, locale: string) {
   const date = instantOf(value, timeZone);
@@ -37,7 +83,7 @@ export function formatClock(value: string | undefined, now: Date, timeZone: stri
   const time = write(date, Time, timeZone, locale);
   return isSameDay(wallClockIn(date, timeZone), wallClockIn(now, timeZone))
     ? time
-    : `${write(date, DayMonth, timeZone, locale)} ${time}`;
+    : joinTime(writeDay(date, false, timeZone, locale), time, locale);
 }
 
 /** When something happened: `today 13:12`, `yesterday 05:20`, `9 Nov 13:12`, with the year when it is another. */
@@ -47,29 +93,29 @@ export function formatWhen(value: string | undefined, now: Date, timeZone: strin
   const time = write(date, Time, timeZone, locale);
   const day = wallClockIn(date, timeZone);
   const today = wallClockIn(now, timeZone);
-  if (isSameDay(day, today)) return `${words.today} ${time}`;
-  if (isSameDay(day, subDays(today, 1))) return `${words.yesterday} ${time}`;
-  return `${write(date, isSameYear(day, today) ? DayMonth : FullDate, timeZone, locale)} ${time}`;
+  if (isSameDay(day, today)) return joinTime(words.today, time, locale);
+  if (isSameDay(day, subDays(today, 1))) return joinTime(words.yesterday, time, locale);
+  return joinTime(writeDay(date, !isSameYear(day, today), timeZone, locale), time, locale);
 }
 
 /** A date: `21 Nov 2026`; nothing for an unreadable value. */
 export function formatDate(value: string | undefined, timeZone: string, locale: string) {
   const date = instantOf(value, timeZone);
-  return date ? write(date, FullDate, timeZone, locale) : undefined;
+  return date ? writeDay(date, true, timeZone, locale) : undefined;
 }
 
 /** A date with its time, `21 Nov 2026, 17:00`; a value that states no time keeps the date alone. */
 export function formatDateTime(value: string | undefined, timeZone: string, locale: string) {
   const date = instantOf(value, timeZone);
   if (!date) return undefined;
-  const day = write(date, FullDate, timeZone, locale);
+  const day = writeDay(date, true, timeZone, locale);
   return TimeOfDayRegex.test(value ?? '') ? `${day}, ${write(date, Time, timeZone, locale)}` : day;
 }
 
 /** A calendar day (`2026-11-28`) that no time zone moves: `28 Nov`, or `28 Nov 2026` with its year. */
 export function formatCalendarDay(day: string, locale: string, isYearShown: boolean) {
   const date = instantOf(`${day}T00:00:00Z`, 'UTC');
-  return date ? write(date, isYearShown ? FullDate : DayMonth, 'UTC', locale) : undefined;
+  return date ? writeDay(date, isYearShown, 'UTC', locale) : undefined;
 }
 
 /** The year, month and day a stated value names, read from its own text so no time zone moves it. @internal */
@@ -100,16 +146,21 @@ export function formatDateRange(
   const start = calendarPartsOf(startsAt);
   if (!start) return undefined;
   const thisYear = wallClockIn(now, timeZone).getFullYear();
-  const withYear = (text: string, year: number) => (year === thisYear ? text : `${text} ${year}`);
-  const month = (parts: CalendarParts) => monthName(parts.month, locale, 'short');
-  const dayText = (parts: CalendarParts) => (parts.day === undefined ? month(parts) : `${parts.day} ${month(parts)}`);
+  const style = DateStyles[primaryLanguageOf(locale)] ?? {
+    month: (month: number) => monthName(month, locale, 'short'),
+    dayMonth: (days: string, month: number) => `${days} ${monthName(month, locale, 'short')}`,
+    withYear: (date: string, year: number) => `${date} ${year}`,
+  };
+  const withYear = (text: string, year: number) => (year === thisYear ? text : style.withYear(text, year));
+  const dayText = (parts: CalendarParts) =>
+    parts.day === undefined ? style.month(parts.month) : style.dayMonth(String(parts.day), parts.month);
   const end = calendarPartsOf(endsAt);
   if (start.day === undefined || !end || end.day === undefined || orderOf(end) <= orderOf(start))
     return withYear(dayText(start), start.year);
   if (end.year === start.year && end.month === start.month)
-    return withYear(`${start.day}–${end.day} ${month(start)}`, start.year);
+    return withYear(style.dayMonth(`${start.day}–${end.day}`, start.month), start.year);
   if (end.year === start.year) return withYear(`${dayText(start)} – ${dayText(end)}`, start.year);
   const overYear = orderOf({ ...end, year: start.year }) < orderOf(start);
-  if (overYear && end.year === start.year + 1) return withYear(`${dayText(start)} – ${dayText(end)}`, end.year);
-  return `${dayText(start)} ${start.year} – ${dayText(end)} ${end.year}`;
+  if (overYear && end.year === start.year + 1) return `${dayText(start)} – ${withYear(dayText(end), end.year)}`;
+  return `${style.withYear(dayText(start), start.year)} – ${style.withYear(dayText(end), end.year)}`;
 }

@@ -15,6 +15,7 @@ import PhotoGallery from './PhotoGallery.vue';
 import PostAgePill from './PostAgePill.vue';
 import PostPills from './PostPills.vue';
 import { useScfdConsole, type PostDetails } from './ScfdConsole';
+import { useContentSourceCapabilities } from './UseContentSourceCapabilities';
 
 import { type ContentSourcePostModel, CaptureFlag, PostStatus, LinkRoleType, MediaType } from '../../contracts';
 
@@ -22,6 +23,7 @@ import { ageOf, agoOf, dateTimeOf, updatedAtOf, whenOf } from './DateWords';
 import { updatedWords } from './RevisionWords';
 import { imageSrcOf, webUrlOf } from './WebAddresses';
 import { contentSourcePostPlace } from './ContentSourceWords';
+import { createLatestRead, createReadSlot } from './ConsoleRead';
 import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
@@ -35,55 +37,56 @@ import { PostDateKind } from './PostDateKind';
 
 import { PostTimestampKey } from './PostTimestampKey';
 
+import { consoleTexts } from './ConsoleLanguage';
+
 /** The captured post, with shared provenance and the evidence sections its source registry selects. */
 defineOptions({ name: 'PostPanel' });
 const props = defineProps<{ contentSourceId: string; postId: string }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().posts);
 const source = computed(() => session.overviewOf(props.contentSourceId));
-const view = computed(() => session.capabilities.value[props.contentSourceId]?.configuration.postView);
-const details = shallowRef<PostDetails>();
+const { capabilities } = useContentSourceCapabilities(() => props.contentSourceId);
+const view = computed(() => capabilities.value?.configuration.postView);
+const {
+  data: details,
+  state,
+  land,
+  reset,
+} = createReadSlot<PostDetails | undefined>(undefined, { canBeMissing: true });
 /** Whether the source's own row or processed answer of the post could not be read, so some facts are missing. */
 const detailsFailed = shallowRef(false);
 /** The post as its source's list shows it: the section, the stated start and end, and the link. */
 const listed = shallowRef<ContentSourcePostModel>();
-const state = shallowRef<ReadState>(ReadState.Loading);
 /** Whether SCFD holds a processed answer for this post, so the header can link its processed page. */
 const isProcessed = shallowRef(false);
-let read: AbortController | null = null;
 
-async function load() {
-  read?.abort();
-  const controller = new AbortController();
-  read = controller;
-  state.value = ReadState.Loading;
-  details.value = undefined;
+const read = createLatestRead(async (signal) => {
+  reset();
   detailsFailed.value = false;
   listed.value = undefined;
   isProcessed.value = false;
   session.pageTitle.value = undefined;
   const { contentSourceId, postId } = props;
-  const [result, list, processed] = await Promise.all([
-    session.readPost(postId, controller.signal),
-    session.queryContentSourcePosts(contentSourceId, { postId, limit: 1 }, controller.signal),
-    session.readContentSourceProcessedPost(contentSourceId, postId, controller.signal),
-  ]);
-  if (controller.signal.aborted) return;
-  if (!result.ok) {
-    state.value = result.failure.status === HttpStatus.NotFound ? ReadState.Missing : ReadState.Unavailable;
-    return;
-  }
-  state.value = ReadState.Ready;
-  details.value = result.value;
-  session.pageTitle.value = result.value.post.base.title;
-  if (list.ok) listed.value = list.value.items[0];
-  isProcessed.value = !!processed?.ok;
-  // A post the passes have not read yet answers 404, which is an answer and not a failure.
-  detailsFailed.value =
-    !list.ok || (processed !== undefined && !processed.ok && processed.failure.status !== HttpStatus.NotFound);
-}
-watch(() => [props.contentSourceId, props.postId], load, { immediate: true });
+  await land(signal, async () => {
+    const [post, list, processed] = await Promise.all([
+      session.readPost(postId, signal),
+      session.queryContentSourcePosts(contentSourceId, { postId, limit: 1 }, signal),
+      session.readContentSourceProcessedPost(contentSourceId, postId, signal),
+    ]);
+    if (post.ok && !signal.aborted) {
+      session.pageTitle.value = post.value.post.base.title;
+      if (list.ok) listed.value = list.value.items[0];
+      isProcessed.value = !!processed?.ok;
+      // A post the passes have not read yet answers 404, which is an answer and not a failure.
+      detailsFailed.value =
+        !list.ok || (processed !== undefined && !processed.ok && processed.failure.status !== HttpStatus.NotFound);
+    }
+    return post;
+  });
+});
+watch(() => [props.contentSourceId, props.postId], read.start, { immediate: true });
 onScopeDispose(() => {
-  read?.abort();
+  read.cancel();
   session.pageTitle.value = undefined;
 });
 
@@ -110,24 +113,21 @@ const gone = computed(
 );
 const original = computed(() => webUrlOf(contentSourceLink.value?.url ?? listed.value?.url));
 /** Why the original cannot be opened, when it cannot. */
-const unavailable = computed(() => (gone.value ? 'Removed from the source' : 'No link to the original'));
+const unavailable = computed(() => (gone.value ? texts.value.unavailable.removed : texts.value.unavailable.noLink));
 const timestamps = computed(() => {
   const link = contentSourceLink.value;
   return [
-    {
-      key: PostTimestampKey.Published,
-      label: 'Published',
-      value: listed.value?.postedAt ?? base.value?.postedAt?.value,
-    },
-    {
-      key: PostTimestampKey.FirstSeen,
-      label: 'First seen',
-      value: listed.value?.firstSeenAt ?? post.value?.firstSeenAtUtc,
-    },
-    { key: PostTimestampKey.LastCaptured, label: 'Last captured', value: link?.capturedAtUtc },
-    { key: PostTimestampKey.LastChecked, label: 'Last checked', value: link?.lastCheckedAtUtc },
-    { key: PostTimestampKey.Removed, label: 'Removed', value: listed.value?.goneAt },
-  ].filter((timestamp): timestamp is { key: PostTimestampKey; label: string; value: string } => !!timestamp.value);
+    { key: PostTimestampKey.Published, value: listed.value?.postedAt ?? base.value?.postedAt?.value },
+    { key: PostTimestampKey.FirstSeen, value: listed.value?.firstSeenAt ?? post.value?.firstSeenAtUtc },
+    { key: PostTimestampKey.LastCaptured, value: link?.capturedAtUtc },
+    { key: PostTimestampKey.LastChecked, value: link?.lastCheckedAtUtc },
+    { key: PostTimestampKey.Removed, value: listed.value?.goneAt },
+  ].filter((timestamp): timestamp is { key: PostTimestampKey; value: string } => !!timestamp.value);
+});
+/** The note over a post the source removed, with how long ago when that is known. */
+const removedNote = computed(() => {
+  const at = listed.value?.goneAt;
+  return at ? texts.value.post.removedSinceNote(agoOf(at)) : texts.value.post.removedNote;
 });
 /** When SCFD last updated its stored copy, shown beside the first-seen date when it came over a minute later. */
 const updatedAt = computed(() =>
@@ -155,8 +155,8 @@ const capturedText = computed(() => (view.value?.shouldShowSourceText ? base.val
 const hasMain = computed(() => hasGallery.value || !!listing.value || !!capturedText.value);
 const flags = computed(() => listed.value?.captureFlags ?? []);
 const photoIssue = computed(() => {
-  if (flags.value.includes(CaptureFlag.PhotosNotExtracted)) return 'Photos missing from capture';
-  if (flags.value.includes(CaptureFlag.PhotosIncomplete)) return 'Gallery incomplete';
+  if (flags.value.includes(CaptureFlag.PhotosNotExtracted)) return texts.value.post.photosMissing;
+  if (flags.value.includes(CaptureFlag.PhotosIncomplete)) return texts.value.post.galleryIncomplete;
   return undefined;
 });
 const photoCopyFailed = computed(() => flags.value.includes(CaptureFlag.PhotoCopyFailed));
@@ -164,22 +164,29 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
 </script>
 
 <template>
-  <div class="@container flex min-w-0 flex-col gap-5" role="region" aria-label="Post">
+  <div class="@container flex min-w-0 flex-col gap-5" role="region" :aria-label="texts.post.label">
     <BackLink
       :to="{ kind: PlaceKind.Source, id: props.contentSourceId, tab: ContentSourceTab.Posts }"
-      :label="`Posts of ${source?.name ?? 'the source'}`"
+      :label="source?.name ? texts.post.back(source.name) : texts.post.backUnnamed"
     />
 
-    <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">Reading the post…</p>
-    <ReadFailure v-else-if="state === ReadState.Unavailable" what="This post" :state="state" :retry="load" />
+    <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+      {{ texts.post.loading }}
+    </p>
+    <ReadFailure
+      v-else-if="state === ReadState.Unavailable"
+      :what="texts.post.read.post"
+      :state="state"
+      :retry="read.start"
+    />
     <div v-else-if="state === ReadState.Missing" class="rounded-2xl border border-border bg-card p-2">
-      <EmptyState title="Post not found" description="This post is not among the posts you can see." />
+      <EmptyState :title="texts.post.notFound" :description="texts.post.notFoundNote" />
     </div>
     <template v-else>
       <header class="flex flex-wrap items-start justify-between gap-4">
         <!-- The title column needs 16rem: on a narrower row the actions drop below it, never beside it. -->
         <div class="flex min-w-0 grow basis-64 flex-col gap-3">
-          <h1 class="text-2xl font-semibold tracking-tight wrap-anywhere">{{ base?.title ?? 'Untitled post' }}</h1>
+          <h1 class="text-2xl font-semibold tracking-tight wrap-anywhere">{{ base?.title ?? texts.untitled }}</h1>
           <PostPills
             :kind="kind"
             :pipeline-id="listed?.pipelineId"
@@ -197,12 +204,12 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
               v-bind="{ 'data-processed-link': '' }"
             >
               <Icon :icon="Sparkles" :size="14" />
-              Open the processed post
+              {{ texts.post.openProcessed }}
             </ConsoleLink>
           </Button>
           <Button v-if="original && !gone" as-child :variant="ButtonVariant.Outline">
             <a :href="original" target="_blank" rel="noopener noreferrer">
-              Open the original
+              {{ texts.original.open }}
               <Icon :icon="ArrowUpRight" :size="14" />
             </a>
           </Button>
@@ -212,10 +219,14 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
           </Button>
         </div>
       </header>
-      <ReadFailure v-if="detailsFailed" what="Some of this post’s facts" :state="ReadState.Unavailable" :retry="load" />
+      <ReadFailure
+        v-if="detailsFailed"
+        :what="texts.post.read.facts"
+        :state="ReadState.Unavailable"
+        :retry="read.start"
+      />
       <p v-if="gone" class="rounded-xl border border-dashed border-border p-3 text-sm text-muted-foreground">
-        Removed from the source{{ listed?.goneAt ? ` ${agoOf(listed.goneAt)}` : '' }}: its last check found no live
-        link. SCFD keeps the post as it was collected.
+        {{ removedNote }}
       </p>
 
       <!-- Wide: the main column beside a 22rem side column spanning both rows. Narrow: one column, photos first. -->
@@ -225,30 +236,34 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
       >
         <PhotoGallery v-if="hasGallery" :images="images" :is-muted="gone" class="@5xl:col-start-1" />
         <aside
-          aria-label="Post summary"
+          :aria-label="texts.post.summary"
           class="grid min-w-0 items-start gap-5 @2xl:grid-cols-2"
           :class="hasMain ? '@5xl:col-start-2 @5xl:row-span-2 @5xl:row-start-1 @5xl:grid-cols-1' : '@5xl:grid-cols-3'"
         >
           <ListingOfferPanel v-if="listing" :listing="listing" />
-          <section v-if="place.length" aria-label="Place" class="min-w-0 rounded-2xl border border-border bg-card p-5">
-            <h2 class="text-lg font-semibold">Place</h2>
+          <section
+            v-if="place.length"
+            :aria-label="texts.post.place"
+            class="min-w-0 rounded-2xl border border-border bg-card p-5"
+          >
+            <h2 class="text-lg font-semibold">{{ texts.post.place }}</h2>
             <p v-for="line in place" :key="line" class="mt-2 break-words text-sm text-muted-foreground">{{ line }}</p>
           </section>
           <section
             v-if="contentSourceLink?.externalKey || timestamps.length || flags.length"
-            aria-label="Capture"
+            :aria-label="texts.post.capture"
             class="min-w-0 rounded-2xl border border-border bg-card p-5"
           >
-            <h2 class="text-lg font-semibold">Capture</h2>
+            <h2 class="text-lg font-semibold">{{ texts.post.capture }}</h2>
             <dl v-if="contentSourceLink?.externalKey" class="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 text-sm">
-              <dt class="text-muted-foreground">Original post ID</dt>
+              <dt class="text-muted-foreground">{{ texts.post.originalId }}</dt>
               <dd class="break-words font-semibold">{{ contentSourceLink.externalKey }}</dd>
             </dl>
             <div v-if="timestamps.length" class="mt-3 flex flex-wrap gap-2">
               <template v-for="timestamp in timestamps" :key="timestamp.key">
                 <Tooltip :content="dateTimeOf(timestamp.value)" :open-delay="200">
                   <InertPill :variant="InertPillVariant.Outline" :size="Size.Lg" is-focusable>
-                    <span class="text-muted-foreground">{{ timestamp.label }}</span>
+                    <span class="text-muted-foreground">{{ texts.post.timestamps[timestamp.key] }}</span>
                     <time :datetime="timestamp.value">{{ ageOf(timestamp.value, undefined, true) }}</time>
                   </InertPill>
                 </Tooltip>
@@ -260,11 +275,13 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
                 />
               </template>
             </div>
-            <div v-if="flags.length" class="mt-3 flex flex-wrap items-center gap-2" aria-label="Capture issues">
+            <div v-if="flags.length" class="mt-3 flex flex-wrap items-center gap-2" :aria-label="texts.post.issues">
               <InertPill v-if="photoIssue" :variant="InertPillVariant.Warning">{{ photoIssue }}</InertPill>
-              <InertPill v-if="photoCopyFailed" :variant="InertPillVariant.Warning">photo copy failed</InertPill>
+              <InertPill v-if="photoCopyFailed" :variant="InertPillVariant.Warning">
+                {{ texts.post.photoCopyFailed }}
+              </InertPill>
               <InertPill v-if="phoneNeedsReveal" :variant="InertPillVariant.Warning">
-                phone needs manual reveal
+                {{ texts.post.phoneReveal }}
               </InertPill>
               <a
                 v-if="phoneNeedsReveal && original && !gone"
@@ -274,30 +291,30 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
                 class="rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline"
                 :class="FocusRing.Default"
               >
-                View phone on OLX
+                {{ texts.post.viewPhone }}
               </a>
             </div>
           </section>
-          <section aria-label="Revisions" class="min-w-0 rounded-2xl border border-border bg-card p-5">
-            <h2 class="text-lg font-semibold">Revisions</h2>
+          <section :aria-label="texts.post.revisions" class="min-w-0 rounded-2xl border border-border bg-card p-5">
+            <h2 class="text-lg font-semibold">{{ texts.post.revisions }}</h2>
             <ReadFailure
               v-if="!details?.revisions"
-              what="The revisions"
+              :what="texts.post.read.revisions"
               :state="ReadState.Unavailable"
-              :retry="load"
+              :retry="read.start"
               class="mt-3"
             />
             <ul v-else-if="details.revisions.length" class="mt-2 divide-y divide-border">
               <li v-for="revision in details.revisions" :key="revision.revision" class="py-2.5 text-sm">
                 <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span class="font-semibold">Revision {{ revision.revision }}</span>
+                  <span class="font-semibold">{{ texts.post.revision(revision.revision) }}</span>
                   <span class="text-muted-foreground tabular-nums">{{ whenOf(revision.at) }}</span>
                 </div>
                 <p class="mt-0.5 break-words">{{ updatedWords(revision.updatedFields) }}</p>
               </li>
             </ul>
             <p v-else class="mt-3 text-sm text-muted-foreground">
-              Revision {{ post?.revision }} · collected before revisions were kept.
+              {{ texts.post.revisionBeforeHistory(post!.revision) }}
             </p>
           </section>
         </aside>
@@ -306,10 +323,10 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
             <ListingPostFacts v-if="listing" :listing="listing" />
             <section
               v-if="capturedText"
-              aria-label="Captured text"
+              :aria-label="texts.post.capturedText"
               class="col-span-full min-w-0 rounded-2xl border border-border bg-card p-5"
             >
-              <h2 class="text-lg font-semibold">Captured text</h2>
+              <h2 class="text-lg font-semibold">{{ texts.post.capturedText }}</h2>
               <p class="mt-3 max-w-prose whitespace-pre-wrap break-words text-base">{{ capturedText }}</p>
             </section>
           </div>

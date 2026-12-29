@@ -6,8 +6,9 @@ import {
   type HeatmapCalendarGridLevel,
 } from '@wod-sdk-beta/fe/presentation/display';
 import type { PipelineStageKind, ContentSourceDayActivityModel } from '../../contracts';
-import { StageOrder, WorkLabels } from './PipelineActivity';
+import { StageOrder } from './PipelineActivity';
 import { utcDayOf } from './DateWords';
+import { consoleTexts } from './ConsoleLanguage';
 import { ActivityFigureKey } from './ActivityFigureKey';
 import { DaysPerWeek, IsoDateLength } from '../../to-extract/foundation/datetime/TimeUnits';
 
@@ -60,12 +61,6 @@ export interface ActivityCell extends HeatmapCalendarGridCell {
   /** The card's lines, one per figure in the label's order, every zero left out. */
   readonly figures: readonly ActivityFigure[];
 }
-
-/** The words of a day's card. */
-export const ActivityCardWords = {
-  /** The touch card's button, which opens the day as a click on it does. */
-  Open: 'Open',
-} as const;
 
 /** The two new-post counts that close the first and second terciles; a day above the second is in the third. */
 export interface ActivityTerciles {
@@ -129,13 +124,15 @@ export function activityLevelOf(
 
 /** A day's figures, one per card line: each stage's runs, then the failed runs, then the new posts; no zero. */
 export function activityFiguresOf(day: ContentSourceDayActivityModel): ActivityFigure[] {
+  const words = consoleTexts().posts.activity.figures;
   const figures: ActivityFigure[] = [];
   for (const kind of StageOrder) {
     const count = day.runs[kind] ?? 0;
-    if (count > 0) figures.push({ key: kind, count: `${count}`, word: WorkLabels[kind].toLowerCase() });
+    if (count > 0) figures.push({ key: kind, count: `${count}`, word: words[kind](count) });
   }
-  if (day.failed > 0) figures.push({ key: ActivityFigureKey.Failed, count: `${day.failed}`, word: 'failed' });
-  if (day.newPosts > 0) figures.push({ key: ActivityFigureKey.New, count: `+${day.newPosts}`, word: 'new' });
+  const { failed, newPosts } = day;
+  if (failed > 0) figures.push({ key: ActivityFigureKey.Failed, count: `${failed}`, word: words.failed(failed) });
+  if (newPosts > 0) figures.push({ key: ActivityFigureKey.New, count: `+${newPosts}`, word: words.new(newPosts) });
   return figures;
 }
 
@@ -192,14 +189,6 @@ export function activityCellsOf(
   return cells;
 }
 
-/** Counts as the source header prints them, with thousands grouped: `1,901`. */
-const Counts = new Intl.NumberFormat('en-GB');
-
-/** A count and its noun, the count grouped: `1,901 new posts`, `1 run`. @internal */
-function countWords(count: number, word: string) {
-  return `${Counts.format(count)} ${count === 1 ? word : `${word}s`}`;
-}
-
 /** How many whole weeks the window spans, rounded: 371 days read `53 weeks`. */
 export function activityWeeksOf(window: ActivityWindow): number {
   return Math.round((window.from.until(window.to).days + 1) / DaysPerWeek);
@@ -219,8 +208,9 @@ export function activityTotalsWords(days: readonly ContentSourceDayActivityModel
       }),
       { runs: 0, failed: 0, newPosts: 0 },
     );
-  const parts = [countWords(activityWeeksOf(window), 'week'), countWords(totals.runs, 'run')];
-  if (totals.failed > 0) parts.push(`${Counts.format(totals.failed)} failed`);
-  parts.push(countWords(totals.newPosts, 'new post'));
+  const words = consoleTexts().posts.activity.totals;
+  const parts = [words.weeks(activityWeeksOf(window)), words.runs(totals.runs)];
+  if (totals.failed > 0) parts.push(words.failed(totals.failed));
+  parts.push(words.newPosts(totals.newPosts));
   return parts.join(' · ');
 }

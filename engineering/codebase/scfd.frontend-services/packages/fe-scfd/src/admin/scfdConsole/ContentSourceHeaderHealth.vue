@@ -15,7 +15,7 @@ import {
   contentSourceUnavailableReason,
   platformInstanceTypeLabel,
 } from './ContentSourcePresentation';
-import { plural } from './ContentSourceWords';
+import { consoleTexts } from './ConsoleLanguage';
 import { whenOf } from './DateWords';
 import { outcomeWords } from './RunWords';
 
@@ -39,22 +39,23 @@ const healthTip = computed<TooltipLine[]>(() => {
     Number.isFinite(Date.parse(lastRefusal.at)) &&
     !(Date.parse(successAt ?? '') >= Date.parse(lastRefusal.at));
   if (!paused && !refused) return [];
+  const texts = consoleTexts().sources.header;
   const lines: TooltipLine[] = [];
   if (paused)
     lines.push({
-      text: [`Reading paused until ${whenOf(pausedUntil, props.now)}`, pauseReason && outcomeWords(pauseReason)]
+      text: [texts.pausedUntil(whenOf(pausedUntil, props.now)), pauseReason && outcomeWords(pauseReason)]
         .filter(Boolean)
         .join(' · '),
       tone: TooltipLineTone.Warning,
     });
   if (refused)
     lines.push({
-      text: [`The site refused a read ${whenOf(lastRefusal.at, props.now)}`, outcomeWords(lastRefusal.outcomeType)]
+      text: [texts.refused(whenOf(lastRefusal.at, props.now)), outcomeWords(lastRefusal.outcomeType)]
         .filter(Boolean)
         .join(' · '),
       tone: TooltipLineTone.Danger,
     });
-  if (consecutiveFailures > 0) lines.push({ text: `${plural(consecutiveFailures, 'failure')} in a row` });
+  if (consecutiveFailures > 0) lines.push({ text: texts.failuresInRow(consecutiveFailures) });
   return lines;
 });
 </script>

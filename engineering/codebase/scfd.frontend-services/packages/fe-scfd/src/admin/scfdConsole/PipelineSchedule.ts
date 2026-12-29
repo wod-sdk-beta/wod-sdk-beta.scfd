@@ -1,20 +1,19 @@
 import {
   type PipelineAutoOffModel,
-  RunTriggerType,
+  type RunTriggerType,
   type ScheduleModel,
   DiscoveryWalkType,
-  PipelineStageKind,
   ScheduleModeType,
 } from '../../contracts';
+import { capitalize } from '@wod-sdk-beta/fe/foundation/formatters';
 import { weekdayName } from '@wod-sdk-beta/fe/foundation/i18n';
 import { formatMeasuredDuration } from '../../to-extract/foundation/formatters/Duration';
+import { consoleLocale, consoleTable, consoleTexts } from './ConsoleLanguage';
 import { clockOf, DurationSymbols } from './DateWords';
 import { outcomeWords } from './RunWords';
-import { plural } from './ContentSourceWords';
 import { ScheduleRepeat } from './ScheduleRepeat';
 import {
   DaysPerWeek,
-  MillisecondsPerMinute,
   MinutesPerDay,
   MinutesPerHour,
   SecondsPerMinute,
@@ -55,30 +54,8 @@ const CronWildcard = '*';
 /** The cron day-of-month field that means the last day. @internal */
 const CronLastDay = 'L';
 
-/** The most posts a Post FollowUp Capture batch may hold (posts). @internal */
-const PostFollowUpCaptureBatchLimit = 500;
-
-/** The most posts a batch holds when a model processes them (posts). @internal */
-const ModelBatchLimit = 20;
-
-/** The most posts a batch holds without a model (posts). @internal */
-const DefaultBatchLimit = 100;
-
-/** The shortest interval of a Post FollowUp Capture schedule (seconds). @internal */
-const PostFollowUpCaptureMinimumInterval = 15;
-
-/** The shortest interval of every other schedule (seconds). @internal */
-const MinimumInterval = 300;
-
 /** What queued a run, in words. */
-export const TriggerWords: Record<RunTriggerType, string> = {
-  [RunTriggerType.Manual]: 'run now',
-  [RunTriggerType.Schedule]: 'schedule',
-  [RunTriggerType.Continuation]: 'previous run',
-  [RunTriggerType.Join]: 'new subscriber',
-  [RunTriggerType.Intake]: 'submission',
-  [RunTriggerType.Link]: 'submitted link',
-};
+export const TriggerWords: Record<RunTriggerType, string> = consoleTable((texts) => texts.schedules.triggers);
 
 /** How long something took, from start to end: `850ms`, `12.3s`, `4m 12s`; nothing until both ends are known. */
 export function durationWords(startedAtUtc?: string, finishedAtUtc?: string) {
@@ -87,11 +64,19 @@ export function durationWords(startedAtUtc?: string, finishedAtUtc?: string) {
   return Number.isFinite(ms) ? formatMeasuredDuration(ms, DurationSymbols) : undefined;
 }
 
-export const Weekdays = WeekFromMonday.map((value) => ({
-  value,
-  label: weekdayName(isoWeekdayOf(value), 'en-GB', 'short'),
-  name: weekdayName(isoWeekdayOf(value), 'en-GB', 'long'),
-}));
+/** A day of the week in the language on the screen, short or in full. @internal */
+function weekdayWords(day: Weekday, width: 'short' | 'long') {
+  return weekdayName(isoWeekdayOf(day), consoleLocale(), width);
+}
+
+/** The days of the week from Monday, each with its short and its full name. */
+export function weekdayChoices() {
+  return WeekFromMonday.map((value) => ({
+    value,
+    label: capitalize(weekdayWords(value, 'short')),
+    name: capitalize(weekdayWords(value, 'long')),
+  }));
+}
 
 export interface CalendarSchedule {
   repeat: ScheduleRepeat;
@@ -136,9 +121,7 @@ export function calendarCron(calendar: CalendarSchedule) {
   const dates = calendar.repeat === ScheduleRepeat.Monthly ? calendar.monthDay : CronWildcard;
   const days =
     calendar.repeat === ScheduleRepeat.Weekly
-      ? Weekdays.filter((day) => calendar.weekdays.includes(day.value))
-          .map((day) => day.value)
-          .join(',')
+      ? WeekFromMonday.filter((day) => calendar.weekdays.includes(day)).join(',')
       : CronWildcard;
   if (!days || (dates !== CronWildcard && dates !== CronLastDay && !MonthDayInput.test(dates))) return undefined;
   return `${minute} ${hour} ${dates} * ${days}`;
@@ -162,41 +145,43 @@ export function intervalMinutes(value?: string) {
 }
 
 function intervalWords(value?: string) {
+  const words = consoleTexts().schedules.interval;
   const minutes = intervalMinutes(value);
-  if (!minutes) return value ?? '1 hour';
-  if (minutes < 1) return `${Math.round(minutes * SecondsPerMinute)} s`;
-  if (minutes % MinutesPerDay === 0) return plural(minutes / MinutesPerDay, 'day');
-  if (minutes % MinutesPerHour === 0) return plural(minutes / MinutesPerHour, 'hour');
-  return `${Number(minutes.toFixed(2))} min`;
+  if (!minutes) return value ?? words.hours(1);
+  if (minutes < 1) return words.seconds(Math.round(minutes * SecondsPerMinute));
+  if (minutes % MinutesPerDay === 0) return words.days(minutes / MinutesPerDay);
+  if (minutes % MinutesPerHour === 0) return words.hours(minutes / MinutesPerHour);
+  return words.minutes(Number(minutes.toFixed(2)));
 }
 
-function calendarWords(schedule: ScheduleModel) {
-  const calendar = readCalendar(schedule.cron);
-  if (!calendar) return `Custom calendar (${schedule.timeZone})`;
-  const repeat =
-    calendar.repeat === ScheduleRepeat.Weekly
-      ? Weekdays.filter((day) => calendar.weekdays.includes(day.value))
-          .map((day) => day.label)
-          .join(', ')
-      : calendar.repeat === ScheduleRepeat.Monthly
-        ? calendar.monthDay === CronLastDay
-          ? 'Last day of each month'
-          : `Day ${calendar.monthDay} of each month`
-        : 'Daily';
-  return `${repeat} at ${calendar.time} (${schedule.timeZone})`;
+function calendarWords({ cron, timeZone }: ScheduleModel) {
+  const words = consoleTexts().schedules.line;
+  const calendar = readCalendar(cron);
+  if (!calendar) return words.custom(timeZone);
+  const { repeat, time, weekdays, monthDay } = calendar;
+  if (repeat === ScheduleRepeat.Weekly) {
+    const days = WeekFromMonday.filter((day) => weekdays.includes(day)).map((day) => weekdayWords(day, 'short'));
+    return words.weekly(capitalize(days.join(', ')), time, timeZone);
+  }
+  if (repeat === ScheduleRepeat.Monthly)
+    return monthDay === CronLastDay ? words.monthEnd(time, timeZone) : words.monthly(monthDay, time, timeZone);
+  return words.daily(time, timeZone);
+}
+
+/** A repeating schedule's interval, or the range an adaptive one moves in. @internal */
+function everyWords({ modeType, every, maxEvery }: ScheduleModel) {
+  const words = consoleTexts().schedules.line;
+  return modeType === ScheduleModeType.Adaptive && maxEvery
+    ? words.everyRange(intervalWords(every), intervalWords(maxEvery))
+    : words.every(intervalWords(every));
 }
 
 export function scheduleWords(schedule?: ScheduleModel) {
-  if (!schedule || schedule.modeType === ScheduleModeType.Manual) return 'On demand';
-  const longest =
-    schedule.modeType === ScheduleModeType.Adaptive && schedule.maxEvery
-      ? ` to ${intervalWords(schedule.maxEvery)}`
-      : '';
-  const cadence =
-    schedule.modeType === ScheduleModeType.Cron
-      ? calendarWords(schedule)
-      : `Every ${intervalWords(schedule.every)}${longest}`;
-  return [cadence, schedule.stage?.startsOn ? `From ${schedule.stage.startsOn}` : '', schedule.isEnabled ? '' : 'Off']
+  const words = consoleTexts().schedules.line;
+  if (!schedule || schedule.modeType === ScheduleModeType.Manual) return words.onDemand;
+  const cadence = schedule.modeType === ScheduleModeType.Cron ? calendarWords(schedule) : everyWords(schedule);
+  const startsOn = schedule.stage?.startsOn;
+  return [cadence, startsOn ? words.from(startsOn) : '', schedule.isEnabled ? '' : words.off]
     .filter(Boolean)
     .join(' · ');
 }
@@ -207,45 +192,28 @@ export function isAutomaticSchedule(schedule: ScheduleModel) {
 
 /** What a turned-off pipeline says: the count it took, and the run that reached it with when. */
 export function autoOffWords(autoOff: PipelineAutoOffModel) {
-  return {
-    words: `Turned off after ${plural(autoOff.failures, 'failed run')}`,
-    detail: `Last run ended${autoOff.reasonType ? ` ${outcomeWords(autoOff.reasonType)}` : ''} · ${clockOf(autoOff.atUtc)}`,
-  };
+  const words = consoleTexts().schedules.autoOff;
+  const ended = autoOff.reasonType ? words.endedWith(outcomeWords(autoOff.reasonType)) : words.ended;
+  return { words: words.turnedOff(autoOff.failures), detail: `${ended} · ${clockOf(autoOff.atUtc)}` };
 }
-
-export function postBatchLimit(
-  kind: typeof PipelineStageKind.PostFollowUpCapture | typeof PipelineStageKind.PostContentProcessing,
-  model?: string,
-) {
-  if (kind === PipelineStageKind.PostFollowUpCapture) return PostFollowUpCaptureBatchLimit;
-  return model?.trim() ? ModelBatchLimit : DefaultBatchLimit;
-}
-
-/** The shortest interval a schedule of a kind may run at, in seconds: 15 for Post FollowUp Capture, else 300. */
-export function minimumInterval(kind: ScheduleModel['type']) {
-  return kind === PipelineStageKind.PostFollowUpCapture ? PostFollowUpCaptureMinimumInterval : MinimumInterval;
-}
-
-/** The longest request gap a stage may set, in ms. */
-export const MaxGapMs = MillisecondsPerMinute;
-/** The most parallel fetches a Post FollowUp Capture stage may run. */
-export const MaxParallel = 16;
 
 /** How a Post Preview Capture stage walks its catalog, in words. */
 export function walkWords(walk?: DiscoveryWalkType) {
-  if (walk === DiscoveryWalkType.Full) return 'Whole catalog each run';
-  if (walk === DiscoveryWalkType.New) return 'Newest pages until a known page';
-  return 'Resumes its cursor';
+  const words = consoleTexts().schedules.walks;
+  if (walk === DiscoveryWalkType.Full) return words.full;
+  if (walk === DiscoveryWalkType.New) return words.new;
+  return words.resume;
 }
 
 /** The gap between a stage's requests, in words: its own, or the host's pace. */
 export function gapWords(gapMs?: number) {
-  return gapMs === undefined ? 'Host pace' : `${gapMs} ms apart`;
+  const words = consoleTexts().schedules;
+  return gapMs === undefined ? words.hostPace : words.apart(gapMs);
 }
 
 /** The parallel fetches of a Post FollowUp Capture stage, in words. */
 export function parallelWords(parallel: number) {
-  return `${parallel} at once`;
+  return consoleTexts().schedules.atOnce(parallel);
 }
 
 export function nextAutomaticSchedule(schedules: readonly ScheduleModel[]) {

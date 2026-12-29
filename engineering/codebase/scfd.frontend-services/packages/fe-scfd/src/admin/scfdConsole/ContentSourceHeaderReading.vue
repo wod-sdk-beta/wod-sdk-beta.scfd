@@ -48,7 +48,7 @@ const tone = computed(() => {
   <Tooltip :content="tooltipLinesText(hint)" :open-delay="200">
     <template #content><TooltipLines :lines="hint" /></template>
     <p
-      class="flex h-[42px] min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap @min-[48rem]/source:w-40"
+      class="flex h-[42px] min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap @min-[48rem]/source:max-w-44 @min-[48rem]/source:min-w-40"
       :class="[tone ? TooltipLineToneClass[tone] : 'text-muted-foreground', FocusRing.Default]"
       tabindex="0"
       v-bind="{ 'data-source-reading': '', 'data-tone': tone }"

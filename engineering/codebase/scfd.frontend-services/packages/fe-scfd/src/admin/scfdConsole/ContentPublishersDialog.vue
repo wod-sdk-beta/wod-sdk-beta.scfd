@@ -9,16 +9,19 @@ import {
   ModalTitle,
   ModalSize,
 } from '@wod-sdk-beta/fe/presentation/overlays';
+import { computed } from 'vue';
+import { consoleTexts } from './ConsoleLanguage';
 import { isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 import { useScfdConsole } from './ScfdConsole';
-import { plural } from './ContentSourceWords';
 
 /** A small dialog over the Sources page: the publishers whose channels or branches are sources, read-only. */
 defineOptions({ name: 'ContentPublishersDialog' });
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ 'update:open': [open: boolean] }>();
+const texts = computed(() => consoleTexts().sources);
+const counts = computed(() => consoleTexts().shared.counts);
 const { publishers, publisherState, overviews, refresh } = useScfdConsole();
 
 function countOf(contentPublisherId: string) {
@@ -30,15 +33,14 @@ function countOf(contentPublisherId: string) {
   <Modal :open="props.open" @update:open="emit('update:open', $event)">
     <ModalContent :size="ModalSize.Md">
       <ModalHeader>
-        <ModalTitle>Publishers</ModalTitle>
+        <ModalTitle>{{ texts.publishers.title }}</ModalTitle>
         <ModalDescription>
-          A publisher collects its channels or branches in this workspace. Each source keeps its own posts and
-          schedules.
+          {{ texts.publishers.description }}
         </ModalDescription>
         <ModalClose />
       </ModalHeader>
       <ModalBody class="space-y-5">
-        <ul v-if="publishers.length" class="divide-y divide-border" aria-label="Publishers">
+        <ul v-if="publishers.length" class="divide-y divide-border" :aria-label="texts.publishers.title">
           <li
             v-for="publisher in publishers"
             :key="publisher.id"
@@ -51,15 +53,15 @@ function countOf(contentPublisherId: string) {
               </span>
             </span>
             <span class="shrink-0 text-xs tabular-nums text-muted-foreground">
-              {{ plural(countOf(publisher.id), 'source') }}
+              {{ counts.sources(countOf(publisher.id)) }}
             </span>
           </li>
         </ul>
         <p v-else-if="publisherState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
-          Loading publishers…
+          {{ texts.publishers.loading }}
         </p>
-        <p v-else-if="isReadKnown(publisherState)" class="text-sm text-muted-foreground">No publishers yet.</p>
-        <ReadFailure what="The publishers" :state="publisherState" :retry="refresh" />
+        <p v-else-if="isReadKnown(publisherState)" class="text-sm text-muted-foreground">{{ texts.publishers.none }}</p>
+        <ReadFailure :what="texts.read.publishers" :state="publisherState" :retry="refresh" />
       </ModalBody>
     </ModalContent>
   </Modal>

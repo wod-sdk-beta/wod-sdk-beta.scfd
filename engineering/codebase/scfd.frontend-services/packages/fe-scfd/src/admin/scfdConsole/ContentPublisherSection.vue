@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ChevronDown } from 'lucide-vue-next';
+import { computed } from 'vue';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import type { ContentSourceOverviewModel } from '../../contracts';
+import { consoleTexts } from './ConsoleLanguage';
 import ContentSourceCard from './ContentSourceCard.vue';
 import ContentSourceRow from './ContentSourceRow.vue';
 import type { GalleryPublisher } from './ContentPublishers';
-import { plural, GalleryView } from './ContentSourceWords';
+import { GalleryView } from './ContentSourceWords';
 
 /** A publisher's sources under a minimal separator, as a grid of cards or one bordered list of rows. */
 defineOptions({ name: 'ContentPublisherSection' });
@@ -21,6 +23,8 @@ const props = defineProps<{
   trendMax?: number;
 }>();
 const emit = defineEmits<{ toggle: [] }>();
+const texts = computed(() => consoleTexts().sources.publishers);
+const counts = computed(() => consoleTexts().shared.counts);
 </script>
 
 <template>
@@ -51,7 +55,7 @@ const emit = defineEmits<{ toggle: [] }>();
           {{ props.publisher.name }}
         </h3>
         <span class="shrink-0 text-sm tabular-nums text-muted-foreground">
-          {{ plural(props.sources.length, 'source') }}
+          {{ counts.sources(props.sources.length) }}
         </span>
       </button>
       <span class="h-px min-w-6 flex-1 bg-border" aria-hidden="true"></span>
@@ -61,7 +65,7 @@ const emit = defineEmits<{ toggle: [] }>();
         v-if="!props.sources.length"
         class="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground"
       >
-        No sources under this publisher yet. File one on the source's Settings.
+        {{ texts.empty }}
       </p>
       <ul
         v-else-if="props.view === GalleryView.Rows"

@@ -6,7 +6,6 @@ import type { ContentSourceSummaryModel } from '../../contracts';
 import { CalendarHeatmap } from '../../to-extract/presentation/display/calendarHeatmap';
 import { useScfdConsole } from './ScfdConsole';
 import {
-  ActivityCardWords,
   activityCellsOf,
   activityTotalsWords,
   activityWindowOf,
@@ -21,6 +20,7 @@ import { ContentSourceTab } from './ContentSourceTab';
 import { ActivityFigureKey } from './ActivityFigureKey';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
+import { consoleTexts } from './ConsoleLanguage';
 
 /** A source's runs and new posts per UTC day over the summary's 53 weeks, in the day grid (`CalendarHeatmap`). */
 defineOptions({ name: 'ContentSourceActivityGrid' });
@@ -34,6 +34,7 @@ const props = defineProps<{
   retry: () => unknown;
 }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().posts.activity);
 
 const today = computed(() => utcTodayOf(props.now));
 const range = computed(() => activityWindowOf(today.value));
@@ -43,9 +44,8 @@ const totals = computed(() => activityTotalsWords(props.summary?.days ?? [], ran
 const isLive = computed(
   () => props.summary?.sections.some((section) => section.stages.some((stage) => stage.activeRun)) ?? false,
 );
-const gridLabel = computed(
-  () =>
-    `Runs and new posts per day, ${utcDayOf(range.value.from.toString(), true)} to ${utcDayOf(range.value.to.toString(), true)}`,
+const gridLabel = computed(() =>
+  texts.value.grid(utcDayOf(range.value.from.toString(), true), utcDayOf(range.value.to.toString(), true)),
 );
 /** The key's fill steps, faint to full. */
 const steps = HeatmapCalendarGridFills.success.slice(1);
@@ -64,7 +64,7 @@ function open(date: ActivityDate | null) {
 </script>
 
 <template>
-  <section class="min-w-0" aria-label="Activity per day" v-bind="{ 'data-overview-panel': 'activity' }">
+  <section class="min-w-0" :aria-label="texts.title" v-bind="{ 'data-overview-panel': 'activity' }">
     <Card :padding="Padding.Xl" class="flex min-w-0 flex-col gap-3">
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 class="text-lg font-semibold">{{ OverviewWords.Activity }}</h2>
@@ -109,7 +109,7 @@ function open(date: ActivityDate | null) {
                 class="mt-1"
                 @click="open(day)"
               >
-                {{ ActivityCardWords.Open }}
+                {{ texts.open }}
               </Button>
             </div>
           </template>
@@ -147,7 +147,7 @@ function open(date: ActivityDate | null) {
         {{ OverviewWords.LoadingActivity }}
       </p>
       <ReadFailure
-        what="The activity"
+        :what="texts.read"
         :state="props.state"
         :retry="props.retry"
         v-bind="{ 'data-activity-failed': '' }"

@@ -9,6 +9,9 @@ import {
 import { ApiFailureFactory, createApiClient } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import { createScfdClient, type ScfdClient } from '@wod-sdk-beta/fe-scfd/kit';
+import { consoleLanguage } from '@wod-sdk-beta/fe-scfd/admin';
+import { shellTexts } from '../language/ShellLanguage';
+import type { ShellTexts } from '../language/texts/EnglishShell';
 
 interface ConsoleAccess {
   readonly isIdentityEnabled: boolean;
@@ -22,12 +25,13 @@ interface ConsoleAccess {
 export function createScfdIdentity(enabled = true) {
   const identityEnabled = ref(false);
   const access = shallowRef<ConsoleAccess>();
-  const message = ref<string | null>(null);
+  /** What to say about the session, by its text's key, so it follows the language. */
+  const message = ref<keyof ShellTexts['session'] | null>(null);
   const bridge = createAuthBridge<BffUser>({ getIdentity: BffSessionExtensions.identity });
   const bff = createBffStrategy({ sync: { channelName: 'scfd.identity' } });
   const api = createApiClient({ credentials: 'same-origin' });
   bridge.subscribeExpired(() => {
-    message.value = 'Your session has ended. Sign in again.';
+    message.value = 'ended';
   });
   let configured = false;
   let accessKey = '';
@@ -74,7 +78,7 @@ export function createScfdIdentity(enabled = true) {
     },
   };
   function resolveError() {
-    message.value = 'SCFD could not verify your session. Try again.';
+    message.value = 'notVerified';
   }
   return { identityEnabled, access, message, bridge, bff, strategy, resolveError };
 }
@@ -101,6 +105,7 @@ export function useScfdIdentity() {
         auth.isAuthenticated && runtime.access.value?.hasAccess
           ? createScfdClient({
               credentials: 'same-origin',
+              language: consoleLanguage,
               scope: runtime.bridge.scope,
               onUnauthorized: runtime.bridge.onUnauthorized,
               antiforgery: runtime.bff.antiforgery,
@@ -111,17 +116,15 @@ export function useScfdIdentity() {
   );
   const message = computed(
     () =>
-      runtime.message.value ??
-      (auth.isAuthenticated && !runtime.access.value?.hasAccess
-        ? 'Your account has no access to this SCFD workspace. Contact your organization administrator.'
-        : null),
+      (runtime.message.value && shellTexts().session[runtime.message.value]) ??
+      (auth.isAuthenticated && !runtime.access.value?.hasAccess ? shellTexts().session.noAccess : null),
   );
   async function signOut() {
     if (signingOut.value) return;
     signingOut.value = true;
     try {
       const result = await auth.signOut();
-      if (!result.ok) runtime.message.value = 'Sign-out could not finish. Try again.';
+      if (!result.ok) runtime.message.value = 'signOutFailed';
     } finally {
       signingOut.value = false;
     }
@@ -132,7 +135,7 @@ export function useScfdIdentity() {
     identityEnabled: runtime.identityEnabled,
     isOperator: computed(() => runtime.access.value?.isOperator ?? false),
     signedIn: computed(() => auth.isAuthenticated),
-    accountName: computed(() => auth.person?.name ?? 'Signed in'),
+    accountName: computed(() => auth.person?.name ?? shellTexts().account.unnamed),
     message,
     permissions: computed(() => (auth.isAuthenticated ? (runtime.access.value?.scopes ?? []) : [])),
     client,

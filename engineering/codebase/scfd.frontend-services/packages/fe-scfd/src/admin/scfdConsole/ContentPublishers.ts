@@ -1,7 +1,9 @@
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import type { ContentPublisherDto, ContentSourceOverviewModel } from '../../contracts';
 
+import { consoleTexts } from './ConsoleLanguage';
 import { contentSourceLastCollection } from './ContentSourcePresentation';
+import { ContentSourceControlLabels } from './ContentSourceWords';
 import { statusWords } from './RunWords';
 
 /** The fewest days a publisher trend draws (days). @internal */
@@ -47,14 +49,16 @@ export function galleryPublishersOf(
     sources: sources.filter((source) => source.contentPublisherId === publisher.id),
   }));
   const other = sources.filter((source) => !source.contentPublisherId || !known.has(source.contentPublisherId));
-  if (other.length)
+  if (other.length) {
+    const texts = consoleTexts().sources.publishers;
     result.push({
       key: OtherPublisherKey,
       elementId: publisherElementId(OtherPublisherKey),
-      name: arePublishersRead ? 'Other' : 'All sources',
-      description: arePublishersRead ? 'Sources not filed under a publisher yet.' : 'Their publishers are not read.',
+      name: arePublishersRead ? texts.other : texts.all,
+      description: arePublishersRead ? texts.otherDescription : texts.allDescription,
       sources: other,
     });
+  }
   return result;
 }
 
@@ -83,9 +87,10 @@ export function publisherCollectionState(sources: readonly ContentSourceOverview
   tone: InertPillVariant;
 } {
   const collected = sources.flatMap((source) => contentSourceLastCollection(source) ?? []);
-  if (!collected.length) return { text: 'no collection yet', tone: InertPillVariant.Dashed };
+  if (!collected.length) return { text: ContentSourceControlLabels.NoCollectionYet, tone: InertPillVariant.Dashed };
   const fresh = collected.reduce((sum, collection) => sum + collection.newPosts, 0);
-  const count = fresh ? `+${fresh} new` : 'nothing new';
+  const { newCount, nothingNew } = consoleTexts().sources.publishers;
+  const count = fresh ? newCount(fresh) : nothingNew;
   const status = PublisherStatuses.find((status) => collected.some((collection) => collection.status === status));
   return { text: status ? `${count} · ${statusWords(status)}` : count, tone: InertPillVariant.Outline };
 }

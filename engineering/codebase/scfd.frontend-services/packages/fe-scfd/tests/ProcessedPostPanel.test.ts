@@ -8,6 +8,7 @@ import type {
   ContentSourceProcessedPostDetailsModel,
   ContentSourceProcessedPostModel,
 } from '../src/contracts';
+import { ConsoleLanguage, showConsoleLanguage } from '../src/admin/scfdConsole/ConsoleLanguage';
 import PhotoGallery from '../src/admin/scfdConsole/PhotoGallery.vue';
 import ProcessedPostPanel from '../src/admin/scfdConsole/ProcessedPostPanel.vue';
 import { createScfdClient } from '../src/kit';
@@ -18,8 +19,9 @@ vi.mock('../src/admin/scfdConsole/ScfdConsole', async (importOriginal) => ({
   useScfdConsole: () => session,
 }));
 const wrappers: ReturnType<typeof mount>[] = [];
-afterEach(() => {
+afterEach(async () => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+  await showConsoleLanguage(ConsoleLanguage.English);
 });
 
 /** Renders a link with the place it names, so a test can read where it goes. */
@@ -384,6 +386,25 @@ describe('processed post page', () => {
     expect(rule.text()).not.toContain('Unknown provider');
     expect(rule.find('[data-ai-brand]').exists()).toBe(false);
     expect(passes.get('[data-pass="extract-event"]').text()).toContain('Claude Haiku 5.5');
+  });
+
+  it('rewords a mounted page when the language changes', async () => {
+    const { wrapper } = open(runwayDetails);
+    await flushPromises();
+    await showConsoleLanguage(ConsoleLanguage.Russian);
+    await flushPromises();
+
+    expect(wrapper.find('[aria-label="Данные мероприятия"]').exists()).toBe(true);
+    expect(wrapper.get('li[data-field="formatType"]').text()).toContain('показ мод');
+    expect(wrapper.get('li[data-field="occurrences[0]"] blockquote').text()).toBe('«The show runs on 21–23 November»');
+    const tags = wrapper.get('li[data-pass="post-tags"]').text();
+    expect(tags).toContain('Стоимость0,0003\u00a0$');
+    expect(tags).toContain('вход: 1\u00a0240 · выход: 186');
+
+    await showConsoleLanguage(ConsoleLanguage.Uzbek);
+    await flushPromises();
+    expect(wrapper.get('li[data-field="formatType"]').text()).toContain('moda namoyishi');
+    expect(wrapper.get('h1').text()).toBe(runway.title);
   });
 
   it('links the captured post and the original', async () => {

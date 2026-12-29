@@ -2,6 +2,7 @@
 import { InertPill } from '@wod-sdk-beta/fe/presentation/display';
 import { computed } from 'vue';
 import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
+import { consoleTexts } from './ConsoleLanguage';
 import NewPostsBars from './NewPostsBars.vue';
 import ContentSourceIcon from './ContentSourceIcon.vue';
 import PillIcon from './PillIcon.vue';
@@ -12,7 +13,6 @@ import {
   publisherTrendOf,
   type GalleryPublisher,
 } from './ContentPublishers';
-import { plural } from './ContentSourceWords';
 import { Glyph } from './PostGlyphs';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 
@@ -20,6 +20,8 @@ import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 defineOptions({ name: 'ContentPublisherTile' });
 const props = defineProps<{ publisher: GalleryPublisher; matchingCount?: number }>();
 const emit = defineEmits<{ open: [] }>();
+const texts = computed(() => consoleTexts().sources.publishers);
+const counts = computed(() => consoleTexts().shared.counts);
 const pill = computed(() => publisherCollectionState(props.publisher.sources));
 const trend = computed(() => publisherTrendOf(props.publisher.sources));
 </script>
@@ -31,7 +33,7 @@ const trend = computed(() => publisherTrendOf(props.publisher.sources));
   >
     <div class="flex min-w-0 items-baseline gap-2">
       <h3 class="min-w-0 flex-1 truncate text-sm font-semibold">
-        <Tooltip :content="`Show the sources of ${props.publisher.name}`" :open-delay="200">
+        <Tooltip :content="texts.showSources(props.publisher.name)" :open-delay="200">
           <button
             type="button"
             class="inline-flex max-w-full items-center gap-1.5 outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']"
@@ -46,15 +48,15 @@ const trend = computed(() => publisherTrendOf(props.publisher.sources));
       <span class="shrink-0 text-xs tabular-nums text-muted-foreground">
         {{
           props.matchingCount === undefined
-            ? plural(props.publisher.sources.length, 'source')
-            : `${props.matchingCount} of ${plural(props.publisher.sources.length, 'source')} match`
+            ? counts.sources(props.publisher.sources.length)
+            : texts.matching(props.matchingCount, props.publisher.sources.length)
         }}
       </span>
     </div>
     <p class="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground">
       {{ props.publisher.description }}
     </p>
-    <ul class="flex min-h-7 flex-wrap items-center gap-1.5" aria-label="How its sources are read">
+    <ul class="flex min-h-7 flex-wrap items-center gap-1.5" :aria-label="texts.readWays">
       <li
         v-for="platformInstanceType in publisherPlatformInstanceTypesOf(props.publisher.sources)"
         :key="platformInstanceType"
@@ -71,7 +73,7 @@ const trend = computed(() => publisherTrendOf(props.publisher.sources));
       </span>
     </div>
     <p v-if="props.matchingCount !== undefined" class="text-xs text-muted-foreground">
-      Activity for all sources of this publisher
+      {{ texts.allActivity }}
     </p>
   </article>
 </template>

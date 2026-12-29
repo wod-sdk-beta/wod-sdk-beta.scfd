@@ -1,48 +1,44 @@
-<script lang="ts">
-import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
-import { ScfdScopeConstants, type ScfdScope } from '../../contracts';
-/** Each permission a session can hold, in the words an operator reads, in the order the server documents them. */
-export const PermissionWords: readonly { readonly scope: ScfdScope; readonly words: string }[] = [
-  { scope: ScfdScopeConstants.pipelinesRead, words: 'See sources, their sections and collections' },
-  { scope: ScfdScopeConstants.pipelinesRun, words: 'Start and cancel collections' },
-  { scope: ScfdScopeConstants.pipelinesManage, words: 'Change which sections are collected and how often' },
-  { scope: ScfdScopeConstants.postsRead, words: 'Read collected posts' },
-  { scope: ScfdScopeConstants.contentSourcesManage, words: 'Name sources and file them under publishers' },
-  { scope: ScfdScopeConstants.subscriptionsManage, words: 'Subscribe a subscriber to a section' },
-  { scope: ScfdScopeConstants.eventsRead, words: 'Pull what a subscription delivers' },
-  { scope: ScfdScopeConstants.tenantsManage, words: 'Register subscribers' },
-];
-</script>
-
 <script setup lang="ts">
 import { computed } from 'vue';
+import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { Card } from '@wod-sdk-beta/fe/presentation/display';
+import { ScfdScopeConstants } from '../../contracts';
+import { consoleTexts } from './ConsoleLanguage';
 import { useScfdConsole } from './ScfdConsole';
+
+/** The permissions a session can hold, in the order the server documents them. @internal */
+const Scopes = [
+  ScfdScopeConstants.pipelinesRead,
+  ScfdScopeConstants.pipelinesRun,
+  ScfdScopeConstants.pipelinesManage,
+  ScfdScopeConstants.postsRead,
+  ScfdScopeConstants.contentSourcesManage,
+  ScfdScopeConstants.subscriptionsManage,
+  ScfdScopeConstants.eventsRead,
+  ScfdScopeConstants.tenantsManage,
+] as const;
 
 /** Who may do what: this session's permissions in words. */
 defineOptions({ name: 'AccessPanel' });
 const { can, canOperate, arePermissionsKnown } = useScfdConsole();
-const allowed = computed(() => PermissionWords.filter((item) => can(item.scope)));
-const denied = computed(() => PermissionWords.filter((item) => !can(item.scope)));
+const texts = computed(() => consoleTexts().access);
+const allowed = computed(() => Scopes.filter((scope) => can(scope)));
+const denied = computed(() => Scopes.filter((scope) => !can(scope)));
 </script>
 
 <template>
   <div class="grid gap-6">
-    <Card :padding="Padding.Xl" class="self-start" v-bind="{ 'aria-label': 'This session' }">
-      <h2 class="text-lg font-semibold">This session</h2>
+    <Card :padding="Padding.Xl" class="self-start" v-bind="{ 'aria-label': texts.title }">
+      <h2 class="text-lg font-semibold">{{ texts.title }}</h2>
       <p class="mt-1 text-sm text-muted-foreground">
-        {{
-          canOperate
-            ? 'You operate SCFD: the shared pool is yours to change.'
-            : 'You belong to a subscriber: operators run and change collections; your permissions cover the rest.'
-        }}
+        {{ canOperate ? texts.operator : texts.subscriber }}
       </p>
       <p v-if="!arePermissionsKnown" class="mt-1 text-sm text-muted-foreground">
-        This console does not know your permissions, so the server decides on every action.
+        {{ texts.unknown }}
       </p>
-      <h3 v-if="arePermissionsKnown" class="mt-5 text-sm font-semibold">You can</h3>
-      <ul v-if="arePermissionsKnown" class="mt-2 space-y-1.5 text-sm" aria-label="Allowed">
-        <li v-for="item in allowed" :key="item.scope" class="flex items-start gap-2">
+      <h3 v-if="arePermissionsKnown" class="mt-5 text-sm font-semibold">{{ texts.can }}</h3>
+      <ul v-if="arePermissionsKnown" class="mt-2 space-y-1.5 text-sm" :aria-label="texts.allowed">
+        <li v-for="scope in allowed" :key="scope" class="flex items-start gap-2">
           <svg width="16" height="16" viewBox="0 0 24 24" class="mt-0.5 shrink-0 text-success" aria-hidden="true">
             <path
               d="M5 12.5l4.5 4.5L19 7.5"
@@ -52,14 +48,14 @@ const denied = computed(() => PermissionWords.filter((item) => !can(item.scope))
               stroke-linecap="round"
             />
           </svg>
-          {{ item.words }}
+          {{ texts.permissions[scope] }}
         </li>
-        <li v-if="!allowed.length" class="text-muted-foreground">Nothing yet.</li>
+        <li v-if="!allowed.length" class="text-muted-foreground">{{ texts.nothing }}</li>
       </ul>
       <template v-if="denied.length">
-        <h3 class="mt-5 text-sm font-semibold">You cannot</h3>
-        <ul class="mt-2 space-y-1.5 text-sm text-muted-foreground" aria-label="Not allowed">
-          <li v-for="item in denied" :key="item.scope" class="flex items-start gap-2">
+        <h3 class="mt-5 text-sm font-semibold">{{ texts.cannot }}</h3>
+        <ul class="mt-2 space-y-1.5 text-sm text-muted-foreground" :aria-label="texts.denied">
+          <li v-for="scope in denied" :key="scope" class="flex items-start gap-2">
             <svg width="16" height="16" viewBox="0 0 24 24" class="mt-0.5 shrink-0" aria-hidden="true">
               <path
                 d="M7 7l10 10M17 7 7 17"
@@ -69,7 +65,7 @@ const denied = computed(() => PermissionWords.filter((item) => !can(item.scope))
                 stroke-linecap="round"
               />
             </svg>
-            {{ item.words }}
+            {{ texts.permissions[scope] }}
           </li>
         </ul>
       </template>

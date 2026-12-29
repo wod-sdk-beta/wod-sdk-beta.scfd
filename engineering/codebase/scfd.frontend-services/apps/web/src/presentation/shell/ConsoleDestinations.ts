@@ -1,8 +1,10 @@
+import { shellTexts } from '../../application/language/ShellLanguage';
+import type { ShellPage } from '../../application/language/texts/EnglishShell';
 import { RouteName } from '../../application/navigation/RouteName';
 import type { ConsoleIconName } from './ConsoleIcon.vue';
 import { ConsoleIconKey } from './ConsoleIconKey';
 
-/** One place in the sidebar; its label matches its route's title. */
+/** One place in the sidebar; its label is its route's title, read at each use so it follows the language. */
 export interface ConsoleDestination {
   readonly label: string;
   /** A shorter label for the phone's bottom bar, where the full one would be cut. */
@@ -39,44 +41,71 @@ export const ContentSourceRoutes = [
 /** The routed views of a pipeline and its stages. */
 export const PipelineRoutes = [
   RouteName.Pipeline,
+  RouteName.PipelineCanvas,
+  RouteName.PipelineOverview,
   RouteName.PipelineLogs,
   RouteName.PipelineDiscoveries,
   RouteName.PipelineRun,
   RouteName.PipelineStage,
+  RouteName.PipelineStageCanvas,
+  RouteName.PipelineStageOverview,
   RouteName.PipelineStageLogs,
   RouteName.PipelineStageDiscoveries,
   RouteName.PipelineStageRun,
 ] as const;
 
+/** What a destination has beside its page, route and icon. @internal */
+interface DestinationOptions extends Pick<ConsoleDestination, 'within' | 'operatorOnly'> {
+  readonly phoneText?: 'sourcesShort';
+}
+
+/** A destination whose labels are read at each use, so they follow the language. @internal */
+function destination(
+  page: ShellPage,
+  route: RouteName,
+  icon: ConsoleIconName,
+  { phoneText, ...rest }: DestinationOptions = {},
+): ConsoleDestination {
+  return {
+    ...rest,
+    route,
+    icon,
+    get label() {
+      return shellTexts().pages[page].title;
+    },
+    get phoneLabel() {
+      return phoneText && shellTexts().nav[phoneText];
+    },
+  };
+}
+
+/** A headed group, its heading read at each use too. @internal */
+function group(heading: 'collect' | 'deliver' | 'system', destinations: readonly ConsoleDestination[]): ConsoleSection {
+  return {
+    destinations,
+    get label() {
+      return shellTexts().nav[heading];
+    },
+  };
+}
+
 /** The operator's sidebar, in order: Home, Collect, Deliver, System. */
 export const ConsoleSections: readonly ConsoleSection[] = [
-  { destinations: [{ label: 'Home', route: RouteName.Home, icon: ConsoleIconKey.Home }] },
-  {
-    label: 'Collect',
-    destinations: [
-      {
-        label: 'Content sources',
-        phoneLabel: 'Sources',
-        route: RouteName.Sources,
-        icon: ConsoleIconKey.Sources,
-        within: ContentSourceRoutes,
-      },
-      { label: 'Available', route: RouteName.Available, icon: ConsoleIconKey.Available, operatorOnly: true },
-      { label: 'Pipelines', route: RouteName.Pipelines, icon: ConsoleIconKey.Pipelines, within: PipelineRoutes },
-      { label: 'Subjects', route: RouteName.Subjects, icon: ConsoleIconKey.Subjects, within: [RouteName.Subject] },
-    ],
-  },
-  {
-    label: 'Deliver',
-    destinations: [{ label: 'Subscribers', route: RouteName.Subscribers, icon: ConsoleIconKey.Subscribers }],
-  },
-  {
-    label: 'System',
-    destinations: [
-      { label: 'Access', route: RouteName.Access, icon: ConsoleIconKey.Access },
-      { label: 'Media', route: RouteName.Media, icon: ConsoleIconKey.Media, operatorOnly: true },
-    ],
-  },
+  { destinations: [destination('home', RouteName.Home, ConsoleIconKey.Home)] },
+  group('collect', [
+    destination('sources', RouteName.Sources, ConsoleIconKey.Sources, {
+      phoneText: 'sourcesShort',
+      within: ContentSourceRoutes,
+    }),
+    destination('available', RouteName.Available, ConsoleIconKey.Available, { operatorOnly: true }),
+    destination('pipelines', RouteName.Pipelines, ConsoleIconKey.Pipelines, { within: PipelineRoutes }),
+    destination('subjects', RouteName.Subjects, ConsoleIconKey.Subjects, { within: [RouteName.Subject] }),
+  ]),
+  group('deliver', [destination('subscribers', RouteName.Subscribers, ConsoleIconKey.Subscribers)]),
+  group('system', [
+    destination('access', RouteName.Access, ConsoleIconKey.Access),
+    destination('media', RouteName.Media, ConsoleIconKey.Media, { operatorOnly: true }),
+  ]),
 ];
 
 /** The four routes the phone's bottom bar links to; More holds the rest. */

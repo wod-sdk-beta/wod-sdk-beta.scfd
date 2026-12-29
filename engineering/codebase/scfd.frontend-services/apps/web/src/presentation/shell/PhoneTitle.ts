@@ -1,4 +1,5 @@
 import { Glyph } from '@wod-sdk-beta/fe-scfd/admin';
+import { shellTexts } from '../../application/language/ShellLanguage';
 import type { TrailItem } from './ConsoleCrumbs';
 import { ContentSourceRoutes } from './ConsoleDestinations';
 
@@ -27,7 +28,7 @@ export function phoneTrailOf(input: PhoneTitleInput): readonly TrailItem[] {
     const publisher = crumbs[1]?.glyph === Glyph.Publisher ? crumbs[1] : undefined;
     const source = crumbs[publisher ? PublisherContentSourceCrumb : 1];
     if (source) {
-      if (isPost) return [source, { label: input.postTitle || 'Post' }];
+      if (isPost) return [source, { label: input.postTitle || shellTexts().post }];
       return publisher ? [publisher, source] : [source];
     }
   }

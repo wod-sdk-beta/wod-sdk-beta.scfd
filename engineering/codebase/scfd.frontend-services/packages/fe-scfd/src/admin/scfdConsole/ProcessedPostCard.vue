@@ -14,12 +14,15 @@ import {
   ExtractionUseCaseType,
   ProcessingPassType,
 } from '../../contracts';
+import { wordsOfCode } from './CodeWords';
+import { consoleTexts } from './ConsoleLanguage';
 import { eventKindIconOf } from './EventKindIcons';
 import ParkedPassPill from './ParkedPassPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import { type GlyphName, Glyph } from './PostGlyphs';
 import { eventLines } from './EventWords';
+import { failureReasonWords, passStatusWords, PassWords } from './ProcessingPassWords';
 import { unsureFlags } from './TagWords';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
@@ -33,11 +36,12 @@ const props = defineProps<{
   post: ContentSourceProcessedPostModel;
 }>();
 
+const texts = computed(() => consoleTexts().processing);
 const tags = computed(() => props.post.tags);
 const extraction = computed(() => props.post.extraction);
 const formatIcon = computed(() => eventKindIconOf(extraction.value?.event?.formatType));
 const flags = computed(() => unsureFlags(tags.value, extraction.value));
-const flagNames = computed(() => flags.value.map((flag) => flag.field).join(', '));
+const flagNames = computed(() => flags.value.map((flag) => texts.value.card.unsureField(flag.field)).join(', '));
 const listing = computed<ListingCardSummary | undefined>(() => {
   const value = extraction.value?.status === ExtractionStatus.Done ? extraction.value.listing : undefined;
   if (!value && tags.value.subjectType !== SubjectType.Listing && props.post.type !== SubjectType.Listing)
@@ -87,9 +91,7 @@ const summary = computed(() => {
 const place = computed(
   () => ({ kind: PlaceKind.Source, id: props.source.contentSourceId, processed: props.post.postId }) as const,
 );
-const extractionLabel = computed(() =>
-  extraction.value?.useCaseType === ExtractionUseCaseType.ExtractListing ? 'Listing extraction' : 'Event extraction',
-);
+const extractionLabel = computed(() => PassWords[extraction.value?.useCaseType ?? ExtractionUseCaseType.ExtractEvent]);
 
 /** The glyph in front of each summary line; the dates and the place draw their own icons. */
 const LineGlyphs: Partial<Record<LineKey, GlyphName>> = {
@@ -112,9 +114,14 @@ const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
           <ParkedPassPill v-bind="pass" :variant="InertPillVariant.Tint" :size="Size.Md" />
         </li>
         <li v-if="extraction && extraction.status !== ExtractionStatus.Done && !extraction.isParked" class="flex">
-          <Tooltip :content="extraction.errorType ?? extraction.status" :open-delay="150">
+          <Tooltip
+            :content="
+              extraction.errorType ? failureReasonWords(extraction.errorType) : passStatusWords(extraction.status)
+            "
+            :open-delay="150"
+          >
             <InertPill :variant="InertPillVariant.Tint" :size="Size.Md" is-focusable class="shrink-0">
-              {{ extraction.status }}
+              {{ passStatusWords(extraction.status) }}
             </InertPill>
           </Tooltip>
         </li>
@@ -125,9 +132,9 @@ const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
               :size="Size.Md"
               is-focusable
               class="shrink-0"
-              v-bind="{ 'aria-label': `${flags.length} unsure: ${flagNames}` }"
+              v-bind="{ 'aria-label': texts.card.unsureNames(flags.length, flagNames) }"
             >
-              ? {{ flags.length }}
+              {{ `? ${flags.length}` }}
             </InertPill>
           </Tooltip>
         </li>
@@ -137,18 +144,18 @@ const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
     <section
       v-if="!listing && (hasNotes || summary.length)"
       class="m-4 grid gap-1.5 rounded-xl bg-muted/50 px-3 py-2.5 text-xs"
-      :aria-label="extraction ? extractionLabel : 'Tagging'"
+      :aria-label="extraction ? extractionLabel : texts.card.tagging"
     >
       <p
         v-if="hasNotes"
         class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold text-muted-foreground"
       >
-        <span v-if="extraction?.roleType">{{ extraction.roleType }}</span>
+        <span v-if="extraction?.roleType">{{ wordsOfCode(consoleTexts().subjects.roles, extraction.roleType) }}</span>
         <template v-if="extraction && extraction.status !== ExtractionStatus.Done">
           <InertPill :variant="InertPillVariant.Warning" :size="Size.Md" is-outlined class="shrink-0">
-            {{ extraction.status.toLowerCase() }}
+            {{ passStatusWords(extraction.status) }}
           </InertPill>
-          <span v-if="extraction.errorType" class="font-normal">{{ extraction.errorType }}</span>
+          <span v-if="extraction.errorType" class="font-normal">{{ failureReasonWords(extraction.errorType) }}</span>
         </template>
         <ParkedPassPill v-for="pass in parked" :key="pass.passType" v-bind="pass" :size="Size.Md" />
         <Tooltip v-if="flags.length" :open-delay="150" :placement="ExtendedPlacement.TopEnd">
@@ -158,17 +165,17 @@ const WrappingLines: readonly LineKey[] = [LineKey.Dates, LineKey.Languages];
             is-outlined
             is-focusable
             class="relative z-10 ms-auto shrink-0"
-            v-bind="{ role: 'img', 'aria-label': `${flags.length} unsure: ${flagNames}` }"
+            v-bind="{ role: 'img', 'aria-label': texts.card.unsureNames(flags.length, flagNames) }"
           >
-            ? {{ flags.length }} unsure
+            {{ `? ${texts.card.unsureCount(flags.length)}` }}
           </InertPill>
           <template #content>
             <span class="grid max-w-72 gap-1 text-xs leading-4">
               <span v-for="flag in flags" :key="flag.field" class="grid">
-                <span class="font-semibold">{{ flag.field }}</span>
+                <span class="font-semibold">{{ texts.card.unsureField(flag.field) }}</span>
                 <span>
                   {{ flag.reason }}
-                  <template v-if="flag.proposed">→ {{ flag.proposed }}</template>
+                  <template v-if="flag.proposed">{{ `→ ${flag.proposed}` }}</template>
                 </span>
               </span>
             </span>

@@ -11,24 +11,29 @@ export interface ConsoleAccount {
 }
 
 /** The tabs of a source's page, as the trail names them. @internal */
-const ContentSourceTabLabels: Readonly<Record<string, string>> = {
-  [RouteName.ContentSourcePosts]: 'Posts',
-  [RouteName.ContentSourceProcessed]: 'Processed',
-  [RouteName.ContentSourcePipelines]: 'Pipelines',
-  [RouteName.ContentSourceRun]: 'Run audit',
-  [RouteName.ContentSourceRuns]: 'Runs',
-  [RouteName.ContentSourceSettings]: 'Settings',
+const ContentSourceTabTitles: Readonly<Partial<Record<string, ShellTitle>>> = {
+  [RouteName.ContentSourcePosts]: 'posts',
+  [RouteName.ContentSourceProcessed]: 'processed',
+  [RouteName.ContentSourcePipelines]: 'pipelines',
+  [RouteName.ContentSourceRun]: 'runAudit',
+  [RouteName.ContentSourceRuns]: 'runs',
+  [RouteName.ContentSourceSettings]: 'settings',
 };
 
 /** What a pipeline's detail route adds to its crumb. @internal */
-const PipelineDetailLabels: Readonly<Record<string, string>> = {
-  [RouteName.PipelineRun]: 'Run audit',
-  [RouteName.PipelineStageRun]: 'Run audit',
-  [RouteName.PipelineLogs]: 'Logs',
-  [RouteName.PipelineStageLogs]: 'Logs',
-  [RouteName.PipelineDiscoveries]: 'Discoveries',
-  [RouteName.PipelineStageDiscoveries]: 'Discoveries',
+const PipelineDetailTitles: Readonly<Partial<Record<string, ShellTitle>>> = {
+  [RouteName.PipelineRun]: 'runAudit',
+  [RouteName.PipelineStageRun]: 'runAudit',
+  [RouteName.PipelineOverview]: 'overview',
+  [RouteName.PipelineStageOverview]: 'overview',
+  [RouteName.PipelineLogs]: 'logs',
+  [RouteName.PipelineStageLogs]: 'logs',
+  [RouteName.PipelineDiscoveries]: 'discoveries',
+  [RouteName.PipelineStageDiscoveries]: 'discoveries',
 };
+
+/** The shell's text a route's title names; nothing for a route without one. @internal */
+const titleOf = (title: ShellTitle | undefined) => title && shellTexts()[title];
 
 /** The routes that carry the Cards | Rows switch: Sources, Available and a source's Posts. @internal */
 const ViewSwitchRoutes: readonly string[] = [RouteName.Sources, RouteName.Available, RouteName.ContentSourcePosts];
@@ -40,8 +45,18 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { AppFrame } from '@wod-sdk-beta/fe/presentation/layout';
 import { SectionHeadingSize } from '@wod-sdk-beta/fe/presentation/display';
 import { RoutePageHeader } from '@wod-sdk-beta/fe/router';
-import { WorkInitials, WorkLabels, publisherElementId, useScfdConsole } from '@wod-sdk-beta/fe-scfd/admin';
+import {
+  ConsoleLocales,
+  consoleLanguage,
+  WorkInitials,
+  WorkLabels,
+  publisherElementId,
+  useScfdConsole,
+  type ConsoleLanguage,
+} from '@wod-sdk-beta/fe-scfd/admin';
 import type { PipelineStageKind } from '@wod-sdk-beta/fe-scfd/contracts';
+import { shellLanguage, shellTexts } from '../application/language/ShellLanguage';
+import type { ShellTitle } from '../application/language/texts/EnglishShell';
 import { RouteName } from '../application/navigation/RouteName';
 import ConsoleNav from '../presentation/shell/ConsoleNav.vue';
 import PhoneNav from '../presentation/shell/PhoneNav.vue';
@@ -61,6 +76,7 @@ const props = defineProps<{
   apiVersion?: string;
   account: ConsoleAccount;
 }>();
+const emit = defineEmits<{ chooseLanguage: [language: ConsoleLanguage] }>();
 defineSlots<{ default(): unknown; notice?(): unknown }>();
 const route = useRoute();
 const router = useRouter();
@@ -81,9 +97,9 @@ const crumbs = computed<TrailItem[]>(() => {
   const id = String(route.params['id'] ?? '');
   if (isPipeline.value) {
     const pipeline = session.pipelineOf(id);
-    const label = pipeline ? session.pipelineLabel(pipeline) : 'Pipeline';
+    const label = pipeline ? session.pipelineLabel(pipeline) : shellTexts().pipeline;
     const stage = typeof route.params['stage'] === 'string' ? route.params['stage'] : undefined;
-    const detail = PipelineDetailLabels[routeName.value] ?? '';
+    const detail = titleOf(PipelineDetailTitles[routeName.value]);
     const stageLabel = stage ? WorkLabels[stage as PipelineStageKind] : '';
     // A stage's pipeline goes by its initials in the trail; the tooltip and screen readers keep the full words.
     const stageCrumb = stage
@@ -106,14 +122,18 @@ const crumbs = computed<TrailItem[]>(() => {
   if (routeName.value === RouteName.Subject)
     return [
       { label: page.label, href: router.resolve({ name: page.route }).href },
-      { label: session.pageTitle.value ?? 'Subject' },
+      { label: session.pageTitle.value ?? shellTexts().subject },
     ];
   if (!isContentSource.value) return [{ label: page.label }];
   const source = session.overviewOf(id);
   const publisher = source ? session.publisherOf(source.contentPublisherId) : undefined;
   const isPost = routeName.value === RouteName.ContentSourcePost;
   const isProcessedPost = routeName.value === RouteName.ContentSourceProcessedPost;
-  const tab = isPost ? 'Posts' : isProcessedPost ? 'Processed' : ContentSourceTabLabels[routeName.value];
+  const tab = isPost
+    ? shellTexts().posts
+    : isProcessedPost
+      ? shellTexts().processed
+      : titleOf(ContentSourceTabTitles[routeName.value]);
   const contentSourceHref = router.resolve({ name: RouteName.Source, params: { id } }).href;
   const tabRoute = isProcessedPost ? RouteName.ContentSourceProcessed : RouteName.ContentSourcePosts;
   const tabHref = router.resolve({ name: tabRoute, params: { id } }).href;
@@ -131,11 +151,11 @@ const crumbs = computed<TrailItem[]>(() => {
     source
       ? contentSourceCrumbOf(source, publisher, session.overviews.value, tab ? contentSourceHref : undefined)
       : tab
-        ? { label: 'Source', href: contentSourceHref }
-        : { label: 'Source' },
+        ? { label: shellTexts().source, href: contentSourceHref }
+        : { label: shellTexts().source },
     ...(tab ? [isPost || isProcessedPost ? { label: tab, href: tabHref } : { label: tab }] : []),
     // The post's own title once its page has read it (`pageTitle`); 'Post' while it loads.
-    ...(isPost || isProcessedPost ? [{ label: session.pageTitle.value ?? 'Post' }] : []),
+    ...(isPost || isProcessedPost ? [{ label: session.pageTitle.value ?? shellTexts().post }] : []),
   ];
 });
 /** The phone bar's short trail, by `phoneTrailOf`. */
@@ -152,9 +172,10 @@ const account = computed(() => {
   return {
     ...props.account,
     showName: true,
+    locales: ConsoleLocales,
     versions: [
-      { label: 'Console', version: props.appVersion.split('+')[0] ?? props.appVersion },
-      { label: 'API', version: api || '—', ...(commit ? { commit } : {}) },
+      { label: shellTexts().versions.console, version: props.appVersion.split('+')[0] ?? props.appVersion },
+      { label: shellTexts().versions.api, version: api || '—', ...(commit ? { commit } : {}) },
     ],
   };
 });
@@ -180,12 +201,15 @@ watch(
     :running-version="props.runningVersion"
     :crumbs="crumbs"
     :account="account"
+    :locale="consoleLanguage()"
     collapse-storage-key="scfd.sidebar-collapsed"
+    @update:locale="emit('chooseLanguage', $event as ConsoleLanguage)"
+    @update:account-open="$event && shellLanguage.preload()"
     @navigate="navigate"
   >
     <!-- The frame keeps the 28px symbol at the rail-centred x in both states (shell.md § Bar). -->
     <template #brand="{ isRail }">
-      <RouterLink :to="{ name: RouteName.Home }" class="flex shrink-0 items-center" aria-label="SCFD home">
+      <RouterLink :to="{ name: RouteName.Home }" class="flex shrink-0 items-center" :aria-label="shellTexts().nav.home">
         <ScfdLogo :compact="isRail" class="h-7" />
       </RouterLink>
     </template>

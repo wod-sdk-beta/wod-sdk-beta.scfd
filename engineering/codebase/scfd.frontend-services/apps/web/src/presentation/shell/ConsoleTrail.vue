@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Breadcrumb } from '@wod-sdk-beta/fe/presentation/nav';
+import { shellTexts } from '../../application/language/ShellLanguage';
 import type { TrailItem } from './ConsoleCrumbs';
 import TrailLabel from './TrailLabel.vue';
 
@@ -30,11 +31,12 @@ function onClick(event: MouseEvent): void {
 </script>
 
 <template>
+  <!-- The page's own crumb stays whole up to two fifths of the trail; the ones before it give way. -->
   <Breadcrumb
     v-if="crumbs.length > 0"
     :items="crumbs"
     is-single-line
-    class="phone:hidden flex-1"
+    class="phone:hidden flex-1 [&_li:last-child:not(:first-child)]:max-w-2/5 [&_li:last-child:not(:first-child)]:shrink-0"
     v-bind="{ 'data-trail': 'full' }"
     @click="onClick"
   >
@@ -43,13 +45,13 @@ function onClick(event: MouseEvent): void {
   <span v-else class="phone:hidden flex-1"></span>
   <nav
     v-if="hasPhoneGlyphs"
-    aria-label="Breadcrumb"
+    :aria-label="shellTexts().nav.trail"
     class="min-w-0 flex-1 not-phone:hidden"
     v-bind="{ 'data-trail': 'short' }"
     @click="onClick"
   >
     <ol class="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
-      <template v-for="(item, index) in phoneCrumbs" :key="item.href ?? `${index}-${item.label}`">
+      <template v-for="(item, index) in phoneCrumbs" :key="item.href ?? index">
         <li v-if="index > 0" aria-hidden="true" class="shrink-0 text-muted-foreground">
           <svg
             width="14"

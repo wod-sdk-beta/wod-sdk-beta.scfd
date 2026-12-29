@@ -15,7 +15,8 @@ export default defineConfig({
   retries: 0,
   timeout: 120_000,
   reporter: [['list']],
-  use: { baseURL: `http://localhost:${port}` },
+  // The app opens in the browser's language, and the suite reads English.
+  use: { baseURL: `http://localhost:${port}`, locale: 'en-US' },
   projects: [
     {
       name: 'chromium',

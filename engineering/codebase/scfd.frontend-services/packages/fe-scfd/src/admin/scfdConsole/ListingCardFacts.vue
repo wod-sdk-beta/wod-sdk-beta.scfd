@@ -6,16 +6,9 @@ import { Icon, type IconAdapter } from '@wod-sdk-beta/fe/foundation/icons';
 import { InertPill, type InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import type { ListingCardSummary } from '../../contracts';
 import { CardPriceKind } from './CardPriceKind';
+import { consoleTexts } from './ConsoleLanguage';
 import ListingOfferPill from './ListingOfferPill.vue';
-import {
-  cardPriceOf,
-  currencyNameOf,
-  factsOf,
-  ListingCategoryWord,
-  listingOfferOf,
-  placeOfListing,
-  placePillsOf,
-} from './ListingWords';
+import { cardPriceOf, currencyNameOf, factsOf, listingOfferOf, placeOfListing, placePillsOf } from './ListingWords';
 import SomIcon from './SomIcon.vue';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 
@@ -36,6 +29,7 @@ const CurrencyIcons: Readonly<Record<string, IconAdapter>> = {
   UZS: SomIcon,
 };
 
+const texts = computed(() => consoleTexts().subjects.listing);
 const price = computed(() => cardPriceOf(props.listing.price, props.listing.periodType));
 const currencyIcon = computed(() =>
   price.value?.kind === CardPriceKind.Amount ? CurrencyIcons[price.value.currency] : undefined,
@@ -86,18 +80,18 @@ const rowCategory = computed(() => !props.onImage && !props.processed);
         v-bind="{ 'data-listing-category': '' }"
       >
         <template #leading><Icon :icon="House" /></template>
-        {{ ListingCategoryWord }}
+        {{ texts.category }}
       </InertPill>
     </div>
-    <ul v-if="facts.length" class="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Property facts">
-      <li v-for="fact in facts" :key="fact" class="flex min-w-0">
+    <ul v-if="facts.length" class="flex min-w-0 flex-wrap items-center gap-1.5" :aria-label="texts.factsLabel">
+      <li v-for="(fact, index) in facts" :key="index" class="flex min-w-0">
         <InertPill :variant="props.variant" :size="Size.Md" is-shrinkable v-bind="{ title: fact }">
           {{ fact }}
         </InertPill>
       </li>
     </ul>
     <div v-if="places.length" class="flex min-w-0 items-center gap-1.5">
-      <ul class="flex min-w-0 items-center gap-1.5" aria-label="Place">
+      <ul class="flex min-w-0 items-center gap-1.5" :aria-label="texts.placeLabel">
         <li v-for="(place, index) in places" :key="place.key" class="flex min-w-0">
           <InertPill
             :variant="props.variant"

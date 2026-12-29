@@ -2,6 +2,7 @@ import { computed } from 'vue';
 import { type ContentSourceOverviewModel, PipelineStatus, WorkType } from '../../contracts';
 import { TooltipLineTone, type TooltipLine } from '../../to-extract/presentation/overlays/tooltipLines';
 import { nextPostFollowUpCaptureWords, NextRunTiming, nextRunTiming } from './CollectionScheduleWords';
+import { consoleTexts } from './ConsoleLanguage';
 import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { ContentSourceControlLabels } from './ContentSourceWords';
 import { whenOf } from './DateWords';
@@ -56,8 +57,9 @@ export function useContentSourceNextRun(source: () => ContentSourceOverviewModel
   const nextHint = computed<TooltipLine[]>(() => {
     if (unavailableReason.value) return [{ text: unavailableReason.value }];
     const next = nextAt.value;
-    if (!next) return [{ text: scheduled.value ? 'Automatic runs enabled' : 'No runs scheduled' }];
-    const label = nextStage.value ? `Next ${WorkLabels[nextStage.value.type].toLowerCase()} run` : 'Next collection';
+    const words = consoleTexts().pipelines.nextRun;
+    if (!next) return [{ text: scheduled.value ? words.automatic : words.none }];
+    const label = nextStage.value ? words.stage(WorkLabels[nextStage.value.type]) : words.collection;
     return [
       { text: label },
       { text: whenOf(next, now()), ...(timing.value === NextRunTiming.Late ? { tone: TooltipLineTone.Warning } : {}) },

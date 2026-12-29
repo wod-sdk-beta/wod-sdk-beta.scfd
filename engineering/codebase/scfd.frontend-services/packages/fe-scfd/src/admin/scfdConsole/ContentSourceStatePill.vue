@@ -4,6 +4,7 @@ import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { CoarseHitArea } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed } from 'vue';
 import { type ContentSourceOverviewModel, ContentSourceCollectionStatus } from '../../contracts';
+import { consoleLocale } from './ConsoleLanguage';
 import {
   contentSourceRunState,
   contentSourceStateLabel,
@@ -14,7 +15,7 @@ import {
 defineOptions({ name: 'ContentSourceStatePill' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const reason = computed(() => contentSourceUnavailableReason(props.source));
-const label = computed(() => contentSourceStateLabel(props.source).toLowerCase());
+const label = computed(() => contentSourceStateLabel(props.source).toLocaleLowerCase(consoleLocale()));
 const variant = computed(() =>
   contentSourceRunState(props.source) === ContentSourceCollectionStatus.NeedsAttention
     ? InertPillVariant.Warning

@@ -10,13 +10,16 @@ import {
   ContentSourceStatus,
   ScfdScopeConstants,
 } from '../../contracts';
+import { wordsOfCode } from './CodeWords';
 import ConsoleLink from './ConsoleLink.vue';
+import { consoleTexts } from './ConsoleLanguage';
 import { useScfdConsole } from './ScfdConsole';
 import { activeRun } from './ConsoleFormat';
 import ContentSourceProfileForm from './ContentSourceProfileForm.vue';
 import type { ContentSourceProfileSchema } from './ContentSourceProfileSchema';
 import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { sameSection } from './ContentSourceSections';
+import { useContentSourceCapabilities } from './UseContentSourceCapabilities';
 import { Padding, Radius } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { PipelineTab } from './PipelineTab';
@@ -34,6 +37,7 @@ const props = defineProps<{
   isFlat?: boolean;
 }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().settings);
 const { pending, pipelineState } = session;
 const pipelines = computed(() =>
   session.pipelines.value.filter(
@@ -45,8 +49,12 @@ const pipelines = computed(() =>
 const canManage = computed(() => session.canOperate.value && session.can(ScfdScopeConstants.pipelinesManage));
 const canRun = computed(() => session.can(ScfdScopeConstants.pipelinesRun));
 const canCapture = computed(() => session.canCapture(props.source.contentSourceId));
-const capabilityError = computed(() => session.capabilityErrors.value[props.source.contentSourceId]);
-const loading = computed(() => !capabilityError.value && !session.capabilities.value[props.source.contentSourceId]);
+const {
+  capabilities,
+  error: capabilityError,
+  retry,
+} = useContentSourceCapabilities(() => props.source.contentSourceId);
+const loading = computed(() => !capabilityError.value && !capabilities.value);
 /** An unavailable source has no profile schema to offer, yet keeps its saved profiles, switches and history. */
 const unavailableReason = computed(() => contentSourceUnavailableReason(props.source));
 
@@ -76,16 +84,16 @@ function captureProfile(pipeline: PipelineModel) {
     class="grid min-w-0 gap-3"
     v-bind="isFlat ? {} : { padding: Padding.Xl, radius: Radius.Xxl }"
   >
-    <component :is="isFlat ? 'h3' : 'h2'" class="text-sm font-semibold">Capture</component>
+    <component :is="isFlat ? 'h3' : 'h2'" class="text-sm font-semibold">{{ texts.capture.title }}</component>
     <p v-if="unavailableReason" class="text-sm text-muted-foreground" role="status">{{ unavailableReason }}</p>
     <ReadFailure
       v-else-if="!schema && capabilityError"
-      what="The capture settings"
+      :what="texts.read.captureSettings"
       :state="ReadState.Unavailable"
-      :retry="() => session.retryCapabilities(source.contentSourceId)"
+      :retry="retry"
     />
     <p v-else-if="!schema" class="text-sm text-muted-foreground" role="status">
-      {{ loading ? 'Loading capture settings…' : 'Capture settings are unavailable for this connection.' }}
+      {{ loading ? texts.capture.loading : texts.capture.unavailable }}
     </p>
     <template v-if="schema || unavailableReason">
       <p
@@ -95,16 +103,16 @@ function captureProfile(pipeline: PipelineModel) {
         {{ schema.fixedUrl }}
       </p>
       <p v-if="!canCapture && !unavailableReason" class="text-sm text-muted-foreground" role="status">
-        This source’s reader cannot collect on this server yet.
+        {{ texts.readerNotReady }}
       </p>
-      <ReadFailure what="The profiles" :state="pipelineState" :retry="session.refresh" />
+      <ReadFailure :what="texts.read.profiles" :state="pipelineState" :retry="session.refresh" />
       <template v-if="isReadKnown(pipelineState)">
         <ContentSourceProfileForm
           v-if="schema && canManage && !pipelineId && (!schema.fixedUrl || !pipelines.length)"
           :content-source-id="source.contentSourceId"
           :schema="schema"
         />
-        <p v-else-if="!pipelines.length" class="text-sm text-muted-foreground">No publisher profiles configured.</p>
+        <p v-else-if="!pipelines.length" class="text-sm text-muted-foreground">{{ texts.capture.noProfiles }}</p>
       </template>
       <div v-for="pipeline in pipelines" :key="pipeline.id" class="grid min-w-0 gap-3 border-t border-border pt-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -116,17 +124,17 @@ function captureProfile(pipeline: PipelineModel) {
               v-if="canRun"
               :variant="ButtonVariant.Outline"
               :is-disabled="!canCaptureProfile(pipeline)"
-              :aria-label="`Capture ${pipeline.name || source.name} now`"
+              :aria-label="texts.capture.nowOf(pipeline.name || source.name)"
               @click="captureProfile(pipeline)"
             >
-              Capture now
+              {{ texts.capture.now }}
             </Button>
             <template v-if="canManage">
-              <span>Enabled</span>
+              <span>{{ texts.capture.enabled }}</span>
               <SwitchInput
                 :model-value="pipeline.status === PipelineStatus.Active"
                 :is-disabled="pending || !['active', 'paused'].includes(pipeline.status)"
-                v-bind="{ 'aria-label': `Enable ${pipeline.name || source.name}` }"
+                v-bind="{ 'aria-label': texts.capture.enable(pipeline.name || source.name) }"
                 @update:model-value="(on: boolean) => session.setPipelinePaused(pipeline.id, !on)"
               />
             </template>
@@ -134,7 +142,7 @@ function captureProfile(pipeline: PipelineModel) {
               v-else-if="pipeline.status !== PipelineStatus.Active"
               v-bind="{ 'data-pipeline-state': pipeline.status }"
             >
-              {{ pipeline.status }}
+              {{ wordsOfCode(consoleTexts().pipelines.statuses, pipeline.status) }}
             </InertPill>
           </div>
         </div>
@@ -145,13 +153,13 @@ function captureProfile(pipeline: PipelineModel) {
           :pipeline="pipeline"
         />
         <p v-if="canRun && !unavailableReason" class="text-xs text-muted-foreground">
-          Capture now runs once using these saved limits.
+          {{ texts.capture.runsOnce }}
         </p>
         <ConsoleLink
           :to="{ kind: PlaceKind.Pipeline, id: pipeline.id, tab: PipelineTab.Logs }"
           class="text-sm text-primary underline-offset-2 hover:underline"
         >
-          View run history
+          {{ texts.capture.history }}
         </ConsoleLink>
       </div>
     </template>

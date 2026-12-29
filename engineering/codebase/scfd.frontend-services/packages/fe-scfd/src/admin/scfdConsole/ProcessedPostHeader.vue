@@ -13,6 +13,7 @@ import {
 } from '../../contracts';
 import { OverMediaStyle, UnpicturedCardFade } from '../../to-extract/presentation/display/overMedia';
 import type { ConsolePlace } from './ScfdConsole';
+import { consoleTexts } from './ConsoleLanguage';
 import ConsoleLink from './ConsoleLink.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
 import ListingOfferPill from './ListingOfferPill.vue';
@@ -28,6 +29,7 @@ import ContentSourceIcon from './ContentSourceIcon.vue';
 import ContentSourceImage from './ContentSourceImage.vue';
 import { kindGlyphOf, Glyph, ReportedKind } from './PostGlyphs';
 import { cardAnswer, provenanceLines } from './ModelAnswerWords';
+import { failureReasonWords, passStatusWords } from './ProcessingPassWords';
 import { subjectTypeWords } from './TagWords';
 import { imageSrcOf, webUrlOf } from './WebAddresses';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
@@ -51,6 +53,7 @@ const props = withDefaults(
 );
 defineSlots<{ listingStatus?(): unknown }>();
 
+const texts = computed(() => consoleTexts().processing.card);
 const tags = computed(() => props.post.tags);
 const extraction = computed(() => props.post.extraction);
 const answer = computed(() => cardAnswer(tags.value, extraction.value));
@@ -71,19 +74,20 @@ const processedTitle = computed(
     tags.value.titleEn?.trim() ||
     extraction.value?.event?.name?.trim() ||
     (tags.value.answer.rule ? props.post.title : undefined) ||
-    'Untitled processed post',
+    texts.value.untitled,
 );
 const postLanguage = computed(() => (props.post.language !== UndeterminedLanguage ? props.post.language : undefined));
 const subjectHelp = computed(() => {
-  if (tags.value.status !== ExtractionStatus.Done)
-    return [`Tagging ${tags.value.status}`, tags.value.errorType].filter(Boolean).join(' · ');
-  return tags.value.subjectType === PostSubjectType.None
-    ? 'The tagging pass found no event or listing in this post.'
-    : undefined;
+  const { status, errorType, subjectType } = tags.value;
+  if (status !== ExtractionStatus.Done)
+    return [texts.value.taggingState(passStatusWords(status)), errorType && failureReasonWords(errorType)]
+      .filter(Boolean)
+      .join(' · ');
+  return subjectType === PostSubjectType.None ? texts.value.noSubject : undefined;
 });
 const subjectLabel = computed(() =>
   props.to && tags.value.status !== ExtractionStatus.Done
-    ? `Tagging ${tags.value.status}`
+    ? texts.value.taggingState(passStatusWords(tags.value.status))
     : subjectTypeWords(tags.value.subjectType),
 );
 const removed = computed(() => props.post.status === PostStatus.Gone);
@@ -110,7 +114,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
   >
     <ul
       class="z-10 flex min-w-0 flex-wrap items-center gap-1.5 pe-10"
-      :aria-label="props.to ? 'Processed post badges' : 'Subject type and processing method'"
+      :aria-label="props.to ? texts.badges : texts.headerBadges"
     >
       <li v-if="offer" class="flex">
         <ListingOfferPill :transaction="props.listing?.transactionType" :variant="variant" />
@@ -175,7 +179,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
         :class="props.listing ? 'block h-0' : 'line-clamp-2 text-start text-sm font-semibold'"
         v-bind="{
           'data-processed-link': '',
-          'aria-label': props.listing ? props.post.title || 'Open listing' : undefined,
+          'aria-label': props.listing ? props.post.title || texts.openListing : undefined,
         }"
       >
         <template v-if="!props.listing">{{ processedTitle }}</template>
@@ -199,14 +203,14 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
           v-bind="{ 'data-post-removed': '' }"
         >
           <template #leading><PillIcon :name="Glyph.Deleted" /></template>
-          removed
+          {{ texts.removed }}
         </InertPill>
       </div>
     </div>
     <OpenOriginalButton
       v-if="original"
       :href="original"
-      :label="props.to ? 'Open the original post' : `Open the original of ${props.post.title ?? 'this post'}`"
+      :label="props.to ? texts.openOriginal : texts.openOriginalOf(props.post.title)"
       :suspect="props.post.status === PostStatus.Suspect"
       class="absolute top-3 right-3 z-20"
     />

@@ -5,19 +5,17 @@ import {
   ExtractionStatus,
   ListingOfferType,
 } from '../../contracts';
+import { wordsOfCode } from './CodeWords';
+import { consoleTexts } from './ConsoleLanguage';
 import { languageName } from './ContentSourceSections';
 import { eventDatesOf } from './DateWords';
 import { placeText, priceText } from './EventWords';
 import { ExtractionFieldKey } from './ExtractionFieldKey';
 import { commercialTypeOf, spaceUseOf, wordOf } from './ListingWords';
+import { certaintyWords } from './TagWords';
 
-/** The words of each rental term an answer's evidence carries. @internal */
-const RentalTermLabels = {
-  deposit: 'Deposit',
-  minimumStay: 'Minimum stay',
-  advanceRent: 'Advance rent',
-  utilities: 'Utilities',
-} as const;
+/** The rental terms an answer's evidence carries, in the order their rows show. @internal */
+const RentalTermKeys = ['deposit', 'minimumStay', 'advanceRent', 'utilities'] as const;
 
 /** One labelled row of the extraction section: a field's value, certainty, quotes and unsure flags. */
 export interface ExtractionRow {
@@ -53,60 +51,64 @@ export function extractionRows(
     rows.push({ key, label, value, ...(sure ? { certainty: sure } : {}), quotes: entry?.quotes ?? [], flags: [] });
   };
   const numbered = (label: string, index: number, count: number) => (count > 1 ? `${label} ${index + 1}` : label);
+  const { processing: texts, subjects } = consoleTexts();
+  const { labels } = texts.extraction;
+  const coded = (table: Readonly<Record<string, string>>, code?: string) => (code ? wordsOfCode(table, code) : code);
 
   const event = extraction.status === ExtractionStatus.Done ? extraction.event : undefined;
   if (event) {
-    add(ExtractionFieldKey.Name, 'Name', [event.name, event.editionLabel].filter(Boolean).join(' · '));
+    add(ExtractionFieldKey.Name, labels.name, [event.name, event.editionLabel].filter(Boolean).join(' · '));
     if (event.originalName && event.originalName !== event.name)
-      add(ExtractionFieldKey.OriginalName, 'Original name', event.originalName);
+      add(ExtractionFieldKey.OriginalName, labels.originalName, event.originalName);
     event.occurrences.forEach((occurrence, index) =>
       add(
         `${ExtractionFieldKey.Occurrences}[${index}]`,
-        numbered('Dates', index, event.occurrences.length),
+        numbered(labels.dates, index, event.occurrences.length),
         eventDatesOf(occurrence.starts, occurrence.ends, now) ?? occurrence.starts,
         occurrence.certaintyType,
       ),
     );
-    add(ExtractionFieldKey.Place, 'Place', placeText(event.venue, event.city, event.country));
-    add(ExtractionFieldKey.Format, 'Format', event.formatType);
-    add(ExtractionFieldKey.Access, 'Access', event.accessType);
+    add(ExtractionFieldKey.Place, labels.place, placeText(event.venue, event.city, event.country));
+    add(ExtractionFieldKey.Format, labels.format, coded(subjects.event.formats, event.formatType));
+    add(ExtractionFieldKey.Access, labels.access, coded(subjects.event.access, event.accessType));
     event.prices.forEach((price, index) =>
       add(
         `${ExtractionFieldKey.Prices}[${index}]`,
-        numbered('Price', index, event.prices.length),
+        numbered(labels.price, index, event.prices.length),
         [priceText(price), price.label].filter(Boolean).join(' '),
       ),
     );
     add(
       ExtractionFieldKey.RegistrationOpens,
-      'Registration opens',
+      labels.registrationOpens,
       quoted.get(ExtractionFieldKey.RegistrationOpens)?.value,
     );
     add(
       ExtractionFieldKey.RegistrationDeadline,
-      'Registration deadline',
+      labels.registrationDeadline,
       quoted.get(ExtractionFieldKey.RegistrationDeadline)?.value,
     );
-    add(ExtractionFieldKey.Status, 'Status', event.status);
-    add(ExtractionFieldKey.Languages, 'Event language', event.languages?.map(languageName).join(', '));
+    add(ExtractionFieldKey.Status, labels.status, coded(subjects.occurrenceStatuses, event.status));
+    add(ExtractionFieldKey.Languages, labels.eventLanguage, event.languages?.map(languageName).join(', '));
   }
   const listing = extraction.status === ExtractionStatus.Done ? extraction.listing : undefined;
   if (listing) {
-    add(ExtractionFieldKey.OfferType, 'Offer', listing.offerType);
-    add(ExtractionFieldKey.PropertyType, 'Property', wordOf(listing.propertyType));
-    add(ExtractionFieldKey.SpaceUse, 'Advertised use', spaceUseOf(listing.space?.useType));
-    add(ExtractionFieldKey.SpaceCommercialType, 'Commercial type', commercialTypeOf(listing.space?.commercialType));
-    add(ExtractionFieldKey.SpaceLevel, 'Level', wordOf(listing.space?.level));
-    add(ExtractionFieldKey.Price, 'Price', priceText(listing.price, listing.offerType === ListingOfferType.Rent));
+    add(ExtractionFieldKey.OfferType, labels.offer, coded(texts.offers, listing.offerType));
+    add(ExtractionFieldKey.PropertyType, labels.property, wordOf(listing.propertyType));
+    add(ExtractionFieldKey.SpaceUse, labels.advertisedUse, spaceUseOf(listing.space?.useType));
+    add(ExtractionFieldKey.SpaceCommercialType, labels.commercialType, commercialTypeOf(listing.space?.commercialType));
+    add(ExtractionFieldKey.SpaceLevel, labels.level, wordOf(listing.space?.level));
+    add(ExtractionFieldKey.Price, labels.price, priceText(listing.price, listing.offerType === ListingOfferType.Rent));
     if (listing.rooms !== undefined && listing.rooms !== null)
-      add(ExtractionFieldKey.Rooms, 'Rooms', String(listing.rooms));
+      add(ExtractionFieldKey.Rooms, labels.rooms, String(listing.rooms));
     if (listing.areaM2 !== undefined && listing.areaM2 !== null)
-      add(ExtractionFieldKey.AreaM2, 'Area', `${listing.areaM2} m²`);
-    add(ExtractionFieldKey.Location, 'Location', placeText(listing.district, listing.city));
-    for (const [term, label] of Object.entries(RentalTermLabels)) {
+      add(ExtractionFieldKey.AreaM2, labels.area, texts.extraction.area(listing.areaM2));
+    add(ExtractionFieldKey.Location, labels.location, placeText(listing.district, listing.city));
+    for (const term of RentalTermKeys) {
       const path = `${ExtractionFieldKey.RentalTerms}.${term}`;
       const entry = quoted.get(path);
-      add(path, label, entry?.value ?? entry?.certaintyType);
+      const known = entry?.certaintyType ? certaintyWords(entry.certaintyType) : undefined;
+      add(path, texts.extraction.rentalTerms[term], entry?.value ?? known);
     }
   }
 

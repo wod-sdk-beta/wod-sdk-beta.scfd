@@ -16,7 +16,10 @@ import {
 } from '../../contracts';
 
 import BackLink from './BackLink.vue';
+import { wordsOfCode } from './CodeWords';
 import ConsoleLink from './ConsoleLink.vue';
+import { consoleTexts } from './ConsoleLanguage';
+import { createLatestRead, createReadSlot } from './ConsoleRead';
 import { eventKindIconOf } from './EventKindIcons';
 
 import ParkedPassPill from './ParkedPassPill.vue';
@@ -25,14 +28,15 @@ import PostCardDates from './PostCardDates.vue';
 import ProcessedPostHeader from './ProcessedPostHeader.vue';
 import ProcessingPasses from './ProcessingPasses.vue';
 import { useScfdConsole } from './ScfdConsole';
+import { useLanguageRead } from './UseLanguageRead';
 
-import { certaintyTone, subjectTypeWords, tagFlagLabel } from './TagWords';
+import { failureReasonWords, passStatusWords, PassWords } from './ProcessingPassWords';
+import { certaintyTone, certaintyWords, subjectTypeWords, tagFlagLabel } from './TagWords';
 import { extractionRows } from './ExtractionRowWords';
 
 import { languageName, UndeterminedLanguage } from './ContentSourceSections';
 
 import { webUrlOf } from './WebAddresses';
-import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 
@@ -48,45 +52,54 @@ import { ExtractionFieldKey } from './ExtractionFieldKey';
 defineOptions({ name: 'ProcessedPostPanel' });
 const props = defineProps<{ contentSourceId: string; postId: string }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().processing);
 const source = computed(() => session.overviewOf(props.contentSourceId));
 const headerContentSource = computed(
   () => source.value ?? { contentSourceId: props.contentSourceId, platformInstanceType: PlatformInstanceType.Other },
 );
-const details = shallowRef<ContentSourceProcessedPostDetailsModel>();
+const {
+  data: details,
+  state,
+  land,
+  reset,
+} = createReadSlot<ContentSourceProcessedPostDetailsModel | undefined>(undefined, { canBeMissing: true });
 const captured = shallowRef<ContentSourcePostModel>();
 /** Whether the captured post, which holds every image, could not be read. */
 const capturedFailed = shallowRef(false);
-const state = shallowRef<ReadState>(ReadState.Loading);
-let read: AbortController | null = null;
 
-async function load() {
-  read?.abort();
-  const controller = new AbortController();
-  read = controller;
-  state.value = ReadState.Loading;
-  details.value = undefined;
+const read = createLatestRead(async (signal) => {
+  relabel.cancel();
+  reset();
   captured.value = undefined;
   capturedFailed.value = false;
   session.pageTitle.value = undefined;
   const { contentSourceId, postId } = props;
-  const [result, posts] = await Promise.all([
-    session.readContentSourceProcessedPost(contentSourceId, postId, controller.signal),
-    session.queryContentSourcePosts(contentSourceId, { postId, limit: 1 }, controller.signal),
-  ]);
-  if (controller.signal.aborted) return;
-  if (!result.ok) {
-    state.value = result.failure.status === HttpStatus.NotFound ? ReadState.Missing : ReadState.Unavailable;
-    return;
-  }
-  state.value = ReadState.Ready;
-  if (posts.ok) captured.value = posts.value.items.find((item) => item.postId === postId);
-  capturedFailed.value = !posts.ok;
-  details.value = result.value;
-  session.pageTitle.value = result.value.post.title;
-}
-watch(() => [props.contentSourceId, props.postId], load, { immediate: true });
+  await land(signal, async () => {
+    const [post, posts] = await Promise.all([
+      session.readContentSourceProcessedPost(contentSourceId, postId, signal),
+      session.queryContentSourcePosts(contentSourceId, { postId, limit: 1 }, signal),
+    ]);
+    if (post.ok && !signal.aborted) {
+      session.pageTitle.value = post.value.post.title;
+      if (posts.ok) captured.value = posts.value.items.find((item) => item.postId === postId);
+      capturedFailed.value = !posts.ok;
+    }
+    return post;
+  });
+});
+/** Reads the post's labels in the next language; the one on screen stays until they land. */
+const relabel = createLatestRead(async (signal) => {
+  if (!details.value) return;
+  const result = await session.readContentSourceProcessedPost(props.contentSourceId, props.postId, signal);
+  if (signal.aborted) return;
+  if (result.ok) details.value = result.value;
+  else session.reportReadFailure(consoleTexts().shared.notRefreshed(texts.value.read.post), result.failure);
+});
+watch(() => [props.contentSourceId, props.postId], read.start, { immediate: true });
+useLanguageRead(relabel.start);
 onScopeDispose(() => {
-  read?.abort();
+  read.cancel();
+  relabel.cancel();
   session.pageTitle.value = undefined;
 });
 
@@ -106,9 +119,7 @@ const otherDomains = computed(() => tags.value?.domains.filter((domain) => !doma
 const extracted = computed(() =>
   extraction.value ? extractionRows(extraction.value, details.value?.evidence ?? []) : undefined,
 );
-const extractionLabel = computed(() =>
-  extraction.value?.useCaseType === ExtractionUseCaseType.ExtractListing ? 'Listing extraction' : 'Event extraction',
-);
+const extractionLabel = computed(() => PassWords[extraction.value?.useCaseType ?? ExtractionUseCaseType.ExtractEvent]);
 const removed = computed(() => post.value?.status === PostStatus.Gone);
 const original = computed(() => (removed.value ? undefined : webUrlOf(post.value?.url)));
 /** The English title the tagging pass wrote, unless it only repeats the post's own title. */
@@ -125,10 +136,10 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
 </script>
 
 <template>
-  <div class="@container flex min-w-0 flex-col gap-5" role="region" aria-label="Processed post">
+  <div class="@container flex min-w-0 flex-col gap-5" role="region" :aria-label="texts.page.title">
     <BackLink
       :to="{ kind: PlaceKind.Source, id: props.contentSourceId, tab: ContentSourceTab.Processed }"
-      :label="`Processed posts of ${source?.name ?? 'the source'}`"
+      :label="texts.page.back(source?.name)"
     />
 
     <header
@@ -153,36 +164,36 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
           />
           <span v-if="postLanguage" class="inline-flex items-center gap-1" v-bind="{ 'data-post-language': '' }">
             <PillIcon :name="Glyph.Language" />
-            Post language · {{ languageName(postLanguage) }}
+            {{ texts.page.language(languageName(postLanguage)) }}
           </span>
           <InertPill v-if="removed" :variant="InertPillVariant.Outline" v-bind="{ 'data-post-removed': '' }">
             <template #leading><PillIcon :name="Glyph.Deleted" /></template>
-            removed
+            {{ texts.card.removed }}
           </InertPill>
         </div>
       </div>
     </header>
 
     <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
-      Reading the processed post…
+      {{ texts.page.loading }}
     </p>
     <div v-else-if="state === ReadState.Unavailable" class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <ReadFailure what="This processed post" :state="state" :retry="load" />
+      <ReadFailure :what="texts.read.post" :state="state" :retry="read.start" />
       <ConsoleLink
         :to="{ kind: PlaceKind.Source, id: props.contentSourceId, tab: ContentSourceTab.Posts, post: props.postId }"
         class="text-sm text-primary hover:underline"
       >
-        Open the post
+        {{ texts.page.openPost }}
       </ConsoleLink>
     </div>
     <div v-else-if="state === ReadState.Missing" class="rounded-2xl border border-border bg-card p-2">
-      <EmptyState title="This post is not processed yet" description="No AI pass has read it.">
+      <EmptyState :title="texts.page.missing" :description="texts.page.missingHint">
         <template #actions>
           <ConsoleLink
             :to="{ kind: PlaceKind.Source, id: props.contentSourceId, tab: ContentSourceTab.Posts, post: props.postId }"
             class="text-sm text-primary hover:underline"
           >
-            Open the post
+            {{ texts.page.openPost }}
           </ConsoleLink>
         </template>
       </EmptyState>
@@ -193,15 +204,15 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
     >
       <div
         class="min-w-0 overflow-hidden rounded-2xl border border-border bg-card @5xl:col-start-1"
-        aria-label="Post header"
+        :aria-label="texts.page.header"
         role="group"
       >
         <ProcessedPostHeader :source="headerContentSource" :post="post" :image-urls="imageUrls" />
         <ReadFailure
           v-if="capturedFailed"
-          what="The captured post and its images"
+          :what="texts.read.captured"
           :state="ReadState.Unavailable"
-          :retry="load"
+          :retry="read.start"
           class="p-4"
         />
       </div>
@@ -210,9 +221,9 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
         class="grid min-w-0 items-start gap-5 @2xl:grid-cols-2 @5xl:col-start-2 @5xl:row-span-2 @5xl:row-start-1 @5xl:grid-cols-1"
         v-bind="{ 'data-processed-side': '' }"
       >
-        <section aria-label="Tags" :class="SectionClass">
+        <section :aria-label="texts.tags.title" :class="SectionClass">
           <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-lg font-semibold">Tags</h2>
+            <h2 class="text-lg font-semibold">{{ texts.tags.title }}</h2>
             <ParkedPassPill
               v-if="tags.isParked"
               :post-id="props.postId"
@@ -223,40 +234,42 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
             />
           </div>
           <p v-if="tags.status !== ExtractionStatus.Done" class="mt-3 text-sm text-destructive" role="status">
-            Tagging {{ tags.status }}
-            <template v-if="tags.errorType">· {{ tags.errorType }}</template>
+            {{ texts.card.taggingState(passStatusWords(tags.status)) }}
+            <template v-if="tags.errorType">· {{ failureReasonWords(tags.errorType) }}</template>
           </p>
           <template v-else>
             <dl class="mt-3 grid gap-3 text-sm">
               <div class="flex flex-wrap gap-x-8 gap-y-3">
                 <div>
-                  <dt :class="TermClass">Subject type</dt>
+                  <dt :class="TermClass">{{ texts.tagFields.subjectType }}</dt>
                   <dd class="mt-1">
                     <InertPill :variant="InertPillVariant.Info">{{ subjectTypeWords(tags.subjectType) }}</InertPill>
                   </dd>
                 </div>
                 <div v-if="tags.timeframeType">
-                  <dt :class="TermClass">Timeframe</dt>
+                  <dt :class="TermClass">{{ texts.tagFields.timeframe }}</dt>
                   <dd class="mt-1">
-                    <InertPill :variant="InertPillVariant.Dashed">{{ tags.timeframeType }}</InertPill>
+                    <InertPill :variant="InertPillVariant.Dashed">
+                      {{ wordsOfCode(texts.timeframes, tags.timeframeType) }}
+                    </InertPill>
                   </dd>
                 </div>
                 <div v-if="typeof tags.confidence === 'number'">
-                  <dt :class="TermClass">Confidence</dt>
+                  <dt :class="TermClass">{{ texts.tags.confidence }}</dt>
                   <dd class="mt-1 font-medium">{{ Math.round(tags.confidence * 100) }}%</dd>
                 </div>
               </div>
               <div v-if="primary">
-                <dt :class="TermClass">Primary domain</dt>
+                <dt :class="TermClass">{{ texts.tags.primaryDomain }}</dt>
                 <dd class="mt-1 grid min-w-0 justify-items-start gap-1">
                   <InertPill :variant="InertPillVariant.Outline" is-shrinkable>{{ primary.label }}</InertPill>
                   <span class="font-mono text-xs break-all text-muted-foreground">{{ primary.key }}</span>
                 </dd>
               </div>
               <div v-if="otherDomains.length">
-                <dt :class="TermClass">Other domains</dt>
+                <dt :class="TermClass">{{ texts.tags.otherDomains }}</dt>
                 <dd class="mt-1">
-                  <ul class="flex min-w-0 flex-wrap gap-1.5" aria-label="Other domains">
+                  <ul class="flex min-w-0 flex-wrap gap-1.5" :aria-label="texts.tags.otherDomains">
                     <li v-for="domain in otherDomains" :key="domain.key" class="flex">
                       <InertPill is-shrinkable v-bind="{ title: domain.key }">{{ domain.label }}</InertPill>
                     </li>
@@ -264,37 +277,37 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
                 </dd>
               </div>
               <div v-if="tags.topics.length">
-                <dt :class="TermClass">Topics</dt>
+                <dt :class="TermClass">{{ texts.tagFields.topics }}</dt>
                 <dd class="mt-1">
-                  <ul class="flex min-w-0 flex-wrap gap-1.5" aria-label="Topics">
+                  <ul class="flex min-w-0 flex-wrap gap-1.5" :aria-label="texts.tagFields.topics">
                     <li v-for="topic in tags.topics" :key="topic" class="flex">
-                      <InertPill :variant="InertPillVariant.Dashed" is-shrinkable>#{{ topic }}</InertPill>
+                      <InertPill :variant="InertPillVariant.Dashed" is-shrinkable>{{ `#${topic}` }}</InertPill>
                     </li>
                   </ul>
                 </dd>
               </div>
               <div v-if="tags.about">
-                <dt :class="TermClass">About</dt>
+                <dt :class="TermClass">{{ texts.tagFields.about }}</dt>
                 <dd class="mt-0.5 break-words">{{ tags.about }}</dd>
               </div>
             </dl>
             <p v-if="!tags.isCurrent" class="mt-3">
-              <InertPill :variant="InertPillVariant.Warning">tags from an earlier text</InertPill>
+              <InertPill :variant="InertPillVariant.Warning">{{ texts.tags.earlierText }}</InertPill>
             </p>
-            <ul v-if="tags.flags.length" class="mt-3 grid gap-2" aria-label="Unsure tags">
+            <ul v-if="tags.flags.length" class="mt-3 grid gap-2" :aria-label="texts.tags.unsure">
               <li v-for="flag in tags.flags" :key="flag.field" class="grid justify-items-start gap-1 text-xs">
-                <InertPill :variant="InertPillVariant.Warning">? {{ tagFlagLabel(flag.field) }}</InertPill>
+                <InertPill :variant="InertPillVariant.Warning">{{ `? ${tagFlagLabel(flag.field)}` }}</InertPill>
                 <span class="min-w-0 break-words">
                   {{ flag.reason }}
-                  <template v-if="flag.proposed">→ {{ flag.proposed }}</template>
+                  <template v-if="flag.proposed">{{ `→ ${flag.proposed}` }}</template>
                 </span>
               </li>
             </ul>
           </template>
         </section>
 
-        <section aria-label="Links" :class="SectionClass">
-          <h2 class="text-lg font-semibold">Links</h2>
+        <section :aria-label="texts.page.links" :class="SectionClass">
+          <h2 class="text-lg font-semibold">{{ texts.page.links }}</h2>
           <div class="mt-3 flex flex-wrap items-center gap-3">
             <ConsoleLink
               :to="{
@@ -305,10 +318,10 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
               }"
               :class="LinkClass"
             >
-              Open post
+              {{ texts.page.postLink }}
             </ConsoleLink>
             <a v-if="original" :href="original" target="_blank" rel="noopener noreferrer" :class="LinkClass">
-              Open original
+              {{ texts.page.originalLink }}
               <Icon :icon="ArrowUpRight" :size="14" />
             </a>
           </div>
@@ -318,15 +331,17 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
       <div class="@container/main grid min-w-0 gap-5 @5xl:col-start-1">
         <section v-if="extraction && extracted" :aria-label="extractionLabel" :class="SectionClass">
           <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-lg font-semibold">Extraction</h2>
+            <h2 class="text-lg font-semibold">{{ texts.extraction.title }}</h2>
             <InertPill v-if="extraction.roleType" :variant="InertPillVariant.Neutral" v-bind="{ 'data-role': '' }">
-              {{ extraction.roleType }}
+              {{ wordsOfCode(consoleTexts().subjects.roles, extraction.roleType) }}
             </InertPill>
             <template v-if="extraction.status !== ExtractionStatus.Done">
               <InertPill :variant="InertPillVariant.Warning" v-bind="{ 'data-status': '' }">
-                {{ extraction.status }}
+                {{ passStatusWords(extraction.status) }}
               </InertPill>
-              <span v-if="extraction.errorType" class="text-sm text-muted-foreground">{{ extraction.errorType }}</span>
+              <span v-if="extraction.errorType" class="text-sm text-muted-foreground">
+                {{ failureReasonWords(extraction.errorType) }}
+              </span>
             </template>
             <ParkedPassPill
               v-if="extraction.isParked"
@@ -337,7 +352,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
               :error-type="extraction.errorType"
             />
           </div>
-          <ul v-if="extracted.rows.length" class="mt-2 divide-y divide-border" aria-label="Extracted fields">
+          <ul v-if="extracted.rows.length" class="mt-2 divide-y divide-border" :aria-label="texts.extraction.fields">
             <li
               v-for="row in extracted.rows"
               :key="row.key"
@@ -363,7 +378,7 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
                     :variant="certaintyTone(row.certainty)"
                     v-bind="{ 'data-certainty': '' }"
                   >
-                    {{ row.certainty }}
+                    {{ certaintyWords(row.certainty) }}
                   </InertPill>
                 </p>
                 <p
@@ -372,10 +387,10 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
                   class="flex flex-wrap items-center gap-2 text-xs"
                   v-bind="{ 'data-flag': flag.field }"
                 >
-                  <InertPill :variant="InertPillVariant.Warning">? unsure</InertPill>
+                  <InertPill :variant="InertPillVariant.Warning">{{ texts.extraction.unsure }}</InertPill>
                   <span class="min-w-0 break-words">
                     {{ flag.reason }}
-                    <template v-if="flag.proposed">→ {{ flag.proposed }}</template>
+                    <template v-if="flag.proposed">{{ `→ ${flag.proposed}` }}</template>
                   </span>
                 </p>
                 <blockquote
@@ -384,26 +399,26 @@ const LinkClass = `inline-flex h-9 items-center gap-1.5 rounded-lg border border
                   class="border-s-2 border-border ps-3 text-sm break-words text-muted-foreground italic"
                   v-bind="{ 'data-evidence': '' }"
                 >
-                  “{{ quote }}”
+                  {{ texts.extraction.quoted(quote) }}
                 </blockquote>
               </div>
             </li>
           </ul>
           <div v-if="extracted.strayFlags.length" class="mt-3 border-t border-border pt-3">
-            <h3 class="text-sm text-muted-foreground">Other unsure fields</h3>
+            <h3 class="text-sm text-muted-foreground">{{ texts.extraction.otherUnsure }}</h3>
             <ul
               class="mt-2 grid gap-x-4 gap-y-2 text-xs @lg/main:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]"
-              aria-label="Other unsure fields"
+              :aria-label="texts.extraction.otherUnsure"
             >
               <li
                 v-for="flag in extracted.strayFlags"
                 :key="flag.field"
                 class="grid justify-items-start gap-1 @lg/main:col-span-2 @lg/main:grid-cols-subgrid @lg/main:items-start"
               >
-                <InertPill :variant="InertPillVariant.Warning" is-shrinkable>? {{ flag.field }}</InertPill>
+                <InertPill :variant="InertPillVariant.Warning" is-shrinkable>{{ `? ${flag.field}` }}</InertPill>
                 <span class="min-w-0 break-words">
                   {{ flag.reason }}
-                  <template v-if="flag.proposed">→ {{ flag.proposed }}</template>
+                  <template v-if="flag.proposed">{{ `→ ${flag.proposed}` }}</template>
                 </span>
               </li>
             </ul>

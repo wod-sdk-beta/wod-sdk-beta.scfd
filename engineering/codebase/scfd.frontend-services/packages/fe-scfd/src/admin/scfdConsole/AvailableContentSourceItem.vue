@@ -11,8 +11,10 @@ import {
   ScfdScopeConstants,
 } from '../../contracts';
 
+import { codeToWords } from '../../to-extract/foundation/formatters/Text';
 import { catalogChannelsText, catalogHostsText, catalogOffText, CatalogKinds } from './AvailableContentSourceWords';
 
+import { consoleTexts } from './ConsoleLanguage';
 import ConsoleLink from './ConsoleLink.vue';
 import { useScfdConsole } from './ScfdConsole';
 
@@ -26,12 +28,15 @@ const props = withDefaults(defineProps<{ entry: CatalogContentSourceModel; view?
   view: GalleryView.Cards,
 });
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().sources.available);
 const { pending } = session;
 const turning = ref(false);
 const isRow = computed(() => props.view === GalleryView.Rows);
 const canTurnOn = computed(() => session.canOperate.value && session.can(ScfdScopeConstants.contentSourcesManage));
 const platformInstanceType = computed(() => props.entry.hosts[0]?.platformInstanceType ?? PlatformInstanceType.Other);
-const kind = computed(() => CatalogKinds.find((item) => item.kind === props.entry.type)?.pill ?? props.entry.type);
+const kind = computed(
+  () => CatalogKinds.find((item) => item.kind === props.entry.type)?.pill ?? codeToWords(props.entry.type),
+);
 const isOff = computed(() => props.entry.status === CatalogStatus.Off);
 
 async function turnOn() {
@@ -77,7 +82,7 @@ async function turnOn() {
       <ul
         v-if="isOff && props.entry.contentSources.length"
         class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
-        aria-label="Its sources"
+        :aria-label="texts.itsSources"
       >
         <li v-for="source in props.entry.contentSources" :key="source.contentSourceId" class="min-w-0">
           <ConsoleLink
@@ -90,23 +95,19 @@ async function turnOn() {
       </ul>
     </div>
     <div class="col-span-full flex" :class="isRow ? 'sm:col-span-1 sm:justify-end' : 'mt-auto'">
-      <Tooltip
-        content="Only an SCFD operator who manages sources can turn a source on."
-        :is-disabled="canTurnOn"
-        :open-delay="200"
-      >
+      <Tooltip :content="texts.turnOnDenied" :is-disabled="canTurnOn" :open-delay="200">
         <span
           :tabindex="canTurnOn ? undefined : 0"
           class="max-sm:w-full phone:[&>button]:min-h-11 max-sm:[&>button]:w-full rounded-md"
           :class="FocusRing.Flush"
         >
           <Button
-            v-bind="{ 'aria-label': `Turn on ${props.entry.name}` }"
+            v-bind="{ 'aria-label': texts.turnOnName(props.entry.name) }"
             :is-disabled="!canTurnOn || pending"
             :is-loading="turning"
             @click="turnOn"
           >
-            Turn on
+            {{ texts.turnOn }}
           </Button>
         </span>
       </Tooltip>

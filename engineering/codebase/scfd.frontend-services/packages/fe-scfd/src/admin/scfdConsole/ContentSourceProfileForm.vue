@@ -3,6 +3,7 @@ import { computed, ref, useId, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
 import { type PipelineModel, type PipelineUpdate, ScfdScopeConstants } from '../../contracts';
+import { consoleTexts } from './ConsoleLanguage';
 import { useScfdConsole } from './ScfdConsole';
 import { profileLimitValue, type ContentSourceProfileSchema } from './ContentSourceProfileSchema';
 import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
@@ -11,12 +12,13 @@ import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 defineOptions({ name: 'ContentSourceProfileForm' });
 const props = defineProps<{ contentSourceId: string; schema: ContentSourceProfileSchema; pipeline?: PipelineModel }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().settings.profile);
 const formId = useId();
 const url = ref('');
 /** Each bound as the text its input holds; `Number` reads it back. */
 const values = ref<Record<string, string>>({});
 const profileUrl = computed(() => props.schema.fixedUrl ?? url.value.trim());
-const createLabel = computed(() => (props.schema.fixedUrl ? 'Create pipeline' : 'Add profile'));
+const createLabel = computed(() => (props.schema.fixedUrl ? texts.value.create : texts.value.add));
 const disabled = computed(
   () => session.pending.value || !session.canOperate.value || !session.can(ScfdScopeConstants.pipelinesManage),
 );
@@ -64,7 +66,7 @@ async function save() {
 </script>
 
 <template>
-  <form class="grid min-w-0 gap-3" :aria-label="pipeline ? 'Profile limits' : createLabel" @submit.prevent="save">
+  <form class="grid min-w-0 gap-3" :aria-label="pipeline ? texts.limits : createLabel" @submit.prevent="save">
     <div v-if="!pipeline" class="grid gap-1.5">
       <p v-if="schema.fixedUrl" class="text-sm wrap-anywhere">{{ schema.fixedUrl }}</p>
       <label v-else :for="`${formId}-url`" class="text-sm font-medium">{{ schema.title }}</label>
@@ -99,9 +101,9 @@ async function save() {
         </p>
       </div>
       <Button :type="ButtonType.Submit" :variant="ButtonVariant.Outline" :is-disabled="disabled || !valid">
-        {{ pipeline ? 'Save limits' : createLabel }}
+        {{ pipeline ? texts.save : createLabel }}
       </Button>
     </div>
-    <p v-if="!pipeline" class="text-xs text-muted-foreground">Saved for manual runs. No collection is scheduled.</p>
+    <p v-if="!pipeline" class="text-xs text-muted-foreground">{{ texts.manualOnly }}</p>
   </form>
 </template>

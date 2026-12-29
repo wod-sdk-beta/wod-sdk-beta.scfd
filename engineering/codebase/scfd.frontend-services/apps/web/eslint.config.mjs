@@ -7,6 +7,32 @@ function disallow(layers) {
   return ['error', { patterns: layers.flatMap((layer) => [`**/${layer}`, `**/${layer}/**`]) }];
 }
 
+/** No text of a reader's in a template: it belongs to the language's texts (`texts/texts.md`). */
+const noBareStrings = [
+  'error',
+  {
+    allowlist: ['SCFD', 'app', 'api', '(', ')', ',', '.', '·', '—', '–', ':', '/', '%', '+', '…'],
+    attributes: {
+      '/.+/': [
+        'title',
+        'aria-label',
+        'aria-description',
+        'aria-placeholder',
+        'aria-roledescription',
+        'aria-valuetext',
+        'alt',
+        'label',
+        'placeholder',
+        'content',
+        'what',
+        'heading',
+        'description',
+      ],
+    },
+    directives: ['v-text'],
+  },
+];
+
 export default [
   // `.local/` holds local scratch such as copied vite deps; git ignores it too (root .gitignore).
   { ignores: ['dist/**', 'node_modules/**', 'coverage/**', '.local/**'] },
@@ -26,6 +52,7 @@ export default [
       'vue/html-self-closing': ['warn', { html: { void: 'always', normal: 'never', component: 'always' } }],
     },
   },
+  { files: ['src/**/*.vue'], rules: { 'vue/no-bare-strings-in-template': noBareStrings } },
   { files: ['*.mjs', 'scripts/**/*.mjs', '*config.ts'], languageOptions: { globals: globals.node } },
   {
     files: ['src/domain/**/*.ts'],

@@ -1,6 +1,7 @@
 /** The words the Sources area speaks (source, publisher, section, collection, subscriber), never engine terms. */
 
-import { PlatformInstanceType, type ContentSourceReadMethod } from '../../contracts';
+import { PlatformInstanceType } from '../../contracts';
+import { consoleTable, consoleTexts } from './ConsoleLanguage';
 
 /** The platforms the icon draws as a social network (icon `social`). @internal */
 const SocialTypes: readonly string[] = [
@@ -39,25 +40,10 @@ export const GalleryView = {
 export type GalleryView = (typeof GalleryView)[keyof typeof GalleryView];
 
 /** The lowercase labels in a source's reading and collection controls. */
-export const ContentSourceControlLabels = {
-  RunNow: 'run now',
-  LastSuccessfulCollection: 'last successful collection',
-  NextScheduledRun: 'next scheduled run',
-  NoCollectionYet: 'no collection yet',
-  NotScheduled: 'not scheduled',
-  Scheduled: 'scheduled',
-  Due: 'due',
-  StartFailed: "couldn't start",
-  StopFailed: "couldn't stop",
-} as const;
+export const ContentSourceControlLabels = consoleTable((texts) => texts.sources.controls);
 
 /** The filter summary's words on the source lists: `12 of 40 sources`, `12 / 40` when narrow. */
-export const ContentSourceListSummaryLabels = { match: '{matched} of {total} sources' } as const;
-
-/** Counts a noun: `1 source`, `3 sources`. */
-export function plural(count: number, word: string, many = `${word}s`) {
-  return `${count} ${count === 1 ? word : many}`;
-}
+export const ContentSourceListSummaryLabels = consoleTable((texts) => texts.sources.listSummary);
 
 /** The venue and city stated in a collected post. */
 export function contentSourcePostPlace(venue?: string, city?: string) {
@@ -74,28 +60,12 @@ export function readMethodOf(platformInstanceType: string): ReadMethod {
 }
 
 /** The read method in words, for an icon's title. */
-export const ReadMethodWords: Record<ReadMethod, string> = {
-  site: 'read from its website',
-  telegram: 'read from Telegram',
-  instagram: 'read from Instagram',
-  social: 'read from a social network',
-  branch: 'a branch',
-};
-
-/** How the way a website is read sounds in an icon's title. */
-export const ContentSourceReadMethodWords: Record<ContentSourceReadMethod, string> = {
-  page: 'a page',
-  sitemap: 'its sitemap',
-  feed: 'a feed',
-  api: 'an API',
-};
+export const ReadMethodWords: Record<ReadMethod, string> = consoleTable((texts) => texts.sources.readMethods);
 
 /** An icon's title: the platform's words, and for a website how it is read: `read from its website, from a feed`. */
 export function readMethodTitleOf(platformInstanceType: string, readMethod?: string) {
-  const title = ReadMethodWords[readMethodOf(platformInstanceType)];
-  const way =
-    readMethod && readMethod in ContentSourceReadMethodWords
-      ? ContentSourceReadMethodWords[readMethod as ContentSourceReadMethod]
-      : '';
-  return platformInstanceType === PlatformInstanceType.Other && way ? `${title}, from ${way}` : title;
+  const websiteTitles: Partial<Record<string, string>> = consoleTexts().sources.websiteReadMethods;
+  const websiteTitle =
+    platformInstanceType === PlatformInstanceType.Other && readMethod ? websiteTitles[readMethod] : undefined;
+  return websiteTitle ?? ReadMethodWords[readMethodOf(platformInstanceType)];
 }

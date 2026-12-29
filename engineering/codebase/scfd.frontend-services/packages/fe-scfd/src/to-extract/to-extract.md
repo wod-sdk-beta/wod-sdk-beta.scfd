@@ -11,25 +11,34 @@ The staged components and styles are listed in [presentation/presentation.md](pr
 The SDK target is the same folder under `src/`. After the move SCFD imports each name from
 `@wod-sdk-beta/fe/foundation/{slice}` and deletes the file here.
 
-| File under `foundation/`                             | Holds                                                                        | SCFD uses it in                                   |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------- |
-| `datetime/TimeUnits.ts`                              | unit constants; the SDK's internal `MsPer*` fold into them                   | settings, runs, heatmap, subjects                 |
-| `datetime/Weekday.ts`                                | `Weekday` (Sunday 0), `WeekFromMonday`, `isoWeekdayOf`                       | `PipelineSchedule`                                |
-| `datetime/WallClock.ts`                              | `wallClockIn`, `instantAt` for a time zone given                             | the formatters below                              |
-| `datetime/IsoInstant.ts`                             | `instantOf`, `isDayOnly`                                                     | `DateWords`                                       |
-| `formatters/Age.ts`                                  | `formatAge`, `formatAgo`, `formatShortAge`                                   | `DateWords`: `ageOf`, `agoOf`, `shortAgeOf`       |
-| `formatters/Span.ts`                                 | `formatSpan`, `formatElapsed`                                                | `DateWords`, `CollectionScheduleWords`            |
-| `formatters/Duration.ts`                             | `formatLatency`, `formatMeasuredDuration`, beside `formatDuration`           | `ModelAnswerWords`, `PipelineSchedule`            |
-| `formatters/Count.ts`                                | `formatShortCount`                                                           | `ModelAnswerWords`                                |
-| `formatters/Money.ts`                                | `formatMicroUsd`                                                             | `ModelAnswerWords`                                |
-| `formatters/Text.ts`                                 | `codeToWords`, `toSentence`                                                  | the run, stop reason, revision and overview words |
-| `i18n/DateFormatters.ts`                             | clock, when, date, date and time, calendar day, date range                   | `DateWords`                                       |
-| `http/HttpStatus.ts`                                 | `HttpStatus` names                                                           | the client, the post, subject and failure views   |
-| `net/signalr/CreateHubClient.ts`                     | `createHubClient`: a SignalR hub that is opened again when it fails or drops | `CreateRunFeedClient`                             |
-| `primitives/anchoredPositioner/ExtendedPlacement.ts` | the aligned placements `Placement` lacks                                     | processed post views                              |
+| File under `foundation/`                                 | Holds                                                                                         | SCFD uses it in                                   |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `datetime/TimeUnits.ts`                                  | unit constants; the SDK's internal `MsPer*` fold into them                                    | settings, runs, heatmap, subjects                 |
+| `datetime/Weekday.ts`                                    | `Weekday` (Sunday 0), `WeekFromMonday`, `isoWeekdayOf`                                        | `PipelineSchedule`                                |
+| `datetime/WallClock.ts`                                  | `wallClockIn`, `instantAt` for a time zone given                                              | the formatters below                              |
+| `datetime/IsoInstant.ts`                                 | `instantOf`, `isDayOnly`                                                                      | `DateWords`                                       |
+| `formatters/Age.ts`                                      | `formatAge`, `formatAgo`, `formatShortAge`                                                    | `DateWords`: `ageOf`, `agoOf`, `shortAgeOf`       |
+| `formatters/Span.ts`                                     | `formatSpan`, `formatElapsed`                                                                 | `DateWords`, `CollectionScheduleWords`            |
+| `formatters/Duration.ts`                                 | `formatLatency`, `formatMeasuredDuration`, beside `formatDuration`                            | `ModelAnswerWords`, `PipelineSchedule`            |
+| `formatters/Count.ts`                                    | `formatShortCount`                                                                            | `ModelAnswerWords`                                |
+| `formatters/Money.ts`                                    | `formatMicroUsd`                                                                              | `ModelAnswerWords`                                |
+| `formatters/Text.ts`                                     | `codeToWords`, `toSentence`                                                                   | `CodeWords`, `RunWords`, state and overview words |
+| `i18n/DateFormatters.ts`                                 | clock, when, date, date and time, calendar day, date range, each in the order of its language | `DateWords`                                       |
+| `i18n/UiLanguage.ts`                                     | `UiLanguage`: en, ru, uz, their own names and tags ([spec](foundation/i18n/i18n.md))          | `ConsoleLanguage`, `HostLanguage`                 |
+| `i18n/LanguageTexts.ts`                                  | `createLanguageTexts`: texts that load by language                                            | `ConsoleLanguage`, `HostLanguage`                 |
+| `i18n/LoadedLanguage.ts`                                 | `createLoadedLanguage`: a language that shows once its texts are here                         | `ConsoleLanguage`                                 |
+| `i18n/LanguagePreference.ts`                             | `createLanguagePreference`, `matchLanguage`: the kept choice, else the browser's              | `HostLanguage`                                    |
+| `i18n/UseDocumentLanguage.ts`                            | `useDocumentLanguage`: `<html lang>`                                                          | `HostLanguage`                                    |
+| `i18n/PluralForms.ts`                                    | `pluralFormOf`, `countEnglish`, `countRussian`, `russianNoun`, `countUzbek`                   | the texts                                         |
+| `i18n/NumberFormatters.ts`                               | `formatNumber`, `formatMoney` for languages a browser lacks                                   | the texts                                         |
+| `i18n/RussianSdkMessages.ts`, `i18n/UzbekSdkMessages.ts` | the SDK components' words                                                                     | `RussianTexts`, `UzbekTexts`                      |
+| `http/HttpStatus.ts`                                     | `HttpStatus` names                                                                            | the client, the post, subject and failure views   |
+| `motion/UseMotionLoop.ts`                                | `useMotionLoop`: an endless movement that stops under reduced motion                          | the staged flow canvas and orientation gate       |
+| `net/signalr/CreateHubClient.ts`                         | `createHubClient`: a SignalR hub that is opened again when it fails or drops                  | `CreateRunFeedClient`                             |
+| `primitives/anchoredPositioner/ExtendedPlacement.ts`     | the aligned placements `Placement` lacks                                                      | processed post views                              |
 
-Every formatter takes the words, the locale, the time zone and "now" it needs. SCFD keeps its English words, `en-GB` and
-the viewer's zone in `DateWords`.
+Every formatter takes the words, the locale, the time zone and "now" it needs. SCFD keeps its words in
+`texts/`, its locale in `ConsoleLanguage` and the viewer's zone in `DateWords`.
 
 `createHubClient` needs `@microsoft/signalr` as an optional peer and its own subpath (`foundation/net/signalr`), as
 `./router` and `./query` keep theirs. It has the states and the reconnect scheduler of `createSocketClient`, with one
@@ -51,7 +60,7 @@ Present in the pinned 0.0.97 and in the newer source, so nothing here copies the
 | `createLocaleFormatters`, `monthName`, `weekdayName` (`foundation/i18n`)                               | used for every date, month and weekday name                                        |
 | `differenceInMonths`, `differenceInDays`, `isSameDay`, `isSameYear`, `subDays` (`foundation/datetime`) | used                                                                               |
 | `capitalize` (`foundation/formatters`)                                                                 | used by `toSentence`                                                               |
-| `pluralize` (`foundation/formatters`)                                                                  | could back `plural` (`ContentSourceWords`), which adds the count                   |
+| `pluralize` (`foundation/formatters`)                                                                  | could back `countEnglish`, which adds the count                                    |
 | `formatDuration`                                                                                       | other wording: drops zero units and has no decimals                                |
 | `RelativeTime`, `formatRelativeTime`, `toRelativeTimeParts`                                            | other wording and thresholds (weeks, `5 minutes`)                                  |
 | `parseIsoDate`, `toIsoDateString`                                                                      | `parseIsoDate` is strict and local; `isoDay` (`SubjectWords`) is `toIsoDateString` |

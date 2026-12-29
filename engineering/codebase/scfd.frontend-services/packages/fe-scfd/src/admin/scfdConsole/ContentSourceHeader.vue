@@ -7,6 +7,8 @@ import ContentSourceAvatar from './ContentSourceAvatar.vue';
 import ContentSourceHeaderHealth from './ContentSourceHeaderHealth.vue';
 import ContentSourceHeaderReading from './ContentSourceHeaderReading.vue';
 import ContentSourceHeaderRun from './ContentSourceHeaderRun.vue';
+import { formatNumber } from '../../to-extract/foundation/i18n/NumberFormatters';
+import { consoleLocale, consoleTexts } from './ConsoleLanguage';
 import { ReadMethod, readMethodOf } from './ContentSourceWords';
 import NewPostsBars from './NewPostsBars.vue';
 import PillIcon from './PillIcon.vue';
@@ -18,6 +20,7 @@ import { webUrlOf } from './WebAddresses';
 defineOptions({ name: 'ContentSourceHeader' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().sources.header);
 const now = ref(new Date());
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
@@ -42,10 +45,13 @@ const brandFavicon = computed(() => {
 });
 const weekTrend = computed(() => props.source.newPostsDaily.slice(-7));
 const weekTotal = computed(() =>
-  new Intl.NumberFormat('en-GB').format(weekTrend.value.reduce((sum, value) => sum + value, 0)),
+  formatNumber(
+    weekTrend.value.reduce((sum, value) => sum + value, 0),
+    consoleLocale(),
+  ),
 );
 const method = computed(() => readMethodOf(props.source.platformInstanceType));
-const openLabel = computed(() => (method.value === ReadMethod.Site ? 'Open the site' : 'Open source'));
+const openLabel = computed(() => (method.value === ReadMethod.Site ? texts.value.openSite : texts.value.openSource));
 const site = computed(() => {
   const url = webUrlOf(props.source.url);
   return url && props.source.platformInstanceType === PlatformInstanceType.Other ? new URL('/', url).href : url;
@@ -53,7 +59,7 @@ const site = computed(() => {
 </script>
 
 <template>
-  <header class="@container/source rounded-2xl border border-border bg-card" aria-label="Source">
+  <header class="@container/source rounded-2xl border border-border bg-card" :aria-label="texts.label">
     <div
       class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4 @max-[20rem]/source:p-3 @min-[30rem]/source:p-6 @min-[34rem]/source:py-4 @min-[34rem]/source:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] @min-[34rem]/source:gap-x-8 @min-[48rem]/source:grid-cols-[minmax(0,auto)_auto_minmax(0,1fr)_auto] @min-[48rem]/source:gap-x-4"
     >
@@ -107,7 +113,7 @@ const site = computed(() => {
         <NewPostsBars :values="weekTrend" :height="AvatarSize" />
         <span class="flex flex-col whitespace-nowrap" aria-hidden="true" v-bind="{ 'data-source-trend-label': '' }">
           <span class="text-sm font-semibold tabular-nums">{{ weekTotal }}</span>
-          <span class="text-xs text-muted-foreground">last 7 days</span>
+          <span class="text-xs text-muted-foreground">{{ texts.lastWeek }}</span>
         </span>
       </div>
       <div

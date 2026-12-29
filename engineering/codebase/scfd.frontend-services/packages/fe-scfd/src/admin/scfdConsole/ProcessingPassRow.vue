@@ -7,6 +7,7 @@ import { type ProcessedAttemptModel, type ProcessedPassModel, AiOutcome, Extract
 import ParkedPassPill from './ParkedPassPill.vue';
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
+import { consoleTexts } from './ConsoleLanguage';
 import { costText, latencyText, markAttrsOf, markLabel, tokensDetail } from './ModelAnswerWords';
 import {
   PassWords,
@@ -14,7 +15,9 @@ import {
   attemptCostText,
   attemptsOf,
   errorKindWords,
+  failureReasonWords,
   OutcomeWords,
+  passStatusWords,
   totalCostText,
 } from './ProcessingPassWords';
 
@@ -25,6 +28,7 @@ import { Glyph } from './PostGlyphs';
 defineOptions({ name: 'ProcessingPassRow' });
 const props = defineProps<{ postId: string; pass: ProcessedPassModel }>();
 
+const texts = computed(() => consoleTexts().processing.passes);
 const answer = computed(() => props.pass.answer);
 const label = computed(() => markLabel(answer.value.provider, answer.value.model, answer.value.rule));
 const calls = computed(() => attemptsOf(props.pass));
@@ -35,33 +39,39 @@ const ranAt = computed(() => final.value?.atUtc ?? answer.value.answeredAt);
 const figures = computed(() => {
   const call = final.value;
   const rule = answer.value.rule;
+  const words = texts.value;
   return [
-    { label: 'Ran', value: dateTimeOf(ranAt.value), title: agoOf(ranAt.value) },
-    { label: 'Duration', value: rule ? undefined : (latencyText(call?.latencyMs ?? answer.value.latencyMs) ?? '—') },
+    { key: 'ran', label: words.ran, value: dateTimeOf(ranAt.value), title: agoOf(ranAt.value) },
     {
-      label: 'Cost',
-      value: rule ? undefined : call ? attemptCostText(call) : (costText(answer.value.costMicroUsd) ?? 'not logged'),
-      title:
-        call || answer.value.costMicroUsd !== undefined ? undefined : 'The inference log holds no row for this answer',
+      key: 'duration',
+      label: words.duration,
+      value: rule ? undefined : (latencyText(call?.latencyMs ?? answer.value.latencyMs) ?? '—'),
     },
-    { label: 'Tokens', value: tokensDetail(call ?? answer.value) || undefined },
     {
-      label: 'Prompt',
+      key: 'cost',
+      label: words.cost,
+      value: rule ? undefined : call ? attemptCostText(call) : (costText(answer.value.costMicroUsd) ?? words.notLogged),
+      title: call || answer.value.costMicroUsd !== undefined ? undefined : words.noRow,
+    },
+    { key: 'tokens', label: words.tokens, value: tokensDetail(call ?? answer.value) || undefined },
+    {
+      key: 'prompt',
+      label: words.prompt,
       value:
         answer.value.promptVersion !== undefined && answer.value.promptVersion !== null
           ? `p${answer.value.promptVersion}`
           : undefined,
     },
-    { label: 'Rule', value: rule },
-    { label: 'Run', value: shortRunId(props.pass.inferenceId), title: props.pass.inferenceId },
-  ].filter((figure): figure is { label: string; value: string; title?: string } => !!figure.value);
+    { key: 'rule', label: words.rule, value: rule },
+    { key: 'run', label: words.run, value: shortRunId(props.pass.inferenceId), title: props.pass.inferenceId },
+  ].filter((figure): figure is { key: string; label: string; value: string; title?: string } => !!figure.value);
 });
 const othersCost = computed(() => totalCostText(calls.value.others));
 /** An other call's detail: its error kind and message, else the model that answered it. */
 const attemptDetail = (attempt: ProcessedAttemptModel) =>
   [errorKindWords(attempt.errorKind), attempt.error].filter(Boolean).join(' · ') ||
   markLabel(attempt.provider, attempt.model);
-const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
+const markLines = computed(() => [texts.value.ranAt(dateTimeOf(ranAt.value))]);
 </script>
 
 <template>
@@ -89,7 +99,7 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
           :variant="InertPillVariant.Warning"
           v-bind="{ 'data-pass-status': '' }"
         >
-          {{ props.pass.status }}
+          {{ passStatusWords(props.pass.status) }}
         </InertPill>
         <ParkedPassPill
           v-if="props.pass.isParked"
@@ -100,12 +110,14 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
           :error-type="props.pass.errorType"
         />
         <InertPill v-if="calls.total > 1" :variant="InertPillVariant.Outline" v-bind="{ 'data-final-attempt': '' }">
-          final attempt {{ calls.number }} of {{ calls.total }}
+          {{ texts.finalAttempt(calls.number, calls.total) }}
         </InertPill>
       </div>
-      <p v-if="props.pass.errorType" class="text-sm break-words text-muted-foreground">{{ props.pass.errorType }}</p>
+      <p v-if="props.pass.errorType" class="text-sm break-words text-muted-foreground">
+        {{ failureReasonWords(props.pass.errorType) }}
+      </p>
       <dl class="flex flex-wrap gap-x-5 gap-y-1 text-xs">
-        <div v-for="figure in figures" :key="figure.label" class="flex gap-1.5">
+        <div v-for="figure in figures" :key="figure.key" class="flex gap-1.5">
           <dt class="text-muted-foreground">{{ figure.label }}</dt>
           <dd class="font-semibold tabular-nums" :title="figure.title">{{ figure.value }}</dd>
         </div>
@@ -115,7 +127,7 @@ const markLines = computed(() => [`Ran ${dateTimeOf(ranAt.value)}`]);
           class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground"
           :class="FocusRing.Default"
         >
-          {{ calls.othersBefore ? 'Previous attempts' : 'Other attempts' }} · {{ calls.others.length }}
+          {{ calls.othersBefore ? texts.previousAttempts : texts.otherAttempts }} · {{ calls.others.length }}
           <template v-if="othersCost">· {{ othersCost }}</template>
         </summary>
         <ul class="mt-2 grid gap-1.5">

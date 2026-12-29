@@ -11,6 +11,8 @@ export interface RegistryClientOptions extends Pick<ApiClientOptions, 'scope' | 
   readonly apiKey?: string;
   /** Whether the browser sends cookies cross-origin; the service's CORS policy must allow it. */
   readonly credentials?: RequestCredentials;
+  /** The language the server's own words should come in, read at each request and sent as `Accept-Language`. */
+  readonly language?: () => string;
   /** Replaces the global fetch, for tests. */
   readonly fetch?: typeof globalThis.fetch;
 }

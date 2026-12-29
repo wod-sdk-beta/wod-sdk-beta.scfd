@@ -6,6 +6,7 @@ import {
   provide,
   shallowReadonly,
   shallowRef,
+  watch,
   type InjectionKey,
 } from 'vue';
 import type { FeedbackBus } from '@wod-sdk-beta/fe/feedback';
@@ -17,6 +18,7 @@ import { createAccessStore } from './AccessStore';
 import { createActionStore } from './ActionStore';
 import { createConnectionStore } from './ConnectionStore';
 import { createConsoleClientRead } from './ConsoleClientRead';
+import { consoleLanguage, consoleTexts } from './ConsoleLanguage';
 import { createConsolePool } from './ConsolePool';
 import { createContentSourcesStore } from './ContentSourcesStore';
 import type { ContentSourceTab } from './ContentSourceTab';
@@ -61,6 +63,8 @@ export type ConsolePlace =
       readonly stage?: PipelineStageKind;
       readonly tab?: PipelineTab;
       readonly run?: string;
+      /** The runs the canvas shows in place of the latest, one per stage at most (`?run=`); other tabs ignore them. */
+      readonly canvasRuns?: readonly string[];
     }
   | { readonly kind: typeof PlaceKind.Subjects }
   | { readonly kind: typeof PlaceKind.Subject; readonly id: string }
@@ -116,7 +120,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     refreshIntervalMs: options.refreshIntervalMs,
     onRefreshed(error) {
       // A failing refresh reports once, until one succeeds.
-      if (error && !hasRefreshFailed) actions.report(error, 'Could not refresh the workspace.');
+      if (error && !hasRefreshFailed) actions.report(error, consoleTexts().shared.workspaceNotRefreshed);
       hasRefreshFailed = error !== undefined;
       pipelines.noteRead();
       runs.reportWatchedRuns();
@@ -146,6 +150,8 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     },
   });
 
+  // The server words its answers by the language they were asked in.
+  watch(consoleLanguage, pool.readAgain);
   onMounted(connection.start);
   onScopeDispose(connection.dispose);
 
@@ -186,6 +192,7 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
     refreshCatalog: pool.refreshCatalog,
     capabilities: shallowReadonly(pool.capabilities),
     capabilityErrors: shallowReadonly(pool.capabilityErrors),
+    openCapabilities: pool.openCapabilities,
     retryCapabilities: pool.retryCapabilities,
     availableCount: contentSources.availableCount,
     contentSourceOf: contentSources.contentSourceOf,
@@ -214,10 +221,13 @@ export function createScfdConsole(options: ScfdConsoleOptions) {
 
     runs: pool.runs,
     runsState: shallowReadonly(pool.runsState),
+    isRunFeedLive: shallowReadonly(pool.isFeedLive),
+    onRunChanged: pool.onRunChanged,
     retryRuns: pool.retryRuns,
     runsOf: runs.runsOf,
     startRun: runs.startRun,
     collectNow: runs.collectNow,
+    stopRun: runs.stopRun,
     stopContentSourceRuns: runs.stopContentSourceRuns,
 
     tenants: shallowReadonly(pool.tenants.data),

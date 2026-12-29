@@ -1,61 +1,28 @@
 import { type ContentSourceOverviewModel, ContentSourceCollectionStatus, ContentSourceStatus } from '../../contracts';
 import { codeToWords } from '../../to-extract/foundation/formatters/Text';
 import { isActiveRun } from './ConsoleFormat';
+import { consoleTable, consoleTexts } from './ConsoleLanguage';
 import { readMethodOf, ReadMethod } from './ContentSourceWords';
 
-/** The state label of a source whose package this host has not loaded. @internal */
-const UnavailableLabel = 'Not available';
-
-/** Why such a source runs nothing. @internal */
-const UnavailableReason = 'This host has not loaded the package that reads this source. Collected posts stay readable.';
-
 /** Visible source-channel labels, shared by source cards and the detail header. */
-export const PlatformInstanceTypeLabels: Record<ReadMethod, string> = {
-  [ReadMethod.Site]: 'Website',
-  [ReadMethod.Telegram]: 'Telegram',
-  [ReadMethod.Instagram]: 'Instagram',
-  [ReadMethod.Social]: 'Social network',
-  [ReadMethod.Branch]: 'Branch',
-};
+export const PlatformInstanceTypeLabels: Record<ReadMethod, string> = consoleTable((texts) => texts.sources.platforms);
 
 /** Names a source's channel without replacing its publisher logo. */
 export function platformInstanceTypeLabel(platformInstanceType: string) {
   return PlatformInstanceTypeLabels[readMethodOf(platformInstanceType)];
 }
 
-/** How each unchangeable source state reads in a sentence. @internal */
-const NonUpdatableStateWords: Partial<Record<ContentSourceStatus, string>> = {
-  [ContentSourceStatus.Unavailable]: 'unavailable',
-  [ContentSourceStatus.PreviewUnavailable]: 'unavailable for preview',
-  [ContentSourceStatus.QuotaExhausted]: 'out of reading quota',
-  [ContentSourceStatus.Retired]: 'retired',
-};
-
-/** The label of each source state that has its own. @internal */
-const ContentSourceStatusLabels: Partial<Record<ContentSourceStatus, string>> = {
-  [ContentSourceStatus.Unavailable]: 'Unavailable',
-  [ContentSourceStatus.PreviewUnavailable]: 'Preview unavailable',
-  [ContentSourceStatus.QuotaExhausted]: 'Quota exhausted',
-  [ContentSourceStatus.Retired]: 'Retired',
-};
-
-/** The label of each overview state that has its own. @internal */
-const OverviewStateLabels: Partial<Record<ContentSourceCollectionStatus, string>> = {
-  [ContentSourceCollectionStatus.NeedsAttention]: 'Needs attention',
-  [ContentSourceCollectionStatus.Collecting]: 'Running',
-  [ContentSourceCollectionStatus.Healthy]: 'Idle',
-};
-
 /** Says why a source's state is not plain enabled; empty when it is. */
 export function contentSourcePauseReason(state: ContentSourceStatus) {
   if (state === ContentSourceStatus.Active) return '';
-  const reason = NonUpdatableStateWords[state] ?? codeToWords(state);
-  return `This source is ${reason}. Its reading state cannot be changed here.`;
+  const { pauseReasons, pauseReasonOther } = consoleTexts().sources;
+  const reasons: Partial<Record<ContentSourceStatus, string>> = pauseReasons;
+  return reasons[state] ?? pauseReasonOther(codeToWords(state));
 }
 
 /** Why this host cannot run a source; empty when it can, or while the source is not read. */
 export function contentSourceUnavailableReason(source?: Pick<ContentSourceOverviewModel, 'isAvailable'>) {
-  return source && !source.isAvailable ? UnavailableReason : '';
+  return source && !source.isAvailable ? consoleTexts().sources.unavailableReason : '';
 }
 
 /** The state a source counts under in filters and counts of what runs; none for an unavailable source. */
@@ -71,11 +38,14 @@ export function contentSourceLastCollection(source: ContentSourceOverviewModel) 
 
 /** Names a source's state: unavailability first, then enablement, then what it is doing. */
 export function contentSourceStateLabel(source: ContentSourceOverviewModel) {
-  if (!source.isAvailable) return UnavailableLabel;
-  const stateLabel = ContentSourceStatusLabels[source.contentSourceStatus];
+  const { states, sourceStates, overviewStates } = consoleTexts().sources;
+  if (!source.isAvailable) return states.notAvailable;
+  const ownLabels: Partial<Record<ContentSourceStatus, string>> = sourceStates;
+  const stateLabel = ownLabels[source.contentSourceStatus];
   if (stateLabel) return stateLabel;
-  const overviewLabel = OverviewStateLabels[source.status];
+  const overviewLabels: Partial<Record<ContentSourceCollectionStatus, string>> = overviewStates;
+  const overviewLabel = overviewLabels[source.status];
   if (overviewLabel) return overviewLabel;
-  if (!source.sections.length) return 'Not configured';
-  return source.sections.some((section) => !section.isPaused) ? 'Manual' : 'Sections paused';
+  if (!source.sections.length) return states.notConfigured;
+  return source.sections.some((section) => !section.isPaused) ? states.manual : states.sectionsPaused;
 }

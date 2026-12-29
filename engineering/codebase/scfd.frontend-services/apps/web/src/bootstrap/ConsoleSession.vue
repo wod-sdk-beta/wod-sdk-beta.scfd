@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
-import { createFeedbackBus } from '@wod-sdk-beta/fe/feedback';
+import { createFeedbackBus, NoticeTone } from '@wod-sdk-beta/fe/feedback';
 import { Button } from '@wod-sdk-beta/fe/presentation/actions';
 import { FeedbackToastHost } from '@wod-sdk-beta/fe/presentation/feedback';
-import { ScfdConsoleProvider, type ConsoleNavigation, type ScfdConsole } from '@wod-sdk-beta/fe-scfd/admin';
+import {
+  ScfdConsoleProvider,
+  type ConsoleLanguage,
+  type ConsoleNavigation,
+  type ScfdConsole,
+} from '@wod-sdk-beta/fe-scfd/admin';
 import { ScfdScopeConstants } from '@wod-sdk-beta/fe-scfd/contracts';
 import { useDemoConsole } from '../application/demo/UseDemoConsole';
 import { useScfdIdentity } from '../application/identity/UseScfdIdentity';
+import { shellLanguage, shellTexts } from '../application/language/ShellLanguage';
 import { placeLocation } from '../application/navigation/ConsolePlaces';
 import { useSystemStatus } from '../application/system/UseSystemStatus';
 import DemoNotice from '../presentation/shell/DemoNotice.vue';
@@ -26,6 +32,11 @@ const { status, runningVersion } = useSystemStatus(!demo);
 const feedback = createFeedbackBus();
 
 watch([demoSession, identity.epoch], () => feedback.reset());
+
+async function chooseLanguage(language: ConsoleLanguage) {
+  if (await shellLanguage.choose(language)) return;
+  feedback.notify({ tone: NoticeTone.Danger, title: shellTexts().session.languageNotLoaded });
+}
 
 /** Lets the shared panels link to this app's routes. */
 const navigation: ConsoleNavigation = {
@@ -66,17 +77,17 @@ const permissions = computed(() => {
 
 /** Names who holds the session: the demo, the Identity account, or an API key. */
 function account(session: ScfdConsole): ConsoleAccount {
-  if (demo) return { name: 'Demo operator', description: 'Synthetic data in this tab' };
+  if (demo) return { name: shellTexts().account.demoName, description: shellTexts().account.demo };
   if (identity.identityEnabled.value)
     return {
       name: identity.accountName.value,
-      description: identity.isOperator.value ? 'SCFD operator' : 'Subscriber member',
+      description: identity.isOperator.value ? shellTexts().account.operator : shellTexts().account.member,
       onSignOut: identity.signOut,
       isBusy: identity.pending.value,
     };
   return {
-    description: 'Connected with an API key',
-    signOutLabel: 'Disconnect',
+    description: shellTexts().account.apiKey,
+    signOutLabel: shellTexts().account.disconnect,
     onSignOut: () => {
       session.disconnect();
       feedback.reset();
@@ -94,10 +105,10 @@ function account(session: ScfdConsole): ConsoleAccount {
     <div class="max-w-md space-y-4 rounded-2xl border border-border bg-card p-8">
       <h1 class="text-2xl font-semibold">SCFD</h1>
       <p :role="identity.message.value ? 'alert' : 'status'">
-        {{ identity.message.value ?? 'Loading your workspace…' }}
+        {{ identity.message.value ?? shellTexts().session.loading }}
       </p>
       <Button v-if="identity.message.value" :is-loading="identity.pending.value" @click="identity.load">
-        Try again
+        {{ shellTexts().session.again }}
       </Button>
     </div>
   </main>
@@ -113,6 +124,7 @@ function account(session: ScfdConsole): ConsoleAccount {
     :local-worker-enabled="status?.isLocalWorkerEnabled"
     :navigation="navigation"
     :feedback="feedback"
+    :language="shellLanguage.choice.value"
   >
     <AppLayout
       v-if="session.connected.value"
@@ -120,6 +132,7 @@ function account(session: ScfdConsole): ConsoleAccount {
       :running-version="runningVersion"
       :api-version="status?.version"
       :account="account(session)"
+      @choose-language="chooseLanguage"
     >
       <template v-if="demo" #notice><DemoNotice @reset="resetDemo" /></template>
       <RouterView />
@@ -130,6 +143,7 @@ function account(session: ScfdConsole): ConsoleAccount {
       :api-version="status?.version"
       :sign-in-path="signInPath"
       :connection-message="identity.message.value ?? undefined"
+      @choose-language="chooseLanguage"
     />
   </ScfdConsoleProvider>
 </template>

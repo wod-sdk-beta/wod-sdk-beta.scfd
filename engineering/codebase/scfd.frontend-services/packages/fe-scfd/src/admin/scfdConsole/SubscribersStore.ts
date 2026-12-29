@@ -1,6 +1,7 @@
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type { ActionStore } from './ActionStore';
+import { consoleTexts } from './ConsoleLanguage';
 import type { ConsolePool } from './ConsolePool';
 
 /** The longest subscriber slug the server takes (characters). @internal */
@@ -40,15 +41,18 @@ export function createSubscribersStore(pool: ConsolePool, { mutate }: ActionStor
 
   function registerTenant(name: string) {
     const slug = slugOf(name);
-    return mutate(async (api, signal) => {
-      if (!slug)
-        return ResultExtensions.fail(
-          ApiFailureFactory.create('validation', undefined, { detail: 'Use a name with Latin letters or digits.' }),
-        );
-      const result = await api.registerTenant({ slug, name }, signal);
-      if (result.ok && !signal.aborted) tenants.value = [...tenants.value, result.value];
-      return result;
-    }, 'Subscriber registered.');
+    return mutate(
+      async (api, signal) => {
+        if (!slug)
+          return ResultExtensions.fail(
+            ApiFailureFactory.create('validation', undefined, { detail: consoleTexts().subscribers.nameNeedsLatin }),
+          );
+        const result = await api.registerTenant({ slug, name }, signal);
+        if (result.ok && !signal.aborted) tenants.value = [...tenants.value, result.value];
+        return result;
+      },
+      () => consoleTexts().subscribers.registered,
+    );
   }
 
   function subscribe(draft: SubscriptionDraft) {
@@ -64,7 +68,7 @@ export function createSubscribersStore(pool: ConsolePool, { mutate }: ActionStor
           },
           signal,
         ),
-      'Subscription created.',
+      () => consoleTexts().subscribers.subscriptions.created,
     );
   }
 

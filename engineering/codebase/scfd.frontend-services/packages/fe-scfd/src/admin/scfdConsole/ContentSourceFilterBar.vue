@@ -28,6 +28,7 @@ import { kindGlyphOf, sectionGlyphOf, type GlyphName, Glyph } from './PostGlyphs
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
 import { bindContentSourceFilterAddress } from './UseContentSourceFilterAddress';
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
+import { consoleTexts } from './ConsoleLanguage';
 
 /** The source page's general filter bar, shared by the Posts and Processed tabs and fed by each tab's query. */
 defineOptions({ name: 'ContentSourceFilterBar' });
@@ -47,39 +48,35 @@ const props = withDefaults(
   }>(),
   {
     facets: () => [],
-    searchPlaceholder: "Search this source's posts",
-    searchLabel: 'Search posts',
-    label: 'Filter posts',
+    searchPlaceholder: undefined,
+    searchLabel: undefined,
+    label: undefined,
     syncsAddress: true,
   },
 );
+const texts = computed(() => consoleTexts().posts.filters);
 const search = defineModel<string>('search', { required: true });
 const filters = defineModel<ContentSourcePostFilters>('filters', { required: true });
 const sort = defineModel<ContentSourcePostSortType>('sort', { required: true });
 
 if (props.syncsAddress) bindContentSourceFilterAddress({ search, filters, sort });
 
-const facetLabels: Readonly<Record<ContentSourcePostFilterKey, string>> = {
-  type: 'Type',
-  section: 'Section',
-  language: 'Language',
-  availability: 'Availability',
-};
+const facetLabels = computed<Readonly<Record<ContentSourcePostFilterKey, string>>>(() => texts.value.facets);
 const advancedKeys = ['section', 'language', 'availability'] as const;
-const sortItems: readonly { value: ContentSourcePostSortType; label: string; icon: GlyphName }[] = [
-  { value: ContentSourcePostSortType.Posted, label: 'Posted', icon: Glyph.Posted },
-  { value: ContentSourcePostSortType.Collected, label: 'Collected', icon: Glyph.Collected },
-  { value: ContentSourcePostSortType.Deleted, label: 'Deleted', icon: Glyph.Deleted },
-];
+const sortItems = computed<readonly { value: ContentSourcePostSortType; label: string; icon: GlyphName }[]>(() => [
+  { value: ContentSourcePostSortType.Posted, label: texts.value.sorts.posted, icon: Glyph.Posted },
+  { value: ContentSourcePostSortType.Collected, label: texts.value.sorts.collected, icon: Glyph.Collected },
+  { value: ContentSourcePostSortType.Deleted, label: texts.value.sorts.deleted, icon: Glyph.Deleted },
+]);
 
 const facetOf = (key: ContentSourcePostFilterKey) => props.facets?.find((facet) => facet.key === key);
 const chosen = (key: string) => filters.value[key] ?? [];
 function choose(key: string, values: readonly string[]) {
   filters.value = { ...filters.value, [key]: values };
 }
-const glyphOf = (key: ContentSourcePostFilterKey, value: string, label: string): GlyphName => {
+const glyphOf = (key: ContentSourcePostFilterKey, value: string): GlyphName => {
   if (key === ContentSourcePostFilterKey.Type) return kindGlyphOf(value);
-  if (key === ContentSourcePostFilterKey.Section) return sectionGlyphOf(label);
+  if (key === ContentSourcePostFilterKey.Section) return sectionGlyphOf(value);
   if (key === ContentSourcePostFilterKey.Language) return Glyph.Language;
   return value === PostStatus.Gone ? Glyph.Deleted : Glyph.Active;
 };
@@ -88,7 +85,7 @@ const itemsOf = (key: ContentSourcePostFilterKey) =>
     value,
     label,
     count,
-    icon: glyphOf(key, value, label),
+    icon: glyphOf(key, value),
   }));
 
 const typeItems = computed(() => itemsOf(ContentSourcePostFilterKey.Type));
@@ -119,7 +116,7 @@ const advancedPills = computed(() =>
     chosen(key).map((value) => ({
       key,
       value,
-      label: `${facetLabels[key]}: ${facetOf(key)?.options.find((option) => option.value === value)?.label ?? value}`,
+      label: `${facetLabels.value[key]}: ${facetOf(key)?.options.find((option) => option.value === value)?.label ?? value}`,
     })),
   ),
 );
@@ -127,7 +124,11 @@ const advancedCount = computed(() => advancedPills.value.length);
 const isFiltered = computed(
   () => search.value.trim() !== '' || Object.values(filters.value).some((values) => (values?.length ?? 0) > 0),
 );
-const summaryLabels: FilterSummaryLabels = { match: '{matched} of {total}', filters: 'Filters', clear: 'Clear' };
+const summaryLabels = computed<FilterSummaryLabels>(() => ({
+  match: texts.value.match,
+  filters: texts.value.open,
+  clear: texts.value.clear,
+}));
 
 function remove(key: string, value: string) {
   choose(
@@ -144,13 +145,18 @@ function clearAll() {
 
 <template>
   <CollapsibleGroup v-model:open="advancedOpen" class="flex min-w-0 flex-col gap-3">
-    <div ref="strip" class="flex min-w-0 flex-wrap items-center gap-2.5" role="group" :aria-label="label">
+    <div
+      ref="strip"
+      class="flex min-w-0 flex-wrap items-center gap-2.5"
+      role="group"
+      :aria-label="props.label ?? texts.label"
+    >
       <div class="min-w-[min(100%,15rem)] flex-1">
         <SearchInput
           v-model="search"
           :shape="SearchInputShape.Pill"
-          :placeholder="searchPlaceholder"
-          v-bind="{ 'aria-label': searchLabel, maxlength: ContentSourcePostSearchMaxLength }"
+          :placeholder="props.searchPlaceholder ?? texts.searchPlaceholder"
+          v-bind="{ 'aria-label': props.searchLabel ?? texts.search, maxlength: ContentSourcePostSearchMaxLength }"
           is-clearable
         />
       </div>
@@ -161,7 +167,7 @@ function clearAll() {
           :label="facetLabels.type"
           :options="typeItems.map(({ value, label, count }) => ({ value, label, count }))"
           :model-value="chosen('type')"
-          any-label="Any type"
+          :any-label="texts.anyType"
           class="h-10 w-44 gap-1 ps-1 pe-2.5"
           @update:model-value="choose('type', $event === null ? [] : typeof $event === 'string' ? [$event] : $event)"
         />
@@ -173,7 +179,7 @@ function clearAll() {
           @update:model-value="choose('type', $event)"
         />
       </template>
-      <ContentSourceFilterPills v-model="sortModel" label="Sort posts" :items="sortItems" is-single />
+      <ContentSourceFilterPills v-model="sortModel" :label="texts.sort" :items="sortItems" is-single />
       <div class="ms-auto flex flex-wrap items-center justify-end gap-2.5">
         <slot name="actions"></slot>
         <FilterSummary
@@ -204,7 +210,7 @@ function clearAll() {
         :key="`${pill.key}:${pill.value}`"
         :size="Size.Md"
         :shape="TagShape.Pill"
-        :close-label="`Remove ${pill.label} filter`"
+        :close-label="texts.remove(pill.label)"
         @close="remove(pill.key, pill.value)"
       >
         {{ pill.label }}
@@ -221,7 +227,7 @@ function clearAll() {
             :label="facetLabels.language"
             :options="facetOf('language')?.options ?? []"
             :model-value="chosen('language')"
-            any-label="Any language"
+            :any-label="texts.anyLanguage"
             class="h-10 w-52 gap-1 ps-1 pe-2.5"
             @update:model-value="
               choose('language', $event === null ? [] : typeof $event === 'string' ? [$event] : $event)

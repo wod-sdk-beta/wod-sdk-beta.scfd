@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { useResizeObserver } from '@wod-sdk-beta/fe/foundation/observers';
+import { useMutationObserver, useResizeObserver } from '@wod-sdk-beta/fe/foundation/observers';
 import {
   EmptyState,
   TabsGroup,
@@ -11,13 +11,8 @@ import {
 import { LockedHeadLayout } from '@wod-sdk-beta/fe/presentation/layout';
 import { ScfdScopeConstants } from '../../contracts';
 import BackLink from './BackLink.vue';
-import ContentSourceRunsTab from './ContentSourceRunsTab.vue';
 import ContentSourceHeader from './ContentSourceHeader.vue';
-import ContentSourceOverviewTab from './ContentSourceOverviewTab.vue';
-import ContentSourcePipelinesTab from './ContentSourcePipelinesTab.vue';
-import ContentSourcePostsTab from './ContentSourcePostsTab.vue';
-import ContentSourceProcessedTab from './ContentSourceProcessedTab.vue';
-import ContentSourceSettingsTab from './ContentSourceSettingsTab.vue';
+import { consoleTexts } from './ConsoleLanguage';
 import { useScfdConsole } from './ScfdConsole';
 import {
   ContentSourceFilterBarAttribute,
@@ -30,8 +25,18 @@ import {
   contentSourceRegionClass,
   contentSourceTabsHeadClass,
 } from './ContentSourceHeadStyles';
+import {
+  ContentSourceOverviewTab,
+  ContentSourcePipelinesTab,
+  ContentSourcePostsTab,
+  ContentSourceProcessedTab,
+  ContentSourceRunsTab,
+  ContentSourceSettingsTab,
+  ContentSourceViewLoaders,
+} from './ContentSourceViews';
 import { scrollEdgeMask, useScrollEdges } from '../../to-extract/presentation/layout/scrollArea/UseScrollEdges';
 import { GalleryView } from './ContentSourceWords';
+import { useViewLoaders } from './LazyView';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 import { ContentSourceTab } from './ContentSourceTab';
@@ -50,6 +55,7 @@ const props = withDefaults(
   { tab: ContentSourceTab.Overview, view: GalleryView.Rows, day: undefined },
 );
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().sources);
 const { overviewState, navigation, canOperate, can } = session;
 
 const source = computed(() => session.overviewOf(props.contentSourceId));
@@ -61,14 +67,19 @@ const turnedOff = computed(() => {
 const canSet = computed(
   () => canOperate.value && (can(ScfdScopeConstants.pipelinesManage) || can(ScfdScopeConstants.contentSourcesManage)),
 );
-const tabs = computed(() => [
-  { value: ContentSourceTab.Overview, label: 'Overview' },
-  { value: ContentSourceTab.Posts, label: 'Posts' },
-  { value: ContentSourceTab.Processed, label: 'Processed' },
-  { value: ContentSourceTab.Pipelines, label: 'Pipelines' },
-  { value: ContentSourceTab.Runs, label: 'Runs' },
-  ...(canSet.value ? [{ value: ContentSourceTab.Settings, label: 'Settings' }] : []),
-]);
+const tabs = computed(() =>
+  [
+    ContentSourceTab.Overview,
+    ContentSourceTab.Posts,
+    ContentSourceTab.Processed,
+    ContentSourceTab.Pipelines,
+    ContentSourceTab.Runs,
+    ...(canSet.value ? [ContentSourceTab.Settings] : []),
+  ].map((value) => ({ value, label: texts.value.page.tabs[value] })),
+);
+useViewLoaders(ContentSourceViewLoaders[props.tab], () =>
+  tabs.value.map(({ value }) => ContentSourceViewLoaders[value]),
+);
 
 const list = ref<InstanceType<typeof TabsGroupList> | null>(null);
 const listElement = computed(() => list.value?.el ?? null);
@@ -99,12 +110,12 @@ const tabRowHeight = ref(0);
 const filterHeight = ref(0);
 useResizeObserver(tabRow, (entry) => (tabRowHeight.value = entry.target.getBoundingClientRect().height));
 useResizeObserver(filterBar, (entry) => (filterHeight.value = entry.target.getBoundingClientRect().height));
-watch(
-  [regionElement, () => props.tab],
-  () =>
-    (filterBar.value = regionElement.value?.querySelector<HTMLElement>(`[${ContentSourceFilterBarAttribute}]`) ?? null),
-  { flush: 'post', immediate: true },
-);
+function findFilterBar() {
+  filterBar.value = regionElement.value?.querySelector<HTMLElement>(`[${ContentSourceFilterBarAttribute}]`) ?? null;
+}
+watch(regionElement, findFilterBar, { flush: 'post', immediate: true });
+// The region's one child is the open tab, which takes its place once its code is here.
+useMutationObserver(regionElement, findFilterBar);
 const headOffsets = computed(() => ({
   ...(tabRowHeight.value ? { [ContentSourceTabsHeightVar]: `${tabRowHeight.value}px` } : {}),
   ...(filterHeight.value ? { [ContentSourceFilterHeightVar]: `${filterHeight.value}px` } : {}),
@@ -137,12 +148,12 @@ function choose(value: string) {
       :body-class="contentSourceBodyClass"
     >
       <template #head>
-        <ReadFailure what="The source" :state="overviewState" :retry="session.refresh" />
+        <ReadFailure :what="texts.read.source" :state="overviewState" :retry="session.refresh" />
         <ContentSourceHeader :source="source" />
         <div ref="tab-row" class="min-w-0" :class="contentSourceTabsHeadClass" v-bind="{ 'data-source-tab-row': '' }">
           <TabsGroupList
             ref="list"
-            v-bind="{ 'aria-label': 'Source sections' }"
+            v-bind="{ 'aria-label': texts.page.tabList }"
             class="relative flex w-full max-w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             :style="{ maskImage: edgeFade }"
           >
@@ -170,37 +181,31 @@ function choose(value: string) {
         <ContentSourceRunsTab v-else-if="props.tab === ContentSourceTab.Runs" :source="source" :day="props.day" />
         <ContentSourceSettingsTab v-else-if="props.tab === ContentSourceTab.Settings && canSet" :source="source" />
         <div v-else class="rounded-2xl border border-border bg-card p-2">
-          <EmptyState
-            title="Settings are for operators"
-            description="An SCFD operator changes how a source is collected."
-          />
+          <EmptyState :title="texts.page.settingsDenied" :description="texts.page.settingsDeniedDescription" />
         </div>
       </TabsGroupPanel>
     </LockedHeadLayout>
   </TabsGroup>
   <p v-else-if="overviewState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
-    Loading the source…
+    {{ texts.page.loading }}
   </p>
   <ReadFailure
     v-else-if="overviewState !== ReadState.Ready"
-    what="The source"
+    :what="texts.read.source"
     :state="overviewState"
     :retry="session.refresh"
   />
   <div v-else-if="turnedOff" class="rounded-2xl border border-border bg-card p-2">
-    <EmptyState
-      title="This source is turned off"
-      description="Its entry is turned off on this instance, so it collects nothing. Its posts, runs and settings stay, and Available can turn it back on."
-    >
+    <EmptyState :title="texts.page.turnedOff" :description="texts.page.turnedOffDescription">
       <template v-if="canOperate" #actions>
-        <BackLink :to="{ kind: PlaceKind.Available }" label="Available" />
+        <BackLink :to="{ kind: PlaceKind.Available }" :label="texts.page.available" />
       </template>
     </EmptyState>
   </div>
   <div v-else class="rounded-2xl border border-border bg-card p-2">
-    <EmptyState title="Source not found" description="This source is not among the sources you can see.">
+    <EmptyState :title="texts.page.notFound" :description="texts.page.notFoundDescription">
       <template #actions>
-        <BackLink :to="{ kind: PlaceKind.Sources }" label="All sources" />
+        <BackLink :to="{ kind: PlaceKind.Sources }" :label="texts.page.allSources" />
       </template>
     </EmptyState>
   </div>

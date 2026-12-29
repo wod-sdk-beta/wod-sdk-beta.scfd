@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { RefreshCw } from 'lucide-vue-next';
 import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import {
   cursorPaging,
@@ -8,14 +7,7 @@ import {
   LoadMorePhase,
   LoadMoreStateExtensions,
 } from '@wod-sdk-beta/fe/foundation/virtualization';
-import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
-import {
-  Button,
-  LoadMoreButton,
-  NewItemsButton,
-  ButtonShape,
-  ButtonVariant,
-} from '@wod-sdk-beta/fe/presentation/actions';
+import { LoadMoreButton, NewItemsButton } from '@wod-sdk-beta/fe/presentation/actions';
 import { Tag, TagShape, TagVariant, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { DataRegion } from '@wod-sdk-beta/fe/presentation/feedback';
 import { FilterSummary } from '@wod-sdk-beta/fe/presentation/forms';
@@ -31,8 +23,10 @@ import {
 } from '../../contracts';
 
 import PillIcon from './PillIcon.vue';
+import RefreshButton from './RefreshButton.vue';
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
+import { consoleLocale, consoleTexts } from './ConsoleLanguage';
 import { useScfdConsole } from './ScfdConsole';
 import { useConsoleAddress } from './UseConsoleAddress';
 
@@ -59,9 +53,11 @@ import {
 import { contentSourceStateLabel } from './ContentSourcePresentation';
 import { ageOf, dateTimeOf, tookWords, utcDayOf, whenOf } from './DateWords';
 import { outcomeWords, runProblem, statusWords } from './RunWords';
-import { CoarseHitArea, Size, Tone, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 import { consoleNow } from './ConsoleClock';
+import { inShownLanguage } from './ConsoleClientRead';
+import { useLanguageListRead } from './UseLanguageRead';
 import { timed } from './ConsoleRead';
 
 import { ContentSourceTab } from './ContentSourceTab';
@@ -77,6 +73,7 @@ const props = defineProps<{
   day?: string;
 }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().runs);
 const filter = ref<string>(RunsFilter.All);
 useTextFilterAddress({ filter: { state: filter, unset: RunsFilter.All } }, useConsoleAddress());
 /** The day's `[from, to)` bounds, by the time a run finished. */
@@ -128,47 +125,42 @@ const selection = computed<ContentSourceRunQuery>(() => ({
 }));
 const isFiltered = computed(() => filter.value !== RunsFilter.All || dayRange.value !== undefined);
 
-const loader = useLoadMore<RunModel, string, ContentSourceRunCounts>({
-  source: cursorPaging(async ({ cursor, limit, signal }) => {
-    const result = await session.client.value!.listContentSourceRuns(
+const pages = cursorPaging<RunModel, string, ContentSourceRunCounts>(async ({ cursor, limit, signal }) => {
+  const result = await inShownLanguage(() =>
+    session.client.value!.listContentSourceRuns(
       props.source.contentSourceId,
       { ...selection.value, ...(cursor ? { pageToken: cursor } : {}), pageSize: limit },
       timed(signal),
-    );
-    if (!result.ok) return result;
-    return {
-      ok: true as const,
-      value: { ...LoadMorePageExtensions.fromTokenPage(result.value), meta: result.value.counts },
-    };
-  }),
-  key: (run) => run.id,
+    ),
+  );
+  if (!result.ok) return result;
+  return {
+    ok: true as const,
+    value: { ...LoadMorePageExtensions.fromTokenPage(result.value), meta: result.value.counts },
+  };
+});
+const keyOf = (run: RunModel) => run.id;
+const pageSizes = { minimum: ContentSourceRunLimits.default, maximum: ContentSourceRunLimits.max };
+const loader = useLoadMore<RunModel, string, ContentSourceRunCounts>({
+  source: pages,
+  key: keyOf,
   list: table,
   query: () => [props.source.contentSourceId, filter.value, dayRange.value?.from ?? ''],
   isEnabled: () => session.client.value !== null,
-  pageSizes: { minimum: ContentSourceRunLimits.default, maximum: ContentSourceRunLimits.max },
+  pageSizes,
   estimatedRowHeight: 48,
   isSameItem: (current, next) =>
     current.status === next.status &&
     current.finishedAtUtc === next.finishedAtUtc &&
     current.completionReasonType === next.completionReasonType &&
-    current.isAttentionNeeded === next.isAttentionNeeded,
-  onFailure: (failure, phase) =>
-    session.reportReadFailure(
-      phase === LoadMorePhase.Next ? 'Could not load older runs.' : 'Could not load runs.',
-      failure,
-    ),
+    current.isAttentionNeeded === next.isAttentionNeeded &&
+    current.message === next.message,
+  onFailure: (failure, phase) => {
+    const { olderNotLoaded, notLoaded } = texts.value.tab;
+    session.reportReadFailure(phase === LoadMorePhase.Next ? olderNotLoaded : notLoaded, failure);
+  },
 });
-// `@wod-sdk-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
-const refreshing = ref(false);
-async function refresh() {
-  refreshing.value = true;
-  try {
-    await loader.refresh();
-  } finally {
-    refreshing.value = false;
-  }
-}
-
+useLanguageListRead(loader, pages, keyOf, () => pageSizes);
 watch(loader.meta, (meta) => {
   if (meta) counts.value = meta;
 });
@@ -201,6 +193,13 @@ watch(
   (ahead) => ahead.forEach(loader.upsert),
 );
 
+/** The path of the page a section follows, which names its topic in every language. */
+function sectionPathOf(pipelineId: string) {
+  const section = props.source.sections.find((item) => item.pipelineId === pipelineId);
+  const url = section?.url ?? session.pipelines.value.find((item) => item.id === pipelineId)?.scope.url;
+  return url && URL.canParse(url) ? new URL(url).pathname : '';
+}
+
 const filters = computed(() => {
   const known = counts.value;
   const sections = (known?.pipelines ?? [])
@@ -208,12 +207,17 @@ const filters = computed(() => {
     .map((pipeline) => ({
       value: pipeline.pipelineId,
       label: session.sectionLabel(pipeline.pipelineId),
-      icon: sectionGlyphOf(session.sectionParts(pipeline.pipelineId).name),
+      icon: sectionGlyphOf(sectionPathOf(pipeline.pipelineId)),
       count: pipeline.all,
     }));
   return [
-    { value: RunsFilter.All, label: 'All', count: known?.all, icon: Glyph.All },
-    { value: RunsFilter.Attention, label: 'Needs attention', count: known?.needsAttention, icon: Glyph.Attention },
+    { value: RunsFilter.All, label: texts.value.tab.all, count: known?.all, icon: Glyph.All },
+    {
+      value: RunsFilter.Attention,
+      label: texts.value.tab.needsAttention,
+      count: known?.needsAttention,
+      icon: Glyph.Attention,
+    },
     ...sections,
   ];
 });
@@ -225,19 +229,21 @@ const filterModel = computed({
 /** The pause the server reports for the source: until when and why while it lasts, else only that it is paused. */
 function pauseParts(): RunCountPart[] {
   const { pausedUntil, pauseReasonType } = props.source.health;
-  if (!pausedUntil || !(Date.parse(pausedUntil) > consoleNow().getTime())) return [{ text: 'paused' }];
-  const until = { text: `paused until ${whenOf(pausedUntil)}` };
-  return pauseReasonType ? [until, { text: outcomeWords(pauseReasonType).toLowerCase() }] : [until];
+  if (!pausedUntil || !(Date.parse(pausedUntil) > consoleNow().getTime())) return [{ text: texts.value.tab.paused }];
+  const until = { text: texts.value.tab.pausedUntil(whenOf(pausedUntil)) };
+  return pauseReasonType
+    ? [until, { text: outcomeWords(pauseReasonType).toLocaleLowerCase(consoleLocale()) }]
+    : [until];
 }
 /** What a run found: its state while waiting or working, else its counts, failed items and why it stopped. */
 function foundOf(run: RunModel): RunCountPart[] {
   // A run an unavailable source left behind neither waits for its turn or the provider, nor reads.
   if (!props.source.isAvailable && run.status === RunStatus.Paused) return pauseParts();
   if (!props.source.isAvailable && (run.status === RunStatus.Queued || run.status === RunStatus.Running))
-    return [{ text: contentSourceStateLabel(props.source).toLowerCase() }];
-  if (run.status === RunStatus.Queued) return [{ text: 'waiting to start' }];
-  if (run.status === RunStatus.Running) return [{ text: 'reading the source' }];
-  if (run.status === RunStatus.Paused) return [{ text: 'waiting for the provider' }];
+    return [{ text: contentSourceStateLabel(props.source).toLocaleLowerCase(consoleLocale()) }];
+  if (run.status === RunStatus.Queued) return [{ text: texts.value.tab.waitingToStart }];
+  if (run.status === RunStatus.Running) return [{ text: texts.value.tab.reading }];
+  if (run.status === RunStatus.Paused) return [{ text: texts.value.tab.waitingForProvider }];
   return runCountParts(run, true);
 }
 const rows = computed(() =>
@@ -280,7 +286,7 @@ const countingRuns = computed(
         <div class="flex min-w-0 max-w-full">
           <ContentSourceFilterPills
             v-model="filterModel"
-            label="Filter runs"
+            :label="texts.tab.filter"
             :items="filters"
             :is-counting="!counts && loader.region.value.isFirstLoad"
             is-single
@@ -292,7 +298,7 @@ const countingRuns = computed(
           :size="Size.Lg"
           :shape="TagShape.Pill"
           class="shrink-0"
-          :close-label="`Show every day, not only ${utcDayOf(props.day!, true)}`"
+          :close-label="texts.tab.showEveryDay(utcDayOf(props.day!, true))"
           v-bind="{ 'data-activity-day': props.day }"
           @close="clearDay"
         >
@@ -310,20 +316,7 @@ const countingRuns = computed(
             @clear="clearAll"
           >
             <template #actions>
-              <Tooltip content="Refresh runs">
-                <Button
-                  :variant="ButtonVariant.Ghost"
-                  :tone="Tone.Neutral"
-                  :size="Size.Sm"
-                  :shape="ButtonShape.Circle"
-                  aria-label="Refresh runs"
-                  :is-disabled="refreshing"
-                  :aria-busy="refreshing || undefined"
-                  @click="refresh"
-                >
-                  <Icon :icon="RefreshCw" :size="16" :class="refreshing && 'animate-spin motion-reduce:animate-none'" />
-                </Button>
-              </Tooltip>
+              <RefreshButton :label="texts.tab.refresh" :refresh="loader.refresh" />
             </template>
           </FilterSummary>
         </div>
@@ -332,32 +325,28 @@ const countingRuns = computed(
     <WorkerOffNotice />
     <DataRegion
       v-bind="loader.region.value"
-      :empty-title="isFiltered ? 'No run matches' : 'No collections yet'"
-      :empty-description="isFiltered ? undefined : 'They appear here as soon as one is queued.'"
-      unavailable-title="Could not load runs"
-      @retry="refresh"
+      :empty-title="isFiltered ? texts.tab.noMatch : texts.tab.none"
+      :empty-description="isFiltered ? undefined : texts.tab.noneDescription"
+      :unavailable-title="texts.tab.unavailable"
+      @retry="loader.refresh"
     >
-      <NewItemsButton
-        :loader="loader"
-        :label="(count: number) => `${count} new ${count === 1 ? 'run' : 'runs'}`"
-        :class="contentSourceNewItemsClass"
-      />
+      <NewItemsButton :loader="loader" :label="texts.tab.newRuns" :class="contentSourceNewItemsClass" />
       <div class="@container rounded-2xl border border-border bg-card">
         <table
           ref="table"
           class="relative w-full text-sm @max-[46rem]:block @min-[46rem]:table-fixed"
           v-bind="{ 'data-touch-change': 'dense' }"
           role="table"
-          aria-label="Runs"
+          :aria-label="texts.tab.table"
           :aria-rowcount="loader.total.value === undefined ? undefined : loader.total.value + 1"
           :aria-busy="loader.listAttrs.value['aria-busy']"
         >
           <thead class="@max-[46rem]:sr-only" role="rowgroup">
             <tr class="border-b border-border text-left text-xs text-muted-foreground" aria-rowindex="1">
-              <th class="w-[9rem] px-4 py-2.5 font-semibold">When</th>
-              <th class="w-[30%] px-3 py-2.5 font-semibold">Section</th>
-              <th class="w-[7rem] px-3 py-2.5 font-semibold">Result</th>
-              <th class="px-3 py-2.5 pe-5 font-semibold">What it found</th>
+              <th class="w-[8rem] px-4 py-2.5 font-semibold">{{ texts.tab.when }}</th>
+              <th class="w-[30%] px-3 py-2.5 font-semibold">{{ texts.tab.section }}</th>
+              <th class="w-[9rem] px-3 py-2.5 font-semibold">{{ texts.tab.result }}</th>
+              <th class="px-3 py-2.5 pe-5 font-semibold">{{ texts.tab.found }}</th>
             </tr>
           </thead>
           <tbody v-if="loader.window.value.paddingStart" aria-hidden="true" class="@max-[46rem]:block">
@@ -390,7 +379,7 @@ const countingRuns = computed(
                       :to="{ kind: PlaceKind.Source, id: props.source.contentSourceId, run: run.id }"
                       class="inline-flex rounded-full font-medium text-primary underline-offset-2 hover:underline @max-[46rem]:min-h-11 @max-[46rem]:items-center"
                       :class="denseHitArea"
-                      v-bind="{ 'aria-label': `Open ${runKindWords(run.type)} run audit` }"
+                      v-bind="{ 'aria-label': texts.tab.openAudit(runKindWords(run.type)) }"
                     >
                       <InertPill :variant="InertPillVariant.Outline">
                         <time :datetime="run.finishedAtUtc ?? run.queuedAtUtc">
@@ -450,7 +439,7 @@ const countingRuns = computed(
                       @click="expanded = expanded === run.id ? undefined : run.id"
                     >
                       <span class="truncate">{{ problem.label }}</span>
-                      <span aria-hidden="true" :class="expanded === run.id ? 'rotate-90' : ''">›</span>
+                      <span aria-hidden="true" :class="expanded === run.id ? 'rotate-90' : ''">{{ '›' }}</span>
                     </button>
                     <span v-else-if="problem" class="max-w-[60%] shrink-0 truncate font-medium">
                       {{ problem.label }}
@@ -464,7 +453,7 @@ const countingRuns = computed(
                       >
                         <span class="block truncate">
                           <template v-for="(part, at) in found" :key="at">
-                            <template v-if="at">·</template>
+                            <span v-if="at" class="mx-1">·</span>
                             <span
                               :class="part.isFailure && 'font-medium text-destructive'"
                               v-bind="part.isFailure ? { 'data-run-failed': '' } : {}"
@@ -500,14 +489,13 @@ const countingRuns = computed(
           </tbody>
         </table>
       </div>
+      <!-- A new button for a new language: the old one keeps what it last announced. -->
       <LoadMoreButton
+        :key="consoleLocale()"
         :loader="loader"
-        label="Show older runs"
-        :announce-loaded="
-          (added: number, loaded: number, total?: number) =>
-            total === undefined ? `${added} older runs loaded` : `${added} older runs loaded, ${loaded} of ${total}`
-        "
-        :announce-end="(loaded: number) => `All ${loaded} runs loaded`"
+        :label="texts.tab.older"
+        :announce-loaded="texts.tab.olderLoaded"
+        :announce-end="texts.tab.allLoaded"
       />
     </DataRegion>
   </div>

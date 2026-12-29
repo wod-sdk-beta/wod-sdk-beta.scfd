@@ -1,6 +1,7 @@
 /** The source page's head, on the fe sdk's `LockedHeadLayout`; `data-page-locked` keys its classes. */
 
 import type { FilterSummaryLabels } from '@wod-sdk-beta/fe/presentation/forms';
+import { consoleTable } from './ConsoleLanguage';
 
 /** The drawn height of the tab row alone; the filter bars stick under it on a phone. */
 export const ContentSourceTabsHeightVar = '--source-tabs-height';
@@ -36,7 +37,9 @@ export const contentSourceFilterBarClass =
   '@container sticky top-0 phone:top-(--source-tabs-height) z-sticky -mb-4 py-3 bg-background surface-ambient';
 
 /** A tab's filter summary words: SCFD's `12 of 88` count; the clear and filters names stay the SDK's. */
-export const contentSourceFilterSummaryLabels: FilterSummaryLabels = { match: '{matched} of {total}' };
+export const contentSourceFilterSummaryLabels: FilterSummaryLabels = consoleTable(
+  (texts) => texts.sources.filterSummary,
+);
 
 /** The `N new` pill: sticks under the open tab's filter bar, marked important over the pill's own `top-2`. */
 export const contentSourceNewItemsClass =

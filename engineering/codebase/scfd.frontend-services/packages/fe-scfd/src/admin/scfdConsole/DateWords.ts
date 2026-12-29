@@ -1,4 +1,4 @@
-/** The console's English words for times, dates, ages and spans, written on the viewer's own clocks. */
+/** The console's words for times, dates, ages and spans, written on the viewer's own clocks. */
 
 import { instantOf, isDayOnly } from '../../to-extract/foundation/datetime/IsoInstant';
 import { MillisecondsPerDay, MillisecondsPerMinute } from '../../to-extract/foundation/datetime/TimeUnits';
@@ -21,51 +21,31 @@ import {
   type DayWords,
 } from '../../to-extract/foundation/i18n/DateFormatters';
 import { consoleNow } from './ConsoleClock';
-import { plural } from './ContentSourceWords';
+import { consoleLocale, consoleTable, consoleTexts } from './ConsoleLanguage';
 
 /** The no-value placeholder a word reads as when a date or span is missing. @internal */
 const NoValue = '—';
-
-/** The language the console writes its dates in. @internal */
-const Locale = 'en-GB';
 
 /** The viewer's time zone, whose clocks every time is written on. @internal */
 const ViewerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** The words that name a near day. @internal */
-const Days: DayWords = { today: 'today', yesterday: 'yesterday' };
+const dayWords = (): DayWords => consoleTexts().dates;
 
 /** The compact words of a span and of an age in span units. @internal */
-const Spans: ElapsedWords & ShortAgeWords = {
-  justNow: 'just now',
-  seconds: (count) => `${count} s`,
-  minutes: (count) => `${count} min`,
-  hours: (count) => `${count} h`,
-  days: (count) => `${count} d`,
+const spanWords = (): ElapsedWords & ShortAgeWords => {
+  const { span, justNow } = consoleTexts().dates;
+  return { ...span, justNow };
 };
 
-/** The words of an age. @internal */
-const Ages: AgeWords = {
-  justNow: Spans.justNow,
-  today: Days.today,
-  minutes: Spans.minutes,
-  hours: (count) => plural(count, 'hour'),
-  days: (count) => plural(count, 'day'),
-  months: (count) => plural(count, 'month'),
-  years: (count) => plural(count, 'year'),
-  ago: (age) => `${age} ago`,
-};
-
-/** The same words with the hours cut short, as a date pill shows them. @internal */
-const CompactAges: AgeWords = { ...Ages, hours: Spans.hours };
+/** The words of an age; the compact ones cut minutes and hours short, as a date pill shows them. @internal */
+function ageWords(isCompact: boolean): AgeWords {
+  const { span, short, age, justNow, today, ago } = consoleTexts().dates;
+  return { ...age, justNow, today, ago, minutes: span.minutes, ...(isCompact && short) };
+}
 
 /** The symbols a measured duration is written with: a run's length and a model call's latency. */
-export const DurationSymbols: DurationWords = {
-  milliseconds: (count) => `${count}ms`,
-  seconds: (count) => `${count}s`,
-  minutes: (count) => `${count}m`,
-  hours: (count) => `${count}h`,
-};
+export const DurationSymbols: DurationWords = consoleTable((texts) => texts.dates.measured);
 
 /** The instant a value names to this viewer, or nothing; a day alone starts at their midnight. */
 export function viewerInstant(value?: string) {
@@ -74,12 +54,12 @@ export function viewerInstant(value?: string) {
 
 /** A time of day for today (`13:12`), else the day and time (`9 Nov 13:12`). */
 export function clockOf(value?: string, now = consoleNow()) {
-  return formatClock(value, now, ViewerTimeZone, Locale) ?? NoValue;
+  return formatClock(value, now, ViewerTimeZone, consoleLocale()) ?? NoValue;
 }
 
 /** When something happened, in words: `today 13:12`, `yesterday 05:20`, `9 Nov 13:12`. */
 export function whenOf(value?: string, now = consoleNow()) {
-  return formatWhen(value, now, ViewerTimeZone, Locale, Days) ?? NoValue;
+  return formatWhen(value, now, ViewerTimeZone, consoleLocale(), dayWords()) ?? NoValue;
 }
 
 /** The instant a stated end covers: a day-only value (`2026-11-21`) runs to that day's end. @internal */
@@ -100,12 +80,12 @@ export function timingOf(startsAt?: string, endsAt?: string, now = consoleNow())
 
 /** Formats elapsed time for an icon-led label, from minutes through calendar months and years. */
 export function ageOf(value?: string, now = consoleNow(), compact = false) {
-  return formatAge(value, now, ViewerTimeZone, compact ? CompactAges : Ages) ?? NoValue;
+  return formatAge(value, now, ViewerTimeZone, ageWords(compact)) ?? NoValue;
 }
 
 /** The same count with `ago`: `5 min ago`, `3 hours ago`, `1 year ago`; `just now` and `today` stay as they are. */
 export function agoOf(value?: string, now = consoleNow()) {
-  return formatAgo(value, now, ViewerTimeZone, Ages) ?? NoValue;
+  return formatAgo(value, now, ViewerTimeZone, ageWords(false)) ?? NoValue;
 }
 
 /** When SCFD last updated its stored copy of a post, only when that came more than a minute after it first took it. */
@@ -117,17 +97,17 @@ export function updatedAtOf(firstSeenAt?: string, lastUpdatedAt?: string) {
 
 /** An event's dates as the card writes them: `21 Nov`, `21–23 Nov`, `28 Nov – 2 Dec`; a year only when not current. */
 export function eventDatesOf(startsAt?: string, endsAt?: string, now = consoleNow()) {
-  return formatDateRange(startsAt, endsAt, now, ViewerTimeZone, Locale);
+  return formatDateRange(startsAt, endsAt, now, ViewerTimeZone, consoleLocale());
 }
 
 /** A calendar date: `21 Nov 2026`. */
 export function dateOf(value?: string) {
-  return formatDate(value, ViewerTimeZone, Locale) ?? NoValue;
+  return formatDate(value, ViewerTimeZone, consoleLocale()) ?? NoValue;
 }
 
 /** A date with its time: `21 Nov 2026, 17:00`; a date-only value keeps the date alone. */
 export function dateTimeOf(value?: string) {
-  return formatDateTime(value, ViewerTimeZone, Locale) ?? NoValue;
+  return formatDateTime(value, ViewerTimeZone, consoleLocale()) ?? NoValue;
 }
 
 /** The date a day of a 14-day trend stands for, oldest first, the last one today. */
@@ -139,31 +119,35 @@ export function trendDayOf(index: number, length: number, now = consoleNow()) {
 
 /** A UTC calendar day (`2026-11-28`) as the trend reads it, `28 Nov`, or with its year, `28 Nov 2026`. */
 export function utcDayOf(day: string, withYear = false) {
-  return formatCalendarDay(day, Locale, withYear) ?? day;
+  return formatCalendarDay(day, consoleLocale(), withYear) ?? day;
 }
 
 /** How long ago something was, compact: `just now`, `5 min`, `3 h`, `2 d`. */
 export function shortAgeOf(value?: string, now = consoleNow()) {
-  return formatShortAge(value, now, ViewerTimeZone, Spans) ?? NoValue;
+  return formatShortAge(value, now, ViewerTimeZone, { ...spanWords(), ...consoleTexts().dates.short }) ?? NoValue;
 }
 
 /** How long a run took: `took 40 s`, `took 4 min`, `took 1 h 5 min`; nothing until both times are known. */
 export function tookWords(startedAt?: string, finishedAt?: string) {
-  const length = formatElapsed(startedAt, finishedAt, ViewerTimeZone, Spans);
-  return length === undefined ? undefined : `took ${length}`;
+  const length = formatElapsed(startedAt, finishedAt, ViewerTimeZone, spanWords());
+  return length === undefined ? undefined : consoleTexts().dates.took(length);
+}
+
+/** The time until a moment, rounded up to the next minute: `5 min`, `2 h 10 min`. @internal */
+function spanUntil(date: Date, now: Date) {
+  const minutes = Math.max(1, Math.ceil((date.getTime() - now.getTime()) / MillisecondsPerMinute));
+  return formatSpan(minutes, spanWords(), true);
 }
 
 /** How long until something is due, rounded up to the next minute: `in 5 min`, `in 2 h 10 min`, `in 3 d`. */
 export function dueInWords(value?: string, now = consoleNow()) {
   const date = viewerInstant(value);
-  if (!date) return undefined;
-  const minutes = Math.max(1, Math.ceil((date.getTime() - now.getTime()) / MillisecondsPerMinute));
-  return `in ${formatSpan(minutes, Spans, true)}`;
+  return date ? consoleTexts().dates.dueIn(spanUntil(date, now)) : undefined;
 }
 
 /** An attention row's age: `3 h` ago, or `for 1 h 40 min` while a pause lasts; nothing without a time. */
 export function attentionAgeOf(value?: string, now = consoleNow()) {
   const date = viewerInstant(value);
   if (!date) return undefined;
-  return date.getTime() > now.getTime() ? `for ${dueInWords(value, now)!.slice(3)}` : shortAgeOf(value, now);
+  return date.getTime() > now.getTime() ? consoleTexts().dates.lasts(spanUntil(date, now)) : shortAgeOf(value, now);
 }

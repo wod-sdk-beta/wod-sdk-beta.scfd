@@ -3,6 +3,7 @@ import { computed, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { BottomNavMenu, BottomNavMenuItem } from '@wod-sdk-beta/fe/presentation/nav';
 import { Drawer, DrawerContent, DrawerTitle } from '@wod-sdk-beta/fe/presentation/overlays';
+import { shellTexts } from '../../application/language/ShellLanguage';
 import ConsoleIcon from './ConsoleIcon.vue';
 import ConsoleNav from './ConsoleNav.vue';
 import { ConsoleSections, PhoneDestinationRoutes, destinationOf } from './ConsoleDestinations';
@@ -39,7 +40,7 @@ watch(
 </script>
 
 <template>
-  <BottomNavMenu :is-fixed="false" v-bind="{ 'aria-label': 'Console' }" :variant="NavbarVariant.Glass">
+  <BottomNavMenu :is-fixed="false" v-bind="{ 'aria-label': shellTexts().nav.label }" :variant="NavbarVariant.Glass">
     <BottomNavMenuItem
       v-for="item in items"
       :key="item.name"
@@ -52,12 +53,12 @@ watch(
     </BottomNavMenuItem>
     <BottomNavMenuItem as-child class="px-0.5" :is-active="isMoreCurrent">
       <template #icon><ConsoleIcon name="more" :size="20" /></template>
-      <button type="button" aria-haspopup="dialog" @click="isMoreOpen = true">More</button>
+      <button type="button" aria-haspopup="dialog" @click="isMoreOpen = true">{{ shellTexts().nav.more }}</button>
     </BottomNavMenuItem>
   </BottomNavMenu>
   <Drawer :open="isMoreOpen" :side="Side.Bottom" @update:open="isMoreOpen = $event">
     <DrawerContent>
-      <DrawerTitle class="sr-only">Console navigation</DrawerTitle>
+      <DrawerTitle class="sr-only">{{ shellTexts().nav.phone }}</DrawerTitle>
       <div class="max-h-[80vh] overflow-y-auto" v-bind="{ 'data-sidebar-drawer': '' }" @click="onSheetClick">
         <ConsoleNav :collapsed="false" />
       </div>

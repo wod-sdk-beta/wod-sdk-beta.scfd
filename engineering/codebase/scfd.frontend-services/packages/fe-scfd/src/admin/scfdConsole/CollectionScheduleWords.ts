@@ -7,7 +7,8 @@ import {
 } from '../../to-extract/foundation/datetime/TimeUnits';
 import { formatSpan, type SpanWords } from '../../to-extract/foundation/formatters/Span';
 import { CheckChoice } from './CheckChoice';
-import { ContentSourceControlLabels, plural } from './ContentSourceWords';
+import { consoleTexts } from './ConsoleLanguage';
+import { ContentSourceControlLabels } from './ContentSourceWords';
 import { attentionAgeOf, viewerInstant } from './DateWords';
 
 /** An ISO-8601 duration with week, day, hour, minute and second parts. @internal */
@@ -23,31 +24,28 @@ const PaceStepMs = 100;
 /** Tenths of a second in one second. @internal */
 const PaceStepsPerSecond = 10;
 
-/** The span words of a next collection: its hours in words, or cut short where the room is. @internal */
-const NextSpans: SpanWords = {
-  minutes: (count) => `${count} min`,
-  hours: (count) => plural(count, 'hour'),
-  days: (count) => plural(count, 'day'),
+/** The span words of a next collection: its units in words, or cut short where the room is. @internal */
+const nextSpans = (isCompact: boolean): SpanWords => {
+  const { dates, schedules } = consoleTexts();
+  const { minutes, hours, days } = schedules.next;
+  return { days, ...(isCompact ? dates.short : { minutes, hours }) };
 };
-
-/** The same words with the hours cut short. @internal */
-const CompactNextSpans: SpanWords = { ...NextSpans, hours: (count) => `${count} h` };
 
 /** A collection's next time, rounded up to the minute, hour or day; once passed, `due`, then `due · 4 min late`. */
 export function nextPostFollowUpCaptureWords(value?: string, now = new Date(), compact = false) {
+  const words = consoleTexts().schedules.next;
   const due = viewerInstant(value);
-  if (!due) return compact ? ContentSourceControlLabels.NotScheduled : 'No collection scheduled';
+  if (!due) return compact ? ContentSourceControlLabels.NotScheduled : words.notScheduled;
   const remaining = due.getTime() - now.getTime();
   if (remaining <= 0) {
-    if (!compact) return 'Next collection due';
+    if (!compact) return words.due;
     // Late by a minute or more: `due · 4 min late`, in the attention rows' age words.
     return -remaining < 60_000
       ? ContentSourceControlLabels.Due
-      : `${ContentSourceControlLabels.Due} · ${attentionAgeOf(value, now)} late`;
+      : `${ContentSourceControlLabels.Due} · ${words.late(attentionAgeOf(value, now)!)}`;
   }
-  const minutes = Math.ceil(remaining / MillisecondsPerMinute);
-  const prefix = compact ? '' : 'Next collection in ';
-  return `${prefix}${formatSpan(minutes, compact ? CompactNextSpans : NextSpans, true)}`;
+  const span = formatSpan(Math.ceil(remaining / MillisecondsPerMinute), nextSpans(compact), true);
+  return compact ? span : words.in(span);
 }
 
 /** Defines where a next run stands against its time: ahead, passed, or passed by `NextRunLateMs` or more. */
@@ -92,14 +90,15 @@ export function minutesOf(duration?: string) {
 
 /** An interval in words: `every 6 hours`, `every hour`, `daily`, `weekly`, `every 30 minutes`. */
 export function intervalWords(duration?: string) {
+  const words = consoleTexts().schedules.cadence;
   const minutes = minutesOf(duration);
-  if (minutes === undefined) return 'on demand';
-  if (minutes === MinutesPerWeek) return 'weekly';
-  if (minutes === MinutesPerDay) return 'daily';
-  if (minutes % MinutesPerDay === 0) return `every ${minutes / MinutesPerDay} days`;
-  if (minutes === MinutesPerHour) return 'every hour';
-  if (minutes % MinutesPerHour === 0) return `every ${minutes / MinutesPerHour} hours`;
-  return `every ${Math.round(minutes)} minutes`;
+  if (minutes === undefined) return words.onDemand;
+  if (minutes === MinutesPerWeek) return words.weekly;
+  if (minutes === MinutesPerDay) return words.daily;
+  if (minutes % MinutesPerDay === 0) return words.days(minutes / MinutesPerDay);
+  if (minutes === MinutesPerHour) return words.hourly;
+  if (minutes % MinutesPerHour === 0) return words.hours(minutes / MinutesPerHour);
+  return words.minutes(Math.round(minutes));
 }
 
 /** The check choice a schedule matches: off, daily or weekly. */
@@ -118,5 +117,5 @@ export function hoursOf(captureEvery?: string) {
 /** How politely a source is read: `a page every 5 s`. */
 export function paceWords(minDelayMs: number) {
   const seconds = Math.round(minDelayMs / PaceStepMs) / PaceStepsPerSecond;
-  return `a page every ${seconds} s`;
+  return consoleTexts().schedules.pace(seconds);
 }

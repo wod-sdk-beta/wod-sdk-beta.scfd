@@ -4,10 +4,11 @@ import {
   type ListingCardSummary,
   ListingPriceBasisType,
   ListingSpaceUseType,
-  ListingOfferType,
-  ListingCommercialType,
 } from '../../contracts';
 import { CardPriceKind } from './CardPriceKind';
+import { wordIn, wordsOfCode } from './CodeWords';
+import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { formatNumber } from '../../to-extract/foundation/i18n/NumberFormatters';
 
 /** The schema id a listing extraction carries. @internal */
 const ListingSchemaId = 'wod.listing.v1';
@@ -18,20 +19,17 @@ const CamelCaseBoundary = /([a-z])([A-Z])/g;
 /** A lower-case first letter. @internal */
 const FirstLowerLetter = /^[a-z]/;
 
-const NumberOf = new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 });
-/** Every stated decimal, thousands always grouped: a card price is never rounded. */
-const AmountOf = new Intl.NumberFormat(undefined, { maximumFractionDigits: 20, useGrouping: true });
-const CurrencyNames = new Intl.DisplayNames(undefined, { type: 'currency', fallback: 'code' });
+/** The most decimals a listing figure is written with, a card price aside. @internal */
+const FigureFormat: Intl.NumberFormatOptions = { maximumFractionDigits: 6 };
+/** Every stated decimal, thousands always grouped: a card price is never rounded. @internal */
+const AmountFormat: Intl.NumberFormatOptions = { maximumFractionDigits: 20, useGrouping: true };
 /** OLX states USD prices in its own `UYE` (у.е.) code; its JSON-LD names the same amount USD. */
 const CurrencyAliases: Readonly<Record<string, string>> = { UYE: 'USD' };
 /** The suffixes a district name carries, which a card pill drops: Russian `район`, Uzbek `tumani`. */
 const DistrictSuffix = /\s+(?:район|tumani)$/i;
 
-/** The card's word for a price the source states with no number. */
-export const NegotiableWord = 'Negotiable';
-
-/** The general category a Posts card labels a listing with, in place of its offer. */
-export const ListingCategoryWord = 'real estate';
+/** The words of a listing in the language shown. @internal */
+const words = () => consoleTexts().subjects.listing;
 
 /** The price a listing card can state exactly, or the word for a price stated with no number. */
 export type CardPrice =
@@ -59,6 +57,9 @@ function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/** A listing figure with the separators of the language shown. @internal */
+const figureOf = (value: number) => formatNumber(value, consoleLocale(), FigureFormat);
+
 /** A stored listing value as text: a string as itself, a number as its digits, anything else as unstated. */
 export function textOf(value: unknown): string | undefined {
   if (isNumber(value)) return String(value);
@@ -76,16 +77,22 @@ export function listingOf(extra: unknown): ListingProjection | undefined {
 export function listPriceOf(value?: ListingMoney, period?: string) {
   if (!value) return undefined;
   const currency = textOf(value.currency);
-  const withCurrency = (amount: number) => [NumberOf.format(amount), currency].filter(Boolean).join(' ');
+  const withCurrency = (amount: number) => [figureOf(amount), currency].filter(Boolean).join(' ');
   let text = textOf(value.raw)?.trim() || undefined;
   if (!text || currency) {
     if (isNumber(value.amount)) text = withCurrency(value.amount);
     else if (isNumber(value.min) && isNumber(value.max) && value.min <= value.max)
-      text = `${NumberOf.format(value.min)}–${withCurrency(value.max)}`;
-    else if (isNumber(value.min) && !isNumber(value.max)) text = `From ${withCurrency(value.min)}`;
-    else if (isNumber(value.max) && !isNumber(value.min)) text = `Up to ${withCurrency(value.max)}`;
+      text = `${figureOf(value.min)}–${withCurrency(value.max)}`;
+    else if (isNumber(value.min) && !isNumber(value.max)) text = words().priceFrom(withCurrency(value.min));
+    else if (isNumber(value.max) && !isNumber(value.min)) text = words().priceUpTo(withCurrency(value.max));
   }
-  return text && [text, textOf(period)].filter(Boolean).join(' / ');
+  return text && [text, periodOf(period)].filter(Boolean).join(' / ');
+}
+
+/** The period a rent price covers, in words. @internal */
+function periodOf(period: unknown) {
+  const code = textOf(period);
+  return code === undefined ? undefined : wordsOfCode(words().periods, code);
 }
 
 /** The card's price: one stated amount with a known currency, or `Negotiable` for a price with no number. */
@@ -94,11 +101,11 @@ export function cardPriceOf(value?: ListingCardSummary['price'], period?: string
   if (!isNumber(value.amount))
     return isNumber(value.min) || isNumber(value.max)
       ? undefined
-      : { kind: CardPriceKind.Negotiable, title: NegotiableWord };
+      : { kind: CardPriceKind.Negotiable, title: words().negotiable };
   const currency = currencyCodeOf(value.currency);
   if (!currency) return undefined;
-  const amount = AmountOf.format(value.amount);
-  const per = [priceBasisOf(value.basisType), period].filter(Boolean).join(' / ') || undefined;
+  const amount = formatNumber(value.amount, consoleLocale(), AmountFormat);
+  const per = [priceBasisOf(value.basisType), periodOf(period)].filter(Boolean).join(' / ') || undefined;
   return {
     kind: CardPriceKind.Amount,
     currency,
@@ -114,27 +121,23 @@ export function currencyCodeOf(currency?: string) {
   return code ? (CurrencyAliases[code] ?? code) : undefined;
 }
 
-/** The currency's name in the reader's language, such as `US Dollar`; an unknown code names itself. */
+/** The name of a currency a card draws as a glyph, such as `US Dollar`; any other code names itself. */
 export function currencyNameOf(currency: string) {
   const code = currencyCodeOf(currency) ?? currency;
-  try {
-    return CurrencyNames.of(code) ?? code;
-  } catch {
-    return code;
-  }
+  return wordIn(words().currencies, code) ?? code;
 }
 
 export function priceBasisOf(basis?: string) {
-  return basis === ListingPriceBasisType.PerSquareMeter ? 'm²' : undefined;
+  return basis === ListingPriceBasisType.PerSquareMeter ? words().squareMetre : undefined;
 }
 
 export function floorOf(floor?: number, floors?: number) {
-  if (isNumber(floor)) return isNumber(floors) ? `Floor ${floor} of ${floors}` : `Floor ${floor}`;
-  return isNumber(floors) ? `${floors} building floors` : undefined;
+  if (isNumber(floor)) return isNumber(floors) ? words().floorOfFloors(floor, floors) : words().floor(floor);
+  return isNumber(floors) ? words().buildingFloors(floors) : undefined;
 }
 
 export function areaOf(value?: number) {
-  return isNumber(value) ? `${NumberOf.format(value)} m²` : undefined;
+  return isNumber(value) ? words().area(figureOf(value)) : undefined;
 }
 
 export function factsOf(listing: ListingCardSummary) {
@@ -144,33 +147,24 @@ export function factsOf(listing: ListingCardSummary) {
   return [
     space?.useType === ListingSpaceUseType.Commercial && subtype ? undefined : spaceUseOf(space?.useType),
     subtype,
-    isNumber(listing.rooms) ? `${listing.rooms} ${listing.rooms === 1 ? 'room' : 'rooms'}` : undefined,
+    isNumber(listing.rooms) ? words().rooms(listing.rooms) : undefined,
     areaOf(listing.totalAreaM2),
-    wordOf(space?.level) ?? (floorConflict ? 'Check floor' : floorOf(floor, buildingFloors)),
+    listingWordOf(space?.level, words().spaceLevels) ??
+      (floorConflict ? words().checkFloor : floorOf(floor, buildingFloors)),
   ].filter((item): item is string => !!item);
 }
 
 export function spaceUseOf(use?: string) {
-  return use === ListingSpaceUseType.Mixed ? 'Mixed use' : wordOf(use);
+  return listingWordOf(use, words().spaceUses);
 }
 
 export function commercialTypeOf(kind?: string) {
-  return kind === ListingCommercialType.FoodService ? 'Food service' : wordOf(kind);
+  return listingWordOf(kind, words().commercialTypes);
 }
 
+/** A listing's offer in words; a transaction with no words of its own has none. */
 export function listingOfferOf(transaction?: string) {
-  switch (transaction) {
-    case ListingOfferType.Rent:
-      return 'for rent';
-    case ListingOfferType.Sale:
-      return 'for sale';
-    case ListingOfferType.Exchange:
-      return 'for exchange';
-    case ListingOfferType.RentOrSale:
-      return 'rent or sale';
-    case ListingOfferType.RentToOwn:
-      return 'rent to own';
-  }
+  return transaction ? wordIn(words().offers, transaction) : undefined;
 }
 
 export function placeOfListing(listing: Pick<ListingCardSummary, 'city' | 'district'>) {
@@ -192,15 +186,26 @@ export function placePillsOf(listing: Pick<ListingCardSummary, 'city' | 'distric
   ].filter((pill): pill is PlacePill => !!pill);
 }
 
+/** A code's own words with a capital first letter: `newBuild` reads `New Build`. @internal */
+function capitalisedWordsOf(code: string) {
+  return code.replace(CamelCaseBoundary, '$1 $2').replace(FirstLowerLetter, (letter) => letter.toUpperCase());
+}
+
+/** A stored value in its vocabulary's word, else the code's own words; nothing for a value with no text. */
+export function listingWordOf(value: unknown, vocabulary: Readonly<Record<string, string>>) {
+  const code = textOf(value);
+  return code === undefined ? undefined : (wordIn(vocabulary, code) ?? capitalisedWordsOf(code));
+}
+
+/** A property type or a space level in words, else the code's own words. */
 export function wordOf(value: unknown) {
-  return textOf(value)
-    ?.replace(CamelCaseBoundary, '$1 $2')
-    .replace(FirstLowerLetter, (letter) => letter.toUpperCase());
+  const { propertyTypes, spaceLevels } = words();
+  return listingWordOf(value, { ...propertyTypes, ...spaceLevels });
 }
 
 export function yearOf(year?: ListingProjection['property']['buildYear']) {
   if (!year) return undefined;
   const { from, to } = year;
   if (isNumber(from)) return isNumber(to) && to !== from ? `${from}–${to}` : String(from);
-  return isNumber(to) ? `Through ${to}` : undefined;
+  return isNumber(to) ? words().builtThrough(to) : undefined;
 }

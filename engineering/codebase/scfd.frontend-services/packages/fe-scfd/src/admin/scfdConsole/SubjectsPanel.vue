@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import { Button, ButtonShape, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
-import { type SubjectCalendarEntryModel, type SubjectSummaryModel, SubjectType } from '../../contracts';
+import {
+  type SubjectCalendarEntryModel,
+  type SubjectSummaryModel,
+  type SubjectYearSummaryModel,
+  SubjectType,
+} from '../../contracts';
 
 import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import ConsoleLink from './ConsoleLink.vue';
@@ -14,7 +19,6 @@ import { kindGlyphOf } from './PostGlyphs';
 import {
   cadenceWords,
   countsText,
-  domainWords,
   subjectKindWords,
   isoDay,
   monthHeading,
@@ -24,9 +28,12 @@ import {
   yearsOf,
 } from './SubjectWords';
 
+import { consoleLocale, consoleTexts } from './ConsoleLanguage';
+import { createLatestRead, createReadSlot } from './ConsoleRead';
 import { dateOf } from './DateWords';
 import { useScfdConsole } from './ScfdConsole';
 import { useConsoleAddress } from './UseConsoleAddress';
+import { useLanguageRead } from './UseLanguageRead';
 
 import { ReadState } from './ReadState';
 
@@ -50,6 +57,7 @@ const RecentYears = 10;
 /** The subjects the workspace's posts are about, found by name, type and year, each with its years and next run. */
 defineOptions({ name: 'SubjectsPanel' });
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().subjects);
 
 const view = ref<SubjectsView>(SubjectsView.List);
 const query = ref('');
@@ -66,18 +74,19 @@ useTextFilterAddress(
 );
 /** The text as typed; `query` follows it once typing pauses. */
 const search = ref(query.value);
-const subjects = shallowRef<readonly SubjectSummaryModel[]>([]);
-const calendar = shallowRef<readonly SubjectCalendarEntryModel[]>([]);
-const state = ref<ReadState>(ReadState.Loading);
+const list = createReadSlot<readonly SubjectSummaryModel[]>([]);
+const upcoming = createReadSlot<readonly SubjectCalendarEntryModel[]>([]);
+const { data: subjects } = list;
+const { data: calendar } = upcoming;
+const state = computed(() => (view.value === SubjectsView.Calendar ? upcoming : list).state.value);
 const SearchLimit = 100;
-let read: AbortController | undefined;
 let typing: ReturnType<typeof setTimeout> | undefined;
 
-const TypeChoices = [
-  { value: '', label: 'Any type' },
-  { value: SubjectType.Event, label: 'Events' },
-  { value: SubjectType.Listing, label: 'Listings' },
-] as const;
+const typeChoices = computed(() => [
+  { value: '' as const, label: texts.value.anyType },
+  { value: SubjectType.Event, label: texts.value.types.event },
+  { value: SubjectType.Listing, label: texts.value.types.listing },
+]);
 // The server lists no years of the pool, so recent ones are offered beside those the list holds.
 const yearChoices = computed(() => {
   const next = new Date().getFullYear() + 1;
@@ -87,18 +96,16 @@ const yearChoices = computed(() => {
     ...(year.value ? [year.value] : []),
   ];
   return [
-    { value: '', label: 'Any year' },
-    ...[...new Set(offered)].sort((a, b) => b.localeCompare(a)).map((value) => ({ value, label: value })),
+    { value: '', label: texts.value.anyYear },
+    ...[...new Set(offered)]
+      .sort((a, b) => b.localeCompare(a, consoleLocale()))
+      .map((value) => ({ value, label: value })),
   ];
 });
 /** The search returns at most `SearchLimit` subjects, newest first. */
 const partial = computed(() => subjects.value.length >= SearchLimit);
-const emptyWords = computed(() =>
-  query.value || type.value || year.value
-    ? 'No subject matches.'
-    : 'No subjects yet. They appear once posts are extracted.',
-);
-const countWords = computed(() => `${subjects.value.length} ${subjects.value.length === 1 ? 'subject' : 'subjects'}`);
+const emptyWords = computed(() => (query.value || type.value || year.value ? texts.value.noMatch : texts.value.none));
+const countWords = computed(() => texts.value.count(subjects.value.length));
 const months = computed(() => {
   const groups = new Map<string, SubjectCalendarEntryModel[]>();
   for (const entry of calendar.value) {
@@ -108,37 +115,47 @@ const months = computed(() => {
   return [...groups.entries()].map(([key, entries]) => ({ key, heading: monthHeading(`${key}-01`), entries }));
 });
 
-async function load() {
-  read?.abort();
-  const controller = new AbortController();
-  read = controller;
-  state.value = ReadState.Loading;
+const read = createLatestRead(async (signal) => {
+  relabel.cancel();
   if (view.value === SubjectsView.Calendar) {
-    const from = new Date();
-    const to = new Date(from);
-    to.setDate(to.getDate() + DaysPerYear);
-    const result = await session.readSubjectCalendar(
-      { from: isoDay(from), to: isoDay(to), ...(type.value ? { type: type.value } : {}) },
-      controller.signal,
-    );
-    if (controller.signal.aborted) return;
-    state.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
-    if (result.ok) calendar.value = result.value;
-    return;
+    upcoming.state.value = ReadState.Loading;
+    await upcoming.land(signal, () => readCalendar(signal));
+  } else {
+    list.state.value = ReadState.Loading;
+    await list.land(signal, () => searchSubjects(signal));
   }
-  const result = await session.searchSubjects(
+});
+
+function readCalendar(signal: AbortSignal) {
+  const from = new Date();
+  const to = new Date(from);
+  to.setDate(to.getDate() + DaysPerYear);
+  return session.readSubjectCalendar(
+    { from: isoDay(from), to: isoDay(to), ...(type.value ? { type: type.value } : {}) },
+    signal,
+  );
+}
+
+function searchSubjects(signal: AbortSignal) {
+  return session.searchSubjects(
     {
       ...(query.value ? { q: query.value } : {}),
       ...(year.value ? { year: Number(year.value) } : {}),
       ...(type.value ? { type: type.value } : {}),
       limit: SearchLimit,
     },
-    controller.signal,
+    signal,
   );
-  if (controller.signal.aborted) return;
-  state.value = result.ok ? ReadState.Ready : ReadState.Unavailable;
-  if (result.ok) subjects.value = result.value;
 }
+
+/** Reads the listed subjects' labels in the next language, in place; the calendar shows none. */
+const relabel = createLatestRead(async (signal) => {
+  if (state.value !== ReadState.Ready || view.value === SubjectsView.Calendar) return;
+  const result = await searchSubjects(signal);
+  if (signal.aborted) return;
+  if (result.ok) subjects.value = result.value;
+  else session.reportReadFailure(consoleTexts().shared.notRefreshed(texts.value.read.subjects), result.failure);
+});
 
 watch(search, (value) => {
   if (typing) clearTimeout(typing);
@@ -147,9 +164,11 @@ watch(search, (value) => {
 watch(query, (value) => {
   if (search.value.trim() !== value) search.value = value;
 });
-watch([() => session.client.value, query, year, type, view], load, { immediate: true });
+watch([() => session.client.value, query, year, type, view], read.start, { immediate: true });
+useLanguageRead(relabel.start);
 onScopeDispose(() => {
-  read?.abort();
+  read.cancel();
+  relabel.cancel();
   if (typing) clearTimeout(typing);
 });
 
@@ -160,6 +179,12 @@ const RowLinkClass =
 function placeOf(subjectId: string) {
   return { kind: PlaceKind.Subject, id: subjectId } as const;
 }
+
+/** A year's pill in words: `2 runs · 3 posts`, with `predicted` when the cadence named it. */
+function yearTitle({ occurrences, posts, isPredicted }: SubjectYearSummaryModel) {
+  const { yearTitle: counts, predicted } = texts.value;
+  return [counts(occurrences, posts), isPredicted ? predicted : undefined].filter(Boolean).join(' · ');
+}
 </script>
 
 <template>
@@ -169,18 +194,24 @@ function placeOf(subjectId: string) {
         <SearchInput
           v-model="search"
           :shape="SearchInputShape.Pill"
-          placeholder="Search subjects by name"
-          v-bind="{ 'aria-label': 'Search subjects', maxlength: 300 }"
+          :placeholder="texts.search"
+          v-bind="{ 'aria-label': texts.searchLabel, maxlength: 300 }"
           is-clearable
         />
       </div>
-      <div class="flex flex-wrap items-center gap-2.5" role="group" aria-label="Filter subjects">
-        <div class="w-40 max-w-full"><ChoicePicker v-model="type" :choices="TypeChoices" label="Subject type" /></div>
+      <div class="flex flex-wrap items-center gap-2.5" role="group" :aria-label="texts.filters">
+        <div class="w-40 max-w-full">
+          <ChoicePicker v-model="type" :choices="typeChoices" :label="texts.typeFilter" />
+        </div>
         <div v-if="view === SubjectsView.List" class="w-36 max-w-full">
-          <ChoicePicker v-model="year" :choices="yearChoices" label="Year" />
+          <ChoicePicker v-model="year" :choices="yearChoices" :label="texts.yearFilter" />
         </div>
       </div>
-      <div class="ms-auto inline-flex rounded-full border border-border p-0.5" role="group" aria-label="Subjects view">
+      <div
+        class="ms-auto inline-flex rounded-full border border-border p-0.5"
+        role="group"
+        :aria-label="texts.viewSwitch"
+      >
         <Button
           v-for="option in SubjectsView"
           :key="option"
@@ -190,23 +221,23 @@ function placeOf(subjectId: string) {
           :aria-pressed="view === option"
           @click="view = option"
         >
-          {{ option === SubjectsView.List ? 'List' : 'Calendar' }}
+          {{ texts.views[option] }}
         </Button>
       </div>
     </div>
 
-    <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">Loading subjects…</p>
+    <p v-if="state === ReadState.Loading" class="text-sm text-muted-foreground" role="status">{{ texts.loading }}</p>
     <ReadFailure
       v-else-if="state === ReadState.Unavailable"
-      :what="view === SubjectsView.List ? 'The subjects' : 'The calendar'"
+      :what="view === SubjectsView.List ? texts.read.subjects : texts.read.calendar"
       :state="state"
-      :retry="load"
+      :retry="read.start"
     />
 
     <template v-else-if="view === SubjectsView.List">
       <p v-if="subjects.length" class="text-sm text-muted-foreground" v-bind="{ 'data-subjects-count': '' }">
         {{ countWords }}
-        <template v-if="partial">· First {{ SearchLimit }} only. Narrow the search to see the rest.</template>
+        <template v-if="partial">· {{ texts.firstOnly(SearchLimit) }}</template>
       </p>
       <p
         v-if="!subjects.length"
@@ -214,7 +245,7 @@ function placeOf(subjectId: string) {
       >
         {{ emptyWords }}
       </p>
-      <ul v-else class="overflow-hidden rounded-2xl border border-border bg-card" aria-label="Subjects">
+      <ul v-else class="overflow-hidden rounded-2xl border border-border bg-card" :aria-label="texts.list">
         <li
           v-for="subject in subjects"
           :key="subject.id"
@@ -233,7 +264,7 @@ function placeOf(subjectId: string) {
               :variant="InertPillVariant.Outline"
               v-bind="{ title: subject.primaryDomain }"
             >
-              {{ domainWords(subject.primaryDomain) }}
+              {{ subject.primaryDomainLabel }}
             </InertPill>
             <span class="text-xs text-muted-foreground">{{ cadenceWords(subject.cadenceType) }}</span>
           </div>
@@ -242,11 +273,11 @@ function placeOf(subjectId: string) {
               v-for="row in subject.years"
               :key="row.year"
               :variant="row.isPredicted && !row.occurrences ? InertPillVariant.Dashed : InertPillVariant.Neutral"
-              v-bind="{ title: `${row.occurrences} runs · ${row.posts} posts${row.isPredicted ? ' · predicted' : ''}` }"
+              v-bind="{ title: yearTitle(row) }"
             >
               {{ row.year }}
             </InertPill>
-            <span v-if="subject.predicted">· next {{ dateOf(subject.predicted) }}</span>
+            <span v-if="subject.predicted">· {{ texts.next(dateOf(subject.predicted)) }}</span>
             <span>· {{ countsText(subject) }}</span>
           </div>
         </li>
@@ -255,7 +286,7 @@ function placeOf(subjectId: string) {
 
     <template v-else>
       <p v-if="!months.length" class="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-        Nothing on the calendar for the next twelve months.
+        {{ texts.nothingOnCalendar }}
       </p>
       <section v-for="month in months" :key="month.key" class="grid gap-2" :aria-label="month.heading">
         <h2 class="text-sm font-semibold text-muted-foreground">{{ month.heading }}</h2>
@@ -265,8 +296,10 @@ function placeOf(subjectId: string) {
             :key="entry.occurrence.id"
             class="relative flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-5 py-2.5 last:border-b-0 hover:bg-muted/40"
           >
-            <span class="w-32 shrink-0 text-xs tabular-nums">{{ occurrenceDates(entry.occurrence) }}</span>
-            <ConsoleLink :to="placeOf(entry.subjectId)" :class="[RowLinkClass, 'flex-1']">
+            <span class="w-48 shrink-0 text-xs tabular-nums max-sm:w-full">
+              {{ occurrenceDates(entry.occurrence) }}
+            </span>
+            <ConsoleLink :to="placeOf(entry.subjectId)" :class="[RowLinkClass, 'flex-1 max-sm:basis-full']">
               {{ entry.name }}
             </ConsoleLink>
             <span v-if="entry.occurrence.place?.city" class="text-xs text-muted-foreground">

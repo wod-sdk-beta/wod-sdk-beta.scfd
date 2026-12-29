@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { computed, ref } from 'vue';
-import { trendDayOf } from './DateWords';
+import { trendDayOf, utcDayOf } from './DateWords';
+import { consoleTexts } from './ConsoleLanguage';
+import { IsoDateLength } from '../../to-extract/foundation/datetime/TimeUnits';
 
 /** The `direction` the browser reports for a right-to-left strip. @internal */
 const RightToLeft = 'rtl';
@@ -29,14 +31,16 @@ const props = withDefaults(
   }>(),
   { height: DefaultHeight, barWidth: DefaultBarWidth, fill: false, max: undefined, showReadout: false },
 );
-const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const top = computed(() => Math.max(1, props.max ?? 0, ...props.values));
 const total = computed(() => props.values.reduce((sum, value) => sum + value, 0));
+/** The UTC day a bar stands for, as the trend reads it: `28 Nov`. */
+const dayOf = (index: number) => utcDayOf(trendDayOf(index, props.values.length).toISOString().slice(0, IsoDateLength));
+const newPosts = (count: number) => consoleTexts().shared.counts.newPosts(count);
 const columns = computed(() =>
   props.values.map((value, index) => ({
     value,
     height: value ? Math.max(3, (value / top.value) * props.height) : 2,
-    text: `${day.format(trendDayOf(index, props.values.length))} · ${value} new ${value === 1 ? 'post' : 'posts'}`,
+    text: `${dayOf(index)} · ${newPosts(value)}`,
   })),
 );
 const last = computed(() => props.values.length - 1);
@@ -105,7 +109,7 @@ function clear() {
       class="mb-2 min-h-5 text-sm font-medium tabular-nums text-muted-foreground"
       aria-hidden="true"
     >
-      {{ readout ?? `${total} new ${total === 1 ? 'post' : 'posts'}` }}
+      {{ readout ?? newPosts(total) }}
     </div>
     <div
       v-else-if="readout"
@@ -121,7 +125,7 @@ function clear() {
       role="slider"
       tabindex="0"
       aria-orientation="horizontal"
-      :aria-label="`New posts over ${props.values.length} days, ${total} in all`"
+      :aria-label="consoleTexts().posts.trend(props.values.length, total)"
       :aria-valuemin="1"
       :aria-valuemax="props.values.length"
       :aria-valuenow="(current ?? last) + 1"

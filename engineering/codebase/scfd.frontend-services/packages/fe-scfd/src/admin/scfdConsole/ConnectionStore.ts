@@ -3,6 +3,7 @@ import { createScfdClient, type ScfdClient } from '../../kit';
 import type { AccessStore } from './AccessStore';
 import type { ActionStore } from './ActionStore';
 import type { ConsolePool } from './ConsolePool';
+import { consoleLanguage } from './ConsoleLanguage';
 import { isRefused, timed } from './ConsoleRead';
 import { failureText } from './FailureText';
 import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
@@ -46,7 +47,7 @@ export function createConnectionStore(
       if (signal.aborted) return;
       if (!result.ok) {
         const refused = isRefused(result.failure);
-        actions.failure.value = failureText(result.failure);
+        actions.failure.value = () => failureText(result.failure);
         connectFailed.value = !refused;
         if (refused) {
           client.value = null;
@@ -61,7 +62,7 @@ export function createConnectionStore(
         // A 500 is past the server's access check, so it too says operator; another unread catalog says nothing.
         const isBroken = !catalogRead.ok && catalogRead.failure.status === HttpStatus.InternalServerError;
         if (!catalogRead.ok && !isBroken && !isRefused(catalogRead.failure)) {
-          actions.failure.value = failureText(catalogRead.failure);
+          actions.failure.value = () => failureText(catalogRead.failure);
           connectFailed.value = true;
           return;
         }
@@ -71,7 +72,7 @@ export function createConnectionStore(
       actions.failure.value = null;
       onConnected();
       // The pool starts its own refresh; the session shows while that data arrives.
-      pool.open(api);
+      pool.open(api, result.value);
     } finally {
       if (!signal.aborted) connecting.value = false;
       actions.end(signal);
@@ -102,7 +103,7 @@ export function createConnectionStore(
   }
 
   async function connectWithKey(apiKey: string) {
-    const current = createScfdClient({ apiKey });
+    const current = createScfdClient({ apiKey, language: consoleLanguage });
     client.value = current;
     await initialize();
     if (disposed || client.value !== current) return;

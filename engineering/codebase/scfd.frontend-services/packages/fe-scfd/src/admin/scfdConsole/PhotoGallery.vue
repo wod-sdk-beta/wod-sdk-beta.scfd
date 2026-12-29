@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { PhotoPreviewGrid, PhotoPreviewLimit } from '@wod-sdk-beta/fe/presentation/display';
 import { LightboxModal } from '@wod-sdk-beta/fe/presentation/overlays';
 import { useContentSourceImages } from './UseContentSourceImages';
+import { consoleTexts } from './ConsoleLanguage';
 
 // A transparent pixel keeps the viewer from requesting a private path while its image resolves.
 const PendingImage = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -14,8 +15,10 @@ const props = withDefaults(
     isMuted?: boolean;
     fixedHeight?: boolean;
   }>(),
-  { label: 'Photos', isMuted: false, fixedHeight: false },
+  { label: undefined, isMuted: false, fixedHeight: false },
 );
+const texts = computed(() => consoleTexts().posts.photos);
+const galleryLabel = computed(() => props.label ?? texts.value.title);
 
 const isOpen = ref(false);
 const selectedIndex = ref(0);
@@ -55,14 +58,14 @@ const photos = computed(() =>
     return {
       src: src ?? PendingImage,
       thumbnailSrc: thumbnail ?? PendingImage,
-      alt: `Photo ${index + 1}`,
+      alt: texts.value.alt(index + 1),
       caption: unavailable
         ? src
-          ? 'Full-size photo unavailable'
-          : 'Photo unavailable'
+          ? texts.value.fullUnavailable
+          : texts.value.unavailable
         : src
           ? undefined
-          : 'Loading photo…',
+          : texts.value.loading,
     };
   }),
 );
@@ -71,7 +74,7 @@ const photos = computed(() =>
 <template>
   <section
     v-if="photos.length"
-    :aria-label="label"
+    :aria-label="galleryLabel"
     class="@container min-w-0"
     v-bind="{ 'data-post-images': photos.length }"
   >
@@ -80,7 +83,7 @@ const photos = computed(() =>
       v-model:open="isOpen"
       v-model:index="selectedIndex"
       :images="photos"
-      :label="label"
+      :label="galleryLabel"
     >
       <PhotoPreviewGrid
         :images="previews"

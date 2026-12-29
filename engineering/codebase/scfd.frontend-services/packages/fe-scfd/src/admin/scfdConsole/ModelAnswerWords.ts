@@ -4,13 +4,13 @@ import {
   type ProcessedExtractionModel,
   type ProcessedTagsModel,
   ExtractionUseCaseType,
-  PostSubjectType,
 } from '../../contracts';
 import { formatShortCount } from '../../to-extract/foundation/formatters/Count';
 import { formatLatency } from '../../to-extract/foundation/formatters/Duration';
 import { formatMicroUsd } from '../../to-extract/foundation/formatters/Money';
+import { formatNumber } from '../../to-extract/foundation/i18n/NumberFormatters';
+import { consoleLocale, consoleTexts } from './ConsoleLanguage';
 import { agoOf, DurationSymbols } from './DateWords';
-import { subjectTypeWords } from './TagWords';
 
 /** The id of the stored rule that a section implies. @internal */
 const SectionImpliedRule = 'section-implied@1';
@@ -21,7 +21,7 @@ const ClaudePrefix = /^claude-/;
 /** A brand's name as people write it: `Claude` for a Claude model, else the provider key as given. */
 export function providerName(provider?: string, model?: string) {
   const brand = resolveAiBrand({ provider, model });
-  return brand ? AiBrandNames[brand] : provider || 'Unknown provider';
+  return brand ? AiBrandNames[brand] : provider || consoleTexts().processing.answer.unknownProvider;
 }
 
 /** A model id as a person reads it: `claude-haiku-5-5` reads `Claude Haiku 5.5`; an unknown id stays as given. */
@@ -31,7 +31,8 @@ export function modelLabel(model?: string) {
 
 /** What names an answer's mark: the model label led by the brand unless it starts with it (`OpenAI GPT-5 mini`). */
 export function markLabel(provider?: string, model?: string, rule?: string) {
-  if (rule) return rule === SectionImpliedRule ? 'Section rule' : 'Rule-based';
+  const { sectionRule, ruleBased } = consoleTexts().processing.answer;
+  if (rule) return rule === SectionImpliedRule ? sectionRule : ruleBased;
   const brand = providerName(provider, model);
   const label = modelLabel(model);
   if (!label) return brand;
@@ -50,7 +51,9 @@ export function shortModel(model?: string) {
 
 /** A micro-USD cost in dollars, as short as its size allows: `$0.0003`, `$0.012`, `$1.25`. */
 export function costText(costMicroUsd?: number) {
-  return costMicroUsd === undefined || costMicroUsd === null ? undefined : formatMicroUsd(costMicroUsd);
+  return costMicroUsd === undefined || costMicroUsd === null
+    ? undefined
+    : formatMicroUsd(costMicroUsd, consoleTexts().processing.answer.dollars);
 }
 
 /** A latency as `850ms` under a second, else `1.8s`. */
@@ -60,22 +63,24 @@ export function latencyText(latencyMs?: number) {
 
 /** A token count as short as its size allows: `186`, `1.4k`, `12k`. */
 export function tokenCount(count: number) {
-  return formatShortCount(count, (value) => `${value}k`);
+  return formatShortCount(count, consoleTexts().processing.answer.thousands);
 }
 
 /** An answer's tokens, input and output together: `1.4k tok`; nothing when the inference log recorded none. */
 export function tokensText(answer: ProcessedAnswerModel) {
   const { inputTokens, outputTokens } = answer;
   const known = [inputTokens, outputTokens].filter((count): count is number => typeof count === 'number');
-  return known.length ? `${tokenCount(known.reduce((sum, count) => sum + count, 0))} tok` : undefined;
+  if (!known.length) return undefined;
+  return consoleTexts().processing.answer.tokens(tokenCount(known.reduce((sum, count) => sum + count, 0)));
 }
 
 /** An answer's tokens split by direction, for a tooltip: `1,240 in · 186 out`. */
 export function tokensDetail(answer: Pick<ProcessedAnswerModel, 'inputTokens' | 'outputTokens'>) {
-  const format = new Intl.NumberFormat('en-US');
+  const { tokensIn, tokensOut } = consoleTexts().processing.answer;
+  const count = (tokens: number) => formatNumber(tokens, consoleLocale());
   return [
-    typeof answer.inputTokens === 'number' ? `${format.format(answer.inputTokens)} in` : undefined,
-    typeof answer.outputTokens === 'number' ? `${format.format(answer.outputTokens)} out` : undefined,
+    typeof answer.inputTokens === 'number' ? tokensIn(count(answer.inputTokens)) : undefined,
+    typeof answer.outputTokens === 'number' ? tokensOut(count(answer.outputTokens)) : undefined,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -85,7 +90,7 @@ export function tokensDetail(answer: Pick<ProcessedAnswerModel, 'inputTokens' | 
 export function answerLine(answer: ProcessedAnswerModel) {
   if (answer.rule) return markLabel(undefined, undefined, answer.rule);
   return [
-    shortModel(answer.model) ?? 'no model',
+    shortModel(answer.model) ?? consoleTexts().processing.answer.noModel,
     costText(answer.costMicroUsd),
     latencyText(answer.latencyMs),
     tokensText(answer),
@@ -105,13 +110,14 @@ export function answeredAt(tags: ProcessedTagsModel, extraction?: ProcessedExtra
 
 /** The brand mark tooltip's lines: one per answer, the pass named first, then `answered 3 hours ago`. */
 export function provenanceLines(tags: ProcessedTagsModel, extraction?: ProcessedExtractionModel, now = new Date()) {
-  const lines = [`tags ${answerLine(tags.answer)}`];
-  if (extraction)
-    lines.push(
-      `${subjectTypeWords(extraction.useCaseType === ExtractionUseCaseType.ExtractListing ? PostSubjectType.Listing : PostSubjectType.Event)} ${answerLine(extraction.answer)}`,
-    );
+  const texts = consoleTexts().processing.answer;
+  const lines = [texts.tagsLine(answerLine(tags.answer))];
+  if (extraction) {
+    const isListing = extraction.useCaseType === ExtractionUseCaseType.ExtractListing;
+    lines.push((isListing ? texts.listingLine : texts.eventLine)(answerLine(extraction.answer)));
+  }
   const answered = answeredAt(tags, extraction);
-  if (answered) lines.push(`answered ${agoOf(answered, now)}`);
+  if (answered) lines.push(texts.answered(agoOf(answered, now)));
   return lines;
 }
 

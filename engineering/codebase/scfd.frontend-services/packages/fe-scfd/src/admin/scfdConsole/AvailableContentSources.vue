@@ -1,61 +1,50 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { RefreshCw } from 'lucide-vue-next';
-import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
-import { Button, ButtonShape, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { EmptyState } from '@wod-sdk-beta/fe/presentation/display';
 import { FilterSummary, SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
-import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import AvailableContentSourceItem from './AvailableContentSourceItem.vue';
 import { CatalogKinds, catalogMatches } from './AvailableContentSourceWords';
+import { consoleLocale, consoleTexts } from './ConsoleLanguage';
 import { useScfdConsole } from './ScfdConsole';
-import { plural, ContentSourceListSummaryLabels, GalleryView } from './ContentSourceWords';
+import { ContentSourceListSummaryLabels, GalleryView } from './ContentSourceWords';
 import { CatalogStatus } from '../../contracts';
 import { isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
+import RefreshButton from './RefreshButton.vue';
 import { ReadState } from './ReadState';
-import { Size, Tone } from '@wod-sdk-beta/fe/foundation/styles';
 
 /** Collect › Available: the registered sources this instance has not turned on, with search and **Turn on**. */
 defineOptions({ name: 'AvailableContentSources' });
 const props = withDefaults(defineProps<{ view?: GalleryView }>(), { view: GalleryView.Cards });
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().sources);
+const counts = computed(() => consoleTexts().shared.counts);
 const { catalog, catalogState, canOperate } = session;
 const search = ref('');
 
 const available = computed(() => catalog.value.filter((entry) => entry.status !== CatalogStatus.On));
-const query = computed(() => search.value.trim().toLowerCase());
+const query = computed(() => search.value.trim().toLocaleLowerCase(consoleLocale()));
 const matching = computed(() => available.value.filter((entry) => catalogMatches(entry, query.value)));
 /** The matching entries under their kind, each section in name order; a kind with none is left out. */
 const sections = computed(() =>
   CatalogKinds.map((item) => ({
     ...item,
-    entries: matching.value.filter((entry) => entry.type === item.kind).sort((a, b) => a.name.localeCompare(b.name)),
+    entries: matching.value
+      .filter((entry) => entry.type === item.kind)
+      .sort((a, b) => a.name.localeCompare(b.name, consoleLocale())),
   })).filter((section) => section.entries.length > 0),
 );
 /** The count waits while the catalog first loads, and after a failed read with nothing to show. */
 const counting = computed(() => !isReadKnown(catalogState.value));
 
-const refreshing = ref(false);
-async function refresh() {
-  refreshing.value = true;
-  try {
-    await session.refreshCatalog();
-  } finally {
-    refreshing.value = false;
-  }
-}
-
 onMounted(() => void session.loadCatalog());
 </script>
 
 <template>
-  <div class="flex flex-col gap-6" role="region" aria-label="Available sources">
+  <div class="flex flex-col gap-6" role="region" :aria-label="texts.available.label">
     <div v-if="!canOperate" class="rounded-2xl border border-border bg-card p-2">
-      <EmptyState
-        title="Available is for operators"
-        description="An SCFD operator chooses which registered sources this instance uses."
-      />
+      <EmptyState :title="texts.available.forOperators" :description="texts.available.forOperatorsDescription" />
     </div>
     <template v-else>
       <div class="flex flex-wrap items-center gap-2.5 desktop:flex-nowrap">
@@ -63,8 +52,8 @@ onMounted(() => void session.loadCatalog());
           <SearchInput
             v-model="search"
             :shape="SearchInputShape.Pill"
-            :placeholder="counting ? 'Search sources' : `Search ${available.length} sources`"
-            v-bind="{ 'aria-label': 'Search available sources' }"
+            :placeholder="counting ? texts.search : texts.searchCount(available.length)"
+            v-bind="{ 'aria-label': texts.available.search }"
             is-clearable
           />
         </div>
@@ -79,28 +68,15 @@ onMounted(() => void session.loadCatalog());
             @clear="search = ''"
           >
             <template #actions>
-              <Tooltip content="Refresh available sources">
-                <Button
-                  :variant="ButtonVariant.Ghost"
-                  :tone="Tone.Neutral"
-                  :size="Size.Sm"
-                  :shape="ButtonShape.Circle"
-                  aria-label="Refresh available sources"
-                  :is-disabled="refreshing"
-                  :aria-busy="refreshing || undefined"
-                  @click="refresh"
-                >
-                  <Icon :icon="RefreshCw" :size="16" :class="refreshing && 'animate-spin motion-reduce:animate-none'" />
-                </Button>
-              </Tooltip>
+              <RefreshButton :label="texts.available.refresh" :refresh="session.refreshCatalog" />
             </template>
           </FilterSummary>
         </div>
       </div>
 
-      <ReadFailure what="The available sources" :state="catalogState" :retry="session.refreshCatalog" />
+      <ReadFailure :what="texts.read.available" :state="catalogState" :retry="session.refreshCatalog" />
       <p v-if="catalogState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
-        Loading available sources…
+        {{ texts.available.loading }}
       </p>
       <div
         v-else-if="isReadKnown(catalogState) && !available.length"
@@ -108,19 +84,15 @@ onMounted(() => void session.loadCatalog());
       >
         <EmptyState
           v-if="catalog.length"
-          title="Every registered source is turned on."
-          description="A source a later release registers shows up here, off until you turn it on."
+          :title="texts.available.allOn"
+          :description="texts.available.allOnDescription"
         />
-        <EmptyState
-          v-else
-          title="This instance offers no sources."
-          description="Sources stored earlier stay readable, but this instance reads none of them."
-        />
+        <EmptyState v-else :title="texts.available.none" :description="texts.available.noneDescription" />
       </div>
       <template v-else-if="isReadKnown(catalogState)">
-        <EmptyState v-if="!matching.length" title="No source matches" description="Try another search.">
+        <EmptyState v-if="!matching.length" :title="texts.noMatch" :description="texts.available.noMatchDescription">
           <template #actions>
-            <Button :variant="ButtonVariant.Outline" @click="search = ''">Clear search</Button>
+            <Button :variant="ButtonVariant.Outline" @click="search = ''">{{ texts.available.clearSearch }}</Button>
           </template>
         </EmptyState>
         <div v-else class="flex flex-col gap-7">
@@ -135,7 +107,7 @@ onMounted(() => void session.loadCatalog());
                 {{ section.heading }}
               </h2>
               <span class="shrink-0 text-sm tabular-nums text-muted-foreground">
-                {{ plural(section.entries.length, 'source') }}
+                {{ counts.sources(section.entries.length) }}
               </span>
               <span class="h-px min-w-6 flex-1 bg-border" aria-hidden="true"></span>
             </header>

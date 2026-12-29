@@ -9,6 +9,7 @@ import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
 import ContentSourceActivityGrid from './ContentSourceActivityGrid.vue';
 import SourceCategoriesPanel from './SourceCategoriesPanel.vue';
+import { consoleTexts } from './ConsoleLanguage';
 import { useScfdConsole } from './ScfdConsole';
 import { contentSourceStateLabel, contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { attentionGroups, type AttentionTab } from './ContentSourceSummary';
@@ -19,12 +20,14 @@ import { ContentSourceTab } from './ContentSourceTab';
 import { Glyph } from './PostGlyphs';
 import { PlaceKind } from './PlaceKind';
 import { createLatestRead, createReadSlot, isReadKnown, timed } from './ConsoleRead';
+import { useLanguageRead } from './UseLanguageRead';
 import ReadFailure from './ReadFailure.vue';
 
 /** A source's Overview: Categories, Activity and Attention answer "is this source healthy, and does it need me?". */
 defineOptions({ name: 'ContentSourceOverviewTab' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().schedules);
 
 const slot = createReadSlot<ContentSourceSummaryModel | undefined>(undefined);
 const { data: summary } = slot;
@@ -59,6 +62,7 @@ watch(
   ],
   () => void read.start(),
 );
+useLanguageRead(read.start);
 onMounted(() => {
   clock = setInterval(() => (now.value = new Date()), 30_000);
 });
@@ -105,11 +109,11 @@ function focusSection(pipelineId?: string) {
     >
       <aside
         class="min-w-0 @5xl/overview:col-start-2 @5xl/overview:row-start-1"
-        aria-label="Attention"
+        :aria-label="texts.attentionPanel"
         v-bind="{ 'data-overview-panel': 'attention' }"
       >
         <Card :padding="Padding.Xl" class="min-w-0">
-          <h2 class="text-lg font-semibold">Attention</h2>
+          <h2 class="text-lg font-semibold">{{ texts.attentionPanel }}</h2>
           <div v-if="unavailableReason" class="mt-3 grid gap-1 text-sm" v-bind="{ 'data-attention-unavailable': '' }">
             <p class="font-medium">{{ contentSourceStateLabel(props.source) }}</p>
             <p class="text-muted-foreground">{{ unavailableReason }}</p>
@@ -183,7 +187,7 @@ function focusSection(pipelineId?: string) {
             >
               {{ OverviewWords.NothingNeedsAttention }}
             </p>
-            <ReadFailure what="What needs you" :state="state" :retry="read.start" class="mt-3" />
+            <ReadFailure :what="texts.read.attention" :state="state" :retry="read.start" class="mt-3" />
           </template>
         </Card>
       </aside>

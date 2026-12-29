@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { RefreshCw } from 'lucide-vue-next';
-import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
-import { Button, ButtonShape, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
+import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { EmptyState } from '@wod-sdk-beta/fe/presentation/display';
 import { FilterSummary, SearchInput, SearchInputShape } from '@wod-sdk-beta/fe/presentation/forms';
-import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import { type ContentSourceOverviewModel, ContentSourceCollectionStatus, ContentSourceStatus } from '../../contracts';
 import { type GlyphName, Glyph } from './PostGlyphs';
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
@@ -17,10 +14,11 @@ import { contentSourceRunState } from './ContentSourcePresentation';
 import { useScfdConsole } from './ScfdConsole';
 import { useContentSourcesView, type ContentSourcesGalleryState } from './UseContentSourcesView';
 import { ContentSourceListSummaryLabels, GalleryView } from './ContentSourceWords';
+import { consoleLocale, consoleTexts } from './ConsoleLanguage';
 import { combinedState, isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
+import RefreshButton from './RefreshButton.vue';
 import { ReadState } from './ReadState';
-import { Size, Tone } from '@wod-sdk-beta/fe/foundation/styles';
 import { ContentSourcesFilter } from './ContentSourcesFilter';
 
 /** An overflow value that scrolls. @internal */
@@ -28,31 +26,27 @@ const ScrollableOverflow = /(auto|scroll)/;
 
 /** The state filters, each with the source states it keeps. @internal */
 const Filters = [
-  { key: ContentSourcesFilter.All, label: 'All', icon: Glyph.All, keeps: () => true },
+  { key: ContentSourcesFilter.All, icon: Glyph.All, keeps: () => true },
   {
     key: ContentSourcesFilter.Collecting,
-    label: 'Running',
     icon: Glyph.History,
     keeps: (source: ContentSourceOverviewModel) =>
       contentSourceRunState(source) === ContentSourceCollectionStatus.Collecting,
   },
   {
     key: ContentSourcesFilter.NeedsAttention,
-    label: 'Needs attention',
     icon: Glyph.Attention,
     keeps: (source: ContentSourceOverviewModel) =>
       contentSourceRunState(source) === ContentSourceCollectionStatus.NeedsAttention,
   },
   {
     key: ContentSourcesFilter.Healthy,
-    label: 'Idle',
     icon: Glyph.Clock,
     keeps: (source: ContentSourceOverviewModel) =>
       contentSourceRunState(source) === ContentSourceCollectionStatus.Healthy,
   },
   {
     key: ContentSourcesFilter.Idle,
-    label: 'Manual or disabled',
     icon: Glyph.Section,
     keeps: (source: ContentSourceOverviewModel) => contentSourceRunState(source) === ContentSourceCollectionStatus.Idle,
   },
@@ -60,11 +54,6 @@ const Filters = [
 
 /** The value of the one pill that limits the page to active sources. @internal */
 const ActiveOnlyValue = 'active';
-
-/** The one pill that limits the page to active sources. @internal */
-const ActiveItems: readonly { value: string; label: string; icon: GlyphName }[] = [
-  { value: ActiveOnlyValue, label: 'Active only', icon: Glyph.Active },
-];
 
 /** The media query of a visitor who asked for less motion. @internal */
 const ReducedMotionQuery = '(prefers-reduced-motion: reduce)';
@@ -86,6 +75,7 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ 'update:browseState': [state: ContentSourcesGalleryState] }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().sources);
 const { overviews, overviewState, contentSourceListState, contentSources: sources } = session;
 const { publishers, publisherState } = session;
 const saved = useContentSourcesView(session);
@@ -102,6 +92,10 @@ const collapsed = computed({
   get: () => saved.value.collapsed,
   set: (value: Set<string>) => (saved.value.collapsed = value),
 });
+/** The one pill that limits the page to active sources. */
+const activeItems = computed<readonly { value: string; label: string; icon: GlyphName }[]>(() => [
+  { value: ActiveOnlyValue, label: texts.value.gallery.activeOnly, icon: Glyph.Active },
+]);
 /** The state filter and `Active only`, as their pill groups hold them. */
 const filterModel = computed({
   get: () => [filter.value] as readonly string[],
@@ -140,7 +134,7 @@ const all = computed(() =>
 );
 /** Whether one publisher holds every source, so its summary tile would only repeat the sources. */
 const single = computed(() => all.value.length <= 1);
-const query = computed(() => search.value.trim().toLowerCase());
+const query = computed(() => search.value.trim().toLocaleLowerCase(consoleLocale()));
 /** Whether search or a state filter narrows the page. */
 const narrowed = computed(() => query.value !== '' || filter.value !== ContentSourcesFilter.All);
 /** Whether anything hides a source: the search, a state, or `Active only`; clear is live only then. */
@@ -152,15 +146,15 @@ const searched = computed(() =>
   eligible.value.filter((source) => {
     if (!query.value) return true;
     const publisher = publishers.value.find((item) => item.id === source.contentPublisherId);
-    const texts = [source.name, source.key, source.url, publisher?.name ?? ''];
-    return texts.some((text) => text.toLowerCase().includes(query.value));
+    const names = [source.name, source.key, source.url, publisher?.name ?? ''];
+    return names.some((name) => name.toLocaleLowerCase(consoleLocale()).includes(query.value));
   }),
 );
 /** Each state pill with the sources it would show; no count, but a stand-in, until the list is read. */
 const chips = computed(() =>
   Filters.map((item) => ({
     value: item.key,
-    label: item.label,
+    label: texts.value.gallery.filters[item.key],
     icon: item.icon,
     ...(counting.value ? {} : { count: searched.value.filter((source) => item.keeps(source)).length }),
   })),
@@ -185,16 +179,6 @@ function clearFilters() {
   search.value = '';
   filter.value = ContentSourcesFilter.All;
   activeOnly.value = false;
-}
-
-const refreshing = ref(false);
-async function refresh() {
-  refreshing.value = true;
-  try {
-    await session.refresh();
-  } finally {
-    refreshing.value = false;
-  }
 }
 
 function toggle(key: string) {
@@ -290,34 +274,34 @@ watch(overviewState, () => void restoreView());
 </script>
 
 <template>
-  <div ref="element" class="@container/filters flex flex-col gap-6" aria-label="Sources" role="region">
+  <div ref="element" class="@container/filters flex flex-col gap-6" :aria-label="texts.gallery.label" role="region">
     <div class="flex flex-wrap items-center gap-2.5">
       <div class="min-w-[min(100%,15rem)] flex-1">
         <SearchInput
           v-model="search"
           :shape="SearchInputShape.Pill"
-          :placeholder="counting ? 'Search sources' : `Search ${eligible.length} sources`"
-          v-bind="{ 'aria-label': 'Search sources' }"
+          :placeholder="counting ? texts.search : texts.searchCount(eligible.length)"
+          v-bind="{ 'aria-label': texts.search }"
           is-clearable
         />
       </div>
       <ContentSourceFilterPills
         v-model="activeModel"
-        label="Limit to active sources"
-        :items="ActiveItems"
+        :label="texts.gallery.activeLimit"
+        :items="activeItems"
         class="shrink-0"
       />
       <div class="flex min-w-0 max-w-full">
         <ContentSourceFilterPills
           v-model="filterModel"
-          label="Filter by state"
+          :label="texts.gallery.stateFilter"
           :items="chips"
           :is-counting="counting"
           is-single
         />
       </div>
       <div class="ms-auto flex shrink-0 items-center gap-2.5">
-        <Button :variant="ButtonVariant.Outline" @click="publishersOpen = true">Publishers</Button>
+        <Button :variant="ButtonVariant.Outline" @click="publishersOpen = true">{{ texts.publishers.title }}</Button>
         <FilterSummary
           :matched="kept.size"
           :total="overviews.length"
@@ -329,36 +313,24 @@ watch(overviewState, () => void restoreView());
           @clear="clearFilters"
         >
           <template #actions>
-            <Tooltip content="Refresh sources">
-              <Button
-                :variant="ButtonVariant.Ghost"
-                :tone="Tone.Neutral"
-                :size="Size.Sm"
-                :shape="ButtonShape.Circle"
-                aria-label="Refresh sources"
-                :is-disabled="refreshing"
-                :aria-busy="refreshing || undefined"
-                @click="refresh"
-              >
-                <Icon :icon="RefreshCw" :size="16" :class="refreshing && 'animate-spin motion-reduce:animate-none'" />
-              </Button>
-            </Tooltip>
+            <RefreshButton :label="texts.gallery.refresh" :refresh="session.refresh" />
           </template>
         </FilterSummary>
       </div>
     </div>
 
-    <ReadFailure what="The sources" :state="listState" :retry="session.refresh" />
-    <ReadFailure what="The publishers" :state="publisherState" :retry="session.refresh" />
-    <p v-if="listState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">Loading sources…</p>
+    <ReadFailure :what="texts.read.sources" :state="listState" :retry="session.refresh" />
+    <ReadFailure :what="texts.read.publishers" :state="publisherState" :retry="session.refresh" />
+    <p v-if="listState === ReadState.Loading" class="text-sm text-muted-foreground" role="status">
+      {{ texts.gallery.loading }}
+    </p>
     <div v-else-if="isReadKnown(listState) && !overviews.length" class="rounded-2xl border border-border bg-card p-2">
-      <EmptyState
-        title="No sources yet"
-        description="Sources arrive with SCFD's readers, one adapter release each; nothing is typed in here."
-      />
+      <EmptyState :title="texts.gallery.none" :description="texts.gallery.noneDescription" />
     </div>
     <template v-else-if="isReadKnown(listState)">
-      <h2 v-if="shown.length" id="content-publishers-heading" class="text-lg font-semibold">Content Publishers</h2>
+      <h2 v-if="shown.length" id="content-publishers-heading" class="text-lg font-semibold">
+        {{ texts.gallery.heading }}
+      </h2>
       <section v-if="!single" aria-labelledby="content-publishers-heading" class="flex min-w-0 flex-col gap-3">
         <ul
           class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
@@ -374,9 +346,9 @@ watch(overviewState, () => void restoreView());
           </li>
         </ul>
       </section>
-      <EmptyState v-if="!shown.length" title="No source matches" description="Try changing the filters.">
+      <EmptyState v-if="!shown.length" :title="texts.noMatch" :description="texts.gallery.noMatchDescription">
         <template #actions>
-          <Button :variant="ButtonVariant.Outline" @click="clearFilters">Clear filters</Button>
+          <Button :variant="ButtonVariant.Outline" @click="clearFilters">{{ texts.gallery.clearFilters }}</Button>
         </template>
       </EmptyState>
       <div v-else class="flex flex-col gap-7">

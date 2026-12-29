@@ -1,4 +1,5 @@
 import type { ContentSourceCapabilitiesModel } from '../../contracts';
+import { consoleLanguage, consoleTexts } from './ConsoleLanguage';
 
 /** The `Intl.DisplayNames` type that names a language. @internal */
 const LanguageDisplayType: Intl.DisplayNamesType = 'language';
@@ -33,28 +34,38 @@ function isContentSourceSection(value: unknown): value is ContentSourceSection {
 /** The locale code of a post whose language is undetermined. @internal */
 export const UndeterminedLanguage = 'und';
 
-/** Names a locale in English, such as `ru` → `Russian`; an unknown code reads as itself. @internal */
-export function languageName(locale: string) {
+/** A locale's name as the runtime writes it in the reader's language; nothing where the runtime cannot. @internal */
+function writtenName(locale: string) {
+  const language = consoleLanguage();
+  // A runtime without the language would answer in the browser's own.
+  if (!Intl.DisplayNames.supportedLocalesOf(language).length) return undefined;
   try {
-    return new Intl.DisplayNames(['en'], { type: LanguageDisplayType }).of(locale) ?? locale;
+    return new Intl.DisplayNames([language], { type: LanguageDisplayType }).of(locale);
   } catch {
-    return locale;
+    return undefined;
   }
 }
 
-/** Uses section metadata only on a runtime that enforces its path; a duplicated label reads with its language. */
+/** Names a locale in the reader's language, such as `ru` → `Russian`; an unknown code reads as itself. @internal */
+export function languageName(locale: string) {
+  return consoleTexts().settings.languageNames[locale] ?? writtenName(locale) ?? locale;
+}
+
+/** Names a section among its source's others; one that shares its label with another reads with its language. */
+export function sectionWords(
+  { label, locale }: { readonly label: string; readonly locale?: string },
+  all: readonly { readonly label?: string }[],
+) {
+  const isShared = all.filter((section) => section.label === label).length > 1;
+  return isShared && locale ? `${label} · ${languageName(locale)}` : label;
+}
+
+/** Uses section metadata only on a runtime that enforces its path. */
 export function contentSourceSections(capabilities?: ContentSourceCapabilitiesModel): readonly ContentSourceSection[] {
   const listed = capabilities?.configuration.scopeSchema.sections;
   const sections =
     capabilities?.canScopeByPath === true && Array.isArray(listed) ? listed.filter(isContentSourceSection) : [];
-  const repeated = new Set(
-    sections.map((item) => item.label).filter((label, index, all) => all.indexOf(label) !== index),
-  );
-  return sections.map((item) =>
-    repeated.has(item.label) && item.locale
-      ? { ...item, name: item.label, label: `${item.label} · ${languageName(item.locale)}` }
-      : { ...item, name: item.label },
-  );
+  return sections.map((section) => ({ ...section, name: section.label, label: sectionWords(section, sections) }));
 }
 
 export function sameSection(url: string, sectionUrl: string) {

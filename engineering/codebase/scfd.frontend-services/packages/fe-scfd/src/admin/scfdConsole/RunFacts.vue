@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { CoarseHitArea, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import type { RunModel } from '../../contracts';
 import ConsoleLink from './ConsoleLink.vue';
+import { consoleTexts } from './ConsoleLanguage';
 import { runCounts } from './PipelineActivity';
 import { durationWords, TriggerWords } from './PipelineSchedule';
 import type { ConsolePlace } from './ScfdConsole';
@@ -18,20 +19,23 @@ const props = defineProps<{
   compact?: boolean;
 }>();
 
+const texts = computed(() => consoleTexts().runs);
 const at = computed(() => props.run.startedAtUtc ?? props.run.queuedAtUtc);
-const atLabel = computed(() => (props.run.startedAtUtc ? 'Ran' : 'Queued'));
-const figures = computed(() =>
-  [
-    { key: 'duration', label: 'Duration', value: durationWords(props.run.startedAtUtc, props.run.finishedAtUtc) },
-    {
-      key: 'trigger',
-      label: 'Trigger',
-      value: TriggerWords[props.run.triggerType],
-    },
-    { key: 'result', label: 'Result', value: runCounts(props.run) },
-    { key: 'requests', label: 'Requests', value: props.compact ? undefined : String(props.run.requests) },
-  ].filter((figure): figure is { key: string; label: string; value: string } => !!figure.value),
-);
+const atLabel = computed(() => (props.run.startedAtUtc ? texts.value.facts.ran : texts.value.facts.queued));
+/** The accessible name of the time when it links to the run. */
+const openLabel = computed(() => {
+  const { openRan, openQueued } = texts.value.facts;
+  return (props.run.startedAtUtc ? openRan : openQueued)(dateTimeOf(at.value));
+});
+const figures = computed(() => {
+  const { duration, trigger, result, requests } = texts.value.figures;
+  return [
+    { key: 'duration', label: duration, value: durationWords(props.run.startedAtUtc, props.run.finishedAtUtc) },
+    { key: 'trigger', label: trigger, value: TriggerWords[props.run.triggerType] },
+    { key: 'result', label: result, value: runCounts(props.run) },
+    { key: 'requests', label: requests, value: props.compact ? undefined : String(props.run.requests) },
+  ].filter((figure): figure is { key: string; label: string; value: string } => !!figure.value);
+});
 </script>
 
 <template>
@@ -44,7 +48,7 @@ const figures = computed(() =>
           :to="to"
           class="rounded-sm text-primary underline-offset-4 hover:underline"
           :class="['relative', CoarseHitArea.After, FocusRing.Default]"
-          v-bind="{ 'aria-label': `Open the run · ${atLabel.toLowerCase()} ${dateTimeOf(at)}` }"
+          v-bind="{ 'aria-label': openLabel }"
         >
           <time :datetime="at" :title="agoOf(at)">{{ dateTimeOf(at) }}</time>
         </ConsoleLink>

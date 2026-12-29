@@ -3,17 +3,12 @@ import { computed, ref, watch } from 'vue';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
-import {
-  type SubscriptionModel,
-  DeliveryModeType,
-  SubscriptionStatus,
-  SubscriptionType,
-  ScfdScopeConstants,
-} from '../../contracts';
+import { type SubscriptionModel, SubscriptionStatus, SubscriptionType, ScfdScopeConstants } from '../../contracts';
 import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import ConsoleLink from './ConsoleLink.vue';
 import { combinedState, isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
+import { consoleTexts } from './ConsoleLanguage';
 import { useScfdConsole } from './ScfdConsole';
 import { dateOf } from './DateWords';
 import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
@@ -21,9 +16,13 @@ import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 import { ReadState } from './ReadState';
 import { PlaceKind } from './PlaceKind';
 
+/** What a filter key of one tag starts with. @internal */
+const TagFilterPrefix = 'tag:';
+
 /** Who receives posts: the subscribers and their subscriptions, each naming the source and section, tag or keyword. */
 defineOptions({ name: 'SubscribersPanel' });
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().subscribers);
 const { tenants, tenantState, subscriptions, subscriptionState, pipelines, pipelineState } = session;
 const { pending, can, arePermissionsKnown, registerTenant, subscribe } = session;
 const props = defineProps<{ section?: string }>();
@@ -75,7 +74,7 @@ watch(
 );
 
 function subscriberName(id: string) {
-  return tenants.value.find((item) => item.id === id)?.name ?? 'Subscriber';
+  return tenants.value.find((item) => item.id === id)?.name ?? texts.value.unnamed;
 }
 function followed(pipeline?: string) {
   const row = pipeline ? session.pipelineOf(pipeline) : undefined;
@@ -89,18 +88,35 @@ function followed(pipeline?: string) {
 }
 /** A section subscription whose section is not among the loaded ones: gone, or not read. */
 const missingSectionWords = computed(() => {
-  if (isReadKnown(pipelineState.value)) return 'A source no longer in this workspace';
-  return pipelineState.value === ReadState.Loading ? 'Loading its section…' : 'Its section could not be loaded';
+  const { sourceGone, sectionLoading, sectionNotLoaded } = texts.value.subscriptions;
+  if (isReadKnown(pipelineState.value)) return sourceGone;
+  return pipelineState.value === ReadState.Loading ? sectionLoading : sectionNotLoaded;
 });
 /** What a subscription without a section follows: its selector, or its tags or keywords. */
 function selectionWords({ type, name, rules }: SubscriptionModel) {
-  if (type === SubscriptionType.Selector) return name ? `Selector · ${name}` : 'A selection of posts';
-  if (!rules.length) return 'A selection of posts';
-  return `${type === SubscriptionType.Tag ? 'Tag' : 'Keyword'} · ${rules.join(', ')}`;
+  const words = texts.value.subscriptions;
+  if (type === SubscriptionType.Selector) return name ? words.selector(name) : words.selection;
+  if (!rules.length) return words.selection;
+  return type === SubscriptionType.Tag ? words.tags(rules.join(', ')) : words.keywords(rules.join(', '));
 }
 /** The posts a filter key narrows a subscription to: `tag:music` reads `only tag music`. */
 function filterWords(filterKey?: string) {
-  return filterKey ? ` · only ${filterKey.replace(':', ' ')}` : '';
+  if (!filterKey) return undefined;
+  const { onlyTag, only } = texts.value.subscriptions;
+  return filterKey.startsWith(TagFilterPrefix)
+    ? onlyTag(filterKey.slice(TagFilterPrefix.length))
+    : only(filterKey.replace(':', ' '));
+}
+/** A subscription in one line: who takes it, how, which posts, and since when. */
+function factsOf({ tenantId, modeType, filterKey, createdAtUtc }: SubscriptionModel) {
+  return [
+    subscriberName(tenantId),
+    texts.value.subscriptions.modes[modeType],
+    filterWords(filterKey),
+    texts.value.since(dateOf(createdAtUtc)),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 async function register() {
   if (await registerTenant(name.value.trim())) name.value = '';
@@ -117,31 +133,31 @@ function create() {
         {{ session.sourceName(selectedSection.contentSourceId) }} · {{ session.sectionLabel(selectedSection.id) }}
       </p>
       <p v-else-if="isReadKnown(pipelineState)" class="text-sm text-muted-foreground">
-        This section is unavailable in the open workspace.
+        {{ texts.sectionUnavailable }}
       </p>
-      <ReadFailure what="The section" :state="pipelineState" :retry="session.refresh" />
+      <ReadFailure :what="texts.read.section" :state="pipelineState" :retry="session.refresh" />
       <ConsoleLink
         :to="{ kind: PlaceKind.Subscribers }"
         class="text-sm font-semibold text-primary hover:underline"
         :class="['relative', CoarseHitArea.After]"
       >
-        All subscribers
+        {{ texts.all }}
       </ConsoleLink>
     </div>
     <div class="grid gap-6 @min-[54rem]:grid-cols-2">
       <Card :padding="Padding.Xl" class="min-w-0 self-start">
-        <h2 class="text-lg font-semibold">Subscribers</h2>
-        <p class="mt-1 text-sm text-muted-foreground">The products that receive posts.</p>
-        <ul v-if="visibleTenants.length" class="mt-4 divide-y divide-border" aria-label="Subscribers">
+        <h2 class="text-lg font-semibold">{{ texts.title }}</h2>
+        <p class="mt-1 text-sm text-muted-foreground">{{ texts.description }}</p>
+        <ul v-if="visibleTenants.length" class="mt-4 divide-y divide-border" :aria-label="texts.title">
           <li v-for="tenant in visibleTenants" :key="tenant.id" class="flex items-center justify-between gap-3 py-3">
             <div class="min-w-0">
               <p class="truncate text-sm font-medium">{{ tenant.name }}</p>
               <p class="mt-1 text-xs text-muted-foreground">
-                {{ tenant.slug }} · since {{ dateOf(tenant.createdAtUtc) }}
+                {{ tenant.slug }} · {{ texts.since(dateOf(tenant.createdAtUtc)) }}
               </p>
             </div>
             <InertPill>
-              {{ tenant.status }}
+              {{ texts.statuses[tenant.status] }}
             </InertPill>
           </li>
         </ul>
@@ -150,13 +166,13 @@ function create() {
           class="mt-4 text-sm text-muted-foreground"
           role="status"
         >
-          Loading subscribers…
+          {{ texts.loading }}
         </p>
         <p v-else-if="isReadKnown(visibleTenantState)" class="mt-4 text-sm text-muted-foreground">
-          {{ props.section ? 'No subscribers follow this section.' : 'No subscribers yet.' }}
+          {{ props.section ? texts.noneInSection : texts.none }}
         </p>
         <ReadFailure
-          what="The subscribers"
+          :what="texts.read.subscribers"
           :state="visibleTenantState"
           :retry="session.refresh"
           class="mt-4"
@@ -165,25 +181,29 @@ function create() {
         <form
           v-if="!props.section && arePermissionsKnown && can(ScfdScopeConstants.tenantsManage)"
           class="mt-5 flex flex-wrap items-end gap-3 border-t border-border pt-5"
-          aria-label="Register a subscriber"
+          :aria-label="texts.register"
           @submit.prevent="register"
         >
           <label class="block min-w-0 flex-1 space-y-2 text-sm">
-            <span>New subscriber name</span>
-            <TextInput v-model="name" placeholder="events" :is-required="true" />
+            <span>{{ texts.newName }}</span>
+            <TextInput v-model="name" :placeholder="texts.nameExample" :is-required="true" />
           </label>
           <Button :type="ButtonType.Submit" :variant="ButtonVariant.Outline" :is-loading="pending">
-            Register subscriber
+            {{ texts.registerButton }}
           </Button>
         </form>
       </Card>
 
       <Card :padding="Padding.Xl" class="@container min-w-0 self-start">
-        <h2 class="text-lg font-semibold">Subscriptions</h2>
+        <h2 class="text-lg font-semibold">{{ texts.subscriptions.title }}</h2>
         <p class="mt-1 text-sm text-muted-foreground">
-          Which source and section, or which tag or keyword, each subscriber follows.
+          {{ texts.subscriptions.description }}
         </p>
-        <ul v-if="visibleSubscriptions.length" class="mt-4 divide-y divide-border" aria-label="Subscriptions">
+        <ul
+          v-if="visibleSubscriptions.length"
+          class="mt-4 divide-y divide-border"
+          :aria-label="texts.subscriptions.title"
+        >
           <li
             v-for="subscription in visibleSubscriptions"
             :key="subscription.id"
@@ -208,25 +228,22 @@ function create() {
                 <span v-else>{{ missingSectionWords }}</span>
               </p>
               <p class="mt-1 text-xs text-muted-foreground">
-                {{ subscriberName(subscription.tenantId) }} ·
-                {{ subscription.modeType === DeliveryModeType.Pull ? 'pulls its posts' : subscription.modeType
-                }}{{ filterWords(subscription.filterKey) }} · since
-                {{ dateOf(subscription.createdAtUtc) }}
+                {{ factsOf(subscription) }}
               </p>
             </div>
             <InertPill>
-              {{ subscription.status }}
+              {{ texts.subscriptions.statuses[subscription.status] }}
             </InertPill>
           </li>
         </ul>
         <p v-else-if="subscriptionState === ReadState.Loading" class="mt-4 text-sm text-muted-foreground" role="status">
-          Loading subscriptions…
+          {{ texts.subscriptions.loading }}
         </p>
         <p v-else-if="isReadKnown(subscriptionState)" class="mt-4 text-sm text-muted-foreground">
-          {{ props.section ? 'No active subscriptions to this section.' : 'No subscriptions in this workspace.' }}
+          {{ props.section ? texts.subscriptions.noneInSection : texts.subscriptions.none }}
         </p>
         <ReadFailure
-          what="The subscriptions"
+          :what="texts.read.subscriptions"
           :state="subscriptionState"
           :retry="session.refresh"
           class="mt-4"
@@ -234,7 +251,7 @@ function create() {
         />
         <ReadFailure
           v-if="!props.section"
-          what="The sections"
+          :what="texts.read.sections"
           :state="pipelineState"
           :retry="session.refresh"
           class="mt-4"
@@ -242,30 +259,40 @@ function create() {
         <form
           v-if="!props.section && can(ScfdScopeConstants.subscriptionsManage)"
           class="mt-5 space-y-4 border-t border-border pt-5"
-          aria-label="Subscribe a subscriber"
+          :aria-label="texts.subscriptions.create"
           @submit.prevent="create"
         >
           <div class="grid gap-3 @min-[24rem]:grid-cols-3">
             <label class="block space-y-2 text-sm">
-              <span>Subscriber</span>
-              <ChoicePicker v-model="tenantId" :choices="subscriberChoices" label="Subscriber" placeholder="Choose" />
-            </label>
-            <label class="block space-y-2 text-sm">
-              <span>Source</span>
+              <span>{{ texts.subscriptions.subscriber }}</span>
               <ChoicePicker
-                v-model="contentSourceId"
-                :choices="contentSourceChoices"
-                label="Source"
-                placeholder="Choose"
+                v-model="tenantId"
+                :choices="subscriberChoices"
+                :label="texts.subscriptions.subscriber"
+                :placeholder="texts.subscriptions.choose"
               />
             </label>
             <label class="block space-y-2 text-sm">
-              <span>Section</span>
-              <ChoicePicker v-model="pipelineId" :choices="sectionChoices" label="Section" placeholder="Choose" />
+              <span>{{ texts.subscriptions.source }}</span>
+              <ChoicePicker
+                v-model="contentSourceId"
+                :choices="contentSourceChoices"
+                :label="texts.subscriptions.source"
+                :placeholder="texts.subscriptions.choose"
+              />
+            </label>
+            <label class="block space-y-2 text-sm">
+              <span>{{ texts.subscriptions.section }}</span>
+              <ChoicePicker
+                v-model="pipelineId"
+                :choices="sectionChoices"
+                :label="texts.subscriptions.section"
+                :placeholder="texts.subscriptions.choose"
+              />
             </label>
           </div>
           <Button :type="ButtonType.Submit" :is-disabled="!pipelineId || !tenantId" :is-loading="pending">
-            Subscribe
+            {{ texts.subscriptions.createButton }}
           </Button>
         </form>
       </Card>

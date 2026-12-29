@@ -1,23 +1,11 @@
 import { capitalize } from '@wod-sdk-beta/fe/foundation/formatters';
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
-import { type RunModel, PipelineStageKind, WorkType } from '../../contracts';
-
+import { type PipelineStageModel, type RunModel, PipelineStageKind, WorkType } from '../../contracts';
 import { codeToWords } from '../../to-extract/foundation/formatters/Text';
+import { consoleLocale, consoleTable, consoleTexts } from './ConsoleLanguage';
 import { distinctReasonWords } from './RunWords';
-import { plural } from './ContentSourceWords';
 
-export const WorkLabels: Record<WorkType, string> = {
-  postPreviewCapture: 'Post Preview Capture',
-  postFollowUpCapture: 'Post FollowUp Capture',
-  postContentProcessing: 'Post Content Processing',
-  capture: 'Full collection',
-  refresh: 'Refresh',
-  sweep: 'Sweep',
-  check: 'Check',
-  metrics: 'Metrics',
-  link: 'Link',
-  intake: 'Intake',
-};
+export const WorkLabels: Record<WorkType, string> = consoleTable((texts) => texts.runs.work);
 
 /** A kind's label; one this console does not know yet reads as its own code in words. */
 export function workLabelOf(kind: WorkType): string {
@@ -25,11 +13,7 @@ export function workLabelOf(kind: WorkType): string {
 }
 
 /** Each stage's pipeline by its initials, with its full name (`WorkLabels`) in a tooltip and the accessible name. */
-export const WorkInitials: Partial<Record<WorkType, string>> = {
-  postPreviewCapture: 'PPC',
-  postFollowUpCapture: 'PFC',
-  postContentProcessing: 'PCP',
-};
+export const WorkInitials: Partial<Record<WorkType, string>> = consoleTable((texts) => texts.runs.workShort);
 
 /** The three stages in the order a source runs them: PPC, PFC, PCP (`product/glossary.md` § Stages). */
 export const StageOrder: readonly PipelineStageKind[] = [
@@ -43,10 +27,15 @@ export function inStageOrder<T extends { readonly type: PipelineStageKind }>(sta
   return [...stages].sort((a, b) => StageOrder.indexOf(a.type) - StageOrder.indexOf(b.type));
 }
 
+/** The model a stage calls; only Post Content Processing calls one. */
+export function modelOfStage(stage?: PipelineStageModel) {
+  return stage?.type === PipelineStageKind.PostContentProcessing ? stage.options.model?.trim() || undefined : undefined;
+}
+
 /** A run's kind in words: lowercase for a sentence, or a stage's initials when `compact`. */
 export function runKindWords(kind: WorkType, compact = false) {
-  if (kind === WorkType.Capture) return 'collection';
-  return (compact ? WorkInitials[kind] : undefined) ?? workLabelOf(kind).toLowerCase();
+  if (kind === WorkType.Capture) return consoleTexts().runs.collection;
+  return (compact ? WorkInitials[kind] : undefined) ?? workLabelOf(kind).toLocaleLowerCase(consoleLocale());
 }
 
 export const RunTones = {
@@ -68,26 +57,28 @@ export interface RunCountPart {
 
 /** What a legacy full collection found: `4 new of 23 found`, then `2 updated`. @internal */
 function captureCounts(run: RunModel) {
+  const words = consoleTexts().runs.counts;
   const added = run.newPosts ?? run.captured;
   const updated = run.newPosts === undefined ? 0 : Math.max(0, run.captured - added);
   return [
-    run.discovered ? `${added} new of ${run.discovered} found` : `${added} new`,
-    ...(updated ? [`${updated} updated`] : []),
+    run.discovered ? words.addedOfFound(added, run.discovered) : words.added(added),
+    ...(updated ? [words.updated(updated)] : []),
   ];
 }
 
 /** A run's counts by its stage, one fact each, then `3 failed`; `withReason` adds why the run stopped. */
 export function runCountParts(run: RunModel, withReason = false): RunCountPart[] {
+  const words = consoleTexts().runs.counts;
   const counts =
     run.type === PipelineStageKind.PostPreviewCapture
-      ? [plural(run.pages, 'page'), `${run.discovered} found`]
+      ? [consoleTexts().shared.counts.pages(run.pages), words.found(run.discovered)]
       : run.type === PipelineStageKind.PostContentProcessing
-        ? [`${run.captured} processed`, `${run.unchanged} unchanged`]
+        ? [words.processed(run.captured), words.unchanged(run.unchanged)]
         : run.type === WorkType.Capture
           ? captureCounts(run)
-          : [`${run.captured} captured`, `${run.unchanged} unchanged`];
+          : [words.captured(run.captured), words.unchanged(run.unchanged)];
   const parts: RunCountPart[] = counts.map((text) => ({ text }));
-  if (run.failed) parts.push({ text: `${run.failed} failed`, isFailure: true });
+  if (run.failed) parts.push({ text: words.failed(run.failed), isFailure: true });
   const stop = withReason ? distinctReasonWords(run.status, run.completionReasonType) : undefined;
   if (stop) parts.push({ text: stop });
   return parts;

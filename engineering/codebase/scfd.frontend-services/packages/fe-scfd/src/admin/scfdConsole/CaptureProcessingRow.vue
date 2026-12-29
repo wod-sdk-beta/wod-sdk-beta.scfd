@@ -4,7 +4,9 @@ import { computed } from 'vue';
 import { CoarseHitArea, FocusRing, Size } from '@wod-sdk-beta/fe/foundation/styles';
 import type { PostProcessingModel } from '../../contracts';
 
+import { wordsOfCode } from './CodeWords';
 import ConsoleLink from './ConsoleLink.vue';
+import { consoleTexts } from './ConsoleLanguage';
 import PillIcon from './PillIcon.vue';
 import ProviderMark from './ProviderMark.vue';
 import { markAttrsOf, markLabel } from './ModelAnswerWords';
@@ -27,11 +29,16 @@ const MaxValueDepth = 3;
 defineOptions({ name: 'CaptureProcessingRow' });
 const props = defineProps<{ contentSourceId: string; result: PostProcessingModel }>();
 
+const texts = computed(() => consoleTexts().processing);
 const processor = computed(() => processorOf(props.result));
 const label = computed(() =>
-  processor.value.provider ? markLabel(processor.value.provider, processor.value.model) : 'Capture reader',
+  processor.value.provider ? markLabel(processor.value.provider, processor.value.model) : texts.value.capture.reader,
 );
-const status = computed(() => (props.result.output == null ? props.result.runStatus : 'processed'));
+const status = computed(() =>
+  props.result.output == null
+    ? wordsOfCode(consoleTexts().runs.statuses, props.result.runStatus)
+    : texts.value.capture.processed,
+);
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -72,12 +79,6 @@ const fields = computed((): Field[] => {
     ];
   });
 });
-const StatusWords: Record<string, string> = {
-  unknown: 'Not determined',
-  absent: 'Explicitly absent',
-  present: 'Stated',
-  conflict: 'Conflicting statements',
-};
 function words(value: string): string {
   return value.replace(CamelCaseBoundary, '$1 $2').replaceAll('_', ' ');
 }
@@ -91,7 +92,7 @@ function valuesOf(value: Record<string, unknown> | undefined, prefix = '', depth
 }
 const json = computed(() => JSON.stringify(props.result.output, null, 2));
 const markLines = computed(() =>
-  props.result.processedAtUtc ? [`Ran ${dateTimeOf(props.result.processedAtUtc)}`] : [],
+  props.result.processedAtUtc ? [texts.value.passes.ranAt(dateTimeOf(props.result.processedAtUtc))] : [],
 );
 </script>
 
@@ -121,7 +122,7 @@ const markLines = computed(() =>
         <span class="text-sm font-semibold break-all">{{ processor.schema }}</span>
         <span class="text-sm text-muted-foreground">{{ label }}</span>
         <InertPill :variant="InertPillVariant.Outline">
-          {{ props.result.isCurrent ? 'current capture' : 'older capture' }}
+          {{ props.result.isCurrent ? texts.capture.current : texts.capture.older }}
         </InertPill>
         <InertPill :variant="props.result.output == null ? InertPillVariant.Warning : InertPillVariant.Outline">
           {{ status }}
@@ -129,17 +130,17 @@ const markLines = computed(() =>
       </div>
       <dl class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
         <div v-if="props.result.processedAtUtc" class="flex gap-1.5">
-          <dt class="text-muted-foreground">Ran</dt>
+          <dt class="text-muted-foreground">{{ texts.passes.ran }}</dt>
           <dd class="font-semibold tabular-nums" :title="agoOf(props.result.processedAtUtc)">
             {{ dateTimeOf(props.result.processedAtUtc) }}
           </dd>
         </div>
         <div v-if="processor.promptVersion !== undefined" class="flex gap-1.5">
-          <dt class="text-muted-foreground">Prompt</dt>
-          <dd class="font-semibold">p{{ processor.promptVersion }}</dd>
+          <dt class="text-muted-foreground">{{ texts.passes.prompt }}</dt>
+          <dd class="font-semibold">{{ `p${processor.promptVersion}` }}</dd>
         </div>
         <div class="flex items-center gap-1.5">
-          <dt class="text-muted-foreground">Run</dt>
+          <dt class="text-muted-foreground">{{ texts.passes.run }}</dt>
           <dd class="font-semibold" :title="props.result.runId">
             <ConsoleLink
               :to="{
@@ -157,18 +158,14 @@ const markLines = computed(() =>
         </div>
       </dl>
       <p v-if="props.result.output == null" class="text-sm text-muted-foreground">
-        {{
-          props.result.isReviewRequired
-            ? 'Automatic retries stopped. Review the run before processing a new capture or prompt version.'
-            : 'No completed output was saved for this attempt. See the run for its progress or error.'
-        }}
+        {{ props.result.isReviewRequired ? texts.capture.retriesStopped : texts.capture.noOutput }}
       </p>
       <details v-else class="text-xs" v-bind="{ 'data-processor-output': '' }">
         <summary
           class="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground"
           :class="FocusRing.Default"
         >
-          Output{{ fields.length ? ` · ${fields.length} fields` : '' }}
+          {{ fields.length ? texts.capture.outputFields(fields.length) : texts.capture.output }}
         </summary>
         <div v-if="fields.length" class="mt-3 grid gap-3 @xl/main:grid-cols-2">
           <section
@@ -179,7 +176,9 @@ const markLines = computed(() =>
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h4 class="font-semibold">{{ field.label }}</h4>
-              <span class="text-xs text-muted-foreground">{{ StatusWords[field.status] ?? field.status }}</span>
+              <span class="text-xs text-muted-foreground">
+                {{ wordsOfCode(texts.capture.fieldStatuses, field.status) }}
+              </span>
             </div>
             <div v-for="(claim, index) in field.claims" :key="index" class="mt-3">
               <dl v-if="valuesOf(claim.value).length" class="mb-2 flex flex-wrap gap-x-4 gap-y-1">
@@ -198,7 +197,7 @@ const markLines = computed(() =>
           json
         }}</pre>
         <p class="mt-2 break-all text-muted-foreground">
-          Capture {{ props.result.captureId }} · link {{ props.result.linkId }}
+          {{ texts.capture.ids(props.result.captureId, props.result.linkId) }}
         </p>
       </details>
     </div>

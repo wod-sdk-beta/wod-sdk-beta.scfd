@@ -1,19 +1,12 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
-import { ModelProcessingModeType } from '../../contracts';
+import { consoleTexts } from './ConsoleLanguage';
 import { useScfdConsole } from './ScfdConsole';
-
-/** The label each model processing mode reads as. @internal */
-const ModelProcessingWords: Readonly<Record<ModelProcessingModeType, string>> = {
-  [ModelProcessingModeType.Off]: 'Off',
-  [ModelProcessingModeType.Manual]: 'Manual',
-  [ModelProcessingModeType.Auto]: 'Automatic',
-};
 
 /** Reads a source's model processing mode and its label. */
 export function useContentSourceModelProcessing(contentSourceId: MaybeRefOrGetter<string>) {
   const session = useScfdConsole();
   const mode = computed(() => session.contentSourceOf(toValue(contentSourceId))?.modelProcessingModeType);
-  const label = computed(() => (mode.value ? ModelProcessingWords[mode.value] : undefined));
+  const label = computed(() => (mode.value ? consoleTexts().settings.modes[mode.value] : undefined));
 
   return { mode, label };
 }

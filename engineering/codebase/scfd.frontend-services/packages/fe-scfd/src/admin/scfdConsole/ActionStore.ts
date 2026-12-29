@@ -1,4 +1,4 @@
-import { ref, type ShallowRef } from 'vue';
+import { computed, ref, shallowRef, type ShallowRef } from 'vue';
 import { NoticeTone } from '@wod-sdk-beta/fe/feedback';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
 import { ResultExtensions, type Result } from '@wod-sdk-beta/fe/foundation/results';
@@ -31,7 +31,12 @@ export function createActionStore(
   readBack: () => Promise<void>,
 ) {
   const pending = ref(false);
-  const failure = ref<string | null>(null);
+  /** Why something failed; given as a function, it is said in the language on the screen. */
+  const said = shallowRef<string | (() => string) | null>(null);
+  const failure = computed<string | null, string | (() => string) | null>({
+    get: () => (typeof said.value === 'function' ? said.value() : said.value),
+    set: (reason) => (said.value = reason),
+  });
   const notice = ref<string | null>(null);
   let current: AbortController | null = null;
 
@@ -55,13 +60,12 @@ export function createActionStore(
   /** Reports a failure once: a danger notice on the host's feedback bus, else the session's own message. */
   function report(error: ApiFailure, title?: string) {
     if (error.code === CancelledCode) return;
-    const reason = failureText(error);
-    if (!options.feedback) failure.value = reason;
+    if (!options.feedback) failure.value = () => failureText(error);
     // The host of a managed sign-in answers its expiry with its own message.
     else if (!options.connectionManaged || error.status !== HttpStatus.Unauthorized)
       options.feedback.notify({
         tone: NoticeTone.Danger,
-        ...(title ? { title, description: reason } : { title: reason }),
+        ...(title ? { title, description: failureText(error) } : { title: failureText(error) }),
       });
   }
 
@@ -104,11 +108,11 @@ export function createActionStore(
         if (!quiet || isUnanswered) report(answer.failure);
         return;
       }
-      const said = typeof success === 'function' ? success() : success;
-      if (quiet || !said) {
+      const words = typeof success === 'function' ? success() : success;
+      if (quiet || !words) {
         // The caller shows the change inline.
-      } else if (options.feedback) options.feedback.notify({ tone: NoticeTone.Success, title: said });
-      else notice.value = said;
+      } else if (options.feedback) options.feedback.notify({ tone: NoticeTone.Success, title: words });
+      else notice.value = words;
     });
     return result?.ok === true;
   }

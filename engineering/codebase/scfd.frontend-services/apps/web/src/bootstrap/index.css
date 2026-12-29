@@ -3,3 +3,8 @@
 /* The one theme's custom properties come from `virtual:scfd-theme.css` (vite.config.ts), imported by main.ts. */
 @source '../../node_modules/@wod-sdk-beta/fe/dist';
 @source '../../node_modules/@wod-sdk-beta/fe-scfd/dist';
+
+/* A long tooltip on a phone keeps the 8px that the overlay leaves at each side of the screen. */
+[role='tooltip'] {
+  max-width: calc(100vw - 1rem);
+}
