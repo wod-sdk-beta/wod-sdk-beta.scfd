@@ -1,10 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { createFeedbackBus } from '@wod-sdk-beta/fe/feedback';
+import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, type Component } from 'vue';
 import { ScfdScopeConstants } from '../src/contracts';
 import type { ScfdConsole } from '../src/admin';
 import ContentSourceRunsTab from '../src/admin/scfdConsole/ContentSourceRunsTab.vue';
+import PostAgePill from '../src/admin/scfdConsole/PostAgePill.vue';
+import { PostDateKind } from '../src/admin/scfdConsole/PostDateKind';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
 import { createScfdClient, type RunFeedListener } from '../src/kit';
 
@@ -69,6 +72,7 @@ function serve() {
   const server = {
     runs: [run] as object[],
     pipelines: [pipeline] as object[],
+    overviews: [overview] as object[],
     isDown: false,
     /** The paths the server refuses this caller. */
     refused: [] as string[],
@@ -78,7 +82,7 @@ function serve() {
   const listeners = new Set<RunFeedListener>();
   const pages: Record<string, () => unknown> = {
     '/api/content-sources': () => [{ id: Source, name: 'A.uz', status: 'active', isTurnedOn: true }],
-    '/api/content-sources/overview': () => [overview],
+    '/api/content-sources/overview': () => server.overviews,
     '/api/pipelines': () => server.pipelines,
     '/api/runs': () => server.runs,
     [`/api/content-sources/${Source}/capabilities`]: () => ({
@@ -287,6 +291,53 @@ describe('a console with a live run feed', () => {
     expect(wrapper.get('table').text()).toContain('35 min');
   });
 
+  it('keeps the age on a post’s date pill growing too', async () => {
+    const at = new Date(Date.now() - 5 * 60_000).toISOString();
+    const Pill = defineComponent(
+      () => () => h(PostAgePill, { at, kind: PostDateKind.Collected, variant: InertPillVariant.Frost }),
+    );
+    const { wrapper } = await openLive(serve(), {}, Pill);
+    const pill = () => wrapper.get('[data-post-age]');
+    expect([pill().text(), pill().attributes('aria-label')]).toEqual(['5 min', 'Collected 5 min ago']);
+
+    await wait(30 * 60_000);
+    expect([pill().text(), pill().attributes('aria-label')]).toEqual(['35 min', 'Collected 35 min ago']);
+  });
+
+  it('draws a run that ended as ended on the Runs tab, though that tab’s own read of the change failed', async () => {
+    const api = serve();
+    const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    api.server.runs = [{ ...run, status: 'running', startedAtUtc: at(5) }];
+    const { wrapper } = await openLive(api, {}, ContentSourceRunsTab);
+    const status = () => wrapper.get('[data-run-status]').attributes('data-run-status');
+    expect(status()).toBe('running');
+
+    api.server.refused = [`/api/content-sources/${Source}/runs`];
+    api.server.runs = [{ ...run, status: 'completed', startedAtUtc: at(5), finishedAtUtc: at(0) }];
+    api.say((listener) => listener.onResync());
+    await wait(60_000);
+    expect(status()).toBe('completed');
+  });
+
+  it('reads again once a source’s pause ended, for its end starts no run to tell of it', async () => {
+    const api = serve();
+    const pausedUntil = new Date(Date.now() + 2 * 60_000).toISOString();
+    const paused = { ...overview, status: 'needsAttention', health: { ...overview.health, pausedUntil } };
+    api.server.overviews = [paused];
+    const { session } = await openLive(api);
+    const state = () => session.overviewOf(Source)?.status;
+    await wait(60_000);
+    expect(api.asked()).toEqual([]);
+
+    // The server names a pause only while it lasts.
+    api.server.overviews = [overview];
+    await wait(2 * 60_000);
+    expect(state()).toBe('healthy');
+    api.asked();
+    await wait(10 * 60_000);
+    expect(api.asked()).toEqual([]);
+  });
+
   it('reads again after a scheduled time passed, for a slot with nothing to do starts no run', async () => {
     const api = serve();
     const due = (inMs: number) => {
@@ -313,6 +364,25 @@ describe('a console with a live run feed', () => {
     const { length } = api.asked();
     expect(length).toBeGreaterThan(0);
     expect(length).toBeLessThanOrEqual(20 * RunLists.length);
+  });
+
+  it('asks nothing for the passed time of a source that no scheduler runs', async () => {
+    const api = serve();
+    const nextDueAtUtc = new Date(Date.now() - 60 * 60_000).toISOString();
+    const schedule = { type: 'postFollowUpCapture', modeType: 'interval', every: 'PT10M', timeZone: 'UTC' };
+    api.server.pipelines = [{ ...pipeline, schedules: [{ ...schedule, id: 's1', isEnabled: true, nextDueAtUtc }] }];
+    // The overview leaves out a source that is turned off.
+    for (const overviews of [
+      [],
+      [{ ...overview, isAvailable: false }],
+      [{ ...overview, contentSourceStatus: 'retired' }],
+    ]) {
+      api.server.overviews = overviews;
+      const { wrapper } = await openLive(api);
+      await wait(5 * 60_000);
+      expect(api.asked()).toEqual([]);
+      wrapper.unmount();
+    }
   });
 
   it('asks nothing again for a list the server refuses this caller', async () => {
@@ -365,6 +435,27 @@ describe('a console that lost its run feed', () => {
 
     expect(notify).not.toHaveBeenCalled();
     expect([session.failure.value, session.notice.value]).toEqual([null, null]);
+  });
+
+  it('asks on its timer only for the lists the server lets this caller read, and for all when asked to', async () => {
+    const api = serve();
+    // What a tenant's key with posts:read alone may not read; the hub refuses it too.
+    const refused = [...RunLists, ...OtherLists].filter(
+      (path) => !['/api/content-sources', '/api/subscriptions'].includes(path),
+    );
+    api.server.refused = refused;
+    const { session } = await open(api);
+    api.asked();
+    await wait(2 * PollMs);
+    expect(api.asked()).toEqual(
+      ['/api/content-sources', '/api/content-sources', '/api/subscriptions', '/api/subscriptions'].sort(),
+    );
+    expect(session.pipelineState.value).toBe('unavailable');
+
+    api.server.refused = [];
+    await session.refresh();
+    expect(api.asked()).toEqual(expect.arrayContaining(refused));
+    expect(session.pipelineState.value).toBe('ready');
   });
 
   it('polls from the start while the feed never connects', async () => {

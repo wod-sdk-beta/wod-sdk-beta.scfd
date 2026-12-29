@@ -369,6 +369,18 @@ describe('the summary read', () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it('reads the summary again when the source’s pause ends, so no row still says it is paused', async () => {
+    const paused = { ...source, health: { ...source.health, pausedUntil: '2026-11-27T09:00:00Z' } };
+    const wrapper = await mountOverview({ contentSourceId: 'anons', sections: [], attention: [], days: [] });
+    await wrapper.setProps({ source: paused });
+    await flushPromises();
+    const read = session.client.value!.getContentSourceSummary as ReturnType<typeof vi.fn>;
+    const { length } = read.mock.calls;
+    await wrapper.setProps({ source });
+    await flushPromises();
+    expect(read).toHaveBeenCalledTimes(length + 1);
+  });
+
   it('reads the summary route and refuses a malformed body', async () => {
     const body: ContentSourceSummaryModel = {
       contentSourceId: 's',

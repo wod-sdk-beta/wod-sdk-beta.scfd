@@ -1040,6 +1040,13 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     },
   });
   health.set(uzexpo.id, { ...health.get(uzexpo.id)!, consecutiveFailures: 1 });
+  /** A source's host health as the service answers it: a pause that ended is none. */
+  const healthOf = (contentSourceId: string): ContentSourceHealthModel => {
+    const host = health.get(contentSourceId)!;
+    if (!host.pausedUntil || new Date(host.pausedUntil) > new Date()) return host;
+    const { hostKey, minDelayMs, consecutiveFailures, lastRefusal } = host;
+    return { hostKey, minDelayMs, consecutiveFailures, ...(lastRefusal ? { lastRefusal } : {}) };
+  };
   /** The posts each section's previews found, the newest first; the other sections found none. */
   const discoveries = new Map([
     [concerts.id, demoDiscoveries(concerts.scope.url!, (position) => fixed(5000 - position), ago)],
@@ -1218,9 +1225,8 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       .map((row) => row.nextDueAt)
       .filter((value): value is string => !!value)
       .sort()[0];
-    const host = health.get(source.id)!;
-    const paused = !!host.pausedUntil && new Date(host.pausedUntil) > new Date();
-    const state = paused
+    const host = healthOf(source.id);
+    const state = host.pausedUntil
       ? 'needsAttention'
       : ownRuns.some((row) => row.status === RunStatus.Queued || row.status === RunStatus.Running)
         ? 'collecting'
@@ -1360,7 +1366,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         )
           attention.push({ type: 'backlog', severityLevel: 'warning', ...where, count: waiting });
       }
-    const host = health.get(source.id)!;
+    const host = healthOf(source.id);
     const failedRuns = ownRuns.filter((row) => row.status === RunStatus.Failed);
     if (host.consecutiveFailures > 0)
       attention.push({
@@ -1369,7 +1375,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         count: host.consecutiveFailures,
         ...(failedRuns[0] ? { at: runAt(failedRuns[0]) } : {}),
       });
-    if (host.pausedUntil && new Date(host.pausedUntil) > new Date())
+    if (host.pausedUntil)
       attention.push({
         type: 'hostPaused',
         severityLevel: 'warning',
@@ -1417,10 +1423,10 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       return entry;
     };
     for (const row of ownRuns) {
-      if (!row.finishedAtUtc || new Date(row.finishedAtUtc).getTime() < since) continue;
-      const entry = dayOf(row.finishedAtUtc);
       const kind = StageKinds.find((stage) => stage === row.type);
-      if (kind) entry.runs[kind] = (entry.runs[kind] ?? 0) + 1;
+      if (!kind || !row.finishedAtUtc || new Date(row.finishedAtUtc).getTime() < since) continue;
+      const entry = dayOf(row.finishedAtUtc);
+      entry.runs[kind] = (entry.runs[kind] ?? 0) + 1;
       if (row.status === RunStatus.Failed) entry.failed += 1;
     }
     for (const row of posts)

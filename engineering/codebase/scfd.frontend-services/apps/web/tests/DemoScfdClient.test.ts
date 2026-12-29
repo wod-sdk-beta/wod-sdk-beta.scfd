@@ -169,6 +169,30 @@ describe('standalone demo client', () => {
     expect(reading.ok && reading.value.minDelayMs).toBe(10000);
   });
 
+  it('names a host’s pause only while it lasts, and counts failed runs among the stage runs of a day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const api = createDemoScfdClient();
+    const read = async () => {
+      const overview = await api.listContentSourceOverview!();
+      if (!overview.ok) throw new Error('Demo overview missing');
+      return overview.value;
+    };
+    const paused = (await read()).filter((source) => source.health.pausedUntil);
+    expect(paused.map((source) => source.key)).toEqual(['anons_uz']);
+    vi.setSystemTime(Date.parse(paused[0]!.health.pausedUntil!));
+    const { health } = (await read()).find((source) => source.key === 'anons_uz')!;
+    expect([health.pausedUntil, health.pauseReasonType]).toEqual([undefined, undefined]);
+
+    for (const source of await read()) {
+      const summary = await api.getContentSourceSummary!(source.contentSourceId);
+      if (!summary.ok) throw new Error('Demo summary missing');
+      for (const day of summary.value.days) {
+        const stageRuns = Object.values(day.runs).reduce((sum, count) => sum + count, 0);
+        expect(day.failed, `${source.key} ${day.day}`).toBeLessThanOrEqual(stageRuns);
+      }
+    }
+  });
+
   it('lists the seeded publishers as declared and never saved again', async () => {
     const api = createDemoScfdClient();
     const list = async () => {

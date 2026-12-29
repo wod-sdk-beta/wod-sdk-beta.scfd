@@ -46,9 +46,10 @@ watch(
   },
   { immediate: true },
 );
-// A run that starts or changes state re-reads the summary; the key is a string, so an equal overview refires nothing.
+// A run or a pause that starts or changes re-reads the summary; each key is a string, so an equal overview does not.
 watch(
   [
+    () => props.source.health.pausedUntil,
     () => props.source.lastPostFollowUpCapture?.runId,
     () => props.source.lastPostFollowUpCapture?.status,
     () =>

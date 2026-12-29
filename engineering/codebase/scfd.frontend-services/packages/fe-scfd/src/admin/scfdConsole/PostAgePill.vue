@@ -20,24 +20,22 @@ const PostDates: Record<PostDateKind, { label: string; icon: Component }> = {
 defineOptions({ name: 'PostAgePill' });
 const props = defineProps<{ at: string; kind: PostDateKind; variant: InertPillVariant }>();
 const presentation = computed(() => PostDates[props.kind]);
-const age = computed(() => {
-  const now = new Date();
-  return { compact: ageOf(props.at, now, true), hint: `${presentation.value.label} ${agoOf(props.at, now)}` };
-});
+const age = computed(() => ageOf(props.at, undefined, true));
+const hint = computed(() => `${presentation.value.label} ${agoOf(props.at)}`);
 </script>
 
 <template>
-  <Tooltip v-if="age.compact && age.compact !== '—'" :content="age.hint" :open-delay="200">
+  <Tooltip v-if="age && age !== '—'" :content="hint" :open-delay="200">
     <InertPill
       :variant="props.variant"
       :size="Size.Md"
       is-focusable
       class="relative z-10 shrink-0 tabular-nums"
       :class="CoarseHitArea.After"
-      v-bind="{ 'aria-label': age.hint, 'data-post-age': props.kind }"
+      v-bind="{ 'aria-label': hint, 'data-post-age': props.kind }"
     >
       <template #leading><Icon :icon="presentation.icon" /></template>
-      <time :datetime="props.at">{{ age.compact }}</time>
+      <time :datetime="props.at">{{ age }}</time>
     </InertPill>
   </Tooltip>
 </template>

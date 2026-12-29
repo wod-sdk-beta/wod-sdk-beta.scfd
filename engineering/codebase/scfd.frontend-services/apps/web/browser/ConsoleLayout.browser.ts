@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Locator } from '@playwright/test';
 import { reachDown, Snap } from './Probe';
+import { settle } from './Settle';
 
 /** What the source page's header, filter bar and post cards measure in a browser: the layout no unit test can see. */
 
@@ -201,6 +202,7 @@ test('post rows: the section and dates columns leave by the tab’s own width', 
   await page.context().close();
 });
 
+/** Opens a page under touch and waits until it holds still: a reach read while the head still grows is too short. */
 async function openUnderTouch(browser: Browser, path: string, width: number) {
   const context = await browser.newContext({
     viewport: { width, height: 844 },
@@ -211,7 +213,9 @@ async function openUnderTouch(browser: Browser, path: string, width: number) {
   await context.clock.setFixedTime(Now);
   const page = await context.newPage();
   await page.goto(path);
+  await page.locator('[data-run-stage], [data-post-age]').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
+  await settle(page, false);
   return page;
 }
 
