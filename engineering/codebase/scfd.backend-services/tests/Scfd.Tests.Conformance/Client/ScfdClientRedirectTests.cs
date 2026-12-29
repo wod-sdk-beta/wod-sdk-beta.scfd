@@ -44,6 +44,24 @@ public sealed class ScfdClientRedirectTests
     }
 
     [Fact]
+    public void Client_ShouldNotFollowARedirect_WhenTheConsumerSetsItsOwnHandler()
+    {
+        using var own = new SocketsHttpHandler { Proxy = new WebProxy("http://proxy.test:3128") };
+        var services = new ServiceCollection().AddLogging();
+        services.AddScfdClient(options =>
+        {
+            options.BaseAddress = new Uri("https://scfd.test/");
+            options.ApiKey = Key;
+        }).ConfigurePrimaryHttpMessageHandler(() => own);
+        using var provider = services.BuildServiceProvider();
+
+        _ = provider.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler("IRegistrationBroker");
+
+        own.AllowAutoRedirect.Should().BeFalse("the consumer's proxy stays and the key still reaches one host");
+        own.Proxy.Should().NotBeNull();
+    }
+
+    [Fact]
     public void EveryClientRegistration_ShouldTurnAutomaticRedirectsOff()
     {
         var services = new ServiceCollection().AddLogging();

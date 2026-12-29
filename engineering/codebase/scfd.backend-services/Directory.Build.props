@@ -42,7 +42,7 @@
     SCFD namespace compiles unchanged.
   -->
   <PropertyGroup>
-    <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(IsDeliveryFamily)' != 'true' And '$(IsToExtract)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain' And '$(DomainProjectFolder)' != 'service/Scfd.Domain'">true</UsesSourcesContract>
+    <UsesSourcesContract Condition="'$(IsSourcesFamily)' != 'true' And '$(IsDeliveryFamily)' != 'true' And '$(IsToExtract)' != 'true' And '$(DomainProjectFolder)' != 'packages/Domain'">true</UsesSourcesContract>
   </PropertyGroup>
   <ItemGroup Condition="'$(UsesSourcesContract)' == 'true'">
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection.Readers" />

@@ -533,8 +533,9 @@ rows intact and avoid a general checksum repair.
   match. Two triggers on `scfd.posts` write the row in the post's own transaction and delete it once the post is gone, merged or
   purged, so older releases keep it in step. It drops `ix_posts_search_terms`, which indexed the same vector as an expression.
   - Each statement commits by itself. The fill leaves out a post some writer holds, since a transaction that writes several
-    posts could else wait for the fill while the fill waits for it; a second statement takes those few. A second run writes
-    what is missing. The index is built concurrently, since the triggers write its table.
+    posts could else wait for the fill while the fill waits for it; a second statement takes those few under the posts lock,
+    which every such transaction holds. A second run writes what is missing. The index is built concurrently, since the
+    triggers write its table.
   - A writer of a post already filled waits until the fill ends, and it holds the posts lock meanwhile, so an older host that
     still collects saves nothing for that long.
   - 200,000 synthetic posts of 130 words took 38 s to fill and 13 s to index on a busy machine, in a plain build; the concurrent
@@ -568,6 +569,15 @@ rows intact and avoid a general checksum repair.
 - `115-run-sections` adds `section_url` to `scfd.work_item` and `scfd.discovery_scopes`, the listing a run was asked to collect,
   and `observed_category_path` to `scfd.step_attempts`, what the ad's own page named. All three are nullable and stored rows keep
   null, which reads as not recorded. Rollback drops them.
+- `116-drop-enumeration-complete` drops `scfd.runs.is_enumeration_complete`, which finishing work wrote and no decision read.
+  Rollback adds it again, `false` on every run.
+- `117-clock-times` takes two times from SCFD's clock. `scfd.ensure_capture_partitions(months_ahead, at_time)` makes the
+  partitions of the month `at_time` lies in and the ones after it; the call without a time stays for a release before `117` and
+  still reads the server's clock. `001` runs before any host, so a new store also has the partitions of the server's months.
+  - `scfd.source_image_policy.collect_after`, the time images are collected from, may be null: no host has set it yet
+    (`../Media/media.md`). `023` had stamped the server's time; a store without a post link gives it up, any other keeps it. A
+    release before `117` queues no image while it is null.
+  - Rollback restores `096`'s function and gives a missing cutoff the server's time, or the first post's when that is earlier.
 - A new table is created as `scfd.<plain name>`. The unified listings table will be `scfd.residential`; it does not
   exist yet.
 - No plain name is a Postgres reserved word, so every object kept its old name minus `harvest_`.

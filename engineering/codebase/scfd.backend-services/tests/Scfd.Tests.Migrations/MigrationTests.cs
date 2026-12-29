@@ -6,9 +6,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
+using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke.Parsers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -3195,7 +3197,7 @@ public sealed class MigrationTests : IAsyncLifetime
         // As the runner does: each statement by itself.
         async Task FillAsync()
         {
-            foreach (string statement in script[fill..].Split(";\n", StringSplitOptions.RemoveEmptyEntries))
+            foreach (string statement in new SqlStatementParser().Parse(script[fill..]))
                 await ExecuteAsync(statement);
         }
 
@@ -3203,6 +3205,58 @@ public sealed class MigrationTests : IAsyncLifetime
         {
             await using var write = new NpgsqlCommand(
                 $$"""UPDATE scfd.posts SET base = '{"title":"new {{number}}"}' WHERE id = '{{post}}b{{number}}'""", writer, transaction);
+            await write.ExecuteNonQueryAsync();
+        }
+    }
+
+    [Fact]
+    public async Task PostSearchTerms_ShouldBeFilled_WhenAWriterOfALeftOutPostWritesAnother()
+    {
+        const string post = "00000000-0000-7000-8000-0000000109";
+        await ApplyThroughAsync("108-subject-name-index");
+        await ExecuteAsync($$"""
+            INSERT INTO scfd.posts(id,kind,status,state_since,first_seen_at,last_updated_at,base)
+            SELECT CAST('{{post}}b' || n AS uuid),'listing','live',now(),now(),now(),jsonb_build_object('title','old ' || n) FROM generate_series(1,3) n
+            """);
+        string script = MigrationSql("109-post-search-terms", "Apply");
+        int fill = script.IndexOf("INSERT INTO scfd.post_search_terms (post_id", StringComparison.Ordinal);
+        await ExecuteAsync(script[..fill]);
+        var statements = new SqlStatementParser().Parse(script[fill..]);
+
+        // Neither write gives its post a row: a page seen again changes no word.
+        await using var first = new NpgsqlConnection(connectionString);
+        await first.OpenAsync();
+        await using var ended = await first.BeginTransactionAsync();
+        await SeeAsync(first, ended, 1);
+        await using var second = new NpgsqlConnection(connectionString);
+        await second.OpenAsync();
+        await using var open = await second.BeginTransactionAsync();
+        await second.LockPostsAsync(open, CancellationToken.None);
+        await SeeAsync(second, open, 3);
+        await ExecuteAsync(statements[0]);
+        (await ScalarAsync<string>("SELECT string_agg(title, ',') FROM scfd.post_search_terms")).Should().Be("old 2");
+        await ended.CommitAsync();
+
+        var filling = Task.Run(async () =>
+        {
+            foreach (string statement in statements.Skip(1))
+                await ExecuteAsync(statement);
+        });
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (await ScalarAsync<long>("SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a USING (pid) WHERE a.datname = current_database() AND NOT l.granted") == 0)
+        {
+            (DateTime.UtcNow < deadline).Should().BeTrue("the fill waits for the writer");
+            await Task.Delay(20);
+        }
+        await SeeAsync(second, open, 1);
+        await open.CommitAsync();
+        await filling.WaitAsync(TimeSpan.FromSeconds(30));
+
+        (await ScalarAsync<string>("SELECT string_agg(title, ',' ORDER BY title) FROM scfd.post_search_terms")).Should().Be("old 1,old 2,old 3");
+
+        static async Task SeeAsync(NpgsqlConnection writer, NpgsqlTransaction transaction, int number)
+        {
+            await using var write = new NpgsqlCommand($"UPDATE scfd.posts SET last_updated_at = now() WHERE id = '{post}b{number}'", writer, transaction);
             await write.ExecuteNonQueryAsync();
         }
     }
@@ -3347,6 +3401,56 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ImageCutoff_ShouldStayOnlyInAStoreThatHoldsLinks_AndRollBackToTheServersTime()
+    {
+        const string name = "117-clock-times";
+        const string policy = "SELECT concat_ws(' ', post_presets::text, coalesce(to_char(collect_after AT TIME ZONE 'UTC', 'YYYY-MM-DD'), 'none')) FROM scfd.source_image_policy";
+        const string functions = "SELECT string_agg(pg_get_function_identity_arguments(oid), '; ' ORDER BY pronargs) FROM pg_proc WHERE proname = 'ensure_capture_partitions'";
+        int before = Ordinals.TakeWhile(ordinal => ordinal < 117).Last();
+        await ApplyThroughAsync(Migrations.TakeWhile(migration => migration != name).Last());
+        await ExecuteAsync("UPDATE scfd.source_image_policy SET collect_after = '2026-11-01Z', post_presets = '{s2}'");
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().StartWith(name);
+
+        (await ScalarAsync<string>(policy)).Should().Be("{s2} none", "no link has met the server's time, so the first host sets its own");
+        (await ScalarAsync<string>(functions)).Should().Be("months_ahead integer; months_ahead integer, at_time timestamp with time zone");
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: before, CancellationToken.None));
+
+        (await ScalarAsync<bool>("SELECT collect_after > now() - interval '1 hour' FROM scfd.source_image_policy"))
+            .Should().BeTrue("the release before cannot read a missing time");
+        (await ColumnCountAsync("table_name = 'scfd.source_image_policy' AND column_name = 'collect_after' AND is_nullable = 'NO'")).Should().Be(1);
+        (await ScalarAsync<string>(functions)).Should().Be("months_ahead integer");
+        await ExecuteAsync("""
+            SET session_replication_role = replica;
+            INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,state_since,first_seen_at,last_updated_at)
+            VALUES(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'a','https://example.uz/a',decode(md5('a'),'hex'),now(),now(),now());
+            UPDATE scfd.source_image_policy SET collect_after = '2026-11-01Z'
+            """);
+
+        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
+
+        (await ScalarAsync<string>(policy)).Should().Be("{s2} 2026-11-01", "a store that collected keeps the time it collects images from");
+    }
+
+    [Fact]
+    public async Task ImageCutoff_ShouldRollBackToTheFirstPost_WhenPostsCameBeforeAHostSetIt()
+    {
+        await ApplyThroughAsync("117-clock-times");
+        await ExecuteAsync("""
+            SET session_replication_role = replica;
+            INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,state_since,first_seen_at,last_updated_at)
+            VALUES(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'a','https://example.uz/a',decode(md5('a'),'hex'),now(),'2026-11-05Z',now())
+            """);
+        (await ScalarAsync<bool>("SELECT collect_after IS NULL FROM scfd.source_image_policy")).Should().BeTrue();
+
+        Unwrap(await Runner.RollbackAsync(targetOrdinal: Ordinals.TakeWhile(ordinal => ordinal < 117).Last(), CancellationToken.None));
+
+        (await ScalarAsync<bool>("SELECT collect_after = '2026-11-05Z' FROM scfd.source_image_policy"))
+            .Should().BeTrue("the release before copies the images of what it collected while 117 was applied");
+    }
+
+    [Fact]
     public async Task RefusalTimes_ShouldStartUnknown_AndRollBackWithTheAttemptCountsKept()
     {
         const string columns = "table_name IN ('scfd.discoveries', 'scfd.host_lane') AND column_name IN ('refused_at', 'recovered_at')";
@@ -3423,6 +3527,8 @@ public sealed class MigrationTests : IAsyncLifetime
         const string indexes = "SELECT string_agg(indexname, ',' ORDER BY indexname) FROM pg_indexes WHERE schemaname = 'scfd' AND tablename = 'discovery_scopes'";
         const string times = "SELECT string_agg((s.first_seen_at AT TIME ZONE 'UTC')::date::text, ',' ORDER BY s.first_seen_at) FROM scfd.discovery_scopes s";
         const string column = "table_name = 'scfd.discovery_scopes' AND column_name = 'first_seen_at'";
+        const string scopes = "SELECT string_agg((to_jsonb(s) - 'first_seen_at' - 'section_url')::text, ',' ORDER BY s.discovery_id) FROM scfd.discovery_scopes s";
+        const string discoveries = "SELECT string_agg(to_jsonb(d)::text, ',' ORDER BY d.id) FROM scfd.discoveries d";
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None));
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 102, CancellationToken.None)).Should().Equal(Migrations.Skip(102).Reverse());
         (await ColumnCountAsync(column)).Should().Be(0);
@@ -3445,12 +3551,16 @@ public sealed class MigrationTests : IAsyncLifetime
         foreach (string statement in MigrationSql("103-scope-first-seen", "Apply").Split(";\n", StringSplitOptions.RemoveEmptyEntries))
             await ExecuteAsync(statement);
         (await ScalarAsync<string>(times)).Should().Be("2026-04-01,2026-05-01", "a rerun keeps a section's own time");
+        var (heldScopes, heldDiscoveries) = (await ScalarAsync<string>(scopes), await ScalarAsync<string>(discoveries));
 
         Unwrap(await Runner.RollbackAsync(targetOrdinal: 102, CancellationToken.None));
         await ExecuteAsync(MigrationSql("103-scope-first-seen", "Rollback"));
         (await ScalarAsync<string>(indexes)).Should().Be("discovery_scopes_pkey,ix_discovery_scopes_recent");
-        (await ScalarAsync<long>("SELECT count(*) FROM scfd.discovery_scopes")).Should().Be(2, "the rollback keeps the rows");
+        (await ScalarAsync<string>(scopes)).Should().Be(heldScopes, "the rollback keeps the rows");
         Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None)).Should().Equal(Migrations.Skip(102));
+        (await ScalarAsync<string>(scopes)).Should().Be(heldScopes);
+        (await ScalarAsync<string>(discoveries)).Should().Be(heldDiscoveries);
+        (await ScalarAsync<string>(times)).Should().Be("2026-03-01,2026-04-01", "the rollback dropped the section's own time, so the source's stands in again");
     }
 
     [Fact]
