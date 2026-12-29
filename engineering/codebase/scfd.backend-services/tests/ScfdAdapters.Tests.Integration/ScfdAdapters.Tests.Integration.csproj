@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <None Include="Afisha/Fixtures/*.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Comparison/Pages/*.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
