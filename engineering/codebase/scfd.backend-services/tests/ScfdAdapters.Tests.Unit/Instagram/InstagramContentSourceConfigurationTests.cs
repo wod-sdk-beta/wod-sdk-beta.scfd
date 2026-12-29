@@ -1,6 +1,8 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
@@ -35,7 +37,7 @@ public sealed class InstagramContentSourceConfigurationTests
     public void DescribeConfiguration_ShouldExposeOnlyPostsAndKeepLegacyEffectiveBounds()
     {
         var adapter = new InstagramSourceAdapter();
-        var limits = adapter.DescribeConfiguration(ContentSource()).ScopeSchema.GetProperty("limits");
+        var limits = adapter.DescribeConfiguration(ContentSource()).ScopeSchema.In(null).GetProperty("limits");
         limits.EnumerateObject().Select(property => property.Name).Should().Equal("maxItems");
         limits.GetProperty("maxItems").GetProperty("title").GetString().Should().Be("Posts per run");
         adapter.ResolveRunLimits(ContentSource(), new(), WorkType.Capture).MaxItems.Should().Be(100);
@@ -46,6 +48,20 @@ public sealed class InstagramContentSourceConfigurationTests
         resolved.MaxPages.Should().Be(100);
         var processing = new PipelineLimits { MaxItems = 7 };
         adapter.ResolveRunLimits(ContentSource(), processing, WorkType.PostContentProcessing).Should().Be(processing);
+    }
+
+    [Theory]
+    [InlineData("https://www.instagram.com/another/path/", 50, 100, 2000, "Scope.Url")]
+    [InlineData("https://www.instagram.com/publisher/", 51, 100, 2000, "Limits.PageSize")]
+    [InlineData("https://www.instagram.com/publisher/", 50, 101, 2000, "Limits.MaxPages")]
+    [InlineData("https://www.instagram.com/publisher/", 50, 100, 2001, "Limits.MaxItems")]
+    public void ValidatePipeline_ShouldNameTheFieldItRefuses(string url, int pageSize, int maxPages, int maxItems, string field)
+    {
+        var result = new InstagramSourceAdapter().ValidatePipeline(ContentSource(), new() { Url = url },
+            new() { PageSize = pageSize, MaxPages = maxPages, MaxItems = maxItems });
+
+        result.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>()
+            .Which.Failures.Should().ContainSingle().Which.Property.Should().Be(field);
     }
 
     [Theory]
@@ -79,7 +95,7 @@ public sealed class InstagramContentSourceConfigurationTests
         adapter.CanServe(source).Should().BeTrue();
         adapter.Describe(source).SourceUrl.Should().Be(profile);
         adapter.Describe(source).HostKey.Should().Be("www.instagram.com");
-        adapter.DescribeConfiguration(source).ScopeSchema.GetProperty("properties").GetProperty("url").GetProperty("const")
+        adapter.DescribeConfiguration(source).ScopeSchema.In(null).GetProperty("properties").GetProperty("url").GetProperty("const")
             .GetString().Should().Be(profile);
         adapter.ValidatePipeline(source, new() { Url = profile }, new()).IsSuccess.Should().BeTrue();
         adapter.ValidatePipeline(source, new() { Url = "https://www.instagram.com/other.publisher/" }, new())

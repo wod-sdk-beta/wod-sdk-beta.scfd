@@ -1,4 +1,6 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Models;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
@@ -10,7 +12,8 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Handlers;
 
-internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provisioner, MarketplaceListingImporter importer)
+internal sealed class MarketplaceRequestHandler(
+    MarketplaceProvisioner provisioner, MarketplaceListingImporter importer, IValidator<MarketplaceSetupRequest> setupValidator)
     : IQueryHandler<ListMarketplaceProfilesQuery, AppResult<IReadOnlyList<MarketplaceProfile>>>,
         ICommandHandler<SetUpMarketplaceCommand, AppResult<MarketplaceSetup>>,
         IQueryHandler<ReadMarketplaceStatusQuery, AppResult<MarketplaceStatus>>,
@@ -29,10 +32,10 @@ internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provision
         var (profile, request) = message;
 
         if (MarketplaceProfiles.Find(profile) is not { } found)
-            return AppResult<MarketplaceSetup>.Fail(AppErrorFactory.NotFound($"No marketplace profile {profile}."));
+            return AppResult<MarketplaceSetup>.Fail(ProfileNotFound(profile));
 
-        if (request.ShouldIssueKey && request.ShouldRotateKey)
-            return AppResult<MarketplaceSetup>.Fail(AppErrorFactory.Validation("Ask for issueKey or rotateKey, not both."));
+        if (setupValidator.Check(request) is { } invalid)
+            return AppResult<MarketplaceSetup>.Fail(invalid);
 
         var keys = request.ShouldRotateKey ? MarketplaceKeyActionType.Rotate : request.ShouldIssueKey ? MarketplaceKeyActionType.Issue : MarketplaceKeyActionType.None;
 
@@ -45,7 +48,7 @@ internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provision
         var profile = message.Profile;
 
         return MarketplaceProfiles.Find(profile) is not { } found
-            ? AppResult<MarketplaceStatus>.Fail(AppErrorFactory.NotFound($"No marketplace profile {profile}."))
+            ? AppResult<MarketplaceStatus>.Fail(ProfileNotFound(profile))
             : (await provisioner.ReadAsync(found, cancellationToken)).ToAppResult();
     }
 
@@ -55,7 +58,10 @@ internal sealed class MarketplaceRequestHandler(MarketplaceProvisioner provision
         var (profile, search, item) = message;
 
         return MarketplaceProfiles.Find(profile) is not { } found
-            ? AppResult<CaptureSaveResult>.Fail(AppErrorFactory.NotFound($"No marketplace profile {profile}."))
+            ? AppResult<CaptureSaveResult>.Fail(ProfileNotFound(profile))
             : (await importer.ImportAsync(found, search, item, cancellationToken)).ToAppResult();
     }
+
+    private static AppError ProfileNotFound(string profile) =>
+        MarketplaceErrorTexts.ProfileNotFound.ToError(AppErrorType.NotFound, [("profile", profile)]);
 }

@@ -22,7 +22,8 @@ layers and references: [package registry](../architecture/package-registry.md). 
 
 - Planned, each in `sources/{Name}`: `Scfd.Sources.Playwright`, one `Scfd.Sources.{Registry}` per registry still inside its
   `ScfdAdapters.*` project.
-- `Scfd.Module`, `Scfd.Sources.Olx` and `ScfdAdapters.Integrations` reference `Scfd.Collection`.
+- `Scfd.Module`, `Scfd.Sources.Olx`, `ScfdAdapters.Integrations` and each adapter whose reader says one of its shared sentences
+  (`PageTexts`) reference `Scfd.Collection`.
 - [Scfd.Module](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md) owns
   publisher, source and category storage and startup sync. A registry package supplies declarations alone.
 - `Scfd.Testing` and every source package's tests run the spec checks of `Eca.Testing`.

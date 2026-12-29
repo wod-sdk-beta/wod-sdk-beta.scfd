@@ -21,7 +21,7 @@ internal sealed class ContentSourceImagePolicyRequestHandler(IContentSourceImage
     /// <inheritdoc />
     public async ValueTask<AppResult<ContentSourceImagePolicyModel>> HandleAsync(SaveContentSourceImagePolicyCommand command, CancellationToken ct)
     {
-        var selection = command.PostPresets!.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var selection = command.Update.PostPresets!.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         var presets = await policies.SaveAsync(selection, ct);
 
         return ToResult(presets);

@@ -56,8 +56,8 @@ public sealed record OcharoSelector
             var stored = publishers.FirstOrDefault(item => item.Key == publisher.Id);
 
             if (stored is null)
-                return Result<SubscriptionSelector>.Fail(AppErrorFactory.Validation(
-                    $"Publisher {source.ContentPublisher} is not provisioned; run setup with --publisher {source.ContentPublisher}."));
+                return Result<SubscriptionSelector>.Fail(OcharoErrorTexts.PublisherNotProvisioned.ToError(AppErrorType.Validation,
+                    [("publisher", source.ContentPublisher)]));
 
             include.Add(Bind(stored, publisher, source.Context));
         }
@@ -77,8 +77,7 @@ public sealed record OcharoSelector
         }
 
         return include.Count == 0
-            ? Result<SubscriptionSelector>.Fail(AppErrorFactory.Validation(
-                "No registry publisher is provisioned; run setup."))
+            ? Result<SubscriptionSelector>.Fail(OcharoErrorTexts.NoPublisherProvisioned.ToError(AppErrorType.Validation))
             : Result<SubscriptionSelector>.Ok(Selector with { ContentSources = new SelectorContentSources { Include = include } });
     }
 
@@ -116,8 +115,8 @@ public sealed record OcharoSelector
             || (ContentSources.Count == 0 && !FollowRegistry) || ContentSources.Select(source => source.ContentPublisher).Distinct(StringComparer.Ordinal).Count() != ContentSources.Count
             || ContentSources.Any(source => !contentPublisherIds.Contains(source.ContentPublisher)))
             throw new InvalidOperationException("The Ocharo selector format, name, schema or publishers are invalid.");
-        if (SelectorRules.Validate(Selector) is { } problem)
-            throw new InvalidOperationException("The Ocharo selector is invalid: " + problem);
+        if (SelectorValidation.Check(Selector) is { } problem)
+            throw new InvalidOperationException("The Ocharo selector is invalid: " + problem.Message);
     }
 }
 

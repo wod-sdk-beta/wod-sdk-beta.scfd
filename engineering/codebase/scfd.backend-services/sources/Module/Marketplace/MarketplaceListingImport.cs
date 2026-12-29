@@ -2,6 +2,7 @@ using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
@@ -20,7 +21,8 @@ public sealed record MarketplaceListingImport(
 
 /// <summary>Saves a submitted listing in a provisioned marketplace subscription without fetching its URL.</summary>
 public sealed class MarketplaceListingImporter(
-    MarketplaceProvisioner provisioner, IRegistrationBroker registry, IPostBroker posts, ListingFieldMaps listingMaps, IUtcClock clock)
+    MarketplaceProvisioner provisioner, IRegistrationBroker registry, IPostBroker posts, ListingFieldMaps listingMaps, IUtcClock clock,
+    IValidator<MarketplaceListingImport> validator)
 {
     /// <summary>Validates and stores a rental under its original marketplace identity.</summary>
     /// <param name="profile">The tenant profile that owns the import subscription.</param>
@@ -34,35 +36,17 @@ public sealed class MarketplaceListingImporter(
         var search = profile.Searches.SingleOrDefault(search => search.Key == searchKey && search.Site.IsImportOnly);
 
         if (search is null)
-            return Result<CaptureSaveResult>.Fail(AppErrorFactory.NotFound("No marketplace import matches this search."));
-        if (!Uri.TryCreate(item.Url, UriKind.Absolute, out var url) || !IsHttps(url)
-            || url.IdnHost != search.Site.Host && url.IdnHost != "www." + search.Site.Host)
-            return Invalid("Use an HTTPS listing URL on the selected marketplace.");
+            return Result<CaptureSaveResult>.Fail(MarketplaceErrorTexts.ImportSearchNotFound.ToError(AppErrorType.NotFound));
+        if (validator.Check(item) is { } invalid)
+            return Result<CaptureSaveResult>.Fail(invalid);
+        if (CheckSite(search.Site, item) is { } offSite)
+            return Result<CaptureSaveResult>.Fail(offSite);
 
-        var externalId = item.ExternalId?.Trim();
-        var title = item.Title?.Trim();
-
-        if (externalId is not { Length: > 0 and <= 128 } || title is not { Length: > 0 and <= 500 })
-            return Invalid("A marketplace listing requires its original ID and a title.");
-        if (item.Description?.Length > 24000 || item.PriceText?.Length > 128 || item.City?.Length > 256
-            || item.District?.Length > 256 || item.SellerName?.Length > 256)
-            return Invalid("A marketplace listing exceeds the allowed field lengths.");
-        if (search.Site == MarketplaceSite.BirBir && !BirBirSourceFields.IsListingMatch(url, externalId))
-            return Invalid("Use the BirBir Tashkent apartment rental URL and its matching ad ID.");
-        if (search.Site == MarketplaceSite.Domtut && (url.AbsolutePath == "/"
-            || url.AbsolutePath.TrimEnd('/').Equals("/filter", StringComparison.OrdinalIgnoreCase)
-            || url.AbsolutePath.StartsWith("/filter/", StringComparison.OrdinalIgnoreCase)))
-            return Invalid("Use the original Domtut listing URL.");
-
+        var url = new Uri(item.Url);
+        string externalId = item.ExternalId.Trim();
+        string title = item.Title.Trim();
         var images = item.ImageUrls ?? [];
-
-        if (images.Count > 30 || images.Any(image => !IsListingImage(search.Site, image)))
-            return Invalid("Use up to 30 HTTPS image URLs hosted by the marketplace.");
-
         var attributes = item.Attributes ?? new Dictionary<string, string>();
-
-        if (attributes.Count > 40 || attributes.Any(pair => pair.Key.Length > 100 || pair.Value is null || pair.Value.Length > 500))
-            return Invalid("A marketplace listing exceeds the allowed attribute count or length.");
 
         var status = await provisioner.ReadAsync(profile, cancellationToken);
 
@@ -73,12 +57,13 @@ public sealed class MarketplaceListingImporter(
         var target = registration.Searches.Single(row => row.Key == searchKey);
 
         if (target.Pipeline is not { } pipeline || target.SubscriptionId is null)
-            return Result<CaptureSaveResult>.Fail(AppErrorFactory.NotFound("Run marketplace setup before importing listings."));
+            return Result<CaptureSaveResult>.Fail(MarketplaceErrorTexts.SetupMissing.ToError(AppErrorType.NotFound));
         if (target.SubscriptionStatus != SubscriptionStatus.Active)
-            return Result<CaptureSaveResult>.Fail(AppErrorFactory.Conflict($"Subscription {target.SubscriptionId} of this search is not active."));
+            return Result<CaptureSaveResult>.Fail(MarketplaceErrorTexts.SubscriptionInactive.ToError(AppErrorType.Conflict,
+                [("subscriptionId", target.SubscriptionId)]));
         if (await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var registered }
             || registered.Status != ContentSourceStatus.Active || !MarketplaceProvisioner.IsImport(registered))
-            return Result<CaptureSaveResult>.Fail(AppErrorFactory.Conflict("The marketplace source is unavailable for imports."));
+            return Result<CaptureSaveResult>.Fail(MarketplaceErrorTexts.SourceUnavailable.ToError(AppErrorType.Conflict));
 
         string canonical = new UriBuilder(url) { Fragment = string.Empty, Query = string.Empty }.Uri.AbsoluteUri;
         var published = item.PublishedAt?.ToUniversalTime();
@@ -121,11 +106,29 @@ public sealed class MarketplaceListingImporter(
             ListingSchemaMapper.WithProjection(envelope, listingMaps, canonical), cancellationToken);
     }
 
-    private static bool IsHttps(Uri uri) => uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0;
+    /// <summary>Checks what depends on the search's marketplace; the validator has passed the addresses' form.</summary>
+    /// <returns>The error of the first field that does not fit, or null.</returns>
+    private static ValidationError? CheckSite(MarketplaceSite site, MarketplaceListingImport item)
+    {
+        var url = new Uri(item.Url);
 
-    private static bool IsListingImage(MarketplaceSite site, string? image) => image is { Length: > 0 and <= 2048 }
-        && Uri.TryCreate(image, UriKind.Absolute, out var address) && IsHttps(address)
-        && (address.IdnHost == site.Host || address.IdnHost.EndsWith("." + site.Host, StringComparison.Ordinal));
+        if (url.IdnHost != site.Host && url.IdnHost != "www." + site.Host)
+            return MarketplaceErrorTexts.ListingUrlOffSite.ToFieldError(nameof(item.Url));
+        if (site == MarketplaceSite.BirBir && !BirBirSourceFields.IsListingMatch(url, item.ExternalId.Trim()))
+            return MarketplaceErrorTexts.BirBirUrlMismatch.ToFieldError(nameof(item.Url));
+        if (site == MarketplaceSite.Domtut && (url.AbsolutePath == "/"
+            || url.AbsolutePath.TrimEnd('/').Equals("/filter", StringComparison.OrdinalIgnoreCase)
+            || url.AbsolutePath.StartsWith("/filter/", StringComparison.OrdinalIgnoreCase)))
+            return MarketplaceErrorTexts.DomtutUrlNotListing.ToFieldError(nameof(item.Url));
 
-    private static Result<CaptureSaveResult> Invalid(string message) => Result<CaptureSaveResult>.Fail(AppErrorFactory.Validation(message));
+        foreach (var (index, image) in (item.ImageUrls ?? []).Index())
+        {
+            string host = new Uri(image).IdnHost;
+
+            if (host != site.Host && !host.EndsWith("." + site.Host, StringComparison.Ordinal))
+                return MarketplaceErrorTexts.ImageUrlOffSite.ToFieldError($"{nameof(item.ImageUrls)}[{index}]");
+        }
+
+        return null;
+    }
 }

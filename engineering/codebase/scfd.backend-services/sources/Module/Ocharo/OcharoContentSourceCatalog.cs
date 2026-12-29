@@ -32,7 +32,7 @@ public sealed class OcharoContentSourceCatalog(IRegistrationBroker registry, Och
     public async Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default)
     {
         if (All.SingleOrDefault(entry => entry.Key == entryKey) is null)
-            return Result<CatalogSetUp>.Fail(AppErrorFactory.NotFound($"No Ocharo catalog entry has the key '{entryKey}'."));
+            return Result<CatalogSetUp>.Fail(OcharoErrorTexts.CatalogEntryNotFound.ToError(AppErrorType.NotFound, [("key", entryKey)]));
 
         var setup = await provisioner.EnsureAsync(enableSchedules: false, cancellationToken, includeInstagram: true,
             contentPublisherIds: [entryKey[Prefix.Length..]], modelProcessing: null, recordCatalog: false);

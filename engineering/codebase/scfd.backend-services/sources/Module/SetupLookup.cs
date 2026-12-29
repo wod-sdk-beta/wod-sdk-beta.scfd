@@ -21,8 +21,8 @@ internal static class SetupLookup
     /// <summary>Creates the error for a selection whose target has no pipeline in the store.</summary>
     /// <param name="contentSourceKey">The source's key.</param>
     /// <param name="targetKey">The target's key.</param>
-    internal static AppError NotPlanned(string contentSourceKey, string targetKey) => AppErrorFactory.Conflict(
-        $"The target '{targetKey}' of '{contentSourceKey}' has no pipeline. Start a host that registers the source's pipeline plan, then run setup again.");
+    internal static AppError NotPlanned(string contentSourceKey, string targetKey) => SetupErrorTexts.TargetNotPlanned.ToError(
+        AppErrorType.Conflict, [("targetKey", targetKey), ("contentSourceKey", contentSourceKey)]);
 
     /// <summary>Finds the one subscription setup keeps: an active one, else a suspended, else an archived one.</summary>
     /// <param name="subscriptions">The tenant's subscriptions.</param>

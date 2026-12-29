@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -25,6 +26,7 @@ public sealed class OlxPipelineAddressTests
 
         refused.Type.Should().Be(AppErrorType.Validation);
         refused.Message.Should().Contain("robots.txt").And.Contain($"({rule})");
+        refused.Should().BeOfType<ValidationError>().Which.Failures.Should().ContainSingle().Which.Property.Should().Be("Scope.Url");
     }
 
     [Fact]
@@ -32,7 +34,8 @@ public sealed class OlxPipelineAddressTests
     {
         var scope = new PipelineScope { Url = Catalog, Parameters = new Dictionary<string, string> { ["search[order]"] = "created_at:desc" } };
 
-        Validate(RobotsPolicyType.Obey, scope).IsSuccess.Should().BeFalse();
+        Validate(RobotsPolicyType.Obey, scope).Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>()
+            .Which.Failures.Should().ContainSingle().Which.Property.Should().Be("Scope.Parameters");
     }
 
     [Theory]

@@ -35,7 +35,7 @@ public sealed class MarketplaceContentSourceCatalog(IRegistrationBroker registry
     public async Task<Result<CatalogSetUp>> SetUpAsync(string entryKey, CancellationToken cancellationToken = default)
     {
         if (All.SingleOrDefault(entry => entry.Key == entryKey) is null)
-            return Result<CatalogSetUp>.Fail(AppErrorFactory.NotFound($"No marketplace catalog entry has the key '{entryKey}'."));
+            return Result<CatalogSetUp>.Fail(MarketplaceErrorTexts.CatalogEntryNotFound.ToError(AppErrorType.NotFound, [("key", entryKey)]));
 
         string siteKey = entryKey[Prefix.Length..];
         var contentSourceIds = new List<Guid>();

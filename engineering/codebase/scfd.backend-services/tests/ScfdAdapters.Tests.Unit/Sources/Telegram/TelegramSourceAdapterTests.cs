@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -85,14 +86,36 @@ public sealed class TelegramSourceAdapterTests
         result.IsSuccess.Should().Be(valid);
     }
 
+    [Theory]
+    [InlineData(null, "q", false, 3, 150, "Scope.Parameters")]
+    [InlineData(null, null, true, 3, 150, "Scope.IsRestrictedToPath")]
+    [InlineData("https://t.me/s/another_channel", null, false, 3, 150, "Scope.Url")]
+    [InlineData(null, null, false, 4, 150, "Limits.MaxPages")]
+    [InlineData(null, null, false, 3, 0, "Limits.MaxItems")]
+    public void ValidatePipeline_ShouldNameTheFieldItRefuses(string? url, string? parameter, bool restrict, int maxPages, int maxItems,
+        string field)
+    {
+        var scope = new PipelineScope
+        {
+            Url = url, IsRestrictedToPath = restrict,
+            Parameters = parameter is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [parameter] = "1" },
+        };
+
+        var result = Adapter.ValidatePipeline(ContentSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"), scope,
+            new() { MaxPages = maxPages, MaxItems = maxItems });
+
+        result.Should().BeOfType<Result.Failure>().Which.Error.Should().BeOfType<ValidationError>()
+            .Which.Failures.Should().ContainSingle().Which.Property.Should().Be(field);
+    }
+
     [Fact]
     public void DescribeConfiguration_ShouldOfferTheOwnChannelPreviewAsTheSavedScope()
     {
         var model = Adapter.DescribeConfiguration(ContentSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"));
 
         model.ReadinessType.Should().Be(ContentSourceReadinessType.Ready);
-        model.ScopeSchema.GetProperty("properties").GetProperty("url").GetProperty("const").GetString().Should().Be("https://t.me/s/demo_channel");
-        model.ScopeSchema.GetProperty("limits").GetProperty("maxPages").GetProperty("maximum").GetInt32().Should().Be(3);
+        model.ScopeSchema.In(null).GetProperty("properties").GetProperty("url").GetProperty("const").GetString().Should().Be("https://t.me/s/demo_channel");
+        model.ScopeSchema.In(null).GetProperty("limits").GetProperty("maxPages").GetProperty("maximum").GetInt32().Should().Be(3);
         model.PostView.ShouldShowSourceText.Should().BeTrue();
     }
 

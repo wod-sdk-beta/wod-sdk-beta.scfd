@@ -1,6 +1,7 @@
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -10,6 +11,8 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Models;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Validators;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Olx;
@@ -66,7 +69,8 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     /// <param name="registered">The sources to provision, or none for the instance's set.</param>
     internal OcharoContentSourceProvisioner Ocharo(IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null,
         OcharoRegisteredSources? registered = null) =>
-        new(registry, Eligible, Modes, Schedules, delivery, [AfishaPipelinePlan.Declaration], records, registered);
+        new(registry, Eligible, Modes, Schedules, delivery, [AfishaPipelinePlan.Declaration],
+            new FluentValidationAdapter<OcharoSetupRequest>([new OcharoSetupRequestValidator()]), records, registered);
 
     /// <summary>Composes the marketplace provisioner over what this host accepted so far.</summary>
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>

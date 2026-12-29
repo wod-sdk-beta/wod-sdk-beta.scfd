@@ -16,12 +16,50 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Telegram;
 using static Scfd.Tests.Shared.ApiResponses;
 
 namespace ScfdSources.Tests.E2E;
 
 public sealed class OcharoRegistryHostTests
 {
+    [Fact]
+    public async Task Operator_ShouldBeToldEachBrokenField_WhenASetupOrAPipelineBreaksARule()
+    {
+        const string operatorKey = "hv_OcharoRegistryTestOperator000000";
+        await using var database = await ContentSourcePostgres.NewDatabaseAsync();
+        var builder = TestHostBuilder.Compose(new()
+        {
+            ["DatabaseSettings:ConnectionString"] = database,
+            ["Scfd:Operator:ApiKey"] = operatorKey,
+        });
+        builder.Services.AddEveryRegisteredSource(builder.Configuration);
+        await using var host = builder.Build();
+        await host.ConfigureAsync();
+        await host.StartAsync();
+        using HttpClient client = host.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", operatorKey);
+        var selection = new { contentPublisherIds = new[] { "caex", "nobody", "caex" }, shouldResetSelector = true };
+
+        (await client.FieldErrorsAsync(HttpMethod.Post, "/api/ocharo/content-sources/setup", selection, "ru")).Should().Equal(
+            ("contentPublisherIds[1]", "ocharo.publisher_unknown", "Выбирайте идентификаторы издателей из реестра источников Ocharo."),
+            ("contentPublisherIds[2]", "ocharo.publisher_repeated", "Укажите каждого издателя один раз."),
+            ("shouldResetSelector", "ocharo.selector_reset_without_selector",
+                "Для сброса выборки нужна сама выборка: запросите и то и другое."));
+
+        var telegram = OcharoContentSourceRegistry.Current.Routes(includeInstagram: false)
+            .First(route => route.Channel.AdapterKey == TelegramSourceAdapter.AdapterKey);
+        string key = OcharoContentSourceProvisioner.SpecOf(telegram)!.Key.Value;
+        var contentSourceId = (await DataAsync(await client.GetAsync("/api/content-sources"))).EnumerateArray()
+            .Single(source => source.GetProperty("key").GetString() == key).GetProperty("id").GetGuid();
+        var pipeline = new { contentSourceId, scope = new { url = "https://t.me/s/another_channel" } };
+
+        (await client.FieldErrorsAsync(HttpMethod.Post, "/api/pipelines", pipeline, null)).Should().Equal(("scope.url",
+            "pipelines.telegram_scope_unsupported",
+            "Telegram pipelines read the source's own channel preview, https://t.me/s/{username}, without query overrides or path restriction."));
+    }
+
     [Fact]
     public async Task Operator_ShouldPullReviewableCalendarRevisions_WhenAPublisherIsProvisioned()
     {

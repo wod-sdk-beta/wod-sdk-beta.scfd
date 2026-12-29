@@ -1,17 +1,16 @@
-using Scfd.Application.Media.Commands;
 using FluentValidation;
-using WoD.Sdk.Beta.Be.Files.Store;
+using Scfd.Application.Media.Commands;
+using Scfd.Application.Media.Models;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 
 namespace Scfd.Infrastructure.Media.Validators;
 
+/// <summary>Validates the command that saves the image policy.</summary>
+/// <seealso cref="ContentSourceImagePolicyUpdateValidator"/>
 internal sealed class SaveContentSourceImagePolicyCommandValidator : AbstractValidator<SaveContentSourceImagePolicyCommand>
 {
-    internal const string Message = "Choose up to five image presets from s1 through s5.";
-
-    public SaveContentSourceImagePolicyCommandValidator()
-    {
-        RuleFor(command => command.PostPresets)
-            .Must(presets => presets is { Count: <= 5 } && presets.All(preset => ImageVariantPresets.TryGetWidth(preset, out _)))
-            .WithMessage(Message);
-    }
+    /// <summary>Creates the validator.</summary>
+    /// <param name="update">The rules of the selection.</param>
+    public SaveContentSourceImagePolicyCommandValidator(FluentValidation.IValidator<ContentSourceImagePolicyUpdate> update) =>
+        this.RuleForPayload(command => command.Update, update);
 }

@@ -4,5 +4,5 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace Scfd.Application.Media.Commands;
 
-internal sealed record SaveContentSourceImagePolicyCommand(IReadOnlyList<string>? PostPresets)
+internal sealed record SaveContentSourceImagePolicyCommand(ContentSourceImagePolicyUpdate Update)
     : ICommand<AppResult<ContentSourceImagePolicyModel>>;

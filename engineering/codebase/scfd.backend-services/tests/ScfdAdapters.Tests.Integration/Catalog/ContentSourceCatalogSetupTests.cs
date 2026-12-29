@@ -4,6 +4,8 @@ using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Ocharo.Models;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
@@ -83,7 +85,7 @@ public sealed class ContentSourceCatalogSetupTests
         var before = new OcharoContentSourceProvisioner(scope.ServiceProvider.GetRequiredService<IRegistrationBroker>(),
             scope.ServiceProvider.GetRequiredService<EligibleContentSources>(), scope.ServiceProvider.GetRequiredService<IContentSourceModeService>(),
             scope.ServiceProvider.GetRequiredService<IPipelineScheduleService>(), scope.ServiceProvider.GetRequiredService<IDeliveryBroker>(),
-            scope.ServiceProvider.GetServices<PipelinePlanDeclaration>());
+            scope.ServiceProvider.GetServices<PipelinePlanDeclaration>(), scope.ServiceProvider.GetRequiredService<IValidator<OcharoSetupRequest>>());
         (await before.EnsureAsync()).ValueOrThrow();
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NOT NULL")).Should().Be(0, "a source set up before the catalog carries no key");

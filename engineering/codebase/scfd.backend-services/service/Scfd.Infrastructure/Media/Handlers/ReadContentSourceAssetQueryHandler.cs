@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Files.Client;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
@@ -13,7 +14,9 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
 namespace Scfd.Infrastructure.Media.Handlers;
 
-internal sealed class ReadContentSourceAssetQueryHandler(IRegistrationBroker registry, IContentSourceAssetRepository? assets = null, IFileStoreBroker? files = null)
+internal sealed class ReadContentSourceAssetQueryHandler(
+    IRegistrationBroker registry, IValidator<ContentSourceAssetVariant> variants, IContentSourceAssetRepository? assets = null,
+    IFileStoreBroker? files = null)
     : IQueryHandler<ReadContentSourceAssetQuery, AppResult<ContentSourceAssetDownload>>
 {
     /// <inheritdoc />
@@ -38,10 +41,9 @@ internal sealed class ReadContentSourceAssetQueryHandler(IRegistrationBroker reg
             return AppResult<ContentSourceAssetDownload>.Fail(AppErrorFactory.Forbidden());
         }
 
-        if (query.Preset is { } preset && !ImageVariantPresets.TryGetWidth(preset, out _))
+        if (variants.Check(new ContentSourceAssetVariant(query.Preset)) is { } invalid)
         {
-            return AppResult<ContentSourceAssetDownload>.Fail(
-                AppErrorFactory.Validation("Choose an image preset from s1 through s5."));
+            return AppResult<ContentSourceAssetDownload>.Fail(invalid);
         }
 
         using var serviceCall = FilesClientCalls.AsService();

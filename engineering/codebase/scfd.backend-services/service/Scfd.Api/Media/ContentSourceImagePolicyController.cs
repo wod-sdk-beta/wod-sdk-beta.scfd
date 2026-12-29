@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Scfd.Application.Media.Commands;
 using Scfd.Application.Media.Queries;
-using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Mediator;
@@ -36,19 +35,13 @@ public sealed class ContentSourceImagePolicyController(ISender sender, CallerRes
     {
         if (await callers.ResolveAsync(User, ct) is not { IsOperator: true })
             return Forbid();
-        return Answer(await sender.SendAsync(new SaveContentSourceImagePolicyCommand(update.PostPresets), ct));
+        return Answer(await sender.SendAsync(new SaveContentSourceImagePolicyCommand(update), ct));
     }
 
     private IActionResult Answer(AppResult<ContentSourceImagePolicyModel> result)
     {
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<ContentSourceImagePolicyModel>.Ok(success.Data)),
-            failure => failure.Error is ValidationError validation && validation.Failures is [var field]
-                ? BadRequest(new ProblemDetails { Title = field.Message })
-                : this.ToProblem(failure.Error));
+            failure => this.ToProblem(failure.Error));
     }
 }
-
-/// <summary>Represents the request body for setting post image presets.</summary>
-/// <param name="PostPresets">The selected presets. An empty selection preserves the original images.</param>
-public sealed record ContentSourceImagePolicyUpdate(IReadOnlyList<string>? PostPresets);

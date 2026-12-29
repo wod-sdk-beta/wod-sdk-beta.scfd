@@ -69,16 +69,17 @@ public sealed class MarketplaceProvisioner
     {
         ArgumentNullException.ThrowIfNull(profile);
         if (allowAi && modelProcessing is { } other && other != ModelProcessingModeType.Auto)
-            return Invalid("allowAi means model processing auto; ask for one or the other.");
+            return Result<MarketplaceSetup>.Fail(MarketplaceErrorTexts.AiModeConflict.ToError(AppErrorType.Validation));
 
         bool opensOnly = allowAi && modelProcessing is null;
         modelProcessing ??= allowAi ? ModelProcessingModeType.Auto : null;
 
         if (profile.Searches.Count == 0 || profile.Searches.Select(search => search.Key).Distinct(StringComparer.Ordinal).Count() != profile.Searches.Count)
-            return Invalid("A marketplace profile needs one or more searches with distinct keys.");
+            return Result<MarketplaceSetup>.Fail(MarketplaceErrorTexts.SearchesNotDistinct.ToError(AppErrorType.Validation));
         if (profile.Searches.FirstOrDefault(search => !Uri.TryCreate(search.Url, UriKind.Absolute, out Uri? url)
                 || url.Scheme != Uri.UriSchemeHttps || url.IdnHost != search.Site.Host) is { } stray)
-            return Invalid($"Search {stray.Key} must be an https URL on {stray.Site.Host}.");
+            return Result<MarketplaceSetup>.Fail(MarketplaceErrorTexts.SearchUrlOffSite.ToError(AppErrorType.Validation,
+                [("search", stray.Key), ("host", stray.Site.Host)]));
 
         MarketplaceSearch[] offered = [.. profile.Searches.Where(search => registered.Includes(search.Site))];
         IReadOnlyList<MarketplaceSearch> selected = offered;
@@ -88,7 +89,8 @@ public sealed class MarketplaceProvisioner
             selected = [.. offered.Where(search => search.Site.Key == siteKey)];
 
             if (selected.Count == 0)
-                return Invalid($"The profile {profile.Key} has no registered searches on the site {siteKey}.");
+                return Result<MarketplaceSetup>.Fail(MarketplaceErrorTexts.SiteWithoutSearches.ToError(AppErrorType.Validation,
+                    [("profile", profile.Key), ("site", siteKey)]));
         }
         else if (records is not null && recordCatalog)
         {
@@ -149,7 +151,8 @@ public sealed class MarketplaceProvisioner
                 }
 
                 if (pipeline.AiModeType != AiModeType.Off)
-                    return Conflict($"The existing {search.Key} pipeline enables AI. Review it before applying this profile.");
+                    return Result<MarketplaceSetup>.Fail(MarketplaceErrorTexts.PipelineEnablesAi.ToError(AppErrorType.Conflict,
+                        [("search", search.Key)]));
 
                 SubscriptionModel? subscription = SetupLookup.Subscription(subscriptions, item => IsOwn(item, pipeline.Id, profile));
                 if (subscription is null)
@@ -198,8 +201,8 @@ public sealed class MarketplaceProvisioner
             TenantModel? tenant = Value(await registry.ListTenantsAsync(cancellationToken)).SingleOrDefault(item => item.Slug == profile.TenantSlug);
 
             if (tenant is null)
-                return Result<MarketplaceStatus>.Fail(AppErrorFactory.NotFound(
-                    $"Tenant {profile.TenantSlug} does not exist yet; run marketplace setup first."));
+                return Result<MarketplaceStatus>.Fail(MarketplaceErrorTexts.TenantMissing.ToError(AppErrorType.NotFound,
+                    [("slug", profile.TenantSlug)]));
 
             var pipelines = Value(await registry.ListPipelinesAsync(cancellationToken));
             var sources = Value(await registry.ListContentSourcesAsync(cancellationToken));
@@ -234,12 +237,10 @@ public sealed class MarketplaceProvisioner
         ModelProcessingModeType? requested = site.IsImportOnly ? null : modelProcessing;
 
         if (source.RobotsPolicyType != RobotsPolicyType.Obey || (site.IsImportOnly && source.IsAiAllowed))
-            throw new ProvisioningFailure(AppErrorFactory.Conflict(
-                $"The existing {site.Name} content source has a different AI or robots posture. Review it before applying this profile."));
+            throw new ProvisioningFailure(MarketplaceErrorTexts.SourcePostureDiffers.ToError(AppErrorType.Conflict, [("site", site.Name)]));
         if (site.IsImportOnly != IsImport(source))
-            throw new ProvisioningFailure(AppErrorFactory.Conflict(site.IsImportOnly
-                ? $"The existing {site.Name} content source is not the import source."
-                : $"The existing {site.Name} content source is the import source."));
+            throw new ProvisioningFailure((site.IsImportOnly ? MarketplaceErrorTexts.SourceNotImport : MarketplaceErrorTexts.SourceIsImport)
+                .ToError(AppErrorType.Conflict, [("site", site.Name)]));
 
         bool setsMode = requested is { } mode && source.ModelProcessingModeType != mode
             && (!opensOnly || source.ModelProcessingModeType == ModelProcessingModeType.Off);
@@ -336,9 +337,6 @@ public sealed class MarketplaceProvisioner
         Result<T>.Failure failure => throw new ProvisioningFailure(failure.Error),
         _ => throw new InvalidOperationException("Unexpected registry result."),
     };
-
-    private static Result<MarketplaceSetup> Invalid(string message) => Result<MarketplaceSetup>.Fail(AppErrorFactory.Validation(message));
-    private static Result<MarketplaceSetup> Conflict(string message) => Result<MarketplaceSetup>.Fail(AppErrorFactory.Conflict(message));
 
     private sealed class ProvisioningFailure(AppError error) : Exception(error.Message)
     {

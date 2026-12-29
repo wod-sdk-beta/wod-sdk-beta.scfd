@@ -202,6 +202,76 @@ public sealed class MarketplaceHostTests
     }
 
     [Fact]
+    public async Task Setup_ShouldNameTheKeyFlag_WhenItAsksToIssueAndRotateAtOnce()
+    {
+        await using var host = await StartAsync(new OlxFixtureFetcher());
+        using var client = host.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
+        const string path = "/api/marketplace/haven/setup";
+        var request = new { shouldIssueKey = true, shouldRotateKey = true };
+
+        (await client.FieldErrorsAsync(HttpMethod.Post, path, request, null))
+            .Should().Equal(("shouldRotateKey", "marketplace.key_action_conflict", "Ask for issueKey or rotateKey, not both."));
+        (await client.FieldErrorsAsync(HttpMethod.Post, path, request, "uz"))
+            .Should().Equal(("shouldRotateKey", "marketplace.key_action_conflict", "issueKey yoki rotateKey dan bittasini tanlang."));
+    }
+
+    [Fact]
+    public async Task OperatorImport_ShouldNameEachBrokenFieldAndRow_WhenTheListingBreaksTheRules()
+    {
+        await using var host = await StartAsync(new OlxFixtureFetcher());
+        using var client = host.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
+        const string path = "/api/marketplace/haven/searches/domtut-apartments-rent/listings";
+        const string url = "https://domtut.uz/nedvizhimost/test";
+        var malformed = new
+        {
+            externalId = new string('1', 129), url, title = new string('t', 501),
+            imageUrls = new[] { "https://domtut.uz/a.jpg", "http://domtut.uz/b.jpg" },
+            attributes = new Dictionary<string, string> { ["Ремонт"] = new string('x', 501) },
+        };
+        var offSite = new { externalId = "1842", url, title = "Imported test apartment",
+            imageUrls = new[] { "https://domtut.uz/a.jpg", "https://example.test/b.jpg" } };
+
+        var errors = await client.FieldErrorsAsync(HttpMethod.Post, path, malformed, "ru");
+
+        errors.Select(error => (error.Property, error.Code)).Should().Equal(
+            ("externalId", "MaximumLengthValidator"), ("title", "MaximumLengthValidator"),
+            ("imageUrls[1]", "marketplace.image_url_off_site"), ("attributes[Ремонт]", "MaximumLengthValidator"));
+        errors[2].Message.Should().Be("Укажите HTTPS-адреса изображений, размещённых на площадке.");
+        (await client.FieldErrorsAsync(HttpMethod.Post, path, offSite, null))
+            .Should().Equal(("imageUrls[1]", "marketplace.image_url_off_site", "Use HTTPS image URLs hosted by the marketplace."));
+    }
+
+    [Fact]
+    public async Task OperatorImport_ShouldSaveTheListing_WhenEveryFieldIsAtItsBound()
+    {
+        await using var host = await StartAsync(new OlxFixtureFetcher());
+        using var client = host.GetTestClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", OperatorKey);
+        await DataAsync(await client.PostAsJsonAsync("/api/marketplace/haven/setup", new { }));
+        var listing = new
+        {
+            externalId = new string('1', 128),
+            url = Address("https://domtut.uz/nedvizhimost/"),
+            title = new string('t', 500),
+            description = new string('d', 24000),
+            priceText = new string('p', 128),
+            city = new string('c', 256),
+            district = new string('r', 256),
+            sellerName = new string('s', 256),
+            imageUrls = Enumerable.Range(10, 30).Select(number => Address($"https://domtut.uz/{number}/")).ToArray(),
+            attributes = Enumerable.Range(10, 40).ToDictionary(number => number + new string('n', 98), _ => new string('v', 500)),
+        };
+
+        var saved = await client.PostAsJsonAsync("/api/marketplace/haven/searches/domtut-apartments-rent/listings", listing);
+
+        saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+
+        static string Address(string start) => start + new string('a', 2048 - start.Length);
+    }
+
+    [Fact]
     public async Task JoymeeCapture_ShouldDeliverOnlyMatchingRentalsWithThePublicListingUrl()
     {
         await using var host = await StartAsync(new JoymeeFixtureFetcher());
