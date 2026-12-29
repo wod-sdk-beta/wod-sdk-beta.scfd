@@ -7,7 +7,8 @@
   <!--
     Architecture tier — structural conventions that fail the build, zero I/O (no database, no network, no Docker):
     the SDK kit's entity naming rules (`*Entity`, singular) over the engine assembly that holds entities and over the
-    ScfdDbContext model; plus the content relationship mappings and the rule that time is read from the clock.
+    ScfdDbContext model, and the staged kit's event id rules; plus the content relationship mappings and the rule that time is
+    read from the clock.
     Each kit rule is one small subclass of its test base; a repo-only rule would sit beside them.
   -->
   <ItemGroup>
@@ -24,6 +25,7 @@
     <ProjectReference Include="..\..\sources\*\*.csproj" />
     <ProjectReference Include="..\..\delivery\*\*.csproj" />
     <ProjectReference Include="..\..\service\*\*.csproj" />
+    <ProjectReference Include="..\..\to-extract\be\packages\Testing\WoD.Sdk.Beta.Be.Testing.ToExtract.csproj" />
   </ItemGroup>
 
   <ItemGroup>

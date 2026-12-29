@@ -1,33 +1,44 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Threading.Channels;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Npgsql;
+using WoD.Sdk.Beta.Be.Data.Notifications;
+using WoD.Sdk.Beta.Be.Data.Notifications.BackgroundServices;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
-using WoD.Sdk.Beta.Be.Foundation.Time;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Listens for run changes on one dedicated connection and fans them out to subscribers.</summary>
 /// <remarks>Described in <c>packages/Module/Engine/engine.md</c> § Run feed.</remarks>
-internal sealed partial class PostgresRunChangeFeed(
-    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    IOptions<ScfdRunChangeFeedOptions> options,
-    IUtcClock clock,
-    TimeProvider timeProvider,
-    ILogger<PostgresRunChangeFeed> logger) : BackgroundService, IRunChangeFeed
+internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresNotificationHandler, IHostedService, IDisposable
 {
     /// <summary>Holds the channel the <c>084</c> trigger notifies.</summary>
     internal const string ChannelName = "scfd_run_changed";
 
-    private readonly FailureStreak _listenerFailures = new(clock);
     private readonly ConcurrentDictionary<Subscriber, byte> subscribers = new();
     private readonly TaskCompletionSource listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly PostgresNotificationListenerBackgroundService listener;
+    private readonly int subscriberCapacity;
+    private readonly ILogger logger;
+
+    /// <summary>Creates the feed over the module's database.</summary>
+    /// <param name="store">The module's store.</param>
+    /// <param name="options">The reconnect wait and the buffer size.</param>
+    /// <param name="timeProvider">The clock that paces reconnects.</param>
+    /// <param name="loggers">Creates the loggers of the feed and its listener.</param>
+    public PostgresRunChangeFeed(IOptions<ScfdModuleOptions> store, IOptions<ScfdRunChangeFeedOptions> options,
+        TimeProvider timeProvider, ILoggerFactory loggers)
+    {
+        subscriberCapacity = options.Value.SubscriberCapacity;
+        logger = loggers.CreateLogger<PostgresRunChangeFeed>();
+        // The feed runs a listener of its own: the host's shared one is on the host's database, which may be another.
+        listener = new(
+            new PostgresNotificationOptions { ConnectionString = store.Value.ConnectionString, ReconnectDelay = options.Value.ReconnectDelay },
+            [this], timeProvider, loggers.CreateLogger<PostgresNotificationListenerBackgroundService>());
+    }
 
     /// <summary>Gets a task that completes once the listener holds its <c>LISTEN</c>.</summary>
     internal Task Listening => listening.Task;
@@ -36,10 +47,13 @@ internal sealed partial class PostgresRunChangeFeed(
     internal int SubscriberCount => subscribers.Count;
 
     /// <inheritdoc />
+    string IPostgresNotificationHandler.Channel => ChannelName;
+
+    /// <inheritdoc />
     public IAsyncEnumerable<RunChange> SubscribeAsync(CancellationToken cancellationToken)
     {
         // Registered now, not on the first read, so a write that follows this call is never missed.
-        var subscriber = new Subscriber(options.Value.SubscriberCapacity);
+        var subscriber = new Subscriber(subscriberCapacity);
         subscribers.TryAdd(subscriber, 0);
 
         // A caller that never enumerates still gives its buffer back when the token is cancelled; the enumeration disposes this.
@@ -49,73 +63,35 @@ internal sealed partial class PostgresRunChangeFeed(
     }
 
     /// <inheritdoc />
-    public override async Task StopAsync(CancellationToken cancellationToken)
+    public Task StartAsync(CancellationToken cancellationToken) => listener.StartAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public async Task StopAsync(CancellationToken cancellationToken)
     {
-        await base.StopAsync(cancellationToken);
+        await listener.StopAsync(cancellationToken);
         foreach (var subscriber in subscribers.Keys)
             subscriber.Complete();
     }
 
     /// <inheritdoc />
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    public void Dispose() => listener.Dispose();
+
+    /// <inheritdoc />
+    public ValueTask OnSubscribedAsync(CancellationToken cancellationToken)
     {
-        var isLost = false;
+        // Whatever was written before this LISTEN reached no one, so a subscriber that was already there reads everything again.
+        Publish(RunChange.Resync);
+        listening.TrySetResult();
 
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            try
-            {
-                await using var connection = await dataSource.OpenConnectionAsync(stoppingToken);
-                connection.Notification += (_, notification) => Publish(notification.Payload);
-                await using (var listen = new NpgsqlCommand("LISTEN " + ChannelName, connection))
-                    await listen.ExecuteNonQueryAsync(stoppingToken);
-
-                // The first connect has lost nothing; a later one follows a gap whose notifications are gone.
-                if (isLost)
-                    Publish(RunChange.Resync);
-                listening.TrySetResult();
-                if (_listenerFailures.End() is { } recovery)
-                    LogListenerRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds);
-                await WaitAsync(connection, stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception error)
-            {
-                string exceptionType = ExceptionNames.NameOf(error);
-                if (_listenerFailures.ShouldWrite(exceptionType))
-                {
-                    long delayMs = (long)options.Value.ReconnectDelay.TotalMilliseconds;
-                    LogListenerFailed(exceptionType, _listenerFailures.FailureCount, delayMs);
-                }
-            }
-
-            isLost = true;
-            try
-            {
-                await Task.Delay(options.Value.ReconnectDelay, timeProvider, stoppingToken);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-        }
+        return ValueTask.CompletedTask;
     }
 
-    private async Task WaitAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public ValueTask HandleAsync(string payload, CancellationToken cancellationToken)
     {
-        while (true)
-        {
-            // A quiet interval checks the connection, since a dropped network raises nothing on its own. The wait is
-            // Npgsql's own read timeout on the socket, so it is the one wait here that no TimeProvider can drive.
-            if (await connection.WaitAsync(options.Value.PingInterval, cancellationToken))
-                continue;
+        Publish(payload);
 
-            await using var ping = new NpgsqlCommand("SELECT 1", connection);
-            await ping.ExecuteNonQueryAsync(cancellationToken);
-        }
+        return ValueTask.CompletedTask;
     }
 
     private void Publish(string payload)
@@ -201,14 +177,6 @@ internal sealed partial class PostgresRunChangeFeed(
             }
         }
     }
-
-    [LoggerMessage(EventId = 1008, Level = LogLevel.Warning,
-        Message = "SCFD run change listener lost its connection ({ExceptionType}), {FailureCount} so far; reconnecting in {DelayMs}ms")]
-    private partial void LogListenerFailed(string exceptionType, int failureCount, long delayMs);
-
-    [LoggerMessage(EventId = 1009, Level = LogLevel.Information,
-        Message = "SCFD run change listener reconnected after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
-    private partial void LogListenerRecovered(int failureCount, int suppressedCount, long elapsedMs);
 
     [LoggerMessage(EventId = 1010, Level = LogLevel.Warning,
         Message = "SCFD run change notification ignored ({ExceptionType}); its payload is not a run change")]

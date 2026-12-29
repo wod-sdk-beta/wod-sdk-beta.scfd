@@ -1,10 +1,15 @@
+using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Time.Parsers;
+using WoD.Sdk.Beta.Be.Jobs.Core;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Computes future schedule slots in their declared time zone and daily window.</summary>
+/// <summary>Computes the future slots of a pipeline's schedule row.</summary>
 internal static class ScheduleCalculator
 {
+    private static readonly ICronExpressionParser CronParser = new CronExpressionParser();
+
     internal static DateTimeOffset? Next(ScheduleModel schedule, DateTimeOffset after, bool first = false)
     {
         if (!schedule.IsEnabled || schedule.ModeType == ScheduleModeType.Manual)
@@ -14,49 +19,15 @@ internal static class ScheduleCalculator
         if (schedule.Stage?.StartsOn is { } startsOn
             && DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(after, zone).DateTime) < startsOn)
         {
-            after = LocalInstant(startsOn.ToDateTime(TimeOnly.MinValue), zone);
+            after = zone.FirstInstantAt(startsOn.ToDateTime(TimeOnly.MinValue));
             first = true;
         }
-        DateTimeOffset? due;
-        if (schedule.ModeType == ScheduleModeType.Cron)
-        {
-            string expression = schedule.Cron ?? throw new ArgumentException("A cron expression is required.");
-            due = ScheduleCron.Parse(expression).GetNextOccurrence(after, zone, inclusive: first);
-        }
-        else
-        {
-            due = first ? after : after + (schedule.Every ?? TimeSpan.FromHours(1));
-        }
 
-        if (due is null || schedule.Window is null)
-            return due?.ToUniversalTime();
+        DailyWindow? window = schedule.Window is { } daily ? new DailyWindow(daily.Start, daily.End) : null;
+        if (schedule.ModeType != ScheduleModeType.Cron)
+            return ScheduleSlots.Next(schedule.Every ?? TimeSpan.FromHours(1), zone, window, after, inclusive: first);
 
-        for (int attempt = 0; attempt < 370 && due is not null; attempt++)
-        {
-            DateTime local = TimeZoneInfo.ConvertTime(due.Value, zone).DateTime;
-            TimeOnly time = TimeOnly.FromDateTime(local);
-            TimeOnly start = schedule.Window.Start;
-            TimeOnly end = schedule.Window.End;
-            bool allowed = start == end || (start < end ? time >= start && time < end : time >= start || time < end);
-
-            if (allowed)
-                return due.Value.ToUniversalTime();
-
-            DateTime next = local.Date.Add(start.ToTimeSpan());
-            if (next <= local)
-                next = next.AddDays(1);
-            DateTimeOffset windowStart = LocalInstant(next, zone);
-            due = schedule.ModeType == ScheduleModeType.Cron ? Next(schedule with { Window = null }, windowStart, first: true) : windowStart;
-        }
-
-        return null;
-    }
-
-    private static DateTimeOffset LocalInstant(DateTime local, TimeZoneInfo zone)
-    {
-        while (zone.IsInvalidTime(local))
-            local = local.AddMinutes(1);
-
-        return new(TimeZoneInfo.ConvertTimeToUtc(local, zone), TimeSpan.Zero);
+        string expression = schedule.Cron ?? throw new ArgumentException("A cron expression is required.");
+        return ScheduleSlots.Next(CronParser.Parse(expression.Trim()), zone, window, after, inclusive: first);
     }
 }

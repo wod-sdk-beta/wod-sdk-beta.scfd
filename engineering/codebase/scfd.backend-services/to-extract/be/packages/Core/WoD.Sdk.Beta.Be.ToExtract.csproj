@@ -1,16 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>WoD.Sdk.Beta.Be</RootNamespace>
-    <Description>Key validation, PostgreSQL range execution and the UTC clock for the backend SDK.</Description>
+    <Description>Key validation, PostgreSQL range execution, the UTC clock and schedule slots, service-client credentials, exception redaction and host verbs for the backend SDK.</Description>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Cronos" />
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="Npgsql" />
+    <!-- The published package these pieces join: the OAuth2 options, the service host and its ASP.NET framework. -->
+    <PackageReference Include="WoD.Sdk.Beta.Be" />
     <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Data.Abstractions\WoD.Sdk.Beta.Be.Data.Abstractions.ToExtract.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Be.Data.Tests.Unit" />
   </ItemGroup>
 </Project>

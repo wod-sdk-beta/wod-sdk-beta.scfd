@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,10 @@ public sealed class RunChangeFeedTests
 
     private const string InsertRun = "INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status) "
         + "VALUES (@id,@pipeline,'capture','schedule',now(),now(),'queued')";
+
+    // An ended run leaves its pipeline free, so one pipeline takes any number of them.
+    private const string InsertEndedRun = "INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,finished_at,status) "
+        + "VALUES (@id,@pipeline,'capture','schedule',clock_timestamp(),now(),now(),'completed')";
 
     [Fact]
     public async Task Feed_ShouldYieldTheRunsIdsAndStatus_WhenARowIsInsertedAndThenUpdated()
@@ -76,8 +81,7 @@ public sealed class RunChangeFeedTests
     {
         await using var lane = await Lane.StartAsync();
 
-        await lane.Host.ExecuteAsync("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-            + "WHERE datname = current_database() AND query = 'LISTEN scfd_run_changed'");
+        await DropListenerAsync(lane);
         // The listener waits its reconnect delay on the host's fake clock, so the test advances it until the listener returns.
         var resync = await lane.Collector.WaitForAsync(change => change.IsResync, Within,
             () => lane.Host.Clock.Advance(TimeSpan.FromMilliseconds(100)));
@@ -88,6 +92,55 @@ public sealed class RunChangeFeedTests
         resync.Should().Be(RunChange.Resync);
         afterwards.Should().NotBeNull("the listener holds its LISTEN again");
         lane.Collector.Snapshot().Count(change => change.IsResync).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Feed_ShouldYieldAResyncFirst_WhenASubscriberWasThereBeforeTheListener()
+    {
+        await using var host = await EngineHost.StartAsync(services => services.AddScfdRunChangeFeed());
+        var feed = host.Services.GetRequiredService<PostgresRunChangeFeed>();
+        await using var early = feed.SubscribeAsync(CancellationToken.None).GetAsyncEnumerator();
+
+        await feed.StartAsync(CancellationToken.None);
+        var first = await ReadAsync(early);
+        await feed.StopAsync(CancellationToken.None);
+
+        first.Should().Be(RunChange.Resync, "a run written between the subscription and the LISTEN was announced to no one");
+    }
+
+    [Fact]
+    public async Task Feed_ShouldLoseNoRun_WhenRunsAreWrittenWhileTheListenerDropsAndReconnects()
+    {
+        await using var lane = await Lane.StartAsync();
+        using var stop = new CancellationTokenSource();
+        var known = new ConcurrentDictionary<Guid, byte>();
+        // Reads every run again at a resync, as a console does, and otherwise only the run a change names.
+        var reading = ReadRunsAsync(lane, known, stop.Token);
+        var written = new List<Guid>();
+
+        for (var drop = 0; drop < 3; drop++)
+        {
+            await DropListenerAsync(lane);
+            // The listener's reconnect wait ends somewhere between these writes, so some fall into the gap and some do not.
+            for (var index = 0; index < 20; index++)
+            {
+                var runId = Guid.NewGuid();
+                await lane.Host.ExecuteAsync(InsertEndedRun, ("id", runId), ("pipeline", lane.PipelineId));
+                written.Add(runId);
+                lane.Host.Clock.Advance(TimeSpan.FromMilliseconds(10));
+            }
+        }
+
+        var waited = Stopwatch.StartNew();
+        while (!written.TrueForAll(known.ContainsKey) && waited.Elapsed < Within)
+        {
+            lane.Host.Clock.Advance(TimeSpan.FromMilliseconds(100));
+            await Task.Delay(25);
+        }
+
+        written.Where(runId => !known.ContainsKey(runId)).Should().BeEmpty("a resync follows every gap, and a change every other write");
+        await stop.CancelAsync();
+        await reading;
     }
 
     [Fact]
@@ -131,6 +184,33 @@ public sealed class RunChangeFeedTests
 
         lane.SubscriberCount.Should().Be(baseline, "cancelling the token releases the buffer although the sequence was never enumerated");
         GC.KeepAlive(neverRead);
+    }
+
+    private static Task DropListenerAsync(Lane lane) =>
+        lane.Host.ExecuteAsync("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+            + "WHERE datname = current_database() AND query LIKE 'LISTEN %scfd_run_changed%'");
+
+    private static async Task ReadRunsAsync(Lane lane, ConcurrentDictionary<Guid, byte> known, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await foreach (var change in lane.Feed.SubscribeAsync(cancellationToken))
+            {
+                if (!change.IsResync)
+                {
+                    known.TryAdd(change.RunId, 0);
+                    continue;
+                }
+
+                await using var connection = new NpgsqlConnection(lane.Host.ConnectionString);
+                await connection.OpenAsync(cancellationToken);
+                foreach (var runId in await connection.ListAsync(null, "SELECT id FROM scfd.runs", row => row.GetGuid(0), cancellationToken))
+                    known.TryAdd(runId, 0);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private static async Task<Guid> WriteAsync(Lane lane)

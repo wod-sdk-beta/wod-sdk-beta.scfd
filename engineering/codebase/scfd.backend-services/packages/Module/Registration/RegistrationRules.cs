@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Time.Parsers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -74,7 +75,7 @@ internal static partial class RegistrationRules
     /// <summary>Validates schedule rows: kinds, one row per kind, mode specs, a known zone and a first slot.</summary>
     public static AppError? ValidateSchedules(IReadOnlyList<ScheduleDeclaration> schedules, DateTimeOffset now,
         Func<string, bool>? hasProcessor = null, IReadOnlySet<WorkType>? disabledStages = null) =>
-        PipelineScheduleRules.Validate(schedules, hasProcessor ?? (_ => false), ScheduleCron.CanParse,
+        PipelineScheduleRules.Validate(schedules, hasProcessor ?? (_ => false), text => CronExpressions.TryParse(text, out _),
             schedule => ValidateFirstSlot(schedule, now), disabledStages);
 
     /// <summary>Validates step overrides: keys and lanes, non-negative caps.</summary>

@@ -3,8 +3,8 @@
 The enum test kit bound for the core test kit package `WoD.Sdk.Beta.Be.Testing` (folder `src/Testing/Enums/`): the append-only
 enum conformance, and the checks and conformances for the declarations the kernel enum readers read without checking
 (retirements, tree, map, routes, display names), and the generic checks a domain suite composes: the route map, member and text
-checks. Beside them, the PostgreSQL server per test assembly (`src/Testing/Containers/Postgres/`) and the machine's clock
-(`src/Testing/Time/`). It references the pending kernel pieces (`WoD.Sdk.Beta.Be.Abstractions.ToExtract`), core's test kit
+checks. Beside them, the PostgreSQL server per test assembly (`src/Testing/Containers/Postgres/`), the machine's clock
+(`src/Testing/Time/`) and the event id test (`src/Testing/Architecture/`). It references the pending kernel pieces (`WoD.Sdk.Beta.Be.Abstractions.ToExtract`), core's test kit
 package and xunit, never SCFD. It is not packed: it is a project library until the files move into core; the name carries `.ToExtract`
 because the core test kit package of the exact name already exists. Lead doc: [be.md](../../be.md).
 
@@ -22,6 +22,7 @@ public sealed class SizeConformanceTests : AppendOnlyEnumConformance<SizeType>
 | `Testing.Enums` | the conformances that run them, one fact per rule: `EnumTreeConformance<TEnum>`, `EnumMapConformance<TSource, TTarget>`, `EnumRouteConformance<TEnum>`, `EnumDisplayNameConformance<TEnum>`; `EnumRouteMapConformance<TSource, TTarget>` — a routed, append-only source enum mapped onto a tree target enum: it inherits `AppendOnlyEnumConformance<TSource>`, and a subclass supplies the route pattern and its constant's name, the target's most levels, the wording and which attributes belong to which side |
 | `Testing.Containers.Postgres` | `PostgresServer` — `SharedAsync` returns the assembly's one throwaway server (`Image` is core's `PostgresFixture.DefaultImage`), `NewDatabase` names a database, `CreateDatabaseAsync` creates one with an encoding and the C locale, `ExecuteAsync` runs one statement and `DropAsync` drops a database; needs Docker; `TestDatabase` — one database, dropped on disposal, readable as its connection string |
 | `Testing.Time` | `SystemUtcClock.Instance` — an `IUtcClock` over `TimeProvider.System`, for a test that sets no time of its own |
+| `Testing.Architecture` | `EventIdTestBase` — a product's `[LoggerMessage]` ids against its [allocation table](#event-ids), beside core's `EntityNamingTestBase` |
 | `Testing.Texts` | `TextChecks.FailureOf` — a declared text: present, within a maximum length, no surrounding whitespace; the failure names the text by its subject |
 
 ## Rules
@@ -64,6 +65,25 @@ Enum validation runs only in package test projects: the kernel readers (`EnumRet
 - a check never throws for a broken declaration: a kernel reader's refusal becomes the check's one failure, and a fact's `Holds` names its rule first
 - the checks read through the kernel readers, which validate nothing at run time; a domain's own conformance may call a check from a fact of its own
 - published numeric values stay stable: compiled callers can embed them even when storage uses keys, so the snapshot pins each value
+
+## Event ids
+
+A product subclasses `EventIdTestBase` once and gives its assemblies and the text of the document that holds its table. The
+text may come from a file or an embedded resource.
+
+```csharp
+public sealed class EventIdTests : EventIdTestBase
+{
+    protected override IEnumerable<Assembly> Assemblies => [typeof(Program).Assembly, typeof(OrderModule).Assembly];
+
+    protected override string AllocationDocument => File.ReadAllText("architecture.md");
+}
+```
+
+- the table stands under a heading `Event ids` of any level: the first cell of a row holds a range (`1000-1099`) or a single
+  id, the last one the retired ids and ranges (`1003, 1010-1012`); other rows are skipped
+- five facts: each event states its id, no two share one, each lies in a range, none is retired, and no two ranges overlap
+- a product with no event, or a document with no row, fails rather than passing on nothing
 
 ## Extraction tasks
 

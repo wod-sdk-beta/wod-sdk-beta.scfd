@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace Scfd.Tests.Unit.Engine;
 
-/// <summary>Checks schedule slots against explicit clocks, zones and windows.</summary>
+/// <summary>Checks that a schedule row's mode, zone, window and start date reach its slots.</summary>
 public sealed class ScheduleCalculatorTests
 {
     [Fact]
@@ -64,30 +64,6 @@ public sealed class ScheduleCalculatorTests
         };
         ScheduleCalculator.Next(schedule, DateTimeOffset.Parse("2026-10-27T14:00:00Z"), first: true)
             .Should().Be(DateTimeOffset.Parse("2026-10-28T04:00:00Z"));
-    }
-
-    [Fact]
-    public void OvernightWindow_ShouldAllowLateNightAndDeferMidday()
-    {
-        var schedule = Schedule(ScheduleModeType.Interval) with
-        {
-            Every = TimeSpan.FromMinutes(20), TimeZone = "Asia/Tashkent", Window = new() { Start = new(22, 0), End = new(6, 0) },
-        };
-        var night = DateTimeOffset.Parse("2026-10-27T18:00:00Z");
-        ScheduleCalculator.Next(schedule, night, first: true).Should().Be(night);
-        ScheduleCalculator.Next(schedule, DateTimeOffset.Parse("2026-10-27T07:00:00Z"), first: true)
-            .Should().Be(DateTimeOffset.Parse("2026-10-27T17:00:00Z"));
-    }
-
-    [Fact]
-    public void Window_ShouldAdvanceAcrossASpringDstGap()
-    {
-        var schedule = Schedule(ScheduleModeType.Interval) with
-        {
-            Every = TimeSpan.FromMinutes(20), TimeZone = "America/New_York", Window = new() { Start = new(2, 30), End = new(4, 0) },
-        };
-        ScheduleCalculator.Next(schedule, DateTimeOffset.Parse("2026-03-08T05:00:00Z"), first: true)
-            .Should().Be(DateTimeOffset.Parse("2026-03-08T07:00:00Z"));
     }
 
     [Fact]
