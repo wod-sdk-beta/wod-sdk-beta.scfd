@@ -1,0 +1,2 @@
+# Types that still keep a sentence from their own string, with how many (SentenceTests, errors.md).
+# Moving a text to a declaration lowers the number; at 0 the line goes. No line is added and no number grows.

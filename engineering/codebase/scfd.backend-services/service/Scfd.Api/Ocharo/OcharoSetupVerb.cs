@@ -91,7 +91,7 @@ public static class OcharoSetupVerb
 
                     isEveryRunQueued = false;
                     await error.WriteLineAsync($"ocharo setup could not queue a {kind} run for {source.ContentPublisherId}/{source.ChannelId}: "
-                        + (started is Result<RunModel>.Success { Value: var failed } ? failed.Message
+                        + (started is Result<RunModel>.Success { Value: var failed } ? failed.Message?.Text
                             : ((Result<RunModel>.Failure)started).Error.Message));
 
                     // A refusal stops the queueing; a run stored as failed is one pipeline's own.

@@ -26,7 +26,7 @@ internal static class RunMapper
             Failed = reader.GetInt32(10), Pages = reader.GetInt32(11), Requests = reader.GetInt32(12), Bytes = reader.GetInt64(13),
             FetchOutcomeType = reader.IsDBNull(14) ? null : SnakeCaseEnum<FetchOutcomeType>.Parse(reader.GetString(14)),
             CompletionReasonType = reader.IsDBNull(15) ? null : SnakeCaseEnum<RunReasonType>.Parse(reader.GetString(15)),
-            Message = reader.IsDBNull(16) ? null : reader.GetString(16),
+            Message = StoredSentence.Read(reader, 16, 19),
             NewPosts = reader.IsDBNull(17) ? null : reader.GetInt32(17),
             TriggerType = SnakeCaseEnum<RunTriggerType>.Parse(reader.GetString(18)),
         };

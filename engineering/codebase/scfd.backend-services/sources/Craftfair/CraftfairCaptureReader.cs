@@ -63,7 +63,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document))
-            return Failure("The document is not public Craftfair event HTML.");
+            return Refused(CraftfairTexts.NotPublicHtml);
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
 
@@ -71,7 +71,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
         {
             // A list with no cards is empty only when it says so; otherwise the cards' markup has drifted.
             if (html.QuerySelector(".event-card-title a[href]") is null && html.QuerySelector(EmptyListing) is null)
-                return Failure("The Craftfair events list exposed no event cards or explicit empty state.");
+                return Refused(CraftfairTexts.ListWithoutCards);
 
             var discovered = html.QuerySelectorAll(".event-card-title a[href], a[rel='next'][href]")
                 .Select(element => Resolve(document.FinalUrl, element.GetAttribute("href")))
@@ -84,7 +84,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
         string title = Clean(html.QuerySelector("h1.h1, h1")?.TextContent);
 
         if (title.Length == 0 || html.QuerySelector(".event-detail-panel") is null)
-            return Failure("The Craftfair event detail is missing its title or event panel.");
+            return Refused(CraftfairTexts.DetailIncomplete);
 
         var fields = html.QuerySelectorAll(".sidebar-meta-item")
             .Select(item => new { Label = Clean(item.QuerySelector(".meta-label")?.TextContent), Value = Clean(item.QuerySelector(".meta-val")?.TextContent) })
@@ -190,7 +190,7 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
         !string.IsNullOrWhiteSpace(raw) && Uri.TryCreate(basis, raw, out Uri? uri) && uri.Scheme is "https" or "http" && uri.UserInfo.Length == 0
             ? new UriBuilder(uri) { Fragment = string.Empty }.Uri : null;
 
-    private static Result<CaptureReadResult> Failure(string message) => Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed(message));
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.SerializationFailed));
     private static string Clean(string? text) => Space().Replace(text ?? string.Empty, " ").Trim().Normalize(NormalizationForm.FormC);
 
     [GeneratedRegex(@"^\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})\s+([A-Za-z]+),?\s+(20\d{2})\s*$", RegexOptions.CultureInvariant)]

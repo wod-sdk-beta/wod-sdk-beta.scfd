@@ -5,6 +5,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -15,6 +16,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Realt24;
 public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "realt24-next@1";
+    private const string Site = "Realt24";
     private const string ListingPath = "/listing/";
     private const string CityRouteKey = "tashkentcity";
     private const string AreaAttribute = "1";
@@ -57,23 +59,23 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         CancellationToken cancellationToken = default)
     {
         if (!CanRead(document) || !IsAllowed(document.RequestUrl))
-            return Invalid("Use a public Realt24 Tashkent apartment catalog or ad page.");
+            return Refused(PageTexts.ApartmentAddressRequired.ToError(AppErrorType.Validation, [("site", Site)]));
 
         string? id = ListingId(document.FinalUrl);
         CatalogRef? catalog = CatalogPage(document.FinalUrl);
 
         if (id != ListingId(document.RequestUrl) || catalog != CatalogPage(document.RequestUrl))
-            return Invalid("Realt24 redirected to another ad or catalog page.");
+            return Refused(PageTexts.AdOrCatalogRedirected.ToError(AppErrorType.Validation, [("site", Site)]));
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(
             Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
 
         if (html.QuerySelector("#challenge-form, #cf-challenge-running") is not null)
-            return Invalid("Realt24 returned an access challenge.");
+            return Refused(PageTexts.Challenged.ToError(AppErrorType.Validation, [("site", Site)]));
 
         JsonElement next = SourceJson.Parse(html.QuerySelector("script#__NEXT_DATA__")?.TextContent);
         if (next.ValueKind != JsonValueKind.Object)
-            return Invalid("The Realt24 page carries no readable __NEXT_DATA__.");
+            return Refused(Realt24Texts.StateMissing);
 
         return id is null ? Discover(catalog!.Value, next) : ReadListing(document, html, next, id);
     }
@@ -86,7 +88,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
 
         if (SourceJson.Scalar(SourceJson.Property(seoPage, "searchRequest"), "categoryType") != transaction
             || SourceJson.Scalar(SourceJson.Property(seoPage, "address"), "routeKey") != CityRouteKey)
-            return Invalid("The page is not the requested Realt24 Tashkent apartment catalog.");
+            return Refused(PageTexts.ApartmentCatalogMismatch.ToError(AppErrorType.Validation, [("site", Site)]));
 
         string page = catalog.Page.ToString(CultureInfo.InvariantCulture);
         JsonElement results = Queries(pageProps)
@@ -100,7 +102,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         JsonElement meta = SourceJson.Property(results, "meta");
 
         if (SourceJson.Scalar(meta, "currentPage") != page)
-            return Invalid("The Realt24 catalog did not return the requested page.");
+            return Refused(PageTexts.CatalogPageOther.ToError(AppErrorType.Validation, [("site", Site)]));
 
         var discovered = new List<DiscoveredUrl>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -114,7 +116,7 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         }
 
         if (discovered.Count == 0)
-            return Invalid("The Realt24 catalog page lists no ads.");
+            return Refused(PageTexts.CatalogPageEmpty.ToError(AppErrorType.Validation, [("site", Site)]));
 
         if (SourceJson.Property(meta, "hasNext").ValueKind == JsonValueKind.True)
             discovered.Add(new() { Url = CatalogUrl(catalog.TransactionType, catalog.Page + 1), IsListing = true });
@@ -142,9 +144,9 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         string? title = Text(ad, "name", Realt24SourceFields.TitleLimit) ?? Text(ad, "secondaryName", Realt24SourceFields.TitleLimit);
 
         if (SourceJson.Scalar(ad, "id") != id || SourceJson.Scalar(SourceJson.Property(next, "query"), "id") is { } routeId && routeId != id || title is null)
-            return Invalid("The page did not identify the requested Realt24 ad.");
+            return Refused(PageTexts.AdUnidentified.ToError(AppErrorType.Validation, [("site", Site)]));
         if (transaction is null || subCategory is null || !ApartmentSubCategories.Contains(subCategory) || !inTashkent)
-            return Invalid("The Realt24 ad is not a Tashkent apartment for rent or sale.");
+            return Refused(Realt24Texts.AdOtherKind);
 
         Realt24CurrencyType? currency = SourceJson.Scalar(ad, "currency")?.ToLowerInvariant() switch
         {
@@ -485,10 +487,9 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
 
     private static DateTimeOffset? Instant(JsonElement node, string key) => ContentSourcePostDates.Instant(SourceJson.Scalar(node, key));
 
-    private static Result<CaptureReadResult> Invalid(string message)
-    {
-        return Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
-    }
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+
+    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
 
     private readonly record struct CatalogRef(Realt24TransactionType TransactionType, int Page);
 }

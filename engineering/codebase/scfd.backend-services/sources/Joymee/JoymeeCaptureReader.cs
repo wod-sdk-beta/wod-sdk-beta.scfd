@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
@@ -11,6 +12,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Joymee;
 public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "joymee-json@2";
+    private const string Site = "Joymee";
     private const int LongTermRent = 2;
     private const int Apartment = 1;
     private const int Tashkent = 59;
@@ -36,7 +38,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document) || !IsAllowed(document.RequestUrl))
-            return Task.FromResult(Invalid("Use the public Joymee rental catalog or one of its listings."));
+            return Task.FromResult(Refused(JoymeeTexts.AddressRequired));
 
         try
         {
@@ -44,12 +46,12 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
             long? requested = ListingId(document.RequestUrl);
             long? landed = ListingId(document.FinalUrl);
             return Task.FromResult(requested != landed
-                ? Invalid("Joymee redirected to another listing or page.")
+                ? Refused(JoymeeTexts.Redirected)
                 : landed is { } id ? ReadListing(document, json.RootElement, id) : Discover(document, json.RootElement));
         }
         catch (JsonException)
         {
-            return Task.FromResult(Invalid("Joymee did not return listing JSON."));
+            return Task.FromResult(Refused(PageTexts.ListingJsonMissing.ToError(AppErrorType.Validation, [("site", Site)])));
         }
     }
 
@@ -60,7 +62,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
 
         if (page is not { } current || current != PageNumber(document.RequestUrl)
             || SourceJson.Integer(root, "page") != current || results.ValueKind != JsonValueKind.Array)
-            return Invalid("Joymee did not identify the requested catalog page.");
+            return Refused(JoymeeTexts.CatalogPageUnidentified);
 
         var found = results.EnumerateArray().Select(item => SourceJson.Integer(item, "id")).OfType<long>()
             .Where(id => id > 0).Distinct().Select(id => new DiscoveredUrl
@@ -70,7 +72,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
             }).ToList();
 
         if (results.GetArrayLength() > 0 && found.Count == 0)
-            return Invalid("Joymee returned listing results without IDs.");
+            return Refused(JoymeeTexts.ResultsWithoutIds);
 
         if (Uri.TryCreate(SourceJson.TextOrNumber(root, "next"), UriKind.Absolute, out var next) && IsSafe(next)
             && PageNumber(next) == current + 1)
@@ -82,7 +84,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
     private Result<CaptureReadResult> ReadListing(FetchedDocument document, JsonElement root, long id)
     {
         if (SourceJson.Integer(root, "id") != id || SourceJson.TextOrNumber(root, "title") is not { } title)
-            return Invalid("Joymee did not identify the requested listing.");
+            return Refused(JoymeeTexts.ListingUnidentified);
 
         var region = SourceJson.Property(root, "region");
         long? status = SourceJson.Integer(root, "status"), dealType = SourceJson.Integer(root, "deal_type");
@@ -90,7 +92,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
 
         // A listing outside the scope says so; one that says nothing is a page this reader does not know.
         if (status is null || dealType is null || propertyType is null || regionId is null)
-            return Invalid("Joymee did not state the listing's status, deal type, property type and region.");
+            return Refused(JoymeeTexts.ListingIncomplete);
 
         if (status != Active || dealType != LongTermRent || propertyType != Apartment || regionId != Tashkent)
             return Result<CaptureReadResult>.Ok(new() { IsComplete = false });
@@ -271,6 +273,7 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         _ => null,
     };
 
-    private static Result<CaptureReadResult> Invalid(string message) =>
-        Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+
+    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
 }

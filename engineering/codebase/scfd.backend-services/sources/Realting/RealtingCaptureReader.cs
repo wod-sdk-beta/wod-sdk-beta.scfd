@@ -7,6 +7,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
@@ -18,6 +19,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Realting;
 public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "realting-html@1";
+    private const string Site = "Realting";
     private const string RentalCategory = "long-term-rental";
 
     /// <inheritdoc />
@@ -34,17 +36,17 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
         if (!CanRead(document) || !IsAllowed(document.RequestUrl))
-            return Invalid("Use a public Realting Tashkent catalog page or a property page.");
+            return Refused(RealtingTexts.AddressRequired);
 
         ListingRef? listing = Listing(document.FinalUrl);
 
         if (listing != Listing(document.RequestUrl) || CatalogPage(document.RequestUrl) != CatalogPage(document.FinalUrl))
-            return Invalid("Realting redirected to another property or catalog page.");
+            return Refused(RealtingTexts.Redirected);
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
 
         if (html.QuerySelector("#challenge-form, #cf-challenge-running") is not null)
-            return Invalid("Realting returned an access challenge.");
+            return Refused(PageTexts.Challenged.ToError(AppErrorType.Validation, [("site", Site)]));
 
         return listing is null ? Discover(document.FinalUrl, html) : ReadListing(document, html, listing);
     }
@@ -71,7 +73,7 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         }
 
         if (discovered.Count == 0)
-            return Invalid("The Realting catalog response contains no identifiable property cards.");
+            return Refused(RealtingTexts.CatalogWithoutCards);
 
         CatalogRef nextPage = catalog with { Page = catalog.Page + 1 };
         Uri? next = html.QuerySelectorAll("a[href]").Select(anchor => Resolve(page, anchor.GetAttribute("href")))
@@ -97,7 +99,7 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         if (html.QuerySelector(".newb-object[data-id]")?.GetAttribute("data-id") != listing.Id
             || declaredUrl is not null && (Resolve(document.FinalUrl, declaredUrl) is not { } declared || Listing(declared) != listing)
             || title is null || !IsDealMatch(listing.DealType, category.FirstOrDefault(), Breadcrumbs(document.FinalUrl, html, nodes)))
-            return Invalid("The page did not identify the requested Realting property listing.");
+            return Refused(RealtingTexts.ListingUnidentified);
 
         var specs = new Dictionary<string, string>(StringComparer.Ordinal);
         var repeated = new List<KeyValuePair<string, string>>();
@@ -119,7 +121,7 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         string? city = Take(specs, "Город");
 
         if (!IsTashkent(city ?? locality ?? addressLine?.Split(',')[^1]))
-            return Invalid("The listing is not in the city of Tashkent.");
+            return Refused(RealtingTexts.ListingElsewhere);
 
         IElement[] headerPrices = header?.QuerySelectorAll(".price .price-item")
             .Where(element => element.Closest(".dropdown-menu") is null).ToArray() ?? [];
@@ -615,8 +617,9 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
 
     private static bool IsTyped(JsonElement node) => Types(node).Any();
 
-    private static Result<CaptureReadResult> Invalid(string message) =>
-        Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+
+    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

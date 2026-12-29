@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -12,5 +13,5 @@ public sealed record ContentSourceRefusalModel
     public required FetchOutcomeType OutcomeType { get; init; }
 
     /// <summary>Gets the run's last progress message.</summary>
-    public string? Message { get; init; }
+    public LocalizableText? Message { get; init; }
 }

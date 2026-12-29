@@ -1,4 +1,5 @@
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -223,11 +224,11 @@ internal static class PostgresRunRepository
             """
             UPDATE scfd.runs SET status='cancelled',is_cancellation_requested=true,finished_at=@now,completion_reason_type='cancelled'
             WHERE id=@id AND status IN ('queued','running','paused');
-            UPDATE scfd.work_item SET state='blocked',lease_owner=NULL,lease_until=NULL,finished_at=@now,last_error='Run cancelled'
+            UPDATE scfd.work_item SET state='blocked',lease_owner=NULL,lease_until=NULL,finished_at=@now,last_error=@message
             WHERE run_id=@id AND state IN ('queued','running');
-            UPDATE scfd.step_attempts SET finished_at=@now,outcome='cancelled',message='Run cancelled'
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='cancelled',message=@message,message_key=@key,message_args=NULL
             WHERE run_id=@id AND finished_at IS NULL
-            """, ct, ("id", runId), ("now", now));
+            """, ct, ("id", runId), ("now", now), ("message", RunStepTexts.RunCancelled.Text), ("key", RunStepTexts.RunCancelled.Key));
 
     /// <summary>Reads the id of the pipeline's unfinished run of a kind, or null.</summary>
     internal static async Task<Guid?> FindActiveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid pipelineId,
@@ -243,17 +244,18 @@ internal static class PostgresRunRepository
     /// <summary>Creates a run for a slot unless the slot has one; returns the rows added.</summary>
     /// <remarks>With a refusal the run is stored as failed, its message the refusal.</remarks>
     internal static async Task<int> CreateIfSlotFreeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
-        FrozenRun frozen, Guid? scheduleId, DateTimeOffset slot, IReadOnlyList<string> steps, string? refusal, DateTimeOffset now,
+        FrozenRun frozen, Guid? scheduleId, DateTimeOffset slot, IReadOnlyList<string> steps, LocalizableText? refusal, DateTimeOffset now,
         CancellationToken ct)
     {
         bool available = refusal is null;
+        var sentence = StoredSentence.Columns(refusal);
 
         return await connection.ExecuteAsync(transaction,
             """
             INSERT INTO scfd.runs(id,pipeline_id,schedule_id,type,trigger_type,scheduled_for,frozen,status,steps,
-                queued_at,finished_at,fetch_outcome_type,completion_reason_type,message,new_posts)
+                queued_at,finished_at,fetch_outcome_type,completion_reason_type,message,message_key,message_args,new_posts)
             VALUES(@id,@pipeline,@schedule,@kind,@trigger,@slot,@frozen::jsonb,@status,@steps::jsonb,@now,
-                @finished,@outcome,@reason,@message,0)
+                @finished,@outcome,@reason,@message,@key,@args::jsonb,0)
             ON CONFLICT (pipeline_id,type,scheduled_for) DO NOTHING
             """, ct,
             ("id", runId), ("pipeline", frozen.Pipeline.Id), ("schedule", scheduleId),
@@ -261,7 +263,7 @@ internal static class PostgresRunRepository
             ("slot", slot), ("frozen", StoreJson.Write(frozen)), ("status", available ? "queued" : "failed"),
             ("steps", StoreJson.Write(steps)), ("now", now), ("finished", available ? null : now),
             ("outcome", available ? null : "capability_unavailable"), ("reason", available ? null : "source_outcome"),
-            ("message", refusal));
+            ("message", refusal?.Text), ("key", sentence.Key), ("args", sentence.Arguments));
     }
 
     /// <summary>Reads the id of the pipeline's run of a kind that holds a slot.</summary>
@@ -313,16 +315,6 @@ internal static class PostgresRunRepository
             """, ("run", runId));
 
         return await fence.ExecuteScalarAsync(ct) is true;
-    }
-
-    /// <summary>Reads how many captures a run has saved, changed or not.</summary>
-    internal static async Task<int> ReadSavedCountAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
-        CancellationToken ct)
-    {
-        await using NpgsqlCommand count = connection.Command(transaction,
-            "SELECT captured+unchanged FROM scfd.runs WHERE id=@run", ("run", runId));
-
-        return (int)(await count.ExecuteScalarAsync(ct))!;
     }
 
     /// <summary>Sets the run's completion reason over any it had.</summary>
@@ -398,19 +390,19 @@ internal static class PostgresRunRepository
             """
             UPDATE scfd.work_item SET state='blocked',finished_at=@now,last_error=@message,lease_owner=NULL,lease_until=NULL
               WHERE run_id=@run AND state IN ('queued','running');
-            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message='Run ended.'
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@ended,message_key=@endedKey,message_args=NULL
               WHERE run_id=@run AND finished_at IS NULL;
             UPDATE scfd.runs SET completion_reason_type=@reason WHERE id=@run
-            """, ct, ("run", runId), ("now", now), ("message", message),
-            ("reason", SnakeCaseEnum<RunReasonType>.ToText(reason)));
+            """, ct, ("run", runId), ("now", now), ("message", message), ("ended", RunStepTexts.RunEnded.Text),
+            ("endedKey", RunStepTexts.RunEnded.Key), ("reason", SnakeCaseEnum<RunReasonType>.ToText(reason)));
 
     /// <summary>Pauses a run until its provider's cooldown ends.</summary>
     internal static async Task PauseForCooldownAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
         CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.runs SET status='paused',message='Capture resumes after the provider cooldown.' WHERE id=@id
-            """, ct, ("id", runId));
+            UPDATE scfd.runs SET status='paused',message=@message,message_key=@key,message_args=NULL WHERE id=@id
+            """, ct, ("id", runId), ("message", RunStepTexts.CooldownPaused.Text), ("key", RunStepTexts.CooldownPaused.Key));
 
     /// <summary>Reads a pipeline's newest verdicts; null when one of the newest <c>count</c> is not failed.</summary>
     /// <returns>How many failed, the newest one's id and its fetch outcome.</returns>

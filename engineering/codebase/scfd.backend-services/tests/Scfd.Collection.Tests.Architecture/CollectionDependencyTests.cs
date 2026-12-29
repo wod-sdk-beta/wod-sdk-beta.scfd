@@ -17,6 +17,8 @@ public sealed class CollectionDependencyTests
     private const string CollectionTestsPrefix = "Scfd.Collection.Tests.";
     private const string EcaContractName = "WoD.Sdk.Beta.Be.Eca.Abstractions.ToExtract";
     private const string KernelAbstractionsName = "WoD.Sdk.Beta.Be.Abstractions";
+    // The kernel's staged types (to-extract/be); a kept sentence is one of them.
+    private const string StagedKernelName = "WoD.Sdk.Beta.Be.Abstractions.ToExtract";
     private const string CorePrefix = "WoD.Sdk.Beta.Be.";
     private const string KernelName = "WoD.Sdk.Beta.Be";
 
@@ -46,7 +48,7 @@ public sealed class CollectionDependencyTests
     {
         var references = typeof(ISourceCollectionBroker).Assembly.GetReferencedAssemblies()
             .Select(reference => reference.Name ?? "")
-            .Where(name => name != EcaContractName && name != KernelAbstractionsName)
+            .Where(name => name is not (EcaContractName or KernelAbstractionsName or StagedKernelName))
             .Where(name => !RuntimePrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
             .ToList();
 

@@ -33,7 +33,7 @@ public sealed class StrictReadPathTests
     {
         const string One = """{"status":"present","claims":[{"evidence":"q","value":{"billingType":"separate"}}]}""";
 
-        RentalTermEvidence.Parse(Rental(One), "", 0).Reason.Should().NotBe("The model returned an invalid rental-terms document.");
+        (RentalTermEvidence.Parse(Rental(One), "", 0).Reason?.Text).Should().NotBe("The model returned an invalid rental-terms document.");
         PostExtractionDefinitions.Parse<RentalTermsAnswer>(Rental(One)).Should().NotBeNull();
 
         PostExtractionDefinitions.Parse<RentalTermsAnswer>(Rental(One.Replace("separate", "separate,partial"))).Should().BeNull();
@@ -45,7 +45,7 @@ public sealed class StrictReadPathTests
         var (answer, reason) = RentalTermEvidence.Parse(Rental("""{"status":"absent,present","claims":[]}"""), "", 0);
 
         answer.Should().BeNull();
-        reason.Should().Be("The model returned an invalid rental-terms document.");
+        reason!.Text.Should().Be("The model returned an invalid rental-terms document.");
     }
 
     [Fact]

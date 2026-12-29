@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -19,10 +20,10 @@ internal static partial class RentalTermEvidence
     private const string CurrencyOrUnitPattern = @"(?:" + ExplicitCurrencyPattern + "|" + TextAmountReader.ConventionalUnitPattern + ")";
     private const string UtilityWordPattern = @"(?:комм?унал[а-я]*|квартплат[а-я]*|komm?unal\w*|kamunal\w*)";
 
-    internal static (RentalTermsAnswer? Answer, string? Reason) Parse(string? output, string description, int visibleLength)
+    internal static (RentalTermsAnswer? Answer, LocalizableText? Reason) Parse(string? output, string description, int visibleLength)
     {
         if (string.IsNullOrWhiteSpace(output))
-            return (null, "The model returned an empty answer.");
+            return (null, RentalTermEvidenceTexts.AnswerEmpty.ToText());
 
         RentalTermsAnswer? answer;
 
@@ -32,19 +33,19 @@ internal static partial class RentalTermEvidence
         }
         catch (JsonException)
         {
-            return (null, "The model returned an invalid rental-terms document.");
+            return (null, RentalTermEvidenceTexts.AnswerInvalid.ToText());
         }
 
         if (answer is null)
-            return (null, "The model returned an invalid rental-terms document.");
+            return (null, RentalTermEvidenceTexts.AnswerInvalid.ToText());
         if (!VerifyDeposit(answer.Deposit, description, visibleLength, conventionalUnits: false))
-            return (null, "Deposit claims did not match the description.");
+            return (null, RentalTermEvidenceTexts.DepositUnmatched.ToText());
         if (!VerifyMinimumStay(answer.MinimumStay, description, visibleLength))
-            return (null, "Minimum-stay claims did not match the description.");
+            return (null, RentalTermEvidenceTexts.MinimumStayUnmatched.ToText());
         if (!VerifyAdvanceRent(answer.AdvanceRent, description, visibleLength, conventionalUnits: false))
-            return (null, "Advance-rent claims did not match the description.");
+            return (null, RentalTermEvidenceTexts.AdvanceRentUnmatched.ToText());
         if (!VerifyUtilities(answer.Utilities, description, visibleLength))
-            return (null, "Utilities claims did not match the description.");
+            return (null, RentalTermEvidenceTexts.UtilitiesUnmatched.ToText());
 
         return (answer, null);
     }

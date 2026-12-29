@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../packages/Abstractions/WoD.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
+    <ProjectReference Include="../Collection/WoD.Sdk.Beta.Be.Scfd.Collection.csproj" />
   </ItemGroup>
 </Project>

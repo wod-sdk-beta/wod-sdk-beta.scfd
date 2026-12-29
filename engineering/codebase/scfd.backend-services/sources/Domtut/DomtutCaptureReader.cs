@@ -8,6 +8,7 @@ using AngleSharp.Html.Parser;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -20,6 +21,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Domtut;
 public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy, IChallengeDetector
 {
     private const string ParserVersion = "domtut-html@1";
+    private const string Site = "Domtut";
 
     /// <inheritdoc />
     public string Key => "domtut-uz";
@@ -46,24 +48,24 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!CanRead(document)) return Invalid("Use public Domtut HTML.");
+        if (!CanRead(document)) return Refused(PageTexts.PublicHtmlRequired.ToError(AppErrorType.SerializationFailed, [("site", Site)]));
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
 
-        if (IsChallenge(html)) return Invalid("Domtut returned an access challenge; no listing evidence was extracted.");
+        if (IsChallenge(html)) return Refused(PageTexts.ChallengedWithoutEvidence.ToError(AppErrorType.SerializationFailed, [("site", Site)]));
 
         string? slug = DomtutUrls.Slug(document.FinalUrl);
 
-        if (DomtutUrls.Slug(document.RequestUrl) is not null && slug is null) return Invalid("The requested listing redirected away from its detail page.");
+        if (DomtutUrls.Slug(document.RequestUrl) is not null && slug is null) return Refused(DomtutTexts.RedirectedFromDetail);
         if (slug is null) return Discover(html, document.FinalUrl);
 
         IElement? property = Property(html);
 
-        if (IsRemoved(html, property)) return Invalid("Domtut says the listing is unavailable.");
+        if (IsRemoved(html, property)) return Refused(DomtutTexts.ListingUnavailable);
 
         string? key = Id(property);
 
-        if (key is null) return Invalid("The response did not identify a listing detail page.");
+        if (key is null) return Refused(PageTexts.DetailUnidentified.ToError(AppErrorType.SerializationFailed));
 
         Expand(html);
         foreach (IElement related in html.QuerySelectorAll("article.property-card, #location .markers")) related.Remove();
@@ -75,7 +77,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
             ? offers.ValueKind == JsonValueKind.Array ? offers.EnumerateArray().FirstOrDefault() : offers : null;
         string? title = First(html, ".object[itemprop='name'], h1") ?? SourceJson.TextOrNumber(original ?? default, "name");
 
-        if (string.IsNullOrWhiteSpace(title)) return Invalid("The listing has no identifiable title.");
+        if (string.IsNullOrWhiteSpace(title)) return Refused(DomtutTexts.ListingUntitled);
 
         IElement? description = html.QuerySelector("#description .description .content");
         string? bodyHtml = description is not null && Clean(description.TextContent).Length > 0 ? description.InnerHtml : SourceJson.TextOrNumber(original ?? default, "description");
@@ -263,7 +265,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
 
         IElement? list = html.QuerySelector(".property-list");
 
-        if (list is null) return Invalid("The catalog markup was not recognized; the search is not confirmed empty.");
+        if (list is null) return Refused(PageTexts.CatalogUnrecognized.ToError(AppErrorType.SerializationFailed));
 
         var listings = new Dictionary<string, DiscoveredUrl>(StringComparer.Ordinal);
         foreach (IElement anchor in list.QuerySelectorAll("article.property-card link[itemprop='url'][href], article.property-card a[href]"))
@@ -272,7 +274,7 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
             if (url is not null && DomtutUrls.Slug(url) is { } slug) listings.TryAdd(slug, new() { Url = DomtutUrls.DetailUrl(url) });
         }
 
-        if (listings.Count == 0) return Invalid("The catalog exposed no recognizable listings or explicit empty state.");
+        if (listings.Count == 0) return Refused(DomtutTexts.CatalogWithoutListings);
 
         var targets = listings.Values.ToList();
         foreach (IElement anchor in html.QuerySelectorAll(".pagination .page-next a, a[rel='next']"))
@@ -489,10 +491,9 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         return Uri.TryCreate(basis, raw, out Uri? uri) && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0 ? uri.AbsoluteUri : null;
     }
 
-    private static Result<CaptureReadResult> Invalid(string message)
-    {
-        return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed(message));
-    }
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.SerializationFailed));
+
+    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Space();

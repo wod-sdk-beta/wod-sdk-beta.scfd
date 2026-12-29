@@ -36,19 +36,19 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document))
-            return Failure("The document is not the public Uzexpocentre exhibition calendar.");
+            return Refused(UzexpocentreTexts.NotCalendar);
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
         IElement? content = html.QuerySelector(".content");
 
         if (content is null)
-            return Failure("The exhibition calendar content is missing.");
+            return Refused(UzexpocentreTexts.ContentMissing);
 
         IHtmlCollection<IElement> tables = content.QuerySelectorAll("table");
 
         // Between seasons the calendar can print a table with no rows; only a missing table is markup drift.
         if (tables.Length == 0)
-            return Failure("The exhibition calendar table is missing.");
+            return Refused(UzexpocentreTexts.TableMissing);
 
         string canonical = new UriBuilder(document.FinalUrl) { Query = string.Empty, Fragment = string.Empty }.Uri.AbsoluteUri;
         var captures = new List<Capture>();
@@ -126,7 +126,7 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
         }
 
         if (captures.Count == 0 && skipped > 0)
-            return Failure("No readable exhibition rows were found.");
+            return Refused(UzexpocentreTexts.RowsUnreadable);
 
         return Result<CaptureReadResult>.Ok(new()
         {
@@ -226,7 +226,7 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
         catch (ArgumentOutOfRangeException) { return (null, null); }
     }
 
-    private static Result<CaptureReadResult> Failure(string message) => Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed(message));
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.SerializationFailed));
     private static string Clean(string? text) => Space().Replace(text ?? string.Empty, " ").Trim().Normalize(NormalizationForm.FormC);
     [GeneratedRegex(@"\b20\d{2}\b", RegexOptions.CultureInvariant)]
     private static partial Regex Year();

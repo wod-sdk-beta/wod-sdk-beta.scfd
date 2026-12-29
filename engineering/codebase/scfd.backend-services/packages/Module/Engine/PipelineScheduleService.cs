@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -56,10 +57,10 @@ internal sealed class PipelineScheduleService(ScfdDbContext db, SourceReaders re
         var current = stored?.ToDeclaration();
         var asked = change(current ?? new ScheduleDeclaration { Type = type, ModeType = ScheduleModeType.Interval });
 
-        if (RegistrationRules.ValidateSchedules([asked], clock.UtcNow) is { } invalid)
+        if (RegistrationRules.ValidateSchedule(asked, clock.UtcNow) is { } invalid)
             return Result.Fail(invalid);
         if (type == WorkType.Capture && IsLive(asked) && ScheduleSwitchRules.IsStaged(pipeline))
-            return Result.Fail(RegistrationErrors.Invalid(RegistrationRules.SchedulePathConflict));
+            return Result.Fail(PipelineErrorTexts.SchedulePathsConflict.ToError(AppErrorType.Validation));
 
         asked = asked with { Cron = asked.Cron?.Trim() };
         var now = clock.UtcNow;

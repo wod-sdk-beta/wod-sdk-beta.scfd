@@ -6,6 +6,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -18,6 +19,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Immo;
 public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "immo-nuxt@1";
+    private const string Site = "Immo";
     private const string NuxtPrefix = "window.__NUXT__=";
     private const string ComplexPathPrefix = "/novostroyki/zhk-";
     private const string RegionSlug = "tashkent";
@@ -66,27 +68,27 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         CancellationToken cancellationToken = default)
     {
         if (!CanRead(document) || !IsAllowed(document.RequestUrl))
-            return Invalid("Use a public Immo Tashkent apartment catalog, complex catalog or complex page.");
+            return Refused(ImmoTexts.AddressRequired);
 
         CatalogRef? catalog = CatalogPage(document.FinalUrl);
         ComplexRef? complex = ComplexPage(document.FinalUrl);
 
         if (catalog != CatalogPage(document.RequestUrl) || complex != ComplexPage(document.RequestUrl))
-            return Invalid("Immo redirected to another catalog or complex page.");
+            return Refused(ImmoTexts.Redirected);
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(
             Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
 
         if (html.QuerySelector("#challenge-form, #cf-challenge-running") is not null)
-            return Invalid("Immo returned an access challenge.");
+            return Refused(PageTexts.Challenged.ToError(AppErrorType.Validation, [("site", Site)]));
 
         string? script = html.Scripts.Select(element => element.TextContent.Trim())
             .FirstOrDefault(text => text.StartsWith(NuxtPrefix, StringComparison.Ordinal));
         JsonElement state = ImmoNuxtState.Decode(script);
         if (state.ValueKind != JsonValueKind.Object)
-            return Invalid("The Immo page carries no readable Nuxt state.");
+            return Refused(ImmoTexts.StateMissing);
         if (SourceJson.Scalar(state, "path") != document.FinalUrl.PathAndQuery)
-            return Invalid("The Immo page did not render the requested address.");
+            return Refused(ImmoTexts.AddressNotRendered);
 
         ImmoLocaleType? locale = html.DocumentElement?.GetAttribute("lang")?.Trim().ToLowerInvariant() switch
         {
@@ -107,7 +109,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     {
         JsonElement result = ApiPage(state, ApartmentsApi, page);
         if (result.ValueKind != JsonValueKind.Object)
-            return Invalid("The Immo apartment catalog did not return the requested page.");
+            return Refused(ImmoTexts.ApartmentPageOther);
 
         var captures = new List<Capture>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -122,7 +124,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         }
 
         if (captures.Count == 0)
-            return Invalid("The Immo apartment catalog page lists no Tashkent ads.");
+            return Refused(ImmoTexts.ApartmentPageEmpty);
 
         return Result<CaptureReadResult>.Ok(new()
         {
@@ -135,7 +137,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     {
         JsonElement result = ApiPage(state, BuildingsApi, page);
         if (result.ValueKind != JsonValueKind.Object)
-            return Invalid("The Immo complex catalog did not return the requested page.");
+            return Refused(ImmoTexts.ComplexPageOther);
 
         var discovered = new List<DiscoveredUrl>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -155,7 +157,7 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         }
 
         if (discovered.Count == 0)
-            return Invalid("The Immo complex catalog page lists no Tashkent complexes.");
+            return Refused(ImmoTexts.ComplexPageEmpty);
 
         if (HasNext(result, page))
             discovered.Add(new() { Url = CatalogUrl(ImmoType.Complex, page + 1), IsListing = true });
@@ -265,9 +267,9 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         string slug = SourceJson.Scalar(building, "slug") ?? page.Slug;
 
         if (building.ValueKind != JsonValueKind.Object || title is null)
-            return Invalid("The page did not identify the requested Immo complex.");
+            return Refused(ImmoTexts.ComplexUnidentified);
         if (SourceJson.Scalar(SourceJson.Property(building, "location"), "slug") != RegionSlug)
-            return Invalid("The Immo complex is not in Tashkent.");
+            return Refused(ImmoTexts.ComplexElsewhere);
 
         var warnings = new List<string>();
         JsonElement details = entries.Select(entry => SourceJson.Property(entry, "data"))
@@ -784,10 +786,9 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         return ImmoSourceFields.ReadText(SourceJson.Scalar(node, key), limit);
     }
 
-    private static Result<CaptureReadResult> Invalid(string message)
-    {
-        return Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
-    }
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+
+    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
 
     [GeneratedRegex(@"^/novostroyki/zhk-(?<slug>[a-z0-9][a-z0-9-]*)__(?<id>[0-9]{1,18})$")]
     private static partial Regex ComplexAddress();

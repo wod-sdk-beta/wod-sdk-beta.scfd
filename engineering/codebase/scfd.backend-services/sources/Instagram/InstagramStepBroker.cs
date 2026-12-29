@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -30,12 +31,12 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
             || !Uri.TryCreate(item.Target, UriKind.Absolute, out var uri) || uri.Fragment.Length > 0
             || !InstagramPublishers.TryReadProfile(uri.GetLeftPart(UriPartial.Path), out _, out string targetProfile)
             || targetProfile != profile)
-            return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = "The request must match the publisher profile saved in this pipeline." };
+            return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = InstagramTexts.ProfileMismatch.ToText() };
 
         int maximumPosts = InstagramCollectionLimits.PostsPerRun(context.Limits);
 
         if (maximumPosts is < 1 or > PipelineConstants.MaxItemsCap)
-            return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = "The saved Instagram pipeline has an invalid post limit." };
+            return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = InstagramTexts.PostLimitInvalid.ToText() };
 
         string? after = null;
         int pageNumber = 0;
@@ -43,7 +44,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         int recognized = 0;
 
         if (item.Payload is { ValueKind: not JsonValueKind.Object })
-            return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "Invalid Instagram continuation state." };
+            return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = InstagramTexts.ContinuationInvalid.ToText() };
 
         if (item.Payload is { ValueKind: JsonValueKind.Object } payload)
         {
@@ -55,7 +56,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
                 || !count.TryGetInt32(out scanned) || scanned < 1 || scanned >= maximumPosts
                 || !payload.TryGetProperty("recognized", out var accepted) || accepted.ValueKind != JsonValueKind.Number
                 || !accepted.TryGetInt32(out recognized) || recognized < 0 || recognized > scanned || after is null)
-                return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "Invalid Instagram continuation state." };
+                return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = InstagramTexts.ContinuationInvalid.ToText() };
         }
         int remaining = maximumPosts - scanned;
         int pageSize = Math.Min(InstagramCollectionLimits.RequestSize, remaining);
@@ -67,7 +68,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
                 return new()
                 {
                     OutcomeType = lease.OutcomeType, RetryAfter = lease.RetryAfter, IsDeferred = lease.OutcomeType == FetchOutcomeType.FetchTimeout,
-                    Message = "The provider request gate did not admit this request.",
+                    Message = InstagramTexts.RequestNotAdmitted.ToText(),
                 };
 
             result = await broker.ReadTracedAsync(username, pageSize, after, context, cancellationToken);
@@ -93,8 +94,8 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         recognized += captures.Length;
         bool postLimit = result.Media.Count > remaining || result.After is not null && scanned >= maximumPosts;
         bool pageLimit = result.After is not null && pageNumber + 1 >= InstagramCollectionLimits.MaximumPages;
-        string? limitMessage = postLimit ? "Configured post limit reached; older posts were not scanned."
-            : pageLimit ? "Provider page safety limit reached before the post budget; older posts were not scanned." : null;
+        LocalizableText? limitMessage = postLimit ? InstagramTexts.PostLimitReached.ToText()
+            : pageLimit ? InstagramTexts.PageLimitReached.ToText() : null;
 
         StepTarget[] NextPage()
         {
@@ -118,8 +119,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
                 ? FetchOutcomeType.Unrecognized : FetchOutcomeType.Ok,
             Captures = captures, Next = next, ResourceUsage = result.ResourceUsage, RetryAfter = result.RetryAfter,
             CompletionReasonType = postLimit ? RunReasonType.ItemLimit : pageLimit ? RunReasonType.PageLimit : null,
-            Message = limitMessage ?? (captures.Length != result.Media.Count
-                ? "Some malformed media records were skipped; review the source response." : null),
+            Message = limitMessage ?? (captures.Length != result.Media.Count ? InstagramTexts.RecordsSkipped.ToText() : null),
         };
     }
 }

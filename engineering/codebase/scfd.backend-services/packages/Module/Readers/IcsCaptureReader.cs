@@ -18,7 +18,7 @@ public sealed class IcsCaptureReader : ICaptureReader
     public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!CanRead(document)) return Task.FromResult(ReaderSupport.Invalid("iCalendar"));
+        if (!CanRead(document)) return Task.FromResult(ReaderSupport.NotValid("iCalendar"));
 
         var lines = ReaderSupport.Decode(document).Replace("\r\n", "\n", StringComparison.Ordinal)
             .Replace("\n ", string.Empty, StringComparison.Ordinal).Replace("\n\t", string.Empty, StringComparison.Ordinal).Split('\n');
@@ -46,7 +46,7 @@ public sealed class IcsCaptureReader : ICaptureReader
         }
 
         if (fields is not null || !lines.Any(line => line.Equals("END:VCALENDAR", StringComparison.OrdinalIgnoreCase)))
-            return Task.FromResult(ReaderSupport.Invalid("iCalendar"));
+            return Task.FromResult(ReaderSupport.NotValid("iCalendar"));
 
         return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Captures = captures, IsComplete = false }));
     }

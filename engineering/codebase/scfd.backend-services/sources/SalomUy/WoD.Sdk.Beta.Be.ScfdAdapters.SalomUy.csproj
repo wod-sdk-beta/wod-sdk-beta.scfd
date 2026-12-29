@@ -5,6 +5,7 @@
   <ItemGroup>
     <PackageReference Include="AngleSharp" />
     <ProjectReference Include="../../packages/Abstractions/WoD.Sdk.Beta.Be.Scfd.Abstractions.csproj" />
+    <ProjectReference Include="../Collection/WoD.Sdk.Beta.Be.Scfd.Collection.csproj" />
     <ProjectReference Include="../../to-extract/be/packages/Core/WoD.Sdk.Beta.Be.ToExtract.csproj" />
   </ItemGroup>
 </Project>

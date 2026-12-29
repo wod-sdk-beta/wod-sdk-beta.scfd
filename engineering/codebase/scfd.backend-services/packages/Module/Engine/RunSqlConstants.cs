@@ -9,7 +9,7 @@ internal static class RunSqlConstants
     /// <summary>The columns <see cref="RunMapper"/> reads, in its order.</summary>
     internal const string Columns = "id, pipeline_id, type, status, queued_at, started_at, "
         + "finished_at, discovered, captured, unchanged, failed, pages, requests, bytes, fetch_outcome_type, completion_reason_type, message, new_posts, "
-        + "trigger_type";
+        + "trigger_type, message_key, message_args::text";
 
     /// <summary>Holds whether a run aliased <c>r</c> finished at least one work item.</summary>
     internal const string HasFinishedWork = "EXISTS(SELECT 1 FROM scfd.work_item w WHERE w.run_id=r.id AND w.state='done')";

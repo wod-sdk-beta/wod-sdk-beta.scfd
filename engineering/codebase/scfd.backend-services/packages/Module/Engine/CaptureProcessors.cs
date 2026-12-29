@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -37,12 +38,12 @@ internal static class CaptureProcessors
         ContentSourceError(processor, source, automatic) ?? processor!.ValidateConfiguration(options);
 
     private static AppError? ContentSourceError(ICaptureProcessor? processor, ContentSourceModel source, bool automatic) =>
-        processor is null ? AppErrorFactory.Conflict("The capture processor is unavailable.")
-        : !processor.CanServe(source) ? AppErrorFactory.Validation("This processor does not support the selected source.")
+        processor is null ? EngineErrorTexts.ProcessorMissing.ToError(AppErrorType.Conflict)
+        : !processor.CanServe(source) ? EngineErrorTexts.ProcessorUnsupported.ToError(AppErrorType.Validation)
         : processor.IsAiRequired && source.ModelProcessingModeType == ModelProcessingModeType.Off
-            ? AppErrorFactory.Forbidden("Model processing is disabled for this source.")
+            ? EngineErrorTexts.ModelProcessingOff.ToError(AppErrorType.Forbidden)
         : processor.IsAiRequired && automatic && source.ModelProcessingModeType != ModelProcessingModeType.Auto
-            ? AppErrorFactory.Forbidden("Model processing is manual for this source: start the Post Content Processing stage by hand.")
+            ? EngineErrorTexts.ModelProcessingManual.ToError(AppErrorType.Forbidden)
         : null;
 
     internal static async Task<AppError?> PreflightAsync(ICaptureProcessor? processor, ContentSourceModel source,
@@ -50,8 +51,8 @@ internal static class CaptureProcessors
         ContentSourceError(processor, source, automatic) ?? await processor!.ValidateConfigurationAsync(options, ct);
 
     /// <summary>Lists the registered processors by key, each once, with the name the console shows.</summary>
-    internal static IReadOnlyDictionary<string, string> PublicLabels(IServiceProvider services, ContentSourceModel source) =>
-        new SortedDictionary<string, string>(services.GetKeyedServices<ICaptureProcessor>(KeyedService.AnyKey)
+    internal static IReadOnlyDictionary<string, LocalizedText> PublicLabels(IServiceProvider services, ContentSourceModel source) =>
+        new SortedDictionary<string, LocalizedText>(services.GetKeyedServices<ICaptureProcessor>(KeyedService.AnyKey)
             .Where(processor => processor.CanServe(source))
             .DistinctBy(processor => processor.Key, StringComparer.Ordinal)
             .ToDictionary(processor => processor.Key, processor => processor.Label, StringComparer.Ordinal), StringComparer.Ordinal);

@@ -47,7 +47,7 @@ public sealed class FeedCaptureReader : ICaptureReader
         {
             var xml = ReaderSupport.Xml(body);
 
-            if (xml.Root?.Name.LocalName is not ("rss" or "feed" or "RDF")) return Task.FromResult(ReaderSupport.Invalid("RSS or Atom"));
+            if (xml.Root?.Name.LocalName is not ("rss" or "feed" or "RDF")) return Task.FromResult(ReaderSupport.NotValid("RSS or Atom"));
 
             var captures = new List<Capture>();
             var locale = xml.Root.Attribute(XNamespace.Xml + "lang")?.Value
@@ -93,7 +93,7 @@ public sealed class FeedCaptureReader : ICaptureReader
             // Most feeds are a moving window, so their missing entries do not prove deletion.
             return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Captures = captures, IsComplete = false }));
         }
-        catch (XmlException) { return Task.FromResult(ReaderSupport.Invalid("RSS or Atom")); }
+        catch (XmlException) { return Task.FromResult(ReaderSupport.NotValid("RSS or Atom")); }
     }
 
     private static bool IsAdvertisingJsonFeed(FetchedDocument document) =>
@@ -113,7 +113,7 @@ public sealed class FeedCaptureReader : ICaptureReader
             using var json = JsonDocument.Parse(body);
             var root = json.RootElement;
             if (!HasJsonFeedVersion(root) || !root.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
-                return ReaderSupport.Invalid("JSON Feed");
+                return ReaderSupport.NotValid("JSON Feed");
 
             string? feedLanguage = ReaderSupport.String(root, "language");
             string? feedAuthor = JsonAuthor(root);
@@ -149,7 +149,7 @@ public sealed class FeedCaptureReader : ICaptureReader
             // Like RSS and Atom, this page is a window. Absence supplies no deletion evidence.
             return Result<CaptureReadResult>.Ok(new() { Captures = captures, IsComplete = false });
         }
-        catch (JsonException) { return ReaderSupport.Invalid("JSON Feed"); }
+        catch (JsonException) { return ReaderSupport.NotValid("JSON Feed"); }
     }
 
     private static string? JsonAuthor(JsonElement node)

@@ -39,12 +39,12 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
         CancellationToken cancellationToken = default)
     {
         if (!CanRead(document) || !IsAllowed(document.RequestUrl))
-            return Invalid("Use the public HATA apartment rental catalog or a listing detail page.");
+            return Refused(HataTexts.AddressRequired);
 
         string? id = ListingId(document.FinalUrl);
 
         if (id != ListingId(document.RequestUrl) || CatalogPage(document.RequestUrl) != CatalogPage(document.FinalUrl))
-            return Invalid("HATA redirected to another listing or catalog page.");
+            return Refused(HataTexts.Redirected);
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(
             Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
@@ -65,7 +65,7 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
         }
 
         if (discovered.Count == 0)
-            return Invalid("The HATA catalog response contains no identifiable rental cards.");
+            return Refused(HataTexts.CatalogWithoutCards);
 
         int? nextPage = CatalogPage(page) + 1;
         Uri? next = html.QuerySelectorAll("a[href]").Select(anchor => Resolve(page, anchor.GetAttribute("href")))
@@ -89,7 +89,7 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
         if (url is null || ListingId(url) != id || SourceJson.TextOrNumber(apartment, "@type") != "Apartment"
             || city is not ("Ташкент" or "Tashkent" or "Toshkent") || !HasRentalBreadcrumb(document.FinalUrl, nodes)
             || SourceJson.TextOrNumber(listing, "name") is not { } title)
-            return Invalid("The detail did not identify the requested Tashkent rental apartment.");
+            return Refused(HataTexts.ListingUnidentified);
 
         IElement? descriptionHeading = Heading(html, "Описание");
         string? description = descriptionHeading?.NextElementSibling?.TextContent.Trim();
@@ -245,9 +245,6 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
         return value.ValueKind == JsonValueKind.Undefined ? null : value;
     }
 
-    private static Result<CaptureReadResult> Invalid(string message)
-    {
-        return Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
-    }
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
 
 }

@@ -736,7 +736,6 @@ content_source_settings.capability_policy: steps
 content_source_settings.capability_policy: steps{}.lane
 content_source_settings.capability_policy: steps{}.maxUsdPerMonth
 discoveries.native_fields: (the source's own fields)
-host_policies.content_signals: (no code reads it)
 host_state.robots: {}.body
 host_state.robots: {}.cachedAt
 host_state.robots: {}.redirects
@@ -1110,6 +1109,7 @@ runs.frozen: selection.section
 runs.frozen: stage
 runs.frozen: stage = schedules.stage_options
 runs.frozen: type
+runs.message_args: (the arguments of a declared text, named by the text)
 runs.steps: (a list of texts)
 schedules.stage_options: batchSize
 schedules.stage_options: catalogUrl
@@ -1148,16 +1148,18 @@ search_snapshots.method: models[].stage
 search_snapshots.method: ranking
 search_snapshots.method: rankingBatches
 search_snapshots.method: sortType
+step_attempts.message_args: (the arguments of a declared text, named by the text)
 step_attempts.operations: [].finishedAtUtc
 step_attempts.operations: [].key
 step_attempts.operations: [].result
 step_attempts.operations: [].result.httpStatus
 step_attempts.operations: [].result.input
 step_attempts.operations: [].result.message
+step_attempts.operations: [].result.messageArgs
+step_attempts.operations: [].result.messageKey
 step_attempts.operations: [].result.output
 step_attempts.operations: [].result.status
 step_attempts.operations: [].startedAtUtc
-stored_member_rewrites.original: (a document as it was before 106)
 subject_events.payload: cadenceType
 subject_events.payload: name
 subject_events.payload: occurrence

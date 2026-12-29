@@ -1,6 +1,7 @@
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Text;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Collection.Extensions;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -12,8 +13,6 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 /// <summary>Fetches one direct web step, selects a parser and reports refusal or link evidence unchanged.</summary>
 public sealed class GenericStepBroker : IStepBroker
 {
-    private const string NoReader = "No reader recognized this response.";
-    private const int ReasonLimit = 300;
 
     private readonly IPageFetcher fetcher;
     private readonly IReadOnlyList<ICaptureReader> readers;
@@ -49,12 +48,12 @@ public sealed class GenericStepBroker : IStepBroker
     public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
     {
         if (!Uri.TryCreate(item.Target, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
-            return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The target is not an absolute HTTP URL." };
+            return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = PageTexts.AddressNotAbsolute.ToText() };
 
         var destinations = new StepDestinationPolicy(context, readers.OfType<IFetchDestinationPolicy>().FirstOrDefault());
 
         if (!destinations.IsAllowed(uri))
-            return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = "The target is outside the source's supported public routes." };
+            return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = PageTexts.AddressOffRoute.ToText() };
 
         var response = await context.RunOperationAsync("fetch", () => fetcher.FetchAsync(new FetchRequest
         {
@@ -92,7 +91,7 @@ public sealed class GenericStepBroker : IStepBroker
             {
                 OutcomeType = missing is null ? FetchOutcomeType.Unrecognized : FetchOutcomeType.Gone,
                 ResourceUsage = resourceUsage, Links = missing is null ? [] : [missing],
-                Message = missing is null ? "The missing response did not establish the requested source identity." : response.Message,
+                Message = missing is null ? PageTexts.MissingUnproven.ToText() : response.Message,
             };
         }
         if (response.OutcomeType != FetchOutcomeType.Ok)
@@ -124,7 +123,7 @@ public sealed class GenericStepBroker : IStepBroker
             {
                 OutcomeType = observation is null ? FetchOutcomeType.Unrecognized : FetchOutcomeType.Ok,
                 ResourceUsage = resourceUsage, Links = observation is null ? [] : [observation],
-                Message = observation is null ? "The source response did not establish the known link's availability." : null,
+                Message = observation is null ? ReadingTexts.AvailabilityUnproven.ToText() : null,
             };
         }
         if (StepKey == "check")
@@ -147,12 +146,12 @@ public sealed class GenericStepBroker : IStepBroker
         {
             Result<CaptureReadResult>.Success parsedResponse => new(Input: 1,
                 Output: parsedResponse.Value.Captures.Count + parsedResponse.Value.Discovered.Count),
-            null => new(StepOperationStatus.Failed, Input: 1, Message: NoReader),
+            null => new(StepOperationStatus.Failed, Input: 1, Message: ReadingTexts.ReaderMissing.ToText()),
             _ => new(StepOperationStatus.Failed, Input: 1,
-                Message: ParseFailure((result as Result<CaptureReadResult>.Failure)?.Error.Message)),
+                Message: PageTexts.ParseFailure((result as Result<CaptureReadResult>.Failure)?.Error)),
         });
 
-        if (parsed is null) return new() { OutcomeType = FetchOutcomeType.Unrecognized, ResourceUsage = resourceUsage, Message = NoReader };
+        if (parsed is null) return new() { OutcomeType = FetchOutcomeType.Unrecognized, ResourceUsage = resourceUsage, Message = ReadingTexts.ReaderMissing.ToText() };
         if (parsed is not Result<CaptureReadResult>.Success success)
         {
             // A source that marks the item removed answers 200 with a page its reader refuses; that retires the link.
@@ -163,14 +162,14 @@ public sealed class GenericStepBroker : IStepBroker
             return new()
             {
                 OutcomeType = FetchOutcomeType.UnexpectedContent, ResourceUsage = resourceUsage,
-                Message = ParseFailure((parsed as Result<CaptureReadResult>.Failure)?.Error.Message),
+                Message = PageTexts.ParseFailure((parsed as Result<CaptureReadResult>.Failure)?.Error),
             };
         }
 
         var read = success.Value;
 
         if (read.Captures.Any(capture => capture.Warnings.Contains("render_required")))
-            return new() { OutcomeType = FetchOutcomeType.RenderRequired, ResourceUsage = resourceUsage, Message = "The page exposes only a JavaScript shell; no renderer is bound." };
+            return new() { OutcomeType = FetchOutcomeType.RenderRequired, ResourceUsage = resourceUsage, Message = ReadingTexts.RendererUnbound.ToText() };
 
         List<StepTarget> FollowUps() => read.Discovered.Where(target => Uri.TryCreate(target.Url, UriKind.Absolute, out var found)
                     && found.IdnHost.Equals(uri.IdnHost, StringComparison.OrdinalIgnoreCase))
@@ -188,7 +187,7 @@ public sealed class GenericStepBroker : IStepBroker
             {
                 int pages = targets.Count(target => target.StepKey == "enumerate");
                 return new(Input: read.Discovered.Count, Output: pages,
-                    Message: pages == 0 ? "No continuation pages." : $"{pages} continuation pages found.");
+                    Message: pages == 0 ? ReadingTexts.NoContinuation.ToText() : ReadingTexts.ContinuationFound.ToText([("count", pages)]));
             })
             : FollowUps();
 
@@ -210,12 +209,12 @@ public sealed class GenericStepBroker : IStepBroker
                 ? observation with { ObservedAtUtc = document.FetchedAtUtc } : null,
             evidence => new(evidence is null ? StepOperationStatus.Failed : StepOperationStatus.Completed,
                 Input: 1, Output: evidence is null ? 0 : 1,
-                Message: evidence is null ? "No availability evidence was found." : null));
+                Message: evidence is null ? ReadingTexts.AvailabilityMissing.ToText() : null));
 
     private static StepResult Redirected(FetchResourceUsage resourceUsage) => new()
     {
         OutcomeType = FetchOutcomeType.Unrecognized, ResourceUsage = resourceUsage,
-        Message = "The known link redirected to another page; its availability is unknown.",
+        Message = ReadingTexts.LinkRedirected.ToText(),
     };
 
     /// <summary>Tells whether a response landed on the page the step asked for, scheme and host aside.</summary>
@@ -225,16 +224,6 @@ public sealed class GenericStepBroker : IStepBroker
         ReaderSupport.Url(address, address.AbsoluteUri) is { } normalized && Uri.TryCreate(normalized, UriKind.Absolute, out var page)
             ? Uri.UnescapeDataString(page.AbsolutePath.TrimEnd('/')) + Uri.UnescapeDataString(page.Query)
             : null;
-
-    /// <summary>Keeps the reader's reason on one line within <see cref="ReasonLimit"/> characters.</summary>
-    private static string ParseFailure(string? reason)
-    {
-        string text = string.Join(' ', string.Concat((reason ?? string.Empty).Select(character => char.IsControl(character) ? ' ' : character))
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        if (text.Length > ReasonLimit) text = TextExtensions.Cut(text, ReasonLimit).TrimEnd() + "…";
-
-        return text.Length == 0 ? "The source document could not be parsed." : "The source document could not be parsed: " + text;
-    }
 
     private sealed record StepDestinationPolicy(IStepContext Context, IFetchDestinationPolicy? Adapter) : IFetchDestinationPolicy
     {

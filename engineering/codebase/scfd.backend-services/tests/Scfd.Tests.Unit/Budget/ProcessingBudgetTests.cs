@@ -12,16 +12,16 @@ public sealed class ProcessingBudgetTests
     private static readonly DateTimeOffset Start = new(2026, 11, 19, 9, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void RefusalMessage_ShouldNameTheSpendTheLimitAndTheSettingToRaise()
+    public void Refusal_ShouldNameTheSpendTheLimitAndTheSettingToRaise()
     {
         var reading = new BudgetReading
         {
             Status = BudgetStatus.Hard, WindowStartUtc = Start, LimitMicroUsd = 10_000_000, SpentMicroUsd = 10_234_500, ReadAtUtc = Start,
         };
 
-        reading.RefusalMessage().Should().Be("The AI spend limit for this window is reached (10.2345 of 10.0000 USD); "
+        reading.Refusal().Message.Should().Be("The AI spend limit for this window is reached (10.2345 of 10.0000 USD); "
             + "raise Scfd:Processing:Budget:LimitUsd or wait for the next window.");
-        (reading with { HasReadFailed = true }).RefusalMessage().Should().Contain("could not be read");
+        (reading with { HasReadFailed = true }).Refusal().Message.Should().Contain("could not be read");
     }
 
     [Theory]

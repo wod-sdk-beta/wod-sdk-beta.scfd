@@ -8,9 +8,11 @@ using WoD.Sdk.Beta.Be.Ai.Budgets;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
@@ -26,8 +28,6 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions<RentalTermsOptions> options) : ICaptureProcessor
 {
     private const int MaxInputLength = 12_000;
-    private const string PromptUnavailableMessage = "The exact rental-terms prompt and schema are unavailable.";
-    private const string NoRoomMessage = "The AI spend limit left no room for the call in time; the model was not asked.";
 
     /// <summary>Holds the share of a step the wait for room may take: a call the step's end cuts off is final.</summary>
     private const double MaxWaitShare = 1.0 / 3;
@@ -36,7 +36,8 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     public string Key => RentalTermsDefinition.ProcessorKey;
 
     /// <inheritdoc />
-    public string Label => "Rental terms with evidence";
+    public LocalizedText Label { get; } = ScfdLocalizedText.Of("Rental terms with evidence",
+        ru: "Условия аренды с цитатами", uz: "Ijara shartlari iqtiboslar bilan");
 
     /// <inheritdoc />
     public bool IsAiRequired => true;
@@ -58,7 +59,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             return error;
 
         return await ResolvePromptHashAsync(stage.Model!, stage.PromptVersion!.Value, cancellationToken) is null
-            ? AppErrorFactory.Conflict(PromptUnavailableMessage)
+            ? RentalTermsTexts.PromptUnavailable.ToError(AppErrorType.Conflict)
             : null;
     }
 
@@ -67,30 +68,30 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     {
         var error = await input.Trace.RunOperationAsync("resolve-model",
             () => Task.FromResult(ValidateInput(input)),
-            result => result is null ? new() : new(StepOperationStatus.Failed, Message: result.Message));
+            result => result is null ? new() : new(StepOperationStatus.Failed, Message: LocalizableText.Of(result)));
 
         if (error is not null)
-            return Failure(FetchOutcomeType.CapabilityUnavailable, error.Message);
+            return Failure(FetchOutcomeType.CapabilityUnavailable, LocalizableText.Of(error));
 
         if (string.IsNullOrWhiteSpace(input.Text))
             return await input.Trace.RunOperationAsync("call-model",
                 () => Task.FromResult(Complete(input, RentalTermsAnswer.Empty, truncated: false, run: null)),
-                _ => new(StepOperationStatus.Skipped, Input: 0, Message: "No saved description to process."));
+                _ => new(StepOperationStatus.Skipped, Input: 0, Message: RentalTermsTexts.SavedDescriptionMissing.ToText()));
 
         // A newer capture whose description did not change keeps the answer already checked, so the model is not paid again.
         if (await PostgresProcessingRepository.FindReusableAsync(services, input, Key, DescriptionHash(input.Text), cancellationToken) is { } stored)
             return await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(Reused(stored)),
                 _ => new(StepOperationStatus.Skipped, Input: 1, Output: 1,
-                    Message: "Reused the answer to an earlier capture with the same description."));
+                    Message: RentalTermsTexts.AnswerReused.ToText()));
 
         string route = input.Model!;
         int version = input.PromptVersion!.Value;
         string? promptHash = await input.Trace.RunOperationAsync("resolve-prompt",
             () => ResolvePromptHashAsync(route, version, cancellationToken),
-            hash => hash is null ? new(StepOperationStatus.Failed, Message: PromptUnavailableMessage) : new());
+            hash => hash is null ? new(StepOperationStatus.Failed, Message: RentalTermsTexts.PromptUnavailable.ToText()) : new());
 
         if (promptHash is null)
-            return Failure(FetchOutcomeType.CapabilityUnavailable, PromptUnavailableMessage);
+            return Failure(FetchOutcomeType.CapabilityUnavailable, RentalTermsTexts.PromptUnavailable.ToText());
 
         // The spend guard, when composed: at its limit the model is not called and the stage reports unavailable.
         var guard = services.GetService<IProcessingBudget>();
@@ -108,12 +109,12 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         {
             held?.Dispose();
             await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(0),
-                _ => new(StepOperationStatus.Skipped, Input: 0, Output: 0, Message: NoRoomMessage));
+                _ => new(StepOperationStatus.Skipped, Input: 0, Output: 0, Message: RentalTermsTexts.NoRoomInTime.ToText()));
 
             // The model was not asked, so the reading takes its turn again instead of failing.
             return new(new StepResult
             {
-                OutcomeType = FetchOutcomeType.FetchTimeout, Message = NoRoomMessage, IsDeferred = true,
+                OutcomeType = FetchOutcomeType.FetchTimeout, Message = RentalTermsTexts.NoRoomInTime.ToText(), IsDeferred = true,
                 RetryAfter = PostgresProcessingRepository.RetryDelay,
             });
         }
@@ -122,7 +123,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
         if (spend is not null && reservation is null)
         {
-            string exhausted = $"{ProcessingBudgetConstants.ExhaustedReason}: {spend.RefusalMessage()}";
+            LocalizableText exhausted = RentalTermsTexts.BudgetExhausted.ToText([("refusal", LocalizableText.Of(spend.Refusal()))]);
             await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(0),
                 _ => new(StepOperationStatus.Failed, Input: 0, Output: 0, Message: exhausted));
 
@@ -144,7 +145,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         }, cancellationToken), DescribeCall);
 
         if (response is not Result<AiRunModel>.Success { Value: var run })
-            return Failure(FetchOutcomeType.CapabilityUnavailable, "The pinned rental-terms prompt or model is unavailable.", canRetry: false);
+            return Failure(FetchOutcomeType.CapabilityUnavailable, RentalTermsTexts.PinnedModelUnavailable.ToText(), canRetry: false);
 
         reservation?.Settle(run.CostMicroUsd);
         if (run.Outcome != AiOutcome.Succeeded)
@@ -153,7 +154,7 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         var validated = await input.Trace.RunOperationAsync("validate-result", () => Task.FromResult(
             IsPinned(run, route, version, promptHash)
                 ? RentalTermEvidence.Parse(run.Output, input.Text, description.Length)
-                : (null, "Inference metadata did not match the pinned prompt and route.")),
+                : (null, RentalTermsTexts.InferenceUnpinned.ToText())),
             result => result.Item1 is null ? new(StepOperationStatus.Failed, Input: 1, Message: result.Item2)
                 : new(Input: 1, Output: 1));
 
@@ -165,9 +166,9 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     private AppError? ValidateInput(CaptureProcessInput input)
     {
         if (!input.ContentSource.IsAiAllowed)
-            return AppErrorFactory.Forbidden("Model processing is disabled for this source.");
+            return EngineErrorTexts.ModelProcessingOff.ToError(AppErrorType.Forbidden);
         if (!CanServe(input.ContentSource) || IsExplicitNonRental(input))
-            return AppErrorFactory.Validation("The rental-terms processor requires an OLX rental reading.");
+            return RentalTermsTexts.RentalReadingRequired.ToError(AppErrorType.Validation);
 
         return ConfigurationError(input.Model, input.PromptVersion);
     }
@@ -175,14 +176,14 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
     private AppError? ConfigurationError(string? route, int? version)
     {
         if (version is not > 0)
-            return AppErrorFactory.Validation("Set a positive rental-terms prompt version.");
+            return RentalTermsTexts.PromptVersionRequired.ToError(AppErrorType.Validation);
         if (!IsModelReference(route))
-            return AppErrorFactory.Validation("Use a rental-terms model route in provider/model format.");
+            return RentalTermsTexts.ModelRouteMalformed.ToError(AppErrorType.Validation);
         if (!options.Value.Models.Contains(route!, StringComparer.Ordinal))
-            return AppErrorFactory.Validation("Select a configured rental-terms model route.");
+            return RentalTermsTexts.ModelRouteNotConfigured.ToError(AppErrorType.Validation);
 
         return services.GetService<IAiRunner>() is null || services.GetService<IPromptsBroker>() is null
-            ? AppErrorFactory.Conflict("The shared AI runner or prompt registry is unavailable for rental terms.")
+            ? RentalTermsTexts.RunnerUnavailable.ToError(AppErrorType.Conflict)
             : null;
     }
 
@@ -250,20 +251,20 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         result is Result<AiRunModel>.Success { Value: var run }
             ? run.Outcome == AiOutcome.Succeeded ? new(Input: 1, Output: 1)
                 : new(StepOperationStatus.Failed, Input: 1, Output: 0, Message: CallFailure(run))
-            : new(StepOperationStatus.Failed, Input: 1, Output: 0, Message: "The pinned rental-terms prompt or model is unavailable.");
+            : new(StepOperationStatus.Failed, Input: 1, Output: 0, Message: RentalTermsTexts.PinnedModelUnavailable.ToText());
 
-    private static string CallFailure(AiRunModel run) => run.Outcome switch
+    private static LocalizableText CallFailure(AiRunModel run) => (run.Outcome switch
     {
-        AiOutcome.SchemaInvalid => "The model answer did not match the rental-terms schema.",
-        AiOutcome.Refused => "The provider refused rental-terms processing.",
+        AiOutcome.SchemaInvalid => RentalTermsTexts.AnswerOffSchema,
+        AiOutcome.Refused => RentalTermsTexts.ProviderRefused,
         _ => run.Attempts.LastOrDefault()?.ErrorKind switch
         {
-            AiErrorKind.NotConfigured or AiErrorKind.Unauthorized => "The configured rental-terms provider is unavailable.",
-            AiErrorKind.RateLimited => "The provider rate-limited rental-terms processing.",
-            AiErrorKind.Timeout => "The rental-terms model request timed out.",
-            _ => "The provider could not complete rental-terms processing.",
+            AiErrorKind.NotConfigured or AiErrorKind.Unauthorized => RentalTermsTexts.ProviderUnavailable,
+            AiErrorKind.RateLimited => RentalTermsTexts.ProviderRateLimited,
+            AiErrorKind.Timeout => RentalTermsTexts.ProviderTimedOut,
+            _ => RentalTermsTexts.ProviderFailed,
         },
-    };
+    }).ToText();
 
     private static FetchOutcomeType FailedOutcome(AiRunModel run) => run.Outcome switch
     {
@@ -276,10 +277,10 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         },
     };
 
-    private static CaptureProcessResult Failure(FetchOutcomeType outcome, string message, AiRunModel? run = null, bool canRetry = true)
+    private static CaptureProcessResult Failure(FetchOutcomeType outcome, LocalizableText message, AiRunModel? run = null, bool canRetry = true)
     {
         if (run?.Attempts.LastOrDefault()?.Id is { } inferenceId && inferenceId != Guid.Empty)
-            message += $" AI inference {inferenceId:D}.";
+            message = RentalTermsTexts.WithInference.ToText([("reason", message), ("inference", inferenceId)]);
 
         return new(new StepResult { OutcomeType = outcome, Message = message, ResourceUsage = ResourceUsage(run) }, CanRetry: canRetry);
     }

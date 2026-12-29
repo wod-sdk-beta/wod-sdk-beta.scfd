@@ -36,9 +36,9 @@ internal sealed partial class HostUnpauser(
 
         if (host is null && lanes.Count == 0
             && (lane is null || !await PostgresHostRepository.HasLanesAsync(connection, transaction, hostKey, ct)))
-            return Result<HostUnpause>.Fail(AppErrorFactory.NotFound($"No host '{hostKey}': the engine has planned no work for it."));
+            return Result<HostUnpause>.Fail(EngineErrorTexts.HostUnknown.ToError(AppErrorType.NotFound, [("host", hostKey)]));
         if (lane is not null && lanes.Count == 0)
-            return Result<HostUnpause>.Fail(AppErrorFactory.NotFound($"Host '{hostKey}' has no lane '{lane}'."));
+            return Result<HostUnpause>.Fail(EngineErrorTexts.LaneUnknown.ToError(AppErrorType.NotFound, [("host", hostKey), ("lane", lane)]));
 
         await PostgresHostRepository.LiftPauseAsync(connection, transaction, hostKey, lane, now, ct);
         await transaction.CommitAsync(ct);

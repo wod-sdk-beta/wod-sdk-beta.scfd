@@ -64,7 +64,7 @@ internal sealed class WorkCompletion(
             return false;
         }
 
-        RunReasonType? limit = await LimitAsync(connection, transaction, claim, now, ct);
+        (RunReasonType? limit, int used) = await LimitAsync(connection, transaction, claim, now, ct);
         // A full run takes nothing more; a result fetched as the run met another limit is stored before the run stops.
         bool isFull = limit == RunReasonType.ItemLimit;
         bool ok = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone;
@@ -93,7 +93,6 @@ internal sealed class WorkCompletion(
         var refusals = new List<Exception>();
         if (result.OutcomeType == FetchOutcomeType.Ok)
         {
-            int used = await PostgresRunRepository.ReadSavedCountAsync(connection, transaction, claim.Item.RunId, ct);
             int remaining = claim.Frozen.Type == WorkType.PostPreviewCapture ? readings.Count
                 : Math.Max(0, (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems) - used);
             foreach ((Capture capture, PostEnvelope envelope) in readings)
@@ -141,10 +140,10 @@ internal sealed class WorkCompletion(
                 if (key is null)
                     continue;
 
-                Result<PostModel> observed = await posts.ObserveLinkAsync(connection, transaction, claim.Item.ContentSourceId,
+                Result<Guid> observed = await posts.ObserveLinkAsync(connection, transaction, claim.Item.ContentSourceId,
                     observation with { ExternalKey = key }, claim.Item.RunId, ct);
 
-                if (observed is Result<PostModel>.Failure failure)
+                if (observed is Result<Guid>.Failure failure)
                     throw new StoreRefusalException(failure.Error);
             }
 
@@ -240,13 +239,13 @@ internal sealed class WorkCompletion(
                 WorkType.PostPreviewCapture => new StepOperationResult(Input: result.Next.Count, Output: discovered, Message: trace.Refused),
                 WorkType.PostContentProcessing => new StepOperationResult(Input: 1, Output: savedResults),
                 _ => new StepOperationResult(Input: readings.Count, Output: captured + unchanged,
-                    Message: result.OutcomeType is FetchOutcomeType.Gone ? "Marked the detail as gone." : trace.Refused),
+                    Message: result.OutcomeType is FetchOutcomeType.Gone ? RunStepTexts.MarkedGone.ToText() : trace.Refused),
             };
-            trace.End(index, isFull ? new(StepOperationStatus.Skipped, Message: "The run reached its limit before saving.") : measurement);
+            trace.End(index, isFull ? new(StepOperationStatus.Skipped, Message: RunStepTexts.LimitBeforeSaving.ToText()) : measurement);
         }
         // The item and the run say why a capture was left out, each reason once.
-        string? message = refusals.Count == 0 ? result.Message
-            : string.Join(' ', new[] { result.Message }.Concat(refusals.Select(RefusalMessage).Distinct()).OfType<string>());
+        LocalizableText? message = refusals.Select(RefusalMessage).Distinct().Aggregate(result.Message, (said, refusal) =>
+            said is null ? refusal : RunStepTexts.Pair.ToText([("first", said), ("second", refusal)]));
         await PostgresWorkItemRepository.RecordResultAsync(connection, transaction, claim, result, new(
             State: deferred ? "queued" : ok ? "done" : refused ? "blocked" : "failed", IsDeferred: deferred, ResumeAt: resumeAt, IsOk: ok,
             IsNotYet: isNotYet, Message: message, Captured: captured, Created: created, Unchanged: unchanged, Discovered: discovered,
@@ -261,12 +260,12 @@ internal sealed class WorkCompletion(
         }
 
         if (await PostgresWorkItemRepository.HasOpenAsync(connection, transaction, claim.Item.RunId, ct))
-            limit ??= await LimitAsync(connection, transaction, claim, now, ct);
+            limit ??= (await LimitAsync(connection, transaction, claim, now, ct)).Limit;
 
         bool isEnded = stopForHost || limit is not null;
         if (isEnded)
             await PostgresRunRepository.EndOpenWorkAsync(connection, transaction, claim.Item.RunId,
-                StoredText.Clean(result.Message) ?? "Run limit reached.", limit ?? RunReasonType.SourceOutcome, now, ct);
+                StoredText.Clean(result.Message?.Text) ?? RunStepTexts.LimitReached.Text, limit ?? RunReasonType.SourceOutcome, now, ct);
 
         // The verdict comes with the terminal write, so only the transaction that finished the run judges it.
         string? verdict = null;
@@ -302,7 +301,7 @@ internal sealed class WorkCompletion(
         }
         catch (PostgresException error) when (EngineExceptions.IsRejectedData(error))
         {
-            refusal = error;
+            refusal = ModulePostBroker.KeyProblem(error, capture) is { } problem ? new StoreRefusalException(problem) : error;
         }
 
         await transaction.RollbackAsync(CaptureSavepoint, ct);
@@ -311,12 +310,12 @@ internal sealed class WorkCompletion(
     }
 
     /// <summary>Says why the store refused a result, without any text of the post.</summary>
-    internal static string RefusalMessage(Exception refusal) =>
-        refusal is StoreRefusalException ? refusal.Message : $"The store rejected the data ({ExceptionNames.NameOf(refusal)}).";
+    internal static LocalizableText RefusalMessage(Exception refusal) => refusal is StoreRefusalException { Error: var error }
+        ? LocalizableText.Of(error) : RunStepTexts.DataRejected.ToText([("exception", ExceptionNames.NameOf(refusal))]);
 
-    /// <summary>Returns the limit the run has reached, or null while it may work on.</summary>
+    /// <summary>Reads the limit the run has reached, null while it may work on, and how many captures it saved.</summary>
     /// <remarks>Time counts while a claim works, at most a lease each, never while the host is waited for.</remarks>
-    private async Task<RunReasonType?> LimitAsync(
+    private async Task<(RunReasonType? Limit, int Saved)> LimitAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         WorkClaim claim,
@@ -329,15 +328,15 @@ internal sealed class WorkCompletion(
 
         if (claim.Frozen.Type is not (WorkType.PostPreviewCapture or WorkType.PostContentProcessing)
             && saved >= (limits.MaxItems ?? options.Value.MaxItems))
-            return RunReasonType.ItemLimit;
+            return (RunReasonType.ItemLimit, saved);
         if (requests >= (limits.MaxRequests ?? options.Value.MaxRequests))
-            return RunReasonType.RequestLimit;
+            return (RunReasonType.RequestLimit, saved);
         if (bytes >= (limits.MaxBytes ?? options.Value.MaxBytes))
-            return RunReasonType.ByteLimit;
+            return (RunReasonType.ByteLimit, saved);
         if (worked >= (limits.MaxDuration ?? options.Value.MaxDuration))
-            return RunReasonType.TimeLimit;
+            return (RunReasonType.TimeLimit, saved);
 
-        return null;
+        return (null, saved);
     }
 
     private static async Task<DateTimeOffset?> RateLimitedCaptureResumeAtAsync(NpgsqlConnection connection,
@@ -398,7 +397,7 @@ internal sealed class WorkCompletion(
     /// <summary>Carries the post store's refusal of a capture or an observation, with its message.</summary>
     internal sealed class StoreRefusalException(AppError error) : Exception(error.Message)
     {
-        /// <summary>Gets the kind of the store's error.</summary>
-        internal AppErrorType ErrorType => error.Type;
+        /// <summary>Gets the store's error.</summary>
+        internal AppError Error => error;
     }
 }

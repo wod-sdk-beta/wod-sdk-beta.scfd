@@ -37,14 +37,14 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
         if (!TelegramChannels.TryReadPreview(document.FinalUrl, out string username, out long? before))
-            return Failure("The document is not a public Telegram channel preview page.");
+            return Refused(TelegramTexts.NotChannelPreview);
         if (document.ContentType is { Length: > 0 } type && !type.Contains("html", StringComparison.OrdinalIgnoreCase))
-            return Failure("The Telegram preview answered something other than HTML.");
+            return Refused(TelegramTexts.PreviewNotHtml);
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
 
         if (html.QuerySelector(".tgme_channel_history") is null)
-            return Failure("The page has no Telegram message history: the channel's preview is off, or the page is not a channel.");
+            return Refused(TelegramTexts.HistoryMissing);
 
         var captures = new List<Capture>();
         var seen = new HashSet<long>();
@@ -158,7 +158,7 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
 
     private static string Collapse(string? value) => Spaces().Replace(value ?? string.Empty, " ").Trim();
 
-    private static Result<CaptureReadResult> Failure(string message) => Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
 
     [GeneratedRegex("^(?<name>[A-Za-z][A-Za-z0-9_]{3,31})/(?<id>[0-9]{1,12})$", RegexOptions.CultureInvariant)]
     private static partial Regex DataPost();

@@ -102,7 +102,7 @@ public sealed class InstagramClientTests
         var result = await Client(http, Settings()).ReadAsync("teplofest");
 
         result.OutcomeType.Should().Be(expected);
-        result.Message.Should().NotContain("sensitive-provider-detail");
+        result.Message!.Text.Should().NotContain("sensitive-provider-detail");
         if (expected == FetchOutcomeType.RateLimited) result.RetryAfter.Should().Be(TimeSpan.FromMinutes(15));
         http.Calls.Should().ContainSingle();
     }

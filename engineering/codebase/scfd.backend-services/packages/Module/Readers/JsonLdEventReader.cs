@@ -21,7 +21,7 @@ public sealed class JsonLdEventReader : ICaptureReader
         var (nodes, warnings, locale, canonical) = ReadNodes(document);
         var events = nodes.Where(ReaderSupport.IsEvent).ToList();
 
-        if (events.Count == 0) return Task.FromResult(ReaderSupport.Invalid("JSON-LD Event"));
+        if (events.Count == 0) return Task.FromResult(ReaderSupport.NotValid("JSON-LD Event"));
 
         var captures = new List<Capture>();
         foreach (var node in events)

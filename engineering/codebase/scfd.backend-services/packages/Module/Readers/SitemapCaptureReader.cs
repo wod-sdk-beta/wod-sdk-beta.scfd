@@ -27,7 +27,7 @@ public sealed class SitemapCaptureReader : ICaptureReader
             var xml = ReaderSupport.Xml(ReaderSupport.Decode(document));
             var name = xml.Root?.Name.LocalName;
 
-            if (name is not ("urlset" or "sitemapindex")) return Task.FromResult(ReaderSupport.Invalid("sitemap"));
+            if (name is not ("urlset" or "sitemapindex")) return Task.FromResult(ReaderSupport.NotValid("sitemap"));
 
             var discovered = new List<DiscoveredUrl>();
             var isComplete = true;
@@ -48,6 +48,6 @@ public sealed class SitemapCaptureReader : ICaptureReader
 
             return Task.FromResult(Result<CaptureReadResult>.Ok(new() { Discovered = discovered.DistinctBy(value => value.Url).ToList(), IsComplete = isComplete }));
         }
-        catch (XmlException) { return Task.FromResult(ReaderSupport.Invalid("sitemap")); }
+        catch (XmlException) { return Task.FromResult(ReaderSupport.NotValid("sitemap")); }
     }
 }

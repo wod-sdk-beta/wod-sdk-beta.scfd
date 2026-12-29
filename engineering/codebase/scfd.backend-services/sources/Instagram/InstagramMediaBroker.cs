@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
 using WoD.Sdk.Beta.Be.Integrations.Instagram;
@@ -32,16 +33,16 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
                 ? new InstagramMediaPage
                 {
                     OutcomeType = FetchOutcomeType.CapabilityUnavailable,
-                    Message = "Configure the Scfd:Instagram endpoint, token, account ID, API version and request budget.",
+                    Message = InstagramTexts.NotConfigured.ToText(),
                 }
                 : null),
-            result => result is null ? new(Message: "Configured credentials are available.")
+            result => result is null ? new(Message: InstagramTexts.CredentialsAvailable.ToText())
                 : new(StepOperationStatus.Failed, Message: result.Message));
 
         if (rejected is not null)
             return rejected;
         if (InstagramPublishers.Normalize([username]).Count != 1 || pageSize is < 1 or > 50)
-            return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = "The saved Instagram pipeline needs a valid publisher and a page size from 1 to 50." };
+            return new() { OutcomeType = FetchOutcomeType.NotApproved, Message = InstagramTexts.RequestInvalid.ToText() };
 
         var (response, appUsage) = await Trace("fetch", () => InstagramQuotaHandler.MeasureAsync(() => client.GetBusinessDiscoveryMediaAsync(new()
         {
@@ -50,10 +51,10 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
         }, cancellationToken)), sample => sample.Result.Match(
             success => new StepOperationResult(Input: checked((int)success.Diagnostics.Requests), Output: success.Media.Count,
                 HttpStatus: success.Diagnostics.HttpStatus, Message: sample.AppUsagePercent >= InstagramCollectionLimits.QuotaPausePercent
-                    ? $"Meta app quota reached {sample.AppUsagePercent}%. Pausing queued requests for at least 5 minutes." : null),
+                    ? InstagramTexts.QuotaPaused.ToText([("percent", sample.AppUsagePercent)]) : null),
             failure => new StepOperationResult(StepOperationStatus.Failed, Input: checked((int)failure.Diagnostics.Requests),
                 HttpStatus: failure.Diagnostics.HttpStatus, Message: failure.Diagnostics.ProviderCode is int code
-                    ? $"{failure.Message} Meta error code {code}." : failure.Message)));
+                    ? InstagramTexts.MetaErrorCode.ToText([("message", failure.Message), ("code", code)]) : failure.Message)));
 
         return await Trace("map-response", () => Task.FromResult(response.Match(
             success => FromDiagnostics(success.Diagnostics) with

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -25,30 +26,30 @@ internal static class CaptureProcessingService
         var processor = CaptureProcessors.Resolve(services, frozen.Stage);
 
         if (processor is null)
-            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "The capture processor is unavailable." });
+            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = EngineErrorTexts.ProcessorMissing.ToText() });
 
         // Source opt-out applies to already queued work too; the frozen run is provenance, not the current switch.
         var registry = services.GetRequiredService<IRegistrationBroker>();
 
         if (await registry.GetContentSourceAsync(frozen.ContentSource.Id, ct) is not Result<ContentSourceModel>.Success { Value: var source })
-            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "The source is unavailable." });
+            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = RunStepTexts.SourceMissing.ToText() });
 
         // A manual source keeps a run started by hand, but no longer a scheduled one queued before the switch.
         bool automatic = source.ModelProcessingModeType == ModelProcessingModeType.Manual
             && await PostgresProcessingRepository.IsScheduledAsync(database, item.RunId, ct);
 
         if (CaptureProcessors.Preflight(processor, source, frozen.Stage!, automatic) is { } error)
-            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = error.Message });
+            return new(new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = LocalizableText.Of(error) });
 
         var (capture, link) = PostgresProcessingRepository.InputIds(item);
         var reading = await trace.RunAsync("load-capture",
             () => PostgresProcessingRepository.LoadReadingAsync(database, frozen, item, capture, link, ct),
             value => new(value is null ? StepOperationStatus.Skipped : StepOperationStatus.Completed,
                 Input: 1, Output: value is null ? 0 : 1,
-                Message: value is null ? "The source has a newer capture." : null));
+                Message: value is null ? RunStepTexts.CaptureOutdated.ToText() : null));
 
         if (reading is null)
-            return new(new StepResult { OutcomeType = FetchOutcomeType.Gone, Message = "The source has a newer capture." });
+            return new(new StepResult { OutcomeType = FetchOutcomeType.Gone, Message = RunStepTexts.CaptureOutdated.ToText() });
 
         var saved = reading.Value;
         var envelope = await trace.RunAsync("deserialize-capture", () =>

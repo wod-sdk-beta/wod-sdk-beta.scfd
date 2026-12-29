@@ -16,8 +16,6 @@ internal sealed class SourceFetchHandler(
     CookieContainer? cookies = null,
     RouteRobotsCache? robotsByRoute = null) : HttpMessageHandler
 {
-    private const string DecodeMessage = "The response used a content encoding the fetcher cannot decode, or its encoded body was corrupt.";
-
     private readonly HostTurnService turns = new(transports, hosts, options, challenges, clock, timeProvider, cookies, robotsByRoute ?? new());
     private readonly FetchRouteClient client = new(options, challenges, clock);
     private readonly HostReplyService replies = new(options, clock, timeProvider);
@@ -30,14 +28,14 @@ internal sealed class SourceFetchHandler(
         Uri? uri = request.RequestUri;
 
         if (!DestinationRules.IsWebUri(uri) || request.Method != HttpMethod.Get && request.Method != HttpMethod.Head)
-            return SyntheticResponseFactory.Create(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadRequest, "Only absolute HTTP(S) page reads are supported.");
+            return SyntheticResponseFactory.Create(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadRequest, FetchTexts.ReadUnsupported.ToText());
 
         var policy = request.Options.TryGetValue(SourceFetchMetadata.RequestKey, out var supplied)
             ? supplied
             : new FetchRequest { Uri = uri };
 
         if (policy.DestinationPolicy is not null && !policy.DestinationPolicy.IsAllowed(uri))
-            return SyntheticResponseFactory.Create(request, FetchOutcomeType.NotApproved, HttpStatusCode.BadRequest, "The source does not permit this page route.");
+            return SyntheticResponseFactory.Create(request, FetchOutcomeType.NotApproved, HttpStatusCode.BadRequest, FetchTexts.PageNotPermitted.ToText());
 
         // The deadline is kept here, not on the client, so a host that never answered is told from a caller's cancel.
         using var expiry = new CancellationTokenSource(options.Timeout, timeProvider);
@@ -51,24 +49,24 @@ internal sealed class SourceFetchHandler(
         catch (FetchTransportUnavailableException)
         {
             return SyntheticResponseFactory.Create(request, FetchOutcomeType.CapabilityUnavailable, HttpStatusCode.ServiceUnavailable,
-                "The configured route or session is unavailable. Check its provider settings.");
+                FetchTexts.RouteUnavailable.ToText());
         }
         catch (HttpRequestException error) when (DestinationRules.IsBlocked(error))
         {
-            return SyntheticResponseFactory.Create(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadRequest, "Destination failed the public-network policy.");
+            return SyntheticResponseFactory.Create(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadRequest, FetchTexts.AddressNotPublic.ToText());
         }
         catch (ResponseTooLargeException)
         {
             return SyntheticResponseFactory.Create(request, FetchOutcomeType.ResponseTooLarge, HttpStatusCode.RequestEntityTooLarge,
-                "Response exceeded the configured byte limit.");
+                FetchTexts.BodyTooLarge.ToText());
         }
         catch (ResponseDecodeException)
         {
-            return SyntheticResponseFactory.Create(request, FetchOutcomeType.DecodeError, HttpStatusCode.BadGateway, DecodeMessage);
+            return SyntheticResponseFactory.Create(request, FetchOutcomeType.DecodeError, HttpStatusCode.BadGateway, FetchTexts.EncodingUnreadable.ToText());
         }
         catch (Exception error) when (error is HttpRequestException or IOException)
         {
-            return SyntheticResponseFactory.Create(request, FetchOutcomeType.NetworkError, HttpStatusCode.BadGateway, "Direct connection failed.", counters.PausedFor);
+            return SyntheticResponseFactory.Create(request, FetchOutcomeType.NetworkError, HttpStatusCode.BadGateway, FetchTexts.ConnectionFailed.ToText(), counters.PausedFor);
         }
         catch (OperationCanceledException) when (expiry.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
@@ -76,7 +74,7 @@ internal sealed class SourceFetchHandler(
                 throw;
 
             TimeSpan wait = counters.NextStartAt - clock.UtcNow ?? TimeSpan.Zero;
-            return SyntheticResponseFactory.NotAsked(request, WaitRules.Longer(wait, options.MinimumDelay), SyntheticResponseFactory.NotAskedMessage);
+            return SyntheticResponseFactory.NotAsked(request, WaitRules.Longer(wait, options.MinimumDelay), FetchTexts.NotAsked.ToText());
         }
         finally
         {
@@ -147,7 +145,7 @@ internal sealed class SourceFetchHandler(
                     {
                         if (signIn is null)
                             return SyntheticResponseFactory.Create(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadGateway,
-                                "Redirect left the source host or violated its transport policy.");
+                                FetchTexts.RedirectRefused.ToText());
 
                         lease ??= await turns.LockAsync(fetch.Host);
                         return RefuseAtSignIn(request, lease.State, signIn);

@@ -34,7 +34,7 @@ internal sealed class FetchHostGate(
         if (answered is null || response.Document is not { } document)
             return response;
         if (!answered.FinalUrl.IsAbsoluteUri || !string.Equals(answered.FinalUrl.IdnHost.TrimEnd('.'), request.Uri.IdnHost.TrimEnd('.'), StringComparison.OrdinalIgnoreCase))
-            return new FetchResponse { OutcomeType = FetchOutcomeType.InvalidRedirect, Message = "The read left the source host.", ResourceUsage = response.ResourceUsage };
+            return new FetchResponse { OutcomeType = FetchOutcomeType.InvalidRedirect, Message = FetchTexts.LeftHost.ToText(), ResourceUsage = response.ResourceUsage };
 
         return response with { Document = document with { FinalUrl = answered.FinalUrl } };
     }

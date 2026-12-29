@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
@@ -72,11 +73,11 @@ internal sealed partial class WorkExecutor(
             if (broker is null)
                 result = new StepResult
                 {
-                    OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "No broker is registered for the frozen step.",
+                    OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = RunStepTexts.BrokerMissing.ToText(),
                     IsDeferred = true, RetryAfter = BrokerRetry,
                 };
             else if (claim.Plan.Requirements.RenderNeedType == RenderNeedType.Required && context.Browser is null)
-                result = new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "No browser renderer is registered." };
+                result = new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = RunStepTexts.RendererMissing.ToText() };
             else if (broker.OperationKeys.Count > 0)
                 result = await broker.ExecuteAsync(claim.Item, context, lifetime.Token);
             else
@@ -85,7 +86,7 @@ internal sealed partial class WorkExecutor(
                             ? StepOperationStatus.Completed : StepOperationStatus.Failed,
                         Input: 1, Output: value.Captures.Count, Message: value.OutcomeType.ToString()));
             if (result.OutcomeType == FetchOutcomeType.RenderRequired && context.Browser is null)
-                result = result with { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "This page needs the unbound browser renderer." };
+                result = result with { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = RunStepTexts.RendererUnbound.ToText() };
             StepSignal? refusal = context.Signals.LastOrDefault(signal => WorkCompletion.IsRefusal(signal.OutcomeType));
             if (refusal is not null)
                 result = result with { OutcomeType = refusal.OutcomeType, ChallengeType = refusal.ChallengeType, RetryAfter = refusal.RetryAfter, Captures = [], Next = [], Links = [] };
@@ -114,7 +115,7 @@ internal sealed partial class WorkExecutor(
                 }, count => new(Input: captures.Count, Output: count));
             }
             if (claim.Frozen.Type == WorkType.PostFollowUpCapture && result.OutcomeType == FetchOutcomeType.Ok && readings.Count == 0)
-                result = result with { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The listing did not yield a capture." };
+                result = result with { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = RunStepTexts.CaptureMissing.ToText() };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -124,7 +125,7 @@ internal sealed partial class WorkExecutor(
         {
             result = new StepResult
             {
-                OutcomeType = FetchOutcomeType.FetchTimeout, Message = "The step exceeded its claim time budget.", ResourceUsage = context.Observed,
+                OutcomeType = FetchOutcomeType.FetchTimeout, Message = RunStepTexts.StepTimedOut.ToText(), ResourceUsage = context.Observed,
             };
         }
         catch (Exception error)
@@ -133,7 +134,7 @@ internal sealed partial class WorkExecutor(
             LogStepFailed(claim.Item.StepKey, claim.Item.RunId, ExceptionNames.NameOf(error), stackTrace);
             result = new StepResult
             {
-                OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The step could not read its content. See the host log.",
+                OutcomeType = FetchOutcomeType.UnexpectedContent, Message = RunStepTexts.StepUnreadable.ToText(),
                 ResourceUsage = context.Observed,
             };
         }
@@ -161,7 +162,7 @@ internal sealed partial class WorkExecutor(
         }
         catch (OperationCanceledException)
         {
-            processed = new(new StepResult { OutcomeType = FetchOutcomeType.FetchTimeout, Message = "Processing exceeded the claim time budget." },
+            processed = new(new StepResult { OutcomeType = FetchOutcomeType.FetchTimeout, Message = RunStepTexts.ProcessingTimedOut.ToText() },
                 CanRetry: CaptureProcessors.Resolve(services, claim.Frozen.Stage)?.IsAiRequired is not true);
         }
         catch (Exception error)
@@ -170,7 +171,7 @@ internal sealed partial class WorkExecutor(
             processed = new(new StepResult
                 {
                     OutcomeType = FetchOutcomeType.UnexpectedContent,
-                    Message = $"The processing result could not be read ({ExceptionNames.NameOf(error)}).",
+                    Message = RunStepTexts.ProcessingUnreadable.ToText([("exception", ExceptionNames.NameOf(error))]),
                 },
                 CanRetry: CaptureProcessors.Resolve(services, claim.Frozen.Stage)?.IsAiRequired is not true);
         }
@@ -191,6 +192,8 @@ internal sealed partial class WorkExecutor(
             _ => readings.Count > 0 ? "save-capture" : null,
         } : null;
         int? index = operation is null ? null : await trace.BeginAsync(operation);
+        // The completion may wait long for its locks.
+        await trace.PublishEndAsync();
 
         try
         {
@@ -201,10 +204,10 @@ internal sealed partial class WorkExecutor(
             && (error is WorkCompletion.StoreRefusalException || EngineExceptions.IsRejectedData(error)))
         {
             // The refused completion rolled back; a fresh fenced one fails the item, since the same data is refused again.
-            string message = WorkCompletion.RefusalMessage(error);
+            LocalizableText message = WorkCompletion.RefusalMessage(error);
             LogResultRefused(claim.Item.WorkItemId, claim.Item.RunId, ExceptionNames.NameOf(error));
             if (index is int refusedOperation)
-                trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: trace.Refused is { } captures ? $"{message} {captures}" : message));
+                trace.End(refusedOperation, new(StepOperationStatus.Failed, Message: trace.Refused is { } captures ? RunStepTexts.Pair.ToText([("first", message), ("second", captures)]) : message));
             StepResult refused = result with
             {
                 OutcomeType = FetchOutcomeType.UnexpectedContent, Message = message, ChallengeType = null, Captures = [], Next = [],

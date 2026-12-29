@@ -4,8 +4,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -78,22 +80,22 @@ internal sealed partial class WorkClaimer(
 
         StepItem item = due.Item;
         WorkClaim? claim = null;
-        string? unrunnable = null;
+        LocalizableText? unrunnable = null;
         // A gated resume, a refused start or a missing broker asked for nothing; an item that failed so is never claimed again.
         int counted = item.Attempt - due.UncountedAttempts;
         Exception? failure;
 
         if (counted >= MaxAttemptsPerItem)
-            unrunnable = $"The item was claimed {counted} times without finishing; it is not claimed again.";
+            unrunnable = RunStepTexts.ClaimedOut.ToText([("count", counted)]);
         else if ((failure = Read(due.Frozen, out FrozenRun? frozen)) is not null
                  || frozen is not { Pipeline: not null, ContentSource: not null })
-            unrunnable = Unreadable("The run's frozen settings", failure);
+            unrunnable = Unreadable(RunStepTexts.SettingsUnreadable, RunStepTexts.SettingsUnreadableAt, RunStepTexts.SettingsIncomplete, failure);
         else if ((failure = Read(due.Plan, out ResolvedPlan? plan)) is not null || plan is null)
-            unrunnable = Unreadable("The item's step plan", failure);
+            unrunnable = Unreadable(RunStepTexts.PlanUnreadable, RunStepTexts.PlanUnreadableAt, RunStepTexts.PlanIncomplete, failure);
         else
             claim = new WorkClaim(item, frozen, plan, RandomNumberGenerator.GetHexString(32, lowercase: true));
 
-        string? overtaken = claim is null ? null : await ReadOvertakenAsync(connection, transaction, item, due.Type, ct);
+        LocalizableText? overtaken = claim is null ? null : await ReadOvertakenAsync(connection, transaction, item, due.Type, ct);
 
         if (claim is null || overtaken is not null)
         {
@@ -103,7 +105,7 @@ internal sealed partial class WorkClaimer(
             await transaction.CommitAsync(ct);
             if (overtaken is null)
             {
-                LogWorkItemFailed(item.WorkItemId, item.RunId, unrunnable);
+                LogWorkItemFailed(item.WorkItemId, item.RunId, unrunnable?.Text);
                 await ReleaseTargetAsync(connection, item, due.Type, now, ct);
             }
 
@@ -123,11 +125,11 @@ internal sealed partial class WorkClaimer(
     }
 
     /// <summary>Reads a stored JSON document, or returns why it does not read.</summary>
-    private static Exception? Read<T>(string json, out T? value) where T : class
+    private static Exception? Read<T>(byte[] json, out T? value) where T : class
     {
         try
         {
-            value = JsonSerializer.Deserialize<T>(json, JsonOptionsConstants.Default);
+            value = StoreJson.Deserialize<T>(json, JsonOptionsConstants.Default);
             return null;
         }
         catch (Exception error) when (error is JsonException or NotSupportedException)
@@ -138,33 +140,33 @@ internal sealed partial class WorkClaimer(
     }
 
     /// <summary>Says which stored document did not read and why, by the exception's type and JSON path only.</summary>
-    private static string Unreadable(string what, Exception? error) => error switch
+    private static LocalizableText Unreadable(ErrorText unreadable, ErrorText unreadableAt, ErrorText incomplete, Exception? error) => error switch
     {
-        JsonException { Path: { Length: > 0 } path } => $"{what} could not be read ({error.GetType().Name} at {path}).",
-        not null => $"{what} could not be read ({error.GetType().Name}).",
-        null => $"{what} could not be read (the document is incomplete).",
+        JsonException { Path: { Length: > 0 } path } => unreadableAt.ToText([("exception", error.GetType().Name), ("path", path)]),
+        not null => unreadable.ToText([("exception", error.GetType().Name)]),
+        null => incomplete.ToText(),
     };
 
     /// <summary>Says why a claimed item needs no request any more, or null while its page is still to be read.</summary>
     /// <remarks>Another run may read it while this one waits, as under a paused pipeline, which holds nothing.</remarks>
-    private static async Task<string?> ReadOvertakenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
+    private static async Task<LocalizableText?> ReadOvertakenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
         WorkType? type, CancellationToken ct)
     {
         if (type == WorkType.Check && PostgresDiscoveryRepository.PayloadId(item, "linkId") is { } link)
             return await PostgresLinkRepository.IsCheckedSinceQueuedAsync(connection, transaction, link, item.WorkItemId, ct)
-                ? "The link was checked after this item was queued; nothing was requested." : null;
+                ? RunStepTexts.LinkCheckedSince.ToText() : null;
 
         // A follow-up's listing stays its run's until a read releases it or another run takes it.
         if (type == WorkType.PostFollowUpCapture && PostgresDiscoveryRepository.PayloadId(item, "discoveryId") is { } listing)
             return await PostgresDiscoveryRepository.HasLostReservationAsync(connection, transaction, listing, item.RunId, ct)
-                ? "Another run took this listing over; nothing was requested." : null;
+                ? RunStepTexts.ListingTakenOver.ToText() : null;
 
         return null;
     }
 
     /// <summary>Ends an item that needs no request as done and finishes its run if none is left.</summary>
     private static async Task<string?> FinishUnreadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
-        string message, DateTimeOffset now, CancellationToken ct)
+        LocalizableText message, DateTimeOffset now, CancellationToken ct)
     {
         await PostgresWorkItemRepository.EndUnreadAsync(connection, transaction, item, message, now, ct);
 
@@ -173,7 +175,7 @@ internal sealed partial class WorkClaimer(
 
     /// <summary>Fails an item that cannot run and finishes its run if none is left; returns the verdict then.</summary>
     private static async Task<string?> FailUnrunnableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
-        string message, DateTimeOffset now, CancellationToken ct)
+        LocalizableText message, DateTimeOffset now, CancellationToken ct)
     {
         await PostgresWorkItemRepository.FailUnclaimedAsync(connection, transaction, item, message, now, ct);
 

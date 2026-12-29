@@ -6,6 +6,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -17,6 +18,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Etagi;
 public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "etagi-html@1";
+    private const string Site = "Etagi";
     private const string StatePrefix = "var data=";
     private const string AfterSsrPrefix = "var afterSsrData=";
     private const string ApartmentClass = "flats";
@@ -69,23 +71,23 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         CancellationToken cancellationToken = default)
     {
         if (!CanRead(document) || !IsAllowed(document.RequestUrl))
-            return Invalid("Use a public Etagi Tashkent apartment catalog or ad page.");
+            return Refused(PageTexts.ApartmentAddressRequired.ToError(AppErrorType.Validation, [("site", Site)]));
 
         AdRef? ad = AdPage(document.FinalUrl);
         CatalogRef? catalog = CatalogPage(document.FinalUrl);
 
         if (ad != AdPage(document.RequestUrl) || catalog != CatalogPage(document.RequestUrl))
-            return Invalid("Etagi redirected to another ad or catalog page.");
+            return Refused(PageTexts.AdOrCatalogRedirected.ToError(AppErrorType.Validation, [("site", Site)]));
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(
             Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
 
         if (html.QuerySelector("#challenge-form, #cf-challenge-running, form[action*='captcha'], iframe[src*='captcha']") is not null)
-            return Invalid("Etagi returned an access challenge.");
+            return Refused(PageTexts.Challenged.ToError(AppErrorType.Validation, [("site", Site)]));
 
         JsonElement state = Script(html, StatePrefix);
         if (state.ValueKind != JsonValueKind.Object)
-            return Invalid("The Etagi page carries no readable page state.");
+            return Refused(EtagiTexts.StateMissing);
 
         return ad is null ? Discover(catalog!.Value, state) : ReadAd(document, html, state, ad.Value);
     }
@@ -97,12 +99,12 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         JsonElement items = SourceJson.Property(SourceJson.Property(state, "lists"), list);
 
         if (SourceJson.Scalar(SourceJson.Property(state, "settings"), "url") != CatalogPath(catalog.TransactionType) || items.ValueKind != JsonValueKind.Array)
-            return Invalid("The page is not the requested Etagi Tashkent apartment catalog.");
+            return Refused(PageTexts.ApartmentCatalogMismatch.ToError(AppErrorType.Validation, [("site", Site)]));
 
         int limit = SourceNumbers.WholeNumber(SourceJson.Scalar(filter, "limit")) ?? 0;
         int offset = SourceNumbers.WholeNumber(SourceJson.Scalar(filter, "offset")) ?? 0;
         if (limit <= 0 || offset != (catalog.Page - 1) * limit)
-            return Invalid("The Etagi catalog did not return the requested page.");
+            return Refused(PageTexts.CatalogPageOther.ToError(AppErrorType.Validation, [("site", Site)]));
 
         string deal = DealKey(catalog.TransactionType);
         var discovered = new List<DiscoveredUrl>();
@@ -118,7 +120,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         }
 
         if (discovered.Count == 0)
-            return Invalid("The Etagi catalog page lists no ads.");
+            return Refused(PageTexts.CatalogPageEmpty.ToError(AppErrorType.Validation, [("site", Site)]));
 
         if (SourceNumbers.WholeNumber(SourceJson.Scalar(filter, "count")) is { } count && (long)catalog.Page * limit < count)
             discovered.Add(new() { Url = CatalogUrl(catalog.TransactionType, catalog.Page + 1), IsListing = true });
@@ -140,7 +142,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
 
         if (NumericId(SourceJson.Scalar(flat, "object_id")) != id || SourceJson.Scalar(pageData, "objectId") is { } pageId && NumericId(pageId) != id
             || title is null)
-            return Invalid("The page did not identify the requested Etagi ad.");
+            return Refused(PageTexts.AdUnidentified.ToError(AppErrorType.Validation, [("site", Site)]));
 
         EtagiTransactionType? transaction = SourceJson.Scalar(flat, "action_sl") switch
         {
@@ -152,7 +154,7 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         bool inTashkent = city is not null ? TashkentNames.Contains(city) : SourceJson.Scalar(flat, "city_id") == TashkentCityId;
 
         if (transaction != ad.TransactionType || SourceJson.Scalar(flat, "class") != ApartmentClass || !inTashkent)
-            return Invalid("The Etagi ad is not a Tashkent apartment in the catalog's deal type.");
+            return Refused(EtagiTexts.AdOtherKind);
 
         List<(string Label, string Value)> characteristics = Characteristics(html);
         List<(string Label, string Value)> rentalTerms = RentalTerms(html);
@@ -577,10 +579,9 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         return text is null ? null : EtagiSourceFields.ReadText(Whitespace().Replace(text, " "), limit);
     }
 
-    private static Result<CaptureReadResult> Invalid(string message)
-    {
-        return Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
-    }
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+
+    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();

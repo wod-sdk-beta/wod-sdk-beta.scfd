@@ -18,7 +18,7 @@ public sealed class PageCaptureReader : ICaptureReader
     public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!CanRead(document)) return Task.FromResult(ReaderSupport.Invalid("HTML"));
+        if (!CanRead(document)) return Task.FromResult(ReaderSupport.NotValid("HTML"));
 
         var html = ReaderSupport.Html(ReaderSupport.Decode(document));
 

@@ -76,7 +76,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document))
-            return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The document is not public Russian Afisha HTML."));
+            return Result<CaptureReadResult>.Fail(AfishaTexts.NotPublicHtml.ToError(AppErrorType.SerializationFailed));
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
 
@@ -87,7 +87,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
             // A real listing always links something: none means a script shell, a block page or changed markup.
             return discovered.Count > 0
                 ? Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = discovered, IsComplete = false })
-                : Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The Afisha listing exposed no article or section link."));
+                : Result<CaptureReadResult>.Fail(AfishaTexts.ListingWithoutLinks.ToError(AppErrorType.SerializationFailed));
         }
 
         JsonElement? material = AfishaEmbeddedData.Material(html);
@@ -99,7 +99,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         if (!string.IsNullOrEmpty(declaredLocale)
             && !declaredLocale.Equals(AfishaUrls.CollectedLocale, StringComparison.OrdinalIgnoreCase)
             && !declaredLocale.StartsWith(AfishaUrls.CollectedLocale + "-", StringComparison.OrdinalIgnoreCase))
-            return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The Afisha article declares a different language."));
+            return Result<CaptureReadResult>.Fail(AfishaTexts.ArticleLanguageOther.ToError(AppErrorType.SerializationFailed));
 
         const string locale = AfishaUrls.CollectedLocale;
 
@@ -107,7 +107,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         string title = Clean(AfishaEmbeddedData.String(material, "title") ?? html.QuerySelector("article h1, h1")?.TextContent);
 
         if (title.Length == 0)
-            return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The Afisha article has no readable title."));
+            return Result<CaptureReadResult>.Fail(AfishaTexts.ArticleUntitled.ToError(AppErrorType.SerializationFailed));
 
         Uri? canonical = AfishaUrls.Resolve(document.FinalUrl, html.QuerySelector("link[rel='canonical']")?.GetAttribute("href"));
         if (canonical is null || !AfishaUrls.IsRussianPath(canonical) || !AfishaUrls.IsArticle(canonical))

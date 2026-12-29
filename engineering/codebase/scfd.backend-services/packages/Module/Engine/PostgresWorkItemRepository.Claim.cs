@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using ClaimPoolType = WoD.Sdk.Beta.Be.Scfd.Module.Engine.ScfdEngine.ClaimPoolType;
@@ -134,11 +136,11 @@ internal static partial class PostgresWorkItemRepository
         {
             WorkItemId = reader.GetGuid(0), RunId = reader.GetGuid(1), PipelineId = reader.GetGuid(2),
             ContentSourceId = reader.GetGuid(13), StepKey = reader.GetString(3), Lane = reader.GetString(4), HostKey = reader.GetString(5),
-            Target = reader.GetString(6), Payload = reader.IsDBNull(7) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(7)),
+            Target = reader.GetString(6), Payload = reader.IsDBNull(7) ? null : StoreJson.Deserialize<JsonElement>(reader, 7, JsonSerializerOptions.Default),
             Attempt = reader.GetInt32(8),
         };
 
-        return new DueItem(item, type, reader.GetInt32(11), reader.GetString(10), reader.GetString(9));
+        return new DueItem(item, type, reader.GetInt32(11), reader.GetFieldValue<byte[]>(10), reader.GetFieldValue<byte[]>(9));
     }
 
     /// <summary>Reads what a locked run spent, one request per other item under way; null when the pool is full.</summary>
@@ -160,37 +162,50 @@ internal static partial class PostgresWorkItemRepository
               outcome=NULL,last_error=NULL WHERE id=@id;
             UPDATE scfd.runs SET status='running',started_at=coalesce(started_at,@now),stage=@step,
               fetch_outcome_type=CASE WHEN status='paused' THEN NULL ELSE fetch_outcome_type END,
-              message=CASE WHEN status='paused' THEN NULL ELSE message END WHERE id=@run;
-            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message='Worker lease expired.'
+              message=CASE WHEN status='paused' THEN NULL ELSE message END,
+              message_key=CASE WHEN status='paused' THEN NULL ELSE message_key END,
+              message_args=CASE WHEN status='paused' THEN NULL ELSE message_args END WHERE id=@run;
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@expired,message_key=@expiredKey,message_args=NULL
               WHERE work_item_id=@id AND finished_at IS NULL;
             INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at) VALUES(@run,@id,@attempt,@now)
             """, ct, ("id", claim.Item.WorkItemId), ("owner", claim.Owner), ("until", leaseUntil),
-            ("run", claim.Item.RunId), ("now", now), ("step", claim.Item.StepKey), ("attempt", claim.Item.Attempt+1));
+            ("run", claim.Item.RunId), ("now", now), ("step", claim.Item.StepKey), ("attempt", claim.Item.Attempt+1),
+            ("expired", RunStepTexts.LeaseExpired.Text), ("expiredKey", RunStepTexts.LeaseExpired.Key));
 
     /// <summary>Ends an item as done without a request, with an attempt that says why.</summary>
-    internal static async Task EndUnreadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, string message,
-        DateTimeOffset now, CancellationToken ct) =>
+    internal static async Task EndUnreadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, LocalizableText message,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var sentence = StoredSentence.Columns(message);
+
         await connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message='Worker lease expired.'
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@expired,message_key=@expiredKey,message_args=NULL
               WHERE work_item_id=@id AND finished_at IS NULL;
-            INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,outcome,message)
-              VALUES(@run,@id,@attempt,@now,@now,'ok',@message);
+            INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,outcome,message,message_key,message_args)
+              VALUES(@run,@id,@attempt,@now,@now,'ok',@message,@key,@args::jsonb);
             UPDATE scfd.work_item SET state='done',attempts=@attempt,outcome='ok',last_error=NULL,finished_at=@now,
               lease_owner=NULL,lease_until=NULL WHERE id=@id
-            """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("attempt", item.Attempt+1), ("now", now), ("message", message));
+            """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("attempt", item.Attempt+1), ("now", now), ("message", message.Text), ("key", sentence.Key),
+            ("args", sentence.Arguments), ("expired", RunStepTexts.LeaseExpired.Text), ("expiredKey", RunStepTexts.LeaseExpired.Key));
+    }
 
     /// <summary>Fails an item without a claim, closes its open attempt and counts it failed on its run.</summary>
-    internal static async Task FailUnclaimedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, string message,
-        DateTimeOffset now, CancellationToken ct) =>
+    internal static async Task FailUnclaimedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, LocalizableText message,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var sentence = StoredSentence.Columns(message);
+
         await connection.ExecuteAsync(transaction,
             """
-            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message='Worker lease expired.'
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message=@expired,message_key=@expiredKey,message_args=NULL
               WHERE work_item_id=@id AND finished_at IS NULL;
             UPDATE scfd.work_item SET state='failed',outcome=NULL,last_error=@message,finished_at=@now,lease_owner=NULL,lease_until=NULL
               WHERE id=@id;
-            UPDATE scfd.runs SET failed=failed+1,message=@message WHERE id=@run
-            """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("now", now), ("message", message));
+            UPDATE scfd.runs SET failed=failed+1,message=@message,message_key=@key,message_args=@args::jsonb WHERE id=@run
+            """, ct, ("id", item.WorkItemId), ("run", item.RunId), ("now", now), ("message", message.Text), ("key", sentence.Key),
+            ("args", sentence.Arguments), ("expired", RunStepTexts.LeaseExpired.Text), ("expiredKey", RunStepTexts.LeaseExpired.Key));
+    }
 
     /// <summary>Represents a due item a claim has locked, with what it needs to judge it.</summary>
     /// <param name="Item">The item, with its attempts before this claim.</param>
@@ -198,5 +213,5 @@ internal static partial class PostgresWorkItemRepository
     /// <param name="UncountedAttempts">The attempts that asked for nothing and count toward no limit.</param>
     /// <param name="Frozen">The run's frozen settings as JSON.</param>
     /// <param name="Plan">The item's step plan as JSON.</param>
-    internal sealed record DueItem(StepItem Item, WorkType? Type, int UncountedAttempts, string Frozen, string Plan);
+    internal sealed record DueItem(StepItem Item, WorkType? Type, int UncountedAttempts, byte[] Frozen, byte[] Plan);
 }

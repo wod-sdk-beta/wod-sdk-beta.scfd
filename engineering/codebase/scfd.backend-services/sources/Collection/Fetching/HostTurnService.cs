@@ -15,8 +15,6 @@ internal sealed class HostTurnService(
     CookieContainer? cookies,
     RouteRobotsCache robotsByRoute)
 {
-    private const string BudgetSpentMessage = "The request budget was spent before the page was read.";
-
     private readonly HostPacingPolicy pacing = new(options, clock);
     private readonly RobotsTxtService robots = new(options, challenges, clock, robotsByRoute);
 
@@ -46,7 +44,7 @@ internal sealed class HostTurnService(
 
                 if (!fetch.Route.IsAllowed(uri))
                     return new(SyntheticResponseFactory.Create(request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadRequest,
-                        "Configured route does not allow the destination."));
+                        FetchTexts.RouteForbidden.ToText()));
 
                 var kept = robots.AnswersFor(fetch, state);
                 DateTimeOffset? robotsReadAt = null;
@@ -68,7 +66,7 @@ internal sealed class HostTurnService(
 
                     // Asked once a request is due, so a path the robots rules close is refused for them.
                     if (IsBudgetSpent(policy, counters))
-                        return new(SyntheticResponseFactory.NotAsked(request, options.MinimumDelay, BudgetSpentMessage));
+                        return new(SyntheticResponseFactory.NotAsked(request, options.MinimumDelay, FetchTexts.BudgetSpent.ToText()));
 
                     // The robots answer read just now may ask for a wait of its own.
                     DateTimeOffset start = WaitRules.Later(WaitRules.Later(state.NextAllowedAt, now), state.RetryAfterUntil ?? now);
@@ -78,9 +76,9 @@ internal sealed class HostTurnService(
                     if (start - counters.ArrivedAt >= (counters.IsCommitted ? options.Timeout : options.MaximumStartWait))
                         return new(counters.IsCommitted && !counters.HasKeptRobots
                             ? SyntheticResponseFactory.Create(request, FetchOutcomeType.FetchTimeout, HttpStatusCode.RequestTimeout,
-                                "The host's pace is too slow to finish this read in one fetch.")
+                                FetchTexts.PaceTooSlow.ToText())
                             : SyntheticResponseFactory.NotAsked(request, WaitRules.Longer(start - now, options.MinimumDelay),
-                                SyntheticResponseFactory.NotAskedMessage));
+                                FetchTexts.NotAsked.ToText()));
 
                     // A request that slept until the next start takes it unless another request moved it meanwhile.
                     if (start > now && state.NextAllowedAt != sleptFor)
@@ -115,7 +113,7 @@ internal sealed class HostTurnService(
                 // robots.txt was asked for and got no reply: the read failed, as one whose page gets none.
                 counters.PausedFor = pacing.IsHostSilent(counters) ? pacing.Pause(lease.State, FetchOutcomeType.FetchTimeout, null, null) : null;
                 return new(SyntheticResponseFactory.Create(request, FetchOutcomeType.FetchTimeout, HttpStatusCode.RequestTimeout,
-                    "The host's robots.txt did not answer.", counters.PausedFor));
+                    FetchTexts.RobotsSilent.ToText(), counters.PausedFor));
             }
             catch (Exception error) when (pacing.FailureOf(error, counters) is { } failure)
             {

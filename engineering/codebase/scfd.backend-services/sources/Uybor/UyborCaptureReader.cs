@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -12,6 +13,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Uybor;
 public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "uybor-api@1";
+    private const string Site = "Uybor";
     private const string ListingPath = "/listings/";
     private const long Apartments = 7;
     private const long Tashkent = 13;
@@ -48,11 +50,11 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document) || !IsAllowed(document.RequestUrl))
-            return Task.FromResult(Invalid("Use a public Uybor Tashkent apartment catalog page."));
+            return Task.FromResult(Refused(UyborTexts.AddressRequired));
 
         CatalogRef catalog = CatalogPage(document.FinalUrl)!.Value;
         if (catalog != CatalogPage(document.RequestUrl))
-            return Task.FromResult(Invalid("Uybor redirected to another catalog page."));
+            return Task.FromResult(Refused(UyborTexts.Redirected));
 
         try
         {
@@ -61,7 +63,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
         }
         catch (JsonException)
         {
-            return Task.FromResult(Invalid("Uybor did not return listing JSON."));
+            return Task.FromResult(Refused(PageTexts.ListingJsonMissing.ToError(AppErrorType.Validation, [("site", Site)])));
         }
     }
 
@@ -71,7 +73,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
         long? total = SourceJson.Integer(root, "total");
 
         if (results.ValueKind != JsonValueKind.Array || total is not >= 0)
-            return Invalid("Uybor did not return a catalog page.");
+            return Refused(UyborTexts.CatalogPageMissing);
 
         var captures = new List<Capture>();
         var seen = new HashSet<long>();
@@ -90,7 +92,7 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
 
         int count = results.GetArrayLength();
         if (count > 0 && identified == 0)
-            return Invalid("Uybor returned catalog items without IDs.");
+            return Refused(UyborTexts.ItemsWithoutIds);
 
         var discovered = new List<DiscoveredUrl>();
         if (count > 0 && (long)catalog.Page * UyborSourceAdapter.PageSize < total)
@@ -323,10 +325,9 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
 
     private static DateTimeOffset? Instant(JsonElement node, string key) => ContentSourcePostDates.Instant(SourceJson.String(node, key));
 
-    private static Result<CaptureReadResult> Invalid(string message)
-    {
-        return Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
-    }
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+
+    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
 
     private readonly record struct CatalogRef(string Operation, int Page);
 }

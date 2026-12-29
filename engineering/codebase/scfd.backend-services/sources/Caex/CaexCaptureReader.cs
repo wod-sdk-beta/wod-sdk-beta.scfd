@@ -36,7 +36,7 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
         if (!CanRead(document))
-            return Failure("The document is not the public CAEx venue calendar.");
+            return Refused(CaexTexts.NotCalendar);
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
         IHtmlCollection<IElement> rows = html.QuerySelectorAll(".caex-event-row");
@@ -45,7 +45,7 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
         if (rows.Length == 0)
             return html.QuerySelector(CalendarBlock) is { } calendar && calendar.QuerySelector(".wp-block-post") is null
                 ? Result<CaptureReadResult>.Ok(new() { IsComplete = false })
-                : Failure("The CAEx calendar exposed no event rows or empty calendar.");
+                : Refused(CaexTexts.CalendarEmpty);
 
         var captures = new List<Capture>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -117,7 +117,7 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
         }
 
         if (captures.Count == 0)
-            return Failure("No readable CAEx event rows were found.");
+            return Refused(CaexTexts.RowsUnreadable);
 
         return Result<CaptureReadResult>.Ok(new()
         {
@@ -171,7 +171,7 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
 
     private static string Text(IElement? element) => Spaces().Replace(element?.TextContent.Trim() ?? "", " ");
 
-    private static Result<CaptureReadResult> Failure(string message) => Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
 
     [GeneratedRegex(@"^/[0-9]{4}/[0-9]{2}/[0-9]{2}/[^/]+/?$", RegexOptions.CultureInvariant)]
     private static partial Regex DetailPath();

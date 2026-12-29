@@ -48,11 +48,11 @@ internal sealed class PageFetcher(IFetchClientFactory factory, IUtcClock clock) 
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, Message = "Direct fetch deadline expired.", ResourceUsage = FetchResourceUsageCounters.Read(message) };
+            return new FetchResponse { OutcomeType = FetchOutcomeType.FetchTimeout, Message = FetchTexts.DeadlineExpired.ToText(), ResourceUsage = FetchResourceUsageCounters.Read(message) };
         }
         catch (HttpRequestException)
         {
-            return new FetchResponse { OutcomeType = FetchOutcomeType.NetworkError, Message = "Direct connection failed.", ResourceUsage = FetchResourceUsageCounters.Read(message) };
+            return new FetchResponse { OutcomeType = FetchOutcomeType.NetworkError, Message = FetchTexts.ConnectionFailed.ToText(), ResourceUsage = FetchResourceUsageCounters.Read(message) };
         }
     }
 }

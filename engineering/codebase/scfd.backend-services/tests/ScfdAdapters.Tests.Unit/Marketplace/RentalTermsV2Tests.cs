@@ -100,7 +100,7 @@ public sealed class RentalTermsV2Tests
         result.Output.Should().BeNull();
         result.CanRetry.Should().BeFalse();
         result.StepResult.ResourceUsage.EstimatedUsd.Should().Be(0.000123m);
-        result.StepResult.Message.Should().Contain(model.InferenceId.ToString("D")).And.NotContain("not exposed");
+        result.StepResult.Message!.Text.Should().Contain(model.InferenceId.ToString("D")).And.NotContain("not exposed");
     }
 
     [Fact]
@@ -385,7 +385,7 @@ public sealed class RentalTermsV2Tests
         result.StepResult.OutcomeType.Should().Be(FetchOutcomeType.CapabilityUnavailable);
         result.Output.Should().BeNull();
         result.CanRetry.Should().BeTrue("the next window allows it");
-        result.StepResult.Message.Should().StartWith("budgetExhausted: The AI spend limit for this window is reached (")
+        result.StepResult.Message!.Text.Should().StartWith("budgetExhausted: The AI spend limit for this window is reached (")
             .And.Contain("raise Scfd:Processing:Budget:LimitUsd");
         trace.Operations.Should().Equal("resolve-model", "resolve-prompt", "call-model");
     }

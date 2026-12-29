@@ -1,17 +1,15 @@
 using System.Net;
 using System.Net.Http.Headers;
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Builds the answers a fetch gives without a page, each with the outcome it stands for.</summary>
 internal static class SyntheticResponseFactory
 {
-    /// <summary>Holds what a fetch says when its page was put off for the host's pace.</summary>
-    internal const string NotAskedMessage = "The host's next start is too far off; the page was not requested.";
-
     /// <summary>Builds an empty answer and records its outcome on the request.</summary>
     internal static HttpResponseMessage Create(HttpRequestMessage request, FetchOutcomeType outcome, HttpStatusCode status,
-        string message, TimeSpan? retryAfter = null, ChallengeType? challenge = null)
+        LocalizableText message, TimeSpan? retryAfter = null, ChallengeType? challenge = null)
     {
         request.Options.Set(SourceFetchMetadata.ResponseKey, new(outcome, challenge, retryAfter, message));
         var response = new HttpResponseMessage(status) { RequestMessage = request, Content = new ByteArrayContent([]) };
@@ -23,7 +21,7 @@ internal static class SyntheticResponseFactory
 
     /// <summary>Answers a fetch whose page was not asked for with the wait until it may be.</summary>
     /// <remarks>Described in <c>sources/Collection/README.md</c> § Fetching.</remarks>
-    internal static HttpResponseMessage NotAsked(HttpRequestMessage request, TimeSpan wait, string message)
+    internal static HttpResponseMessage NotAsked(HttpRequestMessage request, TimeSpan wait, LocalizableText message)
     {
         var response = Create(request, FetchOutcomeType.FetchTimeout, HttpStatusCode.RequestTimeout, message, wait);
         request.Options.Set(SourceFetchMetadata.ResponseKey, new(FetchOutcomeType.FetchTimeout, RetryAfter: wait, Message: message, IsDeferred: true));
@@ -41,10 +39,10 @@ internal static class SyntheticResponseFactory
 
         var outcome = PauseOutcome(state.PauseReason);
         if (outcome == FetchOutcomeType.FetchTimeout)
-            return NotAsked(request, until - now, NotAskedMessage);
+            return NotAsked(request, until - now, FetchTexts.NotAsked.ToText());
 
         return Create(request, outcome, outcome == FetchOutcomeType.RateLimited ? HttpStatusCode.TooManyRequests : HttpStatusCode.Forbidden,
-            "Host remains paused after its previous response.", until - now, PauseChallenge(outcome, state.PauseChallengeType));
+            FetchTexts.HostPaused.ToText(), until - now, PauseChallenge(outcome, state.PauseChallengeType));
     }
 
     /// <summary>Reads the outcome a stored pause records; an unreadable reason reads as rate limited.</summary>

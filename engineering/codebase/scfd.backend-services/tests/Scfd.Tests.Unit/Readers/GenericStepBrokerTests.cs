@@ -181,7 +181,7 @@ public sealed class GenericStepBrokerTests
 
         result.OutcomeType.Should().Be(FetchOutcomeType.Unrecognized);
         result.Links.Should().BeEmpty();
-        result.Message.Should().Be("The known link redirected to another page; its availability is unknown.");
+        result.Message!.Text.Should().Be("The known link redirected to another page; its availability is unknown.");
     }
 
     [Theory]
@@ -233,9 +233,9 @@ public sealed class GenericStepBrokerTests
             .ExecuteAsync(Item(stepKey: "detail"), context);
 
         result.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
-        result.Message.Should().Be(Prefix + "Fixture says the page is a teaser.");
+        result.Message!.Text.Should().Be(Prefix + "Fixture says the page is a teaser.");
         context.Operations.Should().ContainSingle(operation => operation.Key == "parse-response")
-            .Which.Result!.Message.Should().Be(Prefix + "Fixture says the page is a teaser.");
+            .Which.Result!.Message!.Text.Should().Be(Prefix + "Fixture says the page is a teaser.");
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class GenericStepBrokerTests
 
         StepResult result = await new GenericStepBroker("fixture", "detail", fetcher, [reader]).ExecuteAsync(Item(stepKey: "detail"), new Context());
 
-        result.Message.Should().StartWith(Prefix + "Line one. Line two x").And.EndWith("…").And.HaveLength(Prefix.Length + 301);
+        result.Message!.Text.Should().StartWith(Prefix + "Line one. Line two x").And.EndWith("…").And.HaveLength(Prefix.Length + 301);
     }
 
     [Fact]
@@ -276,7 +276,7 @@ public sealed class GenericStepBrokerTests
             .ExecuteAsync(Item(stepKey: "detail"), new Context());
 
         result.OutcomeType.Should().Be(FetchOutcomeType.UnexpectedContent);
-        result.Message.Should().Be(Prefix + "Teaser only.");
+        result.Message!.Text.Should().Be(Prefix + "Teaser only.");
         result.Links.Should().BeEmpty();
     }
 
@@ -288,7 +288,7 @@ public sealed class GenericStepBrokerTests
         StepResult result = await new GenericStepBroker("fixture", "detail", fetcher, [new RefusingReader(new string('r', 299) + "\U0001F600 tail", null)])
             .ExecuteAsync(Item(stepKey: "detail"), new Context());
 
-        result.Message.Should().Be(Prefix + new string('r', 299) + "…");
+        result.Message!.Text.Should().Be(Prefix + new string('r', 299) + "…");
     }
 
     [Fact]

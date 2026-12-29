@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
@@ -28,5 +29,5 @@ public sealed record FetchResponse
     public FetchResourceUsage ResourceUsage { get; init; } = new();
 
     /// <summary>Gets a short outcome description without URL query data or cookies.</summary>
-    public string? Message { get; init; }
+    public LocalizableText? Message { get; init; }
 }

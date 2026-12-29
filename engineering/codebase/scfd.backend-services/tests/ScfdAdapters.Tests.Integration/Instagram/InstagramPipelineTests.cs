@@ -167,7 +167,7 @@ public sealed class InstagramPipelineTests
         var throttled = audit.Single(row => row.OutcomeType == RunAttemptOutcomeType.RateLimited);
         throttled.RetryAtUtc.Should().Be(throttled.FinishedAtUtc!.Value.AddMinutes(20));
         throttled.HttpStatus.Should().Be((short)400);
-        throttled.Operations.Single(row => row.Key == "fetch").Result!.Message.Should().Contain("Meta error code 4");
+        throttled.Operations.Single(row => row.Key == "fetch").Result!.Message!.Text.Should().Contain("Meta error code 4");
         fixture.LogRecords.Should().NotContain(record => record.Id.Id == 5102, "77% stays below the pause threshold");
         fixture.LogRecords.Should().NotContain(record => record.Message.Contains("private-header-value", StringComparison.Ordinal));
 
@@ -228,7 +228,7 @@ public sealed class InstagramPipelineTests
         if (appUsage is not null)
         {
             attempt.RetryAtUtc.Should().Be(attempt.FinishedAtUtc!.Value.AddSeconds(waitSeconds));
-            attempt.Operations.Single(row => row.Key == "fetch").Result!.Message.Should().Contain("80%");
+            attempt.Operations.Single(row => row.Key == "fetch").Result!.Message!.Text.Should().Contain("80%");
         }
 
         fixture.Clock.Advance(TimeSpan.FromSeconds(waitSeconds - 1));

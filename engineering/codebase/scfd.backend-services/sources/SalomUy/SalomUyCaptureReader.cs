@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Data.Postgres.Text;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Text;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 
@@ -16,6 +17,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 /// <summary>Reads SalomUy's public Tashkent resale apartment pages and their published listing data.</summary>
 public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
+    private const string Site = "SalomUy";
     private const string City = "Ташкент";
     private const string PhotoHost = "img.uysalom.uz";
     private const string GalleryItem = "div[class*='styles_item__']";
@@ -38,14 +40,14 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
         FetchedDocument document, CancellationToken cancellationToken = default)
     {
         if (!CanRead(document) || !IsAllowed(document.RequestUrl))
-            return Invalid("Use a public SalomUy Tashkent resale catalog or apartment page.");
+            return Refused(SalomUyTexts.AddressRequired);
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
 
         if (html.QuerySelector("#challenge-form, #cf-challenge-running") is not null)
-            return Invalid("SalomUy returned an access challenge.");
+            return Refused(PageTexts.Challenged.ToError(AppErrorType.Validation, [("site", Site)]));
         if (!Uri.TryCreate(document.FinalUrl, html.QuerySelector("link[rel='canonical']")?.GetAttribute("href"), out var canonical))
-            return Invalid("SalomUy did not declare a canonical page.");
+            return Refused(SalomUyTexts.CanonicalMissing);
 
         var structured = ReadStructured(html);
         if (CatalogPage(document.RequestUrl) is { } page && page == CatalogPage(document.FinalUrl) && page == CatalogPage(canonical))
@@ -53,7 +55,7 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
         if (ListingId(document.RequestUrl) is { } id && id == ListingId(document.FinalUrl) && id == ListingId(canonical))
             return ReadListing(document, html, canonical, id, structured);
 
-        return Invalid("SalomUy returned a different listing or catalog page.");
+        return Refused(SalomUyTexts.PageOther);
     }
 
     private static Result<CaptureReadResult> Discover(IDocument html, Uri catalog, int page, IReadOnlyList<JsonElement> structured)
@@ -62,7 +64,7 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
         var items = SourceJson.Property(list, "itemListElement");
 
         if (items.ValueKind != JsonValueKind.Array)
-            return Invalid("SalomUy did not return a listing catalog.");
+            return Refused(SalomUyTexts.CatalogMissing);
 
         var discoveries = new List<DiscoveredUrl>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -77,7 +79,7 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
         }
 
         if (discoveries.Count == 0 && (items.GetArrayLength() != 0 || SourceJson.Number(list, "numberOfItems") != 0))
-            return Invalid("SalomUy did not expose any recognizable apartment links.");
+            return Refused(SalomUyTexts.CatalogWithoutLinks);
 
         var next = html.QuerySelectorAll("a[href]")
             .Select(link => Uri.TryCreate(catalog, link.GetAttribute("href"), out var destination) ? destination : null)
@@ -100,7 +102,7 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
         var place = address?.Split(',', 3, StringSplitOptions.TrimEntries);
 
         if (product.ValueKind != JsonValueKind.Object || title is null || address is null || place is not { Length: > 0 } || place[0] != City)
-            return Invalid("SalomUy did not identify a Tashkent resale apartment.");
+            return Refused(SalomUyTexts.ApartmentUnidentified);
 
         var facts = Section(html, "О квартире");
         var rooms = RoomCount().Match(title);
@@ -235,7 +237,9 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
     private static string? Currency(string? input) =>
         input is { Length: 3 } && input.All(char.IsAsciiLetter) ? input.ToUpperInvariant() : null;
 
-    private static Result<CaptureReadResult> Invalid(string message) => Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+
+    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Whitespace();

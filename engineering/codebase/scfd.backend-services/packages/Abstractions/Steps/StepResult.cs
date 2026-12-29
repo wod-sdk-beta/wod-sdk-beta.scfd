@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -35,5 +36,5 @@ public sealed record StepResult
     public bool IsDeferred { get; init; }
 
     /// <summary>Gets a short description for the run's log.</summary>
-    public string? Message { get; init; }
+    public LocalizableText? Message { get; init; }
 }

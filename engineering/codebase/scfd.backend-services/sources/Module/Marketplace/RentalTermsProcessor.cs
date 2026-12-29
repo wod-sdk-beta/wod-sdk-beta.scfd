@@ -2,8 +2,10 @@ using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Foundation.Text;
+using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
@@ -19,7 +21,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
     public string Key => ProcessorKey;
 
     /// <inheritdoc />
-    public string Label => "Rental terms";
+    public LocalizedText Label { get; } = ScfdLocalizedText.Of("Rental terms", ru: "Условия аренды", uz: "Ijara shartlari");
 
     /// <inheritdoc />
     public bool IsAiRequired => true;
@@ -28,7 +30,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
     public AppError? ValidateConfiguration(PipelineStageOptions options) =>
         string.IsNullOrWhiteSpace(options.Model)
         || services.GetService<IServiceProviderIsKeyedService>()?.IsKeyedService(typeof(IChatClient), options.Model) != true
-            ? AppErrorFactory.Conflict("The configured model route is unavailable.")
+            ? RentalTermsTexts.ModelRouteUnavailable.ToError(AppErrorType.Conflict)
             : null;
 
     /// <inheritdoc />
@@ -38,8 +40,8 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
     public async Task<CaptureProcessResult> ProcessAsync(CaptureProcessInput input, CancellationToken cancellationToken = default)
     {
         string? model = input.Model;
-        string reason = input.ContentSource.IsAiAllowed ? "The configured model route is unavailable."
-            : "Model processing is disabled for this source; its declared model mode opens it.";
+        LocalizableText reason = input.ContentSource.IsAiAllowed ? RentalTermsTexts.ModelRouteUnavailable.ToText()
+            : RentalTermsTexts.ModelModeClosed.ToText();
         var chat = await input.Trace.RunOperationAsync("resolve-model",
             () => Task.FromResult(input.ContentSource.IsAiAllowed && !string.IsNullOrWhiteSpace(model)
                 ? services.GetKeyedService<IChatClient>(model) : null),
@@ -52,7 +54,7 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
             return await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(Completed(new
             {
                 schema = Key, title = input.Title, terms = Array.Empty<RentalTerm>(),
-            })), _ => new(StepOperationStatus.Skipped, Input: 0, Message: "No description to process."));
+            })), _ => new(StepOperationStatus.Skipped, Input: 0, Message: RentalTermsTexts.DescriptionMissing.ToText()));
 
         string description = TextExtensions.Cut(input.Text, 12_000);
         var response = await input.Trace.RunOperationAsync("call-model", () => chat.GetResponseAsync(

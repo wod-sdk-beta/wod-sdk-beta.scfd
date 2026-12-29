@@ -39,7 +39,7 @@ internal sealed class RobotsTxtService(SourceFetchOptions options, IChallengeDet
             TimeSpan asked = state.RetryAfterUntil - now ?? TimeSpan.Zero;
             TimeSpan delay = pacing.Pause(state, FetchOutcomeType.HttpError, null, WaitRules.Longer(TimeSpan.FromMinutes(5), asked));
             return SyntheticResponseFactory.Create(fetch.Request, FetchOutcomeType.HttpError, HttpStatusCode.ServiceUnavailable,
-                "Robots policy is temporarily unavailable.", delay);
+                FetchTexts.RobotsUnavailable.ToText(), delay);
         }
 
         if (isShared)
@@ -51,7 +51,7 @@ internal sealed class RobotsTxtService(SourceFetchOptions options, IChallengeDet
         TimeSpan? closed = answer.Status is 401 or 403
             ? WaitRules.Longer(answer.CachedAt + Lifetime(answer, gap) - now, state.PausedUntil - now ?? TimeSpan.Zero) : null;
         return SyntheticResponseFactory.Create(fetch.Request, FetchOutcomeType.RobotsDisallowed, HttpStatusCode.Forbidden,
-            "Host robots policy disallows this path.", closed);
+            FetchTexts.RobotsDisallowed.ToText(), closed);
     }
 
     /// <summary>Sends one robots request and keeps its answer, or the redirect the next turn follows.</summary>
@@ -82,7 +82,7 @@ internal sealed class RobotsTxtService(SourceFetchOptions options, IChallengeDet
             if (redirects >= options.MaximumRedirects || !DestinationRules.IsSafeRedirect(target, next) || !route.IsAllowed(next))
             {
                 robots.Remove(origin);
-                return SyntheticResponseFactory.Create(fetch.Request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadGateway, "Robots redirect left the source host.");
+                return SyntheticResponseFactory.Create(fetch.Request, FetchOutcomeType.InvalidRedirect, HttpStatusCode.BadGateway, FetchTexts.RobotsLeftHost.ToText());
             }
 
             robots[origin] = new(status, null, clock.UtcNow, next, redirects + 1);
@@ -97,7 +97,7 @@ internal sealed class RobotsTxtService(SourceFetchOptions options, IChallengeDet
             && (verdict.OutcomeType != FetchOutcomeType.Blocked || status is not (401 or 403)))
         {
             TimeSpan wait = pacing.Pause(state, verdict.OutcomeType, verdict.Type, verdict.RetryAfter);
-            return SyntheticResponseFactory.Create(fetch.Request, verdict.OutcomeType, response.StatusCode, "Robots request was refused.", wait, verdict.Type);
+            return SyntheticResponseFactory.Create(fetch.Request, verdict.OutcomeType, response.StatusCode, FetchTexts.RobotsRefused.ToText(), wait, verdict.Type);
         }
 
         robots[origin] = new(status, status is 401 or 403 ? "User-agent: *\nDisallow: /"

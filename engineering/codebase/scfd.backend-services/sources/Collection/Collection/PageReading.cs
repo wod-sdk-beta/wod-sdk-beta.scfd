@@ -8,7 +8,6 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 internal static class PageReading
 {
     internal const string RenderRequiredWarning = "render_required";
-    private const int ReasonLimit = 300;
 
     internal static bool IsWebUrl(Uri url) => url.IsAbsoluteUri && url.Scheme is "http" or "https" && url.UserInfo.Length == 0;
 
@@ -17,10 +16,10 @@ internal static class PageReading
     {
         destinations = request.DestinationPolicy ?? request.Readers.OfType<IFetchDestinationPolicy>().FirstOrDefault();
         if (!IsWebUrl(request.Url))
-            return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = "The target is not an absolute HTTP URL." };
+            return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = PageTexts.AddressNotAbsolute.ToText() };
 
         return destinations is not null && !destinations.IsAllowed(request.Url)
-            ? new() { OutcomeType = FetchOutcomeType.NotApproved, Message = "The target is outside the source's supported public routes." }
+            ? new() { OutcomeType = FetchOutcomeType.NotApproved, Message = PageTexts.AddressOffRoute.ToText() }
             : null;
     }
 
@@ -40,7 +39,7 @@ internal static class PageReading
         {
             var evidence = await availability.ReadAvailabilityAsync(document!, externalKey, cancellationToken);
             return evidence is null
-                ? new() { OutcomeType = FetchOutcomeType.Unrecognized, Document = document, ResourceUsage = resourceUsage, Message = "The missing response did not establish the requested source identity." }
+                ? new() { OutcomeType = FetchOutcomeType.Unrecognized, Document = document, ResourceUsage = resourceUsage, Message = PageTexts.MissingUnproven.ToText() }
                 : new() { OutcomeType = FetchOutcomeType.Gone, Document = document, ResourceUsage = resourceUsage, Link = evidence, Message = response.Message };
         }
         if (response.OutcomeType != FetchOutcomeType.Ok)
@@ -53,11 +52,11 @@ internal static class PageReading
         if (response.IsNotModified && (document is null || document.Body.IsEmpty))
             return new() { OutcomeType = FetchOutcomeType.Ok, Document = document, Read = new(), ResourceUsage = resourceUsage };
         if (document is null)
-            return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, ResourceUsage = resourceUsage, Message = "The source answered without a document." };
+            return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, ResourceUsage = resourceUsage, Message = PageTexts.DocumentMissing.ToText() };
 
         var reader = request.Readers.FirstOrDefault(candidate => candidate.CanRead(document));
         if (reader is null)
-            return new() { OutcomeType = FetchOutcomeType.Unrecognized, Document = document, ResourceUsage = resourceUsage, Message = "No reader understood the response." };
+            return new() { OutcomeType = FetchOutcomeType.Unrecognized, Document = document, ResourceUsage = resourceUsage, Message = PageTexts.ReaderMissing.ToText() };
         var read = await reader.ReadWithRequiredFieldsAsync(document, cancellationToken);
         if (read is not Result<CaptureReadResult>.Success parsed)
         {
@@ -69,24 +68,14 @@ internal static class PageReading
             return new()
             {
                 OutcomeType = FetchOutcomeType.UnexpectedContent, Document = document, ResourceUsage = resourceUsage,
-                Message = ParseFailure((read as Result<CaptureReadResult>.Failure)?.Error.Message),
+                Message = PageTexts.ParseFailure((read as Result<CaptureReadResult>.Failure)?.Error),
             };
         }
         if (parsed.Value.Captures.Any(capture => capture.Warnings.Contains(RenderRequiredWarning)))
             return rendered
-                ? new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Document = document, ResourceUsage = resourceUsage, Message = "The rendered page still shows only a JavaScript shell." }
-                : new() { OutcomeType = FetchOutcomeType.RenderRequired, Document = document, ResourceUsage = resourceUsage, Message = "The page exposes only a JavaScript shell; read it with a browser-rendered broker." };
+                ? new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Document = document, ResourceUsage = resourceUsage, Message = PageTexts.RenderedEmpty.ToText() }
+                : new() { OutcomeType = FetchOutcomeType.RenderRequired, Document = document, ResourceUsage = resourceUsage, Message = PageTexts.RenderNeeded.ToText() };
 
         return new() { OutcomeType = FetchOutcomeType.Ok, Document = document, Read = parsed.Value, ResourceUsage = resourceUsage };
-    }
-
-    /// <summary>Keeps the reader's own reason behind a fixed prefix, on one line and at most 300 characters.</summary>
-    private static string ParseFailure(string? reason)
-    {
-        string text = string.Join(' ', string.Concat((reason ?? string.Empty).Select(character => char.IsControl(character) ? ' ' : character))
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        if (text.Length > ReasonLimit) text = TextExtensions.Cut(text, ReasonLimit).TrimEnd() + "…";
-
-        return text.Length == 0 ? "The source document could not be parsed." : "The source document could not be parsed: " + text;
     }
 }

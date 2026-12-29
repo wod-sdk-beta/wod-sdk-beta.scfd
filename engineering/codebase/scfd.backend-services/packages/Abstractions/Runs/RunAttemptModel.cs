@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Runs;
@@ -15,7 +16,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 /// <param name="HttpStatus">The marketplace status, when one was received.</param>
 /// <param name="Discovered">How many listing targets the attempt found.</param>
 public sealed record RunAttemptModel(Guid WorkItemId, string Step, string Target, int Attempt, DateTimeOffset StartedAtUtc,
-    DateTimeOffset? FinishedAtUtc, RunAttemptOutcomeType? OutcomeType, string? Message, DateTimeOffset? RetryAtUtc, short? HttpStatus, int Discovered)
+    DateTimeOffset? FinishedAtUtc, RunAttemptOutcomeType? OutcomeType, LocalizableText? Message, DateTimeOffset? RetryAtUtc, short? HttpStatus, int Discovered)
 {
     /// <summary>Gets the operations recorded inside this attempt, in the order they started.</summary>
     public IReadOnlyList<RunOperationModel> Operations { get; init; } = [];

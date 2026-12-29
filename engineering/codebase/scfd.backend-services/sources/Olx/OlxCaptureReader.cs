@@ -8,6 +8,7 @@ using WoD.Sdk.Beta.Be.Foundation.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
@@ -19,6 +20,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Sources.Olx;
 public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailabilityReader, IFetchDestinationPolicy, IFetchHtmlPrefixPolicy, IChallengeDetector
 {
     private const string ParserVersion = "olx-html@2";
+    private const string Site = "OLX";
     private static readonly string[] NativeFields =
     [
         "id", "category", "map", "isBusiness", "url", "createdTime", "lastRefreshTime", "validToTime", "isActive",
@@ -58,22 +60,22 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     public async Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!CanRead(document)) return Invalid("Use public OLX Uzbekistan HTML.");
+        if (!CanRead(document)) return Refused(PageTexts.PublicHtmlRequired.ToError(AppErrorType.SerializationFailed, [("site", "OLX Uzbekistan")]));
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
 
-        if (IsChallenge(html)) return Invalid("OLX returned an access challenge; no listing evidence was extracted.");
+        if (IsChallenge(html)) return Refused(PageTexts.ChallengedWithoutEvidence.ToError(AppErrorType.SerializationFailed, [("site", Site)]));
 
         string? key = OlxUrls.AdKey(document.FinalUrl);
         string? requestedKey = OlxUrls.AdKey(document.RequestUrl);
 
-        if (requestedKey is not null && requestedKey != key) return Invalid("The requested ad redirected away from its identity.");
+        if (requestedKey is not null && requestedKey != key) return Refused(OlxTexts.AdRedirected);
         if (key is null) return Discover(html, document.FinalUrl);
 
         JsonElement? native = OlxEmbeddedData.Ad(html);
         bool matchedNative = HasNativeIdentity(native, key);
 
-        if (IsRemoved(html) || matchedNative && IsInactive(native)) return Invalid("OLX says the ad is unavailable.");
+        if (IsRemoved(html) || matchedNative && IsInactive(native)) return Refused(OlxTexts.AdUnavailable);
 
         foreach (IElement related in html.QuerySelectorAll("[data-testid='listing-grid'], [data-testid='ad-card'], article.property-card")) related.Remove();
         JsonElement? original = OlxEmbeddedData.Product(html, key);
@@ -81,12 +83,12 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
             && OlxUrls.AdKey(productUrl) == key;
         bool visible = html.QuerySelector("[data-testid='offer_title'], [data-testid='ad_description']") is not null;
 
-        if (!identified && !matchedNative && !visible) return Invalid("The response did not identify a listing detail page.");
+        if (!identified && !matchedNative && !visible) return Refused(PageTexts.DetailUnidentified.ToError(AppErrorType.SerializationFailed));
 
         string? title = First(html, "[data-testid='offer_title'] h4, [data-cy='ad_title'], h1")
             ?? OlxEmbeddedData.Text(original, "name") ?? (matchedNative ? OlxEmbeddedData.Text(native, "title") : null);
 
-        if (string.IsNullOrWhiteSpace(title)) return Invalid("The ad has no identifiable title.");
+        if (string.IsNullOrWhiteSpace(title)) return Refused(OlxTexts.AdUntitled);
 
         IElement? description = html.QuerySelector("[data-testid='ad_description'] > div:last-child");
         string? bodyHtml = description?.InnerHtml ?? OlxEmbeddedData.Text(original, "description")
@@ -221,7 +223,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         bool empty = html.QuerySelector("[data-testid='no-results'], [data-testid='no-search-results'], [data-testid='empty-state']") is not null;
 
         if (empty) return Result<CaptureReadResult>.Ok(new() { IsComplete = false });
-        if (grid is null && !empty) return Invalid("The catalog markup was not recognized; the search is not confirmed empty.");
+        if (grid is null && !empty) return Refused(PageTexts.CatalogUnrecognized.ToError(AppErrorType.SerializationFailed));
 
         var ads = new Dictionary<string, DiscoveredUrl>(StringComparer.Ordinal);
         foreach (IElement anchor in grid?.QuerySelectorAll("a[href]").AsEnumerable() ?? Enumerable.Empty<IElement>())
@@ -231,7 +233,7 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
                 ads.TryAdd(id, new() { Url = OlxUrls.DetailUrl(url), ExternalKey = id });
         }
 
-        if (ads.Count == 0 && !empty) return Invalid("The catalog exposed no recognizable ads or explicit empty state.");
+        if (ads.Count == 0 && !empty) return Refused(OlxTexts.CatalogWithoutAds);
 
         var targets = ads.Values.ToList();
         if (FindContinuation(html, basis) is { } continuation)
@@ -538,10 +540,9 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         return Uri.TryCreate(basis, raw, out Uri? uri) && uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0 ? uri.AbsoluteUri : null;
     }
 
-    private static Result<CaptureReadResult> Invalid(string message)
-    {
-        return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed(message));
-    }
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.SerializationFailed));
+
+    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
 
     [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
     private static partial Regex Space();

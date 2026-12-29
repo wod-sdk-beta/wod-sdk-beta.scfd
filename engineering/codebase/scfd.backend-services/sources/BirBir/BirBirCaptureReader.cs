@@ -6,6 +6,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
@@ -16,6 +17,7 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.BirBir;
 public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinationPolicy
 {
     private const string ParserVersion = "birbir-html@1";
+    private const string Site = "BirBir";
     private static TimeZoneInfo? tashkent;
 
     // Loaded at first need: a host without zone data then fails only on a date that needs it, naming the zone.
@@ -36,17 +38,17 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
     {
         if (!CanRead(document) || !IsAllowed(document.RequestUrl) || document.StatusCode != 200
             || document.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) != true)
-            return Invalid("Expected an HTML response from a BirBir apartment rental page.");
+            return Refused(BirBirTexts.NotRentalHtml);
 
         string? id = BirBirListingUrls.ListingId(document.FinalUrl);
 
         if (BirBirListingUrls.ListingId(document.RequestUrl) != id)
-            return Invalid("The response changed the requested listing's identity.");
+            return Refused(BirBirTexts.IdentityChanged);
 
         var html = await new HtmlParser().ParseDocumentAsync(Encoding.UTF8.GetString(document.Body.Span), cancellationToken);
 
         if (html.QuerySelector("#challenge-form, #cf-challenge-running") is not null)
-            return Invalid("BirBir returned an access challenge.");
+            return Refused(PageTexts.Challenged.ToError(AppErrorType.Validation, [("site", Site)]));
 
         return id is null ? Discover(html, document.FinalUrl) : ReadListing(html, document, id);
     }
@@ -56,7 +58,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
         var list = html.QuerySelector("main [data-testid='announcements_list']");
 
         if (list is null)
-            return Invalid("The BirBir catalog did not expose its listing grid.");
+            return Refused(BirBirTexts.GridMissing);
 
         var found = new Dictionary<string, DiscoveredUrl>(StringComparer.Ordinal);
         foreach (var anchor in list.QuerySelectorAll("[data-testid^='feed_item-'] a[href]"))
@@ -65,7 +67,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
                 found.TryAdd(id, new() { Url = target.AbsoluteUri, ExternalKey = id });
         }
 
-        return found.Count == 0 ? Invalid("The catalog contained no recognizable BirBir apartment rental links.")
+        return found.Count == 0 ? Refused(BirBirTexts.CatalogWithoutLinks)
             : Result<CaptureReadResult>.Ok(new() { Discovered = [.. found.Values], IsComplete = false });
     }
 
@@ -77,7 +79,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
 
         if (product.ValueKind == JsonValueKind.Undefined || title is null
             || ElementText(html, "offer_number", "> :last-child") is { } printedId && printedId.Trim() != id)
-            return Invalid("The page did not identify the requested BirBir apartment listing.");
+            return Refused(BirBirTexts.ListingUnidentified);
 
         var attributes = ReadAttributes(product);
         var rooms = Feature(attributes, "Комнаты", "xonalar");
@@ -238,6 +240,7 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
     [GeneratedRegex(@"\s(?:район|tumani|тумани)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex DistrictLabel();
 
-    private static Result<CaptureReadResult> Invalid(string message) =>
-        Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(message));
+    private static Result<CaptureReadResult> Refused(ErrorText text) => Result<CaptureReadResult>.Fail(text.ToError(AppErrorType.Validation));
+
+    private static Result<CaptureReadResult> Refused(AppError error) => Result<CaptureReadResult>.Fail(error);
 }

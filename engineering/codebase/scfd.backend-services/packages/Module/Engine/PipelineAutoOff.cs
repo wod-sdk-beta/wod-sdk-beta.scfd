@@ -100,7 +100,7 @@ public sealed partial class PipelineAutoOff(
     public async Task<Result<PipelineAutoOffState>> SetAfterAsync(Guid pipelineId, int? after, CancellationToken ct = default)
     {
         if (after is < 0 or > MaxAfter)
-            return Result<PipelineAutoOffState>.Fail(AppErrorFactory.Validation($"The count must be between 0 and {MaxAfter}."));
+            return Result<PipelineAutoOffState>.Fail(EngineErrorTexts.AutoOffCountOutOfRange.ToError(AppErrorType.Validation, [("From", 0), ("To", MaxAfter)]));
 
         await using (NpgsqlConnection connection = await database.OpenConnectionAsync(ct))
         {

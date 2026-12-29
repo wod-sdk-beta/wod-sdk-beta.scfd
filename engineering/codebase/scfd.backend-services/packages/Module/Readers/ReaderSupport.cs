@@ -145,8 +145,8 @@ internal static partial class ReaderSupport
         Warnings = warnings ?? [],
     };
 
-    internal static Result<CaptureReadResult> Invalid(string format) =>
-        Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed($"The document is not valid {format}."));
+    internal static Result<CaptureReadResult> NotValid(string format) =>
+        Result<CaptureReadResult>.Fail(ReadingTexts.DocumentInvalid.ToError(AppErrorType.SerializationFailed, [("format", format)]));
 
     internal static string? String(JsonElement node, string key) => node.ValueKind == JsonValueKind.Object
         && node.TryGetProperty(key, out var value) ? Scalar(value) : null;

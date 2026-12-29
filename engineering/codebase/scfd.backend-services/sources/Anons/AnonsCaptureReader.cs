@@ -65,7 +65,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanRead(document))
-            return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The document is not public ANONS HTML."));
+            return Result<CaptureReadResult>.Fail(AnonsTexts.NotPublicHtml.ToError(AppErrorType.SerializationFailed));
 
         IDocument html = await new HtmlParser().ParseDocumentAsync(Decode(document), cancellationToken);
 
@@ -76,7 +76,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
             // A calendar day or a section fragment may be empty; the home page and the events list always link something.
             return discovered.Count > 0 || AnonsUrls.IsCalendarDay(document.FinalUrl) || AnonsUrls.IsFragment(document.FinalUrl)
                 ? Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = discovered, IsComplete = false })
-                : Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The ANONS listing exposed no event or listing link."));
+                : Result<CaptureReadResult>.Fail(AnonsTexts.ListingWithoutLinks.ToError(AppErrorType.SerializationFailed));
         }
 
         JsonElement? original = AnonsStructuredData.Event(html);
@@ -84,7 +84,7 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
             ?? SourceJson.String(original ?? default, "name"));
 
         if (title.Length == 0)
-            return Result<CaptureReadResult>.Fail(AppErrorFactory.SerializationFailed("The ANONS event has no readable title."));
+            return Result<CaptureReadResult>.Fail(AnonsTexts.EventUntitled.ToError(AppErrorType.SerializationFailed));
 
         Uri? canonical = AnonsUrls.Resolve(document.FinalUrl, html.QuerySelector("link[rel='canonical']")?.GetAttribute("href"));
         if (canonical is null || !AnonsUrls.IsArticle(canonical))

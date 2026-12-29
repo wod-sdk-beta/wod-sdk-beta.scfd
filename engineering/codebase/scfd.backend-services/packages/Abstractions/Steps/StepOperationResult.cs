@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -9,4 +10,4 @@ namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 /// <param name="Message">A short operator-safe result, without response bodies or credentials.</param>
 /// <param name="HttpStatus">The HTTP status for a fetch operation, when available.</param>
 public sealed record StepOperationResult(
-    StepOperationStatus Status = StepOperationStatus.Completed, int? Input = null, int? Output = null, string? Message = null, int? HttpStatus = null);
+    StepOperationStatus Status = StepOperationStatus.Completed, int? Input = null, int? Output = null, LocalizableText? Message = null, int? HttpStatus = null);

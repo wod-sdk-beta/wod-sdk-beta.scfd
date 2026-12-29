@@ -14,7 +14,6 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
-using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Search;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -29,6 +28,7 @@ internal static class StoredDocuments
     private const string Unread = "no code reads it";
     private const string ByName = "read by name in code, not by a type";
     private const string Texts = "a list of texts";
+    private const string SentenceArguments = "the arguments of a declared text, named by the text";
 
     /// <summary>Gets every stored document, one or more for each jsonb column.</summary>
     internal static IReadOnlyList<StoredDocument> All { get; } =
@@ -42,7 +42,6 @@ internal static class StoredDocuments
         new("check_policies.policy") { Untyped = Unread },
         new("content_source_settings.capability_policy") { Type = typeof(CapabilityPolicy) },
         new("discoveries.native_fields") { Untyped = "the source's own fields" },
-        new("host_policies.content_signals") { Untyped = Unread },
         new("host_state.robots") { Type = typeof(Dictionary<string, RobotsAnswer>) },
         new("link_check_log.evidence") { Untyped = Unread },
         new("link_events.evidence") { Untyped = Unread },
@@ -69,12 +68,13 @@ internal static class StoredDocuments
         new("processing_runs.counts") { Type = typeof(SortedDictionary<string, PostRerunCounts>) },
         new("runs.errors") { Untyped = Unread },
         new("runs.frozen") { Type = typeof(FrozenRun) },
+        new("runs.message_args") { Untyped = SentenceArguments },
         new("runs.steps") { Untyped = Texts },
         new("schedules.stage_options") { Type = typeof(PipelineStageOptions) },
         new("search_snapshots.criteria") { Type = typeof(PostSearchCriteria) },
         new("search_snapshots.method") { Type = typeof(PostSearchMethod) },
-        new("step_attempts.operations") { Type = typeof(RunOperationModel[]) },
-        new("stored_member_rewrites.original") { Untyped = "a document as it was before 106" },
+        new("step_attempts.message_args") { Untyped = SentenceArguments },
+        new("step_attempts.operations") { Type = typeof(StoredOperation[]) },
         new("subject_events.payload")
         {
             Type = typeof(PostgresSubjectRepository).GetNestedType("EventPayload", BindingFlags.NonPublic)!, Options = SubjectJson.Options,

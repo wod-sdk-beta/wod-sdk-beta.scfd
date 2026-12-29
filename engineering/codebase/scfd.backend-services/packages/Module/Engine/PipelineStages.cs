@@ -1,9 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
@@ -91,9 +93,9 @@ public sealed class PipelineStages(
             {
                 Catalog = kind == WorkType.PostPreviewCapture ? catalog : null,
                 ProcessorKeys = kind == WorkType.PostContentProcessing ? processorKeys : [],
-                ProcessorLabels = kind == WorkType.PostContentProcessing ? processorLabels : new Dictionary<string, string>(),
+                ProcessorLabels = kind == WorkType.PostContentProcessing ? processorLabels : new Dictionary<string, LocalizedText>(),
                 OperationKeys = PlanOf(kind, steps, adapter?.Key, processor),
-                ReadinessError = kind == WorkType.PostContentProcessing ? readiness?.Message : null,
+                ReadinessError = kind == WorkType.PostContentProcessing ? readiness is null ? null : LocalizableText.Of(readiness) : null,
             };
         }).ToArray();
     }
@@ -127,11 +129,12 @@ public sealed class PipelineStages(
         bool seedOnly, CancellationToken ct)
     {
         if (!Types.Contains(schedule.Type) || schedule.Stage is null)
-            return Invalid("Select a stage and provide its settings.");
+            return Result<bool>.Fail(EngineErrorTexts.StageMissing.ToError(AppErrorType.Validation)
+                .AtFields(Types.Contains(schedule.Type) ? nameof(schedule.Stage) : nameof(schedule.Type)));
         // A startup seed never touches a pipeline whose schedules were turned off automatically.
         if (seedOnly && pipeline.AutoOff is not null)
             return Result<bool>.Ok(false);
-        if (RegistrationRules.ValidateSchedules([schedule], clock.UtcNow, key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } invalid)
+        if (RegistrationRules.ValidateSchedule(schedule, clock.UtcNow, key => CaptureProcessors.IsRegistered(keyedServices, key)) is { } invalid)
             return Result<bool>.Fail(invalid);
 
         await using var connection = await database.OpenConnectionAsync(ct);
@@ -161,10 +164,10 @@ public sealed class PipelineStages(
             {
                 // Startup seeds fill missing options without changing the section's chosen capture path.
                 if (hasLiveCapture)
-                    return seedOnly ? Result<bool>.Ok(false) : Invalid(RegistrationRules.SchedulePathConflict);
+                    return seedOnly ? Result<bool>.Ok(false) : Result<bool>.Fail(PipelineErrorTexts.SchedulePathsConflict.ToError(AppErrorType.Validation));
                 if (schedule.Type == WorkType.PostPreviewCapture
                     && RunPlanner.DiscoverySection(readers.Of(source), source, pipeline.Scope) is null)
-                    return Invalid("This pipeline has no published discovery catalog.");
+                    return Result<bool>.Fail(EngineErrorTexts.CatalogMissing.ToError(AppErrorType.Validation));
             }
         }
         var now = clock.UtcNow;
@@ -198,8 +201,8 @@ public sealed class PipelineStages(
         {
             if (!PageTokenMapper.TryDecode(cursor, [typeof(Guid), typeof(DateTimeOffset), typeof(Guid)], out var keys)
                 || keys[0] is not Guid owner || owner != pipelineId || keys[1] is not DateTimeOffset firstSeen || keys[2] is not Guid id)
-                return Result<CursorPage<PipelineDiscoveryModel>>.Fail(AppErrorFactory.Validation(
-                    "The cursor is malformed or belongs to another section's list: pass the previous page's next value."));
+                return Result<CursorPage<PipelineDiscoveryModel>>.Fail(
+                    EngineErrorTexts.DiscoveryCursorInvalid.ToError(AppErrorType.Validation).AtFields("Cursor"));
 
             (seenBefore, afterId) = (firstSeen.ToUniversalTime(), id);
         }
@@ -222,6 +225,4 @@ public sealed class PipelineStages(
 
         return await PostgresWorkItemRepository.ReadAttemptsAsync(connection, runId, offset, limit, isNewestFirst, ct);
     }
-
-    private static Result<bool> Invalid(string message) => Result<bool>.Fail(AppErrorFactory.Validation(message));
 }
