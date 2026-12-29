@@ -1,5 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { leastContrast } from './Contrast';
 import { reachDown, Snap } from './Probe';
+import { settle } from './Settle';
 
 /** What the console looks like where no state says it: rings, reach, columns, trims and what takes no room. */
 
@@ -23,6 +25,8 @@ async function open(browser: Browser, path: string, width: number, colorScheme: 
   await page.goto(path);
   await page.locator('main h1, main h2').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
+  // Boxes read while a transition runs belong to two layouts.
+  await settle(page, false);
   return page;
 }
 
@@ -250,6 +254,7 @@ test('settings, subject and pipeline: their 22rem side columns, and what a narro
   expect(Math.round((await boxOf(aside)).width)).toBe(352);
   expect((await boxOf(aside)).x).toBeGreaterThan((await boxOf(sections)).x + (await boxOf(sections)).width);
   await settings.setViewportSize({ width: 1280, height: 900 });
+  await settle(settings, false);
   const [reading, publisher] = [
     await boxOf(aside.locator(':scope > *').nth(0)),
     await boxOf(aside.locator(':scope > *').nth(1)),
@@ -268,6 +273,7 @@ test('settings, subject and pipeline: their 22rem side columns, and what a narro
     expect(Math.round(side.width), path).toBe(352);
     expect(side.x).toBeGreaterThan(rest.x + rest.width);
     await desktop.setViewportSize({ width: 390, height: 900 });
+    await settle(desktop, false);
     const [first, below] = [await boxOf(facts), await boxOf(main)];
     expect(first.y + first.height, `${path} on a phone`).toBeLessThanOrEqual(below.y);
     await desktop.context().close();
@@ -496,6 +502,41 @@ test('post cards: the pills over a photo keep to one line', async ({ browser }) 
   expect(Math.max(...lines.map((line) => line.pills)), 'a card with two pills or more').toBeGreaterThan(1);
   expect(Math.max(...lines.map((line) => line.tops))).toBe(1);
   await page.context().close();
+});
+
+/** The least contrast words of this size may have (WCAG 1.4.3). */
+const LeastContrast = 4.5;
+
+/** Checks that the words of every shown match read on what is drawn behind them. */
+async function expectReadable(targets: Locator, scheme: string) {
+  await targets.first().waitFor();
+  const shown = [];
+  for (const target of await targets.all()) if (await target.isVisible()) shown.push(target);
+  expect(shown.length, scheme).toBeGreaterThan(0);
+  for (const target of shown)
+    expect(await leastContrast(target), `${scheme}: ${await target.innerText()}`).toBeGreaterThanOrEqual(LeastContrast);
+}
+
+test('cards without a photo: the title reads on its pale tile, in light and in dark', async ({ browser }) => {
+  for (const scheme of ['light', 'dark'] as const) {
+    const posts = await open(browser, `${Afisha}/posts`, 1440, scheme);
+    await expectReadable(posts.locator('[data-post-card]:has([data-media-card-fallback]) [data-post-link]'), scheme);
+    await posts.context().close();
+    const processed = await open(browser, `${Afisha}/processed`, 1440, scheme);
+    await expectReadable(processed.locator('header:not(:has([data-post-image])) [data-processed-link]'), scheme);
+    await processed.context().close();
+  }
+});
+
+test('filter pills: every count reads, a zero too, in light and in dark', async ({ browser }) => {
+  for (const scheme of ['light', 'dark'] as const) {
+    // Wide enough for the type pills, which a narrower bar folds into a dropdown.
+    const page = await open(browser, `${Afisha}/posts`, 2200, scheme);
+    const pills = page.locator('[data-filter-option]');
+    await expect(pills.filter({ has: page.getByText('0', { exact: true }) }).first()).toBeVisible();
+    await expectReadable(pills.locator('.tabular-nums'), scheme);
+    await page.context().close();
+  }
 });
 
 test('runs filters: on a desktop the chips and the count keep one strip', async ({ browser }) => {

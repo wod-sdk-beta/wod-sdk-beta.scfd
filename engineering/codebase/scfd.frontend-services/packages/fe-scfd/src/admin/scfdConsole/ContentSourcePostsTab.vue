@@ -40,6 +40,7 @@ import {
   MediaCardCarouselControls,
   MediaCardReveal,
   OverMediaStyle,
+  UnpicturedCardFade,
 } from '../../to-extract/presentation/display/overMedia';
 import ConsoleLink from './ConsoleLink.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
@@ -358,7 +359,7 @@ function sectionOf(post: ContentSourcePostModel) {
             class="min-w-0"
           >
             <MediaCard
-              :class="[imagelessCardPillClass, DateReachClass]"
+              :class="[imagelessCardPillClass, UnpicturedCardFade, DateReachClass]"
               v-bind="{ 'data-post-card': '', 'data-pictured': isPictured(post) ? '' : undefined }"
               :is-dimmed="post.status === PostStatus.Gone"
               panel-height="100%"

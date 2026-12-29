@@ -27,7 +27,7 @@ import { createPostsStore } from './PostsStore';
 import { createRunsStore } from './RunsStore';
 import { createSubjectsStore } from './SubjectsStore';
 import { createSubscribersStore } from './SubscribersStore';
-import { ConsoleRouterKey, type ConsoleRouter } from './UseFilterAddress';
+import { ConsoleRouterKey, type ConsoleRouter } from './UseConsoleAddress';
 
 export type { PipelineTab, ContentSourceTab };
 export type { ActionOptions } from './ActionStore';

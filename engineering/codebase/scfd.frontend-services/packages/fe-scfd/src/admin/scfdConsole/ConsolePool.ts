@@ -1,6 +1,9 @@
 import { computed, shallowRef } from 'vue';
 import type { ApiFailure } from '@wod-sdk-beta/fe/foundation/http';
+import { createPoller, PollerState } from '@wod-sdk-beta/fe/foundation/net';
+import type { Result } from '@wod-sdk-beta/fe/foundation/results';
 import {
+  ContentSourceStatus,
   PipelineStatus,
   type CatalogContentSourceModel,
   type ContentPublisherDto,
@@ -13,9 +16,10 @@ import {
   type TenantModel,
 } from '../../contracts';
 import type { ScfdClient } from '../../kit';
+import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 import { createBundledRead } from './BundledRead';
 import { moveConsoleClock } from './ConsoleClock';
-import { createLatestRead, createReadSlot, settle, timed } from './ConsoleRead';
+import { createLatestRead, createReadSlot, settle, timed, type ReadSlot } from './ConsoleRead';
 import { failureText } from './FailureText';
 import { nextAutomaticSchedule } from './PipelineSchedule';
 import { ReadState } from './ReadState';
@@ -26,7 +30,7 @@ const HiddenVisibility = 'hidden';
 /** How often the pool refreshes without a live run feed, unless the host says otherwise (milliseconds). @internal */
 const DefaultRefreshMs = 5000;
 
-/** The shortest time between two reads for a scheduled time that passed (milliseconds). @internal */
+/** The shortest time between two reads for a time that passed (milliseconds). @internal */
 const PassedDueGapMs = 30_000;
 
 /** Configures the pool's reads. @internal */
@@ -58,6 +62,8 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
   /** Every pipeline's newest runs, read in one request. */
   const runList = createReadSlot<readonly RunModel[]>([]);
   const refreshed = [tenants, sources, pipelines, overviews, publishers, subscriptions, runList];
+  /** The lists the server forbids this caller, with its answer, until somebody asks for the pool again. */
+  const forbidden = new Map<object, Result<never, ApiFailure>>();
   const capabilities = shallowRef<Readonly<Record<string, ContentSourceCapabilitiesModel>>>({});
   const capabilityErrors = shallowRef<Readonly<Record<string, string>>>({});
 
@@ -66,13 +72,21 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
   let retries = new AbortController();
   /** Cancels what the open connection reads outside a refresh. */
   let connection = new AbortController();
-  let timer: ReturnType<typeof setInterval> | undefined;
   /** Whether the run feed is connected and tells of changes, so nothing is asked on the timer. */
   let isLive = false;
   /** When the runs and the lists they move were last asked for (epoch milliseconds). */
   let askedAt = 0;
   let unsubscribe: (() => void) | undefined;
   const requestedCapabilities = new Set<string>();
+
+  /** Reads a list into its slot; a forbidden one answers as before, so no timer asks for it again. */
+  async function land<T>(slot: ReadSlot<T>, signal: AbortSignal, read: () => Promise<Result<T, ApiFailure>>) {
+    const known = forbidden.get(slot);
+    if (known) return known;
+    const result = await slot.land(signal, read);
+    if (!result.ok && result.failure.status === HttpStatus.Forbidden && !signal.aborted) forbidden.set(slot, result);
+    return result;
+  }
 
   /** Every loaded run of the pool, newest first. */
   const runs = computed(() => [...runList.data.value].sort(newestFirst));
@@ -86,9 +100,9 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     const reading = timed(signal);
     const [failure] = await Promise.all([
       readRunLists(open, signal, reading),
-      publishers.land(signal, () => open.listContentPublishers(reading)),
-      subscriptions.land(signal, () => open.listSubscriptions(reading)),
-      tenants.land(signal, () => open.listTenants(reading)),
+      land(publishers, signal, () => open.listContentPublishers(reading)),
+      land(subscriptions, signal, () => open.listSubscriptions(reading)),
+      land(tenants, signal, () => open.listTenants(reading)),
     ]);
     if (signal.aborted) return;
     onRefreshed(failure);
@@ -117,16 +131,16 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     askedAt = Date.now();
     // Adapter metadata is asked per source, so it waits for the lists that name them, and no slower list holds it.
     const registryRead = Promise.all([
-      sources.land(signal, () => open.listContentSources(reading)),
-      pipelines.land(signal, () => open.listPipelines(reading)),
+      land(sources, signal, () => open.listContentSources(reading)),
+      land(pipelines, signal, () => open.listPipelines(reading)),
     ]).then((results) => {
       if (!signal.aborted) void loadCapabilities();
       return results;
     });
     const [[sourceResult, pipelineResult], overviewResult] = await Promise.all([
       registryRead,
-      overviews.land(signal, () => open.listContentSourceOverview(reading)),
-      runList.land(signal, () => open.listRuns([], reading)),
+      land(overviews, signal, () => open.listContentSourceOverview(reading)),
+      land(runList, signal, () => open.listRuns([], reading)),
     ]);
     if (signal.aborted) return undefined;
     if (!overviewResult.ok && sourceResult.ok) keepSourceStatuses(sourceResult.value);
@@ -152,7 +166,8 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     const open = api;
     if (!open) return;
     const signal = AbortSignal.any([connection.signal, retries.signal]);
-    await runList.land(signal, () => open.listRuns([], timed(signal)));
+    forbidden.delete(runList);
+    await land(runList, signal, () => open.listRuns([], timed(signal)));
   }
 
   /** Reads each source's adapter metadata once per connection; a failed read is asked again on the next refresh. */
@@ -183,27 +198,43 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     return refreshed.some((slot) => slot.isRetryable) || Object.values(capabilityErrors.value).some(Boolean);
   }
 
-  /** Whether a loaded schedule's time passed: a slot with nothing to do moves on and starts no run to tell of it. */
-  function hasPassedDue() {
+  /** Whether a schedule's time or a pause's end passed since the last read: neither starts a run to tell of it. */
+  function hasPassedTime() {
     const now = Date.now();
     if (now - askedAt < PassedDueGapMs) return false;
-    const active = pipelines.data.value.filter((pipeline) => pipeline.status === PipelineStatus.Active);
+    // No scheduler runs a source that is off, not loaded or out of service, so its passed time would stay passed.
+    const served = overviews.data.value
+      .filter((source) => source.isAvailable && source.contentSourceStatus === ContentSourceStatus.Active)
+      .map((source) => source.contentSourceId);
+    const active = pipelines.data.value.filter(
+      (pipeline) => pipeline.status === PipelineStatus.Active && served.includes(pipeline.contentSourceId),
+    );
     const next = nextAutomaticSchedule(active.flatMap((pipeline) => pipeline.schedules));
-    return next !== undefined && Date.parse(next.nextDueAtUtc!) <= now;
+    const times = [next?.nextDueAtUtc, ...overviews.data.value.map(({ health }) => health.pausedUntil)];
+    return times.some((time) => !!time && Date.parse(time) <= now);
   }
 
-  /** The timer's turn: it asks only while no feed tells of changes, to heal a failed read, or once a schedule was due. */
+  /** The timer's turn: it asks only while no feed tells of changes, to heal a failed read, or once a time passed. */
   function poll() {
-    if (document.visibilityState === HiddenVisibility) return;
     moveConsoleClock();
     if (poolRead.isReading) return;
     if (!isLive || hasFailedRead()) void poolRead.start();
-    else if (hasPassedDue()) changes.note();
+    else if (hasPassedTime()) changes.note();
   }
 
+  /** Takes its turns while the tab is seen, one of them at once when it is seen again. */
+  const poller = createPoller(poll, {
+    intervalMs: refreshIntervalMs ?? DefaultRefreshMs,
+    autoStart: false,
+    // The browser's word on the network says nothing of a service on this machine.
+    pauseWhenOffline: false,
+    onStateChange: (state) => state === PollerState.Running && onSeen(),
+  });
+
   /** Reads what the feed does not tell of, such as another operator's edits, when a followed tab is seen again. */
-  function onVisibilityChange() {
-    if (!isLive || document.visibilityState === HiddenVisibility) return;
+  function onSeen() {
+    forbidden.clear();
+    if (!isLive) return;
     // The refresh under way may have asked before a change that came while the tab was hidden.
     if (poolRead.isReading) changes.note();
     else void poolRead.start();
@@ -224,8 +255,7 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
 
   function close() {
     api = null;
-    clearInterval(timer);
-    document.removeEventListener('visibilitychange', onVisibilityChange);
+    poller.stop();
     unsubscribe?.();
     unsubscribe = undefined;
     isLive = false;
@@ -234,6 +264,7 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
     poolRead.cancel();
     catalogRead.cancel();
     requestedCapabilities.clear();
+    forbidden.clear();
     for (const slot of [...refreshed, catalog]) slot.reset();
     capabilities.value = {};
     capabilityErrors.value = {};
@@ -256,15 +287,17 @@ export function createConsolePool({ canReadCatalog, canReadRuns, onRefreshed, re
       close();
       api = client;
       connection = new AbortController();
-      timer = setInterval(poll, refreshIntervalMs ?? DefaultRefreshMs);
-      document.addEventListener('visibilitychange', onVisibilityChange);
+      poller.start();
       follow(client);
       void poolRead.start();
     },
     /** Stops reading and forgets what was read. */
     close,
     /** Reads the pool afresh; it resolves once what was on the server at the call, or later, is on screen. */
-    refresh: () => poolRead.start(),
+    refresh() {
+      forbidden.clear();
+      return poolRead.start();
+    },
     /** Reads the catalog, or joins the read under way. */
     loadCatalog: () => catalogRead.join(),
     /** Reads the catalog afresh. */

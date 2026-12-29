@@ -13,6 +13,7 @@ import RunFacts from './RunFacts.vue';
 import ContentSourceStatePill from './ContentSourceStatePill.vue';
 import { contentSourceUnavailableReason } from './ContentSourcePresentation';
 import { useScfdConsole } from './ScfdConsole';
+import { useConsoleAddress } from './UseConsoleAddress';
 
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
 import { activeRun, isFailedRun } from './ConsoleFormat';
@@ -30,7 +31,7 @@ import { ReadState } from './ReadState';
 import { Glyph } from './PostGlyphs';
 
 import { PipelinesFilter } from './PipelinesFilter';
-import { bindTextFilterAddress } from './UseFilterAddress';
+import { useTextFilterAddress } from '../../to-extract/router/hooks/UseFilterAddress';
 
 import { PlaceKind } from './PlaceKind';
 
@@ -39,10 +40,13 @@ defineOptions({ name: 'PipelinesPanel' });
 const session = useScfdConsole();
 const search = ref('');
 const filter = ref<PipelinesFilter>(PipelinesFilter.All);
-bindTextFilterAddress({
-  q: { state: search, unset: '' },
-  filter: { state: filter, unset: PipelinesFilter.All, choices: Object.values(PipelinesFilter) },
-});
+useTextFilterAddress(
+  {
+    q: { state: search, unset: '' },
+    filter: { state: filter, unset: PipelinesFilter.All, choices: Object.values(PipelinesFilter) },
+  },
+  useConsoleAddress(),
+);
 const canRead = computed(() => session.can(ScfdScopeConstants.pipelinesRead));
 const { pipelineState, runsState } = session;
 

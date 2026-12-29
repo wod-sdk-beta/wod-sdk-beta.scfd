@@ -1,7 +1,11 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
-import { scrollEdgeMask, scrollEdgesOf, useScrollEdges } from '../src/admin/scfdConsole/UseScrollEdges';
+import {
+  scrollEdgeMask,
+  scrollEdgesOf,
+  useScrollEdges,
+} from '../src/to-extract/presentation/layout/scrollArea/UseScrollEdges';
 
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {

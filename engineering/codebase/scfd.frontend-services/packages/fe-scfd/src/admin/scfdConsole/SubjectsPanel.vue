@@ -26,12 +26,13 @@ import {
 
 import { dateOf } from './DateWords';
 import { useScfdConsole } from './ScfdConsole';
+import { useConsoleAddress } from './UseConsoleAddress';
 
 import { ReadState } from './ReadState';
 
 import { Size } from '@wod-sdk-beta/fe/foundation/styles';
 import { SubjectsView } from './SubjectsView';
-import { bindTextFilterAddress } from './UseFilterAddress';
+import { useTextFilterAddress } from '../../to-extract/router/hooks/UseFilterAddress';
 
 import { PlaceKind } from './PlaceKind';
 
@@ -54,12 +55,15 @@ const view = ref<SubjectsView>(SubjectsView.List);
 const query = ref('');
 const type = ref<'' | SubjectType>('');
 const year = ref('');
-bindTextFilterAddress({
-  q: { state: query, unset: '' },
-  type: { state: type, unset: '', choices: Object.values(SubjectType) },
-  year: { state: year, unset: '', choices: SearchYears },
-  view: { state: view, unset: SubjectsView.List, choices: Object.values(SubjectsView) },
-});
+useTextFilterAddress(
+  {
+    q: { state: query, unset: '' },
+    type: { state: type, unset: '', choices: Object.values(SubjectType) },
+    year: { state: year, unset: '', choices: SearchYears },
+    view: { state: view, unset: SubjectsView.List, choices: Object.values(SubjectsView) },
+  },
+  useConsoleAddress(),
+);
 /** The text as typed; `query` follows it once typing pauses. */
 const search = ref(query.value);
 const subjects = shallowRef<readonly SubjectSummaryModel[]>([]);

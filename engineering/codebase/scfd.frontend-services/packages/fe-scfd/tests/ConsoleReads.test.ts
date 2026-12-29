@@ -538,6 +538,81 @@ describe('a write whose answer is lost', () => {
   });
 });
 
+describe('stages the server refuses', () => {
+  it('are asked for once, then only when somebody asks or the tab is seen again', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let status = 403;
+    const api = serve({ 'GET /api/pipelines/p1/stages': () => (status === 200 ? ok([]) : failed(status)) });
+    const section = { pipelineId: 'p1', name: 'p1', isCollecting: true, isPaused: false };
+    const { wrapper } = await open(api, ContentSourcePipelinesTab, { source: { ...overview, sections: [section] } });
+    const asked = () => api.count('GET /api/pipelines/p1/stages');
+    const poll = async () => {
+      vi.advanceTimersByTime(PipelinePollMs);
+      await settle();
+    };
+    await poll();
+    await poll();
+    expect(asked()).toBe(1);
+
+    await retry(wrapper);
+    await poll();
+    expect(asked()).toBe(2);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await poll();
+    await poll();
+    expect(asked()).toBe(3);
+
+    // A server that is down may be back at any time, so the timer keeps asking it.
+    status = 503;
+    await retry(wrapper);
+    await poll();
+    await poll();
+    expect(asked()).toBe(6);
+  });
+});
+
+describe('a running run the server refuses', () => {
+  it('is asked for once, then only when somebody asks or the tab is seen again', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    let status = 200;
+    const running = runOf('r1', { status: 'running', finishedAtUtc: undefined });
+    const api = serve({
+      'GET /api/runs/r1': () => ok(running),
+      'GET /api/runs/r1/audit': () => (status === 200 ? ok([]) : failed(status)),
+    });
+    const { wrapper } = await open(api, RunAuditPanel, { contentSourceId: Source, runId: 'r1' });
+    const asked = () => api.count('GET /api/runs/r1/audit');
+    const poll = async () => {
+      vi.advanceTimersByTime(PipelinePollMs);
+      await settle();
+    };
+    await poll();
+    expect(asked()).toBe(2);
+
+    status = 403;
+    await poll();
+    await poll();
+    await poll();
+    expect(asked()).toBe(3);
+
+    await retry(wrapper);
+    await poll();
+    expect(asked()).toBe(4);
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await poll();
+    await poll();
+    expect(asked()).toBe(5);
+
+    // A server that is down may be back at any time, so the timer keeps asking it.
+    status = 503;
+    await retry(wrapper);
+    await poll();
+    expect(asked()).toBe(7);
+  });
+});
+
 describe('a runs retry', () => {
   it('lands nothing once a newer refresh has started', async () => {
     const runs: object[] = [];

@@ -30,7 +30,7 @@ import {
   contentSourceRegionClass,
   contentSourceTabsHeadClass,
 } from './ContentSourceHeadStyles';
-import { scrollEdgeMask, useScrollEdges } from './UseScrollEdges';
+import { scrollEdgeMask, useScrollEdges } from '../../to-extract/presentation/layout/scrollArea/UseScrollEdges';
 import { GalleryView } from './ContentSourceWords';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';

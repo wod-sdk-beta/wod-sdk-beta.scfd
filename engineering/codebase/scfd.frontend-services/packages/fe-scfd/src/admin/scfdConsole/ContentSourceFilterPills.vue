@@ -3,10 +3,10 @@ import { computed, useTemplateRef, type ComponentPublicInstance } from 'vue';
 import { ToggleGroup, ToggleInput, ToggleGroupVariant, ToggleInputVariant } from '@wod-sdk-beta/fe/presentation/forms';
 import PillIcon from './PillIcon.vue';
 import type { GlyphName } from './PostGlyphs';
-import { scrollEdgeMask, useScrollEdges } from './UseScrollEdges';
+import { scrollEdgeMask, useScrollEdges } from '../../to-extract/presentation/layout/scrollArea/UseScrollEdges';
 import { Tone } from '@wod-sdk-beta/fe/foundation/styles';
 
-/** A pill group for a filter bar, multi-value or single; an option no item would match stays, dimmed. */
+/** A pill group for a filter bar, multi-value or single; an option no item would match stays, its icon dimmed. */
 defineOptions({ name: 'ContentSourceFilterPills' });
 const props = defineProps<{
   label: string;
@@ -27,7 +27,7 @@ function choose(value: string | readonly string[] | null) {
 }
 const named = (item: (typeof props.items)[number]) =>
   item.count === undefined ? item.label : `${item.label} ${item.count}`;
-/** No item would match the option, and it is not chosen: it stays in the strip, dimmed. */
+/** No item would match the option, and it is not chosen: it stays in the strip, its icon dimmed. */
 const isUnmatched = (item: (typeof props.items)[number]) => item.count === 0 && !model.value.includes(item.value);
 
 const track = useTemplateRef<ComponentPublicInstance>('track');
@@ -54,7 +54,6 @@ const mask = computed(() => scrollEdgeMask({ left: edges.left.value, right: edge
       :variant="ToggleInputVariant.Ghost"
       :tone="Tone.Neutral"
       class="h-8 shrink-0 gap-1.5 px-2.5 text-sm text-muted-foreground hover:text-foreground data-[pressed=true]:bg-foreground data-[pressed=true]:text-background pointer-coarse:min-h-9"
-      :class="{ 'opacity-60': isUnmatched(item) }"
       v-bind="{
         'aria-label': named(item),
         'data-filter-option': item.value,
@@ -62,10 +61,10 @@ const mask = computed(() => scrollEdgeMask({ left: edges.left.value, right: edge
         'data-touch-change': 'filter-pills',
       }"
     >
-      <PillIcon :name="item.icon" :size="15" />
+      <PillIcon :name="item.icon" :size="15" :class="{ 'opacity-40': isUnmatched(item) }" />
       <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
         {{ item.label }}
-        <span v-if="item.count !== undefined" class="text-xs tabular-nums opacity-75">{{ item.count }}</span>
+        <span v-if="item.count !== undefined" class="text-xs tabular-nums">{{ item.count }}</span>
         <span
           v-else-if="isCounting"
           class="inline-block h-3 w-4 animate-pulse rounded bg-current opacity-25 motion-reduce:animate-none"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
+import { useEventListener } from '@wod-sdk-beta/fe/foundation/dom';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { Card, InertPill, InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import type { RunModel } from '../../contracts/EngineModels';
@@ -9,6 +10,7 @@ import type { PipelineStageKind, RunAttemptModel } from '../../contracts/Pipelin
 import { useScfdConsole } from './ScfdConsole';
 
 import BackLink from './BackLink.vue';
+import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 import { ChoicePicker } from '../../to-extract/presentation/forms/choicePicker';
 import { isActiveRun } from './ConsoleFormat';
 import { createLatestRead, isReadKnown, settle, timed } from './ConsoleRead';
@@ -73,6 +75,8 @@ const client = computed(() => session.client.value?.pipelineStages);
 const snapshot = shallowRef<RunModel>();
 const attempts = shallowRef<readonly RunAttemptModel[]>([]);
 const failed = ref(false);
+/** The server forbids this caller the run, so no timer asks for it until somebody does or the tab is seen. */
+let isForbidden = false;
 const offset = ref(0);
 const selected = ref('');
 const limit = 100;
@@ -137,6 +141,7 @@ const read = createLatestRead(async (signal) => {
   const reading = timed(signal);
   const execution = await settle(() => api.run(runId, reading));
   if (signal.aborted) return;
+  isForbidden = !execution.ok && execution.failure.status === HttpStatus.Forbidden;
   if (!execution.ok || !matches(execution.value)) {
     failed.value = true;
     return;
@@ -145,6 +150,7 @@ const read = createLatestRead(async (signal) => {
   // Read the attempts after the status so a terminal snapshot includes its last finished step.
   const steps = await settle(() => api.audit(runId, offset.value, limit, reading, canvas));
   if (signal.aborted) return;
+  isForbidden = !steps.ok && steps.failure.status === HttpStatus.Forbidden;
   failed.value = !steps.ok;
   if (steps.ok) attempts.value = steps.value;
 });
@@ -166,7 +172,8 @@ watch(
     void read.start();
     const timer = window.setInterval(
       () => {
-        if ((active.value || (run.value && failed.value)) && !read.isReading && !document.hidden) void read.start();
+        if (isForbidden || read.isReading || document.hidden) return;
+        if (active.value || (run.value && failed.value)) void read.start();
       },
       canvas ? CanvasPollMs : PipelinePollMs,
     );
@@ -177,6 +184,8 @@ watch(
   },
   { immediate: true },
 );
+
+useEventListener('visibilitychange', () => (isForbidden = false));
 
 function outcome(value?: string) {
   if (!value) return 'Running';

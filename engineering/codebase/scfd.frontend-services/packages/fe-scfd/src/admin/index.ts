@@ -11,7 +11,7 @@ export {
   type SectionScheduleUpdate,
   type SubscriptionDraft,
 } from './scfdConsole/ScfdConsole';
-export type { ConsoleRouter } from './scfdConsole/UseFilterAddress';
+export type { ConsoleRouter } from './scfdConsole/UseConsoleAddress';
 export type { ContentSourceSection } from './scfdConsole/ContentSourceSections';
 export { updatedWords } from './scfdConsole/RevisionWords';
 export { readMethodOf, GalleryView, ReadMethod } from './scfdConsole/ContentSourceWords';

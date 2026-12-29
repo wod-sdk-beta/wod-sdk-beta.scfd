@@ -67,7 +67,7 @@ Defer to `wod-ws/conventions/development/frontend/`.
   accessible name for each icon-only pill.
 - A post card's pills keep the darker shade of a card without a photo until the photo it shows has loaded, and for good
   when it fails, so white text reads on the pale tile and nothing changes on a failure (`data-pictured`,
-  `imagelessCardPillClass`).
+  `imagelessCardPillClass`). Its fade is stronger for as long (`UnpicturedCardFade`), so the title keeps 4.5:1 there.
 - What lies over a photo takes `OverMediaStyle`, and what a card shows only on hover or focus takes `MediaCardReveal`
   (`src/to-extract/presentation/display/overMedia`); `MediaCardCarouselControls` draws a card's arrows.
 - Listing cards lead with an offer pill and share one layout for price, rooms, area, floor and location. Keep
@@ -242,9 +242,10 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - Touch on the bar is iterated at desktop width only for now (`widths-automated.md` § iterate a redesign at desktop
   width); the touch pass runs once the design settles.
 - `ContentSourceFilterPills` is a pill group for a filter bar, multi-value or single (the sort, or a list's one facet).
-  Each pill names its option, with its count when it has one; an option no item would match stays, dimmed, so the strip
-  never reflows as counts change. An option without a count shows a small pulsing stand-in while `isCounting` says the
-  counts are still on their way, so a list that has not loaded yet never reads as zero.
+  Each pill names its option, with its count when it has one; an option no item would match stays, its icon dimmed, so
+  the strip never reflows as counts change. Its words are never dimmed: a person can still choose it, so they keep
+  4.5:1. An option without a count shows a small pulsing stand-in while `isCounting` says the counts are still on their
+  way, so a list that has not loaded yet never reads as zero.
 - Its layout: one rounded field-height track, like a segmented control, with smaller option pills inset 4px from its
   outer edge on every side (1px border + 3px padding around a 32px pill in the 40px track) and 4px apart. An option has
   no border of its own: ghost and muted at rest, filled when selected. The pills never wrap and the track never grows
@@ -327,9 +328,9 @@ Defer to `wod-ws/conventions/development/frontend/`.
 - `BackLink` is muted above the page header, names the place it returns to (`Posts of Afisha.uz`, `All subjects`) and
   has a visible focus ring for the keyboard.
 - `src/to-extract/presentation/` holds the generic pieces bound for the SDK, in its folders: `CalendarHeatmap`,
-  `ChoicePicker`, `TooltipLines`, `OverMediaStyle` and `MediaCardCarouselControls`. `presentation.md` there says where each
-  goes and what the SDK has already. A named choice is a `ChoicePicker` built from its options list; a tooltip of several
-  facts is `TooltipLines`, one fact per line in its tone.
+  `ChoicePicker`, `TooltipLines`, `UseScrollEdges`, `OverMediaStyle` and `MediaCardCarouselControls`. `presentation.md`
+  there says where each goes and what the SDK has already. A named choice is a `ChoicePicker` built from its options
+  list; a tooltip of several facts is `TooltipLines`, one fact per line in its tone.
 - `CalendarHeatmap` is an SDK extraction candidate: the SDK's `HeatmapCalendarGrid` (`@wod-sdk-beta/fe/presentation/display`)
   copied from `fe-v0.0.77`, with a `tooltip` slot that renders each day as a card and a finger's tap that shows the card,
   held open for its buttons, instead of choosing the day. It is generic, no product term inside; once it looks right it
@@ -592,20 +593,21 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   finished Post Content Processing run refreshes the Processed tab too -- and the Overview's summary (§ Source tabs).
   The tabs watch the pool, which the run feed keeps fresh (§ Console session). The section key is one string, since a
   new array on each overview read would fire every time.
-- `UseFilterAddress` keeps a page's filters in the address as Ocharo's `bindAddressFilters` does:
-  `bindTextFilterAddress` for filters of one value each (Runs, Pipelines, Subjects), and `UseContentSourceFilterAddress`
-  on top of it for the filter bar (keys in § Source page filters and activity). On mount an address holding any of the
-  owned keys wins (a shared link, a reload, Back); otherwise the page's state -- a source's remembered browsing -- is
-  written to it. A value the page does not know reads as not set. A choice is written at once, replacing the entry so
-  the back button does not step through each click; the address changing (back, a link) is read back. Each side acts
-  only when the other differs, so a write never reads itself back. With a router in the host's `navigation.router` it
-  goes through that router, without one through `history.replaceState` and `popstate`. Leaving the page removes the
-  owned keys, so a sibling tab does not inherit them.
+- `UseFilterAddress` (`src/to-extract/router/hooks`) keeps a page's filters in the address: `useTextFilterAddress` for
+  filters of one value each (Runs, Pipelines, Subjects), and `UseContentSourceFilterAddress` on top of it for the filter
+  bar (keys in § Source page filters and activity). On mount an address holding any of the owned keys wins (a shared
+  link, a reload, Back); otherwise the page's state -- a source's remembered browsing -- is written to it. A value the
+  page does not know reads as not set. A choice is written at once, replacing the entry so the back button does not step
+  through each click; the address changing (back, a link) is read back. Each side acts only when the other differs, so a
+  write never reads itself back. `useConsoleAddress` says where: with a router in the host's `navigation.router` it goes
+  through that router, without one through `history.replaceState` and `popstate`. Leaving the page removes the owned
+  keys, so a sibling tab does not inherit them.
 - `UseContentSourceImages` resolves only private source-asset paths through the authenticated client; public images keep
   their URLs. Its object URLs belong to the view and are revoked when its images, client or lifetime changes.
-- `UseScrollEdges` tracks whether a horizontally scrolling element has more to scroll to on its left and right, for
-  edge cues. It re-reads on scroll, when the element or one of its children changes size, when children come or go, and
-  on window resize. The edges are physical (left and right), for a left-to-right strip.
+- `UseScrollEdges` (`src/to-extract/presentation/layout/scrollArea`) tracks whether a horizontally scrolling element has
+  more to scroll to on its left and right, for edge cues. It re-reads on scroll, when the element or one of its children
+  changes size, when children come or go, and on window resize. The edges are physical (left and right), for a
+  left-to-right strip.
 
 ### Processed post page
 
@@ -670,15 +672,22 @@ Areas, in page order: [Source page layout](#source-page-layout) · [Source heade
   which is 80 requests a minute under a steady stream. A change that arrives during a read gets the next one.
 - The other lists (publishers, subscriptions, subscribers) and other operators' edits are read again when the browser tab
   is seen again and after every write. A hidden tab asks nothing. A failed read brings the timer back until one succeeds;
-  one the server refused (401, 403) does not, since another try cannot change it.
-- A scheduled slot with nothing to do moves its schedule on and starts no run, so the feed does not tell of it. Once a
-  loaded schedule's time has passed, the four lists are read again, at most every 30 seconds.
+  one the server refused (401, 403) does not, since another try cannot change it. A list it forbids (403) is left out of
+  the poll without a feed too, until the tab is seen again or somebody refreshes. `usePipelineStages`, which polls a
+  pipeline's stages every four seconds, leaves refused ones alone the same way.
+- A scheduled slot with nothing to do moves its schedule on and starts no run, and neither does the end of a source's
+  pause, so the feed does not tell of them. Once a loaded schedule's time or pause has passed, the four lists are read
+  again, at most every 30 seconds. A schedule counts only while its source is on, available and active: no scheduler
+  runs another, so its time would stay passed.
+- The Runs tab reads its own pages, again after each change. When that read fails or is skipped, a row the pool knows
+  further on (started, ended) takes the pool's state, so a finished run does not stay running there.
 - Ages and pauses on screen move with the clock, not with a read: the pool's timer draws them again while the tab is
   seen (`ConsoleClock`), so a word that depends on the time takes `consoleNow()`.
-- A lost connection says nothing to the user: the pool polls every five seconds until the feed is back, then reads the
-  four lists once to catch up. The feed tries again after about a second, then ever later, up to a minute; the waits
-  start over once a connection held for a minute. A connection that goes silent, as after a sleep, counts as lost after
-  30 seconds without a word from the hub, so a finished run reads as running for about 35 seconds at the longest.
+- A lost connection says nothing to the user: the pool polls every five seconds, and at once when the tab is seen again,
+  until the feed is back, then reads the four lists once to catch up. The feed tries again after about a second, then
+  ever later, up to a minute; the waits start over once a connection held for a minute. A connection that goes silent,
+  as after a sleep, counts as lost after 30 seconds without a word from the hub, so a finished run reads as running for
+  about 35 seconds at the longest.
 - A full refresh makes seven requests on every page, however many pipelines there are: 84 a minute while polling. One of
   them, `listRuns([])`, reads the newest runs of every pipeline and waits for no other list. A pipeline the answer holds
   no run of has none, and a failed read keeps every pipeline's last good rows. The read has one state, `runsState`, and

@@ -8,7 +8,9 @@ no export from the package.
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `display/calendarHeatmap/CalendarHeatmap.vue`     | the calendar grid with a card per day, and a tap that holds the card open ([spec](display/calendarHeatmap/CalendarHeatmap.spec.md)) | folds into `display/heatmapCalendarGrid`: a `tooltip` slot, a generic cell, a held card |
 | `display/overMedia/OverMediaStyles.ts`            | `OverMediaStyle`: a control, a missing control, a mark and the text fade over a photo; `MediaCardReveal`                            | `display/mediaCard`                                                                     |
+| `display/overMedia/OverMediaStyles.ts`            | `UnpicturedCardFade`: a stronger fade while a card shows no photo                                                                   | `display/mediaCard`: see below                                                          |
 | `display/overMedia/MediaCardCarouselControls.vue` | a carousel's arrows in a `MediaCard`, shown while the card is hovered or holds focus, always without hover                          | `display/carousel`: a `CarouselControls` member that follows the card                   |
+| `layout/scrollArea/UseScrollEdges.ts`             | `useScrollEdges`: which side of a sideways scroller has more; `scrollEdgeMask`, the fade over that side                             | `layout/scrollArea`                                                                     |
 | `overlays/tooltipLines/`                          | `TooltipLines`, one fact per line in its tone; `tooltipLinesText`, the same as plain text                                           | `overlays/tooltip`                                                                      |
 | `forms/choicePicker/ChoicePicker.vue`             | a named picker built from an options list; its placeholder shows while the value matches no option                                  | `forms/selectPicker`                                                                    |
 
@@ -28,6 +30,12 @@ Read in the pinned 0.0.97 and in 0.0.119, the newest source; both have the same 
 
 ## On the move
 
+- `MediaCard`'s fade runs out where its text begins: over the fallback tile of a light theme the title's top line has a
+  contrast of 1.9-2.6:1, and 4.5 is needed. The card should draw `via-shade-65 to-shade-50` without `media`, and through
+  a prop while its photo is not drawn or failed, which only the caller knows; its mask already feathers the top 2rem.
+  Then `UnpicturedCardFade`, which reaches the private fade by selector, goes with its `data-pictured`.
+- `useScrollEdges` serves Remi's `BoardPage` by its getter of the scroller and its `right` alone; the sides are physical,
+  so a right-to-left page needs a look first.
 - `OverMediaStyle` writes `white/20` and `black/35`; the SDK's `frost-20` and `shade-35` are the same colours, rounded
   differently by at most one step of 255.
 - `ChoicePicker` keeps the value it is given: it emits only a choice, never an empty value.

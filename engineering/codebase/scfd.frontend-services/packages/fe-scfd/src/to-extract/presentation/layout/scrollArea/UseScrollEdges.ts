@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from 'vue';
+import { ref, toValue, watch, type MaybeRefOrGetter } from 'vue';
 
 /** Whether a horizontally scrolling element has more content past its left edge or its right edge. */
 export interface ScrollEdges {
@@ -30,18 +30,19 @@ export function scrollEdgeMask(edges: ScrollEdges, size: string = EdgeFadeSize):
 }
 
 /** Tracks whether a horizontal scroller has more past its left or right edge, for edge cues (a left-to-right strip). */
-export function useScrollEdges(target: Ref<HTMLElement | null | undefined>) {
+export function useScrollEdges(target: MaybeRefOrGetter<HTMLElement | null | undefined>) {
   const left = ref(false);
   const right = ref(false);
 
   function update() {
-    const edges = target.value ? scrollEdgesOf(target.value) : { left: false, right: false };
+    const el = toValue(target);
+    const edges = el ? scrollEdgesOf(el) : { left: false, right: false };
     left.value = edges.left;
     right.value = edges.right;
   }
 
   watch(
-    target,
+    () => toValue(target),
     (el, _previous, onCleanup) => {
       update();
       if (!el) return;

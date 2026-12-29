@@ -34,6 +34,7 @@ import PillIcon from './PillIcon.vue';
 import ContentSourceFilterPills from './ContentSourceFilterPills.vue';
 import WorkerOffNotice from './WorkerOffNotice.vue';
 import { useScfdConsole } from './ScfdConsole';
+import { useConsoleAddress } from './UseConsoleAddress';
 
 import { sectionGlyphOf, Glyph } from './PostGlyphs';
 
@@ -66,7 +67,7 @@ import { timed } from './ConsoleRead';
 import { ContentSourceTab } from './ContentSourceTab';
 
 import { RunsFilter } from './RunsFilter';
-import { bindTextFilterAddress } from './UseFilterAddress';
+import { useTextFilterAddress } from '../../to-extract/router/hooks/UseFilterAddress';
 
 /** A source's runs, newest first, under the shared filter bar; `day` narrows them to one UTC day. */
 defineOptions({ name: 'ContentSourceRunsTab' });
@@ -77,7 +78,7 @@ const props = defineProps<{
 }>();
 const session = useScfdConsole();
 const filter = ref<string>(RunsFilter.All);
-bindTextFilterAddress({ filter: { state: filter, unset: RunsFilter.All } });
+useTextFilterAddress({ filter: { state: filter, unset: RunsFilter.All } }, useConsoleAddress());
 /** The day's `[from, to)` bounds, by the time a run finished. */
 const dayRange = computed(() => activityDayRangeOf(props.day));
 /** Opens the runs of every day under `chip`; All needs no filter in the address. */
@@ -188,6 +189,17 @@ const runSignature = computed(() =>
     .join(','),
 );
 watch(runSignature, () => void loader.refreshHead());
+/** How far a run got: waiting, started or ended. */
+const progressOf = (run: RunModel) => (run.finishedAtUtc ? 2 : run.startedAtUtc ? 1 : 0);
+// That read may fail, be skipped or not reach far enough back, so a row the pool knows further on takes its state.
+watch(
+  () =>
+    loader.rows.value.flatMap(({ item }) => {
+      const known = item && session.runsOf(item.pipelineId).find((run) => run.id === item.id);
+      return known && progressOf(known) > progressOf(item) ? [known] : [];
+    }),
+  (ahead) => ahead.forEach(loader.upsert),
+);
 
 const filters = computed(() => {
   const known = counts.value;

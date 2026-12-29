@@ -19,3 +19,8 @@ export const OverMediaStyle = {
 export const MediaCardReveal =
   'opacity-0 transition-opacity group-hover/media-card:opacity-100 group-focus-within/media-card:opacity-100 ' +
   '[@media(hover:none)]:opacity-100';
+
+/** Keeps a card's fade dark up to the top of its words until the card is `data-pictured`: its bare tile is pale. */
+export const UnpicturedCardFade =
+  'not-data-pictured:[&_:is([data-media-card-panel]>[aria-hidden],[data-media-fade])]:via-black/65 ' +
+  'not-data-pictured:[&_:is([data-media-card-panel]>[aria-hidden],[data-media-fade])]:to-black/50';

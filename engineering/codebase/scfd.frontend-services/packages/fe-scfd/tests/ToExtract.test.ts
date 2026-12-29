@@ -12,6 +12,9 @@ const manifest = JSON.parse(manifests['../package.json']!) as {
 
 const Staged = '/src/to-extract/';
 
+/** What the shared SDK takes as an optional peer of one subpath; this package installs it itself. */
+const OptionalPeers = ['@microsoft/signalr'];
+
 /** The public entries of the package, as its build takes them. */
 const Entries = ['../src/admin/index.ts', '../src/contracts/index.ts', '../src/kit/index.ts'];
 
@@ -21,6 +24,9 @@ const Specifier = /(?:\bfrom\s+|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g;
 /** The names of this product, as words or inside an identifier. */
 const ProductWord =
   /\b(?:scfd|content[ _-]?sources?|pipelines?|publishers?|posts?|listings?|olx|afisha|telegram|instagram)\b/i;
+
+/** Vue's own name for running a watcher after the page is drawn. */
+const VueFlush = "flush: 'post'";
 
 const staged = Object.entries(sources).filter(([path]) => path.includes(Staged));
 
@@ -33,10 +39,11 @@ function targetsOf(file: string, code: string) {
   return [...code.matchAll(Specifier)].map((match) => targetOf(file, match[1]!));
 }
 
-/** Whether a file may move with this import: a neighbour in the folder or one of the package's peers. */
+/** Whether a file may move with this import: a neighbour in the folder, one of the package's peers or of the SDK's. */
 function travels(target: string) {
   if (target.startsWith('/')) return target.startsWith(Staged);
-  return Object.keys(manifest.peerDependencies).some((peer) => target === peer || target.startsWith(`${peer}/`));
+  const peers = [...Object.keys(manifest.peerDependencies), ...OptionalPeers];
+  return peers.some((peer) => target === peer || target.startsWith(`${peer}/`));
 }
 
 describe('the staging folder', () => {
@@ -44,7 +51,7 @@ describe('the staging folder', () => {
     expect(staged.length).toBeGreaterThan(0);
   });
 
-  it('imports only its own files and the package’s peers', () => {
+  it('imports only its own files, the package’s peers and the SDK’s optional ones', () => {
     const strays = staged.flatMap(([file, code]) =>
       targetsOf(file, code)
         .filter((target) => !travels(target))
@@ -57,7 +64,7 @@ describe('the staging folder', () => {
     const found = staged.flatMap(([file, code]) =>
       code
         .split('\n')
-        .map((line) => line.replace(/([a-z\d])([A-Z])/g, '$1 $2'))
+        .map((line) => line.replace(VueFlush, '').replace(/([a-z\d])([A-Z])/g, '$1 $2'))
         .filter((line) => ProductWord.test(line))
         .map((line) => `${file}: ${line.trim()}`),
     );

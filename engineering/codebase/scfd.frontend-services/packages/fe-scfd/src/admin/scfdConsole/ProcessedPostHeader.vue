@@ -11,7 +11,7 @@ import {
   PostSubjectType,
   ExtractionStatus,
 } from '../../contracts';
-import { OverMediaStyle } from '../../to-extract/presentation/display/overMedia';
+import { OverMediaStyle, UnpicturedCardFade } from '../../to-extract/presentation/display/overMedia';
 import type { ConsolePlace } from './ScfdConsole';
 import ConsoleLink from './ConsoleLink.vue';
 import ListingCardFacts from './ListingCardFacts.vue';
@@ -104,7 +104,7 @@ const offer = computed(() => listingOfferOf(props.listing?.transactionType));
           ? 'bg-muted'
           : 'bg-card'
         : 'bg-gradient-to-br from-primary-soft to-muted',
-      props.to && imagelessCardPillClass,
+      props.to && [imagelessCardPillClass, UnpicturedCardFade],
     ]"
     v-bind="{ 'data-pictured': isPictured ? '' : undefined }"
   >
