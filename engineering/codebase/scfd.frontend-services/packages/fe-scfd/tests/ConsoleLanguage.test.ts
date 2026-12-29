@@ -58,6 +58,7 @@ describe('the language of the console', () => {
     expect(WorkLabels.capture).toBe('Полный сбор');
     expect(failureText(ApiFailureFactory.create('timeout'))).toBe('Сервер не ответил вовремя.');
     await wrapper.setProps({ language: 'uz' });
+    await vi.dynamicImportSettled();
     await vi.waitFor(() => expect(wrapper.get('h2').text()).toBe('Joriy seans'));
     wrapper.unmount();
   });
