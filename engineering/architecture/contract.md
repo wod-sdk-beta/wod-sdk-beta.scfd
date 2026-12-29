@@ -106,6 +106,7 @@
 | `GET api/subjects` · `api/subjects/{id}` · `api/subjects/{id}/posts` · `api/subjects/calendar` · `api/subjects/events` | `posts:read` (no `subjects:read` exists) | every subject of the pool|
 | `GET api/content-sources/available` | `posts:read` | available registered sources and their publishers |
 | `GET api/posts/{postId}` | `posts:read` | the canonical post and its links |
+| `GET api/subscriptions` · `GET api/subscriptions/{id}` · `GET api/subscriptions/{id}/events` | `events:read`; the list also `subscriptions:manage` | its own tenant's subscriptions; naming another tenant, or its subscription, is 404 |
 | `PUT api/subscriptions/{id}/selector` · `PUT api/subscriptions/{id}/state` · `POST api/subscriptions/preview` | `subscriptions:manage` | its own tenant's subscriptions (a preview names the caller's own tenant); another tenant's subscription is 404 |
 
 - Keys: Identity.Auth `Identity/ApiKeys` (`ApiKey` scheme, no local pass); `/api/system/status` stays open.
@@ -299,6 +300,22 @@ contract.
 - `POST api/subscriptions` subscribes a tenant to a pipeline, or with a selector to Layer 1
   tags and sources over the shared pool. A channel subscription equal to one the tenant holds and has not archived --
   the same pipeline, schema, filter and context -- answers `Conflict`.
+- `GET api/subscriptions?tenantId&context.catalog` lists a tenant's own subscriptions, whatever their status, so a consumer
+  finds its feeds with the key it reads them with. `context.catalog` keeps those whose context has exactly that `catalog`.
+  Without `tenantId` an operator gets every tenant's; only an operator may name another tenant. The catalog filter is the
+  route's: `ListSubscriptionsAsync` takes the tenant alone.
+- Both subscription reads say how far behind the reader is. The answer of a write leaves these out:
+
+  | Field | Meaning |
+  |---|---|
+  | `lastReadAtUtc` | when the tenant last pulled the log, to the minute; absent when it never did |
+  | `pending` | the events after the furthest one a pull returned, which the next pull would start with; counted to 1,000 |
+  | `hasMorePending` | whether more wait, so `pending` reads as "at least" |
+  | `oldestPendingAtUtc` | when the first waiting event occurred; absent when none waits |
+
+  A pulled event counts as read: SCFD never learns whether the consumer stored it. The position only moves forward, so a
+  second reader or a replay from an old cursor leaves `pending` as it is. An operator's pull marks nothing. A pull whose
+  mark cannot be written still answers, and a later one makes up for it.
 - `ISubscriptionPreviewBroker`: `PreviewAsync`. Route: `api/subscriptions/preview`.
 
 - all successful routes use the same `{ data }` envelope, including `{ data: { data, next, hasMore } }` for pull pages
@@ -609,8 +626,7 @@ the answer; the answer follows as `post.extracted` unless the post is unmatched.
   meanwhile are judged again, so captures wait for the write alone. Two changes at once run one after the other.
 - `SetStateAsync`: `active` ↔ `suspended`; any state → `archived`; `archived` → another state is a `Conflict`; the same
   state returns the subscription unchanged.
-- The module calls each registered selector-change hook twice: in the write's transaction, where a failure fails the write,
-  and after the commit with the subscription and the window, where a failure is logged and never fails the write.
+- A subscribe, a selector change and a state change queue no AI pass: operators alone switch tagging and extraction on.
 
 ### Preview
 
@@ -620,6 +636,8 @@ Access is as for subscribing: an active tenant, else `NotFound`.
 
 - Counts by verdict (`matched`, `noMatch`, `pending`), `tagged` (posts with any `SmallModel` or `Rules` tag) and a row per source of
   each post's context link.
+- `unextracted`: the matched events and listings that arrive without extracted fields because no operator asked for them: their
+  content has no done extraction, and no wanted pair names their topic or a source of their text is not `auto`.
 - Per clause: for each subject term (`domain:{key}`, `topic:{term}`) `adds` counts matched posts that no other subject
   term admits; for each exclusion (`except:{key}`, `exclude-domain:{key}`, `exclude-topic:{term}`,
   `exclude-timeframe:{value}`, `type`) `removes` counts posts that match once it alone is removed (for `type`:
@@ -627,16 +645,14 @@ Access is as for subscribing: an active tenant, else `NotFound`.
 - `samples` (0-50): the newest matches, titles from `base.title` and `base.extras.postTags.titleEn`. `nearMisses`: up to
   10 newest `noMatch` posts that one relaxation of the selector admits, `clauses` naming that relaxation.
 
-### Extraction demand and operations
+### Extraction and operations
 
-- Demand: the `IPostExtractionDemand` a host opts into is `Scfd:Processing:Extraction:Wanted`, wanted for every
-  post, united with the (subject type × domain include key) pairs of active selector subscriptions, (`SelectorRules.Pairs`; an empty
-  `subjectTypes` means event and listing). `except`, topics and exclusions add nothing: the extraction `want` has no topic field. A change
-  invalidates the cached demand and, when extraction is on, backfills the changed window: up to 1,000 posts, and past them
-  a warning with the count left and the `extract backfill` command that queues them.
+- Extraction: `Scfd:Processing:Extraction:Wanted`, the operators' list of (subject type, domain) pairs, alone says what is
+  extracted (`IPostExtractionDemand`), for every post of the pool. A subscription switches nothing on: one whose topics are not on the
+  list is valid and delivers its posts without extracted fields, which the preview and the diff count as `unextracted`.
 - `ISubscriptionOperationsBroker` (module; the `subscriptions` host verb calls it):
   - `DiffAsync`: current verdicts of a selector subscription against a registered filter over a window (default 7 days,
-    at most 365, at most 10,000 posts); counts for both, each side only and pending, and the disagreeing posts with
+    at most 365, at most 10,000 posts); counts for both, each side only, pending and `unextracted`, and the disagreeing posts with
     their clauses, subject type, domains, topics and timeframe. Stateless; writes nothing.
   - `ExplainAsync`: one post's current-revision verdict, clauses and merged context, and whether the subscription holds
     it (`none`, `held`, `unmatched`).
@@ -674,8 +690,8 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 
 | Member | Returns | Failures |
 |---|---|---|
-| `SearchAsync(query?, year?, subjectType?, domain?, limit = 20)` | `SubjectSummaryModel` best first (newest first without a query): type, name, aliases, primary domain, status, cadence, `score`, `years` (each `SubjectYearSummaryModel`: real occurrences, posts, `isPredicted`), the predicted next start, counts of occurrences, posts and sources. A `year` keeps the subjects with an occurrence (predicted too) or a post in it, before the limit cuts | `Validation` query over 300, year outside 1900–2200, type, domain key, limit outside 1–100 |
-| `GetAsync(subjectId)` | `SubjectTimelineModel`: the subject, `requestedId` when merged, posts and sources, `years` each with its `OccurrenceModel`s (label, starts, ends, precisionLevel, certaintyType, `isPredicted`, status, `place`) and posts | `NotFound` subject |
+| `SearchAsync(query?, year?, subjectType?, domain?, limit = 20, cursor?)` | `CursorPage<SubjectSummaryModel>` newest first; with a query the best matches alone, on one page without a `next`: type, name, aliases, primary domain, status, cadence, `score`, `years` (each `SubjectYearSummaryModel`: real occurrences, posts, `isPredicted`), the predicted next start, counts of occurrences, posts and sources, `goneAtUtc`. A `year` keeps the subjects with an occurrence (predicted too) or a post in it, before the limit cuts | `Validation` query over 300, year outside 1900–2200, type, domain key, limit outside 1–100, a malformed cursor or one of another read, a cursor with a query |
+| `GetAsync(subjectId)` | `SubjectTimelineModel`: the subject, `requestedId` when merged, posts and sources, `years` each with its `OccurrenceModel`s (label, starts, ends, precisionLevel, certaintyType, `isPredicted`, status, `place`) and posts, `goneAtUtc` | `NotFound` subject |
 | `ListPostsAsync(subjectId, year?, role?, limit = 50, cursor?)` | `CursorPage<SubjectPostModel>` newest posted first: post id, role, updates, occurrence, `year`, title, link, source id and name, posted at, first seen, bound at | as `GetAsync` · `Validation` year outside 1900–2200, role, limit outside 1–200, a cursor of another subject |
 | `CalendarAsync(from, to, domain?, subjectType?)` | `SubjectCalendarEntryModel` earliest first: the event (id, type, name, domain, cadence), its `OccurrenceModel` and posts | `Validation` `to` before `from`, `to` over 366 days after `from`, type, domain |
 | `PullEventsAsync(cursor?, limit = 100, subjectType?, domain?)` | `CursorPage<SubjectEvent>`: event id, `SubjectEventType` type, when, the subject's id, type, name, domain, status and cadence, the occurrence after and `previous` before, `updates`, `relatedSubjectId`, `replacesOccurrenceId`, the post that caused it | `Validation` limit outside 1–500 or a malformed cursor |
@@ -683,6 +699,8 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
 - An occurrence is in every year it has a day in, so one from 28 December to 5 January counts in both years. The search's
   `year`, the `years` of a subject and its timeline, and the `year` of `ListPostsAsync` all follow it, and a post goes with
   its occurrence.
+- `goneAtUtc` on a subject says every post it counts is `gone` at its source: the time the last of them was found gone.
+  It is null while one is live or suspect, and on a subject with no post. It is computed at read: no column, no feed event.
 - A post's `year` is its occurrence's start year, else its posted year, else its first-seen year; only surviving posts
   count. Every form runs the same request validators; `SubjectQueryRules` holds their bounds, `SubjectErrors` the errors.
 - The change feed is `scfd.subject_events`, appended in the changing transaction: `subject.created`, `subject.updated`,
@@ -690,7 +708,7 @@ subscriptions adopt --into <id|name> --from <id>[,<id>…] [--tenant <slug>] [--
   `occurrence.predicted`, `occurrence.removed`. Its cursor follows the pull rules: `(transaction, row id)` below the
   snapshot horizon, opaque; an older cursor replays, an empty page returns the cursor given.
 - Subscription delivery does not read the feed; per-subscription routing of subject events is a later selector field.
-- Routes: `GET api/subjects?q&year&type&domain&limit`, `GET api/subjects/{id}`,
+- Routes: `GET api/subjects?q&year&type&domain&limit&cursor`, `GET api/subjects/{id}`,
   `GET api/subjects/{id}/posts?year&role&limit&cursor`, `GET api/subjects/calendar?from&to&domain&type`,
   `GET api/subjects/events?cursor&limit&type&domain` (`SubjectRouteConstants`); `{ data }` envelope.
 

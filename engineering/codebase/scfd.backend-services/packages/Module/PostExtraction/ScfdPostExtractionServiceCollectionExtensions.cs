@@ -11,7 +11,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 public static class ScfdPostExtractionServiceCollectionExtensions
 {
     /// <summary>Adds <see cref="IPostExtractionBroker"/> and the configured demand gate; starts no work.</summary>
-    /// <remarks>A selector's demand registered before this call replaces the configured one.</remarks>
+    /// <remarks>A host's own <see cref="IPostExtractionDemand"/> registered before this call stays.</remarks>
     /// <param name="services">The service collection to configure.</param>
     /// <returns>The options builder, to bind <see cref="PostExtractionConstants.SectionName"/>.</returns>
     public static OptionsBuilder<PostExtractionOptions> AddScfdPostExtraction(this IServiceCollection services)

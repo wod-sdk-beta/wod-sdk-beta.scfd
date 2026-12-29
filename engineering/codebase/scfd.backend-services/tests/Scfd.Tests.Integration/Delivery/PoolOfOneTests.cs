@@ -1,6 +1,5 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Npgsql;
 using Scfd.Tests.Integration.ContentPackages;
 using Scfd.Tests.Integration.Engine;
@@ -54,19 +53,16 @@ public sealed class PoolOfOneTests
     [Fact]
     public async Task MainWritePaths_ShouldFinish_WhenThePoolHoldsOneConnection()
     {
-        var logs = new RecordedLogs();
         // A second connection asked for while the only one is held fails after the pool's wait.
         await using var host = await PostExtractionTests.StartAsync(enabled: true, services =>
         {
             services.PostConfigure<ScfdModuleOptions>(options => options.ConnectionString =
                 new NpgsqlConnectionStringBuilder(options.ConnectionString) { MaxPoolSize = 1, Timeout = 3 }.ConnectionString);
-            services.AddSingleton<ILoggerProvider>(logs);
-            services.AddScfdSelectorDemand();
+            services.AddScfdSubscriptionPreview();
             services.AddSharedReader(new SectionImpliedTagsTests.OlxCatalog());
             services.AddScfdEngine();
             PlanSamples.Load(services, PlanSamples.Plan(PlanSamples.Stalls, PlanSamples.Fruit));
         }, PostExtractionTests.Want("listing", "real-estate"));
-        var demandExpiry = TimeSpan.FromMinutes(1);
 
         // The plan sync a host runs at startup.
         (await host.Scoped.SyncScfdContentPackagesAsync(CancellationToken.None)).ValueOrThrow();
@@ -78,7 +74,6 @@ public sealed class PoolOfOneTests
         })).ValueOrThrow();
 
         // A capture whose section implies its tags, then plain captures, an observation, a merge and an unmerge.
-        host.Clock.Advance(demandExpiry);
         var implied = await olx.SaveAsync(apartments, "IDpool", Title, Text);
         implied.Post.Base.Tags.Should().HaveCount(3);
         var first = await host.SaveAsync("first", Title, Text + " Birinchi.");
@@ -88,8 +83,7 @@ public sealed class PoolOfOneTests
         var merge = (await host.Posts.MergeAsync(first.Post.Id, second.Post.Id)).ValueOrThrow();
         (await host.Posts.UnmergeAsync(merge.Id)).ValueOrThrow();
 
-        // A tags answer and an extraction answer, each reading the demand again under the posts lock.
-        host.Clock.Advance(demandExpiry);
+        // A tags answer and an extraction answer, each stored under the posts lock.
         var tags = ScriptedAiModelCaller.Answer(TagsHost.Answer("listing", [new { node = "real-estate/apartments", primary = true }],
             ["rent"], timeframe: "evergreen"));
         host.Caller.Enqueue(tags, tags);
@@ -98,11 +92,14 @@ public sealed class PoolOfOneTests
         host.Caller.Enqueue(listing, listing, listing);
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(3);
 
-        // A subscribe with a backfill and a selector change, both followed by the extraction hook.
+        // A subscribe with a backfill, a selector change and a preview.
         (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, PipelineId = apartments })).ValueOrThrow();
         (await host.Delivery.SetSelectorAsync(selector.Id,
             new SelectorUpdate { Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Listing, SubjectType.Event] } })).ValueOrThrow();
-        logs.Text.Should().NotContain("Selector change hook");
+        (await host.Scoped.GetRequiredService<ISubscriptionPreviewBroker>().PreviewAsync(new SubscriptionPreviewRequest
+        {
+            TenantId = host.TenantId, Selector = selector.Selector!,
+        })).ValueOrThrow().Unextracted.Should().Be(0, "every flat has its answer");
 
         // A manual run, a scheduler tick and a claim tick.
         var stalls = await host.ScalarAsync<Guid>("SELECT id FROM scfd.pipelines WHERE name=@name", ("name", "Market · stalls"));

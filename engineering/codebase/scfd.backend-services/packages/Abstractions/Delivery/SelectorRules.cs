@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
@@ -102,14 +101,6 @@ public static partial class SelectorRules
         return [.. set.Where(node => !set.Any(other => other.StartsWith(node + "/", StringComparison.Ordinal)))];
     }
 
-    /// <summary>Returns the (subject type, domain key) pairs the selector wants extracted.</summary>
-    public static IReadOnlyList<(string SubjectType, string Domain)> Pairs(SubscriptionSelector selector)
-    {
-        IReadOnlyList<SubjectType> types = selector.SubjectTypes.Count == 0 ? Enum.GetValues<SubjectType>() : [.. selector.SubjectTypes.Distinct()];
-        var keys = selector.Domains.Select(domain => domain.Key).Distinct(StringComparer.Ordinal).ToList();
-        return [.. types.SelectMany(type => keys.Select(key => (Wire(type), key)))];
-    }
-
     /// <summary>Tells whether the selector has any tag clause; one without follows its sources alone.</summary>
     public static bool HasTagClause(SubscriptionSelector selector) =>
         selector.SubjectTypes.Count > 0 || selector.Domains.Count > 0 || selector.Topics.Count > 0
@@ -120,8 +111,6 @@ public static partial class SelectorRules
     public static bool IsAnswerTag(PostTag tag) => tag.TierLevel is ExtractionTierLevel.SmallModel or ExtractionTierLevel.Rules;
 
     private static IReadOnlyList<T> Items<T>(IReadOnlyList<T>? list) => list ?? [];
-
-    private static string Wire<TEnum>(TEnum value) where TEnum : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
 
     /// <summary>Returns a term or key in its stored form: trimmed and lowercased, empty for null.</summary>
     internal static string CleanOne(string? value) => (value ?? string.Empty).Trim().ToLowerInvariant();

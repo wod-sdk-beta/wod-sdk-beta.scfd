@@ -74,11 +74,14 @@ services:
         Scfd:Processing:Tags:Enabled: { type: boolean, default: false }
         Scfd:Processing:Tags:Models:0: {}
         Scfd:Processing:Tags:Models:1: {}
-        # Wanted pairs: :0 is Ocharo's (event + style-fashion), :1 Haven's (listing + real-estate).
+        # Wanted pairs, the operators' list and the only one: a subscription's selector adds none. :0 and :2 are Ocharo's
+        # (event + style-fashion, event + business-and-finance/industries/apparel-industry), :1 Haven's (listing + real-estate).
         Scfd:Processing:Extraction:Wanted:0:SubjectType: {}
         Scfd:Processing:Extraction:Wanted:0:Domain: {}
         Scfd:Processing:Extraction:Wanted:1:SubjectType: {}
         Scfd:Processing:Extraction:Wanted:1:Domain: {}
+        Scfd:Processing:Extraction:Wanted:2:SubjectType: {}
+        Scfd:Processing:Extraction:Wanted:2:Domain: {}
         Scfd:Processing:Extraction:Models:0: {}
         # Rental terms' routes (development/olx-ai.md), and the one route that helps match events (subjects.md).
         Scfd:Processing:RentalTerms:Models:0: {}

@@ -17,6 +17,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
@@ -25,7 +26,6 @@ internal sealed partial class ModuleDeliveryBroker(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IUtcClock clock,
     IEnumerable<IDeliveryPostFilter> filters,
-    IEnumerable<ISelectorUpdateHook> hooks,
     ListingFieldMaps listingMaps,
     ApplicationDeadlineMappers deadlineMappers,
     IValidator<SubscriptionDeclaration> declarationValidator,
@@ -34,6 +34,9 @@ internal sealed partial class ModuleDeliveryBroker(
     IValidator<DeliveryEventPage> pageValidator,
     ILogger<ModuleDeliveryBroker> logger) : IDeliveryBroker
 {
+    /// <summary>The least time between two marks of a reader that finds nothing new.</summary>
+    private static readonly TimeSpan ReadMarkInterval = TimeSpan.FromMinutes(1);
+
     private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
 
     /// <inheritdoc />
@@ -77,9 +80,9 @@ internal sealed partial class ModuleDeliveryBroker(
     public async Task<Result<SubscriptionModel>> GetSubscriptionAsync(Guid subscriptionId, CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var subscription = await PostgresSubscriptionRepository.ReadAsync(connection, null, subscriptionId, cancellationToken);
+        var found = await PostgresSubscriptionLagRepository.ListAsync(connection, subscriptionId, null, cancellationToken);
 
-        return subscription is null ? Result<SubscriptionModel>.Fail(SubscriptionErrors.NotFound()) : Result<SubscriptionModel>.Ok(subscription);
+        return found.Count == 0 ? Result<SubscriptionModel>.Fail(SubscriptionErrors.NotFound()) : Result<SubscriptionModel>.Ok(found[0]);
     }
 
     /// <inheritdoc />
@@ -87,20 +90,28 @@ internal sealed partial class ModuleDeliveryBroker(
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        return Result<IReadOnlyList<SubscriptionModel>>.Ok(await PostgresSubscriptionRepository.ListAsync(connection, tenantId, cancellationToken));
+        return Result<IReadOnlyList<SubscriptionModel>>.Ok(await PostgresSubscriptionLagRepository.ListAsync(connection, null, tenantId, cancellationToken));
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<DeliveryEvent>>> PullAsync(Guid subscriptionId, string? cursor = null, int limit = 100, CancellationToken cancellationToken = default)
+    public Task<Result<CursorPage<DeliveryEvent>>> PullAsync(Guid subscriptionId, string? cursor = null, int limit = 100, CancellationToken cancellationToken = default) =>
+        ReadPageAsync(subscriptionId, cursor, limit, null, cancellationToken);
+
+    /// <summary>Reads a page for a caller; another tenant's subscription is not found, and an operator marks nothing.</summary>
+    internal Task<Result<CursorPage<DeliveryEvent>>> PullAsync(Guid subscriptionId, string? cursor, int limit, Caller caller, CancellationToken cancellationToken) =>
+        ReadPageAsync(subscriptionId, cursor, limit, caller, cancellationToken);
+
+    /// <summary>Reads a page of a log, for its subscriber when no caller is named.</summary>
+    private async Task<Result<CursorPage<DeliveryEvent>>> ReadPageAsync(Guid subscriptionId, string? cursor, int limit, Caller? caller, CancellationToken cancellationToken)
     {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
+        if (await PostgresSubscriptionLagRepository.ReadReaderAsync(connection, subscriptionId, cancellationToken) is not { Subscription: var subscription } reader
+            || caller is { IsOperator: false } && caller.TenantId != subscription.TenantId)
+            return Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrors.NotFound());
         if (pageValidator.Check(new DeliveryEventPage(limit)) is { } invalid) return Result<CursorPage<DeliveryEvent>>.Fail(invalid);
         if (!TryCursor(subscriptionId, cursor, out var transactionId, out var rowId))
             return Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrorTexts.CursorInvalid.ToFieldError("Cursor"));
-
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var subscription = await PostgresSubscriptionRepository.ReadAsync(connection, null, subscriptionId, cancellationToken);
-
-        if (subscription is null) return Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrors.NotFound());
 
         var rows = new List<(ulong TransactionId, long Id, DeliveryEvent Event)>();
         foreach (var row in await PostgresSubscriptionRepository.ReadEventsAsync(connection, subscriptionId, transactionId, rowId, limit + 1, cancellationToken))
@@ -125,9 +136,27 @@ internal sealed partial class ModuleDeliveryBroker(
             for (var index = 0; index < rows.Count; index++)
                 if (rows[index].Event is { PostId: { } postId, Data: { } payload } delivered && DeliveryMediaFiles.Apply(payload, postId, copies) is { } filled)
                     rows[index] = (rows[index].TransactionId, rows[index].Id, delivered with { Data = filled });
-        var next = rows.Count == 0 ? cursor ?? EncodeCursor(subscriptionId, transactionId, rowId)
-            : EncodeCursor(subscriptionId, rows[^1].TransactionId, rows[^1].Id);
+        if (rows.Count > 0) (transactionId, rowId) = (rows[^1].TransactionId, rows[^1].Id);
+        if (caller is not { IsOperator: true }) await MarkReadAsync(connection, reader, transactionId, rowId, cancellationToken);
+        var next = rows.Count == 0 && cursor is not null ? cursor : EncodeCursor(subscriptionId, transactionId, rowId);
         return Result<CursorPage<DeliveryEvent>>.Ok(new CursorPage<DeliveryEvent> { Data = rows.Select(row => row.Event).ToArray(), Next = next, HasMore = hasMore });
+    }
+
+    /// <summary>Marks how far a pull read when that is news; a failure is logged, and the pull still answers.</summary>
+    private async Task MarkReadAsync(NpgsqlConnection connection, SubscriptionReader reader, ulong transactionId, long rowId, CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        bool isAhead = (transactionId, rowId).CompareTo((reader.TransactionId, reader.RowId)) > 0;
+        if (!isAhead && reader.LastReadAtUtc is { } last && now - last < ReadMarkInterval) return;
+
+        try
+        {
+            await PostgresSubscriptionLagRepository.MarkReadAsync(connection, reader.Subscription.Id, transactionId, rowId, now, cancellationToken);
+        }
+        catch (NpgsqlException exception)
+        {
+            LogReadMarkFailed(reader.Subscription.Id, ExceptionNames.NameOf(exception));
+        }
     }
 
     /// <inheritdoc />
@@ -136,18 +165,6 @@ internal sealed partial class ModuleDeliveryBroker(
         if (update is null) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.SelectorRequired());
 
         var window = update.WindowSinceUtc?.ToUniversalTime() ?? clock.UtcNow.AddDays(-SelectorRules.DefaultWindowDays);
-        var written = await WriteSelectorAsync(subscriptionId, update, window, cancellationToken);
-        // After the write gave its connection back: the hooks open connections of their own.
-        if (written is Result<SelectorUpdateModel>.Success { Value.IsUpdated: true })
-            await RunHooksAsync(subscriptionId, window, cancellationToken);
-
-        return written;
-    }
-
-    /// <summary>Stores a selector change and the events it causes in the window, in one transaction.</summary>
-    private async Task<Result<SelectorUpdateModel>> WriteSelectorAsync(Guid subscriptionId, SelectorUpdate update, DateTimeOffset window,
-        CancellationToken cancellationToken)
-    {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var known = await ReadUpdatableAsync(connection, null, subscriptionId, cancellationToken);
 
@@ -161,7 +178,6 @@ internal sealed partial class ModuleDeliveryBroker(
 
         var json = StoreJson.Write(selector);
         var judge = new SelectorJudge(connection, listingMaps, selector, stored.Schema, stored.Context, isPreparing: false);
-        IReadOnlyList<SelectorUpdateWrite>? followers = null;
 
         // The posts lock stops every post write, so the reading and judging run before it and only what moved runs again.
         if (!await PostgresSubscriptionRepository.IsSelectorStoredAsync(connection, null, subscriptionId, json, cancellationToken))
@@ -171,7 +187,6 @@ internal sealed partial class ModuleDeliveryBroker(
             if (IsWindowTooLarge(early)) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.WindowTooLarge());
 
             await judge.JudgeAsync(null, early, cancellationToken);
-            followers = await PrepareHooksAsync(connection, subscriptionId, selector, window, cancellationToken);
         }
 
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -208,9 +223,6 @@ internal sealed partial class ModuleDeliveryBroker(
         var (newMatches, unmatched, rematched) = (written.GetValueOrDefault(DeliveryEventType.PostNew),
             written.GetValueOrDefault(DeliveryEventType.PostUnmatched), written.GetValueOrDefault(DeliveryEventType.PostChanged));
         await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), update.UpdatedBy, now, cancellationToken);
-        // Another change stored this selector before the first read and took it back since: the hooks read under the lock.
-        foreach (var write in followers ?? await PrepareHooksAsync(connection, subscriptionId, selector, window, cancellationToken))
-            await write(transaction, cancellationToken);
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, subscriptionId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
 
@@ -252,18 +264,6 @@ internal sealed partial class ModuleDeliveryBroker(
     {
         var selector = SelectorRules.Normalize(declaration.Selector!);
         var since = declaration.BackfillModeType == BackfillModeType.Since ? declaration.BackfillSinceUtc?.ToUniversalTime() : null;
-        var stored = await InsertSelectorAsync(declaration, selector, since, cancellationToken);
-        // After the insert gave its connection back: the hooks open connections of their own.
-        if (stored is Result<SubscriptionModel>.Success { Value: var added })
-            await RunHooksAsync(added.Id, since, cancellationToken);
-
-        return stored;
-    }
-
-    /// <summary>Stores a selector subscription with its first version and backfill, in one transaction.</summary>
-    private async Task<Result<SubscriptionModel>> InsertSelectorAsync(SubscriptionDeclaration declaration, SubscriptionSelector selector,
-        DateTimeOffset? since, CancellationToken cancellationToken)
-    {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         if (await SelectorRefusalAsync(connection, null, declaration, selector, cancellationToken) is { } early) return early;
@@ -275,8 +275,6 @@ internal sealed partial class ModuleDeliveryBroker(
             await PostgresBackfillRepository.CreateAsync(connection, cancellationToken);
             await judge.JudgeAsync(null, await PostgresSubscriptionRepository.ReadSelectorCandidatesAsync(connection, null, since, cancellationToken), cancellationToken);
         }
-
-        var followers = await PrepareHooksAsync(connection, null, selector, since, cancellationToken);
 
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
@@ -309,9 +307,6 @@ internal sealed partial class ModuleDeliveryBroker(
             newMatches = await PostgresBackfillRepository.AppendRangeAsync(connection, transaction, id, matches, now, cancellationToken);
         }
         await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, id, 1, json, since, (considered, newMatches, 0, 0, pending), null, now, cancellationToken);
-        foreach (var write in followers)
-            await write(transaction, cancellationToken);
-
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, id, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
 
@@ -363,34 +358,6 @@ internal sealed partial class ModuleDeliveryBroker(
     /// <summary>Tells whether a window holds more than a change judges; posts the log holds do not count.</summary>
     private static bool IsWindowTooLarge(IReadOnlyList<SelectorCandidate> candidates) =>
         candidates.Count(candidate => !candidate.WasSeen) > SelectorRules.MaxWindowPosts;
-
-    /// <summary>Asks each selector-change hook what the change stores with itself.</summary>
-    private async Task<IReadOnlyList<SelectorUpdateWrite>> PrepareHooksAsync(NpgsqlConnection connection, Guid? subscriptionId, SubscriptionSelector selector,
-        DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
-    {
-        var writes = new List<SelectorUpdateWrite>();
-        foreach (var hook in hooks)
-            writes.Add(await hook.OnPreparingAsync(connection, subscriptionId, selector, windowSinceUtc, cancellationToken));
-
-        return writes;
-    }
-
-    /// <summary>Calls each selector-change hook after the commit; a failing hook is logged and ignored.</summary>
-    private async Task RunHooksAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
-    {
-        foreach (var hook in hooks)
-        {
-            try
-            {
-                await hook.OnUpdatedAsync(subscriptionId, windowSinceUtc, cancellationToken);
-            }
-            catch (Exception exception)
-            {
-                string hookType = hook.GetType().Name;
-                LogSelectorHookFailed(hookType, subscriptionId, ExceptionNames.NameOf(exception));
-            }
-        }
-    }
 
     private static string EncodeCursor(Guid subscriptionId, ulong transactionId, long rowId) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subscriptionId:N}:{transactionId}:{rowId}"));
@@ -451,7 +418,7 @@ internal sealed partial class ModuleDeliveryBroker(
         return JsonSerializer.Deserialize<JsonElement>(stream.ToArray());
     }
 
-    [LoggerMessage(EventId = 1702, Level = LogLevel.Warning,
-        Message = "Selector change hook {HookType} failed for subscription {SubscriptionId} ({ExceptionType})")]
-    private partial void LogSelectorHookFailed(string hookType, Guid subscriptionId, string exceptionType);
+    [LoggerMessage(EventId = 1706, Level = LogLevel.Warning,
+        Message = "The read of subscription {SubscriptionId} was not marked ({ExceptionType}); its pull was answered")]
+    private partial void LogReadMarkFailed(Guid subscriptionId, string exceptionType);
 }

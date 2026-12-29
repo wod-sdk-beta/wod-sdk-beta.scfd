@@ -154,7 +154,7 @@ internal static class PostgresPostTagsRepository
             """, reader => new MissingPostWork(reader.GetGuid(0), reader.GetInt32(1), PostTagsConstants.WorkKind, reader.GetFieldValue<byte[]>(2)), ct,
             ("since", since), ("source", contentSourceId), ("limit", limit));
 
-        return await PostgresPostWorkRepository.QueueMissingAsync(connection, untagged, isRestart: true, now, now, ct);
+        return await PostgresPostWorkRepository.QueueMissingAsync(connection, untagged, now, ct);
     }
 
     /// <summary>The condition, over a <c>scfd.post_tags</c> row, that a model gave the answer, not a rule.</summary>

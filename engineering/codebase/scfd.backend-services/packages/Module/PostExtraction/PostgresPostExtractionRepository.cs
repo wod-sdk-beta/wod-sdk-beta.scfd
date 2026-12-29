@@ -158,10 +158,10 @@ internal static class PostgresPostExtractionRepository
     }
 
     /// <summary>The <c>WITH</c> term that holds the wanted pairs of <c>@types</c> and <c>@domains</c>.</summary>
-    internal const string WantedSql = "WITH wanted AS (SELECT * FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[])) AS w(subject_type,domain))";
+    private const string WantedSql = "WITH wanted AS (SELECT * FROM unnest(CAST(@types AS text[]),CAST(@domains AS text[])) AS w(subject_type,domain))";
 
     /// <summary>The posts <c>p</c>, with tags <c>t</c>, that match a wanted pair and have no done answer.</summary>
-    internal static readonly string WantedPostsSql = $"""
+    private static readonly string WantedPostsSql = $"""
         FROM scfd.posts p JOIN scfd.post_tags t ON t.post_id=p.id AND t.content_hash={PostTagsContent.SqlHash("p.base")} AND t.status='done'
         WHERE p.merged_into IS NULL AND p.purged_at IS NULL AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
           AND {PostgresPostTagsRepository.AutoSql}
@@ -176,11 +176,11 @@ internal static class PostgresPostExtractionRepository
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
-        return await PostgresPostWorkRepository.QueueMissingAsync(connection, await FindMissingAsync(connection, wanted, since, limit, ct), isRestart: true, now, now, ct);
+        return await PostgresPostWorkRepository.QueueMissingAsync(connection, await FindMissingAsync(connection, wanted, since, limit, ct), now, ct);
     }
 
     /// <summary>Finds the newest posts whose done tags match a wanted pair and that have no done answer.</summary>
-    internal static async Task<IReadOnlyList<MissingPostWork>> FindMissingAsync(NpgsqlConnection connection, IReadOnlyList<PostExtractionWant> wanted,
+    private static async Task<IReadOnlyList<MissingPostWork>> FindMissingAsync(NpgsqlConnection connection, IReadOnlyList<PostExtractionWant> wanted,
         DateTimeOffset? since, int limit, CancellationToken ct)
     {
         if (wanted.Count == 0)

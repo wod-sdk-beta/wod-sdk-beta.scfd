@@ -4,13 +4,14 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Holds the reads a subscription preview makes over the pool; no table group's repository owns it.</summary>
+/// <summary>Holds the reads a selector's preview and diff make over the pool; no table group owns them.</summary>
 internal static class PostgresSubscriptionPreviewReadRepository
 {
     /// <summary>Reads each source's publisher and display name.</summary>
@@ -84,4 +85,36 @@ internal static class PostgresSubscriptionPreviewReadRepository
 
         return links;
     }
+
+    /// <summary>Finds the events and listings that have no extraction and that no operator setting asks to extract.</summary>
+    /// <param name="connection">The connection the read runs on.</param>
+    /// <param name="transaction">The transaction the read joins.</param>
+    /// <param name="posts">The posts to look at, each with its tags.</param>
+    /// <param name="wanted">The operators' pairs; none on a host that does not extract.</param>
+    /// <param name="ct">Cancels the read.</param>
+    internal static async Task<IReadOnlySet<Guid>> ReadUnaskedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        IEnumerable<(Guid Id, IReadOnlyList<PostTag> Tags)> posts, IReadOnlyList<PostExtractionWant> wanted, CancellationToken ct)
+    {
+        var subjects = new List<(Guid Id, string UseCase, bool IsWanted)>();
+        foreach (var (id, tags) in posts)
+        {
+            string? type = Values(tags, PostTagsConstants.TypeTagPrefix).FirstOrDefault();
+            if (PostExtractionConstants.UseCaseFor(type) is { } useCase)
+                subjects.Add((id, useCase, PostExtractionDemand.Match(wanted, type,
+                    Values(tags, PostTagsConstants.DomainTagPrefix).Select(node => new PostTagsDomain(node, false))) is not null));
+        }
+
+        if (subjects.Count == 0) return new HashSet<Guid>();
+
+        return (await connection.ListAsync(transaction, $"""
+            SELECT p.id FROM unnest(@posts,@useCases,@wanted) AS s(post_id,use_case,is_wanted) JOIN scfd.posts p ON p.id=s.post_id
+            WHERE NOT (s.is_wanted AND {PostgresPostTagsRepository.AutoSql})
+              AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash={PostTagsContent.SqlHash("p.base")}
+                  AND e.use_case=s.use_case AND e.status='done')
+            """, reader => reader.GetGuid(0), ct, ("posts", subjects.Select(subject => subject.Id).ToArray()),
+            ("useCases", subjects.Select(subject => subject.UseCase).ToArray()), ("wanted", subjects.Select(subject => subject.IsWanted).ToArray()))).ToHashSet();
+    }
+
+    private static IEnumerable<string> Values(IReadOnlyList<PostTag> tags, string prefix) =>
+        tags.Where(tag => SelectorRules.IsAnswerTag(tag) && tag.Tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag.Tag[prefix.Length..]);
 }

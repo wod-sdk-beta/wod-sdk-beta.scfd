@@ -1,7 +1,7 @@
 # Extraction (Layer 2)
 
 Layer 2 extraction parses a tagged post's fields into one canonical shape per subject type: `extract-event` for events,
-`extract-listing` for listings. On its own it runs only for the (subject type, domain) pairs a subscriber wants, keeps a
+`extract-listing` for listings. On its own it runs only for the (subject type, domain) pairs an operator lists, keeps a
 verbatim quote behind every date, price and rental term, and stores each answer beside the post. The post takes three
 things from an `extract-event` answer: its format as the post's `formatType` (`wod.event.v1`'s top-level `kind`), an
 estimated date when the post states none, and the `event` post type when it has none and the answer announces, updates
@@ -24,11 +24,13 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
 | `Scfd__Processing__Extraction__BatchSize` · `PollInterval` · `RetryDelay` · `LeaseDuration` | `10` · `5s` · `15m` · `10m` | worker pace; a failure retries after `RetryDelay` × attempts, at most a day, and one that may have been charged parks the row at its 12th attempt; the host refuses to start with a lease shorter than one route's longest call |
 | `Scfd__Processing__Extraction__MaxInvalidAnswers` | `3` | invalid, empty or refused answers to one text per prompt version, over all routes; from there on only a route with none of them is asked, and with none left nothing asks again until the text, a listing's price, the prompt or the model changes or an operator re-runs it |
 
-- Ocharo's pair: `event` + `style-fashion`. Haven's: `listing` + `real-estate`.
+- Ocharo's pairs: `event` + `style-fashion` and `event` + `business-and-finance/industries/apparel-industry`. Haven's:
+  `listing` + `real-estate`.
 - A post qualifies when its done tags have the pair's subject type and any taxonomy node at or under the key, and the
   pair applies to every post.
-- Each active selector subscription adds its (subject type × domain) pairs beside these, wanted for every post of the pool: its required subject types, or both when it names none, crossed with its domain includes
-  (`subscription-selectors.md` § What the selector needs); the setting names no source, so its pairs apply to every post and keep serving pairs no selector names, such as Haven's.
+- The list is the operators' alone: a subscription's selector adds no pair to it and queues nothing. A tenant whose selector names
+  a topic outside the list receives its posts without extracted fields, and `subscriptions preview` and `diff` count them as
+  `unextracted` (`subscription-selectors.md` § Preview).
 - **Model processing** is a mode per source (`ai-operations.md`): automatic extraction needs every source supplying the
   title and text to be `auto`; `run --post`, a re-run naming posts or listing sources and the extraction that follows them serve `manual`
   too; `off` sends nothing. The worker reads the mode again when it claims a row.
@@ -48,8 +50,7 @@ Extraction needs the shared AI module (`Scfd:Processing:Ai:Enabled`, internal au
   any other section keep the rule above, untouched.
 - On a content change: a new title or text queues tagging first; once its tags are done, extraction queues for the new
   content. The tag-only revision keeps its content hash and queues nothing.
-- On a new wanted pair: `extract backfill` queues stored posts whose current tags match a pair wanted in their
-  pool; a created or changed selector backfills the newest 1,000 such posts of its window.
+- On a new wanted pair: `extract backfill` queues the stored posts whose current tags match it; nothing else looks back.
 - On a re-run (`ai-operations.md`): a re-run of `extract-event` or `extract-listing` queues over the done answer; a
   re-run of `post-tags` queues extraction when the demand wants the pair and the content has no done answer, the tags
   extraction reads changed, or the run asked for the tagged type's use case; a run that named posts and asked for that use
@@ -231,6 +232,9 @@ readable. Register an updated event prompt through the command above to start as
   most, a list of days is read once from its month leftwards, and a value looks only at the nearest label on each side,
   up to 300 characters away.
 - The utilities cue reads `kommunal`, `komunal`, `kamunal`, `коммунал…`, `комунал…`, `квартплат…` and `utility` / `utilities`.
+- Utilities in Uzbek: `narxga kiradi` / `киради` is included, `kirmaydi` / `кирмайди` is separate. What enters a deposit, an
+  advance or the utilities themselves (`depozitga kiradi`, `internet kommunalga kiradi`) is refused.
+- An inclusion that excepts a named service (`кроме света`, `except water`, `lekin elektr`) is `partial`, never `included`.
 - The `commission` term takes the checks of the other terms (`RentalTermEvidence.CheckListingTerms` maps the listing's types
   onto them): the quote holds a commission cue (`комиссия`, `komissiya`, `commission`, `vositachilik haqi` or a broker's fee
   such as `услуги риелтора`); a percent claim states that percent beside the cue; an amount or rent-multiple claim states it; a

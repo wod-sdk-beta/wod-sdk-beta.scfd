@@ -1,16 +1,14 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Npgsql;
 using WoD.Sdk.Beta.Be.Ai.Runs;
-using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Says which (subject type, domain) pairs are wanted extracted: the demand gate of Layer 2.</summary>
-/// <remarks>The default reads <c>Scfd:Processing:Extraction:Wanted</c>; a selector replaces it.</remarks>
+/// <remarks>The operators' list <c>Scfd:Processing:Extraction:Wanted</c>; a subscription adds nothing to it.</remarks>
 public interface IPostExtractionDemand
 {
     /// <summary>Lists the pairs wanted now.</summary>
@@ -106,13 +104,5 @@ internal sealed class PostExtractionGate(IServiceProvider services, IServiceProv
     internal async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(CancellationToken ct) =>
         IsEnabled && services.GetService<IPostExtractionDemand>() is { } demand
             ? PostExtractionDemand.Normalize(await demand.WantedAsync(ct))
-            : [];
-
-    /// <summary>Lists the pairs wanted at this moment: the module's demand reads them over the caller's connection.</summary>
-    internal async ValueTask<IReadOnlyList<PostExtractionWant>> WantedAsync(NpgsqlConnection connection, CancellationToken ct) =>
-        IsEnabled && services.GetService<IPostExtractionDemand>() is { } demand
-            ? PostExtractionDemand.Normalize(demand is SelectorPostExtractionDemand selectors
-                ? await selectors.ReadWantedAsync(connection, null, ct)
-                : await demand.WantedAsync(ct))
             : [];
 }

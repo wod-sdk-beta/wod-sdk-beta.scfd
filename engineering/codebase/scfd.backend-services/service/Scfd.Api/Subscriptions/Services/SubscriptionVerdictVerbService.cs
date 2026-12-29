@@ -28,6 +28,7 @@ internal sealed class SubscriptionVerdictVerbService(IServiceProvider services, 
         await error.WriteLineAsync($"{label} v{subscription.SelectorVersion} since {SubscriptionTextFormatter.Time(model.SinceUtc)}: "
             + $"{model.Considered} considered, {model.Tagged} tagged, "
             + $"{model.Matched} matched, {model.NoMatch} no match, {model.Pending} pending" + (model.IsTruncated ? " (truncated)" : ""));
+        await WriteUnextractedAsync(model.Unextracted);
         foreach (var clause in model.Clauses)
             await error.WriteLineAsync($"  {clause.Clause} adds {clause.Adds} removes {clause.Removes}");
         foreach (var source in model.ContentSources)
@@ -42,6 +43,7 @@ internal sealed class SubscriptionVerdictVerbService(IServiceProvider services, 
             considered = model.Considered,
             tagged = model.Tagged,
             matched = model.Matched,
+            unextracted = model.Unextracted,
             noMatch = model.NoMatch,
             pending = model.Pending,
             isTruncated = model.IsTruncated,
@@ -69,6 +71,7 @@ internal sealed class SubscriptionVerdictVerbService(IServiceProvider services, 
             + $"since {SubscriptionTextFormatter.Time(diff.SinceUtc)}: {diff.Posts} posts, "
             + $"{diff.OutOfScope} out of scope, {diff.Both} both, {diff.FilterOnly} filter only, {diff.SelectorOnly} selector only, {diff.Neither} neither, "
             + $"{diff.Pending} pending, {diff.FilterUndecided} filter undecided");
+        await WriteUnextractedAsync(diff.Unextracted);
         foreach (var item in diff.Items)
         {
             string verdict = EnumNameMapper<SelectorVerdictType>.ToLabel(item.SelectorVerdictType, CaseStyle.Camel);
@@ -102,6 +105,13 @@ internal sealed class SubscriptionVerdictVerbService(IServiceProvider services, 
             domains = model.Domains,
             topics = model.Topics,
         };
+    }
+
+    /// <summary>Says how many of the selector's posts lack extracted fields until an operator asks for them.</summary>
+    private async Task WriteUnextractedAsync(int count)
+    {
+        if (count > 0)
+            await error.WriteLineAsync($"  {count} matched without extraction: no operator asks for their topic or source");
     }
 
     private static object Cleaned(PreviewPost post) => new

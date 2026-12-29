@@ -197,18 +197,6 @@ public sealed class SelectorRulesTests
     }
 
     [Fact]
-    public void Pairs_ShouldCrossTypesWithDomainKeys()
-    {
-        var domains = new[] { new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] }, new SelectorDomain { Key = "sports" } };
-
-        SelectorRules.Pairs(new SubscriptionSelector { Domains = domains }).Should().Equal(
-            ("event", "style-fashion"), ("event", "sports"), ("listing", "style-fashion"), ("listing", "sports"));
-        SelectorRules.Pairs(new SubscriptionSelector { SubjectTypes = [SubjectType.Listing], Domains = domains }).Should().Equal(("listing", "style-fashion"), ("listing", "sports"));
-        SelectorRules.Pairs(new SubscriptionSelector { SubjectTypes = [SubjectType.Event], Topics = ["textile"], ExcludeDomains = ["sports"], ExcludeTopics = ["marathon"], ExcludeTimeframes = [PostTimeframeType.Past] })
-            .Should().BeEmpty();
-    }
-
-    [Fact]
     public void MostSpecific_ShouldDropAncestors()
     {
         SelectorRules.MostSpecific(["style-fashion", "style-fashion/beauty", "style-fashion/beauty/makeup", "sports", "sports/running", "sports", "style", "style-fashion/womens-fashion"])

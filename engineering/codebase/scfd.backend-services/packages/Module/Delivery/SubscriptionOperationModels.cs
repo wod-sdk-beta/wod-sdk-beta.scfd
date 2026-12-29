@@ -26,7 +26,7 @@ public sealed record SelectorDiffRequest
 }
 
 /// <summary>Represents the counts and the disagreements of a selector subscription set against a filter.</summary>
-/// <remarks>Each post compared falls in exactly one count; <see cref="Posts"/> is their sum.</remarks>
+/// <remarks>Each post is in one count, <see cref="Unextracted"/> aside; <see cref="Posts"/> is their sum.</remarks>
 public sealed record SelectorDiffModel
 {
     /// <summary>Gets the subscription's name.</summary>
@@ -55,6 +55,9 @@ public sealed record SelectorDiffModel
 
     /// <summary>Gets how many posts the selector passes and the filter refuses.</summary>
     public int SelectorOnly { get; init; }
+
+    /// <summary>Gets how many events and listings the selector passes go out unextracted, as no operator asked.</summary>
+    public int Unextracted { get; init; }
 
     /// <summary>Gets how many posts both refuse.</summary>
     public int Neither { get; init; }

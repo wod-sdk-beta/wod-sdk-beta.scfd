@@ -81,7 +81,7 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
 - `ResolveAsync`: the stored `post-tags` answer overlays the resolved envelope on every resolve and, from a done
   `extract-event` answer about the same content, the event kind and an estimated start when the readers state none; a
   title or text with no done answer whose every source section implies tags gets them in code (`WriteImpliedTagsAsync`),
-  any other queues tagging (`QueueTagsAsync`); one with done tags a subscriber wants queues extraction
+  any other queues tagging (`QueueTagsAsync`); one with done tags the operators' list names queues extraction
   (`QueueFollowUpAsync`); the dedup number signature stays the readers' own; `increment` false means the write just
   created the post and records `created`; it returns the post's status before the write; with `onlyIfChanged` an
   unchanged `base` writes nothing and returns null

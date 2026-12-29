@@ -6,7 +6,7 @@ previews, diffs, explains and adopts them from the deployed host, so the shadow 
 through Wheelhouse Run with no operator token.
 Contract: `../architecture/contract.md` § Subscription selectors (wire, limits, evaluation, deliverability, operations).
 Code: `packages/Abstractions/Delivery/` (selector, rules, matcher), `packages/Module/Delivery/` (delivery, preview,
-operations, extraction demand), `service/Scfd.Api/Subscriptions/SubscriptionsVerb.cs` (the verb).
+operations), `service/Scfd.Api/Subscriptions/SubscriptionsVerb.cs` (the verb).
 
 A source ref names a publisher, a source or a pipeline. A pipeline ref takes the posts whose link that pipeline found, as
 a channel subscription of the pipeline does, wherever the addresses lie: of two pipelines over one source each names its
@@ -25,33 +25,13 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
   shows the mode, which each source's package declaration sets. Ocharo's selector follows every registry publisher
   the instance provisions (`followRegistry`), so each provisioned source needs it, not only the four its file lists.
 - `post-tags backfill` has queued the posts stored before tagging was on, and `post-tags report` shows the queue empty.
-- Extraction demand: each active selector adds its (subject type × domain include) pairs beside
-  `Scfd__Processing__Extraction__Wanted__N__*`, wanted for every post of the pool, so no new setting
-  is needed. A change queues the extractions for its new pairs (`extraction.md`).
-- The registration (`AddScfdSelectorDemand`) replaces `IPostExtractionDemand` with `SelectorPostExtractionDemand` whichever
-  of it and `AddScfdPostExtraction` runs first, because the module's default is registered only when none is, and adds
-  `SelectorExtractionHook`.
-- A selector's pair reaches every post of the one shared pool. `except` lists and topics add nothing (`PostExtractionWant`
-  has no topic field); a post under an excepted node is still extracted, so the answer is ready the day the exception is
-  removed. The configured list keeps serving pairs no selector names, such as another product's listing pair. A write that
-  stores tags and a worker that judges a claimed row read the stored selectors, so a selector another host just changed
-  counts at once. Every other reader keeps the pairs for ten seconds, until a change on its own host calls `Invalidate`.
-- `SelectorExtractionHook` queues the stored posts whose done tags match a wanted pair and have no done answer: the posts
-  since the change's window, or since the backfill date (any age without one) for a new subscription, at most 1,000 at
-  once, newest first. They are due 20 seconds later, when no host still holds the older cached pairs. It queues them in the
-  change's own transaction, so a host that stops right after the commit leaves them to the next pass of any worker, and a
-  failure there fails the change. Every tagged post is read before the posts lock, for the pairs as the change will leave them;
-  under the lock the hook judges again only the posts found and those that moved, or got their tags, since 10 minutes before
-  that read, which covers a write under way and the difference between the hosts' clocks. When another change brought a pair
-  meanwhile, it reads every post under the lock. A row already queued for the same text stays as it is: a change gives a failing or given
-  up extraction no new tries, for the edits of one tenant would pay for it again and again. After the commit it calls
-  `Invalidate` and queues what is still missing; a failure there is logged and never fails the selector write. When more
-  match, a warning names the count left and the command that queues them,
-  `extract backfill [--since <date>] --limit <matching>`. A host without extraction leaves the hook idle.
-- The host composes the operations broker behind the `subscriptions` verb (diff, explain, adopt) and the selectors as a
-  source of Layer 2 extraction demand beside `Scfd:Processing:Extraction:Wanted`; both are inert on a host without AI:
-  the demand is read only by extraction, and the hook that queues a changed selector's extractions finds no extraction
-  broker and returns.
+- Extraction is the operators' alone: `Scfd__Processing__Extraction__Wanted__N__*` lists the (subject type, domain) pairs a host
+  extracts for the whole pool (`extraction.md`). A selector adds no pair, and creating, changing, suspending or resuming one
+  queues nothing, so no edit of a tenant starts a paid call. A selector on a topic outside the list is valid: its posts
+  arrive without extracted fields, and `preview` and `diff` count them (`unextracted`). To extract them an operator adds the
+  pair to the host's settings and runs `extract backfill` for the posts already stored.
+- The host composes the operations broker behind the `subscriptions` verb (diff, explain, adopt) with
+  `AddScfdSubscriptionOperations`.
 
 ## Running the verb
 
@@ -84,7 +64,7 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
 | `list [--tenant <slug>]` | one stderr row per subscription, `<id> <type> <name\|-> <filterKey\|selector vN> <status>`; `{ subscriptions: [...] }` with tenant slug, type, name, filter key, selector version, pipeline, schema, status |
 | `show --subscription <id\|name>` | the subscription as the broker reads it, selector included: `{ tenant, subscription }` |
 | `selector --subscription … [--set '<selector json>'] [--since <yyyy-mm-dd>] [--by <who>]` | without `--set` prints the stored selector and version; with it, changes the selector on the same cursor -> § Changing a selector |
-| `state --subscription … --state active\|suspended\|archived` | moves any subscription, a channel included; `active` and `suspended` swap, `archived` is final and a later `active` is refused. A selector turned `active` again queues no extraction for posts tagged while it was suspended: run `extract backfill` |
+| `state --subscription … --state active\|suspended\|archived` | moves any subscription, a channel included; `active` and `suspended` swap, `archived` is final and a later `active` is refused. No state change queues an extraction |
 | `preview --subscription … [--since <date>] [--samples N]` | judges the saved selector over the pool's live and suspect posts and writes nothing -> § Preview |
 | `diff --subscription … --against <filter key> [--since <date>] [--limit N] [--counts-only] [--pending]` | compares the selector with a registered filter and writes nothing -> § Diff |
 | `explain --subscription … --post <id>` | judges one post's current revision: verdict, clauses, merged context, and what the log holds of it |
@@ -124,9 +104,13 @@ Counts what the saved selector would deliver over the pool's live and suspect po
 days, at most 365; at most 5,000 posts, `isTruncated` past it), before or after a change. It refuses a subscription whose
 tenant is not active and judges each post of the shared pool as delivery does.
 
-- stdout: `{ subscription, selectorVersion, sinceUtc, considered, tagged, matched, noMatch, pending, isTruncated, contentSources, clauses, samples, nearMisses }`.
+- stdout: `{ subscription, selectorVersion, sinceUtc, considered, tagged, matched, unextracted, noMatch, pending, isTruncated, contentSources, clauses, samples, nearMisses }`.
   `tagged` over `considered` is the coverage; `contentSources` counts per source of each post's context link, so a post no
   source clause admits is in `considered` and in no source row.
+- `unextracted`: the matched events and listings a tenant gets without extracted fields because no operator asked for them. Such
+  a post has no done extraction of its current content, and either no wanted pair names its topic or a source of its text is
+  not `auto`. Above zero, stderr says so in a line of its own; at zero every match is extracted or waits for the worker or for
+  `extract backfill`.
 - `clauses`: per subject term (`domain:…`, `topic:…`) the matched posts that stop matching without it (`adds`), per
   exclusion (`except:…`, `exclude-domain:…`, `exclude-topic:…`, `exclude-timeframe:…`, `type`) the posts that would match
   without it (`removes`).
@@ -152,8 +136,9 @@ Judges every post of the pool that changed since `--since` (default 7 days back,
 
 - Each post falls in one count, in this order: `outOfScope` (no link of the post is admitted by the selector's sources,
   so neither side delivers it), `pending` (the selector cannot judge it yet), `filterUndecided` (the filter threw), then
-  `both`, `filterOnly`, `selectorOnly` or `neither`; `posts` is their sum.
-- stdout: `{ subscription, selectorVersion, filterKey, sinceUtc, posts, outOfScope, both, filterOnly, selectorOnly, neither, pending, filterUndecided, items }`.
+  `both`, `filterOnly`, `selectorOnly` or `neither`; `posts` is their sum. `unextracted` counts, beside that sum, the posts the
+  selector passes that no operator asks to extract, as in § Preview.
+- stdout: `{ subscription, selectorVersion, filterKey, sinceUtc, posts, outOfScope, both, filterOnly, selectorOnly, unextracted, neither, pending, filterUndecided, items }`.
 - `items` list the disagreements, filter-only first, then selector-only, then the pending posts with `--pending`, each in
   post id order, together at most `--limit` (default 50, 1 to 1,000); the counts always cover every post.
   `--counts-only` lists none and excludes `--limit` and `--pending`.
@@ -190,8 +175,7 @@ Test fixtures:
 
 - `SelectorDeliveryTests`: posts carry their Layer 1 tags in the capture's envelope, which a post without a stored
   answer keeps as resolved; `TagsHost` runs the real answer path. The window, rule, ref, changer, channel, unknown and
-  archived refusals run in `SelectorDeliveryConformance`; taxonomy existence is the module's alone. The hook recorder
-  reads the selector version through a separate connection, which proves the change committed before the hook ran.
+  archived refusals run in `SelectorDeliveryConformance`; taxonomy existence is the module's alone.
 - `SubscriptionOperationsTests`: a test filter keyed `test-fashion-v1` stands in for Ocharo's relevance filter; the
   selector is Ocharo's in miniature: events under `style-fashion` except `beauty`, or under the apparel industry, or on a
   clothing topic.
@@ -201,8 +185,8 @@ Test fixtures:
     revision. The selector subscribes, without a backfill, before `D`, a second fashion week that it holds already.
 - `RoundTripCounter` counts the commands and batches a call sends, so a window or an adoption of 400 posts proves it reads
   and writes in chunks; `StoredPostCloner` copies one stored post in SQL for the cases that need thousands.
-- `SelectorDemandTests`: the tagging host starts with the extraction pass, its demand the selector's beside the
-  configured pairs, and the extraction use cases and prompts registered as the extraction tests register them.
+- That a selector switches no extraction on: `ListingRouteTests` on the deployed host, and `ExtractionDemandTests` over the
+  compiled code.
 
 ## Provisioning and switching a consumer
 
@@ -217,7 +201,8 @@ a selector subscription runs in this order:
 
 1. Provision the selector once the sources are `auto` and tagged (§ What the selector needs); a second `ocharo setup …
    --selector` prints the same id and version.
-2. `preview` it over the window the tags cover and read coverage, counts, clause counts and near misses.
+2. `preview` it over the window the tags cover and read coverage, counts, clause counts, near misses and `unextracted`: above
+   zero, an operator adds the missing pairs (§ What the selector needs) before the cutover.
 3. `explain` a few posts that must match and a few that must not.
 4. Run the shadow procedure for at least three days.
 5. When the shadow rows are clean and the product owner gives the go: `adopt --dry-run`, then `adopt`, naming the

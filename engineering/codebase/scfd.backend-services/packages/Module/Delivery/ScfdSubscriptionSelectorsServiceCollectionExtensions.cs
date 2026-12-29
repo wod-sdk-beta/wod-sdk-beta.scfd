@@ -16,22 +16,8 @@ public static class ScfdSubscriptionSelectorsServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddUtcClock();
+        services.TryAddScoped<PostExtractionGate>();
         services.TryAddScoped<ISubscriptionOperationsBroker, SubscriptionOperationsBroker>();
-        return services;
-    }
-
-    /// <summary>Adds the active selector subscriptions as a source of Layer 2 extraction demand.</summary>
-    /// <remarks>Replaces <see cref="IPostExtractionDemand"/> in either call order; adds the extraction hook.</remarks>
-    /// <param name="services">The service collection to configure.</param>
-    /// <returns>The same <paramref name="services"/> for chaining.</returns>
-    public static IServiceCollection AddScfdSelectorDemand(this IServiceCollection services)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-
-        services.AddUtcClock();
-        services.AddOptions();
-        services.Replace(ServiceDescriptor.Singleton<IPostExtractionDemand, SelectorPostExtractionDemand>());
-        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISelectorUpdateHook, SelectorExtractionHook>());
         return services;
     }
 }

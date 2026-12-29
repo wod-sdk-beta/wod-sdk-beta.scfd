@@ -35,6 +35,9 @@ public sealed record SubscriptionPreviewModel
     /// <summary>Gets how many posts the selector matches.</summary>
     public int Matched { get; init; }
 
+    /// <summary>Gets how many matched events and listings go out unextracted, as no operator asked for them.</summary>
+    public int Unextracted { get; init; }
+
     /// <summary>Gets how many posts the selector refuses.</summary>
     public int NoMatch { get; init; }
 

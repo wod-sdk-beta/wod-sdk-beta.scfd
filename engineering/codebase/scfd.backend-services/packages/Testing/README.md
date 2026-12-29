@@ -84,6 +84,7 @@ run-attributed ingest.
   from memory, so its reads complete at once.
 - `FakeSubscriptionPreviewBroker` counts with the module's own `SubscriptionPreviewRules`, over the fake post store and
   registry: a post's context link is the title's link when the selector's sources admit it, else the first admitted one.
+  It extracts nothing, so every matched event and listing is `unextracted`.
 - `FakeSubjectsBroker` search scores by shared words of the name and aliases, where the module uses trigram similarity;
   both keep a hit at 0.35 or more.
 - `FakeContentSourceOverviewBroker` has no adapters, so it stands in the module's generic ones: Post FollowUp Capture runs
@@ -148,7 +149,8 @@ run-attributed ingest.
 - Delivery: a gone post comes back live on a newer capture, its link relisted, and the log carries each state the link
   passed through; a capture no newer keeps it gone, even with other content.
 - Preview: the suite counts what a selector would match over a window of the pool's posts per verdict, source and
-  clause before a subscription holds it; near misses are the refused posts one relaxation would admit; it refuses a
+  clause before a subscription holds it, and the matched events and listings no operator asks to extract; near misses are the
+  refused posts one relaxation would admit; it refuses a
   window over a year or in the future, a sample count out of range and a malformed selector.
 - Subjects: the suite covers an event searched with its years, its occurrences by year, a year's posts across sources
   page by page, the calendar with the predicted run and the change feed's opaque cursor, over the instance's one pool;

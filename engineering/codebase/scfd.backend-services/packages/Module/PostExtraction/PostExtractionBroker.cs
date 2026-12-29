@@ -192,18 +192,18 @@ internal sealed partial class PostExtractionBroker(
         return claims.Count;
     }
 
-    /// <summary>Removes a claimed row no pair wants now; false when a selector asked for it again since the claim.</summary>
+    /// <summary>Removes a claimed row no pair wants now; false when one wants it again since the claim.</summary>
     private async Task<bool> RemoveUnwantedAsync(PostWorkClaim claim, ExtractionTags tags, CancellationToken ct)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(ct);
         async Task<bool> IsWantedAsync() =>
-            PostExtractionDemand.Match(await gate.WantedAsync(connection, ct), tags.SubjectType, tags.Domains) == claim.Kind;
+            PostExtractionDemand.Match(await gate.WantedAsync(ct), tags.SubjectType, tags.Domains) == claim.Kind;
 
         if (await IsWantedAsync())
             return false;
 
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
-        // A selector's change takes the lock of each row it asks for: the pairs read under it hold until the row is gone.
+        // A backfill waits for the lock of each row it asks for: the pairs read under it hold until the row is gone.
         await PostgresPostWorkRepository.LockAsync(connection, transaction, claim, ct);
 
         if (await IsWantedAsync())

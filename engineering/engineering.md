@@ -32,7 +32,7 @@ before its first id, and keep a retired id in its row. `Scfd.Tests.Architecture`
 | 1401-1499 | Post extraction and tagging (`packages/Module/PostExtraction`, `Tagging`) | - |
 | 1501-1599 | Post search (`packages/Module/Search`) | - |
 | 1601-1699 | Subjects (`packages/Module/Subjects`) | - |
-| 1701-1799 | Delivery (`packages/Module/Delivery`) | - |
+| 1701-1799 | Delivery (`packages/Module/Delivery`) | 1702, 1704, 1705 |
 | 1801-1899 | Source images (`packages/Module/Media`) | - |
 | 2101-2199 | Content package sync and repository range writes | - |
 | 3001-3099 | Hosting (`packages/Hosting`) | - |

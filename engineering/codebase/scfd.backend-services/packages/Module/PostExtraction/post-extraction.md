@@ -8,17 +8,16 @@ type `event`.
 
 | Implements | Over |
 |---|---|
-| `IPostExtractionBroker` (run, backfill, report, the worker's tick) · `IPostExtractionDemand` (the demand gate: the configured list plus each active selector subscription's (subject type × domain) pairs) | the shared AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Tagging lane's done answers, subject read and content hash; the Posts lane's queue hook |
+| `IPostExtractionBroker` (run, backfill, report, the worker's tick) · `IPostExtractionDemand` (the demand gate: the operators' list of (subject type, domain) pairs) | the shared AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Tagging lane's done answers, subject read and content hash; the Posts lane's queue hook |
 
 - Owns: `scfd.post_extractions` and the `extract-event` / `extract-listing` kinds of `scfd.post_work` (013).
 - Demand: `Scfd:Processing:Extraction:Wanted` lists `{ subjectType, domain }` pairs (`event` + `style-fashion`,
   `listing` + `real-estate`). A post qualifies when its done tags have the pair's subject type and any node at or under
-  the key (`style-fashion/womens-fashion` is under `style-fashion`; `style-fashion-x` is not). A host that composes the
-  selectors registers the Delivery lane's `SelectorPostExtractionDemand` in place of `ConfiguredPostExtractionDemand`: it
-  adds each active selector's (subject type × domain) pairs, its required subject types or both, crossed with its domain
-  includes, and the configured list keeps serving pairs no selector names. The selector, not this lane, decides what a
-  subscription receives (`subscription-selectors.md`). A host registers its own `IPostExtractionDemand` before
-  `AddScfdPostExtraction`; a pair the post's tags do not match never queues it (`PostExtractionDemand.Match`).
+  the key (`style-fashion/womens-fashion` is under `style-fashion`; `style-fashion-x` is not). An empty list, the default,
+  extracts nothing. A subscription adds no pair, and nothing here reads its selector (`ExtractionDemandTests`); the selector
+  only decides what the subscription receives (`subscription-selectors.md`). A host may register its own
+  `IPostExtractionDemand` before `AddScfdPostExtraction`; a pair the post's tags do not match never queues it
+  (`PostExtractionDemand.Match`).
 - Queue: the Posts lane queues in the write's transaction — after a done tags answer about the current content, and on
   any resolve whose content already has done tags — keyed by the same title-and-text hash, so the tag-only revision
   queues nothing and a changed text queues again once its new tags are done. The price is not in the hash: a price that
@@ -31,8 +30,8 @@ type `event`.
   worker holds, since the claim's fence keeps the re-armed row (`../Tagging/tagging.md` § Claim and settle);
   `runId` marks the row with its re-run, and a row keeps its run and explicit mark when automatic work takes it over. A done
   answer passes its run to the subject queue. The worker removes a claimed row whose post is gone, merged or opted out, whose
-  content moved on or that nobody wants; the last it decides under the row's lock, which a selector's change takes for each row it
-  asks for, so a row asked for at that moment is kept or queued again. The claim, the lease renewed before each row, the settle and the wait of a failed or
+  content moved on or that nobody wants any more; the last it decides under the row's lock, which a
+  backfill waits for, so a row asked for at that moment is kept or queued again. The claim, the lease renewed before each row, the settle and the wait of a failed or
   throwing row are the shared queue's (`PostgresPostWorkRepository`). `BackfillAsync` re-arms a waiting row unless a
   worker holds it.
 - Call: use case `extract-event` or `extract-listing`, versioned, `KeepOutputs` true, the code-owned schema

@@ -28,6 +28,7 @@ internal sealed class SubscriptionOperationsBroker(
     IUtcClock clock,
     IEnumerable<IDeliveryPostFilter> filters,
     ListingFieldMaps listingMaps,
+    PostExtractionGate extraction,
     IValidator<SelectorDiffRequest> diffValidator,
     IValidator<SelectorAdoptRequest> adoptValidator,
     ILogger<SubscriptionOperationsBroker> logger) : ISubscriptionOperationsBroker
@@ -47,6 +48,7 @@ internal sealed class SubscriptionOperationsBroker(
         if (diffValidator.Check(request) is { } invalid) return Result<SelectorDiffModel>.Fail(invalid);
 
         var since = request.SinceUtc?.ToUniversalTime() ?? clock.UtcNow.AddDays(-DefaultDiffDays);
+        var wanted = await extraction.WantedAsync(cancellationToken);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
@@ -73,6 +75,7 @@ internal sealed class SubscriptionOperationsBroker(
         var filterOnlyItems = new List<SelectorDiffItem>();
         var selectorOnlyItems = new List<SelectorDiffItem>();
         var pendingItems = new List<SelectorDiffItem>();
+        var passed = new List<(Guid Id, IReadOnlyList<PostTag> Tags)>();
         foreach (var (postId, storedBase, storedProvenance) in await PostgresSelectorRepository.ReadWindowRowsAsync(connection, transaction, since, cancellationToken))
         {
             posts++;
@@ -92,6 +95,7 @@ internal sealed class SubscriptionOperationsBroker(
                 new SelectorPostFacts { Envelope = envelope, Links = postLinks, PrimaryLinkId = primary }, sections, subscription.Schema, subscription.Context);
             bool? filter = postFilters.IsPassing(request.FilterKey, envelope);
             bool selectorPasses = evaluation.VerdictType == SelectorVerdictType.Match;
+            if (selectorPasses) passed.Add((postId, envelope.Tags));
 
             if (evaluation.VerdictType == SelectorVerdictType.Pending)
             {
@@ -112,12 +116,13 @@ internal sealed class SubscriptionOperationsBroker(
             }
             else neither++;
         }
+        var unasked = await PostgresSubscriptionPreviewReadRepository.ReadUnaskedAsync(connection, transaction, passed, wanted, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return Result<SelectorDiffModel>.Ok(new SelectorDiffModel
         {
             Subscription = subscription.Name ?? subscription.Id.ToString(), SelectorVersion = version, FilterKey = request.FilterKey, SinceUtc = since,
-            Posts = posts, OutOfScope = outOfScope, Both = both, FilterOnly = filterOnly, SelectorOnly = selectorOnly, Neither = neither,
+            Posts = posts, OutOfScope = outOfScope, Both = both, FilterOnly = filterOnly, SelectorOnly = selectorOnly, Unextracted = unasked.Count, Neither = neither,
             Pending = pending, FilterUndecided = undecided,
             Items = [.. InPostOrder(filterOnlyItems).Concat(InPostOrder(selectorOnlyItems)).Concat(InPostOrder(pendingItems)).Take(request.ShouldIncludeItems ? request.Limit : 0)],
         });

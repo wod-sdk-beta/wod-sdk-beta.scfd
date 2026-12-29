@@ -2,8 +2,6 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
-using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
-using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -27,11 +25,6 @@ internal sealed record SelectorSubscription(Guid Id, int Version, SubscriptionSe
 /// <param name="IsUnmatched">Whether the log's newest content event of the post is <c>post.unmatched</c>.</param>
 internal sealed record SelectorCandidate(Guid PostId, int Revision, bool WasSeen, bool IsUnmatched);
 
-/// <summary>Represents the only posts a queueing under the posts lock has to read.</summary>
-/// <param name="PostIds">The posts a read before the lock found.</param>
-/// <param name="MovedSince">The time since which a post or its tags may have changed after that read.</param>
-internal sealed record ExtractionCandidates(IReadOnlyList<Guid> PostIds, DateTimeOffset MovedSince);
-
 /// <summary>Represents the stored selector verdict.</summary>
 /// <param name="SelectorVersion">The version of the selector that judged the revision.</param>
 /// <param name="VerdictType">What the selector said.</param>
@@ -43,9 +36,6 @@ internal sealed record StoredMatch(int SelectorVersion, SelectorVerdictType Verd
 /// <summary>Reads and writes what selector subscriptions need of the store, inside the caller's transaction.</summary>
 internal static class PostgresSelectorRepository
 {
-    /// <summary>Holds the read of the active selectors, the oldest subscription's first.</summary>
-    private const string ActiveSelectorsSql = "SELECT selector::text FROM scfd.subscriptions WHERE type='selector' AND status='active' ORDER BY created_at,id";
-
     /// <summary>Reads the active selector subscriptions with what each log holds of one post.</summary>
     internal static async Task<IReadOnlyList<SelectorSubscription>> ReadSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         Guid postId, CancellationToken ct)
@@ -180,117 +170,11 @@ internal static class PostgresSelectorRepository
         return null;
     }
 
-    /// <summary>Reads the active selectors, oldest subscription first, as the transaction sees them.</summary>
-    internal static async Task<IReadOnlyList<SubscriptionSelector>> ReadActiveAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        CancellationToken ct)
-    {
-        await using var command = connection.Command(transaction, ActiveSelectorsSql);
-
-        return await ReadSelectorColumnAsync(command, ct);
-    }
-
-    /// <summary>Reads the active selectors, oldest subscription first, over a connection of its own.</summary>
-    internal static async Task<IReadOnlyList<SubscriptionSelector>> ReadActiveAsync(NpgsqlDataSource dataSource, CancellationToken ct)
-    {
-        await using var command = dataSource.CreateCommand(ActiveSelectorsSql);
-
-        return await ReadSelectorColumnAsync(command, ct);
-    }
-
-    /// <summary>Reads the active selectors of every subscription but one; a null id leaves none out.</summary>
-    internal static async Task<IReadOnlyList<SubscriptionSelector>> ReadActiveExceptAsync(NpgsqlConnection connection, Guid? subscriptionId,
-        CancellationToken ct)
-    {
-        await using var command = connection.Command(null, """
-            SELECT selector::text FROM scfd.subscriptions
-            WHERE type='selector' AND status='active' AND id IS DISTINCT FROM CAST(@subscription AS uuid)
-            """, ("subscription", subscriptionId));
-
-        return await ReadSelectorColumnAsync(command, ct);
-    }
-
     /// <summary>Reads a stored selector.</summary>
     internal static SubscriptionSelector ReadSelector(NpgsqlDataReader reader, int ordinal) => StoreJson.Read(reader, ordinal, new SubscriptionSelector());
 
-    private static async Task<IReadOnlyList<SubscriptionSelector>> ReadSelectorColumnAsync(NpgsqlCommand command, CancellationToken ct)
-    {
-        var selectors = new List<SubscriptionSelector>();
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            selectors.Add(ReadSelector(reader, 0));
-
-        return selectors;
-    }
-
     private static IEnumerable<SelectorContentSourceRef> Refs(SubscriptionSelector selector) =>
         (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
-
-    /// <summary>The <c>WITH</c> term of the posts found before the lock and those that may have moved since.</summary>
-    private const string CandidateSql = """
-        candidate AS MATERIALIZED (
-            SELECT unnest(CAST(@found AS uuid[])) AS id
-            UNION SELECT id FROM scfd.posts WHERE merged_into IS NULL AND last_updated_at>=@moved
-            UNION SELECT post_id FROM scfd.post_tags WHERE created_at>=@moved),
-        """;
-
-    /// <summary>Builds the queueing of the newest wanted posts, out of every post or out of the candidates alone.</summary>
-    internal static string QueueExtractionsSql(bool hasCandidates) => $"""
-        {PostgresPostExtractionRepository.WantedSql},
-        {(hasCandidates ? CandidateSql : "")}
-        due AS (
-            SELECT p.id,t.content_hash,'extract-' || t.subject_type AS kind {PostgresPostExtractionRepository.WantedPostsSql}
-              {(hasCandidates ? "AND p.id IN (SELECT id FROM candidate)" : "")}
-            ORDER BY p.last_updated_at DESC,p.id LIMIT @limit)
-        INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
-        SELECT id,kind,content_hash,@now,@due FROM due
-        ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,
-            queued_at=GREATEST(EXCLUDED.queued_at,scfd.post_work.queued_at+interval '1 microsecond'),
-            not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
-        WHERE scfd.post_work.content_hash<>EXCLUDED.content_hash
-        """;
-
-    /// <summary>Queues the newest posts that match a wanted pair and have no done answer, under the posts lock.</summary>
-    /// <remarks>The caller's transaction holds the lock. A row queued for the same text keeps its tries and its wait.</remarks>
-    /// <param name="connection">The connection the change is written on.</param>
-    /// <param name="transaction">The change's transaction, which holds the posts lock.</param>
-    /// <param name="wanted">The pairs to extract.</param>
-    /// <param name="candidates">The only posts to read, or null to read every tagged post.</param>
-    /// <param name="since">The earliest last change of a post to queue, or null.</param>
-    /// <param name="limit">The most posts to queue.</param>
-    /// <param name="now">The time to stamp.</param>
-    /// <param name="dueAt">When the rows may first be claimed.</param>
-    /// <param name="ct">Cancels the write.</param>
-    internal static async Task QueueExtractionsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<PostExtractionWant> wanted,
-        ExtractionCandidates? candidates, DateTimeOffset? since, int limit, DateTimeOffset now, DateTimeOffset dueAt, CancellationToken ct)
-    {
-        if (wanted.Count == 0) return;
-
-        await using var command = connection.Command(transaction, QueueExtractionsSql(candidates is not null),
-            ("found", candidates?.PostIds.ToArray() ?? []), ("moved", candidates?.MovedSince.ToUniversalTime()),
-            ("types", wanted.Select(want => want.SubjectType).ToArray()), ("domains", wanted.Select(want => want.Domain).ToArray()),
-            ("since", since?.ToUniversalTime()), ("limit", limit), ("now", now), ("due", dueAt));
-        // It reads every tagged post, and a timeout would fail the change it is part of.
-        command.CommandTimeout = 0;
-
-        await command.ExecuteNonQueryAsync(ct);
-    }
-
-    /// <summary>Counts the posts an extraction backfill would take without a limit, and those not queued yet.</summary>
-    internal static async Task<(long Matching, long Left)> CountExtractionsAsync(NpgsqlConnection connection, IReadOnlyList<PostExtractionWant> wanted,
-        DateTimeOffset? since, CancellationToken ct)
-    {
-        await using var command = connection.Command(null, $"""
-            {PostgresPostExtractionRepository.WantedSql}
-            SELECT count(*),count(*) FILTER (WHERE NOT EXISTS(SELECT 1 FROM scfd.post_work q WHERE q.post_id=p.id
-                AND q.kind='extract-' || t.subject_type AND q.content_hash=t.content_hash))
-            {PostgresPostExtractionRepository.WantedPostsSql}
-            """, ("types", wanted.Select(want => want.SubjectType).ToArray()), ("domains", wanted.Select(want => want.Domain).ToArray()),
-            ("since", since?.ToUniversalTime()));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        await reader.ReadAsync(ct);
-
-        return (reader.GetInt64(0), reader.GetInt64(1));
-    }
 
     /// <summary>Counts the posts a diff window holds: live or not, merged and purged ones aside.</summary>
     internal static async Task<long> CountWindowPostsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset since,

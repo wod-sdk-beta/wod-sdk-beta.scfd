@@ -1,12 +1,10 @@
 using Scfd.Tests.Shared;
-using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
-using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -15,7 +13,6 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
-using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -684,34 +681,6 @@ public sealed class SelectorDeliveryTests
         unmatched.Data!.Value.GetProperty("context").GetProperty("defaultKind").GetString().Should().Be("trade-fair");
     }
 
-    [Fact]
-    public async Task Hooks_ShouldRunAfterCommit_WithTheWindow()
-    {
-        await using var host = await PostHost.StartAsync();
-        var failing = new RecordingHook(host.ConnectionString, fail: true);
-        var recording = new RecordingHook(host.ConnectionString);
-        await using var scope = Open(host, failing, recording);
-
-        var created = (await scope.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
-        var bound = host.Clock.GetUtcNow().AddDays(-3);
-        var since = (await scope.Delivery.SubscribeAsync(Declaration(host, Sports) with
-        {
-            Name = "since-sports", BackfillModeType = BackfillModeType.Since, BackfillSinceUtc = bound,
-        })).ValueOrThrow();
-        var window = host.Clock.GetUtcNow().AddDays(-7);
-        (await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window })).ValueOrThrow();
-        (await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window })).ValueOrThrow();
-
-        (await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Fashion, WindowSinceUtc = host.Clock.GetUtcNow().AddDays(-400) }))
-            .Should().BeOfType<Result<SelectorUpdateModel>.Failure>();
-
-        failing.Calls.Select(call => call.SubscriptionId).Should().Equal(created.Id, since.Id, created.Id);
-        recording.Calls.Should().Equal(
-            new HookCall(created.Id, null, 1),
-            new HookCall(since.Id, bound, 1),
-            new HookCall(created.Id, window, 2));
-    }
-
     private static SubscriptionDeclaration Declaration(PostHost host, SubscriptionSelector selector) => new()
     {
         TenantId = host.TenantId, Name = "ocharo-events", Selector = selector,
@@ -747,46 +716,4 @@ public sealed class SelectorDeliveryTests
 
     private static async Task ExpectUpdateFailureAsync(PostHost host, Guid subscriptionId, SelectorUpdate update, AppErrorType type) =>
         (await host.Delivery.SetSelectorAsync(subscriptionId, update)).Should().BeOfType<Result<SelectorUpdateModel>.Failure>().Which.Error.Type.Should().Be(type);
-
-    private static HookScope Open(PostHost host, params ISelectorUpdateHook[] hooks)
-    {
-        var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(host.Clock);
-        foreach (var hook in hooks)
-            services.AddSingleton(hook);
-        services.AddScfd().Configure(options => options.ConnectionString = host.ConnectionString);
-        services.AddFakeFiles();
-        services.AddScfdPosts().AddScfdDelivery();
-        var provider = services.BuildServiceProvider(validateScopes: true);
-        return new HookScope(provider, provider.CreateAsyncScope());
-    }
-
-    private sealed class HookScope(ServiceProvider provider, AsyncServiceScope scope) : IAsyncDisposable
-    {
-        internal IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
-        public async ValueTask DisposeAsync() { await scope.DisposeAsync(); await provider.DisposeAsync(); }
-    }
-
-    /// <summary>One call a hook saw: the subscription, the window, and the selector version the store held.</summary>
-    private sealed record HookCall(Guid SubscriptionId, DateTimeOffset? Window, int? StoredVersion);
-
-    /// <summary>Records each call with the selector version a separate connection reads: committed first.</summary>
-    private sealed class RecordingHook(string connectionString, bool fail = false) : ISelectorUpdateHook
-    {
-        internal List<HookCall> Calls { get; } = [];
-
-        public Task<SelectorUpdateWrite> OnPreparingAsync(NpgsqlConnection connection, Guid? subscriptionId, SubscriptionSelector selector, DateTimeOffset? windowSinceUtc,
-            CancellationToken cancellationToken) => Task.FromResult<SelectorUpdateWrite>((_, _) => Task.CompletedTask);
-
-        public async Task OnUpdatedAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
-        {
-            await using var connection = new NpgsqlConnection(connectionString);
-            await connection.OpenAsync(cancellationToken);
-            await using var command = new NpgsqlCommand("SELECT selector_version FROM scfd.subscriptions WHERE id=@id", connection);
-            command.Parameters.AddWithValue("id", subscriptionId);
-            var version = await command.ExecuteScalarAsync(cancellationToken);
-            Calls.Add(new HookCall(subscriptionId, windowSinceUtc, version as int?));
-
-            if (fail) throw new InvalidOperationException("The hook failed.");
-        }
-    }
 }

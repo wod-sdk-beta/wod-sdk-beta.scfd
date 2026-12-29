@@ -3,8 +3,10 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Scfd.Tests.Integration.Budget;
+using Scfd.Tests.Integration.Delivery;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.Tagging;
 using Scfd.Tests.Shared;
@@ -359,6 +361,90 @@ public sealed class PostExtractionQueueTests
 
         (await RowAsync(host, held)).Should().Be("1:-:worker:due", "the worker settles its own row");
         (await RowAsync(host, waiting)).Should().Be("none");
+    }
+
+    [Fact]
+    public async Task Process_ShouldRemoveAWaitingRowUnasked_WhenNoPairWantsItAnyMore()
+    {
+        await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));
+        var post = await TaggedAsync(host, "fw");
+        (await RowAsync(host, post)).Should().Be("0:-:free:due");
+        Wanted(host).Clear();
+
+        (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
+
+        Asked(host).Should().Be(0);
+        (await RowAsync(host, post)).Should().Be("none");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_extractions")).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Process_ShouldExtractARowItHolds_WhenAnOperatorAsksForItsPairAgain()
+    {
+        var pair = PostExtractionTests.Want("listing", "real-estate");
+        await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"), pair);
+        await TaggedAsync(host, "fw");
+        var flat = await TaggedFlatAsync(host);
+        Wanted(host).Remove(pair).Should().BeTrue();
+        // The worker holds both rows and asks about the show; meanwhile the operator wants flats again.
+        host.Caller.Respond = _ =>
+        {
+            host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(ModelAnswers.Listing());
+            Wanted(host).Add(pair);
+
+            return ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer());
+        };
+
+        (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(2);
+
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_extractions WHERE post_id=@post AND status='done'", ("post", flat))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Process_ShouldLeaveTheRowQueued_WhenABackfillAsksForItWhileItIsRemovedAsUnwanted()
+    {
+        const long gate = 4711;
+        var pair = PostExtractionTests.Want("listing", "real-estate");
+        await using var host = await PostExtractionTests.StartAsync(pair);
+        var flat = await TaggedFlatAsync(host);
+        Wanted(host).Clear();
+        // The worker's removal stops at its start, after it read the pairs under the row's lock.
+        await using var holder = new NpgsqlConnection(host.ConnectionString);
+        await holder.OpenAsync();
+        await using (var hold = new NpgsqlCommand($"""
+            CREATE FUNCTION wait_at_gate() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_advisory_xact_lock({gate}); RETURN NULL; END';
+            CREATE TRIGGER wait_at_gate BEFORE DELETE ON scfd.post_work FOR EACH STATEMENT EXECUTE FUNCTION wait_at_gate();
+            SELECT pg_advisory_lock({gate})
+            """, holder))
+            await hold.ExecuteNonQueryAsync();
+        await using var other = host.Scoped.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+
+        var processing = PostExtractionTests.Extraction(host).ProcessDueAsync();
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 1);
+        Wanted(host).Add(pair);
+        var backfilling = other.ServiceProvider.GetRequiredService<IPostExtractionBroker>().BackfillAsync(new PostExtractionBackfillRequest());
+        await Task.WhenAny(backfilling, PostsLock.WaitForWaitersAsync(host.ConnectionString, 2));
+        await using (var release = new NpgsqlCommand($"SELECT pg_advisory_unlock({gate})", holder))
+            await release.ExecuteNonQueryAsync();
+        await processing.WaitAsync(TimeSpan.FromSeconds(30));
+        (await backfilling.WaitAsync(TimeSpan.FromSeconds(30))).ValueOrThrow().Should().Be(1);
+
+        (await PostTagsQueueTests.RowAsync(host, flat, PostExtractionConstants.ListingUseCase)).Should().Be("0:-:free:due", "nothing looks again for a post whose row is gone");
+    }
+
+    /// <summary>Returns the operators' list the running host reads, which a test edits in place.</summary>
+    private static List<PostExtractionWant> Wanted(TagsHost host) =>
+        host.Scoped.GetRequiredService<IOptionsMonitor<PostExtractionOptions>>().CurrentValue.Wanted;
+
+    /// <summary>Saves a flat and tags it as a listing.</summary>
+    private static async Task<Guid> TaggedFlatAsync(TagsHost host)
+    {
+        host.Clock.Advance(TimeSpan.FromSeconds(1));
+        var saved = await host.SaveAsync("flat", "2-room flat", "Ijaraga 2 xonali kvartira. Narxi 500 USD oyiga.");
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate", primary = true }])));
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+
+        return saved.Post.Id;
     }
 
     /// <summary>Builds an answer the runner accepts and stores, and the pass's own parse refuses.</summary>

@@ -182,6 +182,6 @@ internal static partial class PostgresSubjectRepository
             """, reader => new MissingPostWork(reader.GetGuid(0), reader.GetInt32(1), SubjectConstants.WorkKind, reader.GetFieldValue<byte[]>(2)), ct,
             ("since", since), ("limit", limit));
 
-        return await PostgresPostWorkRepository.QueueMissingAsync(connection, unresolved, isRestart: true, now, now, ct);
+        return await PostgresPostWorkRepository.QueueMissingAsync(connection, unresolved, now, ct);
     }
 }

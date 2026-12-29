@@ -150,6 +150,31 @@ public sealed class PostExtractionTests
         (await WorkAsync(none, unwanted.Post.Id, "extract-event")).Should().Be(0, "no pair is wanted");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WantedPair_ShouldQueueThePostsOfEveryContentSource(bool isBackfilled)
+    {
+        await using var host = await StartAsync(isBackfilled ? [] : [Want("listing", "real-estate")]);
+        var posts = new List<Guid>();
+        foreach (string domain in new[] { "mstar.uz", "tenant-a.uz", "tenant-b.uz" })
+        {
+            var source = domain == "mstar.uz" ? host.ContentSourceId : await host.ContentSourceAsync(domain);
+            posts.Add((await host.SaveAsync("flat", "2-room flat", "Ijaraga 2 xonali kvartira.", source, domain)).Post.Id);
+            host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate", primary = true }])));
+        }
+
+        (await host.Tags.ProcessDueAsync()).Should().Be(3);
+        if (isBackfilled)
+        {
+            host.Scoped.GetRequiredService<IOptionsMonitor<PostExtractionOptions>>().CurrentValue.Wanted.Add(Want("listing", "real-estate"));
+            (await Extraction(host).BackfillAsync(new PostExtractionBackfillRequest())).ValueOrThrow().Should().Be(3);
+        }
+
+        foreach (var post in posts)
+            (await WorkAsync(host, post, "extract-listing")).Should().Be(1, "the operators' list names no source");
+    }
+
     [Fact]
     public async Task ContentChange_ShouldQueueExtractionAgain_OnceItsNewTagsAreDone()
     {

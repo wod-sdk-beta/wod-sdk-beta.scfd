@@ -10,7 +10,6 @@ using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module;
-using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -31,14 +30,9 @@ public sealed class BackfillBesideWritersTests
     [Theory]
     [InlineData("backfill")]
     [InlineData("re-run")]
-    [InlineData("selector")]
     public async Task Queueing_ShouldKeepTheExtractionOfANewText_WhenAPostChangesWhileItRuns(string by)
     {
-        await using var host = await PostExtractionTests.StartAsync(true, services =>
-        {
-            services.AddScfdPostReprocessing();
-            services.AddScfdSelectorDemand();
-        }, PostExtractionTests.Want("event", "style-fashion"));
+        await using var host = await PostExtractionTests.StartAsync(true, services => services.AddScfdPostReprocessing(), PostExtractionTests.Want("event", "style-fashion"));
         host.Caller.Respond = request => ScriptedAiModelCaller.Answer(request.System == "Extract." ? PostExtractionTests.EventAnswer() : TagsHost.Answer());
         // A rival holds the rows of the posts around the changed one, so the statement waits before it from either end.
         var older = await SaveAsync(host, "older", "Another post.");
@@ -120,11 +114,7 @@ public sealed class BackfillBesideWritersTests
     [InlineData("tags backfill", "post-tags")]
     public async Task Queueing_ShouldRestartAGivenUpPost_WhenOnlyItsPriceChangesWhileItRuns(string by, string kind)
     {
-        await using var host = await PostExtractionTests.StartAsync(true, services =>
-        {
-            services.AddScfdPostReprocessing();
-            services.AddScfdSelectorDemand();
-        }, PostExtractionTests.Want("event", "style-fashion"));
+        await using var host = await PostExtractionTests.StartAsync(true, services => services.AddScfdPostReprocessing(), PostExtractionTests.Want("event", "style-fashion"));
         var post = await SaveOnceAsync(host, "show", "The only text.");
         if (kind != PostTagsConstants.WorkKind)
         {
@@ -233,8 +223,7 @@ public sealed class BackfillBesideWritersTests
     [InlineData(3, 60)]
     public async Task Backfills_ShouldLeaveEveryPostAnsweredOnce_WhenPostsAreWrittenAndSettingsTurnBesideThem(int seed, int writes)
     {
-        await using var host = await PostExtractionTests.StartAsync(true, services => services.AddScfdSelectorDemand(),
-            PostExtractionTests.Want("event", "style-fashion"), PostExtractionTests.Want("listing", "real-estate"));
+        await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"), PostExtractionTests.Want("listing", "real-estate"));
         host.Clock.AutoAdvanceAmount = TimeSpan.FromMilliseconds(50);
         Guid[] sources = [host.ContentSourceId, await host.ContentSourceAsync("other.uz")];
         host.Caller.Respond = request => ScriptedAiModelCaller.Answer(request.System == "Extract."
@@ -329,10 +318,6 @@ public sealed class BackfillBesideWritersTests
                 return (await services.GetRequiredService<IPostTagsBroker>().BackfillAsync(new PostTagsBackfillRequest())).ValueOrThrow();
             case "subjects backfill":
                 return (await services.GetRequiredService<ISubjectBroker>().BackfillAsync(new SubjectBackfillRequest())).ValueOrThrow();
-            case "selector":
-                foreach (var hook in services.GetServices<ISelectorUpdateHook>())
-                    await hook.OnUpdatedAsync(Guid.NewGuid(), null, CancellationToken.None);
-                return 0;
             default:
                 return (int)(await services.GetRequiredService<IPostReprocessingBroker>().RerunAsync(new PostRerunRequest
                 {

@@ -49,7 +49,7 @@ internal static class SubscriptionPreviewRules
         var perContentSource = new Dictionary<Guid, int[]>();
         var samples = new List<PreviewPost>();
         var nearMisses = new List<PreviewPost>();
-        int tagged = 0, matched = 0, noMatch = 0, pending = 0;
+        int tagged = 0, matched = 0, unextracted = 0, noMatch = 0, pending = 0;
 
         foreach (var post in posts)
         {
@@ -73,6 +73,7 @@ internal static class SubscriptionPreviewRules
 
             if (evaluation.VerdictType == SelectorVerdictType.Match)
             {
+                if (post.IsUnasked) unextracted++;
                 var subjects = evaluation.Clauses.Where(clause => clause.StartsWith(DomainPrefix, StringComparison.Ordinal)
                     || clause.StartsWith(TopicPrefix, StringComparison.Ordinal)).ToList();
                 if (subjects.Count == 1)
@@ -96,7 +97,7 @@ internal static class SubscriptionPreviewRules
 
         return new SubscriptionPreviewModel
         {
-            SinceUtc = since, Considered = posts.Count, Tagged = tagged, Matched = matched, NoMatch = noMatch, Pending = pending,
+            SinceUtc = since, Considered = posts.Count, Tagged = tagged, Matched = matched, Unextracted = unextracted, NoMatch = noMatch, Pending = pending,
             IsTruncated = isTruncated,
             ContentSources = [.. perContentSource.OrderByDescending(pair => pair.Value[0]).ThenBy(pair => pair.Key)
                 .Select(pair => new PreviewContentSourceCount
@@ -183,7 +184,9 @@ internal static class SubscriptionPreviewRules
 /// <param name="TitleEn">The English title from the post's tags, or null.</param>
 /// <param name="LastUpdatedAtUtc">When the post last changed.</param>
 /// <param name="Facts">The revision's envelope and live links.</param>
-internal sealed record PreviewCandidate(Guid PostId, int Revision, string? Title, string? TitleEn, DateTimeOffset LastUpdatedAtUtc, SelectorPostFacts Facts);
+/// <param name="IsUnasked">Whether it is an event or a listing without an extraction, which no operator asks for.</param>
+internal sealed record PreviewCandidate(Guid PostId, int Revision, string? Title, string? TitleEn, DateTimeOffset LastUpdatedAtUtc, SelectorPostFacts Facts,
+    bool IsUnasked);
 
 /// <summary>Represents a source as a preview names it.</summary>
 /// <param name="Name">The source's display name, or null.</param>

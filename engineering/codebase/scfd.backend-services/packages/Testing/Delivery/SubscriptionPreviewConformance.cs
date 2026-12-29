@@ -70,6 +70,7 @@ public abstract class SubscriptionPreviewConformance
 
         preview.SinceUtc.Should().BeCloseTo(Clock.UtcNow.AddDays(-SelectorRules.DefaultWindowDays), TimeSpan.FromMinutes(5));
         (preview.Considered, preview.Tagged, preview.Matched, preview.NoMatch, preview.Pending).Should().Be((6, 5, 2, 3, 1));
+        preview.Unextracted.Should().Be(2, "no operator of these stores asked for an extraction");
         preview.IsTruncated.Should().BeFalse();
         preview.ContentSources.Should().Equal(
             new PreviewContentSourceCount { ContentSourceId = context.ContentSource, Name = contentSourceA.Name, ContentPublisherId = publisherId, Considered = 4, Matched = 2, Pending = 0 },

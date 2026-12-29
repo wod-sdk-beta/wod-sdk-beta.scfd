@@ -60,10 +60,14 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
         if (truncated) window.RemoveAt(window.Count - 1);
 
         PreviewCandidate[] candidates = [.. window.Select(post => new PreviewCandidate(post.Id, post.Revision, post.Base.Title, TitleEn(post.Base),
-            post.LastUpdatedAtUtc, FakeDeliveryBroker.Facts(post, scope.ContentPublishers)))];
+            post.LastUpdatedAtUtc, FakeDeliveryBroker.Facts(post, scope.ContentPublishers), IsExtractable(post.Base)))];
 
         return Result<SubscriptionPreviewModel>.Ok(SubscriptionPreviewRules.Judge(selector, request, since, candidates, truncated, scope.Sections, sources));
     }
+
+    /// <summary>Whether a post is an event or a listing; the fake extracts none of them.</summary>
+    private static bool IsExtractable(PostEnvelope envelope) =>
+        envelope.Tags.Any(tag => SelectorRules.IsAnswerTag(tag) && tag.Tag is "type:event" or "type:listing");
 
     private static string? TitleEn(PostEnvelope envelope) =>
         envelope.Extras.TryGetValue(PostTagsExtras, out var tags) && tags.ValueKind == JsonValueKind.Object

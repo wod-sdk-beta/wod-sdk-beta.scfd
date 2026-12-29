@@ -63,13 +63,11 @@ internal static class PostgresPostWorkRepository
     /// <remarks>A post with another text since the scan was queued by that write, and stays as it queued it.</remarks>
     /// <param name="connection">The open connection.</param>
     /// <param name="missing">What the scan found.</param>
-    /// <param name="isRestart">Whether a row queued for the same text starts over, a given up one included.</param>
     /// <param name="now">The time to stamp.</param>
-    /// <param name="dueAt">When the rows may first be claimed.</param>
     /// <param name="ct">A token to cancel the operation.</param>
     /// <returns>The number of rows queued; a row a worker holds stays as it is and is not counted.</returns>
-    internal static async Task<int> QueueMissingAsync(NpgsqlConnection connection, IReadOnlyList<MissingPostWork> missing, bool isRestart,
-        DateTimeOffset now, DateTimeOffset dueAt, CancellationToken ct)
+    internal static async Task<int> QueueMissingAsync(NpgsqlConnection connection, IReadOnlyList<MissingPostWork> missing, DateTimeOffset now,
+        CancellationToken ct)
     {
         int queued = 0;
         foreach (var chunk in missing.Chunk(QueueChunk))
@@ -78,16 +76,16 @@ internal static class PostgresPostWorkRepository
             await connection.LockPostsAsync(transaction, ct);
             queued += await connection.ExecuteAsync(transaction, $"""
                 INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
-                SELECT p.id,m.kind,m.hash,@now,@due FROM unnest(@posts,@revisions,@kinds,@hashes) AS m(post_id,revision,kind,hash)
+                SELECT p.id,m.kind,m.hash,@now,@now FROM unnest(@posts,@revisions,@kinds,@hashes) AS m(post_id,revision,kind,hash)
                 JOIN scfd.posts p ON p.id=m.post_id AND (p.revision=m.revision OR {PostTagsContent.SqlHash("p.base")}=m.hash)
                 WHERE p.merged_into IS NULL AND p.purged_at IS NULL
                   AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE m.kind='{PostTagsConstants.WorkKind}' AND t.post_id=p.id AND t.content_hash=m.hash AND t.status='done')
                   AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash=m.hash AND e.use_case=m.kind AND e.status='done')
                 ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
                     not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
-                WHERE scfd.post_work.lease_owner IS NULL AND (@restart OR scfd.post_work.content_hash<>EXCLUDED.content_hash)
-                """, ct, ("restart", isRestart), ("posts", chunk.Select(work => work.PostId).ToArray()), ("revisions", chunk.Select(work => work.Revision).ToArray()),
-                ("kinds", chunk.Select(work => work.Kind).ToArray()), ("hashes", chunk.Select(work => work.ContentHash).ToArray()), ("now", now), ("due", dueAt));
+                WHERE scfd.post_work.lease_owner IS NULL
+                """, ct, ("posts", chunk.Select(work => work.PostId).ToArray()), ("revisions", chunk.Select(work => work.Revision).ToArray()),
+                ("kinds", chunk.Select(work => work.Kind).ToArray()), ("hashes", chunk.Select(work => work.ContentHash).ToArray()), ("now", now));
             await transaction.CommitAsync(ct);
         }
 

@@ -2,6 +2,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Meta;
@@ -27,7 +28,7 @@ public static partial class HostConfiguration
         builder.AddProcessingBudget();
         builder.AddPostTagsAi();
         builder.AddPostExtractionAi();
-        builder.AddSubscriptionSelectors();
+        builder.Services.AddScfdSubscriptionOperations();
         builder.AddSubjects();
         builder.AddAiApiForOperators();
         builder.Services.AddScfdPostReprocessing();

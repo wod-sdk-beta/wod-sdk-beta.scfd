@@ -27,6 +27,7 @@ using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 using Capture = WoD.Sdk.Beta.Be.Scfd.Collection.Readers.Capture;
@@ -139,6 +140,38 @@ public sealed class ListingRouteTests
     }
 
     [Fact]
+    public async Task Selector_ShouldSwitchNoExtractionOn_WhenNoOperatorAsksForItsTopic()
+    {
+        await using var stack = await StartWantingAsync(("event", "style-fashion"));
+        var haven = await SetupHavenAsync(stack, "auto");
+        await SaveAdAsync(stack, haven, "apartments-rent", "IDbefore");
+        var tenant = await ScalarAsync<Guid>(stack, "SELECT tenant_id FROM scfd.subscriptions WHERE id=@id", ("id", haven.SubscriptionId("apartments-rent")));
+        var flats = new SubscriptionSelector { SubjectTypes = [SubjectType.Listing], Domains = [new SelectorDomain { Key = "real-estate" }] };
+        await using var scope = stack.Host.Services.CreateAsyncScope();
+        var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
+        var extraction = scope.ServiceProvider.GetRequiredService<IPostExtractionBroker>();
+        Task<long> QueuedAsync() => ScalarAsync<long>(stack, "SELECT count(*) FROM scfd.post_work");
+
+        var subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = tenant, Name = "flats", Selector = flats })).ValueOrThrow();
+        (await QueuedAsync()).Should().Be(0, "a new subscription asks for no stored post");
+        (await delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = flats with { Topics = ["rent"] } })).ValueOrThrow();
+        (await QueuedAsync()).Should().Be(0, "neither does an edited selector");
+        (await delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).ValueOrThrow();
+        (await delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).ValueOrThrow();
+        await SaveAdAsync(stack, haven, "houses-rent", "IDafter");
+        (await QueuedAsync()).Should().Be(0, "nor for a post that arrives later");
+        (await extraction.BackfillAsync(new PostExtractionBackfillRequest())).ValueOrThrow().Should().Be(0, "a backfill reads the operator's list alone");
+
+        (await extraction.ProcessDueAsync()).Should().Be(0);
+        stack.Caller.Requests.Should().BeEmpty();
+        (await EventsAsync(stack, subscription.Id, expected: 2)).Select(item => item.Type)
+            .Should().Equal([DeliveryEventType.PostNew, DeliveryEventType.PostNew], "the subscription still receives what it matches");
+        var preview = (await scope.ServiceProvider.GetRequiredService<ISubscriptionPreviewBroker>()
+            .PreviewAsync(new SubscriptionPreviewRequest { TenantId = tenant, Selector = flats })).ValueOrThrow();
+        (preview.Matched, preview.Unextracted).Should().Be((2, 2), "and the preview says what is missing");
+    }
+
+    [Fact]
     public async Task PostChanged_ShouldSkipOnlyTheMarketplaceSubscription_WhenARevisionChangesOnlyTags()
     {
         await using var stack = await StartAsync();
@@ -200,21 +233,26 @@ public sealed class ListingRouteTests
         (await ScalarAsync<long>(stack, "SELECT count(*) FROM scfd.post_tags WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be(0);
     }
 
-    private static async Task<Stack> StartAsync()
+    private static Task<Stack> StartAsync() => StartWantingAsync(("event", "style-fashion"), ("listing", "real-estate"));
+
+    /// <summary>Starts the host with the wanted pairs an operator set.</summary>
+    private static async Task<Stack> StartWantingAsync(params (string SubjectType, string Domain)[] wanted)
     {
         var caller = new ScriptedAiModelCaller();
         var database = await ContentSourcePostgres.NewDatabaseAsync();
-        var builder = TestHostBuilder.Compose(new()
+        var settings = new Dictionary<string, string?>
         {
             ["DB_CONNECTION"] = database,
             [AiEnabled] = "true",
             ["Ai:Module:RetriesPerModel"] = "0",
             [$"{PostTagsConstants.SectionName}:Enabled"] = "true",
-            [$"{PostExtractionConstants.SectionName}:Wanted:0:SubjectType"] = "event",
-            [$"{PostExtractionConstants.SectionName}:Wanted:0:Domain"] = "style-fashion",
-            [$"{PostExtractionConstants.SectionName}:Wanted:1:SubjectType"] = "listing",
-            [$"{PostExtractionConstants.SectionName}:Wanted:1:Domain"] = "real-estate",
-        });
+        };
+        foreach (var (index, (subjectType, domain)) in wanted.Index())
+        {
+            settings[$"{PostExtractionConstants.SectionName}:Wanted:{index}:SubjectType"] = subjectType;
+            settings[$"{PostExtractionConstants.SectionName}:Wanted:{index}:Domain"] = domain;
+        }
+        var builder = TestHostBuilder.Compose(settings);
         builder.Services.AddSingleton<IAiModelCaller>(caller);
         var host = builder.BuildOwning(database);
         await host.ConfigureAsync();

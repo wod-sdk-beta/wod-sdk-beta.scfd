@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
@@ -12,6 +13,7 @@ public static class ScfdSubscriptionPreviewServiceCollectionExtensions
     public static IServiceCollection AddScfdSubscriptionPreview(this IServiceCollection services)
     {
         services.AddUtcClock();
+        services.TryAddScoped<PostExtractionGate>();
         services.TryAddScoped<ISubscriptionPreviewBroker, ModuleSubscriptionPreviewBroker>();
         return services;
     }
