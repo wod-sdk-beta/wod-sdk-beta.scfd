@@ -29,7 +29,7 @@ public sealed class ContentPublisherLogoResourcesTests
 
             using var stream = new MemoryStream(logo.Content.ToArray());
             var document = XDocument.Load(stream);
-            document.Root?.Name.Should().Be(svg, $"publisher '{key}' supplies an SVG document");
+            (document.Root?.Name).Should().Be(svg, $"publisher '{key}' supplies an SVG document");
         }
     }
 }

@@ -55,6 +55,7 @@ internal sealed class EngineWorld : IAsyncDisposable
     private int[] live = [0, 1, 2];
     private int failures;
     private int lateResults;
+    private long sent;
     private bool isAlone;
 
     private EngineWorld(int seed, TestDatabase database)
@@ -147,6 +148,8 @@ internal sealed class EngineWorld : IAsyncDisposable
         var broken = new List<string>(log.Where(line => line.Contains(Thrown, StringComparison.Ordinal)));
         // A tick keeps a schedule that threw to itself: it only logs the slot it lost.
         broken.AddRange(hosts.SelectMany(host => host.Parts.Events.Events).Where(entry => entry.Id == 1011).Select(entry => "a tick lost a slot: " + entry.Message));
+        if (await ReadAsync<long>("SELECT COALESCE(sum(requests),0)::bigint FROM scfd.runs") is var counted && counted != sent)
+            broken.Add($"the hosts sent {sent} requests and their runs count {counted}");
         broken.AddRange(await ReadAsync<string[]>(EngineRules.Broken(isAlone), ("now", clock.GetUtcNow()), ("stopped", stopped.ToArray())));
 
         return broken;
@@ -167,7 +170,7 @@ internal sealed class EngineWorld : IAsyncDisposable
         return $"a claim takes {Name(claim)}";
     }
 
-    /// <summary>Runs a claim taken before, which may have lost its lease or its run since; a late one writes nothing.</summary>
+    /// <summary>Runs a claim taken before, which may have lost its lease or run; a late one only counts its cost.</summary>
     private async Task<string> FinishAsync()
     {
         (WorkClaim Claim, SyncHost Host) entry;
@@ -406,6 +409,14 @@ internal sealed class EngineWorld : IAsyncDisposable
 
     /// <summary>Answers a page, or fails with the next kind of failure as often as the seed says.</summary>
     private FetchResponse Answer(string url, string contentType, string? body)
+    {
+        var response = Script(url, contentType, body);
+        Interlocked.Add(ref sent, response.ResourceUsage.Requests);
+
+        return response;
+    }
+
+    private FetchResponse Script(string url, string contentType, string? body)
     {
         if (Next(100) >= failureRate)
             return fetcher.Response(url, body ?? string.Empty, contentType, body is null ? 404 : 200);

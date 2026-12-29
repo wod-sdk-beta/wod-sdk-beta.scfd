@@ -64,8 +64,8 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
         using HttpResponseMessage response = await client.GetAsync(path);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("text/html");
-        response.Headers.CacheControl?.NoCache.Should().BeTrue("a deploy must reach a returning browser");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("text/html");
+        (response.Headers.CacheControl?.NoCache).Should().BeTrue("a deploy must reach a returning browser");
         response.Headers.Contains("Cross-Origin-Embedder-Policy").Should().BeFalse("source images load from their own hosts");
         (await response.Content.ReadAsStringAsync()).Should().Contain(Shell);
     }
@@ -78,8 +78,8 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
         using HttpResponseMessage response = await client.GetAsync(Asset);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("text/javascript");
-        response.Headers.CacheControl?.ToString().Should().Contain("immutable");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("text/javascript");
+        (response.Headers.CacheControl?.ToString()).Should().Contain("immutable");
     }
 
     [Theory]
@@ -100,7 +100,7 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
         using HttpResponseMessage response = await client.GetAsync(path);
 
         response.StatusCode.Should().Be(expected);
-        response.Content.Headers.ContentType?.MediaType.Should().NotBe("text/html");
+        (response.Content.Headers.ContentType?.MediaType).Should().NotBe("text/html");
         (await response.Content.ReadAsStringAsync()).Should().NotContain(Shell);
     }
 }

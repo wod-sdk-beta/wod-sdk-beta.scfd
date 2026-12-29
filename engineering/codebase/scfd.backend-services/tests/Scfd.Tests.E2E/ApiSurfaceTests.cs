@@ -17,7 +17,7 @@ public sealed class ApiSurfaceTests(ScfdApiFixture fixture)
         using var response = await client.GetAsync("/api/does-not-exist");
 
         response.StatusCode.Should().Be(expected);
-        response.Content.Headers.ContentType?.MediaType.Should().NotBe("text/html");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("application/problem+json");
         (await response.Content.ReadAsStringAsync()).Should().NotContain("<div id=\"root\">");
     }
 }

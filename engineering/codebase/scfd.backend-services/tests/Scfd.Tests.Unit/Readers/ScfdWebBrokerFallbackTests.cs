@@ -162,6 +162,7 @@ public sealed class ScfdWebBrokerFallbackTests
         public IUtcClock Clock => SystemUtcClock.Instance;
         public PipelineScope Scope { get; } = new();
         public PipelineLimits Limits { get; } = new();
+        public int RequestsLeft => 1;
         public bool IsDestinationAllowed(Uri destination) => true;
         public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("The broker must use its policy-aware fetcher.");

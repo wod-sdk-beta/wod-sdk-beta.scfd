@@ -370,7 +370,6 @@ public sealed class GenericStepBrokerTests
         var result = await broker.ExecuteAsync(Item(endpoint, stepKey: "detail"), new Context(ContentSourceReadMethod.Feed));
 
         result.OutcomeType.Should().Be(FetchOutcomeType.Ok);
-        result.IsEnumerationComplete.Should().BeFalse();
         var capture = result.Captures.Should().ContainSingle().Which;
         capture.ExternalKey.Should().Be("17");
         capture.Url.Should().Be("https://example.com/posts/17");
@@ -523,6 +522,7 @@ public sealed class GenericStepBrokerTests
         public IUtcClock Clock => SystemUtcClock.Instance;
         public PipelineScope Scope { get; } = new();
         public PipelineLimits Limits { get; } = new();
+        public int RequestsLeft => 1;
         public bool IsDestinationAllowed(Uri destination) => true;
         public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("The broker must use its policy-aware fetcher.");

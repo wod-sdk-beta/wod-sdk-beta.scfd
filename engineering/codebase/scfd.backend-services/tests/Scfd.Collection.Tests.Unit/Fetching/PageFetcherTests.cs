@@ -338,6 +338,37 @@ public sealed class PageFetcherTests
         result.ResourceUsage.Bytes.Should().Be(13);
     }
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0, true)]
+    [InlineData(1, false, "/robots.txt")]
+    [InlineData(2, false, "/robots.txt", "/event")]
+    [InlineData(3, false, "/robots.txt", "/event", "/moved")]
+    [InlineData(3, true, "/robots.txt", "/event", "/moved")]
+    public async Task FetchAsync_ShouldStopBeforeTheRequestItMayNotSend_AndBlameNobody(int budget, bool paced, params string[] sent)
+    {
+        static HttpResponseMessage Redirect(string location) => new(HttpStatusCode.Redirect) { Headers = { Location = new Uri(location, UriKind.Relative) } };
+        var host = new FetchTestHost();
+        host.Transport.SendOverride = (request, _) => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/robots.txt" => FetchTestHost.Response(body: "User-agent: *\nAllow: /", type: "text/plain"),
+            "/event" => Redirect("/moved"),
+            "/moved" => Redirect("/final"),
+            _ => FetchTestHost.Response(),
+        });
+        var request = new FetchRequest { Uri = new Uri("https://example.com/event"), Pace = paced ? new RequestPace() : null };
+
+        var stopped = await host.Fetcher.FetchAsync(request with { MaxRequests = budget });
+
+        (stopped.OutcomeType, stopped.IsDeferred, stopped.ResourceUsage.Requests).Should().Be((FetchOutcomeType.FetchTimeout, true, budget));
+        host.Transport.Requests.Select(item => item.Uri.AbsolutePath).Should().Equal(sent);
+        (host.Hosts.State.PausedUntil, host.Hosts.State.ConsecutiveFailures).Should().Be(((DateTimeOffset?)null, 0));
+        host.Hosts.Disposals.Should().Be(host.Hosts.Acquisitions);
+        // The robots it read are kept, so the next fetch has less to send.
+        var read = await host.Fetcher.FetchAsync(request with { MaxRequests = budget == 0 ? 4 : 3 });
+        (read.OutcomeType, read.ResourceUsage.Requests).Should().Be((FetchOutcomeType.Ok, budget == 0 ? 4 : 3));
+    }
+
     [Fact]
     public async Task FetchAsync_ShouldKeepCookieRunsOutOfTheSharedConditionalCache()
     {

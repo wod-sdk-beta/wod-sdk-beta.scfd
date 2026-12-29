@@ -59,7 +59,7 @@ public sealed class GenericStepBroker : IStepBroker
         var response = await context.RunOperationAsync("fetch", () => fetcher.FetchAsync(new FetchRequest
         {
             Uri = uri, RobotsPolicyType = context.ContentSource.RobotsPolicyType, MinDelay = context.Plan.Requirements.MinDelay, DestinationPolicy = destinations,
-            Pace = context.Plan.Requirements.Pace,
+            Pace = context.Plan.Requirements.Pace, MaxRequests = context.RequestsLeft,
             HtmlPrefixPolicy = StepKey == "enumerate" ? readers.OfType<IFetchHtmlPrefixPolicy>().FirstOrDefault() : null,
         }, cancellationToken), answer => new(
             answer.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone ? StepOperationStatus.Completed : StepOperationStatus.Failed,
@@ -195,7 +195,6 @@ public sealed class GenericStepBroker : IStepBroker
         return new()
         {
             OutcomeType = FetchOutcomeType.Ok, ResourceUsage = resourceUsage, Captures = read.Captures,
-            IsEnumerationComplete = StepKey == "enumerate" && read.IsComplete,
             Next = next,
             Links = read.Captures.Select(capture => new LinkObservation
             {

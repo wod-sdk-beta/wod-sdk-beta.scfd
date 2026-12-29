@@ -35,7 +35,7 @@ public sealed class DeployedStepCoverageTests(DeployedHost host) : IClassFixture
         foreach (string key in registered.Select(descriptor => (string)descriptor.ServiceKey!))
         {
             host.Processors.Select(processor => processor.Key).Should().Contain(key, $"'{key}' is registered, so the suite must examine it");
-            host.Services.GetKeyedService<ICaptureProcessor>(key)?.Key.Should().Be(key, $"the engine resolves '{key}' by that key");
+            (host.Services.GetKeyedService<ICaptureProcessor>(key)?.Key).Should().Be(key, $"the engine resolves '{key}' by that key");
         }
     }
 }

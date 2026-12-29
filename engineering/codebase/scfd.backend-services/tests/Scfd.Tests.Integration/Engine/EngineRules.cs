@@ -14,15 +14,18 @@ internal static class EngineRules
           UNION SELECT 'a claim that lost its lease' FROM scfd.step_attempts WHERE outcome='interrupted' AND message='Worker lease expired.')
         """;
 
-    /// <summary>Holds the query of one digest over every row a result could change.</summary>
-    internal const string Digest = """
-        SELECT md5(string_agg(line,'|' ORDER BY line)) FROM (SELECT 'r'||t::text line FROM scfd.runs t UNION ALL SELECT 'w'||t::text FROM scfd.work_item t
+    // A late result may still add what it cost, so a run is compared without the counters of its spending.
+    private const string RunRow = "(to_jsonb(r)-'{requests,bytes,cost_usd_est}'::text[])::text";
+
+    /// <summary>Holds the query of one digest over every row a late result must leave as it is.</summary>
+    internal const string Digest = $"""
+        SELECT md5(string_agg(line,'|' ORDER BY line)) FROM (SELECT 'r'||{RunRow} line FROM scfd.runs r UNION ALL SELECT 'w'||t::text FROM scfd.work_item t
           UNION ALL SELECT 'a'||t::text FROM scfd.step_attempts t UNION ALL SELECT 'd'||t::text FROM scfd.discoveries t
           UNION ALL SELECT 's'||t::text FROM scfd.discovery_scopes t UNION ALL SELECT 'c'||t::text FROM scfd.catalog_pages t
           UNION ALL SELECT 'h'||t::text FROM scfd.host_lane t UNION ALL SELECT 'k'||t::text FROM scfd.link_schedule t
           UNION ALL SELECT 'e'||t::text FROM scfd.schedules t UNION ALL SELECT 'p'||t::text FROM scfd.pipelines t
           UNION ALL SELECT 'l'||t::text FROM scfd.post_links t UNION ALL SELECT 'o'||t::text FROM scfd.posts t
-          UNION ALL SELECT 'u'||t::text FROM scfd.resource_usage t UNION ALL SELECT 'n'||count(*) FROM scfd.captures) stored
+          UNION ALL SELECT 'n'||count(*) FROM scfd.captures) stored
         """;
 
     private const string Active = "('queued','running','paused')";
@@ -37,7 +40,13 @@ internal static class EngineRules
             SELECT DISTINCT r.id||' '||r.type||' '||r.status FROM scfd.runs r JOIN scfd.work_item w ON w.run_id=r.id
             WHERE r.status NOT IN {Active} AND w.state IN ('queued','running')
             """),
-        ("a run that ended never changes", "SELECT r.id||' '||r.type||' '||r.status FROM scfd.runs r JOIN ended_runs e ON e.id=r.id WHERE e.digest<>md5(r::text)"),
+        ("a run that ended never changes, but for what a late result adds to its spending",
+            $"SELECT r.id||' '||r.type||' '||r.status FROM scfd.runs r JOIN ended_runs e ON e.id=r.id WHERE e.digest<>md5({RunRow})"),
+        ("a run counts what its usage rows name", """
+            SELECT r.id||' requests='||r.requests||' bytes='||r.bytes||' rows='||u.requests||'+'||u.bytes FROM scfd.runs r CROSS JOIN LATERAL (SELECT
+              COALESCE(sum(units) FILTER (WHERE resource='requests'),0) requests,COALESCE(sum(units) FILTER (WHERE resource='bytes'),0) bytes
+              FROM scfd.resource_usage WHERE run_id=r.id) u WHERE r.requests<>u.requests OR r.bytes<>u.bytes
+            """),
         ("a run has its end time once it ended", $"SELECT id||' '||status FROM scfd.runs WHERE (status IN {Active})<>(finished_at IS NULL)"),
         ("an active run has work left", $"""
             SELECT r.id||' '||r.type||' '||r.status FROM scfd.runs r WHERE r.status IN {Active}
@@ -85,12 +94,14 @@ internal static class EngineRules
             SELECT r.id||' '||r.type||' captured='||r.captured||' rows='||c.saved FROM scfd.runs r
             CROSS JOIN LATERAL (SELECT count(*) saved FROM scfd.captures WHERE run_id=r.id) c WHERE r.captured<>c.saved
             """),
-        ("a run stays within its frozen budgets", """
+        // A usage row whose id does not name its time is a late result's: nothing planned that request in the run's budget.
+        ("a run stays within its frozen budgets, bar what its late results spent", """
             SELECT r.id||' '||r.type||' items='||r.captured+r.unchanged||' requests='||r.requests||' pages='||c.pages FROM scfd.runs r
             CROSS JOIN LATERAL (SELECT r.frozen->'pipeline'->'limits' limits) f CROSS JOIN LATERAL (SELECT count(*) pages FROM scfd.work_item w
-              WHERE w.run_id=r.id AND (w.step='enumerate' OR r.type='capture' AND w.step='detail')) c
+              WHERE w.run_id=r.id AND (w.step='enumerate' OR r.type='capture' AND w.step='detail')) c CROSS JOIN LATERAL (SELECT COALESCE(sum(units),0) requests
+              FROM scfd.resource_usage u WHERE u.run_id=r.id AND u.resource='requests' AND uuid_extract_timestamp(u.id) IS DISTINCT FROM date_trunc('milliseconds',u.at)) late
             WHERE r.type<>'post_preview_capture' AND r.captured+r.unchanged>COALESCE((limits->>'maxItems')::int,2000)
-               OR r.requests>COALESCE((limits->>'maxRequests')::int,5000) OR c.pages>(limits->>'maxPages')::int
+               OR r.requests-late.requests>COALESCE((limits->>'maxRequests')::int,5000) OR c.pages>(limits->>'maxPages')::int
             """),
         ("what an operator stopped stays stopped", """
             SELECT name FROM (SELECT 'pipeline '||id name,status='active' is_on FROM scfd.pipelines
@@ -155,5 +166,5 @@ internal static class EngineRules
     /// <param name="isAfterOneWrite">Whether nothing wrote since the one write at <c>@now</c>.</param>
     internal static string Broken(bool isAfterOneWrite) => "SELECT ARRAY(" + string.Join("\nUNION ALL ",
         (isAfterOneWrite ? [.. Always, .. AfterOneWrite] : Always).Select(rule => $"SELECT '{rule.Rule.Replace("'", "''", StringComparison.Ordinal)}: '||line FROM ({rule.Sql}) broken(line)"))
-        + "); INSERT INTO ended_runs SELECT id,md5(r::text) FROM scfd.runs r WHERE finished_at IS NOT NULL ON CONFLICT DO NOTHING";
+        + $"); INSERT INTO ended_runs SELECT id,md5({RunRow}) FROM scfd.runs r WHERE finished_at IS NOT NULL ON CONFLICT DO NOTHING";
 }

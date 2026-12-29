@@ -83,9 +83,8 @@ public sealed class GenericChallengeDetectorTests
     {
         var verdict = new GenericChallengeDetector(SystemUtcClock.Instance).Detect(Probe(status, $"<html>{sign}{new string('a', 4000)}</html>"));
 
-        verdict?.OutcomeType.Should().Be(outcome);
-        verdict?.Type.Should().Be(ChallengeType.GeoBlock);
-        (verdict is null).Should().Be(outcome is null);
+        (verdict?.OutcomeType).Should().Be(outcome);
+        (verdict?.Type).Should().Be(outcome is null ? null : ChallengeType.GeoBlock);
     }
 
     [Theory]
@@ -101,7 +100,7 @@ public sealed class GenericChallengeDetectorTests
             RequestUri = new Uri("https://example.com" + asked), FinalUri = new Uri("https://example.com" + answered),
         };
 
-        new GenericChallengeDetector(SystemUtcClock.Instance).Detect(probe)?.Type.Should().Be(isWall ? ChallengeType.LoginWall : null);
+        (new GenericChallengeDetector(SystemUtcClock.Instance).Detect(probe)?.Type).Should().Be(isWall ? ChallengeType.LoginWall : null);
         (new GenericChallengeDetector(SystemUtcClock.Instance).Detect(probe) is not null).Should().Be(isWall);
     }
 
@@ -112,6 +111,19 @@ public sealed class GenericChallengeDetectorTests
     [InlineData("Customer Login | Fair", true)]
     [InlineData("Please log in to the fair", true)]
     [InlineData("Tizimga kirish", true)]
+    [InlineData("Вход и регистрация | Ярмарка", true)]
+    [InlineData("Вход / Регистрация", true)]
+    [InlineData("Войти или зарегистрироваться", true)]
+    [InlineData("Регистрация и вход", true)]
+    [InlineData("Login / Register", true)]
+    [InlineData("Sign in &amp; Sign up — Fair", true)]
+    [InlineData("Kirish yoki ro'yxatdan o'tish", true)]
+    [InlineData("Концерт — вход — бесплатно", false)]
+    [InlineData("Bahor yarmarkasi | Kirish | 20 000 so'm", false)]
+    [InlineData("Вход и выставка — свободно", false)]
+    [InlineData("Вход | 24.example", true)]
+    [InlineData("Kirish | 7x7 bozor", true)]
+    [InlineData("Концерт | Вход | 18+", false)]
     [InlineData("Вход свободный: концерт в пятницу", false)]
     [InlineData("Выставка — вход 50 000 сум", false)]
     [InlineData("Сдаётся магазин, отдельный вход", false)]
@@ -124,8 +136,9 @@ public sealed class GenericChallengeDetectorTests
             RequestUri = new Uri("https://example.com/item/1"), FinalUri = new Uri("https://example.com/item/1-renamed"),
         };
 
-        new GenericChallengeDetector(SystemUtcClock.Instance).Detect(probe)?.OutcomeType
-            .Should().Be(isWall ? FetchOutcomeType.LoginRequired : null);
+        var verdict = new GenericChallengeDetector(SystemUtcClock.Instance).Detect(probe);
+
+        (verdict?.OutcomeType).Should().Be(isWall ? FetchOutcomeType.LoginRequired : null);
     }
 
     [Theory]

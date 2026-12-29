@@ -89,7 +89,7 @@ public sealed class RegistrationRulesTests
         var check = capture with { Type = WorkType.Check };
         var process = staged with { Type = WorkType.PostContentProcessing };
 
-        RegistrationRules.ValidateSchedules([capture, staged, check, process], Now)?.Message
+        (RegistrationRules.ValidateSchedules([capture, staged, check, process], Now)?.Message)
             .Should().Be("A section runs either capture or the Post Preview Capture and Post FollowUp Capture stages.");
         RegistrationRules.ValidateSchedules([capture, staged with { IsEnabled = false }, check, process], Now).Should().BeNull();
         RegistrationRules.ValidateSchedules([capture with { IsEnabled = false }, staged, check, process], Now).Should().BeNull();

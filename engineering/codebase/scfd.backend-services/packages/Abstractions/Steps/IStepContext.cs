@@ -22,6 +22,9 @@ public interface IStepContext
     /// <summary>Gets the pipeline's run limits, frozen when the run was queued.</summary>
     PipelineLimits Limits { get; }
 
+    /// <summary>Gets how many requests the run's budget leaves the step, robots and redirects included.</summary>
+    int RequestsLeft { get; }
+
     /// <summary>Gets a direct client that keeps no cookies; the caller does not dispose it.</summary>
     HttpClient Http { get; }
 

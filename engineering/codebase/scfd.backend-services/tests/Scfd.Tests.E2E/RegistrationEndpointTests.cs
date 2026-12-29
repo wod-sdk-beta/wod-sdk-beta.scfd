@@ -32,7 +32,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         using var bad = await malformed.GetAsync("/api/tenants");
 
         none.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        none.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        (none.Content.Headers.ContentType?.MediaType).Should().Be("application/problem+json");
         bad.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
@@ -61,7 +61,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
         using var missing = await PostAsync(client, "/api/tenants", """{"slug":"events-missing-name"}""");
 
         malformed.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        malformed.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        (malformed.Content.Headers.ContentType?.MediaType).Should().Be("application/problem+json");
         missing.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -289,7 +289,7 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
 
         var body = await response.Content.ReadAsStringAsync();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, body);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("application/problem+json");
         body.Should().Contain("selector");
     }
 

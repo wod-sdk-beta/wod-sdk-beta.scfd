@@ -28,6 +28,8 @@ internal sealed class EngineStepContext(
     public PipelineScope Scope { get; } = scope;
     /// <inheritdoc />
     public PipelineLimits Limits { get; init; } = new();
+    /// <inheritdoc />
+    public int RequestsLeft { get; init; }
     internal AdapterDescriptor? Adapter { get; init; }
     internal IFetchHostRepository? HostRequests { get; init; }
     /// <inheritdoc />

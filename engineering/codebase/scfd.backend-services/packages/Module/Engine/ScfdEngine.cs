@@ -64,5 +64,9 @@ public sealed class ScfdEngine
         Parallel,
     }
 
-    internal sealed record WorkClaim(StepItem Item, FrozenRun Frozen, ResolvedPlan Plan, string Owner);
+    internal sealed record WorkClaim(StepItem Item, FrozenRun Frozen, ResolvedPlan Plan, string Owner)
+    {
+        /// <summary>Gets how many requests the run's budget had left when the item was claimed.</summary>
+        internal int RequestsLeft { get; init; }
+    }
 }

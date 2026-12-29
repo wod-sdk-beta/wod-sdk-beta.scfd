@@ -17,6 +17,9 @@ public sealed record FetchRequest
     /// <summary>Gets the pipeline's request pacing, when specified.</summary>
     public RequestPace? Pace { get; init; }
 
+    /// <summary>Gets how many requests the fetch may send, robots and redirects included; null sets no limit.</summary>
+    public int? MaxRequests { get; init; }
+
     /// <summary>Gets the run's anonymous cookie jar, when one is used.</summary>
     public CookieContainer? Cookies { get; init; }
 

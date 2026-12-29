@@ -203,25 +203,4 @@ public sealed class BlockerChainTests
         await host.ScalarAsync<DateTimeOffset?>("SELECT max(paused_until) FROM scfd.host_lane WHERE host_key='mstar.uz'"),
         await host.ScalarAsync<string>("SELECT coalesce(max(last_challenge_type),'') FROM scfd.host_lane WHERE host_key='mstar.uz'"),
         await host.ScalarAsync<int>("SELECT max(consecutive_failures) FROM scfd.host_lane WHERE host_key='mstar.uz'"));
-
-    /// <summary>Moves on by each wait that starts on it, so a paced fetch waits no real time.</summary>
-    private sealed class SkippingClock(DateTimeOffset start) : TimeProvider
-    {
-        private DateTimeOffset now = start;
-
-        public override DateTimeOffset GetUtcNow() => now;
-
-        internal void Set(DateTimeOffset moment) => now = moment;
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            // Task.Delay hands its own task as the state; a deadline's timer is no wait and keeps real time.
-            if (dueTime <= TimeSpan.Zero || state is not Task)
-                return base.CreateTimer(callback, state, dueTime, period);
-
-            now += dueTime;
-
-            return base.CreateTimer(callback, state, TimeSpan.Zero, period);
-        }
-    }
 }

@@ -23,7 +23,9 @@ public sealed class OperatorSwitchTests
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(schedules: before == "missing" ? [] : [Hourly(type) with { IsEnabled = before == "on" }]);
-        (await RowAsync(host, registration.PipelineId, type))?.TurnedOffAtUtc.Should().BeNull("a declared row is nobody's switch");
+        var declared = await RowAsync(host, registration.PipelineId, type);
+        (declared is null).Should().Be(before == "missing");
+        (declared?.TurnedOffAtUtc).Should().BeNull("a declared row is nobody's switch");
         var first = host.Clock.GetUtcNow();
 
         await SaveAsync(host, registration.PipelineId, Hourly(type) with { IsEnabled = false });
