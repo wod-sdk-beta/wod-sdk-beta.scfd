@@ -3,8 +3,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Ai.Runs;
-using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Jobs.Core;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -20,8 +20,6 @@ internal sealed partial class PostTagsWorker(
     ILogger<PostTagsWorker> logger) : BackgroundService
 {
     private const string EnabledSettingKey = $"{PostTagsConstants.SectionName}:{nameof(PostTagsOptions.Enabled)}";
-
-    private readonly FailureStreak _tickFailures = new(clock);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -43,34 +41,21 @@ internal sealed partial class PostTagsWorker(
             return;
         }
 
-        while (!stoppingToken.IsCancellationRequested)
+        var loop = new DrainLoop(clock, (delay, token) => Task.Delay(delay, timeProvider, token))
         {
-            int claimed = 0;
+            IdleDelay = () => options.Value.PollInterval,
+            FailureDelay = () => options.Value.PollInterval,
+            OnFailed = (exceptionType, failureCount, delay) => LogTickFailed(exceptionType, failureCount, (long)delay.TotalMilliseconds),
+            OnRecovered = recovery => LogTickRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds),
+        };
+        await loop.RunAsync(TickAsync, stoppingToken);
+    }
 
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                claimed = await scope.ServiceProvider.GetRequiredService<IPostTagsBroker>().ProcessDueAsync(stoppingToken);
-                if (_tickFailures.End() is { } recovery)
-                    LogTickRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception error)
-            {
-                string exceptionType = ExceptionNames.NameOf(error);
-                if (_tickFailures.ShouldWrite(exceptionType))
-                {
-                    long delayMs = (long)options.Value.PollInterval.TotalMilliseconds;
-                    LogTickFailed(exceptionType, _tickFailures.FailureCount, delayMs);
-                }
-            }
+    private async Task<bool> TickAsync(CancellationToken stoppingToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
 
-            if (claimed == 0)
-                await Task.Delay(options.Value.PollInterval, timeProvider, stoppingToken);
-        }
+        return await scope.ServiceProvider.GetRequiredService<IPostTagsBroker>().ProcessDueAsync(stoppingToken) > 0;
     }
 
     [LoggerMessage(EventId = 1403, Level = LogLevel.Error, Message = "Post tagging tick failed ({ExceptionType}), "

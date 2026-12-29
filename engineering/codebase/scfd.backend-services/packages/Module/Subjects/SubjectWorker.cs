@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Jobs.Core;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
@@ -20,7 +21,7 @@ internal sealed partial class SubjectWorker(
 {
     private const string EnabledSettingKey = $"{SubjectConstants.SectionName}:{nameof(SubjectOptions.Enabled)}";
 
-    private readonly FailureStreak _tickFailures = new(clock);
+    private DateOnly? _rolledOn;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -36,57 +37,44 @@ internal sealed partial class SubjectWorker(
             return;
         }
 
-        DateOnly? rolled = null;
-        while (!stoppingToken.IsCancellationRequested)
+        var loop = new DrainLoop(clock, (delay, token) => Task.Delay(delay, timeProvider, token))
         {
-            var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
-            if (rolled != today)
-            {
-                rolled = today;
-                try
-                {
-                    await using var rollScope = scopes.CreateAsyncScope();
-                    int moved = await SubjectBroker.RollPredictionsAsync(
-                        rollScope.ServiceProvider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
-                        options.CurrentValue, clock.UtcNow, stoppingToken);
-                    if (moved > 0)
-                        LogPredictionsRolled(moved, today);
-                }
-                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-                {
-                    break;
-                }
-                catch (Exception error)
-                {
-                    LogPredictionRollFailed(ExceptionNames.NameOf(error));
-                }
-            }
+            IdleDelay = () => options.CurrentValue.PollInterval,
+            FailureDelay = () => options.CurrentValue.PollInterval,
+            OnFailed = (exceptionType, failureCount, delay) => LogTickFailed(exceptionType, failureCount, (long)delay.TotalMilliseconds),
+            OnRecovered = recovery => LogTickRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds),
+        };
+        await loop.RunAsync(TickAsync, stoppingToken);
+    }
 
-            int claimed = 0;
+    private async Task<bool> TickAsync(CancellationToken stoppingToken)
+    {
+        await RollPredictionsWhenDueAsync(stoppingToken);
+        await using var scope = scopes.CreateAsyncScope();
 
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                claimed = await scope.ServiceProvider.GetRequiredService<ISubjectBroker>().ProcessDueAsync(stoppingToken);
-                if (_tickFailures.End() is { } recovery)
-                    LogTickRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception error)
-            {
-                string exceptionType = ExceptionNames.NameOf(error);
-                if (_tickFailures.ShouldWrite(exceptionType))
-                {
-                    long delayMs = (long)options.CurrentValue.PollInterval.TotalMilliseconds;
-                    LogTickFailed(exceptionType, _tickFailures.FailureCount, delayMs);
-                }
-            }
+        return await scope.ServiceProvider.GetRequiredService<ISubjectBroker>().ProcessDueAsync(stoppingToken) > 0;
+    }
 
-            if (claimed == 0)
-                await Task.Delay(options.CurrentValue.PollInterval, timeProvider, stoppingToken);
+    /// <summary>Re-checks the predicted runs on the first tick of each day; a failed roll waits for the next day.</summary>
+    private async Task RollPredictionsWhenDueAsync(CancellationToken stoppingToken)
+    {
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        if (_rolledOn == today)
+            return;
+
+        _rolledOn = today;
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            int moved = await SubjectBroker.RollPredictionsAsync(
+                scope.ServiceProvider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey),
+                options.CurrentValue, clock.UtcNow, stoppingToken);
+            if (moved > 0)
+                LogPredictionsRolled(moved, today);
+        }
+        catch (Exception error) when (error is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+        {
+            LogPredictionRollFailed(ExceptionNames.NameOf(error));
         }
     }
 
