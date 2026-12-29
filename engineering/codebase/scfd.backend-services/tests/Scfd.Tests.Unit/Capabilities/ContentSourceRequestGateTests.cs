@@ -15,7 +15,7 @@ public sealed class ContentSourceRequestGateTests
     [Theory]
     [InlineData(2000, 5000, 5000)]
     [InlineData(10000, 5000, 10000)]
-    public async Task Reservation_uses_the_longer_of_the_frozen_step_floor_and_host_pace(int hostDelay, int stepDelay, int expected)
+    public async Task Acquire_ShouldReserveTheLongerOfStepFloorAndHostPace(int hostDelay, int stepDelay, int expected)
     {
         var repository = new RecordingFetchHostRepository();
         repository.Lease.State.MinimumDelayMilliseconds = hostDelay;
@@ -28,7 +28,7 @@ public sealed class ContentSourceRequestGateTests
     }
 
     [Fact]
-    public async Task Reservation_is_saved_before_provider_work_and_success_clears_expired_host_failures()
+    public async Task Acquire_ShouldSaveTheReservationAndClearExpiredFailures_WhenTheRequestSucceeds()
     {
         var repository = new RecordingFetchHostRepository();
         repository.Lease.State.MinimumDelayMilliseconds = 5000;
@@ -52,7 +52,7 @@ public sealed class ContentSourceRequestGateTests
     }
 
     [Fact]
-    public async Task Existing_retry_after_pause_is_reported_without_waiting_or_reserving()
+    public async Task Acquire_ShouldReportRateLimitedWithoutReserving_WhenARetryAfterPauseIsActive()
     {
         var repository = new RecordingFetchHostRepository();
         repository.Lease.State.PausedUntil = Now.AddMinutes(1);
@@ -67,7 +67,7 @@ public sealed class ContentSourceRequestGateTests
     }
 
     [Fact]
-    public async Task Cancellation_during_pacing_releases_the_host_without_moving_its_reservation()
+    public async Task Acquire_ShouldReleaseTheHostWithoutMovingItsReservation_WhenCancelled()
     {
         var repository = new RecordingFetchHostRepository();
         repository.Lease.State.NextAllowedAt = Now.AddMinutes(1);
@@ -85,7 +85,7 @@ public sealed class ContentSourceRequestGateTests
     [Theory]
     [InlineData(null)]
     [InlineData(30)]
-    public async Task Completion_moves_the_next_allowed_time_to_the_completion_instant_plus_the_reserved_gap(int? cooldownSeconds)
+    public async Task Complete_ShouldRestartThePaceFromTheCompletionInstant(int? cooldownSeconds)
     {
         var repository = new RecordingFetchHostRepository();
         repository.Lease.State.MinimumDelayMilliseconds = 5000;

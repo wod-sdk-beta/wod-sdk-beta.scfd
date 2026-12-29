@@ -8,7 +8,7 @@ namespace Scfd.Tests.Unit.Extraction;
 public sealed class ListingSchemaMapperTests
 {
     [Fact]
-    public void MapsOlxFloorsAreasAndUnambiguousEnumsIndependently()
+    public void Map_ShouldFillFloorsAreasAndEnumsIndependently_WhenTheListingIsFromOlx()
     {
         var projection = Map("olx.ad.v1", new
         {
@@ -56,7 +56,7 @@ public sealed class ListingSchemaMapperTests
     }
 
     [Fact]
-    public void PreservesConflictingAndImplausibleNativeFields()
+    public void Map_ShouldFlagAndPreserveNativeFields_WhenTheyConflictOrAreImplausible()
     {
         var projection = Map("olx.ad.v1", new
         {
@@ -80,7 +80,7 @@ public sealed class ListingSchemaMapperTests
     }
 
     [Fact]
-    public void MapsJoymeePricesAndMapPointWhileKeepingUnverifiedCodes()
+    public void Map_ShouldFillPricesAndMapPointAndKeepUnverifiedCodes_WhenTheListingIsFromJoymee()
     {
         var projection = Map("joymee.ad.v1", new
         {
@@ -102,7 +102,7 @@ public sealed class ListingSchemaMapperTests
     }
 
     [Fact]
-    public void LeavesOtherOlxListingsUnchangedAndExposesVersionedSchema()
+    public void Map_ShouldReturnNullAndExposeAVersionedSchema_WhenTheOlxAdIsNotAListing()
     {
         ListingSchemaMapper.Map(Envelope("olx.ad.v1", new { title = "Tablet", isJob = false }), SiteListingMaps.All).Should().BeNull();
         ListingProjection.JsonSchema.GetProperty("properties").GetProperty("schema")

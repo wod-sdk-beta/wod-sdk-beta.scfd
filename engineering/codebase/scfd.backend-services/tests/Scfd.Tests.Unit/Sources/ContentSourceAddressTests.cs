@@ -30,7 +30,7 @@ public sealed class ContentSourceAddressTests
     };
 
     [Fact]
-    public void Profile_identity_resolves_to_the_shared_origin_without_overwriting_identity()
+    public void Resolve_ShouldUseTheSharedOriginAndKeepTheIdentity_WhenTheSourceIsAProfile()
     {
         var address = ContentSourceAddress.Resolve(Publisher, Profile);
 
@@ -46,7 +46,7 @@ public sealed class ContentSourceAddressTests
     [InlineData("http://www.instagram.com/teplofest/")]
     [InlineData("https://www.instagram.com:8443/teplofest/")]
     [InlineData("https://user@www.instagram.com/teplofest/")]
-    public void Explicit_origin_rejects_host_scheme_port_and_credential_changes(string target)
+    public void IsInScope_ShouldReturnFalse_WhenHostSchemePortOrCredentialsDifferFromTheDeclaredOrigin(string target)
     {
         RunPlanner.IsInScope(target, Publisher, new(), Profile).Should().BeFalse();
         RunPlanner.IsInScope(target, Publisher, new() { Url = target }, Profile).Should().BeFalse();
@@ -61,7 +61,7 @@ public sealed class ContentSourceAddressTests
     [InlineData("https://www.instagram.com/teplofest/", "teplofest")]
     [InlineData("https://www.instagram.com/teplofest/", "www.instagram.com:443")]
     [InlineData(null, "teplofest")]
-    public void Malformed_or_conflicting_descriptor_fails_closed(string? url, string host)
+    public void Resolve_ShouldReturnNull_WhenTheDescriptorIsMalformedOrConflicting(string? url, string host)
     {
         var descriptor = Profile with { SourceUrl = url, HostKey = host };
         ContentSourceAddress.Resolve(Publisher, descriptor).Should().BeNull();
@@ -69,7 +69,7 @@ public sealed class ContentSourceAddressTests
     }
 
     [Fact]
-    public void Legacy_host_sources_keep_existing_http_and_explicit_port_behavior()
+    public void IsInScope_ShouldKeepHttpAndExplicitPortBehavior_WhenTheSourceIsALegacyHost()
     {
         var source = Publisher with
         {
@@ -84,7 +84,7 @@ public sealed class ContentSourceAddressTests
     }
 
     [Fact]
-    public void Path_restriction_remains_separate_from_the_declared_origin()
+    public void IsInScope_ShouldApplyThePathRestrictionSeparatelyFromTheDeclaredOrigin()
     {
         var scope = new PipelineScope { Url = Profile.SourceUrl, IsRestrictedToPath = true };
         RunPlanner.IsInScope("https://www.instagram.com/teplofest/page2", Publisher, scope, Profile).Should().BeTrue();

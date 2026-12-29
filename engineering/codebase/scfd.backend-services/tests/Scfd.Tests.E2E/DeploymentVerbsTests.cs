@@ -12,7 +12,7 @@ namespace Scfd.Tests.E2E;
 public sealed class DeploymentVerbsTests
 {
     [Fact]
-    public async Task Image_describes_every_migration_set_without_target_settings()
+    public async Task MigrateSets_ShouldListEveryMigrationSet_WhenTargetSettingsAreAbsent()
     {
         var run = await Run(["migrate", "sets", "--json"], new Dictionary<string, string?>());
 
@@ -21,7 +21,7 @@ public sealed class DeploymentVerbsTests
     }
 
     [Fact]
-    public async Task Configuration_check_rejects_invalid_values_and_unknown_worker_keys_without_echoing_secrets()
+    public async Task ConfigCheck_ShouldExit1WithoutEchoingSecrets_WhenAValueOrAWorkerKeyIsUnknown()
     {
         const string secret = "synthetic-secret-must-not-be-printed";
         var run = await Run(["config", "check"], new Dictionary<string, string?>
@@ -37,7 +37,7 @@ public sealed class DeploymentVerbsTests
     }
 
     [Fact]
-    public async Task Configuration_check_requires_no_running_database_or_listener()
+    public async Task ConfigCheck_ShouldExit0_WhenTheDatabaseIsUnreachable()
     {
         var run = await Run(["config", "check"], new Dictionary<string, string?>
         {
@@ -50,7 +50,7 @@ public sealed class DeploymentVerbsTests
     }
 
     [Fact]
-    public async Task Deployment_migrate_applies_the_scfd_set_and_supports_the_rollback_check()
+    public async Task Migrate_ShouldApplyTheScfdSetAndPassTheCheck_WhenTheDatabaseIsEmpty()
     {
         await using var database = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("verbs", "UTF8");
         var settings = new Dictionary<string, string?>
@@ -74,7 +74,7 @@ public sealed class DeploymentVerbsTests
     }
 
     [Fact]
-    public async Task Deployed_boot_refuses_an_unmigrated_database_without_creating_tables()
+    public async Task DeployedBoot_ShouldFailWithoutCreatingTables_WhenTheDatabaseIsNotMigrated()
     {
         await using var database = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("unmigrated", "UTF8");
         var builder = WebApplication.CreateBuilder();
@@ -99,7 +99,7 @@ public sealed class DeploymentVerbsTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Configuration_check_reports_an_unknown_source_audience_on_each_host(bool isRealEstate)
+    public async Task ConfigCheck_ShouldExit1NamingTheSourceAudience_WhenItIsUnknownOnEitherHost(bool isRealEstate)
     {
         var run = await Run(["config", "check"], new Dictionary<string, string?> { ["Scfd:Sources:Audience"] = "pubic" },
             builder => Compose(builder, isRealEstate));
@@ -111,7 +111,7 @@ public sealed class DeploymentVerbsTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Local_boot_refuses_an_unknown_source_audience_before_it_touches_the_database(bool isRealEstate)
+    public async Task LocalBoot_ShouldFailBeforeTouchingTheDatabase_WhenTheSourceAudienceIsUnknown(bool isRealEstate)
     {
         await using var database = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("audience", "UTF8");
         Func<Task> boot = async () =>

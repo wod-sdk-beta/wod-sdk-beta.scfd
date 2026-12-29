@@ -61,7 +61,7 @@ public sealed class OlxCategoriesTests
     }
 
     [Fact]
-    public void RoutesOf_RealEstateShouldBeTheRoutesOfItsLeaves_ApartmentsFirst()
+    public void RoutesOf_ShouldReturnItsLeafRoutesApartmentsFirst_WhenTheCategoryIsRealEstate()
     {
         var externals = EnumRouteMap<OlxExternalCategoryType, OlxInternalCategoryType>.SourcesOf(OlxInternalCategoryType.RealEstate);
 

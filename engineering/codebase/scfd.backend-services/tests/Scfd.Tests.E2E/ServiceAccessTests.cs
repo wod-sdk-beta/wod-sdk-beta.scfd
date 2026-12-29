@@ -24,7 +24,7 @@ public sealed class ServiceAccessTests
     private const string Audience = "https://harvest.example.test/";
 
     [Fact]
-    public async Task Shared_api_accepts_bound_service_tokens_and_isolates_tenants()
+    public async Task SharedApi_ShouldServeOnlyTheGrantedTenantAndScope_WhenCalledWithAServiceToken()
     {
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("service_access");
         (string Tenant, string Subscription) haven;

@@ -25,7 +25,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
-    public async Task AtomicFailureInLaterGroupUndoesEarlierGroups()
+    public async Task WriteRange_ShouldUndoEarlierGroups_WhenALaterGroupFails()
     {
         var error = await Assert.ThrowsAsync<PostgresException>(() =>
             _writer.WriteRangeAsync([1, 2, 3, 4, -1, 6], Insert, Bind));
@@ -35,7 +35,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task AtomicSuccessPreservesZeroCountsAndInputOrder()
+    public async Task WriteRange_ShouldKeepZeroCountsAndInputOrder_WhenAllGroupsSucceed()
     {
         var results = await _writer.WriteRangeAsync([4, 1, 4, 9], Insert + " ON CONFLICT DO NOTHING", Bind);
 
@@ -44,7 +44,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task IndependentWritesKeepBothNeighboursAndTheExactFailure()
+    public async Task WritePerItemRange_ShouldWriteBothNeighboursAndReportTheFailure_WhenOneItemViolates()
     {
         var results = await _writer.WritePerItemRangeAsync([1, -1, 3], Insert, Bind, MapViolation);
 
@@ -55,7 +55,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task MultipleViolationsKeepTheirPositionsAcrossGroups()
+    public async Task WritePerItemRange_ShouldKeepFailurePositions_WhenViolationsSpanGroups()
     {
         var results = await _writer.WritePerItemRangeAsync([3, 3, 0, -1, 9, 9, 7], Insert, Bind, MapViolation);
 
@@ -69,7 +69,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task LargeRangeKeepsRepeatedFailuresAndTheLastShortGroup()
+    public async Task WritePerItemRange_ShouldKeepRepeatedFailuresAndTheLastShortGroup_WhenTheRangeIsLarge()
     {
         var writer = new PostgresRangeWriter(database.DataSource);
         var input = Enumerable.Range(1, 1027).Select(i => i % 37 == 0 ? -i : i).ToArray();
@@ -81,7 +81,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task UnrecognizedViolationStopsFutureGroupsWithoutReplayingThisOne()
+    public async Task WritePerItemRange_ShouldStopWithoutReplaying_WhenAViolationIsUnrecognized()
     {
         var error = await Assert.ThrowsAsync<PostgresException>(() =>
             _writer.WritePerItemRangeAsync([1, -1, 3, 4], Insert, Bind, _ => null));
@@ -91,7 +91,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task MixedKnownAndUnknownErrorsPropagateTogether()
+    public async Task WritePerItemRange_ShouldThrowBothErrors_WhenKnownAndUnknownViolationsMix()
     {
         var error = await Assert.ThrowsAsync<NpgsqlException>(() =>
             _writer.WritePerItemRangeAsync([1, 0, 1, 4], Insert, Bind,
@@ -102,7 +102,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task NonConstraintErrorsCannotBecomeItemFailures()
+    public async Task WritePerItemRange_ShouldThrow_WhenTheErrorIsNotAConstraintViolation()
     {
         var error = await Assert.ThrowsAsync<PostgresException>(() =>
             _writer.WritePerItemRangeAsync([1, 0, 2], "INSERT INTO items VALUES (10 / $1)", Bind,
@@ -113,7 +113,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task AtomicDeferredFailureEscapesAtCommit()
+    public async Task WriteRange_ShouldThrowAtCommitAndWriteNothing_WhenADeferredConstraintFails()
     {
         var error = await Assert.ThrowsAsync<PostgresException>(() =>
             _writer.WriteRangeAsync([1, 2, 3, 1], "INSERT INTO routes VALUES ($1)", Bind));
@@ -124,7 +124,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task DeferredFailureAfterAnAffectedRowCannotBecomeAnItemError()
+    public async Task WritePerItemRange_ShouldThrow_WhenADeferredConstraintFailsAfterAnAffectedRow()
     {
         var error = await Assert.ThrowsAnyAsync<NpgsqlException>(() =>
             _writer.WritePerItemRangeAsync([1, 1, 2, 3], "INSERT INTO routes VALUES ($1)", Bind,
@@ -137,7 +137,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task CancellationInFailureMapperDoesNotEnumerateAnotherGroup()
+    public async Task WritePerItemRange_ShouldNotEnumerateAnotherGroup_WhenCancelledInTheFailureMapper()
     {
         using var cancellation = new CancellationTokenSource();
         var read = 0;
@@ -159,7 +159,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task AnEntirelyInvalidGroupDoesNotLoseTheNextGroup()
+    public async Task WritePerItemRange_ShouldStillWriteTheNextGroup_WhenAGroupIsEntirelyInvalid()
     {
         var input = Enumerable.Repeat(0, 256).Append(5);
         var writer = new PostgresRangeWriter(database.DataSource);
@@ -173,7 +173,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task MissingCommandAttributionIsRejectedBeforeOpeningAConnection()
+    public async Task WritePerItemRange_ShouldThrowBeforeConnecting_WhenCommandAttributionIsMissing()
     {
         await using var source = NpgsqlDataSource.Create("Host=unused.invalid");
         var writer = new PostgresRangeWriter(source);
@@ -183,7 +183,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task AmbientTransactionRejectsIndependentWritesBeforeEnumeration()
+    public async Task WritePerItemRange_ShouldThrowBeforeEnumeration_WhenAnAmbientTransactionExists()
     {
         using var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
         var input = Enumerable.Range(1, 1).Select<int, int>(_ => throw new InvalidOperationException());
@@ -193,7 +193,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task CancellationBeforeExecutionLeavesNoWrites()
+    public async Task WritePerItemRange_ShouldWriteNothing_WhenCancelledBeforeExecution()
     {
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             _writer.WritePerItemRangeAsync([1, 2], Insert, Bind, MapViolation, new CancellationToken(true)));
@@ -202,7 +202,7 @@ public sealed class PostgresRangeWriterTests(PostgresDatabase database)
     }
 
     [Fact]
-    public async Task EmptyRangeNeedsNoConnection()
+    public async Task WriteRange_ShouldNotConnect_WhenTheRangeIsEmpty()
     {
         await using var source = NpgsqlDataSource.Create("Host=unused.invalid");
         var writer = new PostgresRangeWriter(source);

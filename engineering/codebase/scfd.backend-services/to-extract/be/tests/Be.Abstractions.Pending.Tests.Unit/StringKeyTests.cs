@@ -38,7 +38,7 @@ public sealed class StringKeyTests
     [InlineData("olx_uz")]
     [InlineData("olx_uz_site")]
     [InlineData("abcdefghijkl")]
-    public void IsValid_AcceptsTextThatMatchesThePatternAndFitsTheLength(string text)
+    public void IsValid_ShouldReturnTrue_WhenTextMatchesThePatternAndFitsTheLength(string text)
     {
         StringKeys.IsValid<ShelfKey>(text).Should().BeTrue();
     }
@@ -51,7 +51,7 @@ public sealed class StringKeyTests
     [InlineData("_olx")]
     [InlineData("olx_")]
     [InlineData("olx1")]
-    public void IsValid_RejectsTextThatBreaksThePattern(string text)
+    public void IsValid_ShouldReturnFalse_WhenTextBreaksThePattern(string text)
     {
         StringKeys.IsValid<ShelfKey>(text).Should().BeFalse();
     }
@@ -59,20 +59,20 @@ public sealed class StringKeyTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public void IsValid_RejectsNullAndEmptyText(string? text)
+    public void IsValid_ShouldReturnFalse_WhenTextIsNullOrEmpty(string? text)
     {
         StringKeys.IsValid<ShelfKey>(text).Should().BeFalse();
     }
 
     [Fact]
-    public void IsValid_AcceptsTheLongestTextAndRejectsOneCharacterMore()
+    public void IsValid_ShouldRejectOneCharacterMore_WhenTextIsAtTheMaximumLength()
     {
         StringKeys.IsValid<ShelfKey>(new string('a', ShelfKey.MaxLength)).Should().BeTrue();
         StringKeys.IsValid<ShelfKey>(new string('a', ShelfKey.MaxLength + 1)).Should().BeFalse();
     }
 
     [Fact]
-    public void IsValid_ReadsThePatternAndLengthOfEachKeyType()
+    public void IsValid_ShouldApplyThePatternAndLengthOfEachKeyType()
     {
         StringKeys.IsValid<DrawerKey>("123").Should().BeTrue();
         StringKeys.IsValid<DrawerKey>("1234").Should().BeFalse();
@@ -82,14 +82,14 @@ public sealed class StringKeyTests
     }
 
     [Fact]
-    public void Json_WritesTheKeyAsAPlainString()
+    public void Serialize_ShouldWriteTheKeyAsAPlainString()
     {
         JsonSerializer.Serialize(new ShelfKey("olx_uz")).Should().Be("\"olx_uz\"");
         JsonSerializer.Serialize(new Holder(new ShelfKey("olx_uz"))).Should().Be("{\"Key\":\"olx_uz\"}");
     }
 
     [Fact]
-    public void Json_ReadsAPlainStringBackToTheSameKey()
+    public void Deserialize_ShouldReturnTheSameKey_WhenTheJsonIsAPlainString()
     {
         var key = JsonSerializer.Deserialize<ShelfKey>("\"olx_uz\"");
 
@@ -98,7 +98,7 @@ public sealed class StringKeyTests
     }
 
     [Fact]
-    public void Json_RoundTripsTheKey()
+    public void Serialize_ShouldRoundTripTheKey()
     {
         var holder = new Holder(new ShelfKey("olx_uz_site"));
 
@@ -106,7 +106,7 @@ public sealed class StringKeyTests
     }
 
     [Fact]
-    public void Json_ReadsAnInvalidTextWithoutChecking()
+    public void Deserialize_ShouldAcceptWithoutChecking_WhenTheTextIsInvalid()
     {
         JsonSerializer.Deserialize<ShelfKey>("\"Not A Key\"").Value.Should().Be("Not A Key");
     }
@@ -118,7 +118,7 @@ public sealed class StringKeyTests
     [InlineData("{}")]
     [InlineData("[]")]
     [InlineData("{\"Value\":\"olx\"}")]
-    public void Json_RejectsATokenThatIsNotAString(string json)
+    public void Deserialize_ShouldThrow_WhenTheTokenIsNotAString(string json)
     {
         var read = () => JsonSerializer.Deserialize<ShelfKey>(json);
 
@@ -126,7 +126,7 @@ public sealed class StringKeyTests
     }
 
     [Fact]
-    public void Json_RejectsANonStringTokenInsideAnObject()
+    public void Deserialize_ShouldThrow_WhenANestedKeyTokenIsNotAString()
     {
         var read = () => JsonSerializer.Deserialize<Holder>("{\"Key\":7}");
 
