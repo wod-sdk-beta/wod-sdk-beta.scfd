@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -36,6 +37,45 @@ internal static class RunSeedWriter
             command.Parameters.AddWithValue("reason", run.CompletionReasonType is { } reason ? SnakeCaseEnum<RunReasonType>.ToText(reason) : DBNull.Value);
             command.Parameters.AddWithValue("started", run.StartedAtUtc is { } started ? started : DBNull.Value);
             command.Parameters.AddWithValue("finished", run.FinishedAtUtc is { } finished ? finished : DBNull.Value);
+            batch.BatchCommands.Add(command);
+        }
+
+        await batch.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Writes a run's attempts and their work items, the operations as the engine stores them.</summary>
+    internal static async Task WriteAttemptsAsync(string connectionString, Guid runId, IReadOnlyList<RunAttemptModel> attempts)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var batch = new NpgsqlBatch(connection);
+        foreach (var item in attempts.GroupBy(attempt => attempt.WorkItemId))
+        {
+            var command = new NpgsqlBatchCommand("""
+                INSERT INTO scfd.work_item(id,run_id,pipeline_id,step,target,host_key,state,attempts,due_at,not_before,created_at)
+                SELECT @id,id,pipeline_id,@step,@target,'seeded.example','done',@attempts,queued_at,queued_at,queued_at
+                FROM scfd.runs WHERE id=@run
+                """);
+            command.Parameters.AddWithValue("id", item.Key);
+            command.Parameters.AddWithValue("run", runId);
+            command.Parameters.AddWithValue("step", item.First().Step);
+            command.Parameters.AddWithValue("target", item.First().Target);
+            command.Parameters.AddWithValue("attempts", item.Count());
+            batch.BatchCommands.Add(command);
+        }
+
+        foreach (var attempt in attempts)
+        {
+            var command = new NpgsqlBatchCommand("""
+                INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,operations)
+                VALUES(@run,@id,@attempt,@started,@finished,@operations::jsonb)
+                """);
+            command.Parameters.AddWithValue("run", runId);
+            command.Parameters.AddWithValue("id", attempt.WorkItemId);
+            command.Parameters.AddWithValue("attempt", attempt.Attempt);
+            command.Parameters.AddWithValue("started", attempt.StartedAtUtc);
+            command.Parameters.AddWithValue("finished", attempt.FinishedAtUtc is { } finished ? finished : DBNull.Value);
+            command.Parameters.AddWithValue("operations", JsonSerializer.Serialize(attempt.Operations, JsonOptionsConstants.Default));
             batch.BatchCommands.Add(command);
         }
 

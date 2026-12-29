@@ -24,6 +24,11 @@ public interface IRunBroker
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The page, <c>NotFound</c> for an unknown source or <c>Validation</c> for a bad token/range.</returns>
     Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(Guid contentSourceId, ContentSourceRunQuery query, CancellationToken cancellationToken = default);
+    /// <summary>Reads what each step of a run did, in the order the steps first started.</summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="cancellationToken">The token that cancels the call.</param>
+    /// <returns>A row per operation key, none before one is recorded; <c>NotFound</c> for an unknown run.</returns>
+    Task<Result<IReadOnlyList<RunStepModel>>> ListStepsAsync(Guid runId, CancellationToken cancellationToken = default);
     /// <summary>Requests cancellation and fences outstanding work.</summary>
     Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default);
     /// <summary>Pauses or resumes a pipeline without discarding its history.</summary>

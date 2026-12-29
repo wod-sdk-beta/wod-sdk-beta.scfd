@@ -112,6 +112,19 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
             failure => this.ToProblem(failure.Error));
     }
 
+    /// <summary>Reads what each step of an authorized run did over all its attempts.</summary>
+    [HttpGet("{runId:guid}/" + RunRouteConstants.Steps)]
+    [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
+    public async Task<IActionResult> Steps(Guid runId, CancellationToken ct)
+    {
+        var resolvedCaller = await callers.ResolveAsync(User, ct);
+        var result = await sender.SendAsync(new ListRunStepsQuery(runId, resolvedCaller), ct);
+
+        return result.Match<IActionResult>(
+            success => Ok(ApiResponse<IReadOnlyList<RunStepModel>>.Ok(success.Data)),
+            failure => this.ToProblem(failure.Error));
+    }
+
     /// <summary>Cancels outstanding work without removing its history; operator only.</summary>
     [HttpPost("{runId:guid}/" + RunRouteConstants.Cancel)]
     [Authorize(Policy = AccessPolicies.Operator)]

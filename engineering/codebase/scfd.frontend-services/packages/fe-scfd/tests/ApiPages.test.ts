@@ -73,6 +73,7 @@ const Reads: Readonly<Record<string, Read>> = {
   'pipelineStages.discoveries': (client, [id]) => client.pipelineStages.discoveries(id!, undefined, 50),
   'pipelineStages.list': (client, [id]) => client.pipelineStages.list(id!),
   'pipelineStages.run': (client, [id]) => client.pipelineStages.run(id!),
+  'pipelineStages.runSteps': (client, [id]) => client.pipelineStages.runSteps(id!),
   pull: (client, [id]) => client.pull(id!),
   queryContentSourcePosts: (client, [id]) => client.queryContentSourcePosts(id!, {}),
   queryContentSourceProcessed: (client, [id]) => client.queryContentSourceProcessed(id!, {}),

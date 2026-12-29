@@ -1,5 +1,6 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -18,6 +19,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
     : IQueryHandler<ListRunsQuery, AppResult<IReadOnlyList<RunModel>>>,
         IQueryHandler<GetRunQuery, AppResult<RunModel>>,
         IQueryHandler<ListRunAttemptsQuery, AppResult<IReadOnlyList<RunAttemptModel>>>,
+        IQueryHandler<ListRunStepsQuery, AppResult<IReadOnlyList<RunStepModel>>>,
         ICommandHandler<CancelRunCommand, AppResult<RunModel>>,
         ICommandHandler<SetPipelinePausedCommand, AppResult<PipelineModel>>,
         IQueryHandler<ListRunHostsQuery, AppResult<IReadOnlyList<HostHealthModel>>>,
@@ -57,7 +59,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
 
         if (await runs.GetAsync(runId, ct) is not Result<RunModel>.Success { Value: var run }
             || !await IsAllowedAsync(run.PipelineId, ct, resolvedCaller))
-            return AppResult<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));
+            return AppResult<RunModel>.Fail(RunErrors.NotFound());
 
         return AppResult<RunModel>.Ok(run);
     }
@@ -69,12 +71,27 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
 
         if (await runs.GetAsync(runId, ct) is not Result<RunModel>.Success { Value: var run }
             || !await IsAllowedAsync(run.PipelineId, ct, resolvedCaller))
-            return AppResult<IReadOnlyList<RunAttemptModel>>.Fail(AppErrorFactory.NotFound("The run was not found."));
+            return AppResult<IReadOnlyList<RunAttemptModel>>.Fail(RunErrors.NotFound());
 
-        if (offset < 0 || limit is < 1 or > 200)
-            return AppResult<IReadOnlyList<RunAttemptModel>>.Fail(AppErrorFactory.Validation("Use a page size of 1–200 and a nonnegative offset."));
+        List<string> broken = [];
+        if (offset < 0) broken.Add("Offset");
+        if (limit is < 1 or > 200) broken.Add("Limit");
+        if (broken.Count > 0)
+            return AppResult<IReadOnlyList<RunAttemptModel>>.Fail(RunErrors.AttemptPageInvalid().AtFields([.. broken]));
 
         return AppResult<IReadOnlyList<RunAttemptModel>>.Ok(await stages.AuditAsync(runId, offset, limit, ct, isNewestFirst));
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<AppResult<IReadOnlyList<RunStepModel>>> HandleAsync(ListRunStepsQuery message, CancellationToken ct)
+    {
+        var (runId, resolvedCaller) = message;
+
+        if (await runs.GetAsync(runId, ct) is not Result<RunModel>.Success { Value: var run }
+            || !await IsAllowedAsync(run.PipelineId, ct, resolvedCaller))
+            return AppResult<IReadOnlyList<RunStepModel>>.Fail(RunErrors.NotFound());
+
+        return (await runs.ListStepsAsync(runId, ct)).ToAppResult();
     }
 
     /// <inheritdoc />
@@ -84,7 +101,7 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
 
         if (await runs.GetAsync(runId, ct) is not Result<RunModel>.Success { Value: var run }
             || !await IsAllowedAsync(run.PipelineId, ct, resolvedCaller))
-            return AppResult<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));
+            return AppResult<RunModel>.Fail(RunErrors.NotFound());
 
         return (await runs.CancelAsync(runId, ct)).ToAppResult();
     }

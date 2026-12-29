@@ -23,6 +23,8 @@ public sealed class ModuleRunConformanceTests : RunBrokerConformance, IClassFixt
     protected override IContentSourceDeclarer Declarer => ModuleSourceDeclarer.From(scope.ServiceProvider);
     protected override IRunBroker Runs => scope.ServiceProvider.GetRequiredService<IRunBroker>();
     protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(fixture.ConnectionString, runs);
+    protected override Task SeedAttemptsAsync(Guid runId, IReadOnlyList<RunAttemptModel> attempts) =>
+        RunSeedWriter.WriteAttemptsAsync(fixture.ConnectionString, runId, attempts);
     protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => fixture.Services.SetContentSourceEligible(contentSourceId, isLoaded);
     protected override Task SeedHostPauseAsync(string hostKey, DateTimeOffset until) =>
         HostPause.WriteWholeHostAsync(fixture.ConnectionString, hostKey, until);
@@ -31,10 +33,13 @@ public sealed class ModuleRunConformanceTests : RunBrokerConformance, IClassFixt
 
 public sealed class ClientRunConformanceTests(RunClientFixture fixture) : RunBrokerConformance, IClassFixture<RunClientFixture>
 {
+    protected override bool IsMessageKeyKept => false;
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IRunBroker Runs => fixture.Services.GetRequiredService<IRunBroker>();
     protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs) => RunSeedWriter.WriteAsync(fixture.ConnectionString, runs);
+    protected override Task SeedAttemptsAsync(Guid runId, IReadOnlyList<RunAttemptModel> attempts) =>
+        RunSeedWriter.WriteAttemptsAsync(fixture.ConnectionString, runId, attempts);
     protected override void SetLoaded(Guid contentSourceId, bool isLoaded) => fixture.HostServices.SetContentSourceEligible(contentSourceId, isLoaded);
     protected override Task SeedHostPauseAsync(string hostKey, DateTimeOffset until) =>
         HostPause.WriteWholeHostAsync(fixture.ConnectionString, hostKey, until);
@@ -51,6 +56,12 @@ public sealed class FakeRunConformanceTests : RunBrokerConformance
     protected override Task SeedRunsAsync(IReadOnlyList<RunModel> runs)
     {
         ((FakeRunBroker)Runs).SeedRuns(runs);
+        return Task.CompletedTask;
+    }
+
+    protected override Task SeedAttemptsAsync(Guid runId, IReadOnlyList<RunAttemptModel> attempts)
+    {
+        ((FakeRunBroker)Runs).SeedAttempts(runId, attempts);
         return Task.CompletedTask;
     }
 

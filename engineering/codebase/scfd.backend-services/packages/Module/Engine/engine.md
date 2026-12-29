@@ -119,6 +119,12 @@ Which reader serves a source is stated once, where the reader is registered, and
 - a run that a refusal or a limit ends blocks its other items and closes their open attempts as `interrupted`
 - an opt-in serial capture keeps the same work item and cursor on a rate limit for up to three resumptions per page
 - a resumable capture's run audit records the retry boundary, and cancellation still blocks the queued page
+- a run's steps (`IRunBroker.ListStepsAsync`) are summed from the operations of all its attempts on each read, nothing
+  stored beside them; an operation an ended attempt left open counts as interrupted and ends with it, as the audit
+  reads it
+- a step's trace (`StepTrace`) is written as it works: the begin of an operation carries the end of the one before it, and an
+  end goes alone when it failed, or before a wait for the host's turn or for the completion's locks. A capture processor may
+  wait between its operations, so each of its ends goes alone
 - the duration budget counts the time in which at least one of the run's claims worked, at most a lease per claim; waiting for a
   busy lane or a paused host does not count
 - what ends a run: its page and item limits, except that a Post Preview Capture run has neither and stops at its request, byte or
@@ -184,7 +190,7 @@ write, takes the locks in order and commits.
 
 | Repository | Statements over |
 |---|---|
-| `PostgresWorkItemRepository` (`.Claim.cs` holds the claim) | `work_item` and `step_attempts`: claim, lease, queueing, result, run audit |
+| `PostgresWorkItemRepository` (`.Claim.cs` holds the claim) | `work_item` and `step_attempts`: claim, lease, queueing, result, run audit, run steps |
 | `PostgresRunRepository` | `runs` and `resource_usage`, the run reads, and the ending or cancelling of a run |
 | `PostgresPipelineRepository` (`.Schedules.cs`) | a pipeline's row lock, run state and auto-off record, and `schedules` |
 | `PostgresHostRepository` | `host_lane` and `host_state` |
@@ -297,6 +303,8 @@ write, takes the locks in order and commits.
 - when every capture of an item is refused, or the refusal is outside the captures, the completion rolls back; a fresh
   owner-fenced completion fails the item with the store's message or the SQLSTATE and finishes the run as usual, so the claim
   does not wait out its lease; any other store error keeps the lease, and the item is claimed again
+- the message of a run, an attempt and an operation is a declared text with its key and arguments beside it (`StoredSentence`,
+  `StoredOperation`), so the API can say it in the reader's language ([errors](../../Abstractions/Errors/errors.md#sentences-a-run-keeps))
 - `StoredText` removes U+0000, which PostgreSQL stores in neither text nor jsonb, where captures, listings, payloads, processing
   results and messages enter the store, so no source handles it
 - the engine's logs name an exception by its type, with the SQLSTATE of a PostgreSQL error (`ExceptionNames.NameOf`), never by its
@@ -364,7 +372,7 @@ write, takes the locks in order and commits.
 - a run's sections are grouped from `work_item.section_url`, the listing each item was queued for, so no table repeats the items;
   the item carries it and not the attempt, since a listing none of whose items was claimed has no attempt
 - the read of one run (`GetAsync`, and the answers of start and cancel) fills `RunModel.Sections`; list reads leave it null, as does
-  a run with no listing recorded: one stored before `115`, a check, a refresh, processing
+  a run with no listing recorded: a check, a refresh, processing, or one moved from a store that did not record it
 - a section is `pending` while its run is active and an item of it is open; else `notReached` when none of its items was claimed,
   `refused` when none was read and one was refused, `stopped` when one is unread, a walk ended early or the listing's own address
   answered 404 or 410, else `read`; a section that is not read carries the run's completion reason and an outcome: `gone` for such an
@@ -374,12 +382,11 @@ write, takes the locks in order and commits.
   selection names; a follow-up's ad from a listing the pipeline was moved from keeps the address alone
 - the audit answer carries each attempt's `sectionUrl`, `categoryId` and `observedCategoryPath`: the last is the path the ad's own
   page named (a structured node's `sourceFields.fields.categoryPath`, today only OLX's), kept as published and resolved to no row;
-  it never replaces what was asked for, and no row stored before `115` is given either from a current address
+  it never replaces what was asked for, and a row stored without either gets none from a current address
 
 ## Run feed
 
-- `084-run-change-notify` adds a row trigger on `scfd.runs` (`AFTER INSERT OR UPDATE`) whose function, as
-  `090-content-source-rename` defines it, calls `pg_notify('scfd_run_changed', …)` with `runId`, `pipelineId`,
+- Migration `010-runs` puts a row trigger on `scfd.runs` (`AFTER INSERT OR UPDATE`) whose function calls `pg_notify('scfd_run_changed', …)` with `runId`, `pipelineId`,
   `contentSourceId` and `status`. The trigger changes no data, and Postgres delivers the notification only when the writing
   transaction commits, so a rollback sends nothing. Run counters live on the same row, so progress rides on the same channel.
 - `IRunChangeFeed.SubscribeAsync` (Module-public, not in the contract) streams `RunChange` (`RunId`, `PipelineId`, `ContentSourceId`,

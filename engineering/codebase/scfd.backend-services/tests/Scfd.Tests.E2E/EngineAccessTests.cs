@@ -20,6 +20,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     [Theory]
     [InlineData("GET", "/api/runs?pipelineId=00000000-0000-0000-0000-000000000001")]
     [InlineData("GET", "/api/runs")]
+    [InlineData("GET", "/api/runs/00000000-0000-0000-0000-000000000001/steps")]
     [InlineData("POST", "/api/runs")]
     [InlineData("GET", "/api/posts")]
     [InlineData("GET", "/api/hosts")]
@@ -251,6 +252,48 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     [Fact]
+    public async Task RunSteps_ShouldSumEachStepForAnyReaderOfThePool_AndOmitWhatIsNotKnown()
+    {
+        using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var caller = await LaneAsync(operatorClient);
+        var owner = await LaneAsync(operatorClient);
+        using var tenantClient = fixture.CreateClient(await KeyAsync(operatorClient, caller.TenantId, "pipelines:read"));
+        var run = await DataAsync(await PostAsync(operatorClient, "/api/runs", new { pipelineId = owner.PipelineId }));
+        var runId = run.GetProperty("id").GetGuid();
+        var database = fixture.Host.Services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"];
+        await using var connection = new NpgsqlConnection(database);
+        await connection.OpenAsync();
+        await using var seed = new NpgsqlCommand("""
+            INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,operations)
+            SELECT run_id,id,1,'2026-10-27T09:00:00Z','[
+                {"key":"fetch","startedAtUtc":"2026-10-27T09:00:00+00:00","finishedAtUtc":"2026-10-27T09:00:01.5+00:00",
+                    "result":{"status":"completed","output":1}},
+                {"key":"parse-response","startedAtUtc":"2026-10-27T09:00:02+00:00"}]'::jsonb
+            FROM scfd.work_item WHERE run_id=@run
+            """, connection);
+        seed.Parameters.AddWithValue("run", runId);
+        (await seed.ExecuteNonQueryAsync()).Should().Be(1);
+
+        var rows = (await DataAsync(await tenantClient.GetAsync($"/api/runs/{runId}/steps"))).EnumerateArray().ToArray();
+
+        rows.Select(row => row.GetProperty("key").GetString()).Should().Equal("fetch", "parse-response");
+        rows[0].EnumerateObject().Select(member => member.Name).Should().BeEquivalentTo(
+            "key", "completed", "failed", "skipped", "running", "interrupted", "output", "elapsed", "startedAtUtc", "finishedAtUtc");
+        rows[1].EnumerateObject().Select(member => member.Name).Should().BeEquivalentTo(
+            "key", "completed", "failed", "skipped", "running", "interrupted", "elapsed", "startedAtUtc");
+        rows[0].GetProperty("completed").GetInt32().Should().Be(1);
+        rows[0].GetProperty("output").GetInt64().Should().Be(1);
+        rows[0].GetProperty("elapsed").GetString().Should().Be("PT1.5S");
+        rows[0].GetProperty("finishedAtUtc").GetDateTimeOffset().Should().Be(new DateTimeOffset(2026, 10, 27, 9, 0, 1, 500, TimeSpan.Zero));
+        rows[1].GetProperty("running").GetInt32().Should().Be(1);
+        rows[1].GetProperty("elapsed").GetString().Should().Be("PT0S");
+        // Who may not see the audit gets the same answer here: an unknown run is missing on both.
+        var unknown = Guid.NewGuid();
+        await ExpectAsync(tenantClient.GetAsync($"/api/runs/{unknown}/audit"), HttpStatusCode.NotFound);
+        await ExpectAsync(tenantClient.GetAsync($"/api/runs/{unknown}/steps"), HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Posts_ShouldBeReadableByATenantKey_AndKeepIngestionOperatorOnly()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
@@ -335,6 +378,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         await ExpectAsync(reader.GetAsync($"/api/posts"), HttpStatusCode.OK);
         await ExpectAsync(reader.GetAsync($"/api/runs?pipelineId={own.PipelineId}"), HttpStatusCode.Forbidden);
         await ExpectAsync(reader.GetAsync("/api/runs"), HttpStatusCode.Forbidden);
+        await ExpectAsync(reader.GetAsync($"/api/runs/{Guid.NewGuid()}/steps"), HttpStatusCode.Forbidden);
         await ExpectAsync(PostAsync(reader, "/api/runs", new { pipelineId = own.PipelineId }), HttpStatusCode.Forbidden);
         await ExpectAsync(PostAsync(reader, $"/api/pipelines/{own.PipelineId}/pause", new { isPaused = true }), HttpStatusCode.Forbidden);
         await ExpectAsync(reader.GetAsync($"/api/hosts"), HttpStatusCode.Forbidden);

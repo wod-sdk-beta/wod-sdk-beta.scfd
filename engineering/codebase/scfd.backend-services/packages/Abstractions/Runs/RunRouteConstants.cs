@@ -6,6 +6,9 @@ public static class RunRouteConstants
     /// <summary>Holds the runs resource.</summary>
     public const string Runs = "api/runs";
 
+    /// <summary>Holds what each step of a run did, under <c>api/runs/{runId}</c>.</summary>
+    public const string Steps = "steps";
+
     /// <summary>Holds a run's cancellation, under <c>api/runs/{runId}</c>.</summary>
     public const string Cancel = "cancel";
 

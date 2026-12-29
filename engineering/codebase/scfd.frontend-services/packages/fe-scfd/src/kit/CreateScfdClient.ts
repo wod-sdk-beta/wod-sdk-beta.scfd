@@ -54,6 +54,7 @@ import {
   type PipelineDiscoveryModel,
   type PipelineStageModel,
   type RunAttemptModel,
+  type RunStepModel,
   PipelineStageKind,
 } from '../contracts/PipelineStagesModel';
 import { createApiClientOf } from './CreateApiClientOf';
@@ -72,6 +73,7 @@ const ScfdRoute = {
   runsAudit: (id: string) => `${RegistrationRouteConstants.runs}/${encodeURIComponent(id)}/audit`,
   runsCancel: (id: string) => `${RegistrationRouteConstants.runs}/${encodeURIComponent(id)}/cancel`,
   runsItem: (id: string) => `${RegistrationRouteConstants.runs}/${encodeURIComponent(id)}`,
+  runsSteps: (id: string) => `${RegistrationRouteConstants.runs}/${encodeURIComponent(id)}/steps`,
   contentSourcesAssetsItem: (contentSourceId: string, assetId: string) =>
     `${RegistrationRouteConstants.contentSources}/${encodeURIComponent(contentSourceId)}/assets/${encodeURIComponent(assetId)}`,
   contentSourcesCapabilities: (id: string) =>
@@ -122,6 +124,8 @@ export interface PipelineStagesClient {
     signal?: AbortSignal,
     isNewestFirst?: boolean,
   ): Promise<Result<readonly RunAttemptModel[], ApiFailure>>;
+  /** Reads what each step of a run did over all its attempts, in the order the steps first started. */
+  runSteps(runId: string, signal?: AbortSignal): Promise<Result<readonly RunStepModel[], ApiFailure>>;
 }
 
 /** Configures a console client. */
@@ -589,6 +593,7 @@ export function createScfdClient(options: ScfdClientOptions = {}): ScfdClient {
           ...signalOf(signal),
           decode: list<RunAttemptModel>,
         }),
+      runSteps: (id, signal) => api.get(ScfdRoute.runsSteps(id), { ...signalOf(signal), decode: list<RunStepModel> }),
     },
     getContentSourceCapabilities: (id, signal) =>
       api.get(ScfdRoute.contentSourcesCapabilities(id), {

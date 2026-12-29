@@ -113,6 +113,10 @@ public sealed class SetupRunFailureTests
             CancellationToken cancellationToken) => throw new NotSupportedException();
 
         /// <inheritdoc />
+        Task<Result<IReadOnlyList<RunStepModel>>> IRunBroker.ListStepsAsync(Guid runId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        /// <inheritdoc />
         Task<Result<RunModel>> IRunBroker.CancelAsync(Guid runId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         /// <inheritdoc />

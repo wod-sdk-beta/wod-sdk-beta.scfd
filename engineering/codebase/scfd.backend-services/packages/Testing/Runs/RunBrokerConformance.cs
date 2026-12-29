@@ -7,6 +7,8 @@ using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
@@ -34,6 +36,12 @@ public abstract class RunBrokerConformance
     /// <returns>A task that completes when the runs are readable.</returns>
     protected abstract Task SeedRunsAsync(IReadOnlyList<RunModel> runs);
 
+    /// <summary>Writes a run's attempts as a worker would have left them.</summary>
+    /// <param name="runId">A seeded run without attempts.</param>
+    /// <param name="attempts">Every attempt of the run.</param>
+    /// <returns>A task that completes when the attempts are readable.</returns>
+    protected abstract Task SeedAttemptsAsync(Guid runId, IReadOnlyList<RunAttemptModel> attempts);
+
     /// <summary>Sets whether the host under test loads the package of a source, as its startup sync would.</summary>
     /// <param name="contentSourceId">The source.</param>
     /// <param name="isLoaded">Whether the host loads its package.</param>
@@ -44,6 +52,9 @@ public abstract class RunBrokerConformance
     /// <param name="until">When the pause ends.</param>
     /// <returns>A task that completes when the pause is readable.</returns>
     protected abstract Task SeedHostPauseAsync(string hostKey, DateTimeOffset until);
+
+    /// <summary>Gets whether a run's sentence keeps its key; a form that reads JSON gets the sentence alone.</summary>
+    protected virtual bool IsMessageKeyKept => true;
 
     /// <summary>A source's runs page newest first across its pipelines; equal queue times follow the run id.</summary>
     [Fact]
@@ -300,6 +311,21 @@ public abstract class RunBrokerConformance
         listed.Sections.Should().BeNull("only a read of one run carries its sections");
     }
 
+    /// <summary>A run no adapter can work fails at once and keeps the declared sentence that says why.</summary>
+    [Fact]
+    public async Task Start_ShouldKeepTheRefusalsSentence_WhenNoAdapterOffersTheKind()
+    {
+        var context = await ContextAsync();
+        var expected = IsMessageKeyKept ? RunErrorTexts.KindUnsupported.ToText() : new LocalizableText(RunErrorTexts.KindUnsupported.Text);
+
+        var started = (await Runs.StartAsync(context.Pipeline, WorkType.Metrics)).ValueOrThrow();
+
+        (started.Status, started.FetchOutcomeType).Should().Be((RunStatus.Failed, FetchOutcomeType.CapabilityUnavailable));
+        started.Message.Should().Be(expected);
+        (await Runs.GetAsync(started.Id)).ValueOrThrow().Message.Should().Be(expected);
+        (await ListAsync(context.Pipeline)).ValueOrThrow().Should().ContainSingle().Which.Message.Should().Be(expected);
+    }
+
     /// <summary>A cancellation can be repeated without discarding the run history.</summary>
     [Fact]
     public async Task Cancel_ShouldRemainIdempotent_AndKeepHistory()
@@ -440,12 +466,49 @@ public abstract class RunBrokerConformance
         (health.PausedUntil, health.PauseReasonType).Should().Be((until, FetchOutcomeType.Challenge));
     }
 
+    /// <summary>A run's steps sum each key over every attempt, in the order the keys first started.</summary>
+    [Fact]
+    public async Task ListSteps_ShouldSumEachKeyOverEveryAttempt_InTheOrderTheKeysFirstStarted()
+    {
+        var context = await ContentSourceContextAsync(1);
+        var run = Seed(context, context.Pipelines[0], SeedStart, RunStatus.Running, null);
+        await SeedRunsAsync([run]);
+        (await Runs.ListStepsAsync(run.Id)).ValueOrThrow().Should().BeEmpty("a run without attempts has no step");
+        Guid item = Guid.NewGuid(), other = Guid.NewGuid();
+        // One item tried twice, its first attempt ending with a save open, and a second item still at its fetch.
+        await SeedAttemptsAsync(run.Id,
+        [
+            Attempt(item, 1, 10,
+                Ended("fetch", 0, 2, StepOperationStatus.Completed, null, 1),
+                Ended("parse-response", 2, 2, StepOperationStatus.Completed, 1, 3),
+                Ended("normalize-capture", 2, 3, StepOperationStatus.Failed, null, null),
+                Open("save-capture", 3)),
+            Attempt(item, 2, 26,
+                Ended("fetch", 20, 21, StepOperationStatus.Completed, null, 1),
+                Ended("fetch", 21, 22, StepOperationStatus.Completed, null, 1),
+                Ended("parse-response", 22, 24, StepOperationStatus.Completed, 1, 24),
+                Ended("normalize-capture", 24, 24, StepOperationStatus.Skipped, 24, 0),
+                Ended("save-capture", 25, 26, StepOperationStatus.Interrupted, null, null)),
+            Attempt(other, 1, null, Open("fetch", 30)),
+        ]);
+
+        var steps = (await Runs.ListStepsAsync(run.Id)).ValueOrThrow();
+
+        // Two keys start at second 2: their places in the attempt order them.
+        steps.Should().Equal(
+            new RunStepModel("fetch", 3, 0, 0, 1, 0, null, 3, TimeSpan.FromSeconds(4), Second(0), null),
+            new RunStepModel("parse-response", 2, 0, 0, 0, 0, 2, 27, TimeSpan.FromSeconds(2), Second(2), Second(24)),
+            new RunStepModel("normalize-capture", 0, 1, 1, 0, 0, 24, 0, TimeSpan.FromSeconds(1), Second(2), Second(24)),
+            new RunStepModel("save-capture", 0, 0, 0, 0, 2, null, null, TimeSpan.FromSeconds(8), Second(3), Second(26)));
+    }
+
     /// <summary>Unknown run identifiers are failures rather than empty or invented runs.</summary>
     [Fact]
     public async Task GetAndCancel_ShouldReportMissingRuns()
     {
         Error(await Runs.GetAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
         Error(await Runs.CancelAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
+        Error(await Runs.ListStepsAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
     }
 
     /// <summary>An unknown pipeline is a missing resource rather than an empty run list, alone or among others.</summary>
@@ -606,6 +669,17 @@ public abstract class RunBrokerConformance
             FinishedAtUtc = finished ? queuedAt.AddSeconds(30) : null, CompletionReasonType = reason,
         };
     }
+
+    private static DateTimeOffset Second(int second) => SeedStart.AddSeconds(second);
+
+    private static RunOperationModel Open(string key, int from) => new(key, Second(from));
+
+    private static RunOperationModel Ended(string key, int from, int to, StepOperationStatus status, int? input, int? output) =>
+        new(key, Second(from), Second(to), new(status, input, output));
+
+    private static RunAttemptModel Attempt(Guid item, int attempt, int? endedSecond, params RunOperationModel[] operations) =>
+        new(item, "enumerate", item.ToString("N"), attempt, operations[0].StartedAtUtc, endedSecond is { } second ? Second(second) : null,
+            endedSecond is null ? null : RunAttemptOutcomeType.Ok, null, null, null, 0) { Operations = operations };
 
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error
         : throw new Xunit.Sdk.XunitException("Expected a failed result.");

@@ -68,7 +68,8 @@ run-attributed ingest.
 - `FakeRegistrationBroker` refuses a cron it cannot read and keeps a schedule row's due time until an update changes when
   the row runs; whether a readable cron ever falls due is the module's alone to judge.
 - `FakeRunBroker` seeds history as a worker would have left it — finished, failed or partial, at its own queue times;
-  its host health shows only the pace and the source's refused runs, as its hosts never pause or fail.
+  its host health shows only the pace and the source's refused runs, as its hosts never pause or fail. `SeedAttempts`
+  sets the attempts a run's steps are summed from.
 - `FakeDeliveryBroker` runs channels over one pipeline and selectors over Layer 1 tags and sources, by the module's rules.
 - A channel revision: a passing revision goes out; a held post keeps its lifecycle events; its first failing revision goes
   out once as `post.unmatched` and later failing ones wait for a pass; an undecided filter keeps state changes only.

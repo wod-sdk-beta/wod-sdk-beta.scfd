@@ -93,6 +93,7 @@ public sealed partial class ConsoleContractPagesTests
         ("listRuns", $"/api/runs?pipelineId={seeded.FollowUp}", null),
         ("pipelineStages.run", $"/api/runs/{seeded.FailedRun}", null),
         ("pipelineStages.audit", $"/api/runs/{seeded.FailedRun}/audit?offset=0&limit=50", null),
+        ("pipelineStages.runSteps", $"/api/runs/{seeded.FailedRun}/steps", null),
         ("pipelineStages.list", $"/api/pipelines/{seeded.FollowUp}/stages", null),
         ("pipelineStages.list.preview", $"/api/pipelines/{seeded.Preview}/stages", null),
         ("pipelineStages.discoveries", $"/api/pipelines/{seeded.Preview}/discoveries?limit=50", null),

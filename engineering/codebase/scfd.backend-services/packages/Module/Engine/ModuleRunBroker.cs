@@ -4,6 +4,8 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
@@ -12,7 +14,6 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
-using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
@@ -26,13 +27,15 @@ internal sealed class ModuleRunBroker(
     IRegistrationBroker registry,
     SourceReaders readers,
     EligibleContentSources eligible,
+    IValidator<StartRunRequest> startValidator,
+    IValidator<SetReadingPaceRequest> paceValidator,
     IUtcClock clock, IServiceProvider services) : IRunBroker
 {
     /// <inheritdoc />
     public async Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default)
     {
-        if (!Enum.IsDefined(kind))
-            return Result<RunModel>.Fail(AppErrorFactory.Validation("Unknown work kind."));
+        if (startValidator.Check(new StartRunRequest { PipelineId = pipelineId, Type = kind }) is { } invalid)
+            return Result<RunModel>.Fail(invalid);
 
         // The context owns the transaction, so what the registry reads under the lock uses the lock's connection.
         await using IDbContextTransaction owned = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -62,7 +65,7 @@ internal sealed class ModuleRunBroker(
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
 
         if (await PostgresRunRepository.ReadAsync(connection, runId, cancellationToken) is not { } run)
-            return Result<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));
+            return Result<RunModel>.Fail(RunErrors.NotFound());
 
         return Result<RunModel>.Ok(run with { Sections = await PostgresRunRepository.ReadSectionsAsync(connection, runId, cancellationToken) });
     }
@@ -76,7 +79,8 @@ internal sealed class ModuleRunBroker(
         Guid[] named = [.. pipelineIds.Distinct()];
 
         if (RunErrors.ListInvalid(named.Length, limit) is { } invalid)
-            return Result<IReadOnlyList<RunModel>>.Fail(invalid);
+            return Result<IReadOnlyList<RunModel>>.Fail(
+                invalid.AtFields(invalid.MessageKey() == RunErrorTexts.TooManyPipelines.Key ? "PipelineId" : "Limit"));
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         var (runs, read) = await PostgresRunRepository.ListAsync(connection, named, limit, cancellationToken);
@@ -101,13 +105,13 @@ internal sealed class ModuleRunBroker(
         {
             if (!PageTokenMapper.TryDecode(query.PageToken, [typeof(DateTimeOffset), typeof(Guid)], out var keys)
                 || keys[0] is not DateTimeOffset queuedAt || keys[1] is not Guid runId)
-                return Result<ContentSourceRunPage>.Fail(RunErrors.PageTokenInvalid());
+                return Result<ContentSourceRunPage>.Fail(RunErrors.PageTokenInvalid().AtFields(nameof(ContentSourceRunQuery.PageToken)));
 
             after = (queuedAt.ToUniversalTime(), runId);
         }
 
         if (RunErrors.IsRangeInvalid(query))
-            return Result<ContentSourceRunPage>.Fail(RunErrors.RangeInvalid());
+            return Result<ContentSourceRunPage>.Fail(RunErrors.RangeInvalid().AtFields(nameof(ContentSourceRunQuery.From)));
 
         bool ranged = query.From is not null || query.To is not null;
         // The store takes timestamptz parameters in UTC only.
@@ -132,6 +136,19 @@ internal sealed class ModuleRunBroker(
 
         return Result<ContentSourceRunPage>.Ok(new ContentSourceRunPage(runs, size, next,
             rangedTotal ?? counts.Matching(query.PipelineId, query.IsAttentionNeeded), counts));
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<IReadOnlyList<RunStepModel>>> ListStepsAsync(Guid runId, CancellationToken cancellationToken = default)
+    {
+        await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
+        var steps = await PostgresWorkItemRepository.ReadStepsAsync(connection, runId, cancellationToken);
+
+        // Only an empty answer needs the second read that tells it from an unknown run.
+        if (steps.Count == 0 && await PostgresRunRepository.ReadAsync(connection, runId, cancellationToken) is null)
+            return Result<IReadOnlyList<RunStepModel>>.Fail(RunErrors.NotFound());
+
+        return Result<IReadOnlyList<RunStepModel>>.Ok(steps);
     }
 
     /// <inheritdoc />
@@ -163,7 +180,7 @@ internal sealed class ModuleRunBroker(
             changed = await PostgresPipelineRepository.SetPausedAsync(connection, pipelineId, isPaused, clock.UtcNow, cancellationToken);
 
         if (changed == 0)
-            return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source status."));
+            return Result<PipelineModel>.Fail(RunErrors.PipelineStateLocked());
 
         return await registry.GetPipelineAsync(pipelineId, cancellationToken);
     }
@@ -179,16 +196,15 @@ internal sealed class ModuleRunBroker(
     /// <inheritdoc />
     public async Task<Result<ContentSourceHealthModel>> SetReadingPaceAsync(Guid contentSourceId, int minDelayMs, CancellationToken cancellationToken = default)
     {
-        if (minDelayMs is < ReadingPaceConstants.MinDelayMs or > ReadingPaceConstants.MaxDelayMs)
-            return Result<ContentSourceHealthModel>.Fail(AppErrorFactory.Validation(
-                $"The reading pace must be {ReadingPaceConstants.MinDelayMs}–{ReadingPaceConstants.MaxDelayMs} ms."));
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
             return Result<ContentSourceHealthModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
+        if (paceValidator.Check(new SetReadingPaceRequest { MinDelayMs = minDelayMs }) is { } invalid)
+            return Result<ContentSourceHealthModel>.Fail(invalid);
 
         var descriptor = readers.Of(source)?.Describe(source);
 
         if (ContentSourceAddress.Resolve(source, descriptor) is not { } address)
-            return Result<ContentSourceHealthModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
+            return Result<ContentSourceHealthModel>.Fail(RunErrors.SourceAddressInvalid());
 
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(cancellationToken);
         var now = clock.UtcNow;

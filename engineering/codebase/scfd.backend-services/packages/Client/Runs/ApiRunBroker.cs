@@ -1,4 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -13,7 +12,7 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
 {
     /// <inheritdoc />
     public Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default) =>
-        !Enum.IsDefined(kind) ? Task.FromResult(Result<RunModel>.Fail(AppErrorFactory.Validation("Unknown work kind.")))
+        !Enum.IsDefined(kind) ? Task.FromResult(Result<RunModel>.Fail(RunErrors.WorkKindUnknown()))
             : ScfdDataHttp.SendAsync<RunModel>(http, HttpMethod.Post, RunRouteConstants.Runs,
                 new StartRunRequest { PipelineId = pipelineId, Type = kind }, cancellationToken);
 
@@ -62,6 +61,11 @@ internal sealed class ApiRunBroker(HttpClient http) : IRunBroker
         return ScfdDataHttp.SendAsync<ContentSourceRunPage>(http, HttpMethod.Get,
             parameters.Count == 0 ? path : path + "?" + string.Join('&', parameters), null, cancellationToken);
     }
+
+    /// <inheritdoc />
+    public Task<Result<IReadOnlyList<RunStepModel>>> ListStepsAsync(Guid runId, CancellationToken cancellationToken = default) =>
+        ScfdDataHttp.SendAsync<IReadOnlyList<RunStepModel>>(http, HttpMethod.Get,
+            $"{RunRouteConstants.Runs}/{runId}/{RunRouteConstants.Steps}", null, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<RunModel>> CancelAsync(Guid runId, CancellationToken cancellationToken = default) =>

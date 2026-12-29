@@ -1,14 +1,18 @@
 using WoD.Sdk.Beta.Be.Foundation.Time;
-using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Errors;
+using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Runs.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
+using WoD.Sdk.Beta.Be.Scfd.Steps.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
@@ -21,8 +25,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Runs;
 /// <param name="clock">The clock that timestamps transitions.</param>
 public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clock) : IRunBroker
 {
+    private readonly IValidator<StartRunRequest> startValidator = Adapt(new StartRunRequestValidator());
+    private readonly IValidator<SetReadingPaceRequest> paceValidator = Adapt(new SetReadingPaceRequestValidator());
     private readonly Lock gate = new();
     private readonly Dictionary<Guid, RunModel> runs = [];
+    private readonly Dictionary<Guid, RunAttemptModel[]> attempts = [];
     private readonly Dictionary<Guid, string> hosts = [];
     private readonly Dictionary<string, int> paces = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> pauses = new(StringComparer.Ordinal);
@@ -42,24 +49,24 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     public async Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!Enum.IsDefined(kind))
-            return Result<RunModel>.Fail(AppErrorFactory.Validation("Unknown work kind."));
+        if (startValidator.Check(new StartRunRequest { PipelineId = pipelineId, Type = kind }) is { } invalid)
+            return Result<RunModel>.Fail(invalid);
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<RunModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
         if (await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
             return Result<RunModel>.Fail(RegistrationErrors.ContentSourceNotFound(pipeline.ContentSourceId));
         if (pipeline.Status != PipelineStatus.Active)
-            return Result<RunModel>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
+            return Result<RunModel>.Fail(RunErrors.PipelineInactive());
         if (!source.IsTurnedOn)
             return Result<RunModel>.Fail(ContentSourceCatalogConstants.TurnedOff());
         if (source.Status != ContentSourceStatus.Active)
-            return Result<RunModel>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
+            return Result<RunModel>.Fail(RunErrors.SourceUnavailable());
         if (ContentSourceImportConstants.IsImport(source))
-            return Result<RunModel>.Fail(AppErrorFactory.Forbidden("An import source takes submitted listings and has nothing to read."));
+            return Result<RunModel>.Fail(RunErrors.SourceImportOnly());
         if (!registry.IsLoaded(source.Id))
-            return Result<RunModel>.Fail(AppErrorFactory.Conflict("This host has not loaded the package of the source."));
+            return Result<RunModel>.Fail(RunErrors.SourcePackageNotLoaded());
         if (pipeline.Schedules.FirstOrDefault(row => row.Type == kind)?.Stage?.IsDisabled is true)
-            return Result<RunModel>.Fail(AppErrorFactory.Conflict("This stage is disabled."));
+            return Result<RunModel>.Fail(RunErrors.StageDisabled());
 
         lock (gate)
         {
@@ -86,7 +93,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
                 FinishedAtUtc = !available || empty ? now : null,
                 FetchOutcomeType = available ? null : FetchOutcomeType.CapabilityUnavailable,
                 CompletionReasonType = !available ? RunReasonType.SourceOutcome : empty ? RunReasonType.NoItems : null,
-                Message = available ? null : "No registered adapter offers this work kind.",
+                Message = available ? null : RunErrorTexts.KindUnsupported.ToText(),
             };
             runs[run.Id] = run;
             if (available && !empty)
@@ -115,7 +122,8 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
         Guid[] named = [.. pipelineIds.Distinct()];
 
         if (RunErrors.ListInvalid(named.Length, limit) is { } invalid)
-            return Result<IReadOnlyList<RunModel>>.Fail(invalid);
+            return Result<IReadOnlyList<RunModel>>.Fail(
+                invalid.AtFields(invalid.MessageKey() == RunErrorTexts.TooManyPipelines.Key ? "PipelineId" : "Limit"));
 
         foreach (var pipelineId in named)
             if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success)
@@ -141,9 +149,9 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
             return Result<ContentSourceRunPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
         if (!string.IsNullOrWhiteSpace(query.PageToken)
             && !PageTokenMapper.TryDecode(query.PageToken, [typeof(DateTimeOffset), typeof(Guid)], out _))
-            return Result<ContentSourceRunPage>.Fail(RunErrors.PageTokenInvalid());
+            return Result<ContentSourceRunPage>.Fail(RunErrors.PageTokenInvalid().AtFields(nameof(ContentSourceRunQuery.PageToken)));
         if (RunErrors.IsRangeInvalid(query))
-            return Result<ContentSourceRunPage>.Fail(RunErrors.RangeInvalid());
+            return Result<ContentSourceRunPage>.Fail(RunErrors.RangeInvalid().AtFields(nameof(ContentSourceRunQuery.From)));
 
         Guid[] pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
             ? [.. all.Where(pipeline => pipeline.ContentSourceId == contentSourceId).Select(pipeline => pipeline.Id).Order()]
@@ -171,6 +179,34 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
             ranged ? matching.Count : counts.Matching(query.PipelineId, query.IsAttentionNeeded), counts));
     }
 
+    // An operation an ended attempt left open ends with it, interrupted, as the store reads it.
+    private static RunStepModel[] Steps(RunAttemptModel[] history) =>
+    [
+        .. history.SelectMany(attempt => attempt.Operations.Select((operation, position) =>
+            {
+                DateTimeOffset? finished = operation.FinishedAtUtc ?? attempt.FinishedAtUtc;
+                StepOperationStatus? status = operation.FinishedAtUtc is not null ? operation.Result?.Status
+                    : finished is null ? null : StepOperationStatus.Interrupted;
+
+                return (operation.Key, Position: position, Started: operation.StartedAtUtc, Finished: finished, Status: status,
+                    operation.Result?.Input, operation.Result?.Output);
+            }))
+            .GroupBy(operation => operation.Key, StringComparer.Ordinal)
+            .OrderBy(step => step.Min(operation => operation.Started)).ThenBy(step => step.Min(operation => operation.Position))
+            .ThenBy(step => step.Key, StringComparer.Ordinal)
+            .Select(step => new RunStepModel(step.Key,
+                step.Count(operation => operation.Status == StepOperationStatus.Completed),
+                step.Count(operation => operation.Status == StepOperationStatus.Failed),
+                step.Count(operation => operation.Status == StepOperationStatus.Skipped),
+                step.Count(operation => operation.Finished is null),
+                step.Count(operation => operation.Status == StepOperationStatus.Interrupted),
+                step.Any(operation => operation.Input is not null) ? step.Sum(operation => (long)(operation.Input ?? 0)) : null,
+                step.Any(operation => operation.Output is not null) ? step.Sum(operation => (long)(operation.Output ?? 0)) : null,
+                TimeSpan.FromTicks(step.Sum(operation => ((operation.Finished ?? operation.Started) - operation.Started).Ticks)),
+                step.Min(operation => operation.Started),
+                step.All(operation => operation.Finished is not null) ? step.Max(operation => operation.Finished) : null)),
+    ];
+
     // Only a read of one run carries its sections; the fake runs no work, so only a seeded run holds any.
     private static RunModel Listed(RunModel run) => run with { Sections = null };
 
@@ -185,6 +221,28 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
             foreach (var run in history)
                 runs[run.Id] = run;
         }
+    }
+
+    /// <summary>Sets a run's attempts as a worker would have left them; the run's steps are summed from them.</summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="history">Every attempt of the run; they replace any set before.</param>
+    public void SeedAttempts(Guid runId, IEnumerable<RunAttemptModel> history)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+
+        lock (gate)
+            attempts[runId] = [.. history];
+    }
+
+    /// <inheritdoc />
+    public Task<Result<IReadOnlyList<RunStepModel>>> ListStepsAsync(Guid runId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (gate)
+            return Task.FromResult(runs.ContainsKey(runId)
+                ? Result<IReadOnlyList<RunStepModel>>.Ok(Steps(attempts.GetValueOrDefault(runId) ?? []))
+                : Result<IReadOnlyList<RunStepModel>>.Fail(RunErrors.NotFound()));
     }
 
     /// <inheritdoc />
@@ -218,7 +276,7 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
         if (pipeline.Status is not (PipelineStatus.Active or PipelineStatus.Paused)
             || pipeline.Status == PipelineStatus.Paused && pipeline.PauseReasonType != PipelinePauseReasonType.Operator
             || !isPaused && source is not Result<ContentSourceModel>.Success { Value.Status: ContentSourceStatus.Active })
-            return Result<PipelineModel>.Fail(AppErrorFactory.Conflict("The pipeline cannot change state with its current source status."));
+            return Result<PipelineModel>.Fail(RunErrors.PipelineStateLocked());
 
         return registry.SetPipelineState(pipelineId, isPaused ? PipelineStatus.Paused : PipelineStatus.Active,
             isPaused ? PipelinePauseReasonType.Operator : null);
@@ -252,17 +310,18 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     public async Task<Result<ContentSourceHealthModel>> SetReadingPaceAsync(Guid contentSourceId, int minDelayMs, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (minDelayMs is < ReadingPaceConstants.MinDelayMs or > ReadingPaceConstants.MaxDelayMs)
-            return Result<ContentSourceHealthModel>.Fail(AppErrorFactory.Validation(
-                $"The reading pace must be {ReadingPaceConstants.MinDelayMs}–{ReadingPaceConstants.MaxDelayMs} ms."));
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
             return Result<ContentSourceHealthModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
+        if (paceValidator.Check(new SetReadingPaceRequest { MinDelayMs = minDelayMs }) is { } invalid)
+            return Result<ContentSourceHealthModel>.Fail(invalid);
 
         lock (gate)
             paces[source.Url.IdnHost] = minDelayMs;
 
         return Result<ContentSourceHealthModel>.Ok(await HealthAsync(source, clock.UtcNow, cancellationToken));
     }
+
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
 
     /// <summary>Gets every run the fake holds.</summary>
     internal IReadOnlyList<RunModel> Snapshot()
@@ -311,5 +370,5 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     private DateTimeOffset? PausedUntil(string hostKey, DateTimeOffset now) =>
         pauses.TryGetValue(hostKey, out var until) && until > now ? until : null;
 
-    private static Result<RunModel> Missing() => Result<RunModel>.Fail(AppErrorFactory.NotFound("The run was not found."));
+    private static Result<RunModel> Missing() => Result<RunModel>.Fail(RunErrors.NotFound());
 }

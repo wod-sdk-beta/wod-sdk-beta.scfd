@@ -57,6 +57,17 @@ export interface PipelineStageOptions {
   readonly promptVersion?: number;
 }
 
+/** What the server accepts in a stage's settings; the console holds no copy of its own. */
+export interface PipelineStageLimits {
+  /** The most posts a batch may hold; absent on a stage without a batch setting. */
+  readonly maxBatchSize?: number;
+  readonly minIntervalSeconds: number;
+  readonly maxGapMs: number;
+  readonly maxParallel: number;
+  readonly maxTitleFilterLength: number;
+  readonly maxModelLength: number;
+}
+
 export interface PipelineStageModel {
   /** Why the selected processor cannot run yet; configuration remains editable. */
   readonly readinessError?: string | null;
@@ -65,6 +76,7 @@ export interface PipelineStageModel {
   readonly isAvailable: boolean;
   readonly schedule?: ScheduleModel;
   readonly options: PipelineStageOptions;
+  readonly limits: PipelineStageLimits;
   /** Post Preview Capture: open catalog pages; Post FollowUp Capture: discovered items queued for a details capture. */
   readonly pending?: number;
   /** Post FollowUp Capture only: discovered items whose details capture failed, the parked ones included. */
@@ -137,4 +149,24 @@ export interface RunOperationModel {
     readonly message?: string;
     readonly httpStatus?: number;
   };
+}
+
+/** What one step of a run did, over the operations of every attempt. */
+export interface RunStepModel {
+  readonly key: string;
+  readonly completed: number;
+  readonly failed: number;
+  readonly skipped: number;
+  readonly running: number;
+  /** The operations cut off, those an ended attempt left open included. */
+  readonly interrupted: number;
+  /** The items that went in, absent when no operation measured it. */
+  readonly input?: number;
+  /** The items that came out, absent when no operation measured it. */
+  readonly output?: number;
+  /** The durations of the ended operations added up, in ISO 8601 (`PT1.5S`). */
+  readonly elapsed: string;
+  readonly startedAtUtc: string;
+  /** When the last operation ended, absent while one runs. */
+  readonly finishedAtUtc?: string;
 }

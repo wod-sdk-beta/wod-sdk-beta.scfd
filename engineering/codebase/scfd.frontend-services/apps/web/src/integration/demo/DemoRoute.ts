@@ -68,6 +68,8 @@ export const DemoSegment = {
   Reading: 'reading',
   /** Refers to the revisions segment. */
   Revisions: 'revisions',
+  /** Refers to the steps segment. */
+  Steps: 'steps',
   /** Refers to the runs segment. */
   Runs: 'runs',
   /** Refers to the stages segment. */
