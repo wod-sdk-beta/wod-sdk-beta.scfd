@@ -2,6 +2,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Sources;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
@@ -18,6 +19,9 @@ internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Gu
     internal string Name => IsNamed ? PostReprocessingConstants.PostsScope
         : ContentSourceIds is { Count: > 0 } ? PostReprocessingConstants.ContentSourcesScope : PostReprocessingConstants.AllScope;
 }
+
+/// <summary>Represents one post a run's scope holds: its revision and content as found, and its sources' mode.</summary>
+internal sealed record ScopedPost(Guid PostId, int Revision, byte[] ContentHash, ModelProcessingModeType ModeType);
 
 /// <summary>Represents one post a sample drew: its id, revision and, when asked for, its current done answer.</summary>
 internal sealed record SampledPost(Guid PostId, int Revision, string? Current);
@@ -70,19 +74,19 @@ internal static class PostgresReprocessingRepository
         connection.ExecuteAsync(transaction, "UPDATE scfd.processing_runs SET counts=CAST(@counts AS jsonb) WHERE id=@run", ct,
             ("run", runId), ("counts", PostgresPostTagsRepository.Json(counts)));
 
-    /// <summary>Queues one use case's posts in a run inside its transaction and counts them.</summary>
-    internal static async Task<PostRerunCounts> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
-        RerunScope scope, string useCase, IReadOnlyList<PostExtractionWant> wanted, DateTimeOffset now, CancellationToken ct)
+    /// <summary>Finds the posts a run's scope holds for one use case, whatever their sources' mode; no lock.</summary>
+    internal static async Task<IReadOnlyList<ScopedPost>> FindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        RerunScope scope, string useCase, IReadOnlyList<PostExtractionWant> wanted, CancellationToken ct)
     {
         string hash = PostTagsContent.SqlHash("p.base");
         bool tagging = useCase == PostTagsConstants.UseCase;
         var parameters = new List<(string, object?)>
         {
-            ("run", runId), ("kind", useCase), ("now", now), ("explicit", scope.IsExplicit), ("since", scope.SinceUtc),
+            ("kind", useCase), ("since", scope.SinceUtc),
             ("posts", scope.PostIds is { Count: > 0 } posts ? posts.ToArray() : null), ("sources", scope.ContentSourceIds is { Count: > 0 } sources ? sources.ToArray() : null),
             ("before", scope.PromptBefore),
         };
-        string join = "", demand = "", follows = "", before;
+        string join = "", demand = "", before;
         if (tagging)
         {
             before = $"""
@@ -99,9 +103,6 @@ internal static class PostgresReprocessingRepository
                 AND (CAST(@before AS integer) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id
                     AND e.content_hash={hash} AND e.use_case=@kind AND e.status='done' AND e.prompt_version<CAST(@before AS integer)))
                 """;
-            follows = """
-                AND NOT EXISTS(SELECT 1 FROM scfd.post_work w WHERE w.post_id=p.id AND w.kind='post-tags' AND w.run_id=@run)
-                """;
             if (!scope.IsNamed)
             {
                 parameters.Add(("types", wanted.Select(want => want.SubjectType).ToArray()));
@@ -115,38 +116,46 @@ internal static class PostgresReprocessingRepository
             }
         }
 
-        await using var command = connection.Command(transaction, $"""
-            WITH scope AS (
-                SELECT p.id,{hash} AS hash,{PostgresPostTagsRepository.ModeSql} AS mode FROM scfd.posts p {join}
-                WHERE p.merged_into IS NULL AND p.purged_at IS NULL
-                  AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
-                  AND (CAST(@posts AS uuid[]) IS NULL OR p.id=ANY(CAST(@posts AS uuid[])))
-                  AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
-                       WHERE l.post_id=p.id AND l.content_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
-                  AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
-                  {demand} {before} {follows}),
-            eligible AS (SELECT * FROM scope WHERE mode='auto' OR mode='manual' AND @explicit),
-            queued AS (
-                INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,is_explicit)
-                SELECT id,@kind,hash,@now,@now,@run,@explicit FROM eligible
-                ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
-                    not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=EXCLUDED.run_id,is_explicit=EXCLUDED.is_explicit
-                WHERE scfd.post_work.lease_owner IS NULL OR scfd.post_work.lease_until<@now
-                RETURNING post_id)
-            SELECT (SELECT count(*) FROM queued),(SELECT count(*) FROM eligible),
-                (SELECT count(*) FROM scope WHERE mode='manual' AND NOT @explicit),(SELECT count(*) FROM scope WHERE mode='off'),
-                (SELECT count(*) FROM scope)
-            """, [.. parameters]);
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        await reader.ReadAsync(ct);
-        long queued = reader.GetInt64(0), eligible = reader.GetInt64(1), manual = reader.GetInt64(2), refused = reader.GetInt64(3),
-            found = reader.GetInt64(4);
-        long notEligible = scope.IsNamed ? Math.Max(0, scope.PostIds!.Count - found) : 0;
-        return new PostRerunCounts
+        return await connection.ListAsync(transaction, $"""
+            SELECT p.id,p.revision,{hash},{PostgresPostTagsRepository.ModeSql} FROM scfd.posts p {join}
+            WHERE p.merged_into IS NULL AND p.purged_at IS NULL
+              AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
+              AND (CAST(@posts AS uuid[]) IS NULL OR p.id=ANY(CAST(@posts AS uuid[])))
+              AND (CAST(@sources AS uuid[]) IS NULL OR EXISTS(SELECT 1 FROM scfd.post_links l
+                   WHERE l.post_id=p.id AND l.content_source_id=ANY(CAST(@sources AS uuid[])) AND l.retired_at IS NULL))
+              AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
+              {demand} {before}
+            """, reader => new ScopedPost(reader.GetGuid(0), reader.GetInt32(1), reader.GetFieldValue<byte[]>(2), PostgresPostTagsRepository.ParseMode(reader.GetString(3))),
+            ct, [.. parameters]);
+    }
+
+    /// <summary>Queues one use case's found posts in a run and counts them; the caller holds the posts lock.</summary>
+    /// <remarks>Tags read the text a post has now; an extraction needs the tags of the text it was found by.</remarks>
+    /// <returns>The counts, and the posts queued.</returns>
+    internal static async Task<(PostRerunCounts Counts, IReadOnlyList<Guid> Queued)> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        Guid runId, RerunScope scope, string useCase, IReadOnlyList<ScopedPost> found, DateTimeOffset now, CancellationToken ct)
+    {
+        var eligible = found.Where(post => post.ModeType == ModelProcessingModeType.Auto || post.ModeType == ModelProcessingModeType.Manual && scope.IsExplicit).ToList();
+        var queued = await connection.ListAsync(transaction, $"""
+            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,is_explicit)
+            SELECT p.id,@kind,CASE WHEN p.revision=f.revision THEN f.hash ELSE {PostTagsContent.SqlHash("p.base")} END,@now,@now,@run,@explicit
+            FROM unnest(@posts,@revisions,@hashes) AS f(post_id,revision,hash) JOIN scfd.posts p ON p.id=f.post_id
+            WHERE p.merged_into IS NULL AND p.purged_at IS NULL
+              AND (p.revision=f.revision OR @kind='{PostTagsConstants.WorkKind}' OR {PostTagsContent.SqlHash("p.base")}=f.hash)
+            ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
+                not_before=EXCLUDED.not_before,attempts=0,last_error=NULL,run_id=EXCLUDED.run_id,is_explicit=EXCLUDED.is_explicit
+            WHERE scfd.post_work.lease_owner IS NULL OR scfd.post_work.lease_until<@now
+            RETURNING post_id
+            """, reader => reader.GetGuid(0), ct, ("kind", useCase), ("run", runId), ("explicit", scope.IsExplicit), ("now", now),
+            ("posts", eligible.Select(post => post.PostId).ToArray()), ("revisions", eligible.Select(post => post.Revision).ToArray()), ("hashes", eligible.Select(post => post.ContentHash).ToArray()));
+        long inFlight = eligible.Count - queued.Count, refused = found.Count(post => post.ModeType == ModelProcessingModeType.Off);
+        long manual = found.Count - eligible.Count - refused, notEligible = scope.IsNamed ? Math.Max(0, scope.PostIds!.Count - found.Count) : 0;
+
+        return (new PostRerunCounts
         {
-            Queued = queued, InFlight = eligible - queued, Manual = manual, NotEligible = notEligible,
-            Skipped = eligible - queued + manual + notEligible, Refused = refused,
-        };
+            Queued = queued.Count, InFlight = inFlight, Manual = manual, NotEligible = notEligible,
+            Skipped = inFlight + manual + notEligible, Refused = refused,
+        }, queued);
     }
 
     /// <summary>Reads a run's record: scope, filters, who asked, when and its counts; null when unknown.</summary>

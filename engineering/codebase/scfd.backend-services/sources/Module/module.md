@@ -3,6 +3,8 @@
 Source composition over Scfd.Module. Two extensions register what runs: `AddOcharoEventContentSources` (Afisha's
 website broker, Ocharo's filters, provisioner and catalog) and `AddScfdListingContentSources` (OLX's website broker and
 content package, the listing filter, the rental-terms processors, the marketplace provisioner, catalog and importer).
+Posts already stored from sources no host collects keep their rules: the first extension also registers Craftfair's and
+Uzexpocentre's deadline mappers and Instagram's signed media hosts.
 The registry also routes readers that no host registers today: ANONS, CAEx, Craftfair/Hunarmand, Uzexpocentre, the
 Telegram preview reader (`telegram-preview`, one source per channel, type `Telegram`, URL `https://t.me/{username}`)
 and the generic routes (`generic-feed`, `generic-page`, `generic-site`, over the generic readers). The module also
@@ -190,7 +192,8 @@ Both setups keep what an operator decided, and say so (`SetupLookup`, `ScheduleP
 - `RentalTermsV2Processor` keeps the checked answer of a link whose description did not change (a price or photo edit) under
   the same route and prompt, so a newer capture does not pay the model again.
 - The spend guard (`Scfd:Processing:Budget`), when the host composes it, stops the model call at its limit and the stage
-  reports its unavailable outcome, so a later run retries once the window resets.
+  reports its unavailable outcome, so a later run retries once the window resets. A wait for room under the limit that
+  takes a third of the step defers the reading instead, so the model keeps the rest of the step to answer in.
 - The shared cache only validates schema; the evidence-checked result is stored and reused in SCFD.
 - A result names the description it answers by the lowercase hex SHA-256 of the whole saved text, not only the part sent to
   the model, as the evidence check reads both.

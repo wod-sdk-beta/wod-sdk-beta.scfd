@@ -27,6 +27,10 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 {
     private const int MaxInputLength = 12_000;
     private const string PromptUnavailableMessage = "The exact rental-terms prompt and schema are unavailable.";
+    private const string NoRoomMessage = "The AI spend limit left no room for the call in time; the model was not asked.";
+
+    /// <summary>Holds the share of a step the wait for room may take: a call the step's end cuts off is final.</summary>
+    private const double MaxWaitShare = 1.0 / 3;
 
     /// <inheritdoc />
     public string Key => RentalTermsDefinition.ProcessorKey;
@@ -90,8 +94,31 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
 
         // The spend guard, when composed: at its limit the model is not called and the stage reports unavailable.
         var guard = services.GetService<IProcessingBudget>();
-        using var reservation = guard is null ? null : await guard.ReserveAsync(RentalTermsDefinition.UseCase, cancellationToken);
-        var spend = guard is null ? null : await guard.ReadAsync(cancellationToken);
+        BudgetReservation? held = null;
+        BudgetReading? spend = null;
+        using var patience = new CancellationTokenSource(services.GetRequiredService<IOptions<ScfdEngineOptions>>().Value.StepTimeout * MaxWaitShare,
+            services.GetService<TimeProvider>() ?? TimeProvider.System);
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, patience.Token);
+        try
+        {
+            held = guard is null ? null : await guard.ReserveAsync(RentalTermsDefinition.UseCase, waiting.Token);
+            spend = guard is null ? null : await guard.ReadAsync(waiting.Token);
+        }
+        catch (OperationCanceledException) when (waiting.IsCancellationRequested)
+        {
+            held?.Dispose();
+            await input.Trace.RunOperationAsync("call-model", () => Task.FromResult(0),
+                _ => new(StepOperationStatus.Skipped, Input: 0, Output: 0, Message: NoRoomMessage));
+
+            // The model was not asked, so the reading takes its turn again instead of failing.
+            return new(new StepResult
+            {
+                OutcomeType = FetchOutcomeType.FetchTimeout, Message = NoRoomMessage, IsDeferred = true,
+                RetryAfter = PostgresProcessingRepository.RetryDelay,
+            });
+        }
+
+        using var reservation = held;
 
         if (spend is not null && reservation is null)
         {

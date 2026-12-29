@@ -72,7 +72,8 @@ The shared SDK handles bounded provider retries within one execution. Once a ver
 its output fails evidence validation, that capture/configuration requires review and is not automatically
 resubmitted by later runs. The console marks this state; inspect the error and its safe inference ID. After fixing
 the prompt, save and select a new version to process again. Failures before a model call, such as a source opt-out,
-remain eligible after configuration is repaired.
+remain eligible after configuration is repaired. A reading that finds no room under the spend limit within a third of its step
+is no failure: it stays queued in its run and is asked about 5 minutes later.
 
 ## Listing route
 

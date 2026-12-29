@@ -1,11 +1,13 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Ai.Inferences;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
+using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -413,6 +415,47 @@ public sealed class RentalTermsV2Tests
     }
 
     [Fact]
+    public async Task Process_ShouldAskLater_WhenTheStepEndsWhileItWaitsForRoomUnderTheLimit()
+    {
+        var model = new ScriptedRunner(Answer());
+        var trace = new RecordingTrace();
+        await using var services = BuildHost(model, new ScriptedPrompts(), new FullBudget());
+        var processor = services.GetRequiredKeyedService<ICaptureProcessor>(RentalTermsDefinition.ProcessorKey);
+        using var step = new CancellationTokenSource();
+
+        var processing = processor.ProcessAsync(Input("Deposit 500 USD.", trace), step.Token);
+        processing.IsCompleted.Should().BeFalse("the calls in flight fill what is left of the limit");
+        await step.CancelAsync();
+        var result = await processing.WaitAsync(TimeSpan.FromSeconds(10));
+
+        (result.StepResult.OutcomeType, result.StepResult.IsDeferred, result.StepResult.RetryAfter)
+            .Should().Be((FetchOutcomeType.FetchTimeout, true, TimeSpan.FromMinutes(5)));
+        result.Output.Should().BeNull();
+        model.Requests.Should().BeEmpty("nothing was asked, so nothing was spent");
+    }
+
+    [Fact]
+    public async Task Process_ShouldAskLater_WhenTheWaitForRoomWouldLeaveTheModelTooLittleOfTheStep()
+    {
+        var model = new ScriptedRunner(Answer());
+        var clock = new FakeTimeProvider();
+        await using var services = BuildHost(model, new ScriptedPrompts(), new FullBudget(), clock);
+        var processor = services.GetRequiredKeyedService<ICaptureProcessor>(RentalTermsDefinition.ProcessorKey);
+        using var step = new CancellationTokenSource();
+
+        var processing = processor.ProcessAsync(Input("Deposit 500 USD."), step.Token);
+        processing.IsCompleted.Should().BeFalse();
+        // A call the step's end cuts off is never repeated, so the wait must end while an answer still fits in the step.
+        clock.Advance(new ScfdEngineOptions().StepTimeout / 2);
+        var result = await processing.WaitAsync(TimeSpan.FromSeconds(10));
+
+        step.IsCancellationRequested.Should().BeFalse();
+        (result.StepResult.OutcomeType, result.StepResult.IsDeferred, result.StepResult.RetryAfter)
+            .Should().Be((FetchOutcomeType.FetchTimeout, true, TimeSpan.FromMinutes(5)));
+        model.Requests.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Process_ShouldStillSaveAnEmptyReading_WhenTheSpendGuardIsHard()
     {
         var model = new ScriptedRunner(Answer());
@@ -437,9 +480,11 @@ public sealed class RentalTermsV2Tests
         return await scope.ServiceProvider.GetRequiredKeyedService<ICaptureProcessor>(RentalTermsDefinition.ProcessorKey).ProcessAsync(input);
     }
 
-    private static ServiceProvider BuildHost(ScriptedRunner model, ScriptedPrompts prompts, IProcessingBudget? budget = null)
+    private static ServiceProvider BuildHost(ScriptedRunner model, ScriptedPrompts prompts, IProcessingBudget? budget = null,
+        TimeProvider? clock = null)
     {
         var services = new ServiceCollection();
+        services.AddSingleton(clock ?? TimeProvider.System);
         services.AddScfdListingContentSources();
         if (budget is not null)
             services.AddSingleton(budget);
@@ -500,6 +545,19 @@ public sealed class RentalTermsV2Tests
             Status = state, WindowStartUtc = DateTimeOffset.UnixEpoch, SpentMicroUsd = 10_000_000, LimitMicroUsd = 10_000_000,
             SoftMicroUsd = 8_000_000, ReadAtUtc = DateTimeOffset.UnixEpoch,
         });
+    }
+
+    /// <summary>A guard whose limit the calls in flight fill for good, so a reservation only ends with its token.</summary>
+    private sealed class FullBudget : IProcessingBudget
+    {
+        public Task<BudgetReading> ReadAsync(CancellationToken cancellationToken = default) => new FixedBudget(BudgetStatus.Open).ReadAsync(cancellationToken);
+
+        public async Task<BudgetReservation?> ReserveAsync(string useCase, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+
+            return null;
+        }
     }
 
     private sealed class SettlingBudget : IProcessingBudget
