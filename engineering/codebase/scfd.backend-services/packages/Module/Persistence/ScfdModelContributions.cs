@@ -17,7 +17,7 @@ internal static class ScfdModelContributions
             var enums = source.Select(contribution => contribution.ExternalType).Distinct().ToArray();
 
             if (enums.Length > 1)
-                throw new InvalidOperationException($"The content source '{source.Key}' is composed with two enums, {enums[0].FullName} and {enums[1].FullName}; a source key names one enum.");
+                throw new InvalidOperationException($"SCFD needs one enum per content source: '{source.Key}' is composed with two, {enums[0].FullName} and {enums[1].FullName}.");
         }
 
         foreach (var external in all.GroupBy(contribution => contribution.ExternalType))
@@ -25,7 +25,7 @@ internal static class ScfdModelContributions
             var keys = external.Select(contribution => contribution.Key).Distinct(StringComparer.Ordinal).ToArray();
 
             if (keys.Length > 1)
-                throw new InvalidOperationException($"The enum {external.Key.FullName} is composed under two content sources, '{keys[0]}' and '{keys[1]}'; an enum belongs to one source.");
+                throw new InvalidOperationException($"SCFD needs one content source per enum: {external.Key.FullName} is composed under two, '{keys[0]}' and '{keys[1]}'.");
         }
     }
 

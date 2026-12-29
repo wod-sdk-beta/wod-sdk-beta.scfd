@@ -129,11 +129,19 @@ public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallen
     private static string TextOf(string html) =>
         Spaces().Replace(WebUtility.HtmlDecode(Markup().Replace(html, " ")), " ").Trim();
 
+    // Where a title's part begins, and where it ends; a price or "free" after the end tells an entrance from a sign-in.
+    private const string TitleStart = @"(?:^|[|·•:»–—-]\s*)";
+    private const string TitleEnd = @"\s*(?:$|[|·•»–—-](?!\s*(?:свобод|бесплат|платн|bepul|tekin|free\b|\d[\d\s.,:]*(?:$|[|+₽$₸]|so.?m|сум|руб|тенге|uzs))))";
+
     // A title, or a part of it between separators, that asks to sign in; "вход" and "kirish" also name an entrance and its price.
     [GeneratedRegex(
-        @"(?:^|[|·•:»–—-]\s*)(?:please )?(?:log|sign)[ -]?in (?:to|or|with|page|required)\b|\b(?:log|sign)[ -]?in\s*(?:$|[|·•:»–—-])"
-        + @"|(?:^|[|·•:»–—-]\s*)(?:вход|войти)(?: в (?:свой |ваш )?(?:личн|кабинет|аккаунт|систем|профил|уч[её]тн)| на сайт\b|\s*(?:$|[|·•»–—-]))"
-        + @"|(?:^|[|·•:»–—-]\s*)(?:(?:tizim|sayt|(?:shaxsiy )?kabinet|profil|akkaunt)ga )?kirish\s*(?:$|[|·•»–—-])",
+        TitleStart + @"(?:please )?(?:log|sign)[ -]?in (?:to|or|with|page|required)\b|\b(?:log|sign)[ -]?in\s*(?:$|[|·•:»–—-])"
+        + @"|\b(?:log|sign)[ -]?in\s*(?:[/,&]|and\b)\s*(?:sign[ -]?up|regist|create)"
+        + "|" + TitleStart + @"(?:вход|войти)(?: в (?:свой |ваш )?(?:личн|кабинет|аккаунт|систем|профил|уч[её]тн)| на сайт\b"
+        + @"|\s*(?:[/,&]|и\b|или\b)\s*(?:за)?регистр|" + TitleEnd + ")"
+        + "|" + TitleStart + @"регистрация\s*(?:[/,&]|и\b|или\b)\s*вход" + TitleEnd
+        + "|" + TitleStart + @"(?:(?:tizim|sayt|(?:shaxsiy )?kabinet|profil|akkaunt)ga )?kirish"
+        + @"(?:\s*(?:[/,&]|va\b|yoki\b)\s*ro.?yxat|" + TitleEnd + ")",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SignInTitle();
 

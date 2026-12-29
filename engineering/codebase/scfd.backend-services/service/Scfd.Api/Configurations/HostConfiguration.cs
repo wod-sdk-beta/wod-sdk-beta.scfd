@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 using WoD.Sdk.Beta.Be.Meta;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources.Enums;
+using WoD.Sdk.Beta.Be.Mediator;
 
 namespace Scfd.Api.Configurations;
 
@@ -33,9 +34,12 @@ public static partial class HostConfiguration
             .Validate(options => Enum.IsDefined(options.DefaultModelProcessingMode), "Scfd:ContentSources:DefaultModelProcessingMode must be Off, Manual or Auto.")
             .ValidateOnStart();
         // An unknown audience composes the public host; `config check` reports it and the boot refuses it.
-        return ScfdSourcesSettings.ReadAudience(builder.Configuration) is ContentSourceAudienceType.Internal
-            ? builder.AddContentSources().AddProviderSettings().AddContentSourceAssets().AddContentSourceControllers()
-            : builder.AddPublicCatalog();
+        if (ScfdSourcesSettings.ReadAudience(builder.Configuration) is not ContentSourceAudienceType.Internal)
+            return builder.AddPublicCatalog();
+
+        // A choice of this host for its whole container; no registration of a source or a package makes it.
+        builder.Services.Configure<MediatorOptions>(options => options.ExceptionToResult = false);
+        return builder.AddContentSources().AddProviderSettings().AddContentSourceAssets().AddContentSourceControllers();
     }
 
     /// <summary>Runs startup tasks, then configures middleware and endpoints.</summary>
@@ -48,10 +52,9 @@ public static partial class HostConfiguration
         // A failed sync stops startup here; the sync logged its own terminal event, so this message carries no error text.
         if (await app.Services.SyncScfdContentPackagesAsync(app.Lifetime.ApplicationStopping)
             is not Result<ContentPackageSyncSummary>.Success { Value: var synced })
-            throw new InvalidOperationException("The content package sync failed, so startup stopped before the catalog and pipeline steps.");
+            throw new InvalidOperationException("SCFD stopped its start before the catalog and pipeline steps: the content package sync failed, as its event says.");
 
         await app.Services.ReconcileScfdContentSourceCatalogAsync(synced.AcceptedContentSourceIds, app.Lifetime.ApplicationStopping);
-        await app.Services.ReconcileScfdContentSourceSectionsAsync(synced.AcceptedContentSourceIds, app.Lifetime.ApplicationStopping);
         await app.SeedPipelineStagesAsync(synced.AcceptedContentSourceIds, app.Lifetime.ApplicationStopping);
         app.MapAiApiForOperators();
         return app;
