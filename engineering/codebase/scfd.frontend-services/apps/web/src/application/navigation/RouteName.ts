@@ -30,6 +30,10 @@ export const RouteName = {
   Pipelines: 'pipelines',
   /** Refers to the pipeline route. */
   Pipeline: 'pipeline',
+  /** Refers to the pipeline canvas route. */
+  PipelineCanvas: 'pipeline-canvas',
+  /** Refers to the pipeline overview route. */
+  PipelineOverview: 'pipeline-overview',
   /** Refers to the pipeline logs route. */
   PipelineLogs: 'pipeline-logs',
   /** Refers to the pipeline discoveries route. */
@@ -38,6 +42,10 @@ export const RouteName = {
   PipelineRun: 'pipeline-run',
   /** Refers to the pipeline stage route. */
   PipelineStage: 'pipeline-stage',
+  /** Refers to the pipeline stage canvas route. */
+  PipelineStageCanvas: 'pipeline-stage-canvas',
+  /** Refers to the pipeline stage overview route. */
+  PipelineStageOverview: 'pipeline-stage-overview',
   /** Refers to the pipeline stage logs route. */
   PipelineStageLogs: 'pipeline-stage-logs',
   /** Refers to the pipeline stage discoveries route. */

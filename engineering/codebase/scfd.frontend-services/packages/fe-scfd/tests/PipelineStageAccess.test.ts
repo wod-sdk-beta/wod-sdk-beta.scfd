@@ -1,11 +1,15 @@
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
 import PipelinePanel from '../src/admin/scfdConsole/PipelinePanel.vue';
 import type { ScfdConsole } from '../src/admin';
 import type { PipelineStageModel } from '../src/contracts/PipelineStagesModel';
 import { createScfdClient } from '../src/kit';
+import { StageLimits } from './StageLimits';
+import { loadViews } from './LoadedViews';
+
+beforeAll(loadViews);
 
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
@@ -17,6 +21,7 @@ const stages: PipelineStageModel[] = [
     type: 'postContentProcessing',
     isAvailable: true,
     options: { batchSize: 10, processor: 'saved-reading@1' },
+    limits: StageLimits.postContentProcessing,
     runs: [],
     processorKeys: ['saved-reading@1'],
     processorLabels: { 'saved-reading@1': 'Saved reading' },
@@ -85,7 +90,9 @@ async function mountStage(
         { client: createScfdClient({ fetch }), isOperator, permissions },
         {
           default: ({ session }: { session: ScfdConsole }) =>
-            session.connected.value ? h(PipelinePanel, { pipelineId: 'pipeline-1', stage: kind }) : null,
+            session.connected.value
+              ? h(PipelinePanel, { pipelineId: 'pipeline-1', stage: kind, tab: 'overview' })
+              : null,
         },
       ),
   });
@@ -147,6 +154,7 @@ describe('stage requests settings', () => {
     type: 'postFollowUpCapture',
     isAvailable: true,
     options: { batchSize: 50, gapMs: 250, parallel: 4 },
+    limits: StageLimits.postFollowUpCapture,
     schedule: { ...schedule, type: 'postFollowUpCapture', stage: { batchSize: 50, gapMs: 250, parallel: 4 } },
     runs: [],
   };
@@ -154,6 +162,7 @@ describe('stage requests settings', () => {
     type: 'postPreviewCapture',
     isAvailable: true,
     options: { batchSize: 5, walkType: 'full', gapMs: 100 },
+    limits: StageLimits.postPreviewCapture,
     schedule: {
       ...schedule,
       type: 'postPreviewCapture',

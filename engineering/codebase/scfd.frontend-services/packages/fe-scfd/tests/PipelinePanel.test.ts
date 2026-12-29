@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
 import PipelinePanel from '../src/admin/scfdConsole/PipelinePanel.vue';
@@ -9,6 +9,10 @@ import type { PipelineStageKind, PipelineStageModel } from '../src/contracts/Pip
 import { createScfdClient } from '../src/kit';
 import { FetchOutcomeType } from '../src/contracts';
 import { spokenText } from './SpokenText';
+import { StageLimits } from './StageLimits';
+import { loadViews } from './LoadedViews';
+
+beforeAll(loadViews);
 
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
@@ -40,11 +44,26 @@ const stages: PipelineStageModel[] = [
     type: 'postContentProcessing',
     isAvailable: true,
     options: { batchSize: 10, processor: 'rental-terms@2', model: 'claude-haiku-5-5' },
+    limits: StageLimits.postContentProcessing,
     runs: [],
     operationKeys: ['load-capture', 'call-model', 'save-result'],
   },
-  { type: 'postPreviewCapture', isAvailable: true, options: { batchSize: 5 }, runs: [] },
-  { type: 'postFollowUpCapture', isAvailable: true, options: { batchSize: 20 }, pending: 4, runs: [] },
+  {
+    type: 'postPreviewCapture',
+    isAvailable: true,
+    options: { batchSize: 5 },
+    limits: StageLimits.postPreviewCapture,
+    runs: [],
+    operationKeys: ['fetch'],
+  },
+  {
+    type: 'postFollowUpCapture',
+    isAvailable: true,
+    options: { batchSize: 20 },
+    limits: StageLimits.postFollowUpCapture,
+    pending: 4,
+    runs: [],
+  },
 ];
 
 interface Setup {
@@ -53,9 +72,10 @@ interface Setup {
   readonly autoOff?: boolean;
   /** This host has not loaded the source's package, so its stages have no run capability. */
   readonly unloaded?: boolean;
+  readonly lastRun?: RunModel;
 }
 
-function fetchOf({ runsFail = () => false, autoOff = false, unloaded = false }: Setup) {
+function fetchOf({ runsFail = () => false, autoOff = false, unloaded = false, lastRun = run }: Setup) {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'https://scfd.example.test');
     const reply = (data: unknown) => Response.json({ data });
@@ -108,14 +128,14 @@ function fetchOf({ runsFail = () => false, autoOff = false, unloaded = false }: 
     if (url.pathname === '/api/pipelines/pipeline-1/stages')
       return reply(unloaded ? stages.map((stage) => ({ ...stage, isAvailable: false })) : stages);
     if (url.pathname === '/api/runs')
-      return runsFail() ? Response.json({ title: 'Unavailable' }, { status: 503 }) : reply([run]);
-    if (url.pathname === '/api/runs/run-1') return reply(run);
+      return runsFail() ? Response.json({ title: 'Unavailable' }, { status: 503 }) : reply([lastRun]);
+    if (url.pathname === '/api/runs/run-1') return reply(lastRun);
     return reply([]);
   });
 }
 
 async function show(
-  props: { stage?: PipelineStageKind; tab?: 'overview' | 'logs'; runId?: string },
+  props: { stage?: PipelineStageKind; tab?: 'canvas' | 'overview' | 'logs'; runId?: string },
   setup: Setup = {},
 ) {
   const places: ConsolePlace[] = [];
@@ -134,7 +154,7 @@ async function show(
         { client: createScfdClient({ fetch }), navigation, isOperator: true },
         {
           default: ({ session }: { session: ScfdConsole }) =>
-            session.connected.value ? h(PipelinePanel, { pipelineId: 'pipeline-1', ...props }) : null,
+            session.connected.value ? h(PipelinePanel, { pipelineId: 'pipeline-1', tab: 'overview', ...props }) : null,
         },
       ),
   });
@@ -233,5 +253,14 @@ describe('run history', () => {
     await vi.waitFor(() =>
       expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe('Post Preview Capture'),
     );
+  });
+});
+
+describe('canvas', () => {
+  it('says in the lane why its run failed, also when no step recorded it', async () => {
+    const lastRun = { ...run, message: 'the worker stopped' };
+    const { wrapper } = await show({ tab: 'canvas' }, { lastRun });
+    const head = () => wrapper.get('[data-flow-lane="postPreviewCapture"] [data-flow-lane-head]').text();
+    await vi.waitFor(() => expect(head()).toContain('The worker stopped'));
   });
 });

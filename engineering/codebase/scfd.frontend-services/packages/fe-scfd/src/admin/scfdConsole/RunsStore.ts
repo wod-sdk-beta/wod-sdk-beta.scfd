@@ -4,6 +4,7 @@ import type { Result } from '@wod-sdk-beta/fe/foundation/results';
 import { ContentSourceStatus, RunStatus, WorkType, type RunModel } from '../../contracts';
 import type { ActionOptions, ActionStore } from './ActionStore';
 import { isActiveRun } from './ConsoleFormat';
+import { consoleTexts } from './ConsoleLanguage';
 import type { ConsolePool } from './ConsolePool';
 import type { ContentSourcesStore } from './ContentSourcesStore';
 import { runProblem } from './RunWords';
@@ -16,7 +17,7 @@ const WatchMissingMs = 10 * 60_000;
 export function createRunsStore(
   options: ScfdConsoleOptions,
   pool: ConsolePool,
-  { failure, mutate }: ActionStore,
+  { failure, mutate, report, write }: ActionStore,
   { contentSourceOf, overviewOf, sourceName }: ContentSourcesStore,
 ) {
   const { runs } = pool;
@@ -41,17 +42,10 @@ export function createRunsStore(
         continue;
       }
       watched.missingSince = undefined;
-      if (
-        run.status === RunStatus.Completed ||
-        run.status === RunStatus.Partial ||
-        run.status === RunStatus.Cancelled
-      ) {
-        watchedRuns.delete(id);
-        continue;
-      }
-      if (run.status !== RunStatus.Failed && run.status !== RunStatus.Interrupted) continue;
+      if (isActiveRun(run)) continue;
       watchedRuns.delete(id);
-      const title = `${sourceName(watched.contentSourceId)} collection failed`;
+      if (run.status !== RunStatus.Failed && run.status !== RunStatus.Interrupted) continue;
+      const title = consoleTexts().runs.actions.failed(sourceName(watched.contentSourceId));
       const problem = runProblem(run);
       const description = problem ? problem.sentence || problem.label : undefined;
       if (options.feedback)
@@ -61,7 +55,7 @@ export function createRunsStore(
   }
 
   function startRun(pipelineId: string, kind: WorkType = WorkType.Capture) {
-    return mutate((api, signal) => api.startRun(pipelineId, kind, signal), 'Collection queued.');
+    return mutate((api, signal) => api.startRun(pipelineId, kind, signal), consoleTexts().runs.actions.queued);
   }
 
   /** Queues the configured entry stage for each enabled section, including legacy capture. */
@@ -82,9 +76,21 @@ export function createRunsStore(
         }
         return last!;
       },
-      sections.length === 1 ? 'Source run queued.' : `${sections.length} source runs queued.`,
+      consoleTexts().runs.actions.sourceRunsQueued(sections.length),
       options,
     );
+  }
+
+  /** Cancels one run; resolves `true` once it stopped, and says why it did not. */
+  async function stopRun(id: string) {
+    const result = await write(
+      (api, signal) => api.cancelRun(id, signal),
+      (answer, isUnanswered) => {
+        // No answer is no refusal: the run may have stopped.
+        if (!answer.ok) report(answer.failure, isUnanswered ? undefined : consoleTexts().pipelines.stop.failed);
+      },
+    );
+    return result?.ok === true;
   }
 
   /** Cancels each active run of a source's sections as one action; resolves `true` once all stopped. */
@@ -106,7 +112,7 @@ export function createRunsStore(
         }
         return result!;
       },
-      'Collection stopped.',
+      consoleTexts().runs.actions.stopped,
       options,
     );
   }
@@ -115,6 +121,7 @@ export function createRunsStore(
     runsOf,
     startRun,
     collectNow,
+    stopRun,
     stopContentSourceRuns,
     reportWatchedRuns,
     reset() {

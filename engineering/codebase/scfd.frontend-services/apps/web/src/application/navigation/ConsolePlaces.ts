@@ -20,23 +20,35 @@ const ContentSourceTabRoutes: Record<ContentSourceTab, RouteName> = {
 
 /** The route of each tab of a pipeline's page. @internal */
 const PipelineTabRoutes: Record<PipelineTab, RouteName> = {
-  [PipelineTab.Overview]: RouteName.Pipeline,
+  [PipelineTab.Canvas]: RouteName.PipelineCanvas,
+  [PipelineTab.Overview]: RouteName.PipelineOverview,
   [PipelineTab.Logs]: RouteName.PipelineLogs,
   [PipelineTab.Discoveries]: RouteName.PipelineDiscoveries,
 };
 
 /** The route of each tab of a pipeline stage's page. @internal */
 const StageTabRoutes: Record<PipelineTab, RouteName> = {
-  [PipelineTab.Overview]: RouteName.PipelineStage,
+  [PipelineTab.Canvas]: RouteName.PipelineStageCanvas,
+  [PipelineTab.Overview]: RouteName.PipelineStageOverview,
   [PipelineTab.Logs]: RouteName.PipelineStageLogs,
   [PipelineTab.Discoveries]: RouteName.PipelineStageDiscoveries,
 };
+
+/** The query key of the runs a pipeline's canvas shows in place of the latest, once per run. */
+export const CanvasRunKey = 'run';
 
 /** Reads the route of a source tab; a tab the table does not know (a stale link) falls back to Overview. @internal */
 function contentSourceTabRoute(tab: string | undefined) {
   return tab !== undefined && Object.hasOwn(ContentSourceTabRoutes, tab)
     ? ContentSourceTabRoutes[tab as ContentSourceTab]
     : ContentSourceTabRoutes[ContentSourceTab.Overview];
+}
+
+/** The route of a pipeline's place: its run, its named view, or the page that picks its own first view. @internal */
+function pipelineRoute({ run, stage, tab }: Extract<ConsolePlace, { kind: typeof PlaceKind.Pipeline }>) {
+  if (run) return stage ? RouteName.PipelineStageRun : RouteName.PipelineRun;
+  if (tab) return (stage ? StageTabRoutes : PipelineTabRoutes)[tab];
+  return stage ? RouteName.PipelineStage : RouteName.Pipeline;
 }
 
 /** Resolves a console place, as the shared panels name it, to this app's route. */
@@ -63,16 +75,13 @@ export function placeLocation(place: ConsolePlace): RouteLocationRaw {
       };
     case PlaceKind.Pipeline:
       return {
-        name: place.run
-          ? place.stage
-            ? RouteName.PipelineStageRun
-            : RouteName.PipelineRun
-          : (place.stage ? StageTabRoutes : PipelineTabRoutes)[place.tab ?? PipelineTab.Overview],
+        name: pipelineRoute(place),
         params: {
           id: place.id,
           ...(place.stage ? { stage: place.stage } : {}),
           ...(place.run ? { runId: place.run } : {}),
         },
+        ...(place.canvasRuns?.length ? { query: { [CanvasRunKey]: [...place.canvasRuns] } } : {}),
       };
     case PlaceKind.Subject:
       return { name: RouteName.Subject, params: { id: place.id } };

@@ -1,5 +1,7 @@
 /** Defines the views of one pipeline or stage. */
 export const PipelineTab = {
+  /** Refers to the canvas tab. */
+  Canvas: 'canvas',
   /** Refers to the overview tab. */
   Overview: 'overview',
   /** Refers to the logs tab. */

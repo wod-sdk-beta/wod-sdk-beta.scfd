@@ -43,7 +43,12 @@ function pick(value: Value | null) {
     <SelectPickerTrigger v-bind="{ 'aria-label': props.label }" class="min-w-0">
       <SelectPickerValue :placeholder="props.placeholder" />
     </SelectPickerTrigger>
-    <SelectPickerContent :is-searchable="props.isSearchable" :has-trigger-width="props.hasTriggerWidth">
+    <!-- A window as low as a phone on its side has no room for the list's own height. -->
+    <SelectPickerContent
+      :is-searchable="props.isSearchable"
+      :has-trigger-width="props.hasTriggerWidth"
+      class="[@media(max-height:499px)]:[&_[role=listbox]]:max-h-40"
+    >
       <SelectPickerItem v-for="option in options" :key="option.itemKey" v-bind="option" />
     </SelectPickerContent>
   </SelectPicker>

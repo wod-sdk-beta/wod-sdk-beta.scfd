@@ -7,6 +7,7 @@ import type { PipelineStageModel } from '../src/contracts/PipelineStagesModel';
 import type { ConsolePlace, ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import { runKindWords } from '../src/admin/scfdConsole/PipelineActivity';
 import PipelineStageCard from '../src/admin/scfdConsole/PipelineStageCard.vue';
+import { StageLimits } from './StageLimits';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -38,6 +39,7 @@ const followUp: PipelineStageModel = {
   type: 'postFollowUpCapture',
   isAvailable: true,
   options: { batchSize: 20 },
+  limits: StageLimits.postFollowUpCapture,
   pending: 12,
   failed: 3,
   runs: [run],
@@ -46,12 +48,20 @@ const followUp: PipelineStageModel = {
 /** Mounts one card over a session that may or may not run stages; `startRun` answers the card's Run now. */
 function show(
   stage: PipelineStageModel,
-  { can = false, startRun = vi.fn(), save = vi.fn(), unavailableReason = '' } = {},
+  {
+    can = false,
+    isOperator = false,
+    startRun = vi.fn(),
+    stopRun = vi.fn(async () => true),
+    save = vi.fn(),
+    unavailableReason = '',
+  } = {},
 ) {
   const places: ConsolePlace[] = [];
   session = {
     can: () => can,
-    canOperate: ref(false),
+    canOperate: ref(isOperator),
+    stopRun,
     client: shallowRef({ startRun, pipelineStages: { save } }),
     pending: ref(false),
     writeStage: (write: (api: unknown, signal: AbortSignal) => unknown) =>
@@ -96,6 +106,7 @@ describe('stage card', () => {
       type: 'postFollowUpCapture',
       isAvailable: true,
       options: { batchSize: 20 },
+      limits: StageLimits.postFollowUpCapture,
       runs: [run],
     };
     expect(show(noBacklog).wrapper.find('[data-stage-queue]').exists()).toBe(false);
@@ -114,11 +125,30 @@ describe('stage card', () => {
     expect(show({ ...followUp, runs: [] }).wrapper.text()).toContain('No runs yet.');
   });
 
+  it('takes the batch up to the limit the server publishes, with a model or without', () => {
+    for (const model of [undefined, 'claude-haiku-5-5']) {
+      const { wrapper } = show(
+        {
+          type: 'postContentProcessing',
+          isAvailable: true,
+          options: { batchSize: 10, processor: 'rental-terms@2', model },
+          limits: { ...StageLimits.postContentProcessing, maxBatchSize: 1500 },
+          runs: [],
+        },
+        { can: true },
+      );
+      const batch = wrapper.get('input[type="number"]');
+      expect(batch.attributes('max'), model).toBe('1500');
+      expect(wrapper.text()).toContain('1–1500 posts per run');
+    }
+  });
+
   it('shows the model and the processor of a Post Content Processing stage', () => {
     const { wrapper } = show({
       type: 'postContentProcessing',
       isAvailable: true,
       options: { batchSize: 10, processor: 'rental-terms@2', model: 'claude-haiku-5-5', promptVersion: 3 },
+      limits: StageLimits.postContentProcessing,
       runs: [],
       processorKeys: ['rental-terms@2'],
       processorLabels: { 'rental-terms@2': 'Rental terms' },
@@ -154,6 +184,64 @@ describe('stage card', () => {
     await flushPromises();
     expect(save).toHaveBeenCalledOnce();
     expect(startRun).not.toHaveBeenCalled();
+  });
+
+  describe('Stop', () => {
+    const working = { ...followUp, runs: [{ ...run, status: 'running' as const, finishedAtUtc: undefined }] };
+    const stopOf = (wrapper: ReturnType<typeof show>['wrapper']) => wrapper.find('footer [data-stop-run]');
+    const answer = (label: string) =>
+      [...document.body.querySelectorAll<HTMLElement>('[role="alertdialog"] button')]
+        .find((button) => button.textContent?.trim() === label)!
+        .click();
+
+    it('stands beside Run now while the run works, for an operator who may run stages', () => {
+      const shown = { can: true, isOperator: true };
+      expect(stopOf(show(working, shown).wrapper).attributes('aria-label')).toBe(
+        'Stop the run of Post FollowUp Capture',
+      );
+      expect(stopOf(show(followUp, shown).wrapper).exists()).toBe(false);
+      expect(stopOf(show(working, { ...shown, isOperator: false }).wrapper).exists()).toBe(false);
+      expect(
+        show(working, { ...shown, can: false })
+          .wrapper.find('[data-stop-run]')
+          .exists(),
+      ).toBe(false);
+    });
+
+    it('stops the run only after the question, and reads the stage again', async () => {
+      let settle: (isStopped: boolean) => void = () => {};
+      const stopRun = vi.fn(() => new Promise<boolean>((resolve) => (settle = resolve)));
+      const { wrapper } = show(working, { can: true, isOperator: true, stopRun });
+      await stopOf(wrapper).trigger('click');
+      await flushPromises();
+      expect(document.body.querySelector('[role="alertdialog"]')!.textContent).toContain('keeps what it has saved');
+      answer('Keep running');
+      await flushPromises();
+      expect(stopRun).not.toHaveBeenCalled();
+
+      await stopOf(wrapper).trigger('click');
+      await flushPromises();
+      answer('Stop');
+      await flushPromises();
+      expect(stopRun).toHaveBeenCalledExactlyOnceWith('run-1');
+      expect(stopOf(wrapper).attributes('aria-busy')).toBe('true');
+      expect(wrapper.emitted('updated')).toBeUndefined();
+      settle(true);
+      await flushPromises();
+      expect(wrapper.emitted('updated')).toHaveLength(1);
+      expect(stopOf(wrapper).attributes('disabled')).toBeDefined();
+    });
+
+    it('can be pressed again after the server refused it', async () => {
+      const stopRun = vi.fn(async () => false);
+      const { wrapper } = show(working, { can: true, isOperator: true, stopRun });
+      await stopOf(wrapper).trigger('click');
+      await flushPromises();
+      answer('Stop');
+      await flushPromises();
+      expect(stopOf(wrapper).attributes('disabled')).toBeUndefined();
+      expect(wrapper.emitted('updated')).toBeUndefined();
+    });
   });
 
   it("shows the server's own reason when a run is refused", async () => {

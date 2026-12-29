@@ -125,7 +125,7 @@ test('keyboard focus: a 2px ring on a link, a tile, a subject row and a calendar
   };
   for (const [path, target] of [
     [`/subjects/${id('900')}`, (page: Page) => page.getByRole('link', { name: 'All subjects' })],
-    [Pipeline, (page: Page) => page.locator('[data-run-facts] a').first()],
+    [`${Pipeline}/overview`, (page: Page) => page.locator('[data-run-facts] a').first()],
     ['/settings/media', (page: Page) => page.locator('[data-tile]').first()],
   ] as const) {
     const page = await open(browser, path, 1440);
@@ -199,7 +199,7 @@ const CardPages = {
   'source pipelines': [`${Afisha}/pipelines`, 'main h2'],
   'Instagram pipelines': [`${source('202')}/pipelines`, 'main h2'],
   subject: [`/subjects/${id('900')}`, 'main h2'],
-  pipeline: [Pipeline, 'main h2'],
+  pipeline: [`${Pipeline}/overview`, 'main h2'],
   'pipeline discoveries': [`${Pipeline}/discoveries`, 'main h2'],
 } as const;
 
@@ -264,7 +264,7 @@ test('settings, subject and pipeline: their 22rem side columns, and what a narro
 
   for (const [path, name] of [
     [`/subjects/${id('900')}`, 'Subject facts'],
-    [`${Pipeline}/stages/postContentProcessing`, 'Stage'],
+    [`${Pipeline}/stages/postContentProcessing/overview`, 'Stage'],
   ] as const) {
     const desktop = await open(browser, path, 1440);
     const facts = desktop.locator(`aside[aria-label="${name}"]`);
@@ -279,7 +279,7 @@ test('settings, subject and pipeline: their 22rem side columns, and what a narro
     await desktop.context().close();
   }
 
-  const pipeline = await open(browser, Pipeline, 1440);
+  const pipeline = await open(browser, `${Pipeline}/overview`, 1440);
   const stages = pipeline.locator('section[aria-label="Section pipelines"] > *');
   await expect(stages).toHaveCount(3);
   const tops = await stages.evaluateAll((all) => all.map((card) => card.getBoundingClientRect().top));
@@ -554,7 +554,7 @@ test('runs filters: on a desktop the chips and the count keep one strip', async 
 });
 
 test('stage schedule: on the narrowest phone the title stops short of the close button', async ({ browser }) => {
-  const page = await open(browser, Pipeline, 320);
+  const page = await open(browser, `${Pipeline}/overview`, 320);
   await page
     .getByRole('button', { name: /^Schedule for/ })
     .first()

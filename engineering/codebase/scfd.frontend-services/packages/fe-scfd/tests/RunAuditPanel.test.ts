@@ -142,6 +142,18 @@ describe('run page', () => {
     expect(header.get('[data-fact="requests"]').text()).toContain('3');
   });
 
+  it('opens this run on the canvas of its stage', async () => {
+    const { wrapper, places } = await showRunPage();
+    expect(wrapper.get('header').text()).toContain('Show on the canvas');
+    expect(places).toContainEqual({
+      kind: 'pipeline',
+      id: 'pipeline-1',
+      stage: 'postFollowUpCapture',
+      tab: 'canvas',
+      canvasRuns: ['run-1'],
+    });
+  });
+
   it('lists one row per work item with its final attempt first and the earlier ones folded', async () => {
     const { wrapper } = await showRunPage();
     const section = wrapper.get('[aria-label="Step attempts"]');

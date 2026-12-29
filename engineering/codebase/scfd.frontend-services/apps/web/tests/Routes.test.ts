@@ -48,7 +48,8 @@ const places = [
   [`${Afisha}/runs`, 'Afisha.uz', 'Afisha.uz', 'Runs', 'Website'],
   [`${Afisha}/settings`, 'Afisha.uz', 'Afisha.uz', 'Reading', 'Website'],
   ['/pipelines', 'Pipelines', 'Pipelines', 'Pipelines', 'Pipelines'],
-  [FashionPipeline, 'Fashion', 'Fashion', 'Section pipelines', 'Fashion'],
+  [FashionPipeline, 'Fashion', 'Fashion', 'Steps of the pipeline Fashion', 'Fashion'],
+  [`${FashionPipeline}/overview`, 'Fashion', 'Fashion', 'Section pipelines', 'Overview'],
   ['/subjects', 'Subjects', 'Subjects', 'Subjects', 'Subjects'],
   [`/subjects/${FashionWeek}`, 'Tashkent Fashion Week', 'Subjects', 'Subject facts', 'Subjects'],
   ['/subscribers', 'Subscribers', 'Subscribers', 'Subscribers', 'Subscribers'],
@@ -175,12 +176,14 @@ describe('console routes', () => {
     await vi.waitFor(() => expect(wrapper.find(pipeline).exists()).toBe(true));
     await wrapper.get(pipeline).trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(FashionPipeline));
+    const views = () => wrapper.get('nav[aria-label="Pipeline views"]');
+    await vi.waitFor(() => expect(views().get('[aria-current="page"]').text()).toBe('Canvas'));
+    await views().get(`a[href="${FashionPipeline}/overview"]`).trigger('click');
     await vi.waitFor(() =>
       expect(
         wrapper.find('[aria-label="Section pipelines"] a[aria-label="Open Post Content Processing pipeline"]').exists(),
       ).toBe(true),
     );
-    const views = () => wrapper.get('nav[aria-label="Pipeline views"]');
     expect(views().get('[aria-current="page"]').text()).toBe('Overview');
     await views().get(`a[href="${FashionPipeline}/discoveries"]`).trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(`${FashionPipeline}/discoveries`));
@@ -202,12 +205,14 @@ describe('console routes', () => {
     expect(sidebar().get('[aria-current="page"]').attributes('href')).toBe('/subscribers');
     await sidebar().get('a[aria-label="Open Fashion pipelines"]').trigger('click');
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(FashionPipeline));
+    await views().get(`a[href="${FashionPipeline}/overview"]`).trigger('click');
     const node = '[aria-label="Section pipelines"] a[aria-label="Open Post FollowUp Capture pipeline"]';
     await vi.waitFor(() => expect(wrapper.find(node).exists()).toBe(true));
     await wrapper.get(node).trigger('click');
     await vi.waitFor(() =>
       expect(router.currentRoute.value.path).toBe(`${FashionPipeline}/stages/postFollowUpCapture`),
     );
+    await views().get(`a[href="${FashionPipeline}/stages/postFollowUpCapture/overview"]`).trigger('click');
     await vi.waitFor(() =>
       expect(wrapper.find('[aria-label="Pipeline steps"] [data-operation="save-capture"]').exists()).toBe(true),
     );
@@ -222,6 +227,38 @@ describe('console routes', () => {
     );
   });
 
+  it('opens the runs a canvas is linked with, and goes back to the latest', async () => {
+    const pipeline = '/pipelines/00000000-0000-4000-8000-000000000008';
+    const earlier = '00000000-0000-4000-8002-000000000001';
+    const { router, wrapper } = await renderAt(`${pipeline}/canvas?run=${earlier}`);
+    const lane = () => wrapper.get('[data-flow-lane="postContentProcessing"] [data-flow-lane-head]');
+    await vi.waitFor(() => expect(lane().text()).toContain('partial'), { timeout: 5000 });
+    const stage = lane().get(`a[href^="${pipeline}/stages/postContentProcessing/canvas"]`);
+    expect(stage.attributes('href')).toContain(`?run=${earlier}`);
+
+    await lane().get('[data-run-picker]').trigger('click');
+    const latest = () =>
+      [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((option) =>
+        option.textContent?.includes('Follow the latest run'),
+      );
+    await vi.waitFor(() => expect(latest()).toBeDefined());
+    latest()!.click();
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(`${pipeline}/canvas`));
+    await vi.waitFor(() => expect(lane().text()).not.toContain('partial'));
+    router.back();
+    await vi.waitFor(() => expect(router.currentRoute.value.query).toEqual({ run: earlier }));
+    await vi.waitFor(() => expect(lane().text()).toContain('partial'));
+  });
+
+  it('links a run’s log to the canvas of that run', async () => {
+    const pipeline = '/pipelines/00000000-0000-4000-8000-000000000008';
+    const run = '00000000-0000-4000-8002-000000000001';
+    const { wrapper } = await renderAt(`${pipeline}/stages/postContentProcessing/runs/${run}`);
+    const canvas = `a[href="${pipeline}/stages/postContentProcessing/canvas?run=${run}"]`;
+    await vi.waitFor(() => expect(wrapper.find(canvas).exists()).toBe(true), { timeout: 5000 });
+    expect(wrapper.get(canvas).text()).toBe('Show on the canvas');
+  });
+
   it('opens stage details from the source card and edits its schedule in a dialog', async () => {
     const { router, wrapper } = await renderAt(`${Afisha}/pipelines`);
     const link = 'a[aria-label="Open Post Preview Capture pipeline"]';
@@ -234,6 +271,7 @@ describe('console routes', () => {
     const stageCrumb = wrapper.get('[data-app-frame-bar] [data-trail="full"] [aria-current="page"]');
     expect(stageCrumb.get('[aria-hidden="true"]').text()).toBe('PPC');
     expect(spokenText(stageCrumb.element)).toBe('Post Preview Capture');
+    await router.push(`${FashionPipeline}/stages/postPreviewCapture/overview`);
     const settings = 'button[aria-label="Schedule for Post Preview Capture"]';
     await vi.waitFor(() => expect(wrapper.find(settings).exists()).toBe(true));
     expect(wrapper.get(settings).element.closest('article')?.querySelector('input[type="number"]')).toBeNull();
@@ -355,7 +393,7 @@ describe('console routes', () => {
   });
 
   it('lets the operator disable an on-demand stage and pause its subscribed pipeline', async () => {
-    const { router, wrapper } = await renderAt(`${FashionPipeline}/stages/postContentProcessing`);
+    const { router, wrapper } = await renderAt(`${FashionPipeline}/stages/postContentProcessing/overview`);
     const stageButton = (label: string) => `button[aria-label="${label} post content processing stage"]`;
     const run = 'button[aria-label="Run post content processing now"]';
     await vi.waitFor(() => expect(wrapper.find(stageButton('Disable')).exists()).toBe(true));
@@ -373,12 +411,12 @@ describe('console routes', () => {
     await vi.waitFor(() => expect(control('Pause pipeline')).toBeDefined());
   });
 
-  it('limits the Post Content Processing batch when a model is selected', async () => {
-    const { wrapper } = await renderAt(`${FashionPipeline}/stages/postContentProcessing`);
+  it('takes the Post Content Processing batch the server accepts, and keeps it when a model is selected', async () => {
+    const { wrapper } = await renderAt(`${FashionPipeline}/stages/postContentProcessing/overview`);
     const settings = 'button[aria-label="Schedule for Post Content Processing"]';
     await vi.waitFor(() => expect(wrapper.find(settings).exists()).toBe(true));
     const batch = wrapper.get<HTMLInputElement>('input[aria-label="Batch size for Post Content Processing"]');
-    expect(batch.element.max).toBe('100');
+    expect(batch.element.max).toBe('2000');
     await batch.setValue('40');
     const form = batch.element.closest('form')!;
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -406,10 +444,11 @@ describe('console routes', () => {
     enter('Model route', 'groq/test-model');
     enter('Prompt version', '1');
     await flushPromises();
-    expect(dialog.textContent).toContain('The model will run with a batch of 20 posts.');
     dialog.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(batch.element.max).toBe('20'));
-    expect(batch.element.value).toBe('20');
+    await vi.waitFor(() => expect(document.body.querySelector('[role="dialog"]')).toBeNull());
+    await vi.waitFor(() => expect(wrapper.get('[data-stage-model]').text()).toContain('test-model'));
+    expect(batch.element.max).toBe('2000');
+    expect(batch.element.value).toBe('40');
   });
 
   it('ends the bar with the account menu and collapses the sidebar to a remembered rail', async () => {
@@ -686,12 +725,15 @@ describe('signing in', () => {
   });
 
   it('returns a person whose session ended to the page and filters they had', async () => {
+    // The clock is ours, so the poll that finds the session gone comes at once.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const session = identityApi(true);
     const path = '/pipelines?q=Anons&filter=attention';
     const { wrapper } = await renderAt(path);
     await vi.waitFor(() => expect(wrapper.find('[aria-label="Pipelines"]').exists()).toBe(true));
     session.signedIn = false;
-    await vi.waitFor(() => expect(signInOf(wrapper)).toBeDefined(), { timeout: 8000 });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(signInOf(wrapper)).toBeDefined();
     expect(returnUrlOf(wrapper)).toBe(path);
-  }, 10_000);
+  });
 });
