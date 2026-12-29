@@ -24,8 +24,6 @@ headings and sentences.
 | Post FollowUp Capture | PFC | optional: opens each previewed post's own page and captures the rest | `PostFollowUpCapture` · `postFollowUpCapture` |
 | Post Content Processing | PCP | runs the stage's processor over saved captures: a saved-reading summary or rental terms; AI tags and extraction are separate passes | `PostContentProcessing` · `postContentProcessing` |
 
-- Migration `035-stage-names` converted the stored `discover`, `harvest` and `process` values to the new names.
-
 - A preview is partial or full, by source (developer, 2026-11-30):
   - partial on paginated web sources (OLX, Afisha): the preview captures only the post link, and the follow-up
     capture reads the post's own page;

@@ -6,7 +6,7 @@ records the choice, and an off source never schedules, captures, is processed by
 
 | Implements (Abstractions) | Over |
 |---|---|
-| `Sources.IContentSourceCatalog` (implemented by `sources/Module`) · `IContentSourceCatalogRecords` → `PostgresContentSourceCatalogRepository` · `CatalogContentSourceModel` | `scfd.catalog_sources`, `scfd.content_source_settings.catalog_key` (migration `019-source-catalog`) |
+| `Sources.IContentSourceCatalog` (implemented by `sources/Module`) · `IContentSourceCatalogRecords` → `PostgresContentSourceCatalogRepository` · `CatalogContentSourceModel` | `scfd.catalog_sources`, `scfd.content_source_settings.catalog_key` (migration `003-content-sources`) |
 
 - Table: `scfd.catalog_sources` (`key` pk, `is_turned_on`, `updated_at`, `updated_by`), one record per entry the instance decided
   on. No record and no stamped source is `new`; a stamped source with no record reads `on`. For the gate a source with no `catalog_key`, or an entry with no record, is on.

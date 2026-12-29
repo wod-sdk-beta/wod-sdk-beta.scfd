@@ -118,7 +118,7 @@ from a site.
 
 ## History
 
-- Migration `002-drop-escalation` removed the route ladder: a challenge, block or rate limit backs the host off and
+- There is no route ladder: a challenge, block or rate limit backs the host off and
   never climbs to another route to get past it.
 - Routes are fixed per host (`sources/Integrations/integrations.md`): a configured route that fails returns capability
   unavailable and never falls back to another.

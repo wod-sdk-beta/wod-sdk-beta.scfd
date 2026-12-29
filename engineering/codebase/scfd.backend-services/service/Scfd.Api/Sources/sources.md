@@ -1,7 +1,6 @@
 # Sources/
 
-The `sources` host verb (`ContentSourcesVerb`) supports offline upgrades, processing mode reports and catalog
-switches. The `processing` and `catalog` commands mirror `GET api/content-sources` and
+The `sources` host verb (`ContentSourcesVerb`) supports processing mode reports and catalog switches. The `processing` and `catalog` commands mirror `GET api/content-sources` and
 `GET|PUT api/content-sources/catalog` without an operator token. Package sync initializes each new source's
 processing mode from the host's `DefaultModelProcessingMode` and preserves existing source settings. No verb or
 route changes a stored mode. See `engineering/development/source-catalog.md` for the catalog gates.
@@ -11,14 +10,6 @@ route changes a stored mode. See `engineering/development/source-catalog.md` for
 - the sources are one shared pool, so the verb takes no tenant
 - a `key` that matches several sources is refused, and nothing is listed until every selector has resolved
 - exit codes: `0` done, `1` refused or nothing selected, `2` usage
-
-## prepare-upgrade
-
-`dotnet Scfd.Api.dll sources prepare-upgrade --confirm <database> [--repair-037]` prepares an existing
-database offline. It writes progress to stdout and refusals to stderr. Run it from the new image before
-the migration job and host startup. Follow
-[Upgrade a legacy database](../../../../../deployment/deployment.md#upgrade-a-legacy-database)
-for the supported journals, Files access, recovery and the remaining migration steps.
 
 ## catalog
 

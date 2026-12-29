@@ -17,14 +17,14 @@ not accept fails the sync at the `Categories` stage. The sync deletes no row.
 
 Every row stores the binding's `CategorySetKey` in `category_set_key`. The key names what the source's member names
 mean, and it outlives a rename of the enum. A write is refused with `CategorySetChanged`, before any row is written, when
-the source's rows hold another key; the sync then fails at the `Categories` stage and the host does not start. Rows stored
-before `112` hold none and take the declared key at their next sync.
+the source's rows hold another key; the sync then fails at the `Categories` stage and the host does not start. A row
+that holds none takes the declared key at its next sync.
 
 [PostgresContentSourceCategoryRepository](Repositories/PostgresContentSourceCategoryRepository.cs) limits reads,
 counts and existence checks to the sources the [EF model](../Persistence/persistence.md) maps. With no bindings,
 reads are empty. A write for an unmapped source or a mismatched enum fails validation.
 
-Migration 091 keeps member uniqueness immediate and defers route uniqueness per source until commit. This lets
+Member uniqueness is immediate and route uniqueness per source is deferred until commit. This lets
 `UpsertRangeAsync` swap two routes or release one to a new member within a transaction.
 A duplicate final route fails the commit. The sync catches the server's rejection of
 `ux_content_source_categories_source_route` at its own commit and reports it at the `Commit` stage.

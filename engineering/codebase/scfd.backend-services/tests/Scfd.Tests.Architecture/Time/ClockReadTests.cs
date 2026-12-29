@@ -21,7 +21,6 @@ public sealed class ClockReadTests
     private static readonly (string Type, string What, string Reason)[] Exempt =
     [
         ("WoD.Sdk.Beta.Be.Scfd.Testing.", "Stopwatch.StartNew", "a conformance case's timeout must expire in real time"),
-        ("Scfd.Api.Sources.Upgrade.PublisherLogoBackfill", "now()", "a one-off upgrade verb; nothing compares the time it stamps"),
     ];
 
     [Fact]

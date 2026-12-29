@@ -23,9 +23,6 @@ internal static class AdvisoryLocks
     /// <summary>The lock <c>scfd.ensure_capture_partitions</c> takes too.</summary>
     internal static readonly AdvisoryLockKey CapturePartitions = AdvisoryLockKey.Named("scfd:capture-partitions");
 
-    /// <summary>Held by the one upgrade preparation that runs, for its session.</summary>
-    internal static readonly AdvisoryLockKey PrepareUpgrade = AdvisoryLockKey.InSpace("scfd.sources", "prepare-upgrade");
-
     /// <summary>Takes the scheduler lock until the transaction ends.</summary>
     internal static readonly string LockScheduler = Scheduler.TransactionLockSql;
 

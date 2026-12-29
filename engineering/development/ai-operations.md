@@ -9,7 +9,7 @@ Code: `packages/Module/Reprocessing/` (lead doc `reprocessing.md`) and the spend
 
 ## Model processing per source
 
-A source's **Model processing** is a mode (`ModelProcessingModeType`, migration `016`) stored in its settings. Content package
+A source's **Model processing** is a mode (`ModelProcessingModeType`) stored in its settings. Content package
 sync gives a new source `Scfd:ContentSources:DefaultModelProcessingMode` (default `off`):
 
 | Mode | Queues on its own | Re-runs naming posts or listing sources · eval items | Scheduled Post Content Processing stage · Post Content Processing stage started by hand |
@@ -26,8 +26,7 @@ sync gives a new source `Scfd:ContentSources:DefaultModelProcessingMode` (defaul
   resolution that follows them does too.
 - The OLX `rental-terms@2` processor follows the same mode: `manual` keeps **Run now** and refuses a scheduled Process
   run, enabling an automatic Post Content Processing schedule, and a scheduled run queued before the switch.
-- Migration `016` maps the old switch: `isAiAllowed` `true` became `auto`, `false` became `off`; the column has no default, so
-  every insert states a mode. The wire keeps `isAiAllowed` (true unless `off`); one that carries only `isAiAllowed` reads as
+- The column has no default, so every insert states a mode. The wire keeps `isAiAllowed` (true unless `off`); one that carries only `isAiAllowed` reads as
   `auto` or `off`, and `modelProcessingModeType` wins when both are present; no verb or route changes a stored mode. Only the
   mode is stored.
 
@@ -63,13 +62,8 @@ dotnet Scfd.Api.dll sources processing --list --publisher "Afisha Uzbekistan"
   of an earlier run.
 - The module's migration set applies with the host's own either way: at a local boot, in the `migrate` deploy step on a
   deployed host, so the log's tables exist wherever the log is read.
-- A lane database first migrated under a former host name holds an `ai` schema marker that names the old instance. A
-  local boot first moves the claim to its own through the SDK's `claim` verb, then prices the pass from the log; former
-  names are `HarvestSources.Api` before the SCFD rename, then `SCFD.Api` from 2026-11-28 to 2026-11-30. Only a marker
-  for the same set and owner kind, held by a former instance in this host's environment, moves; a marker held by any
-  other instance still stops the boot. The SDK logs the move itself (Warning 3021).
-- The SDK's `RenamedFrom` carries a set's former name, never an instance's, so a deployed database claimed under a
-  former name takes the `migrate claim` verb once before its `migrate` step.
+- The `ai` schema belongs to the host instance that made it (`Scfd.Api@{DEPLOY_ENVIRONMENT}`, `@local` when not deployed).
+  A marker held by any other instance stops the boot; the `migrate claim` verb moves it on purpose.
 
 ## Re-runs
 
@@ -249,7 +243,7 @@ or could not read it) and `rows`: `{ useCase, model, attempts, costMicroUsd }` p
 
 ## Rollout
 
-1. Deploy: migrations `016-model-processing` and `017-processing-reruns`; every source keeps its old switch as `auto` or `off`.
+1. Deploy; every source keeps its mode.
 2. After a prompt change, run `processing rerun … --prompt-before <new version> --dry-run`, read the counts and the
    estimate, then run it without `--dry-run` and follow `processing status`.
 3. Build an eval set from stored posts, label its expected answers, and compare prompt versions with the AI API's eval

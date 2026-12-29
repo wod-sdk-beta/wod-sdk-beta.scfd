@@ -17,7 +17,7 @@ public sealed class DeploymentVerbsTests
         var run = await Run(["migrate", "sets", "--json"], new Dictionary<string, string?>());
 
         run.Exit.Should().Be(0, run.Error);
-        run.Output.Should().Contain("\"harvest\"").And.Contain("migrate-result ").And.NotContain("\"distributed_cache\"");
+        run.Output.Should().Contain("\"scfd\"").And.Contain("migrate-result ").And.NotContain("\"distributed_cache\"");
     }
 
     [Fact]

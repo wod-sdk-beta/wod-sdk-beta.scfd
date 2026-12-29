@@ -16,7 +16,6 @@ public sealed class AdvisoryLockKeyTests
         { "subjects", "SELECT pg_advisory_xact_lock(hashtextextended('subjects',0))" },
         { "partitions", "SELECT pg_advisory_xact_lock(hashtextextended('scfd:capture-partitions',0))" },
         { "host", "SELECT pg_advisory_xact_lock(239017, hashtext('lock.example.test'))" },
-        { "upgrade", "SELECT pg_advisory_xact_lock(hashtext('scfd.sources'), hashtext('prepare-upgrade'))" },
     };
 
     [Theory]
@@ -29,8 +28,7 @@ public sealed class AdvisoryLockKeyTests
             "posts" => AdvisoryLocks.Posts,
             "subjects" => AdvisoryLocks.Subjects,
             "partitions" => AdvisoryLocks.CapturePartitions,
-            "host" => AdvisoryLocks.FetchHost("lock.example.test"),
-            _ => AdvisoryLocks.PrepareUpgrade,
+            _ => AdvisoryLocks.FetchHost("lock.example.test"),
         };
         // Advisory locks are per database, and no other test takes one on the server's own.
         string connectionString = (await PostgresServer.SharedAsync()).ConnectionString;

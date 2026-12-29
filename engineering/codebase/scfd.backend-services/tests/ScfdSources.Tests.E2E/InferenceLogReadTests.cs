@@ -11,17 +11,14 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Ai.Evals;
 using WoD.Sdk.Beta.Be.Ai.Inferences;
-using WoD.Sdk.Beta.Be.Ai.Module;
 using WoD.Sdk.Beta.Be.Ai.Prices;
 using WoD.Sdk.Beta.Be.Ai.Prompts;
 using WoD.Sdk.Beta.Be.Ai.Providers;
 using WoD.Sdk.Beta.Be.Ai.Runs;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
-using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -144,34 +141,8 @@ public sealed class InferenceLogReadTests
         pass.Attempts.Should().BeEmpty();
     }
 
-    /// <summary>A lane database migrated under a former name: a local boot moves the claim and prices it.</summary>
-    [Theory]
-    [InlineData("HarvestSources.Api")]
-    [InlineData("SCFD.Api")]
-    public async Task Boot_ShouldMoveTheAiClaimAndPriceThePass_WhenItIsHeldUnderAFormerHostName(string formerApplication)
-    {
-        await using var database = await ScfdTestDatabase.CreateMigratedAsync("inference");
-        var tagged = await TagOnePostWithSharedAiAsync(database);
-        var row = await LogRowAsync(database, tagged.InferenceId);
-        await using var host = Compose(new Dictionary<string, string?> { ["DB_CONNECTION"] = database }).Build();
-        string instance = AiOwnerInstance(host.Services);
-        string former = formerApplication + instance[instance.IndexOf('@')..];
-        SharedAiConfiguration.FormerInstancesOf(instance).Should().Contain(former);
-        await ExecuteAsync(database, $"UPDATE ai.migration_schema_owner SET instance = '{former}'");
-
-        await host.ConfigureAsync();
-
-        (await SyncGateHost.ScalarAsync<string>(database, "SELECT instance FROM ai.migration_schema_owner")).Should().Be(instance);
-        (await SyncGateHost.ScalarAsync<string>(database, "SELECT claimed_by FROM ai.migration_schema_owner")).Should().Be("claim");
-        await using var scope = host.Services.CreateAsyncScope();
-        var page = (await scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>()
-            .QueryContentSourceProcessedAsync(tagged.ContentSourceId, new ContentSourceProcessedQuery())).ValueOrThrow();
-
-        page.Items.Should().ContainSingle().Which.Tags.Answer.CostMicroUsd.Should().Be(row.CostMicroUsd);
-    }
-
     [Fact]
-    public async Task Boot_ShouldStillRefuse_WhenAnotherInstanceClaimedTheAiSchema()
+    public async Task Boot_ShouldRefuse_WhenAnotherInstanceClaimedTheAiSchema()
     {
         const string Foreign = "Other.Api@local";
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("inference");
@@ -263,9 +234,6 @@ public sealed class InferenceLogReadTests
         (await reader.ReadAsync()).Should().BeTrue("the run logged its call");
         return (reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1));
     }
-
-    private static string AiOwnerInstance(IServiceProvider services) =>
-        services.GetRequiredService<IOptionsMonitor<MigrationOptions>>().Get(AiModuleConstants.MigrationSetName).OwnerInstance!;
 
     private static async Task ExecuteAsync(string database, string sql)
     {

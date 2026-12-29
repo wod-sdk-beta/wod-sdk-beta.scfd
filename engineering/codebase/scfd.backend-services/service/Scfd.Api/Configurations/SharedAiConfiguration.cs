@@ -20,11 +20,6 @@ internal static class SharedAiConfiguration
 {
     internal const string EnabledSetting = "Scfd:Processing:Ai:Enabled";
 
-    /// <summary>Names this host's former applications, whose schema claims the host takes over.</summary>
-    internal static readonly string[] FormerApplications = ["HarvestSources.Api", "SCFD.Api"];
-
-    private const string CurrentApplication = "Scfd.Api";
-
     internal static void AddRentalTermsAi(this WebApplicationBuilder builder)
     {
         if (!IsInternal(builder.Configuration))
@@ -56,30 +51,8 @@ internal static class SharedAiConfiguration
             return;
 
         var runner = app.Services.GetRequiredService<IMigrationSetRegistry>().GetRunner(AiModuleConstants.MigrationSetName);
-        var options = app.Services.GetRequiredService<IOptionsMonitor<MigrationOptions>>().Get(AiModuleConstants.MigrationSetName);
-        await AdoptFormerClaimAsync(runner, options, ct);
         (await runner.ApplyPendingAsync("startup", ct)).ValueOrThrow();
     }
-
-    /// <summary>Moves the <c>ai</c> schema's claim from a former host name to the current one.</summary>
-    private static async Task AdoptFormerClaimAsync(IMigrationRunnerService runner, MigrationOptions options,
-        CancellationToken ct)
-    {
-        var marker = (await runner.CheckLevelAsync(ct)).ValueOrThrow().SchemaOwner;
-        if (marker is null || options.SchemaOwner is not { } owner || options.OwnerInstance is not { } instance
-            || marker.SetName != options.SetName || marker.Owner != owner
-            || !FormerInstancesOf(instance).Contains(marker.Instance, StringComparer.Ordinal))
-            return;
-
-        // Bridge until the core SDK's migration options take a former owner instance; then this takeover goes.
-        (await runner.ClaimSchemaAsync(owner, instance, ct)).ValueOrThrow();
-    }
-
-    /// <summary>Gets the instances this host claimed schemas as under its former names, or none.</summary>
-    internal static IReadOnlyList<string> FormerInstancesOf(string instance) =>
-        instance.StartsWith(CurrentApplication + "@", StringComparison.Ordinal)
-            ? [.. FormerApplications.Select(former => former + instance[CurrentApplication.Length..])]
-            : [];
 
     /// <summary>Gets whether the host serves the internal audience, the one that composes the AI module.</summary>
     internal static bool IsInternal(IConfiguration configuration) =>

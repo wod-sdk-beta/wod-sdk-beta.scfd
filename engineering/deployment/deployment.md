@@ -8,8 +8,8 @@ the dev SCFD runs this image.
 
 ## Local Compose
 
-For a populated legacy store, [prepare the upgrade](#upgrade-a-legacy-database) before starting the API.
-Development boot applies pending migrations automatically.
+A `Development` start applies pending migrations by itself. A store an earlier release filled is refused:
+[start a new one](#start-a-new-store).
 
 Before switching a populated instance or lane to PostgreSQL 19, stop its writers and dump the old database.
 Restore into a fresh volume. Preserve the migration history and events, then check search and route lookups before
@@ -158,6 +158,11 @@ The image serves the console from `wwwroot` (`HostConfiguration.ServeConsole`, t
 Hashed `/assets` files cache for a year; documents revalidate. A host without a built console answers `404` on page
 routes.
 
+The console's build writes a `.br` (Brotli 11) and a `.gz` (gzip 9) copy beside each text file over 1 KB, and the host
+answers from the copy the caller takes, with the file's own headers
+([precompressed files](../codebase/scfd.backend-services/to-extract/be/packages/Core/Web/Compression/precompressed-files.md)).
+A file without a copy is compressed as it is served.
+
 ## Source profiles
 
 `Scfd:Sources:Audience` picks what the host composes; each audience is its own deployment with its own PostgreSQL
@@ -256,87 +261,81 @@ logo is referenced only by its id in SCFD's table, so an orphan expiry would pur
 | Wheelhouse | `Scfd:Assets:Files:BaseAddress` (required), `Scfd:Assets:Files:ApiKey` (secret) |
 | IDE run | `appsettings.Local.json`: `Scfd:Assets:Files:BaseAddress` and `Scfd:Assets:Files:ApiKey`, or `Scfd:Assets:Files:Identity` |
 
-## Upgrade a legacy database
+## Start a new store
 
-Run the maintenance command from the **new image before the normal migration job or host starts**.
-Migration 085 requires a logo for every publisher. If one is missing, applying the whole batch can roll back
-077 as well, taking the new logo column with it.
+The migration set starts a new schema and shares no file with the one of earlier releases. On a store they filled, each
+`migrate` verb over the journal exits `1` and a host stops at start, before any write, with one line: `this version
+starts a new schema and needs an empty database`. Give the release an empty database, and keep the old one until you no
+longer need it.
 
-Use the same target configuration and `DEPLOY_ENVIRONMENT` for preparation, migration, verification and every
-server start. Leaving the environment unset during migration can cause the deployed host to refuse the AI
-schema owner at startup.
+Without the old rows that is all: a `Development` start, or `migrate apply` on a target, makes the store, the first start
+declares the packages' publishers and sources, and pipelines and subscriptions are provisioned as on any new target.
 
-| Store | Path |
-|---|---|
-| Fresh, empty database with no history | Use normal `migrate apply` and `migrate check`. |
-| One matching SCFD or former Harvest journal from 001 through a level in 037–084 | Prepare offline. |
-| 085 or later | Use normal migration unless [037 needs repair][repair037]. Preparation leaves logos untouched. |
-| Missing, duplicate or inconsistent history on a populated store, or a level below 037 | Stop and investigate. |
+### Move the old rows
 
-A `Development` boot and a Wheelhouse deploy apply migrations without preparing anything, so prepare a store that needs
-it before either:
+The old store must stand at `117`, the last file of the earlier set; run the last release that carried it once if it does
+not. Stop every host of both databases and take a backup. Keep both databases on one server: the event feeds and the image
+queue store the server's transaction numbers, which another server has not reached (§ Local Compose has the repair).
 
-- Local Compose and the local lanes run as `Development`, so their next start migrates. Build the new image, stop `scfd`
-  and run the preparation below in a one-off container of the same Compose project (`docker compose run --rm scfd …`).
-- A Wheelhouse deploy runs `migrate` from the new image before any restart. Run the preparation by hand from that
-  image, with the target's settings, before the deploy.
+1. Set the two names, with the server and role in `PGHOST`, `PGUSER` and `PGPASSFILE`. The role owns both databases and may
+   set `session_replication_role`: a superuser, or one with `GRANT SET ON PARAMETER session_replication_role`. An older
+   `pg_dump` than the server refuses it; the database image has the right one.
 
-### Prepare offline
+   ```sh
+   export OLD=scfd_old NEW=scfd_new
+   createdb -T template0 -E UTF8 "$NEW"
+   ```
 
-1. Rehearse on an isolated restore with its own Files service and consumer delivery disabled. Test the restore
-   before scheduling a maintenance window. On the target, stop traffic, all hosts, workers and other migration
-   jobs, including Wheelhouse automation. Take a fresh backup and preserve the journal, audit events and Files data.
-   Run `ANALYZE` on a restored store before anything reads it: a dump brings no planner statistics. On a restored
-   Haven copy the processed posts of a source took 3 to 5 s without them and about 1 s with them.
-2. Set `DB_CONNECTION` securely for `Scfd.Api`. It overrides `DatabaseSettings:ConnectionString`. Check the host
-   and database independently because `--confirm` checks only the exact database name. Use a direct or
-   session-pinned PostgreSQL connection and allow two simultaneous connections for the session lock and SDK runner.
-   Grant the upgrade connection migration rights. The separate `Migrations:ConnectionString` override applies to
-   `migrate` only. Point it at the same database or unset it.
-3. Size the window on your restore. On the Haven copy (18,685 posts) preparation took 80 to 117 seconds, 50 to 80 of
-   them in migration 070, and `migrate apply` from 085 took 54, 49 of them in 106. The database grew from 2.0 to 3.8 GB.
-   SCFD's own connections put no time limit on a migration. A `Migrations:ConnectionString` override is used as it is:
-   give it `Command Timeout=0`, or the driver ends a script after 30 seconds and the run rolls back.
-4. Configure [Files](#files-service) with real `files.read` and `files.write` access in the corresponding tenant,
-   including access to existing public logos for inactive publishers. Record IDs, schedules, switches and
-   subscriptions for comparison after the upgrade.
+2. Shared AI keeps its prompts, evals and inference log in the schema `ai`, a set of its own that did not change. Copy it
+   whole before the first `migrate apply`; skip this when the old database has no such schema.
 
-```text
-dotnet Scfd.Api.dll sources prepare-upgrade --confirm <database> [--repair-037]
-```
+   ```sh
+   pg_dump -n ai "$OLD" | psql -q -v ON_ERROR_STOP=1 -d "$NEW"
+   ```
 
-Replace `<database>` with the connected database name. Omit the optional flag on the first run. If the command
-identifies the [known 037 comment change][repair037], repeat with `--repair-037`. The command verifies both hashes.
-Never edit applied SQL, update history by hand or run a general checksum repair for this upgrade.
+3. With the service's settings and `DB_CONNECTION` at the new database, make the schema: `dotnet Scfd.Api.dll migrate apply`.
+4. Copy the tables with `bash`. It takes the tables and columns both schemas have: a dropped one stays behind, a new column
+   starts empty, and a new table keeps the rows its migration wrote, such as the taxonomy's Russian and Uzbek labels.
+   `replica` keeps triggers and foreign keys quiet, since every row arrives as the old store had it.
 
-The SDK commits migrations through 084 before the first logo upload. Preparation verifies public Files content
-and SHA-256, preserves existing valid IDs and fills only missing IDs from shipped logos. It rechecks publisher rows
-under a lock before committing them together. Unknown mappings, conflicting keys or inaccessible files stop the run.
+   <!-- move-rows -->
+   ```bash
+   set -euo pipefail
+   old() { psql -X -v ON_ERROR_STOP=1 -d "$OLD" -Atc "$1"; }
+   new() { PGOPTIONS='-c session_replication_role=replica' psql -X -q -v ON_ERROR_STOP=1 -d "$NEW" -Atc "$1"; }
+   listed="SELECT string_agg(relname, ',') FROM pg_class WHERE relnamespace = 'scfd'::regnamespace AND relkind IN ('r', 'p') AND NOT relispartition"
+   tables=$(new "SELECT unnest('{$(new "$listed")}'::text[]) INTERSECT SELECT unnest('{$(old "$listed")}'::text[]) ORDER BY 1")
+   had() { old "SELECT string_agg(attname, ',') FROM pg_attribute WHERE attrelid = '$1'::regclass AND attnum > 0 AND NOT attisdropped"; }
+   columns() { new "SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) FROM pg_attribute WHERE attrelid = '$1'::regclass AND attnum > 0 AND NOT attisdropped AND attgenerated = '' AND attname = ANY('{$(had "$1")}')"; }
 
-**On failure, keep the store offline.** The checksum repair, migrations through 084 and earlier Files uploads can
-survive a failure. Check the journal and reported stage. Correct the cause and repeat preparation on the same
-database and Files tenant, or restore the tested backup. Retries reuse the publisher key and content hash for
-idempotent uploads. Only exit code `0` permits the next step.
+   # The migrations' own rows go first: the old store may hold an operator's change to them.
+   new "$(printf 'DELETE FROM scfd.%s;\n' $tables)"
+   # A month's partition must stand before its first capture.
+   for month in $(old "SELECT DISTINCT to_char(captured_at AT TIME ZONE 'UTC', 'YYYY-MM-01') FROM scfd.captures"); do
+     new "SELECT scfd.ensure_capture_partitions(0, '$month 00:00Z')" > /dev/null
+   done
+   for t in $tables; do
+     list=$(columns "scfd.$t")
+     old "COPY (SELECT $list FROM scfd.$t) TO STDOUT" | new "COPY scfd.$t ($list) FROM STDIN"
+   done
+   for t in subscription_event subject_events; do
+     old "SELECT format('SELECT setval(%L, %s, %L)', '$(new "SELECT pg_get_serial_sequence('scfd.$t', 'id')")', last_value, is_called) FROM $(old "SELECT pg_get_serial_sequence('scfd.$t', 'id')")" | psql -X -q -v ON_ERROR_STOP=1 -d "$NEW" > /dev/null
+   done
+   new "ANALYZE $(printf 'scfd.%s\n' $tables | paste -sd, -)"
 
-### Finish and verify
+   # Every copied table, those of step 2 too: rows and md5 on both sides.
+   for t in $(printf 'scfd.%s\n' $tables) $(old "SELECT 'ai.' || relname FROM pg_class WHERE relnamespace = to_regnamespace('ai') AND relkind = 'r' ORDER BY 1"); do
+     check="SELECT count(*) || ' ' || coalesce(md5(string_agg(md5(r::text), '' ORDER BY md5(r::text))), '-') FROM (SELECT $(columns "$t") FROM $t) r"
+     a=$(old "$check"); b=$(new "$check")
+     [ "$a" = "$b" ] && echo "same $t $a" || echo "DIFFERENT $t: old $a, new $b"
+   done
+   ```
 
-Run each command from the same image and settings. Stop on any nonzero exit.
+5. Go on only when every line says `same`. Run `migrate check`, then start one host with `Scfd:Worker:Enabled=false` and check
+   `/health`, sources, schedules and subscriptions before workers and traffic return.
 
-```sh
-dotnet Scfd.Api.dll migrate apply
-dotnet Scfd.Api.dll migrate check
-```
-
-Start one host with `Scfd:Worker:Enabled=false`. Check `/health`, `/api/system/status`, publisher and source IDs,
-logos, switches, schedules and subscriptions. Restart with the same packages and verify no duplicate or changed
-declaration rows. Review affected schedules such as Haven's HATA and Joymee before restoring traffic and workers.
-Before `setup --schedules`, turn off again (`pipelines schedule … --off`) each schedule that must stay off and never ran.
-
-On the isolated copy only, omit a package and exercise manual starts, scheduling and queued claims with outbound
-traffic blocked. Verify all three skip or reject the absent source while a loaded source remains eligible.
-Check that the absent source's settings and historical data remain intact.
-
-[repair037]: ../codebase/scfd.backend-services/packages/Module/Migrations/migrations.md#guarded-037-repair
+What stays behind: the columns and tables the new schema no longer has (nothing read them), the journals old rollbacks
+used, and sign-in sessions, so people sign in again. Files keeps its files; the rows still name them.
 
 ## Private source media
 
@@ -356,23 +355,22 @@ copy. Source icons request an empty preset list. SCFD cards ask for `s3` and the
 Subscribers can request the same preset through Files using the delivered file reference.
 
 Each minute a pass looks for images that have no job yet. A host's first pass reads every post of its sources; the ones after it read
-only the posts and links changed since, by the transaction that last changed them (`images_tx`, migration `110`). A pass starts
+only the posts and links changed since, by the transaction that last changed them (`images_tx`). A pass starts
 from the oldest transaction still open at the one before, so a change that commits late is read too. A source is read whole
 again when it is resumed or its package loads, when its host, its declared domains, its image limit or the cutoff changes, and
 after the database server restarts or a restored copy takes the store's place, since a restored store counts its transactions
 anew or lacks jobs of older ones. A pass queues up to 500 images and leaves the rest to the next. A job deleted by hand
 comes back at the next whole read.
 
-The collection cutoff is the time on SCFD's clock when a new store's first host with the worker on started, and the time of
-migration `023-source-image-policy` for a store that already held posts at migration `117`. Older posts with missing copies
-are deferred to the backlogged manual refresh.
+The collection cutoff is the time on SCFD's clock when a new store's first host with the worker on started. Older posts with
+missing copies are deferred to the backlogged manual refresh.
 
-The copier records each attempt on the job (migration `020-asset-outcomes`): `outcome` and `finished_at` for every attempt,
+The copier records each attempt on the job: `outcome` and `finished_at` for every attempt,
 and `bytes`, the bytes uploaded to Files, for a copy. The outcome is one of `copied`; `rejected` (the URL does not parse or
 the destination policy refuses it); `fetch_<outcome>` (the fetch did not return `Ok`: `fetch_gone`,
 `fetch_robots_disallowed`, `fetch_rate_limited` and so on); `redirected_off_policy` (the final URL fails the policy);
 `unsupported_type`, `empty` and `too_large` (the content checks); and `files_declined` (Files refused the upload; the job
-retries in 15 minutes). A copy made before the migration keeps no size or outcome: it reads as unsized and `unrecorded`.
+retries in 15 minutes).
 
 Media rules:
 
@@ -393,10 +391,12 @@ Media rules:
   omit robots discovery; Meta CDN destination, public-IP, redirect, host pacing and response guards stay active. Web
   images, including those from a declared image domain, and favicons keep the default robots checks.
 - A claim takes the next due job and defers its retry by fifteen minutes, so one worker holds it; it checks the job's
-  image is still within its post's limit. It checks the twenty longest due jobs at most and puts each image no post
-  wants now off by an hour, so an image whose source is turned on again is copied within the hour. Finishing an attempt
-  records why the copy waits, the retry time, the outcome, the finish time and, for a copy, the bytes; the first check
-  that fails names the outcome, in the order the checks run.
+  image is still within its post's limit. The post the image was queued for (`post_id`) answers first; only when that one
+  no longer wants it does the claim look the image up in the other posts that show it. It checks the longest due jobs one
+  by one, twenty at most, up to the first that is wanted, and puts each image before it that no post wants now off by an
+  hour, so an image whose source is turned on again is copied within the hour. Finishing an attempt records why the copy
+  waits, the retry time, the outcome, the finish time and, for a copy, the bytes; the first check that fails names the
+  outcome, in the order the checks run.
 - The retry wait after a fetch that ended without an image (`Ok`, `Gone` or `RobotsDisallowed`) is one day; after a fetch
   that failed with no retry time, one hour; after a URL the destination policy refuses, seven days.
 
@@ -409,7 +409,7 @@ argument. The line holds:
 - `generatedAt`, `contentSources` and `totals`; `--sources` limits the output to the named sources. A source is listed when it is
   active and has any asset job or any linked post.
 - per source `contentSourceId`, `key` and `type`, then `images`: `jobs`, `copied`, `due` (not copied, retry time reached),
-  `deferred` (not copied, retry later) and `byOutcome` (a count per outcome, `unrecorded` for a job with none: an attempt older than migration `020-asset-outcomes` or not yet made);
+  `deferred` (not copied, retry later) and `byOutcome` (a count per outcome, `unrecorded` for a job not tried yet);
   `bytes` over the copied images: `sized`, `unsized` and, over the sized ones, `total`, `min`, `median` (the lower middle
   value of an even count) and `max`, all `null` when none is sized; `favicon.isCopied` (`true`, `false`, or `null` with no
   job); and `posts` over linked posts that are live (not merged, not `gone`, link not retired): `total`, `withContact`,
@@ -614,8 +614,7 @@ and starts the count again, and runs queued before it never count. `ocharo setup
 and the startup stage seeds, leave a turned-off pipeline as it is. Both also leave off a single row an operator turned off.
 
 The host's value is `Scfd:Worker:AutoOffAfter` (`Scfd__Worker__AutoOffAfter`, 0–1000, default `10`; `0` never turns any
-pipeline off), and a pipeline's own `pipelines auto-off` value wins. Runs from before migration
-`021-pipeline-auto-off` never count.
+pipeline off), and a pipeline's own `pipelines auto-off` value wins.
 
 `assets report [--sources <id,id>]` is the read-only form for a source's image copies: copies by state, outcome and bytes, and
 live posts by contact kind, as counts only (§ Private source media).
@@ -641,7 +640,7 @@ Provider setup and protocols: [integration-providers.md](../research/integration
 
 ## Wheelhouse
 
-- Complete [legacy database preparation](#upgrade-a-legacy-database) before the rollout's automated migration.
+- Point the target at an empty database before the first rollout of this schema: [Start a new store](#start-a-new-store).
 - `Dockerfile` builds the console in a Node stage (`vite build` of fe-scfd, then of `@scfd/web`) into the
   image's `wwwroot`, and publishes `service/Scfd.Api` from `engineering/codebase`. The image is
   built through shared pipelines `v0.18.0` (`publish-docker-image.yml`), whose CI runs the whole solution's tests and
@@ -653,7 +652,8 @@ Provider setup and protocols: [integration-providers.md](../research/integration
   `Deployment:TrustedNetworks`.
 - PostgreSQL 19 or newer, with UTF-8 and `pg_trgm`: a host refuses an older server at start, but the `migrate` verb
   does not check the version. `dotnet Scfd.Api.dll migrate sets --json` lists the `scfd` set. `migrate check` verifies
-  schema compatibility with the image. Local boot applies migrations. Deployed boot checks the schema level.
+  schema compatibility with the image. Local boot applies migrations. Deployed boot checks the schema level. SCFD's own
+  connections put no time limit on a migration; give a `Migrations:ConnectionString` override `Command Timeout=0`.
 - `dotnet Scfd.Api.dll config check` validates target settings, service access and source options included.
   The dev probe checks `/health` and `/api/system/status` with `Host: localhost`; the status response reports the image
   version and source revision.
@@ -719,9 +719,8 @@ Stages can filter saved captures by title and publication time.
 ## Operations
 
 Run operator verbs through Wheelhouse Run as `dotnet Scfd.Api.dll <verb> …` with the target's settings, no listener
-and no operator token. [Legacy database preparation](#upgrade-a-legacy-database) requires the new image offline.
-Most verbs write one JSON object on the last stdout line. `sources prepare-upgrade` and `sources processing --list`
-write text. The built-in `migrate` and `config` write one `migrate-result {json}` or `config-result {json}` line.
+and no operator token. Most verbs write one JSON object on the last stdout line; `sources processing --list` writes
+text. The built-in `migrate` and `config` write one `migrate-result {json}` or `config-result {json}` line.
 
 ### Verb index
 
@@ -732,7 +731,6 @@ write text. The built-in `migrate` and `config` write one `migrate-result {json}
 | `ocharo` | `setup` · `status` | yes · no | § Provisioning Ocharo on a target |
 | `marketplace` | `setup` · `status` | yes · no | § Provisioning Haven on a target |
 | `sources` | `catalog on\|off` · `processing --list`, `catalog` | yes · no | [ai-operations.md](../development/ai-operations.md), [source-catalog.md](../development/source-catalog.md) |
-| `sources` | `prepare-upgrade --confirm <database> [--repair-037]` | yes | [Upgrade](#upgrade-a-legacy-database) |
 | `subscriptions` | `selector --set`, `state`, `adopt` · `list`, `show`, `selector`, `preview`, `diff`, `explain` | yes · no | [subscription-selectors.md](../development/subscription-selectors.md) |
 | `processing` | `rerun`, `eval-set` · `status`, `budget` | yes · no | [ai-operations.md](../development/ai-operations.md) |
 | `post-tags` | `prompt`, `run`, `backfill` · `report` | yes · no | [post-tags.md](../development/post-tags.md) |
@@ -815,8 +813,8 @@ The built-in `migrate` and `config` keep core's codes and end stdout with a pref
 
 - Symptom: a deployed host exits at boot naming a migration set below the image's level; `/health` never answers.
 - Check compatibility with `migrate check` and list pending migrations with `migrate plan`.
-- For legacy publishers or checksum drift at 037, follow [Upgrade a legacy database](#upgrade-a-legacy-database).
-  Otherwise run `migrate apply` with the service settings before starting the host.
+- When the message says that this version starts a new schema, follow [Start a new store](#start-a-new-store). Otherwise run
+  `migrate apply` with the service settings before starting the host.
 - Confirm: `migrate check` passes and `/health` and `/api/system/status` answer.
 
 ### The worker not ticking

@@ -86,9 +86,7 @@ site, channel, or feed from which SCFD collects that material. OLX is the publis
 - **No placeholder publisher.** Code supplies every source (removed 2026-12-06, developer: "remove the logic to register a
   source completely, we do it by code now"; "every source must have a publisher so we won't have a logic of placeholder
   publisher at all"). A source spec's `ContentPublisherKey` is required: the sync's source range stores a source only under
-  a publisher its own package stored in the same sync (`PublisherNotStored` otherwise), and no publisher is derived from a URL. The old derivation (the handle as name,
-  its snake_case slug as key) and its helper `RegistrationRules.SitePublisher` are gone; migration 055 filed the sources
-  that stood without a publisher under their site's publisher once, and stays applied.
+  a publisher its own package stored in the same sync (`PublisherNotStored` otherwise), and no publisher is derived from a URL. 
 - **Key.** The publisher's logical registry identity, an organization's `OrganizationKey`. The registry supplies up to
   `OrganizationKey.MaxLength` (64) characters in lowercase snake_case. SCFD validates the supplied key. Publisher keys are unique across the SCFD database.
 - **Name.** The publisher's display label. The current database also enforces case-insensitive name uniqueness.
@@ -166,10 +164,9 @@ page while reading it.
 - The host registration and field checks. [AddScfd](../codebase/scfd.backend-services/packages/Module/ScfdModuleServiceCollectionExtensions.cs) ·
   [Sync service](../codebase/scfd.backend-services/packages/Module/ContentPackages/Services/ContentPackageSyncService.cs) ·
   [Module broker](../codebase/scfd.backend-services/packages/Module/Registration/ModuleRegistrationBroker.cs) ·
-  [Registration rules](../codebase/scfd.backend-services/packages/Module/Registration/RegistrationRules.cs)
+  [Request validation](../codebase/scfd.backend-services/packages/Abstractions/Errors/validation.md)
 - The storage implementation and the indexes it relies on. [Publisher repository](../codebase/scfd.backend-services/packages/Module/ContentPublishers/Repositories/PostgresContentPublisherRepository.cs) ·
-  [Name index](../codebase/scfd.backend-services/packages/Module/Migrations/042-drop-containers/Apply.sql) ·
-  [Key index](../codebase/scfd.backend-services/packages/Module/Migrations/050-post-publisher-key/Apply.sql)
+  [Name and key indexes](../codebase/scfd.backend-services/packages/Module/Migrations/002-content-publishers/Apply.sql)
 
 Only the [startup sync](../codebase/scfd.backend-services/packages/Module/ContentPackages/content-packages.md) writes
 publishers, sources and categories, through the repositories' `UpsertRangeAsync`. Setup looks sources up. The following
@@ -235,13 +232,11 @@ static SVG originals by URL so consumers can display them as images at any size.
 
 ## Record
 
-Migration `019-source-catalog` (expand-only, lock-safe, as the migration lint requires) adds the record. Its names in the
-migrated schema:
+Migration `003-content-sources` makes the record:
 
 - `scfd.catalog_sources`: `key text primary key`, `is_turned_on boolean not null`, `updated_at timestamptz not null`,
-  `updated_by text not null` (an Identity subject, `operator-key`, `setup`, `existing`, `unregistered` or `migration 088`)
+  `updated_by text not null` (an Identity subject, `operator-key`, `setup`, `existing` or `unregistered`)
 - `scfd.content_source_settings.catalog_key varchar(200) null`, indexed
-- 019's rollback drops both
 
 The record belongs to the instance, not to a tenant: Haven's instance and Ocharo's `harvest-dev` each keep
 their own in their own database, and both list every registered entry.

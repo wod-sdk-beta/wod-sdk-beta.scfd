@@ -252,7 +252,7 @@ An internal tree only maps externals and keeps queries short, so it changes free
   [SourceCollection.Aggregates](../codebase/scfd.backend-services/packages/SourceCollection.Aggregates/ContentSourceCategories/Entities)
   describe a category. The collection validator uses the same snake_case member key as the database mapping.
   - `ContentSourceCategoryEntity`, the abstract base record, holds `Id`, `ContentSourceId`, `ContentSourceKey`, `Route`,
-    the two audit times and the `ContentSource` navigation. Migration 089 links each row to its source by ID and key.
+    the two audit times and the `ContentSource` navigation. A foreign key links each row to its source by ID and key.
   - `ContentSourceCategoryEntity<TExternal>`, a sealed generic record, owns the source's external member, `External`. The closed generic type
     over a source's external enum is that source's entity (`ContentSourceCategoryEntity<OlxExternalCategoryType>` for OLX); no class is
     written per source.
@@ -271,10 +271,10 @@ An internal tree only maps externals and keeps queries short, so it changes free
   second enum or an enum under a second key, and the context refuses the same conflict at model build (developer, 2026-12-14).
 - a typed read goes through `ScfdDbContext.CategoriesOf<TExternal>()`, which filters by the composed source's key: with one source composed
   EF omits the discriminator filter, so an unfiltered typed query reads and cleans every source's rows (developer, 2026-12-14).
-- one table, `scfd.content_source_categories` (`086-content-source-categories`), maps the whole family: EF table-per-hierarchy, whose
+- one table, `scfd.content_source_categories` (migration `003-content-sources`), maps the whole family: EF table-per-hierarchy, whose
   discriminator is the mapped `content_source_key` itself (no shadow property); a row reads back as the closed type of its source.
-  - `route` (`text`, null for a member without one since `112`) holds `Route` as declared. The unique constraint on (`content_source_key`, `route`),
-    `ux_content_source_categories_source_route`, is checked at commit since migration 091. Member uniqueness stays immediate.
+  - `route` (`text`, null for a member without one) holds `Route` as declared. The unique constraint on (`content_source_key`, `route`),
+    `ux_content_source_categories_source_route`, is checked at commit. Member uniqueness stays immediate.
   - `external_key` (`text`) holds `External`: the member's name in snake_case, such as `real_estate_apartments_long_term_rent`; the pair
     (`content_source_key`, `external_key`) is unique, `ux_content_source_categories_source_external` (`087`). The converter is
     the module's `SnakeCaseEnum`. Every closed type shares the one column and brings its own converter; EF sees it as nullable (table per

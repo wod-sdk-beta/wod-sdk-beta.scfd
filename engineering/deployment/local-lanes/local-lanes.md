@@ -87,15 +87,18 @@ a running worker would collect from this machine's IP. Seed it once, before the 
 starts, with the image built (`lanes.sh build`):
 
 1. `docker compose -p scfd-lane-haven -f local-lanes/compose.yml --env-file local-lanes/haven/.env up -d --wait database`
-2. Compare the snapshot's `public.harvest_migration_history` (`ordinal`, `name`) with the folders under
-   `engineering/codebase/scfd.backend-services/packages/Module/Migrations/`; stop if the snapshot holds a migration
-   the tree lacks.
-3. Stream `pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-acl` from `harvest-haven-olx-database-1` (read
-   only) into `psql -v ON_ERROR_STOP=1` in `scfd-lane-haven-database-1`, with no file in between.
-4. Apply the migrations the snapshot lacks, without serving:
+2. In `scfd-lane-haven-database-1`, create a second database `haven_snapshot`. Stream `pg_dump -U "$POSTGRES_USER" -d
+   "$POSTGRES_DB" --no-owner --no-acl` from `harvest-haven-olx-database-1` (read only) into `psql -v ON_ERROR_STOP=1` on it,
+   with no file in between.
+3. Read the snapshot's journal: `SELECT max(ordinal), min(name) FILTER (WHERE ordinal = 1)` from
+   `public.scfd_migration_history`. `access` first is this schema: restore it into the lane's own database instead and skip
+   step 4. `baseline` is the earlier one: it must stand at `117`, so bring it there with the last release that carried it.
+4. [Move the rows](../deployment.md#move-the-old-rows) from `haven_snapshot` into the lane's database, inside the container
+   (`docker exec -it scfd-lane-haven-database-1 bash`): `export PGUSER=$POSTGRES_USER OLD=haven_snapshot NEW=$POSTGRES_DB`, and no
+   `createdb`, since the lane's database stands. Its `migrate apply` is, from outside,
    `docker compose -p scfd-lane-haven -f local-lanes/compose.yml --env-file local-lanes/haven/.env run --rm scfd migrate`.
-5. Run the [restored-store SQL](../deployment.md#local-compose) with `psql` in `scfd-lane-haven-database-1`. The new
-   cluster's transaction counter starts below the numbers the snapshot's events hold, and the host refuses such a store.
+5. Run the [restored-store SQL](../deployment.md#local-compose) with `psql` in the lane's database. The new cluster's
+   transaction counter starts below the numbers the snapshot's events hold, and the host refuses such a store.
 6. `lanes.sh up`.
 
 Keys, settings and AI configuration of the source stack are not copied; the lane's operator key is its own. To take a

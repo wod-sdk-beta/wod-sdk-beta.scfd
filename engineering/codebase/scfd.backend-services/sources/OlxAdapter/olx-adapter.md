@@ -32,7 +32,7 @@ asks for. With no sort order OLX lists ads by refresh time, newest first, with p
 - `OlxSourceAdapter.ValidatePipeline` refuses to save a pipeline with such an address and names the rule, unless the source
   is read whatever `robots.txt` says. A refused fetch would pause OLX's lane for every pipeline.
 - A pipeline stored with such a filter stays as it is: its reads end `RobotsDisallowed`, and an operator can still rename it
-  or turn it off. `105-olx-start-addresses` moved the ones that only sorted (`packages/Module/Migrations/migrations.md`).
+  or turn it off.
 - `RecordedRobotsTests` fetches every declared address under the recorded rules, a new target included.
 
 ## Reader notes

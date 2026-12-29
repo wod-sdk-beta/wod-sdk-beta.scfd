@@ -137,16 +137,11 @@ locks its pipeline's row, so a write to several pipelines goes in the order of t
 - A selector's pipeline ref reads the rows alone, per link and without the section
   (`PostgresSelectorRepository.ReadSectionsAsync`): one query for all selectors of a write, none when no selector names a
   pipeline. Preview, diff, explain, adopt and a selector change read them the same way.
-- Migration 093 filled the stored links from captures, discoveries and checks, gave every link of a single-pipeline
-  source to that pipeline, and gave a link that had no row and no capture naming a run to every pipeline of its source.
-  On a source with several pipelines, a pipeline that found a link and left no capture, discovery or check of it has no
-  row, when another pipeline is recorded for the link or a capture of it names a run, until its next run finds the link;
-  its subscribers keep every post they hold, and a new subscriber gets the post then.
 
 ### Selector subscriptions
 
-A selector subscription (`type='selector'`, with `name`, `selector jsonb` and `selector_version`, migration
-`018-subscription-selectors`) follows Layer 1 tags and sources over the shared pool instead of one pipeline.
+A selector subscription (`type='selector'`, with `name`, `selector jsonb` and `selector_version`)
+follows Layer 1 tags and sources over the shared pool instead of one pipeline.
 `PostgresSelectorRepository` reads and writes what it needs; the rules live in `engineering/architecture/contract.md` § Subscription
 selectors.
 
@@ -155,10 +150,11 @@ selectors.
   selector whatever run caused it. The verdict, the selector version, the clauses and the merged ref context are stored in
   `scfd.subscription_event.matched`; a pending post (no tags yet) writes nothing until the tags' own `post.changed`.
 - Subscribe: a declaration with `selector` needs a free `name` (unique per tenant among non-archived subscriptions) and
-  refuses `pipelineId` and `filterKey`; the selector is normalized, then validated by `PostgresSelectorRepository.ValidateAsync`
-  (`SelectorRules.Validate`, then every domain, `except` and `excludeDomains` key an active taxonomy node, and every ref
-  a stored publisher, source or pipeline). Backfill `Live` or `Since` appends `post.new` (`backfill`) for each live or
-  suspect match, judged before the posts lock, and version 1 enters `scfd.subscription_selectors`.
+  refuses `pipelineId` and `filterKey`; `SubscriptionDeclarationValidator` (`Scfd.Validation`) judges the request, then
+  `PostgresSelectorRepository.FindUnknownReferenceAsync` the normalized selector (every domain, `except` and
+  `excludeDomains` key an active taxonomy node, every ref a stored publisher, source or pipeline). Backfill `Live` or
+  `Since` appends `post.new` (`backfill`) for each live or suspect match, judged before the posts lock, and version 1
+  enters `scfd.subscription_selectors`.
 - Change: `SetSelectorAsync` writes nothing for an equal selector, and otherwise raises the version and re-judges one
   window on the same cursor: every post the log has an event of, plus live and suspect posts it has none of, changed since
   the window (30 days by default, at most 365 days and 10,000 such posts, else refused whole). Its item ids carry

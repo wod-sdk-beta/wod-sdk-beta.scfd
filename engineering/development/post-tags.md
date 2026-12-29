@@ -151,7 +151,7 @@ from stored posts: the `processing` verb and `api/processing` routes (`ai-operat
   `../architecture/contract.md` § Source host.
 - `PostEventKindTests` capture fixture: the capture envelope states the event start when given and the projection
   carries it, so a new date is a new capture while the title and text, and so the answers, stay.
-- The `011-taxonomy` seed holds 34 domains and their descendants, none of the three excluded tier-1 entries (Events,
+- The taxonomy seed holds 34 domains and their descendants, none of the three excluded tier-1 entries (Events,
   Genres, Sensitive Topics); every key is a slug path under an existing parent.
 - Unsure values and unknown nodes gather as flags; `report` counts them by proposed value for the prompt or taxonomy fix
   (scfd-entity-model #9).

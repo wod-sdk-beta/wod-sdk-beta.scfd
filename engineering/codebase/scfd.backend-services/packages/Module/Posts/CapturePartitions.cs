@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Foundation.Time;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 /// <summary>Keeps a monthly partition of <c>scfd.captures</c> ready for this month and the next three.</summary>
-/// <remarks>Described in <c>Migrations/migrations.md</c> § Schema, <c>096-capture-partition-upkeep</c>.</remarks>
+/// <remarks>Described in <c>Migrations/migrations.md</c> § Schema.</remarks>
 internal sealed partial class CapturePartitions(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
     IUtcClock clock,

@@ -31,7 +31,7 @@ source discovery and full post reads.
 
 ## Query shape
 
-- A match is found and ordered by its row in `scfd.post_search_terms` (migration `109`): the text vector, the title and the
+- A match is found and ordered by its row in `scfd.post_search_terms` (migration `014-post-search`): the text vector, the title and the
   listing facts the post states, built once per write, never per search. A trigger on `scfd.posts` keeps the row for every
   writer, and only for a live, unmerged and unpurged post, so a post without a row is one no search returns.
 - `PoolSql` takes the first matches from those rows with a cheap order (`ts_rank`), and `MatchSql` opens the posts of that pool
@@ -103,7 +103,7 @@ The `commercial` route includes commercial and mixed-use listings. A commercial-
 - A new request can reuse a nonempty ranking completed in the last minute. SCFD hashes the normalized search text,
   filter values, tenant scope, initial page size and ranking configuration. It returns the existing
   `searchId` and original expiration, and checks current evidence on the first page before reuse.
-- `includeAnswer=true` on a new `ai` search adds a model call to generate an answer from up to six first-page hits
+- `shouldIncludeAnswer=true` on a new `ai` search adds a model call to generate an answer from up to six first-page hits
   when evidence is available, including when the ranking is reused. AI ranking returns posts by itself.
   Claim citations are 1-based indices into `answer.evidence`. Empty claims indicate insufficient evidence.
 
@@ -131,7 +131,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project service/Scfd.RealEstate.
 ```
 
 Use `DB_CONNECTION` or `DatabaseSettings:ConnectionString` and the same SCFD tenant keys or Identity grants with
-`posts:read`. The database needs the search migrations through `109-post-search-terms`. The local host applies
+`posts:read`. The local host applies
 pending migrations and a deployed host verifies the migration level on boot.
 
 To enable AI search,
@@ -142,7 +142,7 @@ keeps usage and scope with output retention disabled. The existing processing bu
 one owner, `Scfd.Api`: this host applies and checks the `ai` set as that host's instance (`Migrations:OwnerInstance`,
 else `Scfd.Api@{DEPLOY_ENVIRONMENT}`, `@local` when not deployed), so either host may boot first on one database.
 
-Embeddings are off until search and RAG are designed: `061-drop-post-embeddings` dropped `scfd.post_embeddings`, and
+There are no embeddings until search and RAG are designed, and
 `ai` search takes its shortlist from keywords alone.
 
 Model calls honor the sources' processing modes. A search includes a manual source in a model call by naming it in
