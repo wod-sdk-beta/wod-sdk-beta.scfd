@@ -12,7 +12,7 @@ namespace ScfdAdapters.Tests.Unit.Instagram;
 public sealed class InstagramCaptureTests
 {
     [Fact]
-    public void Carousel_uses_children_once_and_preserves_available_video_previews()
+    public void Read_ShouldUseChildrenOnceAndKeepVideoPreviews_WhenRecordIsACarousel()
     {
         var record = JsonSerializer.SerializeToElement(new
         {
@@ -30,7 +30,7 @@ public sealed class InstagramCaptureTests
     }
 
     [Fact]
-    public async Task Captions_preserve_post_time_without_inventing_event_dates_and_need_Ocharo_review()
+    public async Task Read_ShouldKeepPostTimeWithoutEventDatesAndRequireReview_WhenCaptionAnnouncesACall()
     {
         var capture = InstagramCaptureReader.Read(Media("Open call for designers: Fashion Week Tashkent. Applications open.", 5),
             "teplofest", "https://www.instagram.com/teplofest/", DateTimeOffset.UtcNow)!;
@@ -48,7 +48,7 @@ public sealed class InstagramCaptureTests
     }
 
     [Fact]
-    public void Stable_identity_ignores_engagement_and_signed_media_but_detects_caption_edits()
+    public void Read_ShouldChangeContentProjectionOnlyForCaptionEdits_WhenEngagementAlsoChanges()
     {
         var first = InstagramCaptureReader.Read(Media("Join us at the handmade market", 1), "teplofest", "https://www.instagram.com/teplofest/", DateTimeOffset.UtcNow)!;
         var changedMetrics = InstagramCaptureReader.Read(Media("Join us at the handmade market", 999), "teplofest", first.RequestUrl, DateTimeOffset.UtcNow)!;
@@ -62,7 +62,7 @@ public sealed class InstagramCaptureTests
     [InlineData("https://attacker.example/p/abc/")]
     [InlineData("https://www.instagram.com/accounts/login/")]
     [InlineData("https://user:password@www.instagram.com/p/abc/")]
-    public void Off_platform_or_non_post_urls_are_not_captures(string url)
+    public void Read_ShouldReturnNull_WhenUrlIsOffPlatformOrNotAPost(string url)
     {
         var record = JsonSerializer.SerializeToElement(new { id = "123", permalink = url });
         InstagramCaptureReader.Read(record, "teplofest", "https://www.instagram.com/teplofest/", DateTimeOffset.UtcNow).Should().BeNull();
@@ -71,7 +71,7 @@ public sealed class InstagramCaptureTests
     [Theory]
     [InlineData("New designer collection now in store")]
     [InlineData("Fashion week highlights: tickets were sold out")]
-    public async Task Editorial_and_recap_captions_do_not_enter_the_event_stream(string caption)
+    public async Task IsMatch_ShouldReturnFalse_WhenCaptionIsEditorialOrARecap(string caption)
     {
         var capture = InstagramCaptureReader.Read(Media(caption, 1), "teplofest", "https://www.instagram.com/teplofest/", DateTimeOffset.UtcNow)!;
         var result = await new RulesPostExtractor().ExtractAsync(capture, new());
@@ -80,7 +80,7 @@ public sealed class InstagramCaptureTests
     }
 
     [Fact]
-    public void A_long_first_caption_line_is_cut_without_splitting_a_surrogate_pair()
+    public void Read_ShouldNotSplitASurrogatePair_WhenCuttingALongFirstCaptionLine()
     {
         string head = new('x', 239);
 

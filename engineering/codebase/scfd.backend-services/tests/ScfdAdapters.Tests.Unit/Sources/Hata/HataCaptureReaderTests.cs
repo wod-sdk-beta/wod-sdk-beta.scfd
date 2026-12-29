@@ -11,7 +11,7 @@ public sealed class HataCaptureReaderTests
     private const string Listing = "https://hata.uz/listings/object/apartment-123";
 
     [Fact]
-    public async Task DiscoversDistinctCardsAndTheNextPageOfTheSameSearch()
+    public async Task ReadAsync_ShouldDiscoverDistinctCardsAndTheNextPageOfTheSameSearch()
     {
         var reader = new HataCaptureReader();
         var result = await reader.ReadAsync(Page(HataSourceAdapter.RentCatalog, """
@@ -34,7 +34,7 @@ public sealed class HataCaptureReaderTests
     }
 
     [Fact]
-    public async Task SavesFullPublishedDescriptionAndAttributesForTheRequestedRental()
+    public async Task ReadAsync_ShouldSaveFullDescriptionAndAttributes_WhenPageIsTheRequestedRental()
     {
         var reader = new HataCaptureReader();
         var result = await reader.ReadAsync(Page(Listing, RentalDetail));
@@ -57,7 +57,7 @@ public sealed class HataCaptureReaderTests
     [Theory]
     [InlineData("/listings/sale/secondary_flats", "https://hata.uz/listings/object/apartment-123")]
     [InlineData("/listings/rent/secondary_flats", "https://hata.uz/listings/object/apartment-999")]
-    public async Task RejectsDetailsOutsideTheRequestedRentalScope(string category, string declaredUrl)
+    public async Task ReadAsync_ShouldFail_WhenDetailsAreOutsideTheRequestedRentalScope(string category, string declaredUrl)
     {
         var reader = new HataCaptureReader();
         string detail = RentalDetail.Replace("/listings/rent/secondary_flats", category, StringComparison.Ordinal)

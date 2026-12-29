@@ -14,7 +14,7 @@ public sealed class InstagramContentSourceConfigurationTests
     [Theory]
     [InlineData("instagram.com")]
     [InlineData("www.instagram.com")]
-    public void Connection_readiness_is_independent_of_publishers_and_does_not_expose_credentials(string host)
+    public void DescribeConfiguration_ShouldBeReadyForAnyPublisherWithoutExposingCredentials(string host)
     {
         InstagramOptions settings = InstagramClientTests.Settings();
         var adapter = new InstagramSourceAdapter(Options.Create(settings));
@@ -32,7 +32,7 @@ public sealed class InstagramContentSourceConfigurationTests
     }
 
     [Fact]
-    public void Collection_metadata_exposes_only_posts_and_preserves_legacy_effective_bounds()
+    public void DescribeConfiguration_ShouldExposeOnlyPostsAndKeepLegacyEffectiveBounds()
     {
         var adapter = new InstagramSourceAdapter();
         var limits = adapter.DescribeConfiguration(ContentSource()).ScopeSchema.GetProperty("limits");
@@ -51,14 +51,14 @@ public sealed class InstagramContentSourceConfigurationTests
     [Theory]
     [InlineData(0)]
     [InlineData(2001)]
-    public void Invalid_post_limits_are_rejected(int maximum)
+    public void ValidatePipeline_ShouldFail_WhenPostLimitIsOutOfRange(int maximum)
     {
         new InstagramSourceAdapter().ValidatePipeline(ContentSource(), new() { Url = "https://www.instagram.com/publisher/" },
             new() { MaxItems = maximum }).IsSuccess.Should().BeFalse();
     }
 
     [Fact]
-    public void Missing_connection_does_not_prevent_saving_a_valid_profile_pipeline()
+    public void ValidatePipeline_ShouldSucceed_WhenConnectionIsMissingButProfileIsValid()
     {
         var adapter = new InstagramSourceAdapter();
 
@@ -70,7 +70,7 @@ public sealed class InstagramContentSourceConfigurationTests
     [Theory]
     [InlineData("teplofest")]
     [InlineData("teplostore_2022")]
-    public void Publisher_sources_expose_one_bound_profile_and_share_the_provider_host(string username)
+    public void Describe_ShouldExposeOneBoundProfileOnTheSharedHost_WhenSourceIsAPublisher(string username)
     {
         var adapter = new InstagramSourceAdapter();
         var source = ContentSource(username);
@@ -102,13 +102,13 @@ public sealed class InstagramContentSourceConfigurationTests
     [InlineData("https://www.instagram.com/publisher/?access_token=synthetic")]
     [InlineData("https://www.instagram.com/publisher/#fragment")]
     [InlineData("https://www.instagram.com.example/publisher/")]
-    public void Invalid_profile_scopes_are_rejected_before_a_pipeline_can_be_saved(string? url)
+    public void ValidatePipeline_ShouldFail_WhenProfileScopeIsInvalid(string? url)
     {
         new InstagramSourceAdapter().ValidatePipeline(ContentSource(), new() { Url = url }, new()).IsSuccess.Should().BeFalse();
     }
 
     [Fact]
-    public void Profile_pipeline_rejects_path_restriction_and_arbitrary_parameters()
+    public void ValidatePipeline_ShouldFail_WhenScopeRestrictsThePathOrAddsParameters()
     {
         var adapter = new InstagramSourceAdapter();
         var profile = new PipelineScope { Url = "https://www.instagram.com/publisher/" };
@@ -123,7 +123,7 @@ public sealed class InstagramContentSourceConfigurationTests
     [InlineData(51, 1)]
     [InlineData(1, 0)]
     [InlineData(1, 101)]
-    public void Provider_page_and_run_limits_are_validated_on_the_saved_pipeline(int pageSize, int maxPages)
+    public void ValidatePipeline_ShouldFail_WhenPageSizeOrPageCountIsOutOfRange(int pageSize, int maxPages)
     {
         new InstagramSourceAdapter().ValidatePipeline(ContentSource(), new() { Url = "https://www.instagram.com/publisher/" },
             new() { PageSize = pageSize, MaxPages = maxPages }).IsSuccess.Should().BeFalse();
@@ -135,7 +135,7 @@ public sealed class InstagramContentSourceConfigurationTests
     [InlineData("https://www.instagram.com/publisher/")]
     [InlineData("@publisher")]
     [InlineData("accounts")]
-    public void Invalid_publisher_source_handles_are_not_served(string handle)
+    public void CanServe_ShouldReturnFalse_WhenHandleOrPlatformIsInvalid(string handle)
     {
         var adapter = new InstagramSourceAdapter();
         adapter.CanServe(ContentSource(handle)).Should().BeFalse();

@@ -25,11 +25,11 @@ public sealed class TelegramSourceAdapterTests
     [InlineData(PlatformInstanceType.Telegram, "https://example.test/demo_channel", false)]
     [InlineData(PlatformInstanceType.Other, "https://t.me/demo_channel", false)]
     [InlineData(PlatformInstanceType.Instagram, "https://www.instagram.com/demo_channel/", false)]
-    public void Serves_only_a_telegram_source_at_the_address_of_a_channel(PlatformInstanceType type, string url, bool canServe) =>
+    public void CanServe_ShouldReturnTrueOnlyForATelegramSourceAtAChannelAddress(PlatformInstanceType type, string url, bool canServe) =>
         Adapter.CanServe(ContentSource(type, url)).Should().Be(canServe);
 
     [Fact]
-    public void Every_channel_shares_the_t_me_lane_and_waits_ten_seconds_between_requests()
+    public void Describe_ShouldShareTheTMeLaneAndWaitTenSeconds_WhenChannelsDiffer()
     {
         var first = Adapter.Describe(ContentSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"));
         var second = Adapter.Describe(ContentSource(PlatformInstanceType.Telegram, "https://t.me/other_channel"));
@@ -50,7 +50,7 @@ public sealed class TelegramSourceAdapterTests
     [InlineData(1, 1)]
     [InlineData(3, 3)]
     [InlineData(25, 3)]
-    public void A_capture_run_never_reads_more_than_three_pages(int? saved, int resolved)
+    public void ResolveRunLimits_ShouldCapAtThreePages_WhenRunIsCaptureOrSweep(int? saved, int resolved)
     {
         var source = ContentSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel");
         var limits = new PipelineLimits { MaxPages = saved, MaxItems = 150 };
@@ -71,7 +71,7 @@ public sealed class TelegramSourceAdapterTests
     [InlineData("https://t.me/s/demo_channel", null, true, 3, false)]
     [InlineData("https://t.me/s/demo_channel", null, false, 4, false)]
     [InlineData("https://t.me/s/demo_channel", null, false, 0, false)]
-    public void A_pipeline_may_only_read_its_own_channels_preview_within_three_pages(string? url, string? parameter, bool restrict,
+    public void ValidatePipeline_ShouldAllowOnlyTheOwnChannelPreviewWithinThreePages(string? url, string? parameter, bool restrict,
         int? maxPages, bool valid)
     {
         var scope = new PipelineScope
@@ -86,7 +86,7 @@ public sealed class TelegramSourceAdapterTests
     }
 
     [Fact]
-    public void The_console_reads_the_channels_own_preview_as_the_saved_scope()
+    public void DescribeConfiguration_ShouldOfferTheOwnChannelPreviewAsTheSavedScope()
     {
         var model = Adapter.DescribeConfiguration(ContentSource(PlatformInstanceType.Telegram, "https://t.me/demo_channel"));
 
@@ -97,7 +97,7 @@ public sealed class TelegramSourceAdapterTests
     }
 
     [Fact]
-    public void The_shared_reader_serves_a_telegram_source_and_no_other_family()
+    public void Of_ShouldServeOnlyATelegramSource_WhenTheSharedReaderIsBound()
     {
         using var provider = new ServiceCollection().AddScfdReaders()
             .AddScfdWebBroker<TelegramSourceAdapter, TelegramPreviewCaptureReader>(ContentSourceReadMethod.Page).BuildServiceProvider();
@@ -112,7 +112,7 @@ public sealed class TelegramSourceAdapterTests
     [Theory]
     [InlineData("https://t.me/s/demo_channel", "demo_channel")]
     [InlineData("https://t.me/s/Demo_Channel/", "demo_channel")]
-    public void A_registry_seed_names_its_channel_and_its_handle(string seed, string username)
+    public void TryReadSeed_ShouldNameTheChannelAndHandle_WhenSeedIsARegistrySeed(string seed, string username)
     {
         TelegramChannels.TryReadSeed(seed, out string read).Should().BeTrue();
         read.Should().Be(username);
@@ -125,7 +125,7 @@ public sealed class TelegramSourceAdapterTests
     [InlineData("https://t.me/s/demo_channel?before=5")]
     [InlineData("https://example.test/s/demo_channel")]
     [InlineData("not a url")]
-    public void A_seed_that_is_not_a_channels_newest_preview_names_nothing(string seed)
+    public void TryReadSeed_ShouldReturnFalse_WhenSeedIsNotANewestPreview(string seed)
     {
         TelegramChannels.TryReadSeed(seed, out _).Should().BeFalse();
     }

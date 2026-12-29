@@ -17,7 +17,7 @@ public sealed class EtagiCaptureReaderTests
     private readonly EtagiCaptureReader reader = new();
 
     [Fact]
-    public async Task DiscoversTheCatalogsAdsAndItsNextPage()
+    public async Task ReadAsync_ShouldDiscoverAdsAndNextPage_WhenPageIsASaleCatalog()
     {
         var result = await reader.ReadAsync(Page(EtagiSourceAdapter.SaleCatalog,
             Catalog("sale", page: 1, count: 3530, """
@@ -36,7 +36,7 @@ public sealed class EtagiCaptureReaderTests
     }
 
     [Fact]
-    public async Task FollowsTheNextPageFromAMiddlePage()
+    public async Task ReadAsync_ShouldDiscoverTheNextPage_WhenCatalogPageIsInTheMiddle()
     {
         var result = await reader.ReadAsync(Page(EtagiSourceAdapter.SaleCatalog + "?page=2",
             Catalog("sale", page: 2, count: 3530, """{"object_id":311,"action_sl":"sale","class":"flats"}""")));
@@ -48,7 +48,7 @@ public sealed class EtagiCaptureReaderTests
     }
 
     [Fact]
-    public async Task StopsAtTheLastCatalogPage()
+    public async Task ReadAsync_ShouldDiscoverNoNextPage_WhenCatalogPageIsTheLast()
     {
         // 74 rent ads at 30 a page: page 3 holds the last 14.
         var result = await reader.ReadAsync(Page(EtagiSourceAdapter.RentCatalog + "?page=3",
@@ -63,7 +63,7 @@ public sealed class EtagiCaptureReaderTests
     [InlineData("https://tashkent.etagi.com/realty/?page=3", "sale", 2, "{\"object_id\":301}")]
     [InlineData("https://tashkent.etagi.com/realty/", "lease", 1, "{\"object_id\":301}")]
     [InlineData("https://tashkent.etagi.com/realty/", "sale", 1, "")]
-    public async Task RejectsACatalogThatIsNotTheRequestedPageOrSection(string url, string deal, int page, string items)
+    public async Task ReadAsync_ShouldFail_WhenCatalogIsNotTheRequestedPageOrSection(string url, string deal, int page, string items)
     {
         var result = await reader.ReadAsync(Page(url, Catalog(deal, page, count: 3530, items)));
 
@@ -71,7 +71,7 @@ public sealed class EtagiCaptureReaderTests
     }
 
     [Fact]
-    public async Task ReadsEveryStructuredFieldOfASaleAd()
+    public async Task ReadAsync_ShouldReadEveryStructuredField_WhenPageIsASaleAd()
     {
         var result = await reader.ReadAsync(Page(SaleAd, SaleDetail));
 
@@ -197,7 +197,7 @@ public sealed class EtagiCaptureReaderTests
     }
 
     [Fact]
-    public async Task ReadsAnUpdateTimeWithoutAnOffsetAsTashkentTime()
+    public async Task ReadAsync_ShouldReadUpdateTimeAsTashkentTime_WhenOffsetIsMissing()
     {
         // The page says the ad changed on 27.11.26; 12:18 in Tashkent is 07:18 UTC.
         var result = await reader.ReadAsync(Page(SaleAd, SaleDetail.Replace("07:18:18.955Z", "12:18:18.955", StringComparison.Ordinal)));
@@ -208,7 +208,7 @@ public sealed class EtagiCaptureReaderTests
     }
 
     [Fact]
-    public async Task ReadsTheRentTermsOfARentAd()
+    public async Task ReadAsync_ShouldReadRentTerms_WhenPageIsARentAd()
     {
         var result = await reader.ReadAsync(Page(RentAd, RentDetail));
 
@@ -251,7 +251,7 @@ public sealed class EtagiCaptureReaderTests
     }
 
     [Fact]
-    public void PublishesAJsonSchemaThatNamesEveryEnvelopeField()
+    public void JsonSchema_ShouldNameEveryEnvelopeFieldAsRequired()
     {
         var schema = EtagiSourceFields.JsonSchema;
         var properties = schema.GetProperty("properties");
@@ -273,7 +273,7 @@ public sealed class EtagiCaptureReaderTests
     [InlineData("\"objectId\":\"100\"", "\"objectId\":\"101\"")]
     [InlineData("\"object_id\":100", "\"object_id\":101")]
     [InlineData("var data=", "var other=")]
-    public async Task RejectsAnAdOutsideTheTashkentApartmentScope(string published, string replacement)
+    public async Task ReadAsync_ShouldFail_WhenAdIsOutsideTheTashkentApartmentScope(string published, string replacement)
     {
         SaleDetail.Should().Contain(published);
         var result = await reader.ReadAsync(Page(SaleAd, SaleDetail.Replace(published, replacement, StringComparison.Ordinal)));
@@ -282,7 +282,7 @@ public sealed class EtagiCaptureReaderTests
     }
 
     [Fact]
-    public async Task RejectsAnAdReadUnderTheOtherCatalogsPath()
+    public async Task ReadAsync_ShouldFail_WhenAdIsReadUnderTheOtherCatalogPath()
     {
         var result = await reader.ReadAsync(Page("https://tashkent.etagi.com/realty_rent/100/", SaleDetail));
 
@@ -305,7 +305,7 @@ public sealed class EtagiCaptureReaderTests
     [InlineData("https://tashkent.etagi.com/rest/realty/", false)]
     [InlineData("http://tashkent.etagi.com/realty/", false)]
     [InlineData("https://www.etagi.com/realty/14889707/", false)]
-    public void AllowsOnlyTheTwoCatalogsAndAdPages(string url, bool allowed)
+    public void IsAllowed_ShouldAllowOnlyTheTwoCatalogsAndAdPages(string url, bool allowed)
     {
         reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }

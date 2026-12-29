@@ -13,7 +13,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     private static readonly TelegramPreviewCaptureReader Reader = new();
 
     [Fact]
-    public async Task Every_message_block_reads_to_its_id_time_permalink_and_text()
+    public async Task ReadAsync_ShouldReadIdTimePermalinkAndTextOfEveryMessageBlock()
     {
         var read = await ReadAsync(Page(
             Message(101, "Demo fair opens its doors<br/>Tickets at the door", time: "2026-11-18T09:30:00+00:00"),
@@ -39,7 +39,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task The_publication_time_is_never_taken_for_an_event_date()
+    public async Task ReadAsync_ShouldNotTakeThePublicationTimeForAnEventDate_WhenTextNamesADate()
     {
         var read = await ReadAsync(Page(Message(101, "Fair on 25 November", time: "2026-11-18T09:30:00+00:00")));
 
@@ -50,7 +50,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task Text_keeps_line_breaks_and_links_and_drops_hashtag_searches()
+    public async Task ReadAsync_ShouldKeepLineBreaksAndLinksAndDropHashtagSearches_WhenTextHasMarkup()
     {
         string body = "Open call<br/><br/>Apply at <a href=\"https://apply.example.test/form?round=2\" target=\"_blank\" rel=\"noopener\" "
             + "onclick=\"return confirm('Open this link?')\">the form</a> by 20 December "
@@ -70,7 +70,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task A_replys_embedded_text_is_not_the_messages_text()
+    public async Task ReadAsync_ShouldIgnoreTheQuotedText_WhenMessageIsAReply()
     {
         string reply = "<a class=\"tgme_widget_message_reply\" href=\"https://t.me/demo_channel/90\"><div class=\"tgme_widget_message_author\"><span>Earlier</span></div>"
             + "<div class=\"tgme_widget_message_text js-message_reply_text\" dir=\"auto\">The quoted older notice</div></a>";
@@ -81,7 +81,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task Photos_and_videos_are_kept_by_reference_and_a_link_previews_image_is_not_the_messages_media()
+    public async Task ReadAsync_ShouldKeepPhotosAndVideosOnly_WhenMessageAlsoHasPreviewImages()
     {
         string media = """
             <a class="tgme_widget_message_photo_wrap 1 2" href="https://t.me/demo_channel/101?single" style="width:800px;background-image:url('https://cdn4.telesco.pe/file/photo-one.jpg')"><div class="tgme_widget_message_photo"></div></a>
@@ -103,7 +103,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task A_post_without_text_keeps_a_title_and_forwarding_travels_as_evidence()
+    public async Task ReadAsync_ShouldKeepATitleAndTheForwardSource_WhenForwardedPostHasNoText()
     {
         string forwarded = "<div class=\"tgme_widget_message_forwarded_from accent_color\">Forwarded from&nbsp;<a class=\"tgme_widget_message_forwarded_from_name\" href=\"https://t.me/other_channel/5\"><span dir=\"auto\">Other Channel</span></a></div>";
 
@@ -116,7 +116,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task A_message_without_a_time_still_reads_and_says_so()
+    public async Task ReadAsync_ShouldReadAndWarn_WhenMessageHasNoTime()
     {
         var capture = (await ReadAsync(Page(Message(101, "Undated", time: null)))).Captures.Should().ContainSingle().Subject;
 
@@ -125,7 +125,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task Foreign_and_malformed_blocks_are_skipped_and_a_repeated_id_reads_once()
+    public async Task ReadAsync_ShouldSkipForeignAndMalformedBlocksAndReadARepeatedIdOnce()
     {
         var read = await ReadAsync(Page(
             Message(101, "Kept"),
@@ -139,7 +139,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task The_newest_page_points_to_the_page_before_its_smallest_id()
+    public async Task ReadAsync_ShouldPointBeforeTheSmallestId_WhenPageIsTheNewest()
     {
         var read = await ReadAsync(Page(Message(101, "a"), Message(103, "c"), Message(102, "b")));
 
@@ -149,7 +149,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task An_older_page_keeps_paging_only_while_its_ids_move_back()
+    public async Task ReadAsync_ShouldKeepPagingOnlyWhileIdsMoveBack_WhenPageIsOlder()
     {
         var older = await ReadAsync(Page(Message(81, "a"), Message(100, "b")), "https://t.me/s/demo_channel?before=101");
         var repeated = await ReadAsync(Page(Message(101, "a"), Message(110, "b")), "https://t.me/s/demo_channel?before=101");
@@ -163,7 +163,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task An_empty_page_ends_the_run()
+    public async Task ReadAsync_ShouldDiscoverNothing_WhenPageIsEmpty()
     {
         var read = await ReadAsync(Page(), "https://t.me/s/demo_channel?before=5");
 
@@ -173,7 +173,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task Counters_and_the_clock_label_never_make_a_revision()
+    public async Task ReadAsync_ShouldKeepContentProjection_WhenOnlyCountersAndClockLabelChange()
     {
         var quiet = (await ReadAsync(Page(Message(101, "Fair notice", views: 12, clock: "09:30")))).Captures.Single();
         var busy = (await ReadAsync(Page(Message(101, "Fair notice", views: 98_765, clock: "10:02",
@@ -186,7 +186,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task Changing_a_media_address_alone_makes_no_revision_but_a_different_media_count_does()
+    public async Task ReadAsync_ShouldReviseContentProjectionForMediaCount_WhenAddressesAlsoChange()
     {
         const string photo = "<a class=\"tgme_widget_message_photo_wrap\" style=\"background-image:url('https://cdn{0}.telesco.pe/file/p{1}.jpg')\"></a>";
         var before = (await ReadAsync(Page(Message(101, "Poster", media: string.Format(photo, 4, 1))))).Captures.Single();
@@ -198,7 +198,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task An_edited_text_makes_a_revision_under_the_same_identity()
+    public async Task ReadAsync_ShouldReviseUnderTheSameIdentity_WhenMessageIsEdited()
     {
         var original = (await ReadAsync(Page(Message(101, "Fair on 25 November")))).Captures.Single();
         var edited = (await ReadAsync(Page(Message(101, "Fair moved to 2 December", edited: true)))).Captures.Single();
@@ -213,7 +213,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task The_body_is_the_messages_own_slice_not_the_whole_page()
+    public async Task ReadAsync_ShouldSliceTheBodyPerMessage_WhenPageHoldsSeveral()
     {
         var read = await ReadAsync(Page(Message(101, "One"), Message(102, "Two")));
 
@@ -237,14 +237,14 @@ public sealed class TelegramPreviewCaptureReaderTests
     [InlineData("https://telegram.me/s/demo_channel", false)]
     [InlineData("https://user@t.me/s/demo_channel", false)]
     [InlineData("https://t.me/s/demo_channel#top", false)]
-    public void Only_a_channels_preview_page_is_a_supported_destination(string url, bool allowed)
+    public void IsAllowed_ShouldAllowOnlyAChannelPreviewPage(string url, bool allowed)
     {
         Reader.IsAllowed(new Uri(url)).Should().Be(allowed);
         Reader.CanRead(Document("<html></html>", url)).Should().Be(allowed);
     }
 
     [Fact]
-    public async Task What_is_not_a_preview_page_fails_rather_than_reading_as_something_else()
+    public async Task ReadAsync_ShouldFail_WhenDocumentIsNotAPreviewPage()
     {
         string noHistory = "<html><body><div class=\"tgme_page\"><div class=\"tgme_page_title\">Demo Channel</div></div></body></html>";
         string challenge = "<html><title>Verify you are human</title><body>Checking your browser</body></html>";
@@ -260,7 +260,7 @@ public sealed class TelegramPreviewCaptureReaderTests
     }
 
     [Fact]
-    public async Task A_long_first_line_is_cut_without_splitting_a_surrogate_pair()
+    public async Task ReadAsync_ShouldNotSplitASurrogatePair_WhenCuttingALongFirstLine()
     {
         string head = new('x', 239);
 

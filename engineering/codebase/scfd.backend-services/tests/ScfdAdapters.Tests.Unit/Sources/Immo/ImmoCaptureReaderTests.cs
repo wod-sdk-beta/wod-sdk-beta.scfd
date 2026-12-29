@@ -15,7 +15,7 @@ public sealed class ImmoCaptureReaderTests
     private readonly ImmoCaptureReader reader = new();
 
     [Fact]
-    public async Task CapturesEachTashkentApartmentOfACatalogPageAndFollowsItsNextPage()
+    public async Task ReadAsync_ShouldCaptureTashkentApartmentsAndFollowTheNextPage_WhenPageIsACatalog()
     {
         var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog,
             Apartments(page: 1, next: true, ApartmentItem, MinimalItem("101", "tashkent"), ApartmentItem,
@@ -27,7 +27,7 @@ public sealed class ImmoCaptureReaderTests
     }
 
     [Fact]
-    public async Task StopsAtTheLastApartmentCatalogPage()
+    public async Task ReadAsync_ShouldDiscoverNothing_WhenApartmentCatalogPageIsTheLast()
     {
         string last = ImmoSourceAdapter.ApartmentCatalog + "?page=43";
         var result = await reader.ReadAsync(Page(last, Apartments(page: 43, next: false, MinimalItem("301", "tashkent"))));
@@ -40,7 +40,7 @@ public sealed class ImmoCaptureReaderTests
     [Theory]
     [InlineData("https://immo.uz/tashkent/kupit-kvartiru?page=3", 2, "\\u002Ftashkent\\u002Fkupit-kvartiru?page=3")]
     [InlineData("https://immo.uz/tashkent/kupit-kvartiru?page=2", 2, "\\u002Ftashkent\\u002Fkupit-kvartiru")]
-    public async Task RejectsACatalogThatIsNotTheRequestedPage(string url, int page, string renderedPath)
+    public async Task ReadAsync_ShouldFail_WhenCatalogIsNotTheRequestedPage(string url, int page, string renderedPath)
     {
         string html = Apartments(page, next: true, MinimalItem("201", "tashkent"))
             .Replace("path:\"" + Escaped(PathOf(page)) + "\"", "path:\"" + renderedPath + "\"", StringComparison.Ordinal);
@@ -50,7 +50,7 @@ public sealed class ImmoCaptureReaderTests
     }
 
     [Fact]
-    public async Task ReadsEveryStructuredFieldOfAnApartment()
+    public async Task ReadAsync_ShouldReadEveryStructuredField_WhenCatalogHoldsAnApartment()
     {
         var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog, Apartments(page: 1, next: false, ApartmentItem)));
 
@@ -137,7 +137,7 @@ public sealed class ImmoCaptureReaderTests
     }
 
     [Fact]
-    public async Task KeepsAZeroApartmentPriceNullWithAWarning()
+    public async Task ReadAsync_ShouldKeepPriceNullWithAWarning_WhenApartmentPriceIsZero()
     {
         string item = ApartmentItem.Replace("price:129000,price_per_meter:1925", "price:0,price_per_meter:0", StringComparison.Ordinal);
         var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog, Apartments(page: 1, next: false, item)));
@@ -151,7 +151,7 @@ public sealed class ImmoCaptureReaderTests
     }
 
     [Fact]
-    public async Task DiscoversTheTashkentComplexesOfACatalogPageAndItsNextPage()
+    public async Task ReadAsync_ShouldDiscoverComplexesAndNextPage_WhenPageIsAComplexCatalog()
     {
         var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ComplexCatalog, Complexes(page: 1, next: true)));
 
@@ -164,7 +164,7 @@ public sealed class ImmoCaptureReaderTests
     }
 
     [Fact]
-    public async Task StopsAtTheLastComplexCatalogPage()
+    public async Task ReadAsync_ShouldDiscoverNoNextPage_WhenComplexCatalogPageIsTheLast()
     {
         var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ComplexCatalog + "?page=58", Complexes(page: 58, next: false)));
 
@@ -174,7 +174,7 @@ public sealed class ImmoCaptureReaderTests
     }
 
     [Fact]
-    public async Task ReadsAComplexWithItsLayoutsOffersAndPromotions()
+    public async Task ReadAsync_ShouldReadLayoutsOffersAndPromotions_WhenPageIsAComplex()
     {
         var result = await reader.ReadAsync(Page(Complex, ComplexPage));
 
@@ -265,7 +265,7 @@ public sealed class ImmoCaptureReaderTests
     }
 
     [Fact]
-    public async Task ReadsATimeWithoutAnOffsetAsTashkentTime()
+    public async Task ReadAsync_ShouldReadTimeAsTashkentTime_WhenOffsetIsMissing()
     {
         var result = await reader.ReadAsync(Page(Complex,
             ComplexPage.Replace("2027-12-30T00:00:00.000Z", "2027-12-30T05:00:00", StringComparison.Ordinal)));
@@ -276,7 +276,7 @@ public sealed class ImmoCaptureReaderTests
     }
 
     [Fact]
-    public async Task KeepsZeroComplexPricesNullWithWarnings()
+    public async Task ReadAsync_ShouldKeepPricesNullWithWarnings_WhenComplexPricesAreZero()
     {
         string html = ComplexPage
             .Replace("min_price:60004,", "min_price:0,", StringComparison.Ordinal)
@@ -302,7 +302,7 @@ public sealed class ImmoCaptureReaderTests
     [InlineData("\"tashkent\",region_name", "\"samarkandskaya-oblast\",region_name")]
     [InlineData("path:\"\\u002Fnovostroyki\\u002Fzhk-oz-makon__109\"", "path:\"\\u002Fnovostroyki\\u002Fzhk-oz-makon__110\"")]
     [InlineData("{data:{id:109,", "{data:{id:110,")]
-    public async Task RejectsAComplexOutsideTheRequestedTashkentPage(string published, string replacement)
+    public async Task ReadAsync_ShouldFail_WhenComplexIsOutsideTheRequestedTashkentPage(string published, string replacement)
     {
         var result = await reader.ReadAsync(Page(Complex, ComplexPage.Replace(published, replacement, StringComparison.Ordinal)));
 
@@ -313,7 +313,7 @@ public sealed class ImmoCaptureReaderTests
     [InlineData("return {", "alert(1);return {")]
     [InlineData("once:new Set([])", "once:new Function(\"x\")")]
     [InlineData("serverRendered:b", "serverRendered:b()")]
-    public async Task RefusesAStateScriptThatIsMoreThanLiterals(string published, string replacement)
+    public async Task ReadAsync_ShouldFail_WhenStateScriptIsMoreThanLiterals(string published, string replacement)
     {
         string html = Apartments(page: 1, next: false, ApartmentItem).Replace(published, replacement, StringComparison.Ordinal);
         var result = await reader.ReadAsync(Page(ImmoSourceAdapter.ApartmentCatalog, html));
@@ -322,7 +322,7 @@ public sealed class ImmoCaptureReaderTests
     }
 
     [Fact]
-    public void PublishesAJsonSchemaThatNamesEveryEnvelopeField()
+    public void JsonSchema_ShouldNameEveryEnvelopeFieldAsRequired()
     {
         var schema = ImmoSourceFields.JsonSchema;
         var properties = schema.GetProperty("properties");
@@ -348,7 +348,7 @@ public sealed class ImmoCaptureReaderTests
     [InlineData("https://immo.uz/uz/tashkent/kupit-kvartiru", false)]
     [InlineData("https://immo.uz/api/v1/apartments?page=1", false)]
     [InlineData("https://example.org/tashkent/kupit-kvartiru", false)]
-    public void AllowsOnlyTheTwoCatalogsAndComplexPages(string url, bool allowed)
+    public void IsAllowed_ShouldAllowOnlyTheTwoCatalogsAndComplexPages(string url, bool allowed)
     {
         reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }

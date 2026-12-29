@@ -16,7 +16,7 @@ namespace ScfdAdapters.Tests.Unit.Instagram;
 public sealed class InstagramClientTests
 {
     [Fact]
-    public void Console_readiness_uses_the_clients_local_validation_without_disclosing_settings()
+    public void DescribeConfiguration_ShouldReportLocalReadinessWithoutDisclosingSettings()
     {
         var source = new ContentSourceModel
         {
@@ -38,7 +38,7 @@ public sealed class InstagramClientTests
     }
 
     [Fact]
-    public async Task Missing_connection_and_invalid_provider_arguments_never_send_requests()
+    public async Task ReadAsync_ShouldSendNoRequest_WhenConnectionIsMissingOrArgumentsAreInvalid()
     {
         var http = new StubHttpFactory();
         var settings = Settings();
@@ -54,7 +54,7 @@ public sealed class InstagramClientTests
     }
 
     [Fact]
-    public async Task Broker_uses_the_registered_publisher_argument_and_page_size_without_a_host_allowlist()
+    public async Task ReadAsync_ShouldQueryTheGivenPublisherAndPageSize_WhenNoHostAllowlistExists()
     {
         var http = new StubHttpFactory();
         http.Replies.Enqueue("""{"business_discovery":{"username":"another.publisher","media":{"data":[]}}}""");
@@ -67,7 +67,7 @@ public sealed class InstagramClientTests
     }
 
     [Fact]
-    public async Task Business_discovery_uses_header_credentials_and_rebuilds_pagination_on_the_fixed_origin()
+    public async Task ReadAsync_ShouldUseHeaderCredentialsAndTheFixedOrigin_WhenFollowingAPage()
     {
         var http = new StubHttpFactory();
         http.Replies.Enqueue("""{"business_discovery":{"username":"teplofest","media":{"data":[{"id":"123"}],"paging":{"cursors":{"after":"opaqueCursor"},"next":"https://attacker.example/?access_token=must-not-follow"}}}}""");
@@ -95,7 +95,7 @@ public sealed class InstagramClientTests
     [InlineData(100, FetchOutcomeType.Restricted)]
     [InlineData(200, FetchOutcomeType.Restricted)]
     [InlineData(2, FetchOutcomeType.ProviderFailed)]
-    public async Task Platform_errors_are_not_deletions_or_silent_empty_feeds(int code, FetchOutcomeType expected)
+    public async Task ReadAsync_ShouldReturnAFailureOutcome_WhenPlatformReturnsAnError(int code, FetchOutcomeType expected)
     {
         var http = new StubHttpFactory { Status = HttpStatusCode.BadRequest };
         http.Replies.Enqueue(JsonSerializer.Serialize(new { error = new { code, message = "sensitive-provider-detail" } }));
@@ -111,7 +111,7 @@ public sealed class InstagramClientTests
     [InlineData("{}")]
     [InlineData("{\"cursors\":null}")]
     [InlineData("{\"cursors\":{\"after\":\"\"}}")]
-    public async Task Pagination_next_without_a_valid_cursor_is_not_a_complete_page(string paging)
+    public async Task ReadAsync_ShouldReturnUnexpectedContent_WhenNextPageHasNoValidCursor(string paging)
     {
         var http = new StubHttpFactory();
         using JsonDocument fields = JsonDocument.Parse(paging);
@@ -130,7 +130,7 @@ public sealed class InstagramClientTests
     [InlineData(401, FetchOutcomeType.LoginRequired)]
     [InlineData(403, FetchOutcomeType.Restricted)]
     [InlineData(302, FetchOutcomeType.InvalidRedirect)]
-    public async Task Status_failures_need_no_json_and_are_never_retried(int status, FetchOutcomeType expected)
+    public async Task ReadAsync_ShouldMapTheStatusWithoutRetrying_WhenFailureBodyIsNotJson(int status, FetchOutcomeType expected)
     {
         var http = new StubHttpFactory { Status = (HttpStatusCode)status };
         http.Replies.Enqueue("<html>Refused</html>");
@@ -140,7 +140,7 @@ public sealed class InstagramClientTests
     }
 
     [Fact]
-    public async Task Oversized_responses_and_wrong_publishers_fail_explicitly()
+    public async Task ReadAsync_ShouldFailExplicitly_WhenResponseIsOversizedOrNamesAnotherPublisher()
     {
         var http = new StubHttpFactory();
         var settings = Settings();
@@ -156,7 +156,7 @@ public sealed class InstagramClientTests
     }
 
     [Fact]
-    public async Task Cancellation_and_timeout_are_distinct()
+    public async Task ReadAsync_ShouldDistinguishTimeoutFromCancellation()
     {
         var http = new StubHttpFactory { BeforeReply = token => Task.Delay(Timeout.Infinite, token) };
         var settings = Settings();

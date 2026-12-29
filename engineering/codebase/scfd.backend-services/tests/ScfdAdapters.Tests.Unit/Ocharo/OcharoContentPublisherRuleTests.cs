@@ -9,7 +9,7 @@ namespace ScfdAdapters.Tests.Unit.Ocharo;
 public sealed class OcharoContentPublisherRuleTests
 {
     [Fact]
-    public void Every_registry_route_belongs_to_a_publisher_publisher_with_a_name()
+    public void WithoutPublisher_ShouldBeEmpty_WhenEveryRegistryRouteIsChecked()
     {
         var registry = OcharoContentSourceRegistry.Current;
 
@@ -18,7 +18,7 @@ public sealed class OcharoContentPublisherRuleTests
     }
 
     [Fact]
-    public void Every_default_preset_seed_is_a_route_of_a_publisher_publisher_with_a_name()
+    public void Routes_ShouldHoldEveryPresetSeedUnderANamedPublisher_WhenEveryPublisherIsSelected()
     {
         var registry = OcharoContentSourceRegistry.Current;
         var routes = registry.Routes(includeInstagram: true, AllPublisherIds(registry)).ToArray();
@@ -34,7 +34,7 @@ public sealed class OcharoContentPublisherRuleTests
     }
 
     [Fact]
-    public void The_check_names_the_source_whose_publisher_has_no_name()
+    public void WithoutPublisher_ShouldNameTheSources_WhenTheirPublisherHasABlankName()
     {
         var registry = OcharoContentSourceRegistry.Current;
         var broken = registry with
@@ -48,7 +48,7 @@ public sealed class OcharoContentPublisherRuleTests
     }
 
     [Fact]
-    public void Every_registry_route_builds_a_source_spec_under_a_publisher_the_registry_holds()
+    public void SpecOf_ShouldBuildSpecUnderARegistryPublisherForEveryRoute()
     {
         var registry = OcharoContentSourceRegistry.Current;
         var publishers = registry.ContentPublishers.Select(publisher => publisher.Id).ToHashSet(StringComparer.Ordinal);
@@ -60,7 +60,7 @@ public sealed class OcharoContentPublisherRuleTests
     }
 
     [Fact]
-    public void Each_lone_instagram_profile_is_a_publisher_of_one_whose_source_spec_carries_its_name()
+    public void SpecOf_ShouldCarryThePublisherName_WhenPublisherIsALoneInstagramProfile()
     {
         var registry = OcharoContentSourceRegistry.Current;
         var routes = registry.Routes(includeInstagram: true, new HashSet<string> { "sandiq_uz", "zanmakon", "gorod24_tashkent" }).ToArray();
@@ -76,7 +76,7 @@ public sealed class OcharoContentPublisherRuleTests
     }
 
     [Fact]
-    public void A_publisher_with_a_planned_website_and_an_instagram_profile_looks_up_the_profile_in_its_publisher()
+    public void SpecOf_ShouldKeyTheProfileUnderItsPublisher_WhenItsWebsiteChannelIsPlanned()
     {
         var registry = OcharoContentSourceRegistry.Current;
         var publisher = registry.ContentPublishers.Single(item => item.Id == "cca_tashkent");

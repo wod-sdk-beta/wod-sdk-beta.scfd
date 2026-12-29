@@ -12,7 +12,7 @@ public sealed class OcharoRelevanceFilterTests
     private const string RulesNoTitle = "Evening at the gallery";
 
     [Fact]
-    public void Filter_passes_what_the_rules_pass_whatever_the_tags()
+    public void IsMatch_ShouldReturnTrue_WhenRulesPassThePostWhateverItsTags()
     {
         var filter = new OcharoRelevanceFilter();
 
@@ -35,7 +35,7 @@ public sealed class OcharoRelevanceFilterTests
     [InlineData("listing", "real-estate", 0.9, false, "irrelevant", false)]
     [InlineData("none", "style-fashion", 0.9, false, "irrelevant", false)]
     [InlineData("unsure", "style-fashion", 0.9, false, "uncertain", false)]
-    public void Filter_decides_as_the_old_verdict_did(string subjectType, string? node, double? confidence, bool rule, string oldVerdict,
+    public void IsMatch_ShouldDecideAsTheOldVerdictDid_WhenRulesRejectThePost(string subjectType, string? node, double? confidence, bool rule, string oldVerdict,
         bool oldPassed)
     {
         var post = Overlaid(Envelope(RulesNoTitle), subjectType, node, confidence, rule);
@@ -45,7 +45,7 @@ public sealed class OcharoRelevanceFilterTests
     }
 
     [Fact]
-    public void Filter_counts_only_the_model_tier()
+    public void IsMatch_ShouldReturnFalse_WhenTagsAreNotModelTagsAboveTheMinimum()
     {
         var filter = new OcharoRelevanceFilter();
 
@@ -71,7 +71,7 @@ public sealed class OcharoRelevanceFilterTests
     [InlineData(RulesYesTitle)]
     [InlineData(RulesNoTitle)]
     [InlineData("Craft fair at the bazaar")]
-    public void Filter_selects_exactly_the_rules_without_model_tags(string title)
+    public void IsMatch_ShouldMatchTheRulesFilter_WhenPostHasNoModelTags(string title)
     {
         var post = Envelope(title);
 

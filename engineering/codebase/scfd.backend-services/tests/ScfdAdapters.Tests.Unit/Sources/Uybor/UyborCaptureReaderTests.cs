@@ -16,7 +16,7 @@ public sealed class UyborCaptureReaderTests
     private readonly UyborCaptureReader reader = new();
 
     [Fact]
-    public async Task CapturesEachItemAndFollowsTheNextPage()
+    public async Task Read_ShouldCaptureEachItemOnceAndFollowTheNextPage_WhenMorePagesExist()
     {
         var read = await Read(UyborSourceAdapter.RentCatalog, Page(45, Item(301), Item(302), Item(301)));
 
@@ -28,7 +28,7 @@ public sealed class UyborCaptureReaderTests
     }
 
     [Fact]
-    public async Task StopsAtTheLastPage()
+    public async Task Read_ShouldDiscoverNothing_WhenPageIsTheLast()
     {
         string last = RentPage2.Replace("page=2", "page=3", StringComparison.Ordinal);
 
@@ -39,7 +39,7 @@ public sealed class UyborCaptureReaderTests
     }
 
     [Fact]
-    public async Task StopsAtAnEmptyPage()
+    public async Task Read_ShouldReturnNothing_WhenPageIsEmpty()
     {
         var read = await Read(RentPage2, Page(45));
 
@@ -48,7 +48,7 @@ public sealed class UyborCaptureReaderTests
     }
 
     [Fact]
-    public async Task ReadsEveryStructuredFieldOfAListing()
+    public async Task Read_ShouldReadEveryStructuredField_WhenListingIsFull()
     {
         var read = await Read(UyborSourceAdapter.RentCatalog, Page(10102, Full));
 
@@ -142,7 +142,7 @@ public sealed class UyborCaptureReaderTests
     }
 
     [Fact]
-    public async Task ReadsTimesWithoutAnOffsetAsTashkentTime()
+    public async Task Read_ShouldReadTimeAsTashkentTime_WhenOffsetIsMissing()
     {
         string local = Full.Replace("2026-11-27T15:15:13.229Z", "2026-11-27T20:15:13.229", StringComparison.Ordinal);
 
@@ -152,7 +152,7 @@ public sealed class UyborCaptureReaderTests
     }
 
     [Fact]
-    public async Task VersionsListingChangesButNotCounterChanges()
+    public async Task Read_ShouldChangeContentProjectionForListingEditsOnly_WhenCountersAlsoChange()
     {
         var original = (await Read(UyborSourceAdapter.RentCatalog, Page(1, Full))).Captures.Single();
         var viewed = (await Read(UyborSourceAdapter.RentCatalog,
@@ -165,7 +165,7 @@ public sealed class UyborCaptureReaderTests
     }
 
     [Fact]
-    public async Task ReadsASaleItemWithoutARentPeriod()
+    public async Task Read_ShouldLeaveRentPeriodNull_WhenItemIsForSale()
     {
         string item = Item(501, operation: "sale").Replace("\"month\"", "null", StringComparison.Ordinal);
 
@@ -181,7 +181,7 @@ public sealed class UyborCaptureReaderTests
     [InlineData(14, 7, "rent")]
     [InlineData(13, 8, "rent")]
     [InlineData(13, 7, "sale")]
-    public async Task KeepsOnlyTashkentApartmentsOfTheCatalogsOperation(int region, int category, string operation)
+    public async Task Read_ShouldSkipItem_WhenItIsNotATashkentApartmentOfTheCatalogOperation(int region, int category, string operation)
     {
         var read = await Read(UyborSourceAdapter.RentCatalog,
             Page(45, Item(301), Item(302, region, category, operation)));
@@ -195,7 +195,7 @@ public sealed class UyborCaptureReaderTests
     [InlineData("""{"total":5,"results":{}}""")]
     [InlineData("""{"total":5,"results":[{"regionId":13}]}""")]
     [InlineData("<html></html>")]
-    public async Task RejectsAResponseThatIsNotACatalogPage(string body)
+    public async Task ReadAsync_ShouldFail_WhenResponseIsNotACatalogPage(string body)
     {
         var result = await reader.ReadAsync(Document(UyborSourceAdapter.RentCatalog, body));
 
@@ -203,7 +203,7 @@ public sealed class UyborCaptureReaderTests
     }
 
     [Fact]
-    public async Task RejectsARedirectToAnotherPage()
+    public async Task ReadAsync_ShouldFail_WhenResponseIsRedirectedToAnotherPage()
     {
         var document = Document(RentPage2, Page(45, Item(301))) with { RequestUrl = new Uri(UyborSourceAdapter.RentCatalog) };
 
@@ -225,13 +225,13 @@ public sealed class UyborCaptureReaderTests
     [InlineData("https://api.uybor.uz/api/v1/listings/1325961", false)]
     [InlineData("https://uybor.uz/listings/1325961", false)]
     [InlineData("http://api.uybor.uz/api/v1/listings?operationType__eq=rent&category__eq=7&region__eq=13&limit=20&page=1", false)]
-    public void AllowsOnlyTheTwoTashkentCatalogs(string url, bool allowed)
+    public void IsAllowed_ShouldAllowOnlyTheTwoTashkentCatalogs(string url, bool allowed)
     {
         reader.IsAllowed(new Uri(url)).Should().Be(allowed);
     }
 
     [Fact]
-    public async Task PublishesAJsonSchemaThatNamesEveryEnvelopeField()
+    public async Task DescribeConfiguration_ShouldPublishASchemaThatNamesEveryEnvelopeField()
     {
         var capture = (await Read(UyborSourceAdapter.RentCatalog, Page(1, Full))).Captures.Single();
         var schema = new UyborSourceAdapter().DescribeConfiguration(null!).SourceFieldsSchema!.Value.GetProperty("properties");

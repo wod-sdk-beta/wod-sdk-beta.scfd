@@ -16,7 +16,7 @@ namespace ScfdAdapters.Tests.Unit.Instagram;
 public sealed class InstagramStepTests
 {
     [Fact]
-    public async Task Pagination_is_bounded_and_never_claims_complete_enumeration()
+    public async Task ExecuteAsync_ShouldStopAtThePostLimit_WhenPaginationContinues()
     {
         var client = new FixtureClient();
         var broker = new InstagramStepBroker(client);
@@ -24,7 +24,6 @@ public sealed class InstagramStepTests
         var first = await broker.ExecuteAsync(Item("https://www.instagram.com/teplofest/"), context);
 
         first.Captures.Should().ContainSingle();
-        first.IsEnumerationComplete.Should().BeFalse();
         first.Next.Should().ContainSingle();
         first.Next.Single().Target.Should().StartWith("https://www.instagram.com/teplofest/?__harvest_cursor=");
         first.Next.Single().Target.Should().NotContain("opaque-cursor");
@@ -34,7 +33,6 @@ public sealed class InstagramStepTests
         last.Next.Should().BeEmpty();
         last.Message.Should().Contain("post limit");
         last.CompletionReasonType.Should().Be(RunReasonType.ItemLimit);
-        last.IsEnumerationComplete.Should().BeFalse();
         client.Calls.Should().Equal(("teplofest", 2, (string?)null), ("teplofest", 1, "opaque-cursor"));
         context.Signals.Should().HaveCount(2);
     }
@@ -42,7 +40,7 @@ public sealed class InstagramStepTests
     [Theory]
     [InlineData(70)]
     [InlineData(100)]
-    public async Task Post_budget_shrinks_the_last_request_and_counts_malformed_and_repeated_records(int maximum)
+    public async Task ExecuteAsync_ShouldShrinkLastRequest_WhenBudgetCountsMalformedAndRepeatedRecords(int maximum)
     {
         var client = new FixtureClient { ShouldFillRequestedPage = true, ShouldIncludeMalformed = true };
         var context = new Context { Limits = new() { MaxItems = maximum, MaxPages = 1, PageSize = 1 } };
@@ -62,7 +60,7 @@ public sealed class InstagramStepTests
     }
 
     [Fact]
-    public async Task An_all_malformed_response_still_reports_the_examined_post_limit()
+    public async Task ExecuteAsync_ShouldReportThePostLimit_WhenEveryRecordIsMalformed()
     {
         var client = new FixtureClient { ShouldFillRequestedPage = true, ShouldIncludeMalformed = true };
         var result = await new InstagramStepBroker(client).ExecuteAsync(Item("https://www.instagram.com/teplofest/"),
@@ -76,7 +74,7 @@ public sealed class InstagramStepTests
     }
 
     [Fact]
-    public async Task Excessive_short_pages_stop_at_the_internal_safety_limit()
+    public async Task ExecuteAsync_ShouldStopAtTheSafetyLimit_WhenShortPagesAreExcessive()
     {
         var client = new FixtureClient();
         var item = Item("https://www.instagram.com/teplofest/?__harvest_cursor=opaque") with
@@ -92,7 +90,7 @@ public sealed class InstagramStepTests
     }
 
     [Fact]
-    public async Task Malformed_page_continues_to_the_next_page_with_the_remaining_post_budget()
+    public async Task ExecuteAsync_ShouldContinueWithRemainingPostBudget_WhenPageIsMalformed()
     {
         var client = new FixtureClient { ShouldIncludeMalformed = true, IsMalformedOnlyOnFirstPage = true };
         var broker = new InstagramStepBroker(client);
@@ -113,7 +111,7 @@ public sealed class InstagramStepTests
     }
 
     [Fact]
-    public async Task Oversized_terminal_response_reports_the_post_limit_when_records_are_discarded()
+    public async Task ExecuteAsync_ShouldReportThePostLimit_WhenOversizedLastResponseDiscardsRecords()
     {
         var client = new FixtureClient { RecordCount = 3, HasNoCursor = true };
         var result = await new InstagramStepBroker(client).ExecuteAsync(Item("https://www.instagram.com/teplofest/"),
@@ -128,7 +126,7 @@ public sealed class InstagramStepTests
     [InlineData(FetchOutcomeType.RateLimited, false)]
     [InlineData(FetchOutcomeType.Blocked, false)]
     [InlineData(FetchOutcomeType.FetchTimeout, true)]
-    public async Task A_closed_request_gate_prevents_provider_access_and_preserves_the_retry_delay(FetchOutcomeType outcome, bool isDeferred)
+    public async Task ExecuteAsync_ShouldSkipProviderAndKeepRetryDelay_WhenRequestGateIsClosed(FetchOutcomeType outcome, bool isDeferred)
     {
         var client = new FixtureClient();
         var context = new Context { RequestOutcomeType = outcome, RequestRetryAfter = TimeSpan.FromSeconds(17) };
@@ -149,7 +147,7 @@ public sealed class InstagramStepTests
     [InlineData(FetchOutcomeType.Ok)]
     [InlineData(FetchOutcomeType.RateLimited)]
     [InlineData(FetchOutcomeType.LoginRequired)]
-    public async Task Provider_outcomes_complete_and_release_the_shared_request_lease(FetchOutcomeType outcome)
+    public async Task ExecuteAsync_ShouldCompleteAndReleaseTheRequestLease_WhenProviderReturnsAnOutcome(FetchOutcomeType outcome)
     {
         var client = new FixtureClient { OutcomeType = outcome };
         var context = new Context();
@@ -164,11 +162,28 @@ public sealed class InstagramStepTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_ShouldSignalRequestCost_WhenLeaseCompletesOrIsLost(bool isLeaseLost)
+    {
+        var context = new Context { IsLeaseLost = isLeaseLost };
+
+        var step = () => new InstagramStepBroker(new FixtureClient()).ExecuteAsync(Item("https://www.instagram.com/teplofest/"), context);
+        if (isLeaseLost)
+            await step.Should().ThrowAsync<InvalidOperationException>();
+        else
+            await step();
+
+        var signal = context.Signals.Should().ContainSingle().Subject;
+        (signal.OutcomeType, signal.Requests, signal.Bytes).Should().Be((FetchOutcomeType.Ok, 1L, 100L));
+    }
+
+    [Theory]
     [InlineData("https://www.instagram.com/p/ABC/")]
     [InlineData("https://example.test/teplofest/")]
     [InlineData("https://user:password@www.instagram.com/teplofest/")]
     [InlineData("https://www.instagram.com/accounts/")]
-    public async Task Non_profile_targets_do_not_call_the_provider(string target)
+    public async Task ExecuteAsync_ShouldNotCallTheProvider_WhenTargetIsNotAProfile(string target)
     {
         var client = new FixtureClient();
         await new InstagramStepBroker(client).ExecuteAsync(Item(target), new Context());
@@ -179,7 +194,7 @@ public sealed class InstagramStepTests
     [Theory]
     [InlineData("https://www.instagram.com/another.publisher/")]
     [InlineData("https://instagram.com/teplofest/")]
-    public async Task Target_outside_the_frozen_profile_scope_is_refused_without_provider_access(string target)
+    public async Task ExecuteAsync_ShouldRefuseWithoutProviderAccess_WhenTargetIsOutsideProfileScope(string target)
     {
         var client = new FixtureClient();
 
@@ -190,7 +205,7 @@ public sealed class InstagramStepTests
     }
 
     [Fact]
-    public async Task Missing_saved_profile_scope_is_not_permission_to_collect_a_target()
+    public async Task ExecuteAsync_ShouldRefuseTheTarget_WhenSavedProfileScopeIsMissing()
     {
         var client = new FixtureClient();
 
@@ -202,7 +217,7 @@ public sealed class InstagramStepTests
     }
 
     [Fact]
-    public async Task A_pipeline_cannot_collect_a_different_account_than_its_publisher_source()
+    public async Task ExecuteAsync_ShouldRefuseTheTarget_WhenAccountDiffersFromThePublisherSource()
     {
         var client = new FixtureClient();
 
@@ -214,7 +229,7 @@ public sealed class InstagramStepTests
     }
 
     [Fact]
-    public async Task Omitted_page_size_uses_the_provider_default_without_a_host_setting()
+    public async Task ExecuteAsync_ShouldUseTheProviderDefaultPageSize_WhenPageSizeIsOmitted()
     {
         var client = new FixtureClient();
 
@@ -234,7 +249,7 @@ public sealed class InstagramStepTests
     [InlineData("{\"after\":\"cursor\",\"page\":100,\"scanned\":1}")]
     [InlineData("[]")]
     [InlineData("\"cursor\"")]
-    public async Task Invalid_continuation_or_exhausted_saved_limit_is_rejected_before_fetching(string payload)
+    public async Task ExecuteAsync_ShouldRejectBeforeFetching_WhenContinuationIsInvalidOrExhausted(string payload)
     {
         var client = new FixtureClient();
         using var document = JsonDocument.Parse(payload);
@@ -282,8 +297,10 @@ public sealed class InstagramStepTests
         internal List<RequestLease> RequestLeases { get; } = [];
         public FetchOutcomeType RequestOutcomeType { get; init; } = FetchOutcomeType.Ok;
         public TimeSpan? RequestRetryAfter { get; init; }
+        public bool IsLeaseLost { get; init; }
         public PipelineScope Scope { get; init; } = new() { Url = "https://www.instagram.com/teplofest/" };
         public PipelineLimits Limits { get; init; } = new() { MaxItems = 2 };
+        public int RequestsLeft => throw new NotSupportedException();
         public ResolvedPlan Plan => throw new NotSupportedException();
         public string ContentSourceHandle { get; init; } = "teplofest";
         public ContentSourceModel ContentSource => new()
@@ -300,7 +317,7 @@ public sealed class InstagramStepTests
         public IUtcClock Clock => SystemUtcClock.Instance;
         public Task<IContentSourceRequestLease> AcquireRequestAsync(CancellationToken cancellationToken = default)
         {
-            var lease = new RequestLease { OutcomeType = RequestOutcomeType, RetryAfter = RequestRetryAfter };
+            var lease = new RequestLease { OutcomeType = RequestOutcomeType, RetryAfter = RequestRetryAfter, IsLost = IsLeaseLost };
             RequestLeases.Add(lease);
             return Task.FromResult<IContentSourceRequestLease>(lease);
         }
@@ -317,8 +334,11 @@ public sealed class InstagramStepTests
         public TimeSpan? RetryAfter { get; init; }
         internal List<FetchOutcomeType> Completed { get; } = [];
         internal bool IsDisposed { get; private set; }
+        internal bool IsLost { get; init; }
         public Task CompleteAsync(FetchOutcomeType outcome, CancellationToken cancellationToken = default)
         {
+            if (IsLost)
+                throw new InvalidOperationException("The lease's connection is gone.");
             Completed.Add(outcome);
             return Task.CompletedTask;
         }

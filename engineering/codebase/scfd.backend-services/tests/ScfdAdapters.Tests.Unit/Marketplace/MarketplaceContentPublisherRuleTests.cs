@@ -7,7 +7,7 @@ namespace ScfdAdapters.Tests.Unit.Marketplace;
 public sealed class MarketplaceContentPublisherRuleTests
 {
     [Fact]
-    public void Every_search_of_every_profile_is_on_a_site_that_declares_a_publisher()
+    public void WithoutPublisher_ShouldBeEmpty_WhenEveryMarketplaceProfileIsChecked()
     {
         MarketplaceProfiles.All.Should().NotBeEmpty();
 
@@ -15,7 +15,7 @@ public sealed class MarketplaceContentPublisherRuleTests
     }
 
     [Fact]
-    public void The_check_names_the_source_that_declares_no_publisher()
+    public void WithoutPublisher_ShouldNameTheSource_WhenItsSiteDeclaresABlankPublisher()
     {
         var profile = MarketplaceProfiles.Haven with
         {
@@ -27,7 +27,7 @@ public sealed class MarketplaceContentPublisherRuleTests
     }
 
     [Fact]
-    public void Every_site_source_spec_is_keyed_under_a_publisher_named_after_its_site()
+    public void SpecOf_ShouldKeySourceUnderPublisherNamedAfterItsSite()
     {
         foreach (MarketplaceSite site in MarketplaceProfiles.All.SelectMany(profile => profile.Searches).Select(search => search.Site).Distinct())
         {

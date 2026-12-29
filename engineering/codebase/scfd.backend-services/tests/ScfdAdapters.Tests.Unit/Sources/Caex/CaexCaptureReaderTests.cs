@@ -21,7 +21,7 @@ public sealed class CaexCaptureReaderTests
     [InlineData("December 30 – January 2, 2027", "2026-12-30", "2027-01-02")]
     [InlineData("November 30 – November 2, 2026", null, null)]
     [InlineData("November 30 – December 2", null, null)]
-    public async Task Reads_only_dates_stated_in_the_calendar_row(string date, string? starts, string? ends)
+    public async Task ReadAsync_ShouldReadOnlyTheDatesStatedInTheCalendarRow(string date, string? starts, string? ends)
     {
         var read = await new CaexCaptureReader().ReadAsync(Document(Row(date)));
         var result = read.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
@@ -38,7 +38,7 @@ public sealed class CaexCaptureReaderTests
     }
 
     [Fact]
-    public async Task Reordered_rows_and_reschedules_keep_the_event_identity()
+    public async Task ReadAsync_ShouldKeepEventIdentity_WhenRowsAreRescheduledAndRepeated()
     {
         var reader = new CaexCaptureReader();
         var old = (await reader.ReadAsync(Document(Row("November 25–27, 2026"))))
@@ -51,7 +51,7 @@ public sealed class CaexCaptureReaderTests
     }
 
     [Fact]
-    public async Task Ignores_unrelated_or_offsite_links_and_fails_on_unrecognized_pages()
+    public async Task ReadAsync_ShouldFail_WhenLinksAreOffsiteOrPageIsUnrecognized()
     {
         var reader = new CaexCaptureReader();
         reader.IsAllowed(Calendar).Should().BeTrue();
@@ -65,7 +65,7 @@ public sealed class CaexCaptureReaderTests
     }
 
     [Fact]
-    public async Task An_empty_calendar_reads_as_no_rows_while_unrecognized_posts_fail()
+    public async Task ReadAsync_ShouldReturnNoRowsForAnEmptyCalendarAndFail_WhenPostsAreUnrecognized()
     {
         var reader = new CaexCaptureReader();
         string empty = "<div class='wp-block-query caex-date-filterable'><p class='wp-block-query-no-results'>No events</p></div>";
@@ -79,7 +79,7 @@ public sealed class CaexCaptureReaderTests
     }
 
     [Fact]
-    public async Task Unreadable_rows_beside_readable_ones_add_a_skipped_rows_warning()
+    public async Task ReadAsync_ShouldWarnOfSkippedRows_WhenUnreadableRowsSitBesideReadableOnes()
     {
         string untitled = Row("May 20–22, 2027").Replace("TITF 2026", string.Empty, StringComparison.Ordinal);
 
