@@ -53,7 +53,8 @@ registry's (`Registration/`), the reading pace the engine's (`IRunBroker.SetRead
   snake_case `completion_reason_type`.
 - `newPostsDaily` counts the source's links by `first_seen_at` over 14 UTC days, oldest first, today last.
 - Summary (`ModuleContentSourceOverviewBroker.Summary.cs`): one source's Overview tab, built by `ContentSourceSummaryRules`
-  (Abstractions) over the stage availability and Post FollowUp Capture pending count `Engine/PipelineStages` shares. It reads in
+  (Abstractions) over the stage availability of `Engine/PipelineStages` and the Post FollowUp Capture backlog of
+  `Engine/PostgresDiscoveryRepository`. It reads in
   four queries whatever the section count: each stage's last finished and active run, each section's pending and
   subscribers, the 7-day runs needing attention (`RunSqlConstants.NeedsAttention`) with the last successful details run,
   and the 371 UTC days of finished stage runs and first-seen links. The overview's two health reads follow;
@@ -70,8 +71,8 @@ registry's (`Registration/`), the reading pace the engine's (`IRunBroker.SetRead
   the post; the `wod.event.v1` pull fills it on the wire from the same copy (`../Delivery/delivery.md`).
 - Health: the planner resolves the host from adapter `SourceUrl`/`HostKey`, falling back to the source URL's host;
   publisher identities on one provider share that host. The pace is `scfd.host_state.min_delay_ms`
-  (2000 ms with no row); a pause shows only while it lasts, the later of the host's and its lanes'; `lastRefusal` is the
-  newest run whose fetch outcome is a refusal or a challenge.
+  (2000 ms with no row); a pause shows only while it lasts, the latest of the host's pause, its Retry-After and its
+  lanes'; `lastRefusal` is the newest run whose fetch outcome is a refusal or a challenge.
 - The pace is per host, so setting it for one source paces every source on that host.
 - Processed (`ModuleContentSourceOverviewBroker.Processed.cs`): the source's surviving posts that have a done
   `scfd.post_tags` row — the one about the current title-and-text hash (`PostTagsContent.SqlHash`), else the newest —
@@ -122,7 +123,7 @@ registry's (`Registration/`), the reading pace the engine's (`IRunBroker.SetRead
   post's filter, sort and facet fields, each with the subject type of the tags answer it picks (the done answer about
   the current title and text, else the newest done one; the content hash is worked out only for a post with more than
   one done answer); then `ProcessedSql` reads the page's posts in full, in the page's order, with the extraction of the
-  tagged type about that answer's content, newest first seen first. `ProcessedCountsAsync` counts the source's
+  tagged type about that answer's content, newest first seen first. `PostCountsAsync` counts the source's
   non-merged posts with a completed `scfd.post_tags` row, the rule the unfiltered total uses.
 - `ProcessedAnswerText.StoredKind` reads text naming no kind, comma-separated names included, as other; a listing
   price's currency shows in capitals, none for an unsure one (an answer of the first version wrote the code itself).

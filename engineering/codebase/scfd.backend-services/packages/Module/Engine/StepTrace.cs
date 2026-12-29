@@ -86,13 +86,8 @@ internal sealed partial class StepTrace(
         {
             // A held lease's connection carries the write: a second one could wait for that host lock's own waiters.
             await using var own = LeaseConnection is { State: ConnectionState.Open } ? null : await database.OpenConnectionAsync(workerToken);
-            await (own ?? LeaseConnection!).ExecuteAsync(null, """
-                UPDATE scfd.step_attempts a SET operations=@operations::jsonb
-                FROM scfd.work_item w
-                WHERE a.work_item_id=@item AND a.attempt=@attempt AND a.finished_at IS NULL
-                  AND w.id=a.work_item_id AND w.lease_owner=@owner AND w.lease_until>@now
-                """, workerToken, ("operations", Snapshot()), ("item", item.WorkItemId), ("attempt", item.Attempt + 1),
-                ("owner", leaseOwner), ("now", clock.UtcNow));
+            await PostgresWorkItemRepository.PublishOperationsAsync(own ?? LeaseConnection!, item, leaseOwner, Snapshot(), clock.UtcNow,
+                workerToken);
         }
         // The trace is a side record: only the worker's own cancellation may stop the step.
         catch (Exception error) when (error is not OperationCanceledException || !workerToken.IsCancellationRequested)

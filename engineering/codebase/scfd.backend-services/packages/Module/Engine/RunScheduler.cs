@@ -4,7 +4,6 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
-using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
@@ -53,28 +52,8 @@ internal sealed partial class RunScheduler(
                 return 0;
         }
 
-        var candidates = new List<(Guid Id, Guid PipelineId, DateTimeOffset? Due, string Kind)>();
-        await using (NpgsqlCommand query = connection.Command(transaction,
-            $"""
-            SELECT s.id,s.pipeline_id,s.next_due_at,s.type FROM scfd.schedules s
-            JOIN scfd.pipelines p ON p.id=s.pipeline_id JOIN scfd.content_source_settings src ON src.content_source_id=p.content_source_id
-            WHERE s.is_enabled AND s.mode_type<>'manual' AND p.status='active' AND src.status='active'
-              AND s.stage_options->>'isDisabled' IS DISTINCT FROM 'true'
-              AND (s.type<>'capture' OR NOT EXISTS (
-                  SELECT 1 FROM scfd.schedules staged WHERE staged.pipeline_id=s.pipeline_id
-                    AND staged.type IN ('post_preview_capture','post_follow_up_capture') AND staged.is_enabled AND staged.mode_type<>'manual'
-                    AND staged.stage_options->>'isDisabled' IS DISTINCT FROM 'true'))
-              AND p.content_source_id=ANY(@eligible)
-              AND NOT {CatalogGate.Off("src")} AND (s.next_due_at IS NULL OR s.next_due_at<=@now)
-            ORDER BY s.next_due_at NULLS FIRST,s.id LIMIT 100
-            FOR NO KEY UPDATE OF s SKIP LOCKED
-            """, ("now", now), ("eligible", loaded.ToArray())))
-        {
-            await using NpgsqlDataReader reader = await query.ExecuteReaderAsync(cancellationToken);
-            while (await reader.ReadAsync(cancellationToken))
-                candidates.Add((reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
-                    reader.GetString(3)));
-        }
+        var candidates = await PostgresPipelineRepository.LockDueSchedulesAsync(connection, transaction, loaded.ToArray(), now,
+            cancellationToken);
 
         int queued = 0;
         var turnedOff = new HashSet<Guid>();
@@ -100,8 +79,7 @@ internal sealed partial class RunScheduler(
                 long delayMs = (long)FailedScheduleRetry.TotalMilliseconds;
                 LogScheduleRunFailed(scheduleKind, id, ExceptionNames.NameOf(error), delayMs);
                 // The row's next slot moves on, so it stops sorting first and the rows behind it are reached.
-                await connection.ExecuteAsync(transaction,
-                    "UPDATE scfd.schedules SET next_due_at=@next WHERE id=@id", cancellationToken, ("id", id), ("next", now + FailedScheduleRetry));
+                await PostgresPipelineRepository.SetNextDueAsync(connection, transaction, id, now + FailedScheduleRetry, cancellationToken);
             }
         }
         await owned.CommitAsync(cancellationToken);
@@ -130,8 +108,7 @@ internal sealed partial class RunScheduler(
         {
             string scheduleKind = KindName(schedule.Type);
             LogScheduleDisabled(scheduleKind, id, ExceptionNames.NameOf(error));
-            await connection.ExecuteAsync(transaction,
-                "UPDATE scfd.schedules SET is_enabled=false WHERE id=@id", cancellationToken, ("id", id));
+            await PostgresPipelineRepository.DisableScheduleAsync(connection, transaction, id, cancellationToken);
             return false;
         }
 
@@ -142,9 +119,7 @@ internal sealed partial class RunScheduler(
             await RunPlanner.QueueAsync(connection, transaction, pipeline, source, readers, services,
                 schedule.Type, now, id, due, loaded, cancellationToken, outcome);
         }
-        await connection.ExecuteAsync(transaction,
-            "UPDATE scfd.schedules SET next_due_at=@next,last_queued_at=CASE WHEN @ran THEN @now ELSE last_queued_at END WHERE id=@id",
-            cancellationToken, ("id", id), ("next", next), ("ran", outcome.IsCreated), ("now", now));
+        await PostgresPipelineRepository.PassSlotAsync(connection, transaction, id, next, outcome.IsCreated, now, cancellationToken);
         // The scheduler's lock and this pipeline's row are already held; only a run that failed at queue time asks.
         if (outcome.HasFailed && await autoOff.TurnOffIfDueAsync(connection, transaction, pipelineId, now, cancellationToken))
             turnedOff.Add(pipelineId);

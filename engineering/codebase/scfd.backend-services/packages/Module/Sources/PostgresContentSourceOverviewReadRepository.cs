@@ -393,7 +393,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         await using var command = connection.Command(null, $"""
             SELECT p.id,backlog.pending,backlog.failed,
                 (SELECT count(*)::int FROM scfd.subscriptions sub WHERE sub.pipeline_id=p.id AND sub.status='active')
-            FROM unnest(@pipelines) p(id) CROSS JOIN LATERAL {PipelineStages.PostFollowUpCaptureBacklog("p.id")} backlog
+            FROM unnest(@pipelines) p(id) CROSS JOIN LATERAL {PostgresDiscoveryRepository.PostFollowUpCaptureBacklog("p.id")} backlog
             """, ("pipelines", pipelines));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -575,7 +575,7 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     {
         var states = new Dictionary<string, ContentSourceOverviewRules.HostState>(StringComparer.Ordinal);
         await using var command = connection.Command(null, """
-            SELECT h.host_key,h.min_delay_ms,h.paused_until,h.pause_reason,h.consecutive_failures,
+            SELECT h.host_key,h.min_delay_ms,GREATEST(h.paused_until,h.retry_after_until),h.pause_reason,h.consecutive_failures,
                 l.paused_until,l.reason,COALESCE(l.failures,0)
             FROM scfd.host_state h
             LEFT JOIN LATERAL (

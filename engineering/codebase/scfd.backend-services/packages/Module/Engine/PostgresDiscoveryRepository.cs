@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -298,6 +299,77 @@ internal static class PostgresDiscoveryRepository
     internal static Guid? PayloadId(StepItem item, string name) =>
         item.Payload is { ValueKind: JsonValueKind.Object } payload && payload.TryGetProperty(name, out var value) && value.TryGetGuid(out var id)
             ? id : null;
+
+    /// <summary>Returns the SQL counting a section's items waiting for a details capture: pending and failed.</summary>
+    /// <param name="pipeline">The SQL expression naming the section's pipeline.</param>
+    internal static string PostFollowUpCaptureBacklog(string pipeline) => $"""
+        (SELECT count(*) FILTER (WHERE d.detail_state='pending') AS pending,
+                count(*) FILTER (WHERE d.detail_state='failed') AS failed
+         FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
+         WHERE s.pipeline_id={pipeline} AND d.detail_state IN ('pending','failed'))
+        """;
+
+    /// <summary>Counts a section's unread catalog pages and its items pending and failed for a details capture.</summary>
+    internal static async Task<(long CatalogPages, long Pending, long Failed)> ReadStageBacklogAsync(NpgsqlConnection connection,
+        Guid pipelineId, CancellationToken ct)
+    {
+        await using var command = connection.Command(null, $"""
+            SELECT (SELECT count(*) FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL),
+                   backlog.pending,backlog.failed
+            FROM {PostFollowUpCaptureBacklog("@pipeline")} backlog
+            """, ("pipeline", pipelineId));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        await reader.ReadAsync(ct);
+
+        return (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2));
+    }
+
+    /// <summary>Reads one keyset page of a section's discoveries, the newest found first.</summary>
+    /// <returns>The rows, when the last of them was first seen in the section, and whether another page waits.</returns>
+    internal static async Task<(List<PipelineDiscoveryModel> Rows, DateTimeOffset? LastFirstSeenAt, bool HasMore)> ReadPageAsync(
+        NpgsqlConnection connection, Guid pipelineId, string? state, DateTimeOffset? seenBefore, Guid? afterId, int limit,
+        CancellationToken ct)
+    {
+        await using var command = connection.Command(null, """
+            SELECT d.id,d.external_key,d.url,d.title,d.published_at,s.last_seen_at,s.catalog_url,d.detail_state,
+                d.next_detail_at,l.post_id,d.native_fields,s.first_seen_at
+            FROM scfd.discovery_scopes s JOIN scfd.discoveries d ON d.id=s.discovery_id
+            LEFT JOIN scfd.post_links l ON l.id=d.link_id
+            WHERE s.pipeline_id=@pipeline AND (@state::text IS NULL OR d.detail_state=@state)
+                AND (@seen::timestamptz IS NULL OR (s.first_seen_at,s.discovery_id)<(@seen::timestamptz,@after::uuid))
+            ORDER BY s.first_seen_at DESC,s.discovery_id DESC LIMIT @limit
+            """, ("pipeline", pipelineId), ("state", state), ("seen", seenBefore), ("after", afterId), ("limit", limit + 1));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var rows = new List<PipelineDiscoveryModel>();
+        DateTimeOffset? lastFirstSeenAt = null;
+        bool hasMore = false;
+        while (await reader.ReadAsync(ct))
+        {
+            // One row past the page only tells that another page waits.
+            if (rows.Count == limit)
+            {
+                hasMore = true;
+                break;
+            }
+
+            rows.Add(new(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3),
+                reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
+                reader.GetFieldValue<DateTimeOffset>(5), reader.GetString(6),
+                SnakeCaseEnum<DiscoveryStatus>.Parse(reader.GetString(7)), reader.GetFieldValue<DateTimeOffset>(8),
+                reader.IsDBNull(9) ? null : reader.GetGuid(9),
+                reader.IsDBNull(10) ? null : JsonSerializer.Deserialize<JsonElement>(reader.GetString(10))));
+            lastFirstSeenAt = reader.GetFieldValue<DateTimeOffset>(11);
+        }
+
+        return (rows, lastFirstSeenAt, hasMore);
+    }
+
+    /// <summary>Reads whether the listing is no longer reserved by the run: released, or another run's.</summary>
+    internal static async Task<bool> HasLostReservationAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, Guid runId,
+        CancellationToken ct) =>
+        await connection.ScalarAsync(transaction,
+            "SELECT 1 FROM scfd.discoveries WHERE id=@listing AND reserved_run_id IS DISTINCT FROM @run",
+            ct, ("listing", id), ("run", runId)) is not null;
 
     /// <summary>Represents the listings a catalog page stored.</summary>
     /// <param name="Ids">The id of each listing, one per target.</param>

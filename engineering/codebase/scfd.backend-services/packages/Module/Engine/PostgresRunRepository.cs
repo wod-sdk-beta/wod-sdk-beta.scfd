@@ -3,10 +3,11 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
+using WorkClaim = WoD.Sdk.Beta.Be.Scfd.Module.Engine.ScfdEngine.WorkClaim;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
-/// <summary>Holds the SQL over <c>scfd.runs</c>, <c>scfd.work_item</c> and <c>scfd.step_attempts</c>.</summary>
+/// <summary>Holds the SQL over <c>scfd.runs</c>, <c>scfd.resource_usage</c> and the ending of a run.</summary>
 internal static class PostgresRunRepository
 {
     /// <summary>Holds one keyset page of a source's runs: <c>@take</c> rows plus one that marks a next page.</summary>
@@ -142,7 +143,8 @@ internal static class PostgresRunRepository
             SELECT w.section_url,c.id,r.status IN ('queued','running','paused'),r.type,r.completion_reason_type,
                 count(*) FILTER (WHERE w.state IN ('queued','running')),count(*) FILTER (WHERE w.state IN ('done','gone')),
                 count(*) FILTER (WHERE w.state NOT IN ('done','gone')),bool_or(w.attempts>0),
-                array_agg(w.outcome ORDER BY w.finished_at DESC,w.id) FILTER (WHERE w.state NOT IN ('done','gone') AND w.outcome IS NOT NULL)
+                array_agg(w.outcome ORDER BY w.finished_at DESC,w.id) FILTER (WHERE w.state NOT IN ('done','gone') AND w.outcome IS NOT NULL),
+                coalesce(bool_or(w.target=w.section_url AND w.outcome='gone'),false)
             FROM scfd.work_item w JOIN scfd.runs r ON r.id=w.run_id JOIN scfd.pipelines p ON p.id=r.pipeline_id
             {SectionCategoryJoin}
             WHERE w.run_id=@run AND w.section_url IS NOT NULL
@@ -166,6 +168,8 @@ internal static class PostgresRunRepository
         RunReasonType? reason = reader.IsDBNull(4) ? null : SnakeCaseEnum<RunReasonType>.Parse(reader.GetString(4));
         FetchOutcomeType[] outcomes = reader.IsDBNull(9) ? []
             : [.. reader.GetFieldValue<string[]>(9).Select(SnakeCaseEnum<FetchOutcomeType>.Parse)];
+        // The listing's own address answered 404 or 410; an ad of it, or a later page, may be gone while the listing is read.
+        bool isGone = reader.GetBoolean(10);
         FetchOutcomeType? refusal = outcomes.Where(WorkCompletion.IsRefusal).Select(outcome => (FetchOutcomeType?)outcome).FirstOrDefault();
         // A walk queues its pages as it goes, so a limit can cut it with every queued item read. A follow-up queues all at once.
         bool isWalkCut = reader.GetString(3) != SnakeCaseEnum<WorkType>.ToText(WorkType.PostFollowUpCapture)
@@ -174,7 +178,7 @@ internal static class PostgresRunRepository
         RunSectionStatus status = isActive && open > 0 ? RunSectionStatus.Pending
             : !reader.GetBoolean(8) ? RunSectionStatus.NotReached
             : read == 0 && refusal is not null ? RunSectionStatus.Refused
-            : unread > 0 || isWalkCut ? RunSectionStatus.Stopped
+            : isGone || unread > 0 || isWalkCut ? RunSectionStatus.Stopped
             : RunSectionStatus.Read;
         bool isShort = status is RunSectionStatus.Stopped or RunSectionStatus.Refused or RunSectionStatus.NotReached;
 
@@ -182,7 +186,7 @@ internal static class PostgresRunRepository
         {
             Url = reader.GetString(0), CategoryId = reader.IsDBNull(1) ? null : reader.GetGuid(1), Status = status,
             StopReasonType = isShort ? reason : null,
-            FetchOutcomeType = isShort ? refusal ?? outcomes.Select(outcome => (FetchOutcomeType?)outcome).FirstOrDefault() : null,
+            FetchOutcomeType = isShort ? isGone ? FetchOutcomeType.Gone : refusal ?? outcomes.Select(outcome => (FetchOutcomeType?)outcome).FirstOrDefault() : null,
         };
     }
 
@@ -208,7 +212,7 @@ internal static class PostgresRunRepository
               completion_reason_type=coalesce(completion_reason_type,CASE WHEN failed=0 THEN @exhausted ELSE @detailFailures END),
               started_at=coalesce(started_at,@now),finished_at=@now
             WHERE r.id=@run AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@run AND state IN ('queued','running'))
-            RETURNING {PipelineAutoOff.Verdict}
+            RETURNING {RunSqlConstants.Verdict}
             """, ct, ("run", runId), ("now", now), ("exhausted", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.Exhausted)),
             ("detailFailures", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.DetailFailures))) as string;
 
@@ -224,4 +228,237 @@ internal static class PostgresRunRepository
             UPDATE scfd.step_attempts SET finished_at=@now,outcome='cancelled',message='Run cancelled'
             WHERE run_id=@id AND finished_at IS NULL
             """, ct, ("id", runId), ("now", now));
+
+    /// <summary>Reads the id of the pipeline's unfinished run of a kind, or null.</summary>
+    internal static async Task<Guid?> FindActiveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid pipelineId,
+        WorkType kind, CancellationToken ct)
+    {
+        await using NpgsqlCommand active = connection.Command(transaction,
+            "SELECT id FROM scfd.runs WHERE pipeline_id = @pipeline AND type = @kind AND status IN ('queued','running','paused')",
+            ("pipeline", pipelineId), ("kind", SnakeCaseEnum<WorkType>.ToText(kind)));
+
+        return await active.ExecuteScalarAsync(ct) is Guid existing ? existing : null;
+    }
+
+    /// <summary>Creates a run for a slot unless the slot has one; returns the rows added.</summary>
+    /// <remarks>With a refusal the run is stored as failed, its message the refusal.</remarks>
+    internal static async Task<int> CreateIfSlotFreeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
+        FrozenRun frozen, Guid? scheduleId, DateTimeOffset slot, IReadOnlyList<string> steps, string? refusal, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        bool available = refusal is null;
+
+        return await connection.ExecuteAsync(transaction,
+            """
+            INSERT INTO scfd.runs(id,pipeline_id,schedule_id,type,trigger_type,scheduled_for,frozen,status,steps,
+                queued_at,finished_at,fetch_outcome_type,completion_reason_type,message,new_posts)
+            VALUES(@id,@pipeline,@schedule,@kind,@trigger,@slot,@frozen::jsonb,@status,@steps::jsonb,@now,
+                @finished,@outcome,@reason,@message,0)
+            ON CONFLICT (pipeline_id,type,scheduled_for) DO NOTHING
+            """, ct,
+            ("id", runId), ("pipeline", frozen.Pipeline.Id), ("schedule", scheduleId),
+            ("kind", SnakeCaseEnum<WorkType>.ToText(frozen.Type)), ("trigger", SnakeCaseEnum<RunTriggerType>.ToText(scheduleId is null ? RunTriggerType.Manual : RunTriggerType.Schedule)),
+            ("slot", slot), ("frozen", StoreJson.Write(frozen)), ("status", available ? "queued" : "failed"),
+            ("steps", StoreJson.Write(steps)), ("now", now), ("finished", available ? null : now),
+            ("outcome", available ? null : "capability_unavailable"), ("reason", available ? null : "source_outcome"),
+            ("message", refusal));
+    }
+
+    /// <summary>Reads the id of the pipeline's run of a kind that holds a slot.</summary>
+    internal static async Task<Guid> GetIdBySlotAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid pipelineId,
+        WorkType kind, DateTimeOffset slot, CancellationToken ct)
+    {
+        await using NpgsqlCommand taken = connection.Command(transaction,
+            "SELECT id FROM scfd.runs WHERE pipeline_id=@pipeline AND type=@kind AND scheduled_for=@slot",
+            ("pipeline", pipelineId), ("kind", SnakeCaseEnum<WorkType>.ToText(kind)), ("slot", slot));
+
+        return (Guid)(await taken.ExecuteScalarAsync(ct))!;
+    }
+
+    /// <summary>Completes a run that has no work item at all, with the reason that it had no items.</summary>
+    internal static async Task CompleteIfWithoutItemsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
+        DateTimeOffset now, CancellationToken ct) =>
+        await connection.ExecuteAsync(transaction,
+            """
+            UPDATE scfd.runs SET status='completed',completion_reason_type=@reason,finished_at=@now
+            WHERE id=@id AND NOT EXISTS(SELECT 1 FROM scfd.work_item WHERE run_id=@id)
+            """, ct, ("id", runId), ("now", now), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.NoItems)));
+
+    /// <summary>Reads the pipeline's newest five runs of each stage, newest first over all.</summary>
+    internal static async Task<List<RunModel>> ReadRecentStageRunsAsync(NpgsqlConnection connection, Guid pipelineId, CancellationToken ct)
+    {
+        var recent = new List<RunModel>();
+        await using var command = connection.Command(null, $"""
+            SELECT recent.* FROM (VALUES ('post_preview_capture'),('post_follow_up_capture'),('post_content_processing')) stage(type)
+            CROSS JOIN LATERAL (
+                SELECT {RunSqlConstants.Columns} FROM scfd.runs WHERE pipeline_id=@pipeline AND type=stage.type
+                ORDER BY queued_at DESC,id DESC LIMIT 5
+            ) recent ORDER BY recent.queued_at DESC,recent.id DESC
+            """, ("pipeline", pipelineId));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            recent.Add(RunMapper.ToModel(reader));
+
+        return recent;
+    }
+
+    /// <summary>Locks a run; true while a result may still be written to it, neither ended nor cancelled.</summary>
+    internal static async Task<bool> LockForResultAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
+        CancellationToken ct)
+    {
+        await using NpgsqlCommand fence = connection.Command(transaction,
+            """
+            SELECT r.status IN ('queued','running') AND NOT r.is_cancellation_requested
+            FROM scfd.runs r WHERE r.id=@run FOR NO KEY UPDATE
+            """, ("run", runId));
+
+        return await fence.ExecuteScalarAsync(ct) is true;
+    }
+
+    /// <summary>Reads how many captures a run has saved, changed or not.</summary>
+    internal static async Task<int> ReadSavedCountAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
+        CancellationToken ct)
+    {
+        await using NpgsqlCommand count = connection.Command(transaction,
+            "SELECT captured+unchanged FROM scfd.runs WHERE id=@run", ("run", runId));
+
+        return (int)(await count.ExecuteScalarAsync(ct))!;
+    }
+
+    /// <summary>Sets the run's completion reason over any it had.</summary>
+    internal static async Task SetCompletionReasonAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
+        RunReasonType reason, CancellationToken ct) =>
+        await connection.ExecuteAsync(transaction,
+            "UPDATE scfd.runs SET completion_reason_type=@reason WHERE id=@id", ct,
+            ("id", runId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(reason)));
+
+    /// <summary>Sets the run's completion reason unless it has one.</summary>
+    internal static async Task SetCompletionReasonIfNoneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
+        RunReasonType reason, CancellationToken ct) =>
+        await connection.ExecuteAsync(transaction,
+            "UPDATE scfd.runs SET completion_reason_type=COALESCE(completion_reason_type,@reason) WHERE id=@id",
+            ct, ("id", runId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(reason)));
+
+    /// <summary>Reads what a run saved and spent, and how long its claims worked, at most a lease each.</summary>
+    internal static async Task<(int Saved, int Requests, long Bytes, TimeSpan Worked)> ReadSpendAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, Guid runId, DateTimeOffset now, TimeSpan lease, CancellationToken ct)
+    {
+        await using NpgsqlCommand command = connection.Command(transaction,
+            """
+            SELECT captured+unchanged,requests,bytes,COALESCE((
+                SELECT sum(upper(span)-lower(span)) FROM (
+                  SELECT unnest(range_agg(tstzrange(a.started_at,
+                    GREATEST(a.started_at,LEAST(COALESCE(a.finished_at,@now),a.started_at+@lease))))) AS span
+                  FROM scfd.step_attempts a WHERE a.run_id=r.id) worked),interval '0')
+            FROM scfd.runs r WHERE id=@id
+            """, ("id", runId), ("now", now), ("lease", lease));
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
+        await reader.ReadAsync(ct);
+
+        return (reader.GetInt32(0), reader.GetInt32(1), reader.GetInt64(2), reader.GetFieldValue<TimeSpan>(3));
+    }
+
+    /// <summary>Records one resource a claim used, as an estimate.</summary>
+    internal static async Task AddResourceUsageAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
+        string resource, long units, DateTimeOffset now, CancellationToken ct) =>
+        await connection.ExecuteAsync(transaction,
+            """
+            INSERT INTO scfd.resource_usage(id,at,run_id,work_item_id,pipeline_id,tenant_id,host_key,lane,resource,units,source)
+            VALUES (@id,@now,@run,@item,@pipeline,NULL,@host,@lane,@resource,@units,'estimate')
+            """, ct, ("id", Guid.CreateVersion7(now)), ("now", now), ("run", claim.Item.RunId),
+            ("item", claim.Item.WorkItemId), ("pipeline", claim.Item.PipelineId), ("host", claim.Item.HostKey),
+            ("lane", claim.Item.Lane), ("resource", resource), ("units", units));
+
+    /// <summary>Adds what a late result cost to its run, once, and writes nothing else.</summary>
+    /// <remarks>The claim names its rows, so a second delivery finds them; a result that was kept ended its attempt.</remarks>
+    internal static Task<int> AddLateCostAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
+        FetchResourceUsage usage, DateTimeOffset now, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction,
+            """
+            WITH counted AS (
+              INSERT INTO scfd.resource_usage(id,at,run_id,work_item_id,pipeline_id,host_key,lane,resource,units,usd_estimated,source)
+              SELECT md5(@owner||' '||resource)::uuid,@now,@run,@item,@pipeline,@host,@lane,resource,units,cost,'estimate'
+              FROM (VALUES ('requests',@requests::numeric,NULLIF(@cost,0)),('bytes',@bytes,NULL)) late(resource,units,cost)
+              WHERE (units>0 OR cost>0) AND NOT EXISTS(SELECT 1 FROM scfd.step_attempts
+                WHERE work_item_id=@item AND attempt=@attempt AND outcome NOT IN ('interrupted','cancelled'))
+              ON CONFLICT (id) DO NOTHING RETURNING 1)
+            UPDATE scfd.runs SET requests=requests+@requests,bytes=bytes+@bytes,cost_usd_est=cost_usd_est+@cost
+            WHERE id=@run AND EXISTS(SELECT 1 FROM counted)
+            """, ct, ("owner", claim.Owner), ("now", now), ("run", claim.Item.RunId), ("item", claim.Item.WorkItemId),
+            ("pipeline", claim.Item.PipelineId), ("host", claim.Item.HostKey), ("lane", claim.Item.Lane), ("attempt", claim.Item.Attempt+1),
+            ("requests", RequestsOf(usage)), ("bytes", usage.Bytes), ("cost", usage.EstimatedUsd));
+
+    /// <summary>Returns a usage's requests as the run's column holds them.</summary>
+    internal static int RequestsOf(FetchResourceUsage usage) => checked((int)Math.Min(usage.Requests, int.MaxValue));
+
+    /// <summary>Blocks a run's queued and running work, closes its open attempts and sets why it ended.</summary>
+    internal static async Task EndOpenWorkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, string message,
+        RunReasonType reason, DateTimeOffset now, CancellationToken ct) =>
+        await connection.ExecuteAsync(transaction,
+            """
+            UPDATE scfd.work_item SET state='blocked',finished_at=@now,last_error=@message,lease_owner=NULL,lease_until=NULL
+              WHERE run_id=@run AND state IN ('queued','running');
+            UPDATE scfd.step_attempts SET finished_at=@now,outcome='interrupted',message='Run ended.'
+              WHERE run_id=@run AND finished_at IS NULL;
+            UPDATE scfd.runs SET completion_reason_type=@reason WHERE id=@run
+            """, ct, ("run", runId), ("now", now), ("message", message),
+            ("reason", SnakeCaseEnum<RunReasonType>.ToText(reason)));
+
+    /// <summary>Pauses a run until its provider's cooldown ends.</summary>
+    internal static async Task PauseForCooldownAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
+        CancellationToken ct) =>
+        await connection.ExecuteAsync(transaction,
+            """
+            UPDATE scfd.runs SET status='paused',message='Capture resumes after the provider cooldown.' WHERE id=@id
+            """, ct, ("id", runId));
+
+    /// <summary>Reads a pipeline's newest verdicts; null when one of the newest <c>count</c> is not failed.</summary>
+    /// <returns>How many failed, the newest one's id and its fetch outcome.</returns>
+    internal static async Task<(int Failed, Guid NewestId, string? NewestOutcome)?> ReadFailedStreakAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, Guid pipelineId, DateTimeOffset? since, int count, CancellationToken ct)
+    {
+        Guid newest = Guid.Empty;
+        string? reason = null;
+        int seen = 0;
+        await using NpgsqlCommand runs = connection.Command(transaction,
+            $"""
+            SELECT v.id,v.verdict,v.fetch_outcome_type FROM (
+                SELECT r.id,r.queued_at,r.fetch_outcome_type,r.status,{RunSqlConstants.Verdict} AS verdict
+                FROM scfd.runs r WHERE r.pipeline_id=@pipeline AND (@since::timestamptz IS NULL OR r.queued_at>=@since)
+            ) v WHERE v.verdict<>'skip' ORDER BY v.queued_at DESC,v.id DESC LIMIT @after
+            """, ("pipeline", pipelineId), ("since", since), ("after", count));
+        await using NpgsqlDataReader reader = await runs.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            if (reader.GetString(1) != "failed")
+                return null;
+
+            if (seen++ == 0)
+            {
+                newest = reader.GetGuid(0);
+                reason = reader.IsDBNull(2) ? null : reader.GetString(2);
+            }
+        }
+
+        return (seen, newest, reason);
+    }
+
+    /// <summary>Counts a pipeline's failed runs in a row, newest first, up to the highest threshold.</summary>
+    internal static async Task<int> CountFailedInARowAsync(NpgsqlConnection connection, Guid pipelineId, DateTimeOffset? since,
+        CancellationToken ct)
+    {
+        int failures = 0;
+        await using NpgsqlCommand runs = connection.Command(null,
+            $"""
+            SELECT v.verdict FROM (
+                SELECT r.queued_at,r.id,{RunSqlConstants.Verdict} AS verdict
+                FROM scfd.runs r WHERE r.pipeline_id=@pipeline AND (@since::timestamptz IS NULL OR r.queued_at>=@since)
+            ) v WHERE v.verdict<>'skip' ORDER BY v.queued_at DESC,v.id DESC LIMIT {PipelineAutoOff.MaxAfter}
+            """, ("pipeline", pipelineId), ("since", since));
+        await using NpgsqlDataReader reader = await runs.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct) && reader.GetString(0) == "failed")
+            failures++;
+
+        return failures;
+    }
 }
