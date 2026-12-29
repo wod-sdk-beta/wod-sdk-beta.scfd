@@ -1,7 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -10,7 +13,9 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Reads subjects, years, posts, the calendar and the change feed over PostgreSQL.</summary>
-internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource) : ISubjectsBroker
+internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
+    IValidator<SubjectSearchPage> searchValidator, IValidator<SubjectPostsPage> postsValidator,
+    IValidator<SubjectCalendarWindow> calendarValidator, IValidator<SubjectFeedPage> feedValidator) : ISubjectsBroker
 {
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null,
@@ -18,7 +23,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
     {
         string? text = SubjectQueryRules.Text(query), type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (SubjectQueryRules.Search(text, year, subjectType, key, limit) is { } invalid)
+        if (searchValidator.Check(new(query, year, subjectType?.ToString(), domain, limit)) is { } invalid)
             return Result<IReadOnlyList<SubjectSummaryModel>>.Fail(invalid);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -29,10 +34,12 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
         var ids = hits.Select(hit => hit.Id).ToArray();
         var years = await PostgresSubjectRepository.ReadYearsAsync(connection, ids, cancellationToken);
         var counts = await PostgresSubjectRepository.ReadCountsAsync(connection, ids, cancellationToken);
+        var labels = await PostgresSubjectRepository.ReadDomainLabelsAsync(connection, hits.Select(hit => hit.PrimaryDomain), cancellationToken);
 
         return Result<IReadOnlyList<SubjectSummaryModel>>.Ok([.. hits.Select(hit => new SubjectSummaryModel
         {
             Id = hit.Id, SubjectType = SubjectJson.Read<SubjectType>(hit.SubjectType), Name = hit.Name, Aliases = hit.Aliases, PrimaryDomain = hit.PrimaryDomain,
+            PrimaryDomainLabel = DomainLabel(labels, hit.PrimaryDomain),
             Status = hit.Status, CadenceType = SubjectJson.Read<CadenceType>(hit.Cadence), Score = hit.Score, Years = years[hit.Id], Predicted = counts[hit.Id].Predicted,
             Occurrences = counts[hit.Id].Occurrences, Posts = counts[hit.Id].Posts, ContentSources = counts[hit.Id].ContentSources, LastSeenAtUtc = hit.LastSeenAt,
         })]);
@@ -50,11 +57,13 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
             .Select(SubjectEventLog.Model).ToList();
         var years = (await PostgresSubjectRepository.ReadYearsAsync(connection, [subject.Id], cancellationToken))[subject.Id];
         var counts = (await PostgresSubjectRepository.ReadCountsAsync(connection, [subject.Id], cancellationToken))[subject.Id];
+        var labels = await PostgresSubjectRepository.ReadDomainLabelsAsync(connection, [subject.PrimaryDomain], cancellationToken);
 
         return Result<SubjectTimelineModel>.Ok(new SubjectTimelineModel
         {
             Id = subject.Id, RequestedId = subject.Id == subjectId ? null : subjectId, SubjectType = SubjectJson.Read<SubjectType>(subject.SubjectType),
-            Name = subject.Name, Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, CadenceType = SubjectJson.Read<CadenceType>(subject.Cadence),
+            Name = subject.Name, Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain,
+            PrimaryDomainLabel = DomainLabel(labels, subject.PrimaryDomain), Status = subject.Status, CadenceType = SubjectJson.Read<CadenceType>(subject.Cadence),
             CadenceConfidence = subject.CadenceConfidence, FirstSeenAtUtc = subject.FirstSeenAt, LastSeenAtUtc = subject.LastSeenAt, Posts = counts.Posts,
             ContentSources = counts.ContentSources,
             Years = [.. years.Select(year => new SubjectTimelineYearModel
@@ -72,7 +81,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
     {
         string? kept = role?.ToString().ToLowerInvariant();
 
-        if (SubjectQueryRules.Posts(year, role, limit) is { } invalid)
+        if (postsValidator.Check(new(year, role?.ToString(), limit)) is { } invalid)
             return Result<CursorPage<SubjectPostModel>>.Fail(invalid);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -80,7 +89,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
         if (await PostgresSubjectRepository.ReadSurvivorAsync(connection, subjectId, cancellationToken) is not { } subject)
             return Result<CursorPage<SubjectPostModel>>.Fail(SubjectErrors.SubjectNotFound(subjectId));
         if (!SubjectCursors.TryPosts(subject.Id, cursor, out var afterKey, out var afterPost))
-            return Result<CursorPage<SubjectPostModel>>.Fail(SubjectErrors.InvalidCursor());
+            return Result<CursorPage<SubjectPostModel>>.Fail(SubjectErrors.InvalidCursor().AtField(SubjectRouteConstants.CursorParameter));
 
         var rows = await PostgresSubjectRepository.ReadPostPageAsync(connection, subject.Id, year, kept, limit + 1, afterKey, afterPost, cancellationToken);
         bool hasMore = rows.Count > limit;
@@ -99,7 +108,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
     {
         string? type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (SubjectQueryRules.Calendar(from, to, subjectType, key) is { } invalid)
+        if (calendarValidator.Check(new(from, to, subjectType?.ToString(), domain)) is { } invalid)
             return Result<IReadOnlyList<SubjectCalendarEntryModel>>.Fail(invalid);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -114,10 +123,10 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
     {
         string? type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (SubjectQueryRules.Events(limit, subjectType, key) is { } invalid)
+        if (feedValidator.Check(new(subjectType?.ToString(), domain, limit)) is { } invalid)
             return Result<CursorPage<SubjectEvent>>.Fail(invalid);
         if (!SubjectCursors.TryFeed(cursor, out var transactionId, out var rowId))
-            return Result<CursorPage<SubjectEvent>>.Fail(SubjectErrors.InvalidCursor());
+            return Result<CursorPage<SubjectEvent>>.Fail(SubjectErrors.InvalidCursor().AtField(SubjectRouteConstants.CursorParameter));
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
@@ -131,4 +140,8 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
             : cursor ?? SubjectCursors.Feed(transactionId, rowId);
         return Result<CursorPage<SubjectEvent>>.Ok(new CursorPage<SubjectEvent> { Data = [.. rows.Select(row => row.Event)], Next = next, HasMore = hasMore });
     }
+
+    /// <summary>Returns a node's label, else its key, as a processed post's domains do.</summary>
+    private static LocalizedText? DomainLabel(Dictionary<string, LocalizedText> labels, string? node) =>
+        node is null ? null : labels.GetValueOrDefault(node, node);
 }

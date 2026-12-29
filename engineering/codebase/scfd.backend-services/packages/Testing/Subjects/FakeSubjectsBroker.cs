@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
@@ -8,6 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Validators;
 using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Subjects;
@@ -17,6 +20,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Subjects;
 public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker posts) : ISubjectsBroker
 {
     private const decimal MinScore = 0.35m;
+    private static readonly IValidator<SubjectSearchPage> SearchRules = Adapt(new SubjectSearchPageValidator());
+    private static readonly IValidator<SubjectPostsPage> PostsRules = Adapt(new SubjectPostsPageValidator());
+    private static readonly IValidator<SubjectCalendarWindow> CalendarRules = Adapt(new SubjectCalendarWindowValidator());
+    private static readonly IValidator<SubjectFeedPage> FeedRules = Adapt(new SubjectFeedPageValidator());
     private readonly object gate = new();
     private readonly Dictionary<Guid, SubjectSeed> subjects = [];
     private readonly List<(long Sequence, SubjectEvent Event)> log = [];
@@ -53,7 +60,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     {
         string? text = SubjectQueryRules.Text(query), type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (SubjectQueryRules.Search(text, year, subjectType, key, limit) is { } invalid)
+        if (SearchRules.Check(new(query, year, subjectType?.ToString(), domain, limit)) is { } invalid)
             return Result<IReadOnlyList<SubjectSummaryModel>>.Fail(invalid);
 
         var hits = Snapshot()
@@ -77,7 +84,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
             summaries.Add(new SubjectSummaryModel
             {
                 Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, Aliases = subject.Aliases,
-                PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, CadenceType = subject.CadenceType, Score = score, Years = years,
+                PrimaryDomain = subject.PrimaryDomain, PrimaryDomainLabel = subject.PrimaryDomain, Status = subject.Status, CadenceType = subject.CadenceType, Score = score, Years = years,
                 Predicted = subject.Occurrences.Where(occurrence => occurrence.IsPredicted).Select(occurrence => (DateOnly?)occurrence.Starts).Min(),
                 Occurrences = subject.Occurrences.Count(occurrence => !occurrence.IsPredicted), Posts = bound.Count,
                 ContentSources = bound.SelectMany(post => post.ContentSources).Distinct().Count(), LastSeenAtUtc = subject.SeenAtUtc,
@@ -100,7 +107,8 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         return Result<SubjectTimelineModel>.Ok(new SubjectTimelineModel
         {
             Id = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, Aliases = subject.Aliases,
-            PrimaryDomain = subject.PrimaryDomain, Status = subject.Status, CadenceType = subject.CadenceType, FirstSeenAtUtc = subject.SeenAtUtc,
+            PrimaryDomain = subject.PrimaryDomain, PrimaryDomainLabel = subject.PrimaryDomain, Status = subject.Status, CadenceType = subject.CadenceType,
+            FirstSeenAtUtc = subject.SeenAtUtc,
             LastSeenAtUtc = subject.SeenAtUtc, Posts = bound.Count, ContentSources = bound.SelectMany(post => post.ContentSources).Distinct().Count(),
             Years = [.. Years(subject, bound).Select(year => new SubjectTimelineYearModel
             {
@@ -117,7 +125,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     {
         string? kept = role?.ToString().ToLowerInvariant();
 
-        if (SubjectQueryRules.Posts(year, role, limit) is { } invalid)
+        if (PostsRules.Check(new(year, role?.ToString(), limit)) is { } invalid)
             return Result<CursorPage<SubjectPostModel>>.Fail(invalid);
 
         var found = await FindAsync(subjectId, cancellationToken);
@@ -125,7 +133,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         if (found is not Result<SubjectSeed>.Success { Value: var subject })
             return Result<CursorPage<SubjectPostModel>>.Fail(((Result<SubjectSeed>.Failure)found).Error);
         if (!TryPostsCursor(subject.Id, cursor, out var afterKey, out var afterPost))
-            return Result<CursorPage<SubjectPostModel>>.Fail(SubjectErrors.InvalidCursor());
+            return Result<CursorPage<SubjectPostModel>>.Fail(SubjectErrors.InvalidCursor().AtField(SubjectRouteConstants.CursorParameter));
 
         var ordered = (await PostsAsync(subject, cancellationToken))
             .Where(post => (year is not { } wanted || post.Years.Contains(wanted)) && IsMatch(kept, post.Model.RoleType))
@@ -146,7 +154,7 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     {
         string? type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (SubjectQueryRules.Calendar(from, to, subjectType, key) is { } invalid)
+        if (CalendarRules.Check(new(from, to, subjectType?.ToString(), domain)) is { } invalid)
             return Result<IReadOnlyList<SubjectCalendarEntryModel>>.Fail(invalid);
 
         var entries = new List<SubjectCalendarEntryModel>();
@@ -171,10 +179,10 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
     {
         string? type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (SubjectQueryRules.Events(limit, subjectType, key) is { } invalid)
+        if (FeedRules.Check(new(subjectType?.ToString(), domain, limit)) is { } invalid)
             return Result<CursorPage<SubjectEvent>>.Fail(invalid);
         if (!TryFeedCursor(cursor, out var after))
-            return Result<CursorPage<SubjectEvent>>.Fail(SubjectErrors.InvalidCursor());
+            return Result<CursorPage<SubjectEvent>>.Fail(SubjectErrors.InvalidCursor().AtField(SubjectRouteConstants.CursorParameter));
 
         List<(long Sequence, SubjectEvent Event)> rows;
 
@@ -186,6 +194,8 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, IPostBroker
         string next = page.Count == 0 ? cursor ?? FeedCursor(after) : FeedCursor(page[^1].Sequence);
         return Result<CursorPage<SubjectEvent>>.Ok(new CursorPage<SubjectEvent> { Data = [.. page.Select(row => row.Event)], Next = next, HasMore = rows.Count > limit });
     }
+
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
 
     private async Task<Result<SubjectSeed>> FindAsync(Guid subjectId, CancellationToken ct)
     {

@@ -29,7 +29,7 @@ public sealed class PostSearchSnapshotTests
         var capped = await StartAsync(search, tag: null);
         var last = EngineHost.Data(await search.ReadSavedPageAsync(new PostSearchReadSavedPageQuery
         {
-            SearchId = capped.SearchId, PageToken = 9, HasInitialSearchInputs = false, HasRepeatedDateFields = false,
+            Page = new() { SearchId = capped.SearchId, PageToken = 9, HasInitialSearchInputs = false, HasRepeatedDateFields = false },
         }, tenantId: null, CancellationToken.None));
 
         whole.IsCandidateLimitReached.Should().BeFalse("every match is saved");

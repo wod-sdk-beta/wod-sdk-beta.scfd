@@ -1,4 +1,3 @@
-using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
@@ -9,7 +8,5 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Queries;
 
 internal sealed record ReadSubjectEventsQuery(
     string? Cursor,
-    int Limit,
-    SubjectType? Type,
-    string? Domain,
+    SubjectFeedPage Page,
     Caller? Caller) : IQuery<AppResult<CursorPage<SubjectEvent>>>;

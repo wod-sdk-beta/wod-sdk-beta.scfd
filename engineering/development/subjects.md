@@ -196,8 +196,8 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
   scope reads every subject, and each route answers its page shape.
 - Failures: `Validation` for a malformed request, `NotFound` for an unknown subject; the HTTP form adds
   `Unauthorized`, `Forbidden` and `ExternalUnavailable`.
-- `SubjectQueryRules` is the one request check the module, the client's service and the fake share: filter values are
-  trimmed and lowercased, then checked.
+- The module, and through it the HTTP form, and the fake run the same validators, so every form names the same field and
+  code. `SubjectQueryRules` holds their bounds; filter values are trimmed and lowercased, then checked.
 - `SearchAsync` matches a name or alias in any of the sources' languages; a `domain` filter matches the key itself and
   every node under it. A taxonomy key is lowercase slugs joined by `/`: `style-fashion/womens-fashion` is under
   `style-fashion`, `style-fashion-x` is not; a null key keeps every node.
@@ -259,8 +259,7 @@ dotnet Scfd.Api.dll subjects report
 
 ## Rollout
 
-1. Deploy with `Scfd__Subjects__Enabled=false`; migrations `014-entities`, `015-entity-events` and `104-subject-names` add
-   the tables.
+1. Deploy with `Scfd__Subjects__Enabled=false`; the tables stand either way (migration `017-subjects`).
 2. Run `subjects resolve --post <id> --dry-run` on a few extracted posts and read the outcomes.
 3. Set `Scfd__Subjects__Enabled=true`, run `subjects backfill`, then `subjects report` for counts and open flags.
 4. Review flags with `subjects show` on each candidate; correct with `merge` or `split`, then `resolve` the post again.

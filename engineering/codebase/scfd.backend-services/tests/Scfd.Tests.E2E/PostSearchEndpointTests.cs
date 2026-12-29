@@ -137,8 +137,11 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         (await DataAsync(await reader.GetAsync(apartments + "&pageSize=1"))).GetProperty("searchId").GetGuid()
             .Should().Be(searchId);
         var next = $"&searchId={searchId}&pageToken=1";
-        (await reader.GetAsync(houses + next)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await reader.GetAsync(apartments + next + "&transactionType=rent")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // A page of another listing type and a filter beside a saved page are refused against the saved search.
+        (await RefusedAsync(reader, houses + next)).Should().Be(("searchId", "search.saved_search_unavailable"));
+        (await RefusedAsync(reader, apartments + next + "&transactionType=rent")).Should().Be(("searchId", "search.saved_page_takes_no_filters"));
+        (await RefusedAsync(reader, apartments + "&dateFilter.type=eventDate&dateFilter.start=2026-10-17"))
+            .Should().Be(("dateFilter.type", "search.listing_event_date"));
         var second = await DataAsync(await reader.GetAsync(apartments + next));
         Hits(first).Concat(Hits(second)).Should().BeEquivalentTo([apartment.Post.Id, commercialApartment.Post.Id]);
 
@@ -627,6 +630,14 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
 
     private static IEnumerable<Guid> Hits(JsonElement data) =>
         data.GetProperty("hits").EnumerateArray().Select(hit => hit.GetProperty("postId").GetGuid());
+
+    private static async Task<(string Property, string Code)> RefusedAsync(HttpClient client, string path)
+    {
+        using var response = await client.GetAsync(path);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var error = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateArray().Single();
+        return (error.GetProperty("property").GetString()!, error.GetProperty("code").GetString()!);
+    }
 
     [Fact]
     public async Task Search_ShouldKeepMatchingWords_WhenTheContentSourceTurnsModelProcessingOff()

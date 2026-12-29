@@ -1,9 +1,10 @@
 using System.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
@@ -31,6 +32,9 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
     SourceReaders readers,
     ListingFieldMaps listingMaps,
     EligibleContentSources eligible,
+    IValidator<ContentSourcePostListPage> listValidator,
+    IValidator<ContentSourcePostQuery> queryValidator,
+    IValidator<ContentSourceProcessedQuery> processedValidator,
     IServiceProvider services) : IContentSourceOverviewBroker
 {
     /// <inheritdoc />
@@ -67,7 +71,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
             var adapter = readers.Of(source);
 
             if (ContentSourceAddress.Resolve(source, adapter?.Describe(source)) is not { } address)
-                return Result<IReadOnlyList<ContentSourceOverviewModel>>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
+                return Result<IReadOnlyList<ContentSourceOverviewModel>>.Fail(RunErrors.SourceAddressInvalid());
 
             addresses.Add(source.Id, address);
             served.Add(source.Id, adapter);
@@ -86,11 +90,12 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
         foreach (var source in sources)
         {
             var readable = ContentSourceCollectionSelection.CanRead(source);
-            var sections = byContentSource[source.Id].Select(pipeline => Section(pipeline, source, lastRuns, sectionPosts, subscribers)).ToList();
+            var adapter = served[source.Id];
+            var declared = (adapter as IContentSourceSectionCatalog)?.Sections(source) ?? [];
+            var sections = byContentSource[source.Id].Select(pipeline => Section(pipeline, source, declared, lastRuns, sectionPosts, subscribers)).ToList();
             string hostKey = addresses[source.Id].HostKey;
             var health = ContentSourceOverviewRules.Health(hostKey, hosts.GetValueOrDefault(hostKey), refusals.GetValueOrDefault(source.Id), now);
             var lastCollection = lastCollections.GetValueOrDefault(source.Id);
-            var adapter = served[source.Id];
             var descriptor = PipelineStages.Describe(adapter, source);
             var stages = readable
                 ? byContentSource[source.Id].SelectMany(pipeline => SectionStages(adapter, source, descriptor, pipeline, stageRuns, null, now)).ToList()
@@ -140,11 +145,10 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<ContentSourcePostModel>>> ListContentSourcePostsAsync(Guid contentSourceId, int limit = PostQueryConstants.DefaultPostsLimit, CancellationToken cancellationToken = default)
     {
-        if (limit is < 1 or > PostQueryConstants.MaxPostsLimit)
-            return Result<IReadOnlyList<ContentSourcePostModel>>.Fail(
-                RegistrationErrors.Invalid($"The limit must be between 1 and {PostQueryConstants.MaxPostsLimit}."));
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
             return Result<IReadOnlyList<ContentSourcePostModel>>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
+        if (listValidator.Check(new(limit)) is { } invalid)
+            return Result<IReadOnlyList<ContentSourcePostModel>>.Fail(invalid);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var posts = await PostgresContentSourceOverviewReadRepository.ListPostsAsync(connection, source, limit, listingMaps, cancellationToken);
@@ -159,11 +163,14 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourcePostPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
+        if (queryValidator.Check(query) is { } invalid)
+            return Result<ContentSourcePostPage>.Fail(invalid);
+
         var adapter = readers.Of(source) as IContentSourceConfigurationProvider;
         var started = ContentSourcePostQuerySelection.Start(source, query, clock.UtcNow, pipelines, adapter);
 
         if (started is Result<ContentSourcePostQuerySelection>.Failure { Error: var error })
-            return Result<ContentSourcePostPage>.Fail(error);
+            return Result<ContentSourcePostPage>.Fail(error.AtField(nameof(ContentSourcePostQuery.Cursor)));
 
         var selection = ((Result<ContentSourcePostQuerySelection>.Success)started).Value;
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -179,16 +186,17 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         if (!await PostgresContentSourceOverviewReadRepository.PostExistsAsync(connection, postId, cancellationToken))
-            return Result<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.NotFound("Post not found."));
+            return Result<IReadOnlyList<PostRevisionModel>>.Fail(PostErrors.NotFound());
 
         var revisions = await PostgresContentSourceOverviewReadRepository.ReadRevisionsAsync(connection, postId, cancellationToken);
 
         return Result<IReadOnlyList<PostRevisionModel>>.Ok(revisions);
     }
 
-    private static ContentSourceSectionModel Section(PipelineModel pipeline, ContentSourceModel source, IReadOnlyDictionary<Guid, ContentSourceSectionRunModel> lastRuns,
-        IReadOnlyDictionary<Guid, int> posts, IReadOnlyDictionary<Guid, int> subscribers)
+    private static ContentSourceSectionModel Section(PipelineModel pipeline, ContentSourceModel source, IReadOnlyList<ContentSourceSectionDefinition> declared,
+        IReadOnlyDictionary<Guid, ContentSourceSectionRunModel> lastRuns, IReadOnlyDictionary<Guid, int> posts, IReadOnlyDictionary<Guid, int> subscribers)
     {
+        var section = declared.FirstOrDefault(item => ContentSourceQuerySections.IsSameSection(item.Url, pipeline.Scope.Url));
         var readable = ContentSourceCollectionSelection.CanRead(source);
         var collecting = readable && ContentSourceOverviewRules.IsCollecting(pipeline);
         var next = collecting ? ContentSourceCollectionSelection.Automatic(pipeline).Where(schedule => schedule.NextDueAtUtc is not null)
@@ -197,6 +205,8 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
         {
             PipelineId = pipeline.Id,
             Name = pipeline.Name,
+            Label = section?.Label,
+            Locale = section?.Locale,
             Url = string.IsNullOrWhiteSpace(pipeline.Scope.Url) ? null : pipeline.Scope.Url,
             IsCollecting = collecting,
             IsPaused = pipeline.Status == PipelineStatus.Paused,

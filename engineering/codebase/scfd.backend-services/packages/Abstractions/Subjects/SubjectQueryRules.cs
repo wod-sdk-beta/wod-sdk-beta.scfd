@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Subjects;
 
-/// <summary>Holds the request rules every <see cref="ISubjectsBroker"/> form applies, so all refuse alike.</summary>
+/// <summary>Holds the parsing and the bounds of the subject reads' filter values.</summary>
 public static partial class SubjectQueryRules
 {
     /// <summary>Holds the longest allowed search text length.</summary>
@@ -41,12 +41,14 @@ public static partial class SubjectQueryRules
         return false;
     }
 
+    /// <summary>Holds the role names a role filter takes, as the refusal lists them.</summary>
+    public static string RoleNames { get; } = string.Join(", ", Enum.GetNames<SubjectRoleType>().Select(name => name.ToLowerInvariant()));
+
     /// <summary>The failure of a subject type that is not one of the set.</summary>
-    public static AppError UnknownType() => SubjectErrors.Invalid("The type is event or listing.");
+    public static AppError UnknownType() => SubjectErrorTexts.TypeUnknown.ToError(AppErrorType.Validation);
 
     /// <summary>The failure of a role that is not one of the set.</summary>
-    public static AppError UnknownRole() => SubjectErrors.Invalid(
-        $"The role is one of {string.Join(", ", Enum.GetNames<SubjectRoleType>().Select(name => name.ToLowerInvariant()))}.");
+    public static AppError UnknownRole() => SubjectErrorTexts.RoleUnknown.ToError(AppErrorType.Validation, [("Roles", RoleNames)]);
 
     /// <summary>Trims a search text; null when blank.</summary>
     /// <param name="query">The text as sent.</param>
@@ -67,54 +69,6 @@ public static partial class SubjectQueryRules
     /// <param name="year">The year.</param>
     public static bool IsInYear(OccurrenceModel occurrence, int year) =>
         occurrence.Starts.Year <= year && year <= (occurrence.Ends ?? occurrence.Starts).Year;
-
-    /// <summary>Checks a search; null when it is valid.</summary>
-    /// <param name="query">The trimmed text, or null.</param>
-    /// <param name="year">The year, or null.</param>
-    /// <param name="subjectType">The normalized type, or null.</param>
-    /// <param name="domain">The normalized domain, or null.</param>
-    /// <param name="limit">The most subjects.</param>
-    public static AppError? Search(string? query, int? year, SubjectType? subjectType, string? domain, int limit) =>
-        query is { Length: > MaxQueryLength } ? SubjectErrors.Invalid($"The query must be 1 to {MaxQueryLength} characters.")
-        : limit is < 1 or > SubjectRouteConstants.MaxSearchLimit ? SubjectErrors.Invalid($"The limit must be between 1 and {SubjectRouteConstants.MaxSearchLimit}.")
-        : Year(year) ?? Filters(subjectType, domain);
-
-    /// <summary>Checks a subject's posts request; null when it is valid.</summary>
-    /// <param name="year">The year, or null.</param>
-    /// <param name="role">The normalized role, or null.</param>
-    /// <param name="limit">The page size.</param>
-    public static AppError? Posts(int? year, SubjectRoleType? role, int limit) =>
-        Year(year) is { } invalid ? invalid
-        : role is { } wanted && !Enum.IsDefined(wanted) ? UnknownRole()
-        : limit is < 1 or > SubjectRouteConstants.MaxPostsLimit ? SubjectErrors.Invalid($"The limit must be between 1 and {SubjectRouteConstants.MaxPostsLimit}.")
-        : null;
-
-    /// <summary>Checks a calendar window; null when it is valid.</summary>
-    /// <param name="from">The first day.</param>
-    /// <param name="to">The last day.</param>
-    /// <param name="subjectType">The normalized type, or null.</param>
-    /// <param name="domain">The normalized domain, or null.</param>
-    public static AppError? Calendar(DateOnly from, DateOnly to, SubjectType? subjectType, string? domain) =>
-        to < from ? SubjectErrors.Invalid("The window's last day must not come before its first.")
-        : to.DayNumber - from.DayNumber > SubjectRouteConstants.MaxCalendarDays
-            ? SubjectErrors.Invalid($"The window spans at most {SubjectRouteConstants.MaxCalendarDays} days after its first day.")
-        : Filters(subjectType, domain);
-
-    /// <summary>Checks a change feed request; null when it is valid.</summary>
-    /// <param name="limit">The page size.</param>
-    /// <param name="subjectType">The normalized type, or null.</param>
-    /// <param name="domain">The normalized domain, or null.</param>
-    public static AppError? Events(int limit, SubjectType? subjectType, string? domain) =>
-        limit is < 1 or > SubjectRouteConstants.MaxEventsLimit ? SubjectErrors.Invalid($"The limit must be between 1 and {SubjectRouteConstants.MaxEventsLimit}.")
-        : Filters(subjectType, domain);
-
-    private static AppError? Year(int? year) =>
-        year is < MinYear or > MaxYear ? SubjectErrors.Invalid($"The year must be between {MinYear} and {MaxYear}.") : null;
-
-    private static AppError? Filters(SubjectType? subjectType, string? domain) =>
-        subjectType is { } type && !Enum.IsDefined(type) ? UnknownType()
-        : domain is not null && !IsDomainKey(domain) ? SubjectErrors.Invalid("The domain is a taxonomy key such as style-fashion.")
-        : null;
 
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$", RegexOptions.CultureInvariant)]
     private static partial Regex TaxonomyKey();

@@ -2,19 +2,19 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Paging.Models;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Domain.Pagination.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 using WoD.Sdk.Beta.Be.Scfd.Search;
-using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
-internal sealed class PostSearchService(PostgresPostSearchRepository repository, PostSearchAi ai, IUtcClock clock)
+internal sealed class PostSearchService(PostgresPostSearchRepository repository, PostSearchAi ai, IUtcClock clock,
+    IValidator<PostSearchStartQuery> startValidator, IValidator<PostSearchSavedPage> savedPageValidator)
     : IPostSearchService
 {
-    private static readonly string InvalidPagination = FormattableString.Invariant(
-        $"Search requires a nonnegative page token and a page size from {PagingConstants.MinPageSize} to {PaginationConstants.MaxPageSize}.");
     private static readonly TimeSpan SnapshotLifetime = TimeSpan.FromHours(1);
     private static readonly TimeSpan RankingReuseWindow = TimeSpan.FromMinutes(1);
 
@@ -25,8 +25,8 @@ internal sealed class PostSearchService(PostgresPostSearchRepository repository,
     public async Task<Result<PostSearchResult>> StartSearchAsync(
         PostSearchStartQuery query, Guid? tenantId, CancellationToken cancellationToken)
     {
-        if (Validate(query) is { } error)
-            return Result<PostSearchResult>.Fail(error);
+        if (startValidator.Check(query) is { } invalid)
+            return Result<PostSearchResult>.Fail(invalid);
 
         var criteria = new PostSearchCriteria
         {
@@ -94,7 +94,7 @@ internal sealed class PostSearchService(PostgresPostSearchRepository repository,
         var answer = await ai.AnswerAsync(criteria, page.Hits, cancellationToken);
 
         return answer is null
-            ? Result<PostSearchResult>.Fail(AppErrorFactory.ExternalUnavailable("The model returned no valid grounded answer."))
+            ? Result<PostSearchResult>.Fail(PostSearchErrorTexts.AnswerInvalid.ToError(AppErrorType.ExternalUnavailable))
             : Result<PostSearchResult>.Ok(page with { Answer = answer });
     }
 
@@ -102,19 +102,16 @@ internal sealed class PostSearchService(PostgresPostSearchRepository repository,
     public async Task<Result<PostSearchResult>> ReadSavedPageAsync(
         PostSearchReadSavedPageQuery query, Guid? tenantId, CancellationToken cancellationToken)
     {
-        if (!IsValidPage(query.PageSize, query.PageToken))
-            return Result<PostSearchResult>.Fail(AppErrorFactory.Validation(InvalidPagination));
+        if (savedPageValidator.Check(query.Page) is { } invalid)
+            return Result<PostSearchResult>.Fail(invalid);
 
-        if (query.SearchId == Guid.Empty || query.HasInitialSearchInputs)
-            return Result<PostSearchResult>.Fail(AppErrorFactory.Validation(
-                "Read a saved search with its search ID, page token and optional page size."));
-
-        var saved = await repository.ReadSnapshotAsync(query.SearchId, tenantId, clock.UtcNow, cancellationToken);
+        var saved = await repository.ReadSnapshotAsync(query.Page.SearchId, tenantId, clock.UtcNow, cancellationToken);
 
         if (saved is null || saved.Criteria.RealEstate?.Type != query.ListingType)
-            return Result<PostSearchResult>.Fail(AppErrorFactory.Validation("The search ID is invalid or expired for this scope."));
+            return Result<PostSearchResult>.Fail(
+                PostSearchErrorTexts.SavedSearchUnavailable.ToFieldError(nameof(PostSearchSavedPage.SearchId)));
 
-        var pagination = IndexedPaginationModel.Resolve(query, saved.PageSize);
+        var pagination = IndexedPaginationModel.Resolve(query.Page, saved.PageSize);
         var page = await PageAsync(saved, pagination, cancellationToken);
 
         return Result<PostSearchResult>.Ok(page);
@@ -146,7 +143,7 @@ internal sealed class PostSearchService(PostgresPostSearchRepository repository,
         var scored = await ai.RankAsync(query, selected, evidence, ct);
 
         if (scored is null)
-            return Result<SearchRanking>.Fail(AppErrorFactory.ExternalUnavailable("The model did not return valid scores for every search batch."));
+            return Result<SearchRanking>.Fail(PostSearchErrorTexts.ScoresInvalid.ToError(AppErrorType.ExternalUnavailable));
 
         var sort = PostSearchDates.SortBy(query);
         PostSearchModel[] models = scored.Prompt?.Model is { } model ? [model] : [];
@@ -169,52 +166,6 @@ internal sealed class PostSearchService(PostgresPostSearchRepository repository,
 
         return new(hits, snapshot.Method, snapshot.Id, pagination.PageSize, pagination.PageIndex,
             more ? pagination.PageIndex + 1 : null, more, snapshot.ExpiresAt, snapshot.IsCandidateLimitReached);
-    }
-
-    private static bool IsValidPage(int? pageSize, int pageIndex) =>
-        pageIndex >= PagingConstants.FirstPageIndex
-        && pageSize is not (< PagingConstants.MinPageSize or > PaginationConstants.MaxPageSize);
-
-    private static AppError? Validate(PostSearchStartQuery query)
-    {
-        if (!IsValidPage(query.Pagination.PageSize, query.Pagination.PageIndex))
-            return AppErrorFactory.Validation(InvalidPagination);
-
-        if (query.ContentSourceFilter is not { } contentSourceFilter)
-            return AppErrorFactory.Validation("Source and publisher filters must contain valid IDs.");
-
-        var lists = new[] { contentSourceFilter.IncludeContentSourceIds, contentSourceFilter.ExcludeContentSourceIds,
-            contentSourceFilter.IncludeContentPublisherIds, contentSourceFilter.ExcludeContentPublisherIds };
-
-        if (lists.Any(list => list is null || list.Contains(Guid.Empty)))
-            return AppErrorFactory.Validation("Source and publisher filters must contain valid IDs.");
-
-        if (query.Pagination.PageIndex != PagingConstants.FirstPageIndex)
-            return AppErrorFactory.Validation(FormattableString.Invariant(
-                $"A new search starts at page token {PagingConstants.FirstPageIndex}. Later pages require a search ID."));
-
-        bool requiresText = query.RealEstate is null || query.ModeType != PostSearchModeType.Text;
-        if ((requiresText && string.IsNullOrWhiteSpace(query.SearchText)) || query.SearchText.Length > 400 || query.SearchText.Contains('\0')
-            || !Enum.IsDefined(query.ModeType) || query.ShouldIncludeAnswer && query.ModeType != PostSearchModeType.Ai)
-            return AppErrorFactory.Validation("Use a valid mode and searchText up to 400 characters. Text is required for AI search. Answers require AI mode.");
-
-        if (query.RealEstate is { } listing && (!Enum.IsDefined(listing.Type)
-            || listing.TransactionType is { } transaction && !Enum.IsDefined(transaction)
-            || listing.PropertyUseType is { } use && !Enum.IsDefined(use)
-            || query.DateFilter?.Type == PostSearchDateType.EventDate))
-            return AppErrorFactory.Validation("Use valid real-estate filters and a post or collection date range.");
-
-        if (contentSourceFilter.IncludeContentSourceIds.Intersect(contentSourceFilter.ExcludeContentSourceIds).Any()
-            || contentSourceFilter.IncludeContentPublisherIds.Intersect(contentSourceFilter.ExcludeContentPublisherIds).Any())
-            return AppErrorFactory.Validation("A source or content publisher cannot be both included and excluded.");
-
-        if (query.Type is { } kind && !Enum.IsDefined(kind))
-            return AppErrorFactory.Validation("The post kind is invalid.");
-
-        if (query.Tag?.Length > 200 || query.Tag?.Contains('\0') == true)
-            return AppErrorFactory.Validation("The search filters are invalid.");
-
-        return PostSearchDates.Validate(query.DateFilter);
     }
 
     private sealed record SearchRanking(IReadOnlyList<SearchMatch> Matches, PostSearchMethod Method, bool IsLimited = false, AiRankingPrompt? Prompt = null);

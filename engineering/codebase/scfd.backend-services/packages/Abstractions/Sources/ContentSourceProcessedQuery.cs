@@ -49,5 +49,6 @@ public static class ContentSourceProcessedQueryRules
     /// <param name="postId">The post.</param>
     /// <returns>The error.</returns>
     public static AppError PostNotFound(Guid contentSourceId, Guid postId) =>
-        AppErrorFactory.NotFound($"Source {contentSourceId} shows no processed post {postId}.");
+        ContentSourceQueryErrorTexts.ProcessedPostNotFound.ToError(AppErrorType.NotFound,
+            [("contentSourceId", contentSourceId), ("postId", postId)]);
 }

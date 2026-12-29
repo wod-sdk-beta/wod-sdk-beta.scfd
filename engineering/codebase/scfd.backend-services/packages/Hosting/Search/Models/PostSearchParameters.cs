@@ -1,6 +1,7 @@
 using WoD.Sdk.Beta.Be.Foundation.Paging.Models;
 using WoD.Sdk.Beta.Be.Scfd.Domain.Pagination.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Domain.Search.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 using WoD.Sdk.Beta.Be.Scfd.Search;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
@@ -74,16 +75,18 @@ internal static class PostSearchParametersExtensions
         {
             return new PostSearchReadSavedPageQuery
             {
-                
-                SearchId = searchId,
-                PageToken = pageToken,
-                PageSize = parameters.PageSize,
+                Page = new PostSearchSavedPage
+                {
+                    SearchId = searchId,
+                    PageToken = pageToken,
+                    PageSize = parameters.PageSize,
+                    HasInitialSearchInputs = PostSearchQueryMapping.HasInitialSearchInputs(parameters.SearchText,
+                        parameters.ModeType, kind, parameters.Tag, parameters.DateFilter, parameters.ShouldIncludeAnswer,
+                        contentSourceFilter) || realEstate?.TransactionType is not null || realEstate?.PropertyUseType is not null,
+                    HasRepeatedDateFields = hasRepeatedDateFields,
+                },
                 ListingType = realEstate?.Type,
                 Caller = caller,
-                HasInitialSearchInputs = PostSearchQueryMapping.HasInitialSearchInputs(parameters.SearchText,
-                    parameters.ModeType, kind, parameters.Tag, parameters.DateFilter, parameters.ShouldIncludeAnswer, contentSourceFilter)
-                    || realEstate?.TransactionType is not null || realEstate?.PropertyUseType is not null,
-                HasRepeatedDateFields = hasRepeatedDateFields,
             };
         }
 

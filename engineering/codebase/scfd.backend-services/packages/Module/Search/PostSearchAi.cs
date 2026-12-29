@@ -26,10 +26,10 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
         var prompts = ConfiguredPrompts();
         if (prompts is null || await prompts.GetUseCaseAsync(PostSearchPrompt.RankUseCase, ct)
             is not Result<UseCaseModel>.Success { Value: { KeepOutputs: false } useCase })
-            return Result<AiRankingConfiguration>.Fail(AppErrorFactory.ExternalUnavailable("AI search is not configured."));
+            return Result<AiRankingConfiguration>.Fail(PostSearchErrorTexts.AiNotConfigured.ToError(AppErrorType.ExternalUnavailable));
 
         if (await budget.ReadAsync(ct) is { Status: BudgetStatus.Hard })
-            return Result<AiRankingConfiguration>.Fail(AppErrorFactory.ExternalUnavailable("The model budget is exhausted."));
+            return Result<AiRankingConfiguration>.Fail(PostSearchErrorTexts.BudgetExhausted.ToError(AppErrorType.ExternalUnavailable));
 
         var versions = new List<AiRankingPrompt>(useCase.Route.Count);
         foreach (var route in useCase.Route)

@@ -6,6 +6,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Search;
 /// <summary>Represents a query for matching posts.</summary>
 public sealed record PostSearchQuery : IIndexedPagination
 {
+    /// <summary>Holds the longest search text a new search takes.</summary>
+    public const int MaxSearchTextLength = 400;
+
+    /// <summary>Holds the longest tag key a new search filters by.</summary>
+    public const int MaxTagLength = 200;
 
     /// <summary>Gets the search terms or question for a new search.</summary>
     public string? SearchText { get; init; }

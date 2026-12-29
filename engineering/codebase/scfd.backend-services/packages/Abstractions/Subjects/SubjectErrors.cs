@@ -5,14 +5,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Subjects;
 /// <summary>Holds the error catalogue of the subject reads.</summary>
 public static class SubjectErrors
 {
-    /// <summary>Creates the error for a malformed request.</summary>
-    /// <param name="message">What is malformed.</param>
-    public static AppError Invalid(string message) => AppErrorFactory.Validation(message);
-
     /// <summary>Creates the error for a subject that does not exist.</summary>
     /// <param name="subjectId">The identifier.</param>
-    public static AppError SubjectNotFound(Guid subjectId) => AppErrorFactory.NotFound($"No subject has the id {subjectId}.");
+    public static AppError SubjectNotFound(Guid subjectId) =>
+        SubjectErrorTexts.NotFound.ToError(AppErrorType.NotFound, [("subjectId", subjectId)]);
 
     /// <summary>Creates the error for a cursor that is malformed or belongs to another feed or subject.</summary>
-    public static AppError InvalidCursor() => AppErrorFactory.Validation("The cursor is malformed or belongs to a different feed or subject.");
+    public static AppError InvalidCursor() => SubjectErrorTexts.CursorInvalid.ToError(AppErrorType.Validation);
 }

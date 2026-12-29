@@ -9,8 +9,10 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
@@ -27,9 +29,10 @@ internal sealed partial class SubjectBroker(
     TimeProvider timeProvider,
     ILogger<SubjectBroker> logger,
     IProcessingBudget budget,
+    IValidator<SubjectBackfillRequest> backfillValidator,
+    IValidator<SubjectSearchRequest> searchValidator,
     IServiceProvider services) : ISubjectBroker
 {
-    private const int MaxBackfill = 100_000;
     private const int MaxMergeHops = 10;
 
     /// <summary>Holds the host's advisor on an event's identity; none on a host without one.</summary>
@@ -58,10 +61,10 @@ internal sealed partial class SubjectBroker(
     public async Task<Result<int>> BackfillAsync(SubjectBackfillRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Limit is < 1 or > MaxBackfill)
-            return Result<int>.Fail(AppErrorFactory.Validation($"The limit must be between 1 and {MaxBackfill}."));
+        if (backfillValidator.Check(request) is { } invalid)
+            return Result<int>.Fail(invalid);
         if (!options.CurrentValue.Enabled)
-            return Result<int>.Fail(AppErrorFactory.Conflict($"Enable {SubjectConstants.SectionName}:Enabled so the worker resolves what a backfill queues."));
+            return Result<int>.Fail(SubjectErrorTexts.ResolutionDisabled.ToError(AppErrorType.Conflict));
 
         return Result<int>.Ok(await PostgresSubjectRepository.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit, clock.UtcNow,
             cancellationToken));
@@ -76,7 +79,7 @@ internal sealed partial class SubjectBroker(
             subject = await PostgresSubjectRepository.ReadSubjectAsync(connection, null, into, cancellationToken);
 
         if (subject is null)
-            return Result<SubjectDetailModel>.Fail(AppErrorFactory.NotFound("Subject not found."));
+            return Result<SubjectDetailModel>.Fail(SubjectErrorTexts.NotFoundUnnamed.ToError(AppErrorType.NotFound));
 
         var occurrences = await PostgresSubjectRepository.ReadOccurrencesAsync(connection, null, subject.Id, cancellationToken);
         var relations = await PostgresSubjectRepository.ReadRelationsAsync(connection, subject.Id, cancellationToken);
@@ -101,22 +104,11 @@ internal sealed partial class SubjectBroker(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        string text = request.Query?.Trim() ?? "";
+        if (searchValidator.Check(request) is { } invalid)
+            return Result<IReadOnlyList<SubjectSearchHitModel>>.Fail(invalid);
 
-        if (text.Length is 0 or > 300)
-            return Result<IReadOnlyList<SubjectSearchHitModel>>.Fail(AppErrorFactory.Validation("The query must be 1 to 300 characters."));
-        if (request.Limit is < 1 or > 100)
-            return Result<IReadOnlyList<SubjectSearchHitModel>>.Fail(AppErrorFactory.Validation("The limit must be between 1 and 100."));
-
-        string? type = request.SubjectType?.Trim().ToLowerInvariant();
-
-        if (type is not (null or SubjectConstants.EventType or SubjectConstants.ListingType))
-            return Result<IReadOnlyList<SubjectSearchHitModel>>.Fail(AppErrorFactory.Validation("The type is event or listing."));
-
-        string? domain = request.Domain?.Trim().ToLowerInvariant();
-
-        if (domain is not null && !PostExtractionDemand.IsValid(new PostExtractionWant { SubjectType = SubjectConstants.EventType, Domain = domain }))
-            return Result<IReadOnlyList<SubjectSearchHitModel>>.Fail(AppErrorFactory.Validation("The domain is a taxonomy key such as style-fashion."));
+        string text = request.Query.Trim();
+        string? type = SubjectQueryRules.Normalize(request.SubjectType), domain = SubjectQueryRules.Normalize(request.Domain);
 
         string key = SubjectNames.Key(text);
         IReadOnlyList<SubjectSearchHitModel> hits = await PostgresSubjectRepository.SearchAsync(dataSource, key.Length > 0 ? [key] : [], text, type, domain,
@@ -129,7 +121,7 @@ internal sealed partial class SubjectBroker(
     public async Task<Result<SubjectMergeModel>> MergeAsync(Guid fromId, Guid intoId, CancellationToken cancellationToken = default)
     {
         if (fromId == intoId)
-            return Result<SubjectMergeModel>.Fail(AppErrorFactory.Validation("A subject cannot merge into itself."));
+            return Result<SubjectMergeModel>.Fail(SubjectErrorTexts.MergeSelf.ToError(AppErrorType.Validation));
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -138,9 +130,9 @@ internal sealed partial class SubjectBroker(
         if (pair is not Result<(SubjectEntity, SubjectEntity)>.Success { Value: var (from, into) })
             return Result<SubjectMergeModel>.Fail(((Result<(SubjectEntity, SubjectEntity)>.Failure)pair).Error);
         if (from.SubjectType != into.SubjectType)
-            return Result<SubjectMergeModel>.Fail(AppErrorFactory.Validation("Only subjects of one type merge."));
+            return Result<SubjectMergeModel>.Fail(SubjectErrorTexts.TypesDiffer.ToError(AppErrorType.Validation));
         if (await PostgresSubjectRepository.WasKeptApartAsync(connection, transaction, from.Id, into.Id, cancellationToken))
-            return Result<SubjectMergeModel>.Fail(AppErrorFactory.Conflict("The subjects are kept apart."));
+            return Result<SubjectMergeModel>.Fail(SubjectErrorTexts.KeptApart.ToError(AppErrorType.Conflict));
 
         var now = clock.UtcNow;
         var settings = options.CurrentValue;
@@ -214,7 +206,7 @@ internal sealed partial class SubjectBroker(
     public async Task<Result<SubjectKeepApartModel>> SplitAsync(Guid leftId, Guid rightId, CancellationToken cancellationToken = default)
     {
         if (leftId == rightId)
-            return Result<SubjectKeepApartModel>.Fail(AppErrorFactory.Validation("A subject cannot be kept apart from itself."));
+            return Result<SubjectKeepApartModel>.Fail(SubjectErrorTexts.SplitSelf.ToError(AppErrorType.Validation));
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -329,9 +321,9 @@ internal sealed partial class SubjectBroker(
         var post = await PostgresSubjectRepository.ReadPostAsync(connection, transaction, postId, ct);
 
         if (post is null || !post.IsCurrent)
-            return Result<SubjectResolveModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
+            return Result<SubjectResolveModel>.Fail(PostPassErrors.PostNotCurrent());
         if (expectedHash is not null && !expectedHash.AsSpan().SequenceEqual(post.ContentHash))
-            return Result<SubjectResolveModel>.Fail(AppErrorFactory.Conflict("The post's content moved on since it was queued."));
+            return Result<SubjectResolveModel>.Fail(SubjectErrorTexts.PostContentMoved.ToError(AppErrorType.Conflict));
 
         var tags = await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, postId, post.ContentHash, ct);
         var resolver = new SubjectResolver(connection, transaction, options.CurrentValue, clock.UtcNow);
@@ -346,8 +338,8 @@ internal sealed partial class SubjectBroker(
 
         if (answers.Count == 0 && outcomes.Count == 0)
             return Result<SubjectResolveModel>.Fail(tags is not null && PostExtractionConstants.UseCaseFor(tags.SubjectType) is null
-                ? AppErrorFactory.Validation("The post's tags name neither an event nor a listing.")
-                : AppErrorFactory.Conflict("Extract the post first: its current title and text have no done extraction answer."));
+                ? PostPassErrorTexts.NotEventOrListing.ToError(AppErrorType.Validation)
+                : SubjectErrorTexts.PostNotExtracted.ToError(AppErrorType.Conflict));
 
         foreach (var answer in answers)
             outcomes.Add(await resolver.ResolveAsync(post, answer, tags?.Domains ?? [], advice, ct));
@@ -362,14 +354,14 @@ internal sealed partial class SubjectBroker(
         var right = await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, rightId, ct);
 
         if (left is null || right is null)
-            return Result<(SubjectEntity, SubjectEntity)>.Fail(AppErrorFactory.NotFound("Both subjects must exist."));
+            return Result<(SubjectEntity, SubjectEntity)>.Fail(SubjectErrorTexts.PairNotFound.ToError(AppErrorType.NotFound));
 
         await PostgresSubjectRepository.LockAsync(connection, transaction, ct);
         left = (await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, leftId, ct))!;
         right = (await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, rightId, ct))!;
 
         if (left.MergedInto is not null || right.MergedInto is not null)
-            return Result<(SubjectEntity, SubjectEntity)>.Fail(AppErrorFactory.Conflict("A merged subject takes no further merge or split."));
+            return Result<(SubjectEntity, SubjectEntity)>.Fail(SubjectErrorTexts.AlreadyMerged.ToError(AppErrorType.Conflict));
 
         return Result<(SubjectEntity, SubjectEntity)>.Ok((left, right));
     }

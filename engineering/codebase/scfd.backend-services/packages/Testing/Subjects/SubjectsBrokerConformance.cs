@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -59,6 +60,7 @@ public abstract class SubjectsBrokerConformance
         hit.SubjectType.Should().Be(SubjectType.Event);
         hit.Name.Should().Be(Visa);
         hit.PrimaryDomain.Should().Be(FashionDomain);
+        hit.PrimaryDomainLabel.Should().NotBeNull("a subject's domain is shown by its label");
         hit.CadenceType.Should().Be(CadenceType.Annual);
         hit.Score.Should().BeInRange(0.35m, 1m);
         hit.Years.Select(year => (year.Year, year.Occurrences, year.IsPredicted, year.Posts)).Should().Equal(
@@ -207,10 +209,10 @@ public abstract class SubjectsBrokerConformance
 
         var fairCursor = (await Subjects.ListPostsAsync(context.Fair, limit: 1)).ValueOrThrow().Next;
 
-        Error(await Subjects.ListPostsAsync(context.Visa, cursor: fairCursor)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.ListPostsAsync(context.Visa, year: 1800)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.ListPostsAsync(context.Visa, role: (SubjectRoleType)99)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.ListPostsAsync(context.Visa, limit: 0)).Type.Should().Be(AppErrorType.Validation);
+        Refused(await Subjects.ListPostsAsync(context.Visa, cursor: fairCursor), "cursor subjects.cursor_invalid");
+        Refused(await Subjects.ListPostsAsync(context.Visa, year: 1800), "year subjects.year_out_of_range");
+        Refused(await Subjects.ListPostsAsync(context.Visa, role: (SubjectRoleType)99), "role subjects.role_unknown");
+        Refused(await Subjects.ListPostsAsync(context.Visa, limit: 0), "limit request.limit_out_of_range");
     }
 
     /// <summary>The calendar lists a window's occurrences earliest first, the predicted run among them.</summary>
@@ -276,9 +278,9 @@ public abstract class SubjectsBrokerConformance
         (await Subjects.PullEventsAsync(start, subjectType: SubjectType.Listing)).ValueOrThrow().Data.Should().BeEmpty();
         (await Subjects.PullEventsAsync(start, domain: "hobbies-interests")).ValueOrThrow().Data.Select(change => change.SubjectId)
             .Should().Equal(context.Fair, context.Fair);
-        Error(await Subjects.PullEventsAsync("not-a-cursor")).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.PullEventsAsync(limit: 0)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.PullEventsAsync(limit: SubjectRouteConstants.MaxEventsLimit + 1)).Type.Should().Be(AppErrorType.Validation);
+        Refused(await Subjects.PullEventsAsync("not-a-cursor"), "cursor subjects.cursor_invalid");
+        Refused(await Subjects.PullEventsAsync(limit: 0), "limit request.limit_out_of_range");
+        Refused(await Subjects.PullEventsAsync(limit: SubjectRouteConstants.MaxEventsLimit + 1), "limit request.limit_out_of_range");
     }
 
     /// <summary>Malformed searches are refused.</summary>
@@ -287,10 +289,10 @@ public abstract class SubjectsBrokerConformance
     {
         _ = await ContextAsync();
 
-        Error(await Subjects.SearchAsync("Visa", year: null, limit: 0)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.SearchAsync("Visa", year: null, (SubjectType)99)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.SearchAsync("Visa", year: null, domain: "Style Fashion!")).Type.Should().Be(AppErrorType.Validation);
-        Error(await Subjects.SearchAsync(new string('v', SubjectQueryRules.MaxQueryLength + 1), year: null)).Type.Should().Be(AppErrorType.Validation);
+        Refused(await Subjects.SearchAsync("Visa", year: null, limit: 0), "limit request.limit_out_of_range");
+        Refused(await Subjects.SearchAsync("Visa", year: null, (SubjectType)99), "type subjects.type_unknown");
+        Refused(await Subjects.SearchAsync("Visa", year: null, domain: "Style Fashion!"), "domain subjects.domain_malformed");
+        Refused(await Subjects.SearchAsync(new string('v', SubjectQueryRules.MaxQueryLength + 1), year: null), "q subjects.query_length");
     }
 
     private async Task<Context> ContextAsync()
@@ -417,6 +419,11 @@ public abstract class SubjectsBrokerConformance
 
     private static AppError Error<T>(Result<T> result) where T : notnull =>
         result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
+
+    // A client reads the path as the wire writes it, in camelCase.
+    private static void Refused<T>(Result<T> result, string field) where T : notnull =>
+        Error(result).Should().BeOfType<ValidationError>().Which.Failures.Select(failure => $"{failure.Property} {failure.Code}").Should()
+            .ContainSingle().Which.Should().BeEquivalentTo(field);
 
     private sealed record Context(ContentSourceModel ContentSourceA, ContentSourceModel ContentSourceB, Guid Visa, Guid Fair, Dictionary<int, Guid> Occurrences,
         Guid AnnounceA, Guid ReportB, Guid ReturnA, Guid HistoryB, Guid TeaserA);

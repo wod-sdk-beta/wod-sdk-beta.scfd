@@ -58,6 +58,9 @@ public interface ISubjectBroker
 /// <summary>Represents which stored posts a backfill queues.</summary>
 public sealed record SubjectBackfillRequest
 {
+    /// <summary>Holds the most resolutions one backfill queues.</summary>
+    public const int MaxLimit = 100_000;
+
     /// <summary>Gets the earliest extraction answer to include; every answer when omitted.</summary>
     public DateTimeOffset? SinceUtc { get; init; }
 

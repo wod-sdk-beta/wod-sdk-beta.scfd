@@ -1,7 +1,9 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
@@ -11,7 +13,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Handlers;
 
-internal sealed class SubjectsRequestHandler(ISubjectsBroker subjects)
+internal sealed class SubjectsRequestHandler(ISubjectsBroker subjects, IValidator<SubjectPostsPage> postsValidator)
     : IQueryHandler<SearchSubjectsQuery, AppResult<IReadOnlyList<SubjectSummaryModel>>>,
         IQueryHandler<GetSubjectQuery, AppResult<SubjectTimelineModel>>,
         IQueryHandler<ListSubjectPostsQuery, AppResult<CursorPage<SubjectPostModel>>>,
@@ -21,12 +23,15 @@ internal sealed class SubjectsRequestHandler(ISubjectsBroker subjects)
     /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<SubjectSummaryModel>>> HandleAsync(SearchSubjectsQuery message, CancellationToken ct)
     {
-        var (query, year, type, domain, limit, resolvedCaller) = message;
+        var (page, resolvedCaller) = message;
 
         if (AccessError(resolvedCaller) is { } error)
             return AppResult<IReadOnlyList<SubjectSummaryModel>>.Fail(error);
 
-        return (await subjects.SearchAsync(query, year, type, domain, limit, ct)).ToAppResult();
+        // The query's validator has read the type, so it names a member or nothing.
+        SubjectQueryRules.TryRead<SubjectType>(page.Type, out var type);
+
+        return (await subjects.SearchAsync(page.SearchText, page.Year, type, page.Domain, page.Limit, ct)).ToAppResult();
     }
 
     /// <inheritdoc />
@@ -43,37 +48,43 @@ internal sealed class SubjectsRequestHandler(ISubjectsBroker subjects)
     /// <inheritdoc />
     public async ValueTask<AppResult<CursorPage<SubjectPostModel>>> HandleAsync(ListSubjectPostsQuery message, CancellationToken ct)
     {
-        var (subjectId, year, role, limit, cursor, resolvedCaller) = message;
+        var (subjectId, page, cursor, resolvedCaller) = message;
 
         if (AccessError(resolvedCaller) is { } error)
             return AppResult<CursorPage<SubjectPostModel>>.Fail(error);
+        // The broker takes a role already read, so the role as sent is judged here.
+        if (postsValidator.Check(page) is { } invalid)
+            return AppResult<CursorPage<SubjectPostModel>>.Fail(invalid);
 
-        return (await subjects.ListPostsAsync(subjectId, year, role, limit, cursor, ct)).ToAppResult();
+        SubjectQueryRules.TryRead<SubjectRoleType>(page.Role, out var role);
+
+        return (await subjects.ListPostsAsync(subjectId, page.Year, role, page.Limit, cursor, ct)).ToAppResult();
     }
 
     /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<SubjectCalendarEntryModel>>> HandleAsync(ReadSubjectCalendarQuery message, CancellationToken ct)
     {
-        var (from, to, domain, type, resolvedCaller) = message;
+        var (window, resolvedCaller) = message;
 
         if (AccessError(resolvedCaller) is { } error)
             return AppResult<IReadOnlyList<SubjectCalendarEntryModel>>.Fail(error);
 
-        if (from is not { } first || to is not { } last)
-            return AppResult<IReadOnlyList<SubjectCalendarEntryModel>>.Fail(SubjectErrors.Invalid("The calendar takes from and to, as yyyy-MM-dd."));
+        SubjectQueryRules.TryRead<SubjectType>(window.Type, out var type);
 
-        return (await subjects.CalendarAsync(first, last, domain, type, ct)).ToAppResult();
+        return (await subjects.CalendarAsync(window.From!.Value, window.To!.Value, window.Domain, type, ct)).ToAppResult();
     }
 
     /// <inheritdoc />
     public async ValueTask<AppResult<CursorPage<SubjectEvent>>> HandleAsync(ReadSubjectEventsQuery message, CancellationToken ct)
     {
-        var (cursor, limit, type, domain, resolvedCaller) = message;
+        var (cursor, page, resolvedCaller) = message;
 
         if (AccessError(resolvedCaller) is { } error)
             return AppResult<CursorPage<SubjectEvent>>.Fail(error);
 
-        return (await subjects.PullEventsAsync(cursor, limit, type, domain, ct)).ToAppResult();
+        SubjectQueryRules.TryRead<SubjectType>(page.Type, out var type);
+
+        return (await subjects.PullEventsAsync(cursor, page.Limit, type, page.Domain, ct)).ToAppResult();
     }
 
     // Route scopes are the only limit: any known caller reads the whole pool.

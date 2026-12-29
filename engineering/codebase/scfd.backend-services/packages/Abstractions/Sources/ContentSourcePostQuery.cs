@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -10,6 +11,24 @@ public sealed record ContentSourcePostQuery
 
     /// <summary>Holds the maximum number of posts per continuation page.</summary>
     public const int MaxLimit = 90;
+
+    /// <summary>Holds the longest search text.</summary>
+    public const int MaxSearchLength = 200;
+
+    /// <summary>Holds the longest cursor.</summary>
+    public const int MaxCursorLength = 1024;
+
+    /// <summary>Holds the most filter keys.</summary>
+    public const int MaxFilters = 16;
+
+    /// <summary>Holds the longest filter key.</summary>
+    public const int MaxFilterKeyLength = 40;
+
+    /// <summary>Holds the most values of one filter.</summary>
+    public const int MaxFilterValues = 50;
+
+    /// <summary>Holds the longest filter value.</summary>
+    public const int MaxFilterValueLength = 200;
 
     /// <summary>Gets the case-insensitive text to find in the post's title or text.</summary>
     public string? Search { get; init; }
@@ -33,25 +52,25 @@ public sealed record ContentSourcePostQuery
 /// <summary>Represents an available value of a source facet.</summary>
 /// <param name="Value">The stable value to send when selected.</param>
 /// <param name="Label">The name shown to the operator.</param>
-public sealed record ContentSourcePostFilterOption(string Value, string Label);
+public sealed record ContentSourcePostFilterOption(string Value, LocalizedText Label);
 
 /// <summary>Represents a source's facet definition.</summary>
 /// <param name="Key">The stable facet identifier.</param>
 /// <param name="Label">The name shown to the operator.</param>
 /// <param name="Options">Known choices, including choices whose current count is zero.</param>
-public sealed record ContentSourcePostFilterDefinition(string Key, string Label, IReadOnlyList<ContentSourcePostFilterOption> Options);
+public sealed record ContentSourcePostFilterDefinition(string Key, LocalizedText Label, IReadOnlyList<ContentSourcePostFilterOption> Options);
 
 /// <summary>Represents the available choices and counts for one facet.</summary>
 /// <param name="Key">The stable facet identifier.</param>
 /// <param name="Label">The name shown to the operator.</param>
 /// <param name="Options">Choices counted under the search and every other selected facet, in a fixed order.</param>
-public sealed record ContentSourcePostFacet(string Key, string Label, IReadOnlyList<ContentSourcePostFacetOption> Options);
+public sealed record ContentSourcePostFacet(string Key, LocalizedText Label, IReadOnlyList<ContentSourcePostFacetOption> Options);
 
 /// <summary>Represents a facet choice and its count of matching posts.</summary>
 /// <param name="Value">The value to send when selected.</param>
 /// <param name="Label">The name shown to the operator.</param>
 /// <param name="Count">The number of matching posts before pagination.</param>
-public sealed record ContentSourcePostFacetOption(string Value, string Label, int Count);
+public sealed record ContentSourcePostFacetOption(string Value, LocalizedText Label, int Count);
 
 /// <summary>Represents a page of a source's matching posts and search counts.</summary>
 /// <param name="Items">The matching posts, in the selected order.</param>

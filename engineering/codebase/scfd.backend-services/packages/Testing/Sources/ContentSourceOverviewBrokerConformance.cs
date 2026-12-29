@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using System.Text;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -171,6 +172,24 @@ public abstract class ContentSourceOverviewBrokerConformance
 
         paused.Status.Should().Be(ContentSourceCollectionStatus.Idle);
         paused.Sections[0].Should().Match<ContentSourceSectionModel>(value => value.IsPaused && !value.IsCollecting && value.NextDueAt == null);
+    }
+
+    /// <summary>A section the source's reader declares carries its name and locale, beside its pipeline's own name.</summary>
+    [Fact]
+    public async Task ListOverview_ShouldNameADeclaredSection_OnlyWhereAPipelineFollowsIt()
+    {
+        var context = await ContextAsync();
+        await PipelineAsync(context);
+        (await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        {
+            ContentSourceId = context.ContentSource.Id, Name = "Everything new",
+            Scope = new PipelineScope { Url = $"https://{context.ContentSource.Url.IdnHost}/sitemap.xml" },
+        })).ValueOrThrow();
+
+        var sections = Single(await Overview.ListOverviewAsync()).Sections;
+
+        sections.Select(section => (section.Name, Label: section.Label?.Text, section.Locale)).Should().BeEquivalentTo(
+            new (string?, string?, string?)[] { ("Afisha · Events", null, null), ("Everything new", "Sitemap", "und") });
     }
 
     /// <summary>The last successful Post FollowUp Capture is the newest completed or partial run.</summary>
@@ -370,9 +389,10 @@ public abstract class ContentSourceOverviewBrokerConformance
     {
         var context = await ContextAsync();
 
-        Error(await Overview.ListContentSourcePostsAsync(context.ContentSource.Id, limit: 0)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.ListContentSourcePostsAsync(context.ContentSource.Id, limit: PostQueryConstants.MaxPostsLimit + 1)).Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.ListContentSourcePostsAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
+        Refused(await Overview.ListContentSourcePostsAsync(context.ContentSource.Id, limit: 0), "limit request.limit_out_of_range");
+        Refused(await Overview.ListContentSourcePostsAsync(context.ContentSource.Id, limit: PostQueryConstants.MaxPostsLimit + 1),
+            "limit request.limit_out_of_range");
+        Error(await Overview.ListContentSourcePostsAsync(Guid.NewGuid(), limit: 0)).Type.Should().Be(AppErrorType.NotFound, "the source is looked for first");
     }
 
     /// <summary>Counts the full source, reports alternate facet counts and continues below the first page.</summary>
@@ -425,7 +445,7 @@ public abstract class ContentSourceOverviewBrokerConformance
             .And.Contain(option => option.Value == "news" && option.Count == 0);
         types.Select(option => option.Value).Should().StartWith(["event", "listing"]);
         events.Facets.Single(facet => facet.Key == ContentSourcePostFilterKeys.Availability).Options
-            .Should().Equal(new ContentSourcePostFacetOption("live", "Live", 1), new ContentSourcePostFacetOption("gone", "Gone", 0));
+            .Select(option => (option.Value, option.Label.Text, option.Count)).Should().Equal(("live", "Live", 1), ("gone", "Gone", 0));
 
         (await Overview.QueryContentSourcePostsAsync(context.ContentSource.Id, new() { Filters = Filter(ContentSourcePostFilterKeys.Type, "event", "other") })).ValueOrThrow()
             .Matched.Should().Be(32);
@@ -438,10 +458,10 @@ public abstract class ContentSourceOverviewBrokerConformance
         collected.Items.Should().BeInDescendingOrder(post => post.FirstSeenAt);
         (await Overview.QueryContentSourcePostsAsync(context.ContentSource.Id, new() { SortType = ContentSourcePostSortType.Deleted, Limit = ContentSourcePostQuery.MaxLimit })).ValueOrThrow()
             .Items.Should().HaveCount(32);
-        Error(await Overview.QueryContentSourcePostsAsync(context.ContentSource.Id, new() { Cursor = first.NextCursor, Search = "Concert" }))
-            .Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.QueryContentSourcePostsAsync(context.ContentSource.Id, new() { Cursor = first.NextCursor, SortType = ContentSourcePostSortType.Collected }))
-            .Type.Should().Be(AppErrorType.Validation);
+        Refused(await Overview.QueryContentSourcePostsAsync(context.ContentSource.Id, new() { Cursor = first.NextCursor, Search = "Concert" }),
+            "cursor content_sources.cursor_mismatch");
+        Refused(await Overview.QueryContentSourcePostsAsync(context.ContentSource.Id, new() { Cursor = first.NextCursor, SortType = ContentSourcePostSortType.Collected }),
+            "cursor content_sources.cursor_mismatch");
     }
 
     /// <summary>The processed read lists posts with a tags answer and filters by subject type before paging.</summary>
@@ -517,7 +537,7 @@ public abstract class ContentSourceOverviewBrokerConformance
             && tags.TimeframeType == PostTimeframeType.Upcoming && tags.Topics.SequenceEqual(new[] { "fashion-week" }));
         shown.Tags.Domains.Select(domain => (domain.Key, domain.IsPrimary)).Should()
             .Equal(("style-fashion/womens-fashion", true), ("style-fashion", false));
-        shown.Tags.Domains.Should().OnlyContain(domain => domain.Label.Length > 0);
+        shown.Tags.Domains.Should().OnlyContain(domain => domain.Label.Text.Length > 0);
         shown.Tags.Flags.Should().ContainSingle().Which.Should().Be(new ProcessedFlagModel("timeframeType", "unsure", "upcoming"));
         shown.Tags.Answer.Should().Match<ProcessedAnswerModel>(answer => answer.Provider == "anthropic"
             && answer.Model == "claude-haiku-5-5" && answer.PromptVersion == 1);
@@ -614,12 +634,13 @@ public abstract class ContentSourceOverviewBrokerConformance
         next.NextCursor.Should().BeNull();
         first.Items.Concat(next.Items).Select(post => post.PostId).Should().BeEquivalentTo(ids);
 
-        Error(await Overview.QueryContentSourceProcessedAsync(context.ContentSource.Id, new() { Cursor = first.NextCursor, Filters = Filter(ContentSourcePostFilterKeys.Type, "event") }))
-            .Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.QueryContentSourceProcessedAsync(context.ContentSource.Id, new() { Cursor = "not-a-cursor" })).Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.QueryContentSourceProcessedAsync(context.ContentSource.Id, new() { Limit = 0 })).Type.Should().Be(AppErrorType.Validation);
-        Error(await Overview.QueryContentSourceProcessedAsync(context.ContentSource.Id, new() { Limit = ContentSourceProcessedQuery.MaxLimit + 1 }))
-            .Type.Should().Be(AppErrorType.Validation);
+        Refused(await Overview.QueryContentSourceProcessedAsync(context.ContentSource.Id, new() { Cursor = first.NextCursor, Filters = Filter(ContentSourcePostFilterKeys.Type, "event") }),
+            "cursor content_sources.cursor_mismatch");
+        Refused(await Overview.QueryContentSourceProcessedAsync(context.ContentSource.Id, new() { Cursor = "not-a-cursor" }),
+            "cursor content_sources.cursor_invalid");
+        Refused(await Overview.QueryContentSourceProcessedAsync(context.ContentSource.Id, new() { Limit = 0 }), "limit InclusiveBetweenValidator");
+        Refused(await Overview.QueryContentSourceProcessedAsync(context.ContentSource.Id, new() { Limit = ContentSourceProcessedQuery.MaxLimit + 1 }),
+            "limit InclusiveBetweenValidator");
         (await Overview.QueryContentSourceProcessedAsync(context.ContentSource.Id, new() { Filters = Filter(ContentSourcePostFilterKeys.Type, "article") })).ValueOrThrow()
             .Matched.Should().Be(0);
         Error(await Overview.QueryContentSourceProcessedAsync(Guid.NewGuid(), new())).Type.Should().Be(AppErrorType.NotFound);
@@ -1220,6 +1241,11 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error
         : throw new Xunit.Sdk.XunitException("Expected a failed result.");
+
+    // A client reads the path as the wire writes it, in camelCase.
+    private static void Refused<T>(Result<T> result, string field) where T : notnull =>
+        Error(result).Should().BeOfType<ValidationError>().Which.Failures.Select(failure => $"{failure.Property} {failure.Code}").Should()
+            .ContainSingle().Which.Should().BeEquivalentTo(field);
 
     private sealed record Context(Guid Tenant, ContentSourceModel ContentSource);
 }

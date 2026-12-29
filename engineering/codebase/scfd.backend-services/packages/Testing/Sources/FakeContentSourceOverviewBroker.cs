@@ -1,7 +1,8 @@
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -16,6 +17,7 @@ using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Sources.Validators;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Testing.Sources;
@@ -33,6 +35,9 @@ public sealed class FakeContentSourceOverviewBroker(
     IDeliveryBroker? delivery,
     IUtcClock clock) : IContentSourceOverviewBroker
 {
+    private static readonly IValidator<ContentSourcePostListPage> ListRules = Adapt(new ContentSourcePostListPageValidator());
+    private static readonly IValidator<ContentSourcePostQuery> QueryRules = Adapt(new ContentSourcePostQueryValidator());
+    private static readonly IValidator<ContentSourceProcessedQuery> ProcessedRules = Adapt(new ContentSourceProcessedQueryValidator());
     private readonly Dictionary<Guid, ProcessedAnswerSeed> answers = [];
     private readonly Dictionary<string, int> failures = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, (long Pending, long Failed)> backlogs = [];
@@ -70,7 +75,8 @@ public sealed class FakeContentSourceOverviewBroker(
             var ids = own.Select(pipeline => pipeline.Id).ToHashSet();
             var contentSourceRuns = allRuns.Where(run => ids.Contains(run.PipelineId)).OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).ToList();
             var readable = ContentSourceCollectionSelection.CanRead(source);
-            var sections = own.Select(pipeline => Section(pipeline, source, contentSourceRuns, firstPipelines, subscriptions)).ToList();
+            var declared = registry.SectionCatalog?.Sections(source) ?? [];
+            var sections = own.Select(pipeline => Section(pipeline, source, declared, contentSourceRuns, firstPipelines, subscriptions)).ToList();
             var health = await HealthAsync(source, now, cancellationToken);
             // The state weighs the newest collection or processing run; the last collects count only details runs.
             var lastCollection = contentSourceRuns.FirstOrDefault(run => ContentSourceCollectionSelection.IsCollection(run.Type));
@@ -172,10 +178,10 @@ public sealed class FakeContentSourceOverviewBroker(
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<ContentSourcePostModel>>> ListContentSourcePostsAsync(Guid contentSourceId, int limit = PostQueryConstants.DefaultPostsLimit, CancellationToken cancellationToken = default)
     {
-        if (limit is < 1 or > PostQueryConstants.MaxPostsLimit)
-            return Result<IReadOnlyList<ContentSourcePostModel>>.Fail(RegistrationErrors.Invalid($"The limit must be between 1 and {PostQueryConstants.MaxPostsLimit}."));
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
             return Result<IReadOnlyList<ContentSourcePostModel>>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
+        if (ListRules.Check(new(limit)) is { } invalid)
+            return Result<IReadOnlyList<ContentSourcePostModel>>.Fail(invalid);
 
         return Result<IReadOnlyList<ContentSourcePostModel>>.Ok([.. ContentSourcePosts(source).Take(limit)]);
     }
@@ -186,6 +192,9 @@ public sealed class FakeContentSourceOverviewBroker(
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source }
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourcePostPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
+
+        if (QueryRules.Check(query) is { } invalid)
+            return Result<ContentSourcePostPage>.Fail(invalid);
 
         return ContentSourcePostQuerySelection.Start(source, query, clock.UtcNow, pipelines)
             .Match(selection =>
@@ -198,7 +207,7 @@ public sealed class FakeContentSourceOverviewBroker(
                 }
 
                 return Result<ContentSourcePostPage>.Ok(selection.Complete());
-            }, Result<ContentSourcePostPage>.Fail);
+            }, error => Result<ContentSourcePostPage>.Fail(error.AtField(nameof(ContentSourcePostQuery.Cursor))));
     }
 
     /// <inheritdoc />
@@ -210,9 +219,12 @@ public sealed class FakeContentSourceOverviewBroker(
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
             return Result<ContentSourceProcessedPage>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
 
+        if (ProcessedRules.Check(query) is { } invalid)
+            return Result<ContentSourceProcessedPage>.Fail(invalid);
+
         var started = ContentSourceProcessedQuerySelection.Start(source, query, clock.UtcNow, pipelines);
         if (started is Result<ContentSourceProcessedQuerySelection>.Failure { Error: var error })
-            return Result<ContentSourceProcessedPage>.Fail(error);
+            return Result<ContentSourceProcessedPage>.Fail(error.AtField(nameof(ContentSourceProcessedQuery.Cursor)));
 
         var selection = ((Result<ContentSourceProcessedQuerySelection>.Success)started).Value;
 
@@ -481,12 +493,16 @@ public sealed class FakeContentSourceOverviewBroker(
         lock (posts.Gate)
             return Task.FromResult(posts.Find(postId) is not null
                 ? Result<IReadOnlyList<PostRevisionModel>>.Ok([.. posts.Revisions(postId).OrderByDescending(revision => revision.Revision)])
-                : Result<IReadOnlyList<PostRevisionModel>>.Fail(AppErrorFactory.NotFound("Post not found.")));
+                : Result<IReadOnlyList<PostRevisionModel>>.Fail(PostErrors.NotFound()));
     }
 
-    private static ContentSourceSectionModel Section(PipelineModel pipeline, ContentSourceModel source, IReadOnlyList<RunModel> contentSourceRuns,
-        IReadOnlyDictionary<(Guid Post, Guid ContentSource), Guid?> firstPipelines, IReadOnlyList<SubscriptionModel> subscriptions)
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
+
+    private static ContentSourceSectionModel Section(PipelineModel pipeline, ContentSourceModel source, IReadOnlyList<ContentSourceSectionDefinition> declared,
+        IReadOnlyList<RunModel> contentSourceRuns, IReadOnlyDictionary<(Guid Post, Guid ContentSource), Guid?> firstPipelines,
+        IReadOnlyList<SubscriptionModel> subscriptions)
     {
+        var section = declared.FirstOrDefault(item => ContentSourceQuerySections.IsSameSection(item.Url, pipeline.Scope.Url));
         var capture = pipeline.Schedules.FirstOrDefault(row => row.Type == WorkType.Capture && row.IsEnabled);
         var check = pipeline.Schedules.FirstOrDefault(row => row.Type == WorkType.Check && row.IsEnabled);
         var readable = ContentSourceCollectionSelection.CanRead(source);
@@ -498,6 +514,8 @@ public sealed class FakeContentSourceOverviewBroker(
         {
             PipelineId = pipeline.Id,
             Name = pipeline.Name,
+            Label = section?.Label,
+            Locale = section?.Locale,
             Url = string.IsNullOrWhiteSpace(pipeline.Scope.Url) ? null : pipeline.Scope.Url,
             IsCollecting = collecting,
             IsPaused = pipeline.Status == PipelineStatus.Paused,
