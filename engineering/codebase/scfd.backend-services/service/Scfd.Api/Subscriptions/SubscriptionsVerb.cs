@@ -1,17 +1,11 @@
 using System.Data.Common;
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using Scfd.Api.Configurations;
+using Scfd.Api.Subscriptions.Models;
+using Scfd.Api.Subscriptions.Services;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
-using WoD.Sdk.Beta.Be.Scfd.Module;
-using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
-using WoD.Sdk.Beta.Be.Scfd.Tenants;
 
 namespace Scfd.Api.Subscriptions;
 
@@ -23,9 +17,6 @@ public static class SubscriptionsVerb
     public const string Name = "subscriptions";
 
     private const int ResultLineLimit = 16 * 1024;
-    private const int DefaultDiffLimit = 50;
-    private const int DefaultSamples = 10;
-    private const string DefaultBy = "operator";
 
     private const string Usage = """
         Usage: subscriptions list [--tenant <slug>]
@@ -38,24 +29,6 @@ public static class SubscriptionsVerb
                subscriptions adopt --into <id|name> --from <id>[,<id>...] [--tenant <slug>] [--dry-run]
         """;
 
-    /// <summary>Reads a <c>--set</c> selector strictly: an unknown property is refused, never dropped.</summary>
-    private static readonly JsonSerializerOptions StrictWire = new(JsonOptionsConstants.Default)
-    {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-    };
-
-    private static readonly IReadOnlyDictionary<string, Form> Forms = new Dictionary<string, Form>(StringComparer.Ordinal)
-    {
-        ["list"] = new(["tenant"], [], []),
-        ["show"] = new(["subscription", "tenant"], [], ["subscription"]),
-        ["selector"] = new(["subscription", "tenant", "set", "since", "by"], [], ["subscription"]),
-        ["state"] = new(["subscription", "tenant", "state"], [], ["subscription", "state"]),
-        ["preview"] = new(["subscription", "tenant", "since", "samples"], [], ["subscription"]),
-        ["diff"] = new(["subscription", "tenant", "against", "since", "limit"], ["counts-only", "pending"], ["subscription", "against"]),
-        ["explain"] = new(["subscription", "tenant", "post"], [], ["subscription", "post"]),
-        ["adopt"] = new(["into", "from", "tenant"], ["dry-run"], ["into", "from"]),
-    };
-
     /// <summary>Runs the verb over the host's services.</summary>
     /// <param name="services">The built host's services.</param>
     /// <param name="arguments">The arguments after the verb's name.</param>
@@ -66,7 +39,7 @@ public static class SubscriptionsVerb
     public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
         TextWriter error, CancellationToken ct)
     {
-        if (!TryParse(arguments, out var request, out var problem))
+        if (!SubscriptionsRequest.TryParse(arguments, out var request, out var problem))
         {
             if (problem is not null)
                 await error.WriteLineAsync("subscriptions: " + problem);
@@ -76,13 +49,17 @@ public static class SubscriptionsVerb
         }
 
         await using var scope = services.CreateAsyncScope();
-        var session = new Session(scope.ServiceProvider, output, error, ct);
+        var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
+        var lookup = new SubscriptionLookupService(delivery, scope.ServiceProvider.GetRequiredService<IRegistrationBroker>(), ct);
 
         try
         {
-            return await session.RunAsync(request);
+            object result = await DispatchAsync(request, scope.ServiceProvider, delivery, lookup, error, ct);
+            await WriteResultAsync(result, output, error);
+
+            return 0;
         }
-        catch (Refusal refusal)
+        catch (VerbRefusal refusal)
         {
             await error.WriteLineAsync($"subscriptions {request.Command}: {refusal.Message}");
 
@@ -96,473 +73,45 @@ public static class SubscriptionsVerb
         }
     }
 
-    private static bool TryParse(IReadOnlyList<string> arguments, out Request request, out string? problem)
+    /// <summary>Runs the command in its subject's service; every command but list names a subscription.</summary>
+    private static async Task<object> DispatchAsync(SubscriptionsRequest request, IServiceProvider services, IDeliveryBroker delivery,
+        SubscriptionLookupService lookup, TextWriter error, CancellationToken ct)
     {
-        request = new();
-        problem = null;
+        var records = new SubscriptionRecordVerbService(delivery, lookup, error, ct);
+        if (request.Command == "list")
+            return await records.ListAsync(request);
 
-        if (arguments.Count == 0 || !Forms.TryGetValue(arguments[0], out var form))
-            return false;
-
-        var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        var flags = new HashSet<string>(StringComparer.Ordinal);
-        for (var index = 1; index < arguments.Count; index++)
+        var tenant = await lookup.FindTenantAsync(request.Tenant);
+        var subscription = await lookup.FindAsync(request.Subscription!, tenant);
+        var selectors = new SubscriptionSelectorVerbService(services, delivery, error, ct);
+        switch (request.Command)
         {
-            string token = arguments[index];
-
-            if (!token.StartsWith("--", StringComparison.Ordinal) || token.Length == 2)
-                return false;
-
-            string name = token[2..];
-
-            if (form.Flags.Contains(name))
-            {
-                if (!flags.Add(name))
-                    return false;
-
-                continue;
-            }
-            if (!form.Values.Contains(name) || index + 1 >= arguments.Count || arguments[index + 1].StartsWith("--", StringComparison.Ordinal)
-                || string.IsNullOrWhiteSpace(arguments[index + 1]) || !values.TryAdd(name, arguments[++index]))
-                return false;
+            case "show":
+                return await records.ShowAsync(subscription);
+            case "state":
+                return await records.StateAsync(subscription, request.Status!.Value);
+            case "adopt":
+                return await selectors.AdoptAsync(subscription, request);
         }
 
-        if (form.Required.Any(name => !values.ContainsKey(name)))
-            return false;
+        var selector = SubscriptionLookupService.RequireSelector(subscription);
+        var verdicts = new SubscriptionVerdictVerbService(services, error, ct);
 
-        request.Command = arguments[0];
-        request.Subscription = values.GetValueOrDefault("subscription") ?? values.GetValueOrDefault("into");
-        request.Tenant = values.GetValueOrDefault("tenant");
-        request.By = values.GetValueOrDefault("by");
-        request.Against = values.GetValueOrDefault("against");
-        request.IsCountsOnly = flags.Contains("counts-only");
-        request.IsPendingIncluded = flags.Contains("pending");
-        request.IsDryRun = flags.Contains("dry-run");
-
-        if (values.TryGetValue("since", out var rawSince))
+        return request.Command switch
         {
-            if (!DateTimeOffset.TryParse(rawSince, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var since))
-            {
-                problem = "--since is not a date.";
-                return false;
-            }
-
-            request.Since = since;
-        }
-        if (values.TryGetValue("limit", out var rawLimit))
-        {
-            if (!int.TryParse(rawLimit, NumberStyles.None, CultureInfo.InvariantCulture, out var limit) || limit < 1)
-                return false;
-
-            request.Limit = limit;
-        }
-        if (values.TryGetValue("samples", out var rawSamples))
-        {
-            if (!int.TryParse(rawSamples, NumberStyles.None, CultureInfo.InvariantCulture, out var samples))
-                return false;
-
-            request.Samples = samples;
-        }
-        if (values.TryGetValue("state", out var rawState))
-        {
-            switch (rawState.ToLowerInvariant())
-            {
-                case "active": request.Status = SubscriptionStatus.Active; break;
-                case "suspended": request.Status = SubscriptionStatus.Suspended; break;
-                case "archived": request.Status = SubscriptionStatus.Archived; break;
-                default: return false;
-            }
-        }
-        if (values.TryGetValue("post", out var rawPost))
-        {
-            if (!Guid.TryParseExact(rawPost, "D", out var post))
-                return false;
-
-            request.Post = post;
-        }
-        if (values.TryGetValue("from", out var rawFrom))
-        {
-            var from = new List<Guid>();
-            foreach (var part in rawFrom.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                if (!Guid.TryParseExact(part, "D", out var id))
-                    return false;
-
-                from.Add(id);
-            }
-
-            if (from.Count == 0)
-                return false;
-
-            request.From = from;
-        }
-        if (values.TryGetValue("set", out var rawSet))
-        {
-            try
-            {
-                request.Set = JsonSerializer.Deserialize<SubscriptionSelector>(rawSet, StrictWire);
-            }
-            catch (JsonException exception)
-            {
-                problem = "--set is not a selector: " + exception.Message;
-                return false;
-            }
-
-            if (request.Set is null)
-            {
-                problem = "--set is not a selector.";
-                return false;
-            }
-        }
-
-        if (request.Command == "selector" && request.Set is null && (request.Since is not null || request.By is not null))
-        {
-            problem = "--since and --by belong to --set.";
-            return false;
-        }
-        if (request.IsCountsOnly && (request.IsPendingIncluded || request.Limit is not null))
-        {
-            problem = "--counts-only lists no posts, so it excludes --limit and --pending.";
-            return false;
-        }
-
-        return true;
-    }
-
-    private sealed record Form(string[] Values, string[] Flags, string[] Required);
-
-    private sealed class Request
-    {
-        internal string Command { get; set; } = "";
-        internal string? Subscription { get; set; }
-        internal string? Tenant { get; set; }
-        internal string? By { get; set; }
-        internal string? Against { get; set; }
-        internal SubscriptionSelector? Set { get; set; }
-        internal DateTimeOffset? Since { get; set; }
-        internal SubscriptionStatus? Status { get; set; }
-        internal int? Limit { get; set; }
-        internal int? Samples { get; set; }
-        internal Guid? Post { get; set; }
-        internal IReadOnlyList<Guid> From { get; set; } = [];
-        internal bool IsCountsOnly { get; set; }
-        internal bool IsPendingIncluded { get; set; }
-        internal bool IsDryRun { get; set; }
-    }
-
-    private sealed class Refusal(string message) : Exception(message);
-
-    /// <summary>Runs one parsed command in one service scope.</summary>
-    private sealed class Session(IServiceProvider services, TextWriter output, TextWriter error, CancellationToken ct)
-    {
-        private readonly IDeliveryBroker delivery = services.GetRequiredService<IDeliveryBroker>();
-        private readonly IRegistrationBroker registry = services.GetRequiredService<IRegistrationBroker>();
-        private IReadOnlyList<TenantModel>? tenants;
-
-        internal async Task<int> RunAsync(Request request)
-        {
-            if (request.Command == "list")
-                return await ListAsync(request);
-
-            var tenant = await FindTenantAsync(request.Tenant);
-            var subscription = await FindAsync(request.Subscription!, tenant);
-            switch (request.Command)
-            {
-                case "show":
-                    return await ShowAsync(subscription);
-                case "state":
-                    return await StateAsync(subscription, request.Status!.Value);
-                case "adopt":
-                    return await AdoptAsync(subscription, request);
-            }
-
-            var selector = RequireSelector(subscription);
-
-            return request.Command switch
-            {
-                "selector" => await SelectorAsync(subscription, selector, request),
-                "preview" => await PreviewAsync(subscription, selector, request),
-                "diff" => await DiffAsync(subscription, request),
-                _ => await ExplainAsync(subscription, request.Post!.Value),
-            };
-        }
-
-        private async Task<int> ListAsync(Request request)
-        {
-            var tenant = await FindTenantAsync(request.Tenant);
-            var all = Value(await delivery.ListSubscriptionsAsync(tenant?.Id, ct));
-            var slugs = await SlugsAsync();
-            foreach (var subscription in all)
-                await error.WriteLineAsync(Row(subscription));
-            await error.WriteLineAsync($"{all.Count} subscription(s)");
-            await WriteResultAsync(new
-            {
-                subscriptions = all.Select(subscription => new
-                {
-                    id = subscription.Id,
-                    tenant = slugs.GetValueOrDefault(subscription.TenantId),
-                    type = subscription.Type,
-                    name = subscription.Name,
-                    filterKey = subscription.FilterKey,
-                    selectorVersion = subscription.SelectorVersion,
-                    pipelineId = subscription.PipelineId,
-                    schema = subscription.Schema,
-                    status = subscription.Status,
-                    createdAtUtc = subscription.CreatedAtUtc,
-                }).ToArray(),
-            });
-
-            return 0;
-        }
-
-        private async Task<int> ShowAsync(SubscriptionModel subscription)
-        {
-            await error.WriteLineAsync(Row(subscription));
-            await WriteResultAsync(new { tenant = (await SlugsAsync()).GetValueOrDefault(subscription.TenantId), subscription });
-
-            return 0;
-        }
-
-        private async Task<int> SelectorAsync(SubscriptionModel subscription, SubscriptionSelector stored, Request request)
-        {
-            string label = Label(subscription);
-
-            if (request.Set is not { } wanted)
-            {
-                await error.WriteLineAsync($"{label}: selector v{subscription.SelectorVersion}");
-                await WriteResultAsync(new { subscriptionId = subscription.Id, name = subscription.Name, selectorVersion = subscription.SelectorVersion, selector = stored });
-
-                return 0;
-            }
-
-            var change = Value(await delivery.SetSelectorAsync(subscription.Id,
-                new SelectorUpdate { Selector = wanted, WindowSinceUtc = request.Since, UpdatedBy = request.By ?? DefaultBy }, ct));
-            int version = change.Subscription.SelectorVersion ?? 0;
-            await error.WriteLineAsync(change.IsUpdated
-                ? $"{label}: selector changed to v{version}; window since {Time(change.WindowSinceUtc)}: {change.Considered} considered, {change.NewMatches} new, "
-                    + $"{change.Unmatched} unmatched, {change.Rematched} rematched, {change.Pending} pending"
-                : $"{label}: selector unchanged at v{version}; nothing written");
-            await WriteResultAsync(new
-            {
-                subscriptionId = subscription.Id,
-                name = subscription.Name,
-                selectorVersion = version,
-                isUpdated = change.IsUpdated,
-                windowSinceUtc = change.WindowSinceUtc,
-                considered = change.Considered,
-                newMatches = change.NewMatches,
-                unmatched = change.Unmatched,
-                rematched = change.Rematched,
-                pending = change.Pending,
-            });
-
-            return 0;
-        }
-
-        private async Task<int> StateAsync(SubscriptionModel subscription, SubscriptionStatus wanted)
-        {
-            var moved = Value(await delivery.SetStateAsync(subscription.Id, wanted, ct));
-            await error.WriteLineAsync(subscription.Status == moved.Status
-                ? $"{Label(subscription)}: already {Lower(moved.Status)}"
-                : $"{Label(subscription)}: {Lower(subscription.Status)} -> {Lower(moved.Status)}");
-            await WriteResultAsync(new { subscriptionId = moved.Id, name = moved.Name, type = moved.Type, status = moved.Status });
-
-            return 0;
-        }
-
-        private async Task<int> PreviewAsync(SubscriptionModel subscription, SubscriptionSelector selector, Request request)
-        {
-            var preview = services.GetRequiredService<ISubscriptionPreviewBroker>();
-            var model = Value(await preview.PreviewAsync(new SubscriptionPreviewRequest
-            {
-                TenantId = subscription.TenantId,
-                
-                Selector = selector,
-                Schema = subscription.Schema,
-                SinceUtc = request.Since,
-                Samples = request.Samples ?? DefaultSamples,
-            }, ct));
-
-            string label = Label(subscription);
-            await error.WriteLineAsync($"{label} v{subscription.SelectorVersion} since {Time(model.SinceUtc)}: {model.Considered} considered, {model.Tagged} tagged, "
-                + $"{model.Matched} matched, {model.NoMatch} no match, {model.Pending} pending" + (model.IsTruncated ? " (truncated)" : ""));
-            foreach (var clause in model.Clauses)
-                await error.WriteLineAsync($"  {clause.Clause} adds {clause.Adds} removes {clause.Removes}");
-            foreach (var source in model.ContentSources)
-                await error.WriteLineAsync($"  source {source.Name ?? source.ContentSourceId.ToString("D")}: {source.Considered} considered, {source.Matched} matched, {source.Pending} pending");
-            await WriteResultAsync(new
-            {
-                subscription = label,
-                selectorVersion = subscription.SelectorVersion,
-                sinceUtc = model.SinceUtc,
-                considered = model.Considered,
-                tagged = model.Tagged,
-                matched = model.Matched,
-                noMatch = model.NoMatch,
-                pending = model.Pending,
-                isTruncated = model.IsTruncated,
-                contentSources = model.ContentSources,
-                clauses = model.Clauses,
-                samples = model.Samples.Select(Cleaned).ToArray(),
-                nearMisses = model.NearMisses.Select(Cleaned).ToArray(),
-            });
-
-            return 0;
-        }
-
-        private async Task<int> DiffAsync(SubscriptionModel subscription, Request request)
-        {
-            var operations = services.GetRequiredService<ISubscriptionOperationsBroker>();
-            var diff = Value(await operations.DiffAsync(new SelectorDiffRequest
-            {
-                SubscriptionId = subscription.Id,
-                FilterKey = request.Against!,
-                SinceUtc = request.Since,
-                Limit = request.Limit ?? DefaultDiffLimit,
-                ShouldIncludeItems = !request.IsCountsOnly,
-                ShouldIncludePending = request.IsPendingIncluded,
-            }, ct));
-
-            await error.WriteLineAsync($"{diff.Subscription} v{diff.SelectorVersion} against {diff.FilterKey} since {Time(diff.SinceUtc)}: {diff.Posts} posts, "
-                + $"{diff.OutOfScope} out of scope, {diff.Both} both, {diff.FilterOnly} filter only, {diff.SelectorOnly} selector only, {diff.Neither} neither, "
-                + $"{diff.Pending} pending, {diff.FilterUndecided} filter undecided");
-            foreach (var item in diff.Items)
-                await error.WriteLineAsync($"  {item.PostId:D} filter {item.Filter} selector {Label(item.SelectorVerdictType)} [{string.Join(", ", item.Clauses)}] {item.ContentSource ?? "-"}");
-            await WriteResultAsync(diff);
-
-            return 0;
-        }
-
-        private async Task<int> ExplainAsync(SubscriptionModel subscription, Guid post)
-        {
-            var operations = services.GetRequiredService<ISubscriptionOperationsBroker>();
-            var model = Value(await operations.ExplainAsync(subscription.Id, post, ct));
-            await error.WriteLineAsync($"{Label(subscription)} v{subscription.SelectorVersion}: post {model.PostId:D} revision {model.Revision} is {Label(model.VerdictType)} "
-                + $"[{string.Join(", ", model.Clauses)}], log holds {Lower(model.HeldStatus)}");
-            await WriteResultAsync(new
-            {
-                subscription = Label(subscription),
-                selectorVersion = subscription.SelectorVersion,
-                postId = model.PostId,
-                revision = model.Revision,
-                heldStatus = model.HeldStatus,
-                verdictType = model.VerdictType,
-                clauses = model.Clauses,
-                context = model.Context,
-                subjectType = model.SubjectType,
-                domains = model.Domains,
-                topics = model.Topics,
-            });
-
-            return 0;
-        }
-
-        private async Task<int> AdoptAsync(SubscriptionModel into, Request request)
-        {
-            RequireSelector(into);
-            var operations = services.GetRequiredService<ISubscriptionOperationsBroker>();
-            var adopted = Value(await operations.AdoptAsync(new SelectorAdoptRequest
-            {
-                IntoSubscriptionId = into.Id,
-                FromSubscriptionIds = request.From,
-                IsDryRun = request.IsDryRun,
-            }, ct));
-
-            await error.WriteLineAsync($"{Label(into)} adopts from {request.From.Count} subscription(s){(adopted.IsDryRun ? " (dry run, nothing written)" : "")}: "
-                + $"{adopted.Considered} considered, {adopted.AlreadyHeld} already held, {adopted.Unmatched} unmatched, {adopted.New} new, {adopted.Pending} pending");
-            await WriteResultAsync(new
-            {
-                into = Label(into),
-                intoId = into.Id,
-                from = request.From,
-                considered = adopted.Considered,
-                alreadyHeld = adopted.AlreadyHeld,
-                unmatched = adopted.Unmatched,
-                @new = adopted.New,
-                pending = adopted.Pending,
-                isDryRun = adopted.IsDryRun,
-            });
-
-            return 0;
-        }
-
-        private async Task<TenantModel?> FindTenantAsync(string? slug)
-        {
-            if (slug is null)
-                return null;
-
-            return (await TenantsAsync()).SingleOrDefault(tenant => tenant.Slug == slug) ?? throw new Refusal($"No tenant '{slug}'.");
-        }
-
-        private async Task<IReadOnlyList<TenantModel>> TenantsAsync() => tenants ??= Value(await registry.ListTenantsAsync(ct));
-
-        private async Task<Dictionary<Guid, string>> SlugsAsync() => (await TenantsAsync()).ToDictionary(tenant => tenant.Id, tenant => tenant.Slug);
-
-        /// <summary>Finds the subscription an id or a name denotes; a name takes the non-archived holder.</summary>
-        private async Task<SubscriptionModel> FindAsync(string token, TenantModel? tenant)
-        {
-            if (Guid.TryParseExact(token, "D", out var id))
-            {
-                var found = Value(await delivery.GetSubscriptionAsync(id, ct));
-
-                return tenant is not null && found.TenantId != tenant.Id
-                    ? throw new Refusal($"Subscription {id:D} belongs to another tenant than '{tenant.Slug}'.")
-                    : found;
-            }
-
-            var named = Value(await delivery.ListSubscriptionsAsync(tenant?.Id, ct)).Where(subscription => subscription.Name == token).ToList();
-            var live = named.Where(subscription => subscription.Status != SubscriptionStatus.Archived).ToList();
-            var matches = live.Count > 0 ? live : named;
-            return matches.Count switch
-            {
-                0 => throw new Refusal($"No subscription is named '{token}'" + (tenant is null ? "." : $" for tenant '{tenant.Slug}'.")),
-                1 => matches[0],
-                _ => throw new Refusal($"'{token}' names {matches.Count} subscriptions ({string.Join(", ", matches.Select(match => match.Id.ToString("D")))}); "
-                    + "name one by its id or add --tenant."),
-            };
-        }
-
-        private static SubscriptionSelector RequireSelector(SubscriptionModel subscription) => subscription is { Type: SubscriptionType.Selector, Selector: { } selector }
-            ? selector
-            : throw new Refusal($"Subscription {Label(subscription)} is a {Lower(subscription.Type)} subscription, not a selector subscription.");
-
-        private async Task WriteResultAsync(object result)
-        {
-            string line = JsonSerializer.Serialize(result, JsonOptionsConstants.Default);
-            int bytes = Encoding.UTF8.GetByteCount(line);
-            if (bytes > ResultLineLimit)
-                await error.WriteLineAsync($"The result line is {bytes} bytes; Wheelhouse keeps a last line whole only up to {ResultLineLimit / 1024} KiB. Lower --limit or --samples.");
-            await output.WriteLineAsync(line);
-        }
-
-        private static T Value<T>(Result<T> result) where T : notnull => result switch
-        {
-            Result<T>.Success success => success.Value,
-            Result<T>.Failure failure => throw new Refusal(failure.Error.Message),
-            _ => throw new InvalidOperationException("Unexpected broker result."),
+            "selector" => await selectors.SelectorAsync(subscription, selector, request),
+            "preview" => await verdicts.PreviewAsync(subscription, selector, request),
+            "diff" => await verdicts.DiffAsync(subscription, request),
+            _ => await verdicts.ExplainAsync(subscription, request.Post!.Value),
         };
     }
 
-    private static string Label(SubscriptionModel subscription) => subscription.Name ?? subscription.Id.ToString("D");
-
-    private static string Label(SelectorVerdictType verdict) => JsonNamingPolicy.CamelCase.ConvertName(verdict.ToString());
-
-    private static string Lower<TEnum>(TEnum value) where TEnum : struct, Enum => value.ToString().ToLowerInvariant();
-
-    private static string Time(DateTimeOffset? at) => at?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm'Z'", CultureInfo.InvariantCulture) ?? "-";
-
-    private static string Row(SubscriptionModel subscription) =>
-        $"{subscription.Id:D} {Lower(subscription.Type)} {subscription.Name ?? "-"} "
-        + $"{(subscription.Type == SubscriptionType.Selector ? $"selector v{subscription.SelectorVersion}" : subscription.FilterKey ?? "-")} {Lower(subscription.Status)}";
-
-    private static object Cleaned(PreviewPost post) => new
+    private static async Task WriteResultAsync(object result, TextWriter output, TextWriter error)
     {
-        postId = post.PostId,
-        revision = post.Revision,
-        title = SubscriptionOperationsBroker.Clean(post.Title),
-        titleEn = SubscriptionOperationsBroker.Clean(post.TitleEn),
-        verdictType = post.VerdictType,
-        clauses = post.Clauses,
-        lastUpdatedAtUtc = post.LastUpdatedAtUtc,
-    };
+        string line = JsonSerializer.Serialize(result, JsonOptionsConstants.Default);
+        int bytes = Encoding.UTF8.GetByteCount(line);
+        if (bytes > ResultLineLimit)
+            await error.WriteLineAsync($"The result line is {bytes} bytes; Wheelhouse keeps a last line whole only up to {ResultLineLimit / 1024} KiB. Lower --limit or --samples.");
+        await output.WriteLineAsync(line);
+    }
 }

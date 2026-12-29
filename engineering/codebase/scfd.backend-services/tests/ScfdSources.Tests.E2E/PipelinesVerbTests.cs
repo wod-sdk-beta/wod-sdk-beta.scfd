@@ -1,10 +1,14 @@
+using System.Globalization;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using AwesomeAssertions;
 using Scfd.Tests.Shared;
 using Scfd.Api.Configurations;
 using Scfd.Api.Ocharo;
 using Scfd.Api.Pipelines;
+using Scfd.Api.Pipelines.Models;
+using Scfd.Api.Pipelines.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -27,7 +31,7 @@ namespace ScfdSources.Tests.E2E;
 public sealed class PipelinesVerbTests(ITestOutputHelper log)
 {
     [Fact]
-    public async Task Run_queues_a_capture_run_by_default_and_prints_the_run_line()
+    public async Task Run_ShouldQueueACaptureRunAndPrintTheRunLine_WhenNoKindIsNamed()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -44,10 +48,12 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
 
         stored.Id.Should().Be(line.GetProperty("runId").GetGuid());
         (stored.Type, stored.Status).Should().Be((WorkType.Capture, RunStatus.Queued));
+        run.Error.Should().Be(Lines($"capture run {stored.Id:D} queued for pipeline {pipelineId:D}", PipelinesVerb.WorkerOffWarning));
+        run.Output.Should().Be(Lines($$"""{"pipelineId":"{{pipelineId:D}}","runId":"{{stored.Id:D}}","type":"capture","status":"queued","isWorkerEnabled":false}"""));
     }
 
     [Fact]
-    public async Task Run_names_its_kind_and_refuses_a_second_run_of_that_kind_while_one_is_queued()
+    public async Task Run_ShouldRefuseASecondRunOfAKind_WhenOneIsQueued()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -62,7 +68,8 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         foreach (var refused in new[] { second, again })
         {
             refused.Exit.Should().Be(1);
-            refused.Error.Should().Contain("pipelines run:").And.Contain("already has a capture run").And.Contain("queued");
+            refused.Error.Should().Be(Lines($"pipelines run: Pipeline {pipelineId:D} already has a capture run "
+                + $"{LastLine(first.Output).GetProperty("runId").GetGuid():D} queued."));
             refused.Output.Should().BeEmpty();
         }
         other.Exit.Should().Be(0, "another kind is not blocked by the queued capture run");
@@ -71,7 +78,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Run_is_refused_while_a_run_of_that_kind_is_running_and_allowed_again_once_it_has_finished()
+    public async Task Run_ShouldRefuseUntilTheRunFinishes_WhenARunOfThatKindIsRunning()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -90,7 +97,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Run_post_preview_capture_queues_a_post_preview_capture_run_and_refuses_a_second_while_it_is_queued()
+    public async Task Run_ShouldQueueOnlyOnePostPreviewCaptureRun_WhenOneIsAlreadyQueued()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -116,7 +123,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Run_post_follow_up_capture_starts_a_post_follow_up_capture_run_and_refuses_a_second_while_one_is_running()
+    public async Task Run_ShouldStartOnlyOnePostFollowUpCaptureRun_WhenOneIsAlreadyRunning()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -149,25 +156,26 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         using (var scope = host.Services.CreateScope())
         {
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-            var olx = Value(await registry.ListContentSourcesAsync()).Single(source => source.Url.IdnHost == "www.olx.uz");
+            var olx = (await registry.ListContentSourcesAsync()).ValueOrThrow().Single(source => source.Url.IdnHost == "www.olx.uz");
             // A search of the source that its published discovery catalog does not list.
-            pipelineId = Value(await registry.DeclarePipelineAsync(new()
+            pipelineId = (await registry.DeclarePipelineAsync(new()
             {
                 ContentSourceId = olx.Id, Name = "Own search",
                 Scope = new() { Url = "https://www.olx.uz/nedvizhimost/kvartiry/samarkand/" },
-            })).Id;
+            })).ValueOrThrow().Id;
         }
 
         var run = await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"), "--kind", "post_preview_capture");
 
         run.Exit.Should().Be(1, run.Output);
-        run.Error.Should().Contain("pipelines run:").And.Contain("This pipeline has no published discovery catalog.");
         run.Output.Should().BeEmpty();
-        (await RunsAsync(host.Services, pipelineId)).Should().ContainSingle().Which.Status.Should().Be(RunStatus.Failed);
+        var failed = (await RunsAsync(host.Services, pipelineId)).Should().ContainSingle().Subject;
+        failed.Status.Should().Be(RunStatus.Failed);
+        run.Error.Should().Be(Lines($"pipelines run: post_preview_capture run {failed.Id:D} failed as it was created: This pipeline has no published discovery catalog."));
     }
 
     [Fact]
-    public async Task Run_of_a_pipeline_that_does_not_exist_is_refused()
+    public async Task Run_ShouldRefuse_WhenThePipelineDoesNotExist()
     {
         await using var host = await StartAsync();
 
@@ -179,7 +187,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Pace_sets_the_hosts_reading_pace_by_family_handle_or_id_and_prints_the_health_line()
+    public async Task Pace_ShouldSetTheHostsReadingPaceAndPrintTheHealthLine_WhenSelectedByKeyOrId()
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup", "--publisher", "afisha");
@@ -195,6 +203,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         line.GetProperty("minDelayMs").GetInt32().Should().Be(15000);
         byId.Exit.Should().Be(0, byId.Error);
         LastLine(byId.Output).GetProperty("minDelayMs").GetInt32().Should().Be(1000);
+        byLabel.Error.Should().Be(Lines($"{afisha.Key}: host www.afisha.uz reads at least 15000 ms apart, for every source on that host"));
         (await PaceAsync(host.Services, afisha)).Should().Be(1000);
 
         (await Run(host.Services, "pace", "--source", afisha.Key!, "--ms", "15000")).Exit.Should().Be(0);
@@ -204,7 +213,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [Theory]
     [InlineData("999")]
     [InlineData("60001")]
-    public async Task Pace_out_of_range_is_refused_and_leaves_the_pace(string ms)
+    public async Task Pace_ShouldRefuseAndKeepThePace_WhenTheValueIsOutOfRange(string ms)
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup", "--publisher", "afisha");
@@ -220,7 +229,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Pace_of_an_unknown_source_is_refused()
+    public async Task Pace_ShouldRefuse_WhenTheSourceIsUnknown()
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup", "--publisher", "afisha");
@@ -228,11 +237,11 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var source = await Run(host.Services, "pace", "--source", "site/nowhere.example", "--ms", "5000");
 
         source.Exit.Should().Be(1);
-        source.Error.Should().Contain("No source matches");
+        source.Error.Should().Be(Lines("pipelines pace: No source matches 'site/nowhere.example'."));
     }
 
     [Fact]
-    public async Task Schedule_replaces_only_the_named_kinds_schedule_and_keeps_the_others_the_name_the_scope_and_the_limits()
+    public async Task Schedule_ShouldReplaceOnlyTheNamedKindsScheduleAndKeepTheRest()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -269,7 +278,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Schedule_off_disables_the_schedule_and_a_kind_without_one_gets_an_interval_schedule()
+    public async Task Schedule_ShouldDisableARowWithOffAndAddAnIntervalRowForAKindWithoutOne()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -344,7 +353,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Schedule_saves_the_post_preview_capture_and_post_follow_up_capture_rows_and_keeps_every_other_row_the_name_the_scope_and_the_limits()
+    public async Task Schedule_ShouldSaveOnlyTheStageRows_WhenPreviewAndFollowUpCaptureAreScheduled()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -380,7 +389,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Schedule_off_disables_a_stage_row_and_leaves_the_other_stage_enabled()
+    public async Task Schedule_ShouldDisableOnlyThatStageRow_WhenOffNamesAStage()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -403,7 +412,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [Theory]
     [InlineData("post_preview_capture")]
     [InlineData("post_follow_up_capture")]
-    public async Task Schedule_of_a_stage_while_capture_is_enabled_is_refused_names_the_fix_and_saves_nothing(string kind)
+    public async Task Schedule_ShouldRefuseAStageNamingTheFix_WhenCaptureIsEnabled(string kind)
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -414,14 +423,14 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var run = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", kind, "--every", "1h");
 
         run.Exit.Should().Be(1);
-        run.Error.Should().Contain("pipelines schedule:")
-            .And.Contain($"pipelines schedule --pipeline {pipelineId:D} --kind capture --off");
+        run.Error.Should().Be(Lines($"pipelines schedule: Pipeline {pipelineId:D} has an enabled capture schedule, and a section runs either capture or "
+            + $"the Post Preview Capture and Post FollowUp Capture stages; run `pipelines schedule --pipeline {pipelineId:D} --kind capture --off` first."));
         run.Output.Should().BeEmpty();
         (await ReadAsync(host.Services, pipelineId)).Should().BeEquivalentTo(before);
     }
 
     [Fact]
-    public async Task A_catalog_walk_is_capture_off_then_post_preview_capture_then_post_follow_up_capture_and_show_lists_the_three_rows()
+    public async Task Show_ShouldListACatalogWalk_WhenCaptureIsOffAndBothStagesAreOn()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -452,7 +461,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [InlineData("4m")]
     [InlineData("0:04:59")]
     [InlineData("-01:00:00")]
-    public async Task Schedule_under_five_minutes_is_refused_and_changes_nothing(string every)
+    public async Task Schedule_ShouldRefuseAndChangeNothing_WhenTheIntervalIsUnderFiveMinutes(string every)
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -461,13 +470,13 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var run = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "capture", "--every", every);
 
         run.Exit.Should().Be(1);
-        run.Error.Should().Contain("pipelines schedule:").And.Contain("5 minutes");
+        run.Error.Should().Be(Lines("pipelines schedule: --every must be at least 5 minutes."));
         run.Output.Should().BeEmpty();
         (await ReadAsync(host.Services, pipelineId)).Should().BeEquivalentTo(before);
     }
 
     [Fact]
-    public async Task Schedule_of_a_post_follow_up_capture_saves_the_interval_batch_gap_and_parallel_fetches_and_prints_them()
+    public async Task Schedule_ShouldSaveAndPrintTheStageSettings_WhenTheStageFlagsAreGiven()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -478,9 +487,9 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var postPreviewCapture = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "post_preview_capture", "--every", "5m", "--walk", "full");
 
         postFollowUpCapture.Exit.Should().Be(0, postFollowUpCapture.Error);
-        postFollowUpCapture.Error.Should().Contain("post_follow_up_capture of pipeline").And.Contain("runs every 15s").And.Contain("batch 50, gap 250 ms, parallel 4");
+        postFollowUpCapture.Error.Should().Be(Lines($"post_follow_up_capture of pipeline {id} runs every 15s, batch 50, gap 250 ms, parallel 4"));
         postPreviewCapture.Exit.Should().Be(0, postPreviewCapture.Error);
-        postPreviewCapture.Error.Should().Contain("runs every 5m").And.Contain("walk full, gap host pace");
+        postPreviewCapture.Error.Should().Be(Lines($"post_preview_capture of pipeline {id} runs every 5m, walk full, gap host pace"));
 
         var stored = (await ReadAsync(host.Services, pipelineId)).Schedules;
         var saved = stored.Single(schedule => schedule.Type == WorkType.PostFollowUpCapture);
@@ -506,7 +515,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Schedule_keeps_the_stored_settings_of_an_omitted_flag_and_gap_host_clears_the_gap()
+    public async Task Schedule_ShouldKeepOmittedSettingsAndClearTheGapOnGapHost()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -538,7 +547,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [InlineData("post_follow_up_capture", "0:00:14")]
     [InlineData("capture", "15s")]
     [InlineData("post_preview_capture", "15s")]
-    public async Task Schedule_under_its_floor_is_refused_and_a_post_follow_up_capture_floor_is_fifteen_seconds(string kind, string every)
+    public async Task Schedule_ShouldRefuse_WhenTheIntervalIsUnderTheKindsFloor(string kind, string every)
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -547,7 +556,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var run = await Run(host.Services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", kind, "--every", every);
 
         run.Exit.Should().Be(1);
-        run.Error.Should().Contain("pipelines schedule:").And.Contain(kind == "post_follow_up_capture" ? "15 seconds" : "5 minutes");
+        run.Error.Should().Be(Lines("pipelines schedule: --every must be at least " + (kind == "post_follow_up_capture" ? "15 seconds." : "5 minutes.")));
         run.Output.Should().BeEmpty();
         (await ReadAsync(host.Services, pipelineId)).Should().BeEquivalentTo(before);
     }
@@ -559,7 +568,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [InlineData("post_follow_up_capture", "--parallel", "0")]
     [InlineData("post_follow_up_capture", "--gap-ms", "60001")]
     [InlineData("post_preview_capture", "--gap-ms", "60001")]
-    public async Task Schedule_with_a_stage_value_out_of_range_is_refused_and_saves_nothing(string kind, string flag, string value)
+    public async Task Schedule_ShouldRefuseAndSaveNothing_WhenAStageValueIsOutOfRange(string kind, string flag, string value)
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -574,7 +583,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Schedule_of_a_pipeline_that_does_not_exist_is_refused()
+    public async Task Schedule_ShouldRefuse_WhenThePipelineDoesNotExist()
     {
         await using var host = await StartAsync();
 
@@ -585,7 +594,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Show_prints_each_runs_bytes_and_the_last_24_hours_totals_without_the_older_run()
+    public async Task Show_ShouldPrintEachRunsBytesAndTheLast24HoursTotalsWithoutOlderRuns()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -630,7 +639,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Show_prints_one_parseable_line_with_the_state_and_the_newest_runs_and_writes_nothing()
+    public async Task Show_ShouldPrintOneLineWithTheStateAndNewestRunsAndWriteNothing()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -669,7 +678,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Show_of_a_pipeline_that_does_not_exist_is_refused()
+    public async Task Show_ShouldRefuse_WhenThePipelineDoesNotExist()
     {
         await using var host = await StartAsync();
 
@@ -681,7 +690,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Auto_off_sets_the_pipelines_own_count_clears_it_back_to_the_hosts_and_prints_the_line()
+    public async Task AutoOff_ShouldSetOrClearThePipelinesOwnCountAndPrintTheLine()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -698,15 +707,14 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         (autoOff.GetProperty("after").GetInt32(), autoOff.GetProperty("isFromDefault").GetBoolean(), autoOff.GetProperty("failures").GetInt32())
             .Should().Be((3, false, 0));
         autoOff.GetProperty("off").ValueKind.Should().Be(JsonValueKind.Null);
-        three.Error.Should().Contain($"pipeline {id} turns its collecting schedules off after 3 failed runs in a row; 0 so far")
-            .And.NotContain("host default");
+        three.Error.Should().Be(Lines($"pipeline {id} turns its collecting schedules off after 3 failed runs in a row; 0 so far"));
         (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().Be(3);
 
         var never = await Run(host.Services, "auto-off", "--pipeline", id, "--after", "0");
 
         never.Exit.Should().Be(0, never.Error);
         LastLine(never.Output).GetProperty("autoOff").GetProperty("after").GetInt32().Should().Be(0);
-        never.Error.Should().Contain($"pipeline {id} never turns its collecting schedules off");
+        never.Error.Should().Be(Lines($"pipeline {id} never turns its collecting schedules off; 0 so far"));
         (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().Be(0);
 
         var fallback = await Run(host.Services, "auto-off", "--pipeline", id, "--after", "default");
@@ -714,14 +722,14 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         fallback.Exit.Should().Be(0, fallback.Error);
         var cleared = LastLine(fallback.Output).GetProperty("autoOff");
         (cleared.GetProperty("after").GetInt32(), cleared.GetProperty("isFromDefault").GetBoolean()).Should().Be((10, true));
-        fallback.Error.Should().Contain("turns its collecting schedules off after 10 failed runs in a row (host default); 0 so far");
+        fallback.Error.Should().Be(Lines($"pipeline {id} turns its collecting schedules off after 10 failed runs in a row (host default); 0 so far"));
         (await ScalarAsync<int?>(host.Services, "SELECT auto_off_after FROM scfd.pipelines WHERE id=@id", ("id", pipelineId))).Should().BeNull();
         (await ReadAsync(host.Services, pipelineId)).Schedules.Should().OnlyContain(schedule => schedule.IsEnabled || schedule.Type != WorkType.Capture,
             "setting the count never turns a row off");
     }
 
     [Fact]
-    public async Task Auto_off_of_a_pipeline_that_does_not_exist_is_refused()
+    public async Task AutoOff_ShouldRefuse_WhenThePipelineDoesNotExist()
     {
         await using var host = await StartAsync();
 
@@ -733,7 +741,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Show_prints_the_auto_off_after_the_schedules_with_the_failed_runs_in_a_row()
+    public async Task Show_ShouldPrintAutoOffAfterTheSchedulesWithTheFailuresInARow()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -760,7 +768,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [Theory]
     [InlineData("capture")]
     [InlineData("post_preview_capture")]
-    public async Task Show_prints_a_record_set_by_sql_and_schedule_turning_a_row_on_clears_it_and_says_so(string kind)
+    public async Task Schedule_ShouldClearTheAutoOffRecordAndSaySo_WhenARowIsTurnedOn(string kind)
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -802,7 +810,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Run_says_when_the_targets_worker_is_off_and_prints_worker_enabled(bool isWorkerEnabled)
+    public async Task Run_ShouldPrintWorkerEnabledAndWarnOnlyWhenTheWorkerIsOff(bool isWorkerEnabled)
     {
         await using var host = await StartAsync(isWorkerEnabled);
         var pipelineId = await PipelineAsync(host.Services);
@@ -820,7 +828,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Cancel_cancels_a_queued_run_prints_its_previous_status_and_refuses_a_finished_or_unknown_run()
+    public async Task Cancel_ShouldCancelAQueuedRunAndRefuseAFinishedOrUnknownOne()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -837,16 +845,17 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         (line.GetProperty("status").GetString(), line.GetProperty("previousStatus").GetString(), line.GetProperty("pipelineId").GetGuid())
             .Should().Be(("cancelled", "queued", pipelineId));
         (await RunsAsync(host.Services, pipelineId)).Single().Status.Should().Be(RunStatus.Cancelled);
+        cancel.Error.Should().Be(Lines($"capture run {runId} of pipeline {pipelineId:D} cancelled (was queued); its outstanding work is fenced"));
         again.Exit.Should().Be(1);
-        again.Error.Should().Contain("pipelines cancel:").And.Contain("is cancelled").And.Contain("only a queued, running or paused run");
+        again.Error.Should().Be(Lines($"pipelines cancel: Run {runId} is cancelled; only a queued, running or paused run can be cancelled."));
         again.Output.Should().BeEmpty();
         unknown.Exit.Should().Be(1);
-        unknown.Error.Should().Contain("pipelines cancel:");
+        unknown.Error.Should().Be(Lines("pipelines cancel: The run was not found."));
         (await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"))).Exit.Should().Be(0, "a cancelled run no longer blocks the next");
     }
 
     [Fact]
-    public async Task Pause_and_resume_set_the_pipelines_operator_pause_and_an_unknown_pipeline_is_refused()
+    public async Task PauseAndResume_ShouldSetTheOperatorPauseAndRefuseAnUnknownPipeline()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -858,6 +867,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var paused = LastLine(pause.Output);
         (paused.GetProperty("status").GetString(), paused.GetProperty("pauseReasonType").GetString()).Should().Be(("paused", "operator"));
         (await ReadAsync(host.Services, pipelineId)).Status.Should().Be(PipelineStatus.Paused);
+        pause.Error.Should().Be(Lines($"pipeline {id} is paused (operator)"));
 
         var resume = await Run(host.Services, "resume", "--pipeline", id);
 
@@ -866,6 +876,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         resumed.GetProperty("status").GetString().Should().Be("active");
         resumed.GetProperty("pauseReasonType").ValueKind.Should().Be(JsonValueKind.Null);
         (await ReadAsync(host.Services, pipelineId)).Status.Should().Be(PipelineStatus.Active);
+        resume.Error.Should().Be(Lines($"pipeline {id} is active"));
 
         var unknown = await Run(host.Services, "pause", "--pipeline", Guid.NewGuid().ToString("D"));
 
@@ -875,12 +886,13 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Active_lists_queued_running_and_paused_runs_oldest_first_and_writes_nothing()
+    public async Task Active_ShouldListUnfinishedRunsOldestFirstAndWriteNothing()
     {
         await using var host = await StartAsync();
         await Ocharo(host.Services, "setup", "--publisher", "afisha", "--tenant", "isolation-check");
         var pipelineId = await PipelineAsync(host.Services);
         string id = pipelineId.ToString("D");
+        (await Run(host.Services, "active")).Error.Should().Be(Lines("0 active run(s)"));
         var capture = LastLine((await Run(host.Services, "run", "--pipeline", id)).Output).GetProperty("runId").GetGuid();
         var check = LastLine((await Run(host.Services, "run", "--pipeline", id, "--kind", "check")).Output).GetProperty("runId").GetGuid();
         await SetStatusAsync(host.Services, check.ToString("D"), "running");
@@ -898,12 +910,15 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         (runs[0].GetProperty("type").GetString(), runs[0].GetProperty("status").GetString(), runs[0].GetProperty("triggerType").GetString())
             .Should().Be(("check", "running", "manual"));
         runs[0].GetProperty("age").GetString().Should().StartWith("2h");
-        all.Error.Should().Contain("2 active run(s)");
+        all.Error.Should().Be(Lines(
+            $"check run {check:D} of pipeline {id} running (manual), queued {runs[0].GetProperty("age").GetString()} ago",
+            $"capture run {capture:D} of pipeline {id} queued (manual), queued {runs[1].GetProperty("age").GetString()} ago",
+            "2 active run(s)"));
         (await RunsAsync(host.Services, pipelineId)).Should().HaveCount(3, "active writes nothing");
     }
 
     [Fact]
-    public async Task Hosts_lists_each_host_lane_with_its_pause_and_names_a_paused_one()
+    public async Task Hosts_ShouldListEachHostLaneWithItsPauseAndNameAPausedOne()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -933,7 +948,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Hosts_shows_a_host_pause_with_its_reason_and_a_retry_after_as_paused_while_the_lane_is_open_but_not_on_the_process_lane()
+    public async Task Hosts_ShouldShowEveryLaneButProcessAsPaused_WhenTheHostIsPausedOrHasARetryAfter()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -996,7 +1011,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Hosts_counts_a_capture_item_in_a_policy_lane_named_process_as_held_by_the_host_pause_as_the_claim_does()
+    public async Task Hosts_ShouldCountCaptureItemsInAProcessLaneAsHeld_WhenTheHostIsPaused()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -1020,7 +1035,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Hosts_does_not_count_finished_capture_items_as_held_when_the_lane_only_has_queued_post_content_processing_left()
+    public async Task Hosts_ShouldNotCountFinishedCaptureItemsAsHeld_WhenOnlyProcessingIsQueued()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -1051,7 +1066,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Unpause_host_lifts_every_lane_and_the_host_prints_the_old_values_and_hosts_shows_it_open()
+    public async Task UnpauseHost_ShouldLiftEveryPauseAndPrintTheOldValues_WhenTheHostIsPaused()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -1097,7 +1112,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Unpause_host_of_a_host_the_engine_never_planned_work_for_is_refused()
+    public async Task UnpauseHost_ShouldRefuse_WhenTheEngineNeverPlannedWorkForTheHost()
     {
         await using var host = await StartAsync();
         await PipelineAsync(host.Services);
@@ -1111,7 +1126,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Unpause_host_with_nothing_paused_says_so_and_exits_0()
+    public async Task UnpauseHost_ShouldSaySoAndExitZero_WhenNothingIsPaused()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -1129,7 +1144,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Unpause_host_with_a_lane_clears_that_lane_and_the_host_keeps_the_other_lanes_pause_and_refuses_an_unknown_lane()
+    public async Task UnpauseHost_ShouldClearOnlyThatLaneAndTheHost_WhenALaneIsNamed()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -1168,7 +1183,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Schedule_cron_sets_a_cron_row_in_its_zone_and_off_and_on_alone_keep_the_cron()
+    public async Task Schedule_ShouldSetACronRowInItsZoneAndKeepItThroughOffAndOn()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -1214,7 +1229,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task Schedule_off_keeps_an_interval_row_and_a_kind_with_no_row_is_refused_without_a_cadence()
+    public async Task Schedule_ShouldKeepAnIntervalRowOnOffAndRefuseAMissingRowWithoutACadence()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -1229,13 +1244,15 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         var check = (await ReadAsync(host.Services, pipelineId)).Schedules.Single(schedule => schedule.Type == WorkType.Check);
         (check.ModeType, check.Every, check.IsEnabled).Should().Be((ScheduleModeType.Interval, (TimeSpan?)TimeSpan.FromMinutes(150), false));
         missing.Exit.Should().Be(1);
-        missing.Error.Should().Contain("pipelines schedule:").And.Contain("has no refresh schedule").And.Contain("--every or --cron");
+        missing.Error.Should().Be(Lines($"pipelines schedule: Pipeline {id} has no refresh schedule to turn on; give --every or --cron."));
+        (await Run(host.Services, "schedule", "--pipeline", id, "--kind", "refresh", "--off")).Error.Should()
+            .Be(Lines($"pipelines schedule: Pipeline {id} has no refresh schedule to turn off; give --every or --cron."));
         missing.Output.Should().BeEmpty();
         (await ReadAsync(host.Services, pipelineId)).Schedules.Should().NotContain(schedule => schedule.Type == WorkType.Refresh);
     }
 
     [Fact]
-    public async Task Schedule_cron_without_a_zone_keeps_the_rows_stored_zone_and_a_stage_row_takes_a_cron_too()
+    public async Task Schedule_ShouldKeepTheStoredZoneAndAcceptAStageCron_WhenNoZoneIsGiven()
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services, "--schedules");
@@ -1263,7 +1280,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [InlineData("schedule", "--pipeline", "5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11", "--kind", "capture", "--cron", "0 1 * * *", "--tz", "Mars/Olympus")]
     [InlineData("schedule", "--pipeline", "5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11", "--kind", "capture", "--cron", "0 1 * * *", "--every", "1h")]
     [InlineData("schedule", "--pipeline", "5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11", "--kind", "capture", "--cron", "0 1 * * *", "--cron", "0 2 * * *")]
-    public async Task A_cron_that_does_not_parse_a_zone_this_host_lacks_or_a_second_cadence_is_a_usage_error(params string[] arguments)
+    public async Task Schedule_ShouldReportAUsageError_WhenTheCronZoneOrCadenceIsInvalid(params string[] arguments)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();
 
@@ -1283,9 +1300,9 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [InlineData("90s", 90)]
     [InlineData("01:00:00", 3600)]
     [InlineData("1.00:00:00", 86400)]
-    public void A_duration_reads_as_units_or_a_timespan(string text, int seconds)
+    public void TryParseDuration_ShouldReadTheValue_WhenItIsInUnitsOrTimeSpanForm(string text, int seconds)
     {
-        PipelinesVerb.TryParseDuration(text, out var duration).Should().BeTrue();
+        PipelinesRequest.TryParseDuration(text, out var duration).Should().BeTrue();
         duration.Should().Be(TimeSpan.FromSeconds(seconds));
     }
 
@@ -1297,7 +1314,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [InlineData("0m")]
     [InlineData("1x")]
     [InlineData("99999999999h")]
-    public void Anything_else_is_not_a_duration(string text) => PipelinesVerb.TryParseDuration(text, out _).Should().BeFalse();
+    public void TryParseDuration_ShouldReturnFalse_WhenTheTextIsNotADuration(string text) => PipelinesRequest.TryParseDuration(text, out _).Should().BeFalse();
 
     [Theory]
     [InlineData("")]
@@ -1367,7 +1384,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [InlineData("unpause-host www.afisha.uz --tenant ocharo")]
     [InlineData("unpause-host www.afisha.uz www.olx.uz")]
     [InlineData("unpause-host www.afisha.uz --lane a --lane b")]
-    public async Task Usage_is_answered_before_any_service_is_resolved(string commandLine)
+    public async Task Usage_ShouldBeAnsweredBeforeAnyServiceIsResolved_WhenArgumentsAreInvalid(string commandLine)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();
 
@@ -1379,7 +1396,264 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     }
 
     [Fact]
-    public async Task The_verb_answers_its_usage_through_the_service_host_without_serving()
+    public async Task Usage_ShouldPrintTheWholeUsageText_WhenNoCommandIsGiven()
+    {
+        await using var services = new ServiceCollection().BuildServiceProvider();
+
+        var run = await Run(services);
+
+        (run.Exit, run.Output).Should().Be((2, ""));
+        run.Error.Should().Be(Lines("""
+            Usage: pipelines run --pipeline <id> [--kind <capture|check|refresh|post_preview_capture|post_follow_up_capture>]
+                   pipelines cancel --run <id>
+                   pipelines pause|resume --pipeline <id>
+                   pipelines active
+                   pipelines hosts
+                   pipelines unpause-host <host> [--lane <lane>]
+                   pipelines pace --source <id|key> --ms <1000-60000>
+                   pipelines schedule --pipeline <id> --kind <capture|check|refresh|post_preview_capture|post_follow_up_capture>
+                       (--every <15s|15m|1h|2h30m|01:00:00> | --cron '<expr>' [--tz <zone>]) [--off|--on]
+                       [--walk <full|new|resume>] [--batch <1-500>] [--gap-ms <0-60000|host>] [--parallel <1-16>]
+                   pipelines schedule --pipeline <id> --kind <kind> --off|--on
+                   pipelines auto-off --pipeline <id> --after <0-1000|default>
+                   pipelines show --pipeline <id> [--runs <0-20>]
+            """));
+    }
+
+    [Theory]
+    [InlineData("run --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11")]
+    [InlineData("cancel --run 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11")]
+    [InlineData("pause --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11")]
+    [InlineData("resume --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11")]
+    [InlineData("active")]
+    [InlineData("hosts")]
+    [InlineData("unpause-host www.afisha.uz")]
+    [InlineData("pace --source a --ms 1000")]
+    [InlineData("schedule --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --kind capture --off")]
+    [InlineData("auto-off --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11 --after 1")]
+    [InlineData("show --pipeline 5b1f3a52-6f5e-4c3e-9c0f-0d6e4a1f7a11")]
+    public async Task RunAsync_ShouldRefuseByName_WhenTheHostHasNoSourceServices(string commandLine)
+    {
+        await using var services = new ServiceCollection().BuildServiceProvider();
+        string[] arguments = commandLine.Split(' ');
+
+        var run = await Run(services, arguments);
+
+        (run.Exit, run.Output).Should().Be((1, ""));
+        run.Error.Should().Be(Lines($"pipelines {arguments[0]} runs on the internal source host; Scfd:Sources:Audience is public."));
+    }
+
+    [Fact]
+    public async Task Cancel_ShouldRefuse_WhenTheRunFinishesBeforeTheCancel()
+    {
+        var runId = Guid.NewGuid();
+        var run = new RunModel { Id = runId, PipelineId = Guid.NewGuid(), Type = WorkType.Capture, Status = RunStatus.Running, QueuedAtUtc = default };
+        var runs = BrokerStub.Of<IRunBroker>(method => Task.FromResult(Result<RunModel>.Ok(method == "CancelAsync" ? run with { Status = RunStatus.Completed } : run)));
+        await using var services = Stubbed(BrokerStub.Of<IRegistrationBroker>(method => throw new NotSupportedException(method)), runs);
+
+        var cancel = await Run(services, "cancel", "--run", runId.ToString("D"));
+
+        (cancel.Exit, cancel.Output).Should().Be((1, ""));
+        cancel.Error.Should().Be(Lines($"pipelines cancel: Run {runId:D} finished as completed before the cancel."));
+    }
+
+    [Theory]
+    [InlineData(RunStatus.Queued, true)]
+    [InlineData(RunStatus.Completed, false)]
+    public async Task Run_ShouldSayItWaitsForAWorker_OnlyWhenTheRunIsStillQueued(RunStatus status, bool isWaiting)
+    {
+        var run = new RunModel { Id = Guid.NewGuid(), PipelineId = Guid.NewGuid(), Type = WorkType.Capture, Status = status, QueuedAtUtc = default };
+        var runs = BrokerStub.Of<IRunBroker>(method => method == "ListAsync"
+            ? Task.FromResult(Result<IReadOnlyList<RunModel>>.Ok([])) : Task.FromResult(Result<RunModel>.Ok(run)));
+        PipelinesRequest.TryParse(["run", "--pipeline", run.PipelineId.ToString("D")], out var request).Should().BeTrue();
+        using var error = new StringWriter();
+
+        await PipelineRunVerbService.QueueAsync(runs, request, isWorkerEnabled: false, error, CancellationToken.None);
+
+        error.ToString().Contains(PipelinesVerb.WorkerOffWarning, StringComparison.Ordinal).Should().Be(isWaiting);
+    }
+
+    [Fact]
+    public async Task Pace_ShouldNameEveryMatchInIdOrder_WhenTheNameMatchesSeveralSources()
+    {
+        static ContentSourceModel Source(string id) => new()
+        {
+            Id = Guid.Parse(id), Key = "twice", Url = new Uri("https://twice.example/"), Name = "Twice", ContentPublisherId = default,
+            PlatformInstanceType = default, ReadMethod = default, CapabilityPolicy = default!, RetentionClass = default!, RobotsPolicyType = default,
+            Status = default, StateSinceUtc = default, CreatedAtUtc = default,
+        };
+        IReadOnlyList<ContentSourceModel> sources = [Source("00000000-0000-0000-0000-000000000002"), Source("00000000-0000-0000-0000-000000000001")];
+        var registry = BrokerStub.Of<IRegistrationBroker>(_ => Task.FromResult(Result<IReadOnlyList<ContentSourceModel>>.Ok(sources)));
+        await using var services = Stubbed(registry, BrokerStub.Of<IRunBroker>(method => throw new NotSupportedException(method)));
+
+        var pace = await Run(services, "pace", "--source", "TWICE", "--ms", "1000");
+
+        (pace.Exit, pace.Output).Should().Be((1, ""));
+        pace.Error.Should().Be(Lines("pipelines pace: 'TWICE' matches 2 sources (00000000-0000-0000-0000-000000000001, "
+            + "00000000-0000-0000-0000-000000000002); name one by its id."));
+    }
+
+    [Fact]
+    public async Task Schedule_ShouldSayTheRowIsSaved_WhenTheSavedPipelineHoldsNoRowOfTheKind()
+    {
+        var pipelineId = Guid.NewGuid();
+        var saved = new PipelineModel
+        {
+            Id = pipelineId, ContentSourceId = Guid.NewGuid(), Name = "Gone row", ScopeKey = "s", Scope = new(), Status = PipelineStatus.Active,
+            IsPinned = false, AiModeType = default, Limits = new(), Steps = new Dictionary<string, StepOverride>(), Schedules = [], CreatedAtUtc = default,
+        };
+        var registry = BrokerStub.Of<IRegistrationBroker>(_ => Task.FromResult(Result<PipelineModel>.Ok(saved)));
+        await using var services = Stubbed(registry, BrokerStub.Of<IRunBroker>(method => throw new NotSupportedException(method)),
+            BrokerStub.Of<IPipelineScheduleService>(_ => Task.FromResult(Result.Ok())));
+
+        var schedule = await Run(services, "schedule", "--pipeline", pipelineId.ToString("D"), "--kind", "capture", "--every", "1h");
+
+        schedule.Error.Should().Be(Lines($"capture of pipeline {pipelineId:D} is saved"));
+        schedule.Output.Should().Be(Lines($$"""{"pipelineId":"{{pipelineId:D}}","schedules":[]}"""));
+    }
+
+    [Fact]
+    public async Task Schedule_ShouldSpellEachCadenceInTheReportLine_WhenTheRowIsStoredInThatForm()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services, "--schedules");
+        string id = pipelineId.ToString("D");
+
+        var units = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "check", "--every", "1d1h1m1s");
+        var fraction = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "check", "--every", "00:05:00.5000000");
+        await SqlAsync(host.Services,
+            "UPDATE scfd.schedules SET mode_type='adaptive',every_interval=interval '1 hour',max_interval=interval '6 hours',cron=NULL WHERE pipeline_id=@id AND type='check'",
+            ("id", pipelineId));
+        var adaptive = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "check", "--off");
+        await SqlAsync(host.Services, "UPDATE scfd.schedules SET mode_type='manual',every_interval=NULL,max_interval=NULL WHERE pipeline_id=@id AND type='check'",
+            ("id", pipelineId));
+        var manual = await Run(host.Services, "schedule", "--pipeline", id, "--kind", "check", "--on");
+
+        units.Error.Should().Be(Lines($"check of pipeline {id} runs every 25h1m1s"));
+        fraction.Error.Should().Be(Lines($"check of pipeline {id} runs every 00:05:00.5000000"));
+        adaptive.Error.Should().Be(Lines($"check of pipeline {id} runs every 1h to 6h, off"));
+        manual.Error.Should().Be(Lines($"check of pipeline {id} runs only when queued"));
+    }
+
+    [Fact]
+    public async Task Show_ShouldPrintTheNewestFiveRunsAndTheStoredTurnOff_WhenNoCountIsGiven()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        string id = pipelineId.ToString("D");
+        for (var index = 0; index < 6; index++)
+            (await Run(host.Services, "run", "--pipeline", id, "--kind", "refresh")).Exit.Should().Be(0);
+        await SqlAsync(host.Services, """
+            UPDATE scfd.pipelines SET auto_off_at='2001-05-06 07:08:09+00',auto_off_run_id=(SELECT id FROM scfd.runs WHERE pipeline_id=@id LIMIT 1),
+                auto_off_failures=4,auto_off_reason='rate_limited',limits=limits::jsonb || '{"maxDuration":"PT1H30M"}' WHERE id=@id
+            """, ("id", pipelineId));
+
+        var show = await Run(host.Services, "show", "--pipeline", id);
+
+        show.Exit.Should().Be(0, show.Error);
+        show.Error.Should().BeEmpty();
+        var line = LastLine(show.Output);
+        line.GetProperty("runs").GetArrayLength().Should().Be(5);
+        line.GetProperty("limits").GetProperty("maxDuration").GetString().Should().Be("1h30m");
+        var off = line.GetProperty("autoOff").GetProperty("off");
+        (off.GetProperty("atUtc").GetString(), off.GetProperty("failures").GetInt32(), off.GetProperty("reasonType").GetString())
+            .Should().Be(("2001-05-06T07:08:09+00:00", 4, "rateLimited"));
+    }
+
+    [Fact]
+    public async Task Hosts_ShouldPrintEachPauseLineAsWritten_WhenTheTimesAreFixed()
+    {
+        // The Thai calendar is 543 years ahead: a line that follows the machine's culture names another year.
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");
+        await using var host = await StartAsync();
+        var empty = await Run(host.Services, "hosts");
+        var pipelineId = await PipelineAsync(host.Services);
+        await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
+        await SqlAsync(host.Services, """
+            UPDATE scfd.host_lane SET paused_until='2099-01-02 03:04:05+00',consecutive_failures=3,last_challenge_type='WaitingRoom' WHERE host_key='www.afisha.uz';
+            UPDATE scfd.host_state SET paused_until='2099-02-03 04:05:06+00',pause_reason='something else',retry_after_until='2099-03-04 05:06:07+00'
+            WHERE host_key='www.afisha.uz'
+            """);
+        var everyLane = await Run(host.Services, "hosts");
+        await SqlAsync(host.Services, """
+            UPDATE scfd.host_lane SET consecutive_failures=1,last_challenge_type=NULL WHERE host_key='www.afisha.uz';
+            UPDATE scfd.host_state SET pause_reason=NULL,retry_after_until=NULL WHERE host_key='www.afisha.uz'
+            """);
+        var unexplained = await Run(host.Services, "hosts");
+        await SqlAsync(host.Services,
+            "UPDATE scfd.host_state SET pause_reason='something else',retry_after_until='2099-03-04 05:06:07+00' WHERE host_key='www.afisha.uz'");
+        await SqlAsync(host.Services, """
+            INSERT INTO scfd.runs
+            SELECT (jsonb_populate_record(r, jsonb_build_object('id', @processing::uuid, 'type', 'post_content_processing'))).*
+            FROM scfd.runs r WHERE r.id=(SELECT run_id FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='queued' LIMIT 1);
+            INSERT INTO scfd.host_lane(host_key,lane) VALUES('www.afisha.uz','process') ON CONFLICT DO NOTHING;
+            INSERT INTO scfd.work_item(id,run_id,pipeline_id,host_key,step,lane,target,due_at,not_before,created_at)
+            SELECT gen_random_uuid(),@processing,pipeline_id,host_key,'process','process',target,now(),now(),now()
+            FROM scfd.work_item WHERE host_key='www.afisha.uz' AND state='queued' LIMIT 1;
+            UPDATE scfd.host_lane SET paused_until='2001-01-02 03:04:05+00' WHERE host_key='www.afisha.uz'
+            """, ("processing", Guid.NewGuid()));
+        var oneExempt = await Run(host.Services, "hosts");
+        await SqlAsync(host.Services, """
+            DELETE FROM scfd.work_item WHERE host_key='www.afisha.uz' AND lane<>'process';
+            DELETE FROM scfd.host_lane WHERE host_key='www.afisha.uz' AND lane<>'process'
+            """);
+        var allExempt = await Run(host.Services, "hosts");
+
+        empty.Error.Should().Be(Lines("0 host lane(s), 0 paused"));
+        everyLane.Error.Should().Be(Lines(
+            "www.afisha.uz/default paused until 2099-01-02T03:04Z after 3 failure(s) in a row, last challenge WaitingRoom",
+            "www.afisha.uz paused until 2099-02-03T04:05Z by the host's pause (something else)",
+            "www.afisha.uz paused until 2099-03-04T05:06Z by the host's Retry-After",
+            "1 host lane(s), 1 paused"));
+        unexplained.Error.Should().Be(Lines(
+            "www.afisha.uz/default paused until 2099-01-02T03:04Z after 1 failure(s) in a row",
+            "www.afisha.uz paused until 2099-02-03T04:05Z by the host's pause",
+            "1 host lane(s), 1 paused"));
+        oneExempt.Error.Should().Be(Lines(
+            "www.afisha.uz paused until 2099-02-03T04:05Z by the host's pause (something else), every lane but process",
+            "www.afisha.uz paused until 2099-03-04T05:06Z by the host's Retry-After, every lane but process",
+            "2 host lane(s), 1 paused"));
+        allExempt.Error.Should().Be(Lines("1 host lane(s), 0 paused"));
+    }
+
+    [Fact]
+    public async Task UnpauseHost_ShouldNameEachClearedValueAndWhetherItWasOver_WhenTheTimesAreFixed()
+    {
+        await using var host = await StartAsync();
+        var pipelineId = await PipelineAsync(host.Services);
+        await Run(host.Services, "run", "--pipeline", pipelineId.ToString("D"));
+        await SqlAsync(host.Services, """
+            UPDATE scfd.host_lane SET paused_until='2001-01-02 03:04:05+00' WHERE host_key='www.afisha.uz';
+            UPDATE scfd.host_state SET paused_until='2001-02-03 04:05:06+00',pause_reason='RateLimited',retry_after_until='2001-03-04 05:06:07+00'
+            WHERE host_key='www.afisha.uz'
+            """);
+        var over = await Run(host.Services, "unpause-host", "www.afisha.uz");
+        await SqlAsync(host.Services, "UPDATE scfd.host_lane SET consecutive_failures=2,last_challenge_type='CaptchaOther' WHERE host_key='www.afisha.uz'");
+        var failures = await Run(host.Services, "unpause-host", "www.afisha.uz", "--lane", "default");
+        await SqlAsync(host.Services, """
+            UPDATE scfd.host_lane SET paused_until='2099-01-02 03:04:05+00' WHERE host_key='www.afisha.uz';
+            UPDATE scfd.host_state SET paused_until='2099-02-03 04:05:06+00',retry_after_until='2099-03-04 05:06:07+00' WHERE host_key='www.afisha.uz'
+            """);
+        var ahead = await Run(host.Services, "unpause-host", "www.afisha.uz");
+
+        over.Error.Should().Be(Lines(
+            "www.afisha.uz/default: cleared the lane's pause until 2001-01-02T03:04Z (already over)",
+            "www.afisha.uz: cleared the host's pause until 2001-02-03T04:05Z (already over)",
+            "www.afisha.uz: cleared the host's Retry-After until 2001-03-04T05:06Z (already over)",
+            "www.afisha.uz: cleared the host's pause reason (rateLimited)",
+            "www.afisha.uz: nothing paused on every lane or the host; nothing to lift (cleared 4 stale value(s))"));
+        failures.Error.Should().Be(Lines(
+            "www.afisha.uz/default: cleared 2 failure(s) in a row (last challenge CaptchaOther, kept)",
+            "www.afisha.uz: nothing paused on lane default or the host; nothing to lift (cleared 1 stale value(s))"));
+        ahead.Error.Should().Be(Lines(
+            "www.afisha.uz/default: cleared the lane's pause until 2099-01-02T03:04Z (last challenge CaptchaOther, kept)",
+            "www.afisha.uz: cleared the host's pause until 2099-02-03T04:05Z",
+            "www.afisha.uz: cleared the host's Retry-After until 2099-03-04T05:06Z",
+            "www.afisha.uz: pause lifted on every lane and the host; the next claim may proceed"));
+    }
+
+    [Fact]
+    public async Task Pipelines_ShouldAnswerItsUsageWithoutServing_WhenArgumentsAreMissing()
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
@@ -1401,6 +1675,22 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         exit.Should().Be(2, error.ToString());
         error.ToString().Should().Contain("Usage: pipelines");
         output.ToString().Should().BeEmpty();
+    }
+
+    private static string Lines(params string[] lines) => string.Concat(lines.Select(line => line + Environment.NewLine));
+
+    /// <summary>Gives the verb stubbed brokers; the two engine types it only looks up stay empty shells.</summary>
+    private static ServiceProvider Stubbed(IRegistrationBroker registry, IRunBroker runs, IPipelineScheduleService? schedules = null)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(registry);
+        services.AddSingleton(runs);
+        services.AddSingleton((PipelineStages)RuntimeHelpers.GetUninitializedObject(typeof(PipelineStages)));
+        services.AddSingleton((PipelineAutoOff)RuntimeHelpers.GetUninitializedObject(typeof(PipelineAutoOff)));
+        if (schedules is not null)
+            services.AddSingleton(schedules);
+
+        return services.BuildServiceProvider();
     }
 
     private static JsonElement LastLine(string output)
@@ -1425,8 +1715,8 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     {
         using var scope = services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var original = Value(await registry.GetPipelineAsync(pipelineId));
-        Value(await registry.UpdatePipelineAsync(pipelineId, new()
+        var original = (await registry.GetPipelineAsync(pipelineId)).ValueOrThrow();
+        (await registry.UpdatePipelineAsync(pipelineId, new()
         {
             Name = "Afisha for the verb test",
             Scope = original.Scope,
@@ -1441,21 +1731,21 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
                 new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(30), IsEnabled = false, Stage = new() { BatchSize = 17 } },
             ],
             Limits = new() { MaxPages = 7 },
-        }));
+        })).ValueOrThrow();
     }
 
     private static async Task<PipelineModel> ReadAsync(IServiceProvider services, Guid pipelineId)
     {
         using var scope = services.CreateScope();
 
-        return Value(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(pipelineId));
+        return (await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(pipelineId)).ValueOrThrow();
     }
 
     private static async Task<IReadOnlyList<RunModel>> RunsAsync(IServiceProvider services, Guid pipelineId)
     {
         using var scope = services.CreateScope();
 
-        return Value(await scope.ServiceProvider.GetRequiredService<IRunBroker>().ListAsync([pipelineId], RunListConstants.DefaultLimit));
+        return (await scope.ServiceProvider.GetRequiredService<IRunBroker>().ListAsync([pipelineId], RunListConstants.DefaultLimit)).ValueOrThrow();
     }
 
     private static async Task SetStatusAsync(IServiceProvider services, string runId, string status)
@@ -1494,7 +1784,7 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     private static async Task<int> PaceAsync(IServiceProvider services, ContentSourceModel source)
     {
         using var scope = services.CreateScope();
-        var overview = Value(await scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>().ListOverviewAsync());
+        var overview = (await scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>().ListOverviewAsync()).ValueOrThrow();
 
         return overview.Single(item => item.ContentSourceId == source.Id).Health.MinDelayMs;
     }
@@ -1503,23 +1793,19 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     {
         using var scope = services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var tenant = Value(await registry.ListTenantsAsync()).Single(item => item.Slug == "ocharo");
+        var tenant = (await registry.ListTenantsAsync()).ValueOrThrow().Single(item => item.Slug == "ocharo");
         var sources = new List<ContentSourceModel>();
-                    sources.AddRange(Value(await registry.ListContentSourcesAsync()));
+                    sources.AddRange((await registry.ListContentSourcesAsync()).ValueOrThrow());
 
         return sources;
     }
 
     private static async Task Ocharo(IServiceProvider services, params string[] arguments)
     {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        int exit = await OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None);
+        var run = await VerbOutput.CaptureAsync((output, error) => OcharoSetupVerb.RunAsync(services, arguments, output, error, CancellationToken.None));
 
-        exit.Should().Be(0, error.ToString());
+        run.Exit.Should().Be(0, run.Error);
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;
 
     /// <summary>Builds and configures the source host without starting it, so no worker runs.</summary>
     private static async Task<WebApplication> StartAsync(bool isWorkerEnabled = false)
