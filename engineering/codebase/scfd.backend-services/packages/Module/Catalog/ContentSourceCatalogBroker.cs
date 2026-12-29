@@ -39,7 +39,7 @@ public sealed class ContentSourceCatalogBroker(IEnumerable<IContentSourceCatalog
         IContentSourceCatalog? owner = catalogs.FirstOrDefault(catalog => catalog.Entries().Any(entry => entry.Key == key));
 
         if (owner is null)
-            return Result<CatalogContentSourceModel>.Fail(AppErrorFactory.NotFound($"No catalog entry has the key '{key}'."));
+            return Result<CatalogContentSourceModel>.Fail(ContentSourceCatalogErrorTexts.EntryNotFound.ToError(AppErrorType.NotFound, [("key", key)]));
 
         var current = (await ListAsync(cancellationToken)).Single(model => model.Key == key);
 
@@ -51,7 +51,7 @@ public sealed class ContentSourceCatalogBroker(IEnumerable<IContentSourceCatalog
             var setUp = await owner.SetUpAsync(key, cancellationToken);
 
             if (setUp is not Result<CatalogSetUp>.Success { Value: var value })
-                return Result<CatalogContentSourceModel>.Fail(AppErrorFactory.Conflict(((Result<CatalogSetUp>.Failure)setUp).Error.Message));
+                return Result<CatalogContentSourceModel>.Fail(((Result<CatalogSetUp>.Failure)setUp).Error with { Type = AppErrorType.Conflict });
 
             await repository.StampRangeAsync(key, value.ContentSourceIds, cancellationToken);
         }

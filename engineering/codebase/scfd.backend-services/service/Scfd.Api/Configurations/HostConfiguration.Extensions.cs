@@ -1,11 +1,12 @@
 using Scfd.Infrastructure.Media.Handlers;
 using WoD.Sdk.Beta.Be.Foundation.Options;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Integrations;
-using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 using WoD.Sdk.Beta.Be.Mediator;
 using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
+using WoD.Sdk.Beta.Be.Web.ErrorTranslation;
 using OcharoContentSourceRegistry = WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo.OcharoContentSourceRegistry;
 
 namespace Scfd.Api.Configurations;
@@ -48,7 +49,8 @@ public static partial class HostConfiguration
 
         builder.Services
             .AddMediator(infrastructure, sources)
-            .AddFluentValidatorsFromAssemblies(infrastructure, sources);
+            .AddSingletonValidatorsFromAssemblies(infrastructure, sources)
+            .AddErrorTexts(infrastructure, sources);
         builder.Services.AddControllers().AddApplicationPart(typeof(Program).Assembly);
 
         return builder;

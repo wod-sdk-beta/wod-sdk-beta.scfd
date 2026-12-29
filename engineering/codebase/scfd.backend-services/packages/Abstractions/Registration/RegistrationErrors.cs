@@ -12,49 +12,55 @@ public static class RegistrationErrors
 
     /// <summary>Creates the error for an unknown tenant.</summary>
     /// <param name="tenantId">The identifier no tenant has.</param>
-    public static AppError TenantNotFound(Guid tenantId) => AppErrorFactory.NotFound($"No tenant has the id {tenantId}.");
+    public static AppError TenantNotFound(Guid tenantId) =>
+        RegistrationErrorTexts.TenantNotFound.ToError(AppErrorType.NotFound, [("tenantId", tenantId)]);
 
     /// <summary>Creates the error for a slug another tenant holds.</summary>
     /// <param name="slug">The taken slug.</param>
-    public static AppError TenantSlugTaken(string slug) => AppErrorFactory.Conflict($"A tenant with the slug '{slug}' exists.");
+    public static AppError TenantSlugTaken(string slug) =>
+        RegistrationErrorTexts.TenantSlugTaken.ToError(AppErrorType.Conflict, [("slug", slug)]);
 
     /// <summary>Creates the error for an unknown API key.</summary>
     /// <param name="keyId">The identifier no key has.</param>
-    public static AppError ApiKeyNotFound(Guid keyId) => AppErrorFactory.NotFound($"No API key has the id {keyId}.");
+    public static AppError ApiKeyNotFound(Guid keyId) =>
+        RegistrationErrorTexts.ApiKeyNotFound.ToError(AppErrorType.NotFound, [("keyId", keyId)]);
 
     /// <summary>Creates the error for an unknown content source.</summary>
     /// <param name="contentSourceId">The identifier no content source has.</param>
-    public static AppError ContentSourceNotFound(Guid contentSourceId) => AppErrorFactory.NotFound($"No content source has the id {contentSourceId}.");
+    public static AppError ContentSourceNotFound(Guid contentSourceId) =>
+        RegistrationErrorTexts.ContentSourceNotFound.ToError(AppErrorType.NotFound, [("contentSourceId", contentSourceId)]);
 
     /// <summary>Creates the error for a content source key another content source already holds.</summary>
     /// <param name="key">The taken key.</param>
     public static AppError ContentSourceExists(string key) =>
-        AppErrorFactory.Conflict($"The pool already has a content source with the key '{key}'.");
+        RegistrationErrorTexts.ContentSourceExists.ToError(AppErrorType.Conflict, [("key", key)]);
 
     /// <summary>Creates the error for a publisher name another publisher's key already holds.</summary>
     /// <param name="name">The taken name, as declared.</param>
     /// <param name="holderKey">The key of the publisher that holds the name.</param>
     /// <param name="key">The key that declared the name.</param>
     public static AppError ContentPublisherNameTaken(string name, string holderKey, string key) =>
-        AppErrorFactory.Conflict($"The publisher name '{name}' belongs to the publisher '{holderKey}'; the key '{key}' cannot take it.");
+        RegistrationErrorTexts.ContentPublisherNameTaken.ToError(AppErrorType.Conflict, [("name", name), ("holderKey", holderKey), ("key", key)]);
 
     /// <summary>Creates the error for an address another content source of the same type already reads.</summary>
     /// <param name="platformInstanceType">The platform the content source publishes on.</param>
     /// <param name="url">The taken address, canonical.</param>
     public static AppError ContentSourceAddressTaken(PlatformInstanceType platformInstanceType, string url) =>
-        AppErrorFactory.Conflict($"The pool already has a {platformInstanceType} content source at '{url}'.");
+        RegistrationErrorTexts.ContentSourceAddressTaken.ToError(AppErrorType.Conflict,
+            [("platformInstanceType", platformInstanceType is PlatformInstanceType.Other ? RegistrationErrorTexts.Website : platformInstanceType), ("url", url)]);
 
     /// <summary>Creates the error for an unknown pipeline.</summary>
     /// <param name="pipelineId">The identifier no pipeline has.</param>
-    public static AppError PipelineNotFound(Guid pipelineId) => AppErrorFactory.NotFound($"No pipeline has the id {pipelineId}.");
+    public static AppError PipelineNotFound(Guid pipelineId) =>
+        RegistrationErrorTexts.PipelineNotFound.ToError(AppErrorType.NotFound, [("pipelineId", pipelineId)]);
 
     /// <summary>Creates the error for a pipeline identity that exists.</summary>
     /// <param name="scopeKey">The scope key both share.</param>
     public static AppError PipelineExists(string scopeKey) =>
-        AppErrorFactory.Conflict($"A pipeline over this content source with the scope '{scopeKey}' exists; join it instead.");
+        RegistrationErrorTexts.PipelineExists.ToError(AppErrorType.Conflict, [("scopeKey", scopeKey)]);
 
     /// <summary>Creates the error for an update that moves a planned pipeline to another scope.</summary>
     /// <param name="targetKey">The key of the plan target the pipeline collects.</param>
     public static AppError PipelineScopePlanned(string targetKey) =>
-        AppErrorFactory.Conflict($"The source's plan sets the scope of the target '{targetKey}'; change its URL in the plan.");
+        RegistrationErrorTexts.PipelineScopePlanned.ToError(AppErrorType.Conflict, [("targetKey", targetKey)]);
 }

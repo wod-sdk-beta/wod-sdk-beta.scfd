@@ -1,18 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     The pieces bound for the core kernel package WoD.Sdk.Beta.Be.Abstractions (repository wod-sdk-beta.be, folders
-    src/Abstractions/Foundation/Naming/, Enums/, Identifiers/, Text/ and Time/): the enum, string key and text
+    src/Abstractions/Foundation/Naming/, Enums/, Errors/, Identifiers/, Text/ and Time/): the enum, string key, error text and text
     foundations and the UTC clock contract; the package README lists the types. The project
     cannot take the exact name WoD.Sdk.Beta.Be.Abstractions, because the kernel package of that
     name already exists and two assemblies would share one simple name; it is named Pending until the files move, and extraction
     renames nothing because the namespace is already the target's. It follows the kernel's rules: BCL-only, no
-    ProjectReference, no PackageReference, no FrameworkReference (CheckBeIsolation in Directory.Build.targets). Bound for
+    ProjectReference, no FrameworkReference and no PackageReference but the published kernel it joins, for AppError
+    (CheckBeIsolation in Directory.Build.targets). Bound for
     the core repository, so it lives under to-extract/be/ shaped as that repo will be; it is a class
     library (wod-ws conventions/development/repo/structure/domain-structure.md § To extract).
   -->
   <PropertyGroup>
     <RootNamespace>WoD.Sdk.Beta.Be</RootNamespace>
-    <Description>The enum display names and readers, the typed string key, the text cut and the UTC clock contract bound for the core kernel.</Description>
+    <Description>The enum display names and readers, the error texts, the typed string key, the text cut and the UTC clock contract bound for the core kernel.</Description>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WoD.Sdk.Beta.Be.Abstractions" />
+  </ItemGroup>
 </Project>

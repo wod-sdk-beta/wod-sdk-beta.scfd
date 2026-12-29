@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 
@@ -82,46 +81,3 @@ public sealed record ContentSourceRunCounts(int All, int NeedsAttention, IReadOn
 /// <param name="All">Every run of the pipeline.</param>
 /// <param name="NeedsAttention">The runs that need attention.</param>
 public sealed record ContentSourceRunPipelineCount(Guid PipelineId, int All, int NeedsAttention);
-
-/// <summary>Holds the errors of the run reads every form returns alike.</summary>
-public static class RunErrors
-{
-    /// <summary>Holds the SDK message key for an invalid page token.</summary>
-    public const string PageTokenInvalidKey = "PageTokenInvalid";
-
-    /// <summary>Builds the <c>Validation</c> error of a malformed or foreign page token.</summary>
-    /// <returns>The error, keyed <see cref="PageTokenInvalidKey"/> for translation and the HTTP problem.</returns>
-    public static AppError PageTokenInvalid() => AppError.Of(
-        AppErrorType.Validation,
-        "The page token is not valid; start again from the first page.",
-        new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
-            ["messageKey"] = PageTokenInvalidKey,
-            ["problemExtensions"] = new Dictionary<string, object?>(StringComparer.Ordinal) { ["messageKey"] = PageTokenInvalidKey },
-        });
-
-    /// <summary>Builds the <c>Validation</c> error of a range whose <c>from</c> is not before its <c>to</c>.</summary>
-    /// <returns>The error.</returns>
-    public static AppError RangeInvalid() => AppErrorFactory.Validation("The range's from must come before its to.");
-
-    /// <summary>Tells whether a query's range is empty or reversed: <c>from</c> is not before <c>to</c>.</summary>
-    /// <param name="query">The query.</param>
-    /// <returns>Whether every form refuses it with <see cref="RangeInvalid"/>.</returns>
-    public static bool IsRangeInvalid(ContentSourceRunQuery query)
-    {
-        ArgumentNullException.ThrowIfNull(query);
-
-        return query.From is { } from && query.To is { } to && from >= to;
-    }
-
-    /// <summary>Builds the <c>Validation</c> error of a list outside <see cref="RunListConstants"/>' bounds.</summary>
-    /// <param name="pipelineCount">How many distinct pipelines the call names; zero reads every pipeline.</param>
-    /// <param name="limit">How many runs of each pipeline the call asks for.</param>
-    /// <returns>The error, or null when the call is within the bounds.</returns>
-    public static AppError? ListInvalid(int pipelineCount, int limit) =>
-        limit is < 1 or > RunListConstants.MaxLimit
-            ? AppErrorFactory.Validation($"Limit must be between 1 and {RunListConstants.MaxLimit}.")
-            : pipelineCount > RunListConstants.MaxNamedPipelines
-                ? AppErrorFactory.Validation($"Name at most {RunListConstants.MaxNamedPipelines} pipelines, or none to read them all.")
-                : null;
-}

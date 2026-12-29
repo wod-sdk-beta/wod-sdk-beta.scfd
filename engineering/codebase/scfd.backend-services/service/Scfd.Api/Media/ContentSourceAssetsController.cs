@@ -2,7 +2,6 @@ using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Scfd.Application.Media.Queries;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Mediator;
@@ -29,13 +28,6 @@ public sealed class ContentSourceAssetsController(ISender sender, CallerResolver
                 Response.Headers.XContentTypeOptions = "nosniff";
                 return File(success.Data.Content, success.Data.ContentType);
             },
-            failure => failure.Error.Type switch
-            {
-                AppErrorType.Unauthorized => Unauthorized(),
-                AppErrorType.NotFound => NotFound(),
-                AppErrorType.Forbidden => StatusCode(StatusCodes.Status403Forbidden),
-                AppErrorType.Validation => BadRequest(new ProblemDetails { Title = failure.Error.Message }),
-                _ => this.ToProblem(failure.Error),
-            });
+            failure => this.ToProblem(failure.Error));
     }
 }

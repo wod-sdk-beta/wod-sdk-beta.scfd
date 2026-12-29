@@ -1,0 +1,3 @@
+# Files that still build an error or a rule from their own string, with how many (ErrorTextTests, errors.md).
+# Moving a text to a declaration lowers the number; at 0 the line goes. No line is added and no number grows.
+packages/Abstractions/Registration/RegistrationErrors.cs 1

@@ -1,17 +1,19 @@
 # WoD.Sdk.Beta.Be.Abstractions.ToExtract
 
-The enum display names, the append-only enum attributes, the enum retirement reader, the enum tree, map and route readers, the
+The enum display names, the error texts, the append-only enum attributes, the enum retirement reader, the enum tree, map and route readers, the
 typed string key, the text cut, the UTC clock and failure streak contracts, the exception name, the snake_case enum text, the
 enum wire map and the strict enum converters bound for the core kernel
-package `WoD.Sdk.Beta.Be.Abstractions` (folders `src/Abstractions/Foundation/Naming/`, `src/Abstractions/Foundation/Enums/`,
+package `WoD.Sdk.Beta.Be.Abstractions` (folders `src/Abstractions/Foundation/Naming/`, `src/Abstractions/Foundation/Errors/`, `src/Abstractions/Foundation/Enums/`,
 `src/Abstractions/Foundation/Identifiers/`, `src/Abstractions/Foundation/Serialization/`, `src/Abstractions/Foundation/Text/`, `src/Abstractions/Foundation/Time/` and
-`src/Abstractions/Foundation/Logging/`). It references nothing: the kernel is BCL-only. It is not packed: it is a project
+`src/Abstractions/Foundation/Logging/`). It references the published kernel it joins, for `AppError`, and nothing else. It is not packed: it is a project
 library until the files move into the kernel; the name carries `.ToExtract` because the kernel package of the exact name already
 exists. Lead doc: [be.md](../../be.md).
 
 | Namespace | Holds |
 |---|---|
 | `Foundation.Naming` | `EnumDisplayNameAttribute` — the English display name of an enum member, on the field; `EnumDisplayNames<TEnum>` — `Of` (the declared name, else the member name humanized: `ElectronicsPhones` is `Electronics phones`, a run of capitals such as `PC` is kept; an undefined value is its number) and `TryGetDeclared` (true only for a non-blank declared name); the attributes are read once per enum into a `FrozenDictionary`; `SnakeCaseEnum<TEnum>` — the text a store keeps for an enum: `ToText`, `Parse` (a text that names no member throws `InvalidOperationException`), `TryParse` (ignores case) and `ReadStored` (also an older writer's member name, else null) |
+| `Foundation.Errors` | `ErrorText` — an error's key, default text and translations, and the `AppError` built from them; `ErrorTextExtensions` — `MessageKey` of an error and the `DeclaredErrorTexts` of an assembly ([error texts](Foundation/Errors/errors.md)) |
+| `Foundation.Localization` | `LocalizedText` — a text for people, its default and its translations by language; `LocalizedJson` — a JSON document built for one reader; `LocalizedTextJsonConverter` and `LocalizedJsonConverter` — write the reader's text, or the default one when no reader is known ([localized texts](Foundation/Localization/localized-texts.md)) |
 | `Foundation.Serialization` | `EnumWireMap<TEnum>` — `ToText` and `Parse` by the wire strings the enum's JSON converter writes, for a route or a query that reads them; `Converters.StrictEnumConverter` — writes enums by name in one casing, reads them in any and refuses unknown names, numbers and lists of names; `Converters.SnakeCaseEnumConverter<TEnum>` — the same with the snake_case names of one enum |
 | `Foundation.Identifiers` | `IStringKey<TSelf>` — a typed key over a string: the static `Pattern` and `MaxLength`, the static `Create(string)` and the instance `Value`; a key is a `readonly record struct`, keeps its own constants and constructor, and builds from a text without checking it; `StringKeys.IsValid<TKey>(string?)` — true when the text is not empty, is at most `MaxLength` characters and matches `Pattern` (invariant culture); the regular expression of each key type is built once, on its first check; `StringKeyJsonConverter<TKey>` — reads and writes a key as a plain JSON string and throws a `JsonException` for any other token; it builds the key unchecked, `IsValid` judges it; a key opts in with `[JsonConverter(typeof(StringKeyJsonConverter<TKey>))]`; the kernel's `KeyConstants` (the snake and kebab case patterns) stay in the kernel package |
 | `Foundation.Text` | `TextExtensions.Cut(value, maxLength)` — the value's first `maxLength` UTF-16 characters, one fewer where the cut would split a surrogate pair; the value itself when it already fits |

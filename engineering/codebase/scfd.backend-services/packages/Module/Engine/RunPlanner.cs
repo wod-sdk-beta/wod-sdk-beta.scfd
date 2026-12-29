@@ -60,21 +60,21 @@ internal static class RunPlanner
             await PostgresPipelineRepository.LockForQueueAsync(connection, transaction, pipeline.Id, ct);
 
         if (!isActive)
-            return Result<Guid>.Fail(AppErrorFactory.Conflict("The pipeline is not active."));
+            return Result<Guid>.Fail(RunErrors.PipelineInactive());
 
         if (!source.IsTurnedOn)
             return Result<Guid>.Fail(ContentSourceCatalogConstants.TurnedOff());
         if (source.Status != ContentSourceStatus.Active)
-            return Result<Guid>.Fail(AppErrorFactory.Forbidden("The source is not available for fetching."));
+            return Result<Guid>.Fail(RunErrors.SourceUnavailable());
         if (ContentSourceImportConstants.IsImport(source))
-            return Result<Guid>.Fail(AppErrorFactory.Forbidden("An import source takes submitted listings and has nothing to read."));
+            return Result<Guid>.Fail(RunErrors.SourceImportOnly());
         if (!eligibleContentSourceIds.Contains(source.Id))
-            return Result<Guid>.Fail(AppErrorFactory.Conflict("This host has not loaded the package of the source."));
+            return Result<Guid>.Fail(RunErrors.SourcePackageNotLoaded());
 
         var stage = StageOptions(pipeline, kind);
 
         if (stage?.IsDisabled is true)
-            return Result<Guid>.Fail(AppErrorFactory.Conflict("This stage is disabled."));
+            return Result<Guid>.Fail(RunErrors.StageDisabled());
         if (kind == WorkType.PostContentProcessing
             && await CaptureProcessors.PreflightAsync(CaptureProcessors.Resolve(services, stage), source, stage!, ct,
                 automatic: scheduleId is not null) is { } processingError)
@@ -87,7 +87,7 @@ internal static class RunPlanner
         AdapterDescriptor descriptor = adapter?.Describe(source) ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
 
         if (ContentSourceAddress.Resolve(source, descriptor) is null)
-            return Result<Guid>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
+            return Result<Guid>.Fail(RunErrors.SourceAddressInvalid());
 
         var steps = StageSteps(descriptor, kind);
         if (kind == WorkType.PostContentProcessing)
@@ -101,11 +101,11 @@ internal static class RunPlanner
         // A scheduled slot with nothing due queues no run and is passed without a stamp; a manual run records no_items.
         if (kind == WorkType.PostFollowUpCapture && scheduleId is not null && available
             && !await PostgresDiscoveryRepository.HasAnyDueAsync(connection, transaction, pipeline, source, now, ct))
-            return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to collect."));
+            return Result<Guid>.Fail(RunErrors.NothingToCollect());
         // A scheduled Post Content Processing slot with no reading to process passes the same way.
         if (kind == WorkType.PostContentProcessing && scheduleId is not null && available
             && !await PostgresProcessingRepository.HasAnyDueAsync(connection, transaction, pipeline, source, stage!, now, ct))
-            return Result<Guid>.Fail(AppErrorFactory.Conflict("Nothing is due to process."));
+            return Result<Guid>.Fail(RunErrors.NothingToProcess());
 
         string? initialTarget = null;
         if (available && kind is not (WorkType.Check or WorkType.Refresh or WorkType.PostFollowUpCapture or WorkType.PostContentProcessing))
@@ -114,7 +114,7 @@ internal static class RunPlanner
                 ?? descriptor.SourceUrl ?? DefaultTarget(source, steps[0] == "enumerate");
 
             if (!IsInScope(initialTarget, source, pipeline.Scope, descriptor))
-                return Result<Guid>.Fail(AppErrorFactory.Validation("The pipeline URL must remain on its registered source host."));
+                return Result<Guid>.Fail(RunErrors.PipelineUrlOffHost());
 
             if (pipeline.Scope.Parameters.Count > 0)
             {
@@ -159,8 +159,8 @@ internal static class RunPlanner
             SectionUrl = section is null ? null : PostgresDiscoveryRepository.Address(section),
         };
         Guid runId = Guid.CreateVersion7(now);
-        string? refusal = available ? null : kind == WorkType.PostPreviewCapture && catalog is null
-            ? "This pipeline has no published discovery catalog." : "No registered adapter offers this work kind.";
+        LocalizableText? refusal = available ? null : kind == WorkType.PostPreviewCapture && catalog is null
+            ? EngineErrorTexts.CatalogMissing.ToText() : RunErrorTexts.KindUnsupported.ToText();
         int inserted = await PostgresRunRepository.CreateIfSlotFreeAsync(connection, transaction, runId, frozen, scheduleId,
             scheduledFor ?? now, steps, refusal, now, ct);
         // The slot already had its run, which has ended: it is returned as it stands and gets no more work.
@@ -259,9 +259,9 @@ internal static class RunPlanner
         if (scope.Url is null)
             return sections.Length == 1 ? sections[0] : null;
 
-        var (key, _) = RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = scope.Url });
+        var key = PipelineScopes.KeyOf(new PipelineScope { Url = scope.Url });
         return key is null ? null : sections.FirstOrDefault(section =>
-            RegistrationRules.CanonicalScopeKey(new PipelineScope { Url = section.Url }).ScopeKey == key);
+            PipelineScopes.KeyOf(new PipelineScope { Url = section.Url }) == key);
     }
 
     /// <summary>Returns where a run starts when nothing names a page: the source's address or its sitemap.</summary>

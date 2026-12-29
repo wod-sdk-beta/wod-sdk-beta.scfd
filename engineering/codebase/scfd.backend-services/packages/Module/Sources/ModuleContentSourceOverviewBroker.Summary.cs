@@ -1,5 +1,4 @@
 using Npgsql;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -24,7 +23,7 @@ internal sealed partial class ModuleContentSourceOverviewBroker
 
         var adapter = readers.Of(source);
         if (ContentSourceAddress.Resolve(source, adapter?.Describe(source)) is not { } address)
-            return Result<ContentSourceSummaryModel>.Fail(AppErrorFactory.Validation("The adapter's source address is invalid."));
+            return Result<ContentSourceSummaryModel>.Fail(RunErrors.SourceAddressInvalid());
 
         var descriptor = PipelineStages.Describe(adapter, source);
         // Pipelines list oldest first, the overview's section order.

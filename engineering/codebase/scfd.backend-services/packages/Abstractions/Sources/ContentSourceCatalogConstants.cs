@@ -18,6 +18,5 @@ public static class ContentSourceCatalogConstants
     public const string UpdatedByOperatorKey = "operator-key";
 
     /// <summary>Creates the error for work refused because the source's catalog entry is turned off.</summary>
-    public static AppError TurnedOff() =>
-        AppErrorFactory.Forbidden($"{TurnedOffReason}: The source is turned off on this instance.");
+    public static AppError TurnedOff() => ContentSourceCatalogErrorTexts.TurnedOff.ToError(AppErrorType.Forbidden);
 }

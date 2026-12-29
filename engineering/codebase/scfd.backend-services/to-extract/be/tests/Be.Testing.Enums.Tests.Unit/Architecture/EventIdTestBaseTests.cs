@@ -99,10 +99,10 @@ public sealed partial class EventIdTestBaseTests
         [LoggerMessage(EventId = 1001, Level = LogLevel.Information, Message = "Once")]
         internal static partial void LogOnce(ILogger logger);
 
-#pragma warning disable SYSLIB1006 // two events with one id are what the case is about
+#pragma warning disable SYSLIB1006, LOGGEN002 // two events with one id are what the case is about
         [LoggerMessage(EventId = 1001, Level = LogLevel.Information, Message = "Twice")]
         internal static partial void LogTwice(ILogger logger);
-#pragma warning restore SYSLIB1006
+#pragma warning restore SYSLIB1006, LOGGEN002
 
         [LoggerMessage(EventId = 2001, Level = LogLevel.Information, Message = "Outside")]
         internal static partial void LogOutside(ILogger logger);

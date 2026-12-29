@@ -13,7 +13,6 @@ using WoD.Sdk.Beta.Be.Caching.Postgres;
 using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Foundation.Configuration;
 using WoD.Sdk.Beta.Be.Foundation.Results;
-using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Identity.Bff;
 using WoD.Sdk.Beta.Be.Mediator;
 using WoD.Sdk.Beta.Be.Mediator.Validation;
@@ -58,7 +57,6 @@ public static partial class HostConfiguration
 
         builder.Services
             .AddMediator(typeof(ScfdModuleAssembly).Assembly)
-            .AddFluentValidatorsFromAssemblies(typeof(ScfdModuleAssembly).Assembly)
             .AddMediatorValidatingInterceptor();
 
         // The console's live run feed; the host that serves the console is the one that pushes it.
@@ -69,7 +67,8 @@ public static partial class HostConfiguration
             .AddScfdModule()
             .AddConsoleIdentity()
             .AddScfdAccess()
-            .AddControllers();
+            .AddControllers()
+            .AddErrorAnswers();
     }
 
     /// <summary>Brings the store up, then configures middleware and endpoints.</summary>
@@ -95,6 +94,7 @@ public static partial class HostConfiguration
         }
         var serviceAccess = app.Services.GetRequiredService<IOptions<ScfdServiceAccessOptions>>().Value.Enabled;
 
+        app.UseApiReaderLanguage();
         app.UseApiDefaults(access =>
         {
             if (consoleIdentity)
