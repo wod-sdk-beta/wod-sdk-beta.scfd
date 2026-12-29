@@ -1,6 +1,6 @@
 # `UpsertRangeAsync` — range upsert spec
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-29*
 
 Core examples use [`fec927be`](https://github.com/wod-sdk-beta/wod-sdk-beta.be/tree/fec927be1c7863d8e37b8394be532a1f0c12dd07) (`11.0.45-beta`).
 Build against SCFD's [current pin][pin] (`11.0.46-beta` on 2026-12-16).
@@ -18,13 +18,13 @@ committed (`85912d02` to `ad6e9d1d`). The three repositories write only through
 `UpsertRangeAsync`, the startup sync is their one caller and setup looks sources up. Entity-returning SQL, independent
 writes and the [SDK extraction](#12-placement) stay for later. The [shared writer][writer] remains staged and unused.
 [Implementation results](#implementation-results-2026-12-18) and the [original rehearsal](#rehearsal-results-2026-12-17)
-are below. The [guarded upgrade](../../../deployment/deployment.md#upgrade-a-legacy-database) passed both the
+are below. The guarded upgrade, removed with the earlier migrations on 2026-12-29, passed both the
 [synthetic rehearsal](#synthetic-upgrade-2026-12-18) and the rehearsal on
 [restored copies of Haven, Ocharo and BirBir](#guarded-upgrade-on-restored-copies-2026-12-18).
 Haven's maintenance window, disk capacity and package choices remain open.
 
 **The registration flag is gone (2026-12-23).** `IsRegistered` and both `is_registered` columns are dropped
-([migration 092](../../../codebase/scfd.backend-services/packages/Module/Migrations/092-host-source-availability/Apply.sql)).
+(migration 092 of the set that [the current one](../../../codebase/scfd.backend-services/packages/Module/Migrations/migrations.md) replaced on 2026-12-29).
 A row says what is stored. [`EligibleContentSources`][eligible] says what this host may run. Nothing is retired or
 restored, so no restored count exists. The publisher, source and category sync services build their rows inside
 `SyncAsync`; their plan records are deleted. The dated probes, rehearsals and results below ran with the flag and
@@ -241,7 +241,7 @@ extraction of stored posts continue. Test hosts that create sources directly sup
 **After commit.** Pass the accepted source IDs to the three follow-up steps in [HostConfiguration][host].
 Skip all three for an empty set. Limit catalog stamping and both catalog inserts to accepted sources.
 Never infer a shared switch from a catalog key missing on one host. Preserve operator choices. Scope
-[section creation][sections] and [stage seeding][seed] to the same IDs, including seeds by pipeline ID.
+section creation and [stage seeding][seed] to the same IDs, including seeds by pipeline ID.
 The API currently loads OLX and Afisha directly. [A source without a package](#sources-without-a-package) cannot
 run after setup moves to lookup only. A setup-created row alone makes nothing eligible.
 
@@ -265,7 +265,7 @@ The host registers only [OLX and Afisha][registered], and both have packages. Th
 runs today. Registering another source again needs its package in the same change. Declare the **stored** source key,
 read from a copy of the target database: setup built keys as `{publisher}_{channel}` and one stored source can serve
 several channels. A different key inserts a second row at the same address and fails `ux_content_sources_address`.
-A rename needs its own migration first, as in [089][addresses]. A different URL, platform or publisher also stops
+A rename needs its own migration first, as 089 of the earlier set did. A different URL, platform or publisher also stops
 startup.
 
 #### Sync sequence
@@ -285,8 +285,8 @@ startup.
 5. **Sources.** Build each source with that verified publisher ID and key. Fail on a missing accepted parent
    or immutable mismatch. Replace the successful `Conflicts` path with a failure. Build the corresponding
    accepted source ID map, including unchanged sources. Pass only actual inserts in `AddedContentSourceIds`.
-6. **Categories.** Resolve bindings through the accepted source map. Supply every routed member, including
-   retired members. Check the CLR type and external enum against the configured source key during
+6. **Categories.** Resolve bindings through the accepted source map. Supply every member, except a retired one
+   without a route. Check the CLR type and external enum against the configured source key during
    [input validation](#processing-rules). Verify the stored source ID and key during database preflight.
    A supplied unmapped row fails validation. No binding and no category input means no write.
 7. **Settings.** Seed defaults only for inserted sources. Preserve existing operator settings. Proposed
@@ -716,7 +716,7 @@ sync change a route without changing the row ID or losing its history.
   its own address. Check this separately from duplicate source keys and immutable changes under the same key.
 - **Category routes.** Within one source, A moving from `/old` to `/new` and B taking `/old` is a transfer.
   A and B exchanging their routes is a swap. Retirement alone preserves the row and does not release its route.
-  [Migration 091][routes] permits temporary duplicates inside one transaction. Routes must be unique at commit.
+  The [route constraint][addresses] permits temporary duplicates inside one transaction. Routes must be unique at commit.
   Member keys stay immediately unique. Check the final set including untouched and retired rows. If filtering
   removes a required move, fail the dependent write. Never execute dependent moves as independent commands.
 - **Immutable identity.** Source A changes its name while source B, under its own stored key, names
@@ -843,7 +843,7 @@ isolated databases. Use isolated Files with the corresponding test assets, disab
 delivery to real consumers. Keep the original databases and external services untouched.
 
 1. Record IDs, parent links, operator settings, switches and historical row counts. Apply migrations,
-   including [089's key rewrites][addresses]. Check that canonical keys reuse the expected rows.
+   including 089's key rewrites. Check that canonical keys reuse the expected rows.
 2. Start twice with the same registrations. Verify no duplicate identities, no changes to absent sources
    and no second-run writes to declaration rows. Check the eligible pipeline set and retained settings.
 3. Exercise a conflicting source identity and a Files outage separately. Both must prevent readiness and
@@ -880,7 +880,7 @@ before migration ([tasks](v0.4.md#iteration-22--scfd-store-repositories-and-sync
 
 #### Synthetic upgrade (2026-12-18)
 
-The [offline procedure](../../../deployment/deployment.md#upgrade-a-legacy-database) ran on isolated PostgreSQL 19
+The offline procedure, since removed, ran on isolated PostgreSQL 19
 with the original migrations 001–039 from `bda67e10`, eight synthetic legacy publishers and workers disabled.
 `Files.Api` ran from `34481a8` over SQLite. No lane data or Wheelhouse deployment was involved.
 
@@ -983,7 +983,6 @@ included eight upgrade tests. The rehearsal covered neither a full stack start n
 [reconcile]: ../../../codebase/scfd.backend-services/packages/Module/Catalog/ContentSourceCatalogReconciler.cs
 [catalog-store]: ../../../codebase/scfd.backend-services/packages/Module/Catalog/PostgresContentSourceCatalogRepository.cs
 [catalog-test]: ../../../codebase/scfd.backend-services/tests/Scfd.Tests.Integration/Catalog/ContentSourceCatalogBrokerTests.cs
-[sections]: ../../../codebase/scfd.backend-services/packages/Module/Registration/ContentSourceSectionRegistration.cs
 [seed]: ../../../codebase/scfd.backend-services/service/Scfd.Api/Configurations/PipelineStageConfiguration.cs
 [planners]: ../../../codebase/scfd.backend-services/tests/Scfd.Tests.Unit/ContentPackages
 [catalog]: ../../../development/source-catalog.md#publisher-registry-convention
@@ -1006,7 +1005,7 @@ included eight upgrade tests. The rehearsal covered neither a full stack start n
 [category-plan]: ../../../codebase/scfd.backend-services/packages/Module/ContentSourceCategories/Services/ContentSourceCategorySyncService.cs
 [contributions]: ../../../codebase/scfd.backend-services/packages/Module/Persistence/ScfdModelContributions.cs
 [url]: ../../../codebase/scfd.backend-services/packages/Module/Persistence/Configurations/ContentSourceEntityConfiguration.cs
-[addresses]: ../../../codebase/scfd.backend-services/packages/Module/Migrations/089-content-sources/Apply.sql
+[addresses]: ../../../codebase/scfd.backend-services/packages/Module/Migrations/003-content-sources/Apply.sql
 [models]: ../../../codebase/scfd.backend-services/packages/SourceCollection.Abstractions/README.md
 [aggregates]: ../../../codebase/scfd.backend-services/packages/SourceCollection.Aggregates/README.md
 [range]: ../../../codebase/scfd.backend-services/to-extract/be/packages/Data.Abstractions/Repositories/IUpsertRangeRepository.cs
@@ -1021,4 +1020,3 @@ included eight upgrade tests. The rehearsal covered neither a full stack start n
 [ocharo]: ../../../codebase/scfd.backend-services/service/Scfd.Api/Ocharo/OcharoSetupVerb.cs
 [contracts]: ../../../codebase/scfd.backend-services/to-extract/be/tests/Be.Data.Abstractions.Tests.Unit
 [policy]: ../../../codebase/scfd.backend-services/tests/Scfd.Tests.Unit/ContentPackages/ContentUpsertRangeValidatorTests.cs
-[routes]: ../../../codebase/scfd.backend-services/packages/Module/Migrations/091-category-route-transfers/Apply.sql
