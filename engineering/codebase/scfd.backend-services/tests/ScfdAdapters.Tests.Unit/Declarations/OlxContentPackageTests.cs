@@ -1,10 +1,10 @@
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Omd.Brands.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Olx.Declarations;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ContentPublishers;
 
 namespace ScfdAdapters.Tests.Unit.Declarations;
 
@@ -41,7 +41,6 @@ public sealed class OlxContentPackageTests
         publisher.Key.Value.Should().Be(Site.Key);
         publisher.Name.Should().Be(Site.ContentPublisher);
         publisher.Description.Should().Be(Site.Description);
-        publisher.Logo.ContentType.Should().Be(ContentPublisherLogoResources.Load(Site.Key).ContentType);
-        publisher.Logo.Content.ToArray().Should().Equal(ContentPublisherLogoResources.Load(Site.Key).Content.ToArray());
+        publisher.Logo.ContentType.Should().Be(ContentPublisherConstants.LogoContentType);
     }
 }

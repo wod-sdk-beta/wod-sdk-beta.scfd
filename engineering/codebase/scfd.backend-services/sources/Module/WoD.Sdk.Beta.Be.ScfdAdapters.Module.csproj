@@ -42,7 +42,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Ocharo/ocharo-event-sources.json" LogicalName="Ocharo.EventSources.json" />
     <EmbeddedResource Include="Ocharo/ocharo-selector.json" LogicalName="Ocharo.Selector.json" />
-    <EmbeddedResource Include="Ocharo/PublisherLogos/*.svg;Marketplace/PublisherLogos/*.svg" LogicalName="PublisherLogos.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Scfd.Api" />

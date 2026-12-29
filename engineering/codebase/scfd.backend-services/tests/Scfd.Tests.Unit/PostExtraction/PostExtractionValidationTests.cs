@@ -598,6 +598,80 @@ public sealed class PostExtractionValidationTests
         RentalTermEvidence.CheckTerms(answer, text, text.Length).Rejected.Should().Equal("utilities");
     }
 
+    [Theory]
+    [InlineData("Kommunal to'lovlar narxga kiradi", "Included", true)]
+    [InlineData("Коммунал тўловлар нархга киради", "Included", true)]
+    [InlineData("Kommunal narx ichiga kiradi", "Included", true)]
+    [InlineData("Kommunal ijara haqiga kiradi", "Included", true)]
+    [InlineData("Kommunal narx ichida", "Included", true)]
+    [InlineData("Kommunal to'lovlar narxga kirmaydi", "Separate", true)]
+    [InlineData("Коммунал тўловлар нархга кирмайди", "Separate", true)]
+    [InlineData("Kommunal to'lovlar narxga kirmaydi", "Included", false)]
+    [InlineData("Kommunal to'lovlar narxga kiradi", "Separate", false)]
+    public void CheckTerms_ShouldReadInUzbek_WhetherUtilitiesEnterThePrice(string text, string billingType, bool kept)
+    {
+        IsUtilitiesKept(text, Enum.Parse<RentalUtilitiesBillingType>(billingType)).Should().Be(kept);
+    }
+
+    /// <summary>Into the deposit, the advance or the utilities themselves is not into the rent.</summary>
+    [Theory]
+    [InlineData("Kommunal depozitga kiradi")]
+    [InlineData("Depozitga kommunal to'lovlar kiradi")]
+    [InlineData("Коммунал депозитга киради")]
+    [InlineData("Depozit puliga kommunal ham kiradi")]
+    [InlineData("Garov ichida kommunal")]
+    [InlineData("Oldindan to'lovga kommunal kiradi")]
+    [InlineData("Internet kommunalga kiradi")]
+    [InlineData("Svet kommunal to'lovlarga kirmaydi")]
+    public void CheckTerms_ShouldRefuseUtilities_WhenTheyEnterSomethingOtherThanTheRent(string text)
+    {
+        Enum.GetValues<RentalUtilitiesBillingType>().Where(billingType => IsUtilitiesKept(text, billingType)).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Kommunal narx ichida lekin elektr")]
+    [InlineData("Коммунал нархга киради лекин свет")]
+    [InlineData("Коммунальные включены, кроме света")]
+    [InlineData("Коммуналка включена, кроме горячей воды")]
+    [InlineData("Utilities included except for the electricity")]
+    public void CheckTerms_ShouldReadAnInclusionThatExceptsAService_AsPartial(string text)
+    {
+        IsUtilitiesKept(text, RentalUtilitiesBillingType.Partial).Should().BeTrue();
+        IsUtilitiesKept(text, RentalUtilitiesBillingType.Included).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("Коммунальные включены, кроме того есть интернет")]
+    [InlineData("Коммунальные включены, кроме аренды")]
+    [InlineData("Коммунальные не включены, кроме воды")]
+    [InlineData("Kommunal narxga kiradi lekin tinch oila kerak")]
+    public void CheckTerms_ShouldRefusePartialUtilities_WhenNoInclusionExceptsAService(string text)
+    {
+        IsUtilitiesKept(text, RentalUtilitiesBillingType.Partial).Should().BeFalse();
+    }
+
+    [Fact]
+    public void CheckTerms_ShouldRefuseIncludedUtilities_WhenTheSentenceGoesOnToExceptAService()
+    {
+        const string source = "Kommunal narx ichida, lekin elektr";
+        var answer = RentalTermsAnswer.Empty with
+        {
+            Utilities = new(RentalTermStatus.Present, [new("Kommunal narx ichida", new RentalUtilities(RentalUtilitiesBillingType.Included))]),
+        };
+
+        RentalTermEvidence.CheckTerms(answer, source, source.Length).Rejected.Should().Equal("utilities");
+    }
+
+    private static bool IsUtilitiesKept(string text, RentalUtilitiesBillingType billingType)
+    {
+        var answer = RentalTermsAnswer.Empty with
+        {
+            Utilities = new(RentalTermStatus.Present, [new(text, new RentalUtilities(billingType))]),
+        };
+
+        return RentalTermEvidence.CheckTerms(answer, text, text.Length).Rejected.Count == 0;
+    }
+
     [Fact]
     public void ValidateListing_ShouldKeepAConvertedBasementWhenTheAdvertisedLevelConflictsWithTheSidebarFloor()
     {

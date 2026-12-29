@@ -120,6 +120,7 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         if (text.Length == 0)
             text = intro;
         string[] paragraphs = content?.QuerySelectorAll("p,li").Select(element => Text(element)).Where(value => value.Length > 0).ToArray() ?? [];
+        var (media, eventImages) = Images(html, content, document.FinalUrl, original);
         var (eventNode, evidence) = AfishaEventProjector.Project(
             original,
             material,
@@ -127,7 +128,8 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
             text,
             locale,
             identity,
-            paragraphs);
+            paragraphs,
+            eventImages);
         string[] sourceTags = material is { } source && source.TryGetProperty("tags", out JsonElement tags)
             && tags.ValueKind == JsonValueKind.Array
             ? tags.EnumerateArray().Where(tag => tag.ValueKind == JsonValueKind.String)
@@ -149,7 +151,6 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         });
         IReadOnlyList<JsonElement> structured = eventNode is { } node ? [node, metadata] : [metadata];
         IReadOnlyList<CaptureLink> links = Links(content, document.FinalUrl);
-        IReadOnlyList<CaptureMedia> media = Images(html, content, document.FinalUrl);
         // Native counters and Flight reference IDs are snapshot evidence, not semantic content changes.
         string projection = JsonSerializer.Serialize(new
         {
@@ -241,14 +242,41 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
         }).DistinctBy(item => item.Url).ToArray() ?? [];
     }
 
-    private static IReadOnlyList<CaptureMedia> Images(IDocument html, IElement? content, Uri basis)
+    /// <summary>Lists the page's pictures once each at their largest size, in the order they first appear.</summary>
+    /// <returns>The media, and the addresses the event names instead of its own, or null to keep its own.</returns>
+    private static (IReadOnlyList<CaptureMedia> Media, string[]? EventImages) Images(IDocument html, IElement? content, Uri basis,
+        JsonElement? original)
     {
         var urls = html.QuerySelectorAll("article img[src]").Select(element => WebUrl(basis, element.GetAttribute("src"))).ToList();
         if (content is not null)
             urls.AddRange(content.QuerySelectorAll("img[src]").Select(element => WebUrl(basis, element.GetAttribute("src"))));
         urls.Add(WebUrl(basis, html.QuerySelector("meta[property='og:image']")?.GetAttribute("content")));
-        return urls.Where(url => url is not null).Cast<string>().Distinct(StringComparer.Ordinal)
-            .Select((url, index) => new CaptureMedia { Url = url, Type = MediaType.Image, Position = index }).ToArray();
+
+        string[] shown = urls.OfType<string>().ToArray();
+        string[] stated = StatedImages(original, basis).Distinct(StringComparer.Ordinal).ToArray();
+        Dictionary<string, string> largest = shown.Concat(stated)
+            .GroupBy(url => AfishaUrls.Picture(url).Key, StringComparer.Ordinal)
+            .ToDictionary(sizes => sizes.Key, sizes => sizes.MaxBy(url => AfishaUrls.Picture(url).SizeRank)!, StringComparer.Ordinal);
+        CaptureMedia[] media = shown.Select(url => AfishaUrls.Picture(url).Key).Distinct(StringComparer.Ordinal)
+            .Select((key, index) => new CaptureMedia { Url = largest[key], Type = MediaType.Image, Position = index }).ToArray();
+        // The post also takes the event's pictures: another size of one of the page's would reach it as a second picture.
+        string[] named = stated.Select(url => largest[AfishaUrls.Picture(url).Key]).Distinct(StringComparer.Ordinal).ToArray();
+
+        return (media, named.SequenceEqual(stated, StringComparer.Ordinal) ? null : named);
+    }
+
+    /// <summary>Reads the addresses of the event's <c>image</c>: a string, an object, or a list of either.</summary>
+    private static IEnumerable<string> StatedImages(JsonElement? original, Uri basis)
+    {
+        if (original is not { ValueKind: JsonValueKind.Object } node || !node.TryGetProperty("image", out JsonElement image))
+            return [];
+
+        return (image.ValueKind == JsonValueKind.Array ? image.EnumerateArray().ToArray() : [image])
+            .Select(item => item.ValueKind == JsonValueKind.String ? item.GetString()
+                : AfishaEmbeddedData.String(item, "url") ?? AfishaEmbeddedData.String(item, "contentUrl"))
+            .Where(raw => !string.IsNullOrWhiteSpace(raw))
+            .Select(raw => WebUrl(basis, raw))
+            .OfType<string>();
     }
 
     private static string? WebUrl(Uri basis, string? raw)

@@ -247,6 +247,8 @@ public sealed class RentalTermsV2Tests
     [InlineData("In the deposit utilities are included", "utilities are included", false)]
     [InlineData("Utilities included, except water", "Utilities included", false)]
     [InlineData("Utilities included in the monthly rent", "Utilities included", true)]
+    [InlineData("Kommunal narx ichida lekin elektr", "Kommunal narx ichida", false)]
+    [InlineData("Kommunal to'lovlar narxga kiradi", "Kommunal to'lovlar narxga kiradi", true)]
     public async Task Process_ShouldCheckWhereUtilitiesAreIncludedEvenWhenTheQuoteIsClipped(string description, string evidence, bool valid)
     {
         var model = new ScriptedRunner(Answer(utilities: Term("present", Claim(evidence, new { billingType = "included" }))));

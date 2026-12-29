@@ -3,6 +3,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -353,6 +354,57 @@ public sealed class AfishaCaptureReaderTests
 
         first.Media.Should().ContainSingle();
         first.ContentProjection.Should().NotBe(second.ContentProjection);
+    }
+
+    [Fact]
+    public async Task Read_ShouldKeepTheLargestSizeOfEachPicture_WhereThePictureFirstAppears()
+    {
+        const string cover = "https://www.afisha.uz/uploads/media/2026/08/e1de191d47cac18a0f69fa7b49556130";
+        const string second = "https://www.afisha.uz/uploads/media/2026/08/0b7c2f9a5d8e4c1fb36a7d02e9c45a18";
+        const string third = "https://www.afisha.uz/uploads/media/2026/07/9f3a6c1e2b4d8a07c5e1f9b3d6a24c70";
+        string html = Page(
+                $"<img src='{cover}_m.webp'><img src='{second}_s.webp'><img src='{third}_m.webp'><img src='{second}_m.webp'><img src='{third}.webp'>",
+                new { title = "Designer fair", type = "EVENT" })
+            .Replace("</head>", $"<meta property='og:image' content='{cover}_l.webp'></head>", StringComparison.Ordinal);
+
+        Capture capture = (await Read(html)).Captures.Single();
+
+        capture.Media.Select(item => (item.Url, item.Position))
+            .Should().Equal(($"{cover}_l.webp", 0), ($"{second}_m.webp", 1), ($"{third}.webp", 2));
+    }
+
+    /// <summary>Not Afisha's media, or not a name it gives a size: each address is a picture of its own.</summary>
+    [Theory]
+    [InlineData("https://www.afisha.uz/uploads/summer_m.webp", "https://www.afisha.uz/uploads/summer_l.webp")]
+    [InlineData("https://www.afisha.uz/uploads/media/2026/08/summer_m.webp", "https://www.afisha.uz/uploads/media/2026/08/summer_l.webp")]
+    [InlineData("https://cdn.example/uploads/media/2026/08/e1de191d47cac18a0f69fa7b49556130_m.webp",
+        "https://cdn.example/uploads/media/2026/08/e1de191d47cac18a0f69fa7b49556130_l.webp")]
+    public async Task Read_ShouldKeepBothAddresses_WhenTheyAreNotTwoSizesOfOneAfishaPicture(string first, string other)
+    {
+        string html = Page($"<img src='{first}'><img src='{other}'>", new { title = "Designer fair", type = "EVENT" });
+
+        (await Read(html)).Captures.Single().Media.Select(item => item.Url).Should().Equal(first, other);
+    }
+
+    [Theory]
+    [InlineData("\"PIC_l.webp\"", "_l")]
+    [InlineData("\"PIC_s.webp\"", "_m")]
+    [InlineData("[{\"@type\":\"ImageObject\",\"url\":\"PIC_s.webp\"},\"PIC_l.webp\"]", "_l")]
+    public async Task Read_ShouldGiveThePostOnePicture_WhenItsEventNamesAnotherSizeOfThePagesOne(string stated, string kept)
+    {
+        const string picture = "https://www.afisha.uz/uploads/media/2026/08/e1de191d47cac18a0f69fa7b49556130";
+        string image = stated.Replace("PIC", picture, StringComparison.Ordinal);
+        string html = Page(
+            $$"""
+            <img src="{{picture}}_m.webp">
+            <script type="application/ld+json">{"@type":"Event","startDate":"2026-11-21","image":{{image}}}</script>
+            """,
+            new { title = "Designer fair", type = "EVENT" });
+
+        Capture capture = (await Read(html)).Captures.Single();
+        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new())).ValueOrThrow();
+
+        post.Media.Select(item => item.Url).Should().Equal($"{picture}{kept}.webp");
     }
 
     [Fact]

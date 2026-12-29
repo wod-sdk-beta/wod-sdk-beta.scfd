@@ -15,6 +15,10 @@ article's publication date remains separate. Event projections retain ticket/par
 a visitor ticket as seller or designer admission. Editorial articles remain articles, and malformed or missing event
 dates remain unknown. Images and registration links remain source references; the reader submits nothing.
 
+Afisha names one picture at several sizes, `/uploads/media/<year>/<month>/<32 hex digits>_s|_m|_l.<type>`. A post keeps
+one address of each, the largest the page or its JSON-LD event names (an address with no size letter is the original), at
+the place the page first shows it. Any other address is a picture of its own, a file name that just ends in `_m` too.
+
 A link check counts an article as live only when its own page answers with a title and no canonical naming another
 page of the Russian edition; a redirect to a section, the home page or another article is inconclusive, and a direct
 404 or 410 retires it.

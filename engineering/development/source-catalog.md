@@ -204,14 +204,14 @@ name under another key fails the sync with a conflict. Database uniqueness cover
 
 ### Publisher logo design
 
-Each registry keeps its approved artwork in a UTF-8 `.svg` file and embeds it as an assembly resource. The registry
-reads the resource once when building its declaration and supplies the bytes in `ContentPublisherSpec.Logo` as a Files
-`FileContentSpec`. A registry's tests run `ContentPublisherSpecChecks`, which requires non-empty logo bytes within `MaxLogoSizeBytes` and a declared
-type of `image/svg+xml`. `ContentPublisherConstants` owns the size and type values.
+A content package keeps its publisher's artwork in a UTF-8 `.svg` file beside its declaration, embeds it and supplies the
+bytes in `ContentPublisherSpec.Logo` as a Files `FileContentSpec`. The package checks (`ContentPublisherSpecChecks`) require
+non-empty logo bytes within `MaxLogoSizeBytes` and a declared type of `image/svg+xml`. `ContentPublisherConstants` owns the
+size and type values. The sync requires the asset bytes before the host writes a publisher.
 
-Ocharo and Marketplace bundle an SVG monogram for every publisher under their respective `PublisherLogos/` folders.
-Each filename uses its publisher key. The sync requires the asset bytes before the host writes a
-publisher. Review official artwork in v0.4.
+The publishers no package declares yet have an SVG monogram under `Ocharo/PublisherLogos/` or
+`Marketplace/PublisherLogos/`, named by publisher key. No shipped assembly carries them: the registry test embeds them,
+and each moves into its package when that is written. Review official artwork in v0.4.
 
 SCFD stores the required Files ID in `ContentPublisherEntity.LogoFileId`. Package sync reuses a matching logo
 or uploads the new bytes before its transaction, using the publisher key and SHA-256 for idempotency.

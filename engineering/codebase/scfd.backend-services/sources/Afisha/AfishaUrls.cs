@@ -53,6 +53,19 @@ internal static partial class AfishaUrls
         return match.Success && Sections.ContainsKey(match.Groups[1].Value) ? match.Groups[1].Value : null;
     }
 
+    /// <summary>Names the picture an address shows and ranks its size; Afisha's unsized original ranks highest.</summary>
+    /// <remarks>Any address but a sized one of Afisha's media is a picture of its own (<c>afisha.md</c>).</remarks>
+    internal static (string Key, int SizeRank) Picture(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || !IsHost(uri.IdnHost)
+            || MediaPath().Match(uri.AbsolutePath) is not { Success: true } match)
+            return (url, 0);
+
+        int rank = match.Groups["size"].Value switch { "s" => 1, "m" => 2, "l" => 3, _ => 4 };
+
+        return (match.Groups["name"].Value + match.Groups["type"].Value, rank);
+    }
+
     internal static string Identity(Uri url)
     {
         return new UriBuilder(url)
@@ -66,4 +79,8 @@ internal static partial class AfishaUrls
 
     [GeneratedRegex(@"^/(?:ru|uz)/([a-z0-9-]+)/?$", RegexOptions.CultureInvariant)]
     private static partial Regex CategoryPath();
+
+    [GeneratedRegex(@"^(?<name>/uploads/media/\d{4}/\d{2}/[0-9a-f]{32})(?:_(?<size>[sml]))?(?<type>\.(?:webp|jpe?g|png))$",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex MediaPath();
 }

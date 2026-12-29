@@ -19,6 +19,14 @@ internal static partial class RentalTermEvidence
     // Conventional units (у.е., y.e., уе) are USD for Layer 2 only; rental-terms@2 keeps its pinned rule.
     private const string CurrencyOrUnitPattern = @"(?:" + ExplicitCurrencyPattern + "|" + TextAmountReader.ConventionalUnitPattern + ")";
     private const string UtilityWordPattern = @"(?:комм?унал[а-я]*|квартплат[а-я]*|komm?unal\w*|kamunal\w*)";
+    // The Uzbek words for the price that may stand before "is in it" or "is not": narxga, ijara haqiga, narx ichiga.
+    private const string UzbekPricePattern = @"(?:(?:ijara|ижара|arenda|аренда)\s+)?(?:(?:narx|нарх)\w*\s+(?:(?:ichiga|ичига)\s+)?|(?:haqq?iga|ҳаққ?ига)\s+)?";
+    private const string UzbekEntersPattern = @"(?:kiradi|киради|kirmaydi|кирмайди|kiritilgan|киритилган|ichida|ичида)";
+    private const string UtilityServicePattern = @"(?:electricity|power|gas|water|internet|wi-?fi|heating|(?:tele)?phone|cable|tv|garbage|trash"
+        + @"|свет(?:а|у|ом)?|электр\w*|газ(?:а|у|ом|ни|га)?|вод(?:а|ы|у|ой|е)|водоснабжени[а-я]*|интернет\w*|вай-?фай|отоплени[а-я]*"
+        + @"|телефон\w*|домофон\w*|лифт\w*|мусор\w*|тв|телевидени[а-я]*"
+        + @"|elektr\w*|svet\w*|tok(?:ni|ga)?|chiroq\w*|gaz(?:ni|ga)?|suv(?:ni|ga)?|isitish\w*|issiqlik\w*|telefon\w*|lift\w*|chiqindi\w*|musor\w*"
+        + @"|ток(?:ни|га)?|чироқ\w*|сув(?:ни|га)?|иситиш\w*|иссиқлик\w*|чиқинди\w*)";
 
     internal static (RentalTermsAnswer? Answer, LocalizableText? Reason) Parse(string? output, string description, int visibleLength)
     {
@@ -215,11 +223,13 @@ internal static partial class RentalTermEvidence
         bool separate = UtilitySeparate().Matches(quote).Any(value => IsConnected(quote, labels, value));
         bool included = UtilityIncluded().Matches(quote).Any(value => IsConnected(quote, labels, value));
         bool partial = UtilityPartial().IsMatch(quote);
+        bool excepted = UtilityServiceException().IsMatch(quote);
         return utilities.BillingType switch
         {
-            RentalUtilitiesBillingType.Included => included && !separate && !partial && !UtilityException().IsMatch(quote),
+            RentalUtilitiesBillingType.Included => included && !separate && !partial && !excepted && !UtilityException().IsMatch(quote),
             RentalUtilitiesBillingType.Separate => separate && !partial,
-            RentalUtilitiesBillingType.Partial => included && partial,
+            // An excepted service makes an inclusion partial; beside a refusal ("not included, except water") it does not.
+            RentalUtilitiesBillingType.Partial => included && (partial || (excepted && !separate)),
             _ => false,
         };
     }
@@ -412,17 +422,31 @@ internal static partial class RentalTermEvidence
     [GeneratedRegex(@"^\s*[:=]?\s*(?:(?:" + NumberPattern + @")\s*(?:" + CurrencyOrUnitPattern + "|" + TimeUnitPattern + @")?\s+)?(?:не\s+(?:нуж[а-я]*|требу[а-я]*|берется|взимается|предусмотр[а-я]*)|нет|отсутств[а-я]*|отмен[а-я]*|yo'q|йўқ|olinmaydi|олинмайди|talab\s+qilinmaydi|талаб\s+қилинмайди|shart\s+emas|шарт\s+эмас|none|not\s+required|waived|0(?:[.,]0+)?)(?![\p{L}\d]|[.,]\d)", PatternOptions)]
     private static partial Regex AbsenceAfter();
 
-    [GeneratedRegex(@"\b(?:не\s+включ[а-я]*|(?:совсем\s+)?отдельно|not\s+included|separately|alohida|алоҳида|kiritilmagan|киритилмаган)\b|\+\s*(?:" + UtilityWordPattern + @"|utilities)", PatternOptions)]
+    [GeneratedRegex(@"\b(?:не\s+включ[а-я]*|(?:совсем\s+)?отдельно|not\s+included|separately|alohida|алоҳида|kiritilmagan|киритилмаган"
+        + "|" + UzbekPricePattern + @"(?:kirmaydi|кирмайди))\b|\+\s*(?:" + UtilityWordPattern + @"|utilities)", PatternOptions)]
     private static partial Regex UtilitySeparate();
 
-    [GeneratedRegex(@"\b(?:включ[а-я]*|вход[а-я]*\s+в\s+(?:цену|стоимость|аренду)|included|kiritilgan|киритилган|ichida|ичида)\b", PatternOptions)]
+    [GeneratedRegex(@"\b(?:включ[а-я]*|вход[а-я]*\s+в\s+(?:цену|стоимость|аренду)|included|kiritilgan|киритилган"
+        + "|" + UzbekPricePattern + @"(?:ichida|ичида|kiradi|киради))\b", PatternOptions)]
     private static partial Regex UtilityIncluded();
 
-    [GeneratedRegex(@"\b(?:included\s+(?:in|into)\s+(?!(?:the\s+)?(?:rent|price|(?:monthly|daily)\s+rent|asking\s+price)\b)\p{L}+|включ[а-я]*\s+в\s+(?!(?:(?:общую|месячную|суточную)\s+)?(?:цену|стоимость|аренду|арендную\s+плату)\b)\p{L}+|(?:(?:in|into)\s+(?:the\s+)?(?:deposit|advance(?:\s+rent|\s+payment)?)|в\s+(?:залог[а-я]*|депозит[а-я]*|предоплат[а-я]*))\s+(?:\p{L}+\s+){0,3}(?:включ[а-я]*|included))\b", PatternOptions)]
+    [GeneratedRegex(@"\b(?:included\s+(?:in|into)\s+(?!(?:the\s+)?(?:rent|price|(?:monthly|daily)\s+rent|asking\s+price)\b)\p{L}+|включ[а-я]*\s+в\s+(?!(?:(?:общую|месячную|суточную)\s+)?(?:цену|стоимость|аренду|арендную\s+плату)\b)\p{L}+|(?:(?:in|into)\s+(?:the\s+)?(?:deposit|advance(?:\s+rent|\s+payment)?)|в\s+(?:залог[а-я]*|депозит[а-я]*|предоплат[а-я]*))\s+(?:\p{L}+\s+){0,3}(?:включ[а-я]*|included)"
+        // Uzbek puts the place first: into the deposit or the advance (depozitga kiradi), or inside it (garov ichida).
+        + @"|(?:depozit|garov|zalog|avans|депозит|гаров|залог|аванс|(?:oldindan|олдиндан)\s+(?:to'lov|тўлов))[\p{L}']*"
+        + @"(?:\s+(?:puli|пули|summasi|суммаси)[\p{L}']*)?"
+        + @"(?:(?<=ga|га)(?:\s+[\p{L}']+){0,3}?\s+" + UzbekEntersPattern + @"|\s+(?:ichiga|ичига|ichida|ичида))"
+        // Or into the utilities themselves: internet kommunalga kiradi.
+        + "|" + UtilityWordPattern + @"(?:\s+(?:to'lov|тўлов|xizmat|хизмат)[\p{L}']*)?(?<=ga|га)\s+(?:(?:ham|ҳам)\s+)?" + UzbekEntersPattern
+        + @")\b", PatternOptions)]
     private static partial Regex InclusionOutsideRent();
 
     [GeneratedRegex(@"\b(?:except|кроме|за\s+исключением|bundan\s+tashqari|бундан\s+ташқари)\b", PatternOptions)]
     private static partial Regex UtilityException();
+
+    [GeneratedRegex(@"\b(?:except|кроме|lekin|лекин)\s+"
+        + @"(?:(?:for|the|only|faqat|фақат|только|платы|оплаты|за|hot|cold|горяч[а-я]*|холодн[а-я]*|issiq|sovuq|иссиқ|совуқ)\s+){0,4}"
+        + UtilityServicePattern + @"(?!\p{L})", PatternOptions)]
+    private static partial Regex UtilityServiceException();
 
     [GeneratedRegex(@"\b(?:частично|partially|qisman|қисман)\b", PatternOptions)]
     private static partial Regex UtilityPartial();

@@ -30,6 +30,12 @@
     <None Include="Ocharo/Fixtures/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The bundled artwork of the publishers no content package declares yet; the registry check reads it. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../sources/Module/Ocharo/PublisherLogos/*.svg;../../sources/Module/Marketplace/PublisherLogos/*.svg"
+                      LogicalName="PublisherLogos.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- The Collection family names its own namespaces; its seams are in Scfd.Collection.Abstractions. -->
   <ItemGroup>
     <Using Include="WoD.Sdk.Beta.Be.Scfd.Collection" />

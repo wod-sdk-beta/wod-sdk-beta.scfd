@@ -1,9 +1,9 @@
 using AwesomeAssertions;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha.Declarations;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
-using WoD.Sdk.Beta.Be.ScfdAdapters.Module.ContentPublishers;
 
 namespace ScfdAdapters.Tests.Unit.Declarations;
 
@@ -37,8 +37,7 @@ public sealed class AfishaContentPackageTests
 
         declared.Name.Should().Be(publisher.Name);
         declared.Description.Should().Be(publisher.Description);
-        declared.Logo.ContentType.Should().Be(ContentPublisherLogoResources.Load("afisha").ContentType);
-        declared.Logo.Content.ToArray().Should().Equal(ContentPublisherLogoResources.Load("afisha").Content.ToArray());
+        declared.Logo.ContentType.Should().Be(ContentPublisherConstants.LogoContentType);
 
         var routes = OcharoContentSourceRegistry.Current.Routes(includeInstagram: false, new HashSet<string> { "afisha" }).ToArray();
         routes.Should().NotBeEmpty();

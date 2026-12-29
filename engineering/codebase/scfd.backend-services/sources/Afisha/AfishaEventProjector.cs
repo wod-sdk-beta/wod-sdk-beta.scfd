@@ -15,7 +15,8 @@ internal static partial class AfishaEventProjector
         string text,
         string locale,
         string canonical,
-        IReadOnlyList<string> paragraphs)
+        IReadOnlyList<string> paragraphs,
+        IReadOnlyList<string>? images)
     {
         string? materialType = AfishaEmbeddedData.String(material, "type");
         bool call = ApplicationTitle().IsMatch(title);
@@ -47,6 +48,8 @@ internal static partial class AfishaEventProjector
             if (original is { } json && json.TryGetProperty(property, out JsonElement value)
                 && value.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
                 node[property] = value.Clone();
+        if (images is not null)
+            node["image"] = images;
 
         string? start = ValidDate(AfishaEmbeddedData.String(original, "startDate"));
         string? end = ValidDate(AfishaEmbeddedData.String(original, "endDate"));
