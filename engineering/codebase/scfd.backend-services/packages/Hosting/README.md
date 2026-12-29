@@ -5,7 +5,7 @@ health. The generic service and the source host both reference this package.
 
 ```csharp
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
-using WoD.Sdk.Beta.Be.Scfd.Hosting.Logging;
+using WoD.Sdk.Beta.Be.Observability.Logging;
 
 ExceptionOutput.ReportCrashesWithoutMessages();
 

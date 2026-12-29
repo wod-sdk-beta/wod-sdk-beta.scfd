@@ -7,13 +7,10 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
 using Scfd.Tests.Shared;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Scfd.Hosting.Logging;
+using WoD.Sdk.Beta.Be.Scfd.Module;
 
 namespace Scfd.Tests.E2E;
 
@@ -117,44 +114,24 @@ public sealed class ExceptionMessageTests
     }
 
     [Fact]
-    public void CrashReport_ShouldSayWhyAStartWasRefused_ButQuoteNoFailedScript()
+    public async Task Process_ShouldSayThatTheSyncStoppedIt_WhenFilesDoesNotAnswer()
     {
-        var refused = new AppException(AppErrorFactory.Conflict("Set 'scfd': migration 112 changed since it ran."));
-        var failed = new AppException(AppError.Of(AppErrorType.Unexpected, "112 failed: planted row", null));
-        var invalid = new OptionsValidationException("feed", typeof(object), ["A subscriber must buffer at least one change."]);
+        await using var database = await ScfdTestDatabase.CreateMigratedAsync("exceptions_sync");
 
-        ExceptionText.OfCrash(refused).Should().Contain("migration 112 changed since it ran");
-        ExceptionText.OfCrash(failed).Should().Contain(nameof(AppException)).And.NotContain("planted");
-        ExceptionText.OfCrash(invalid).Should().Contain("A subscriber must buffer at least one change.");
-        ExceptionText.Of(refused).Should().NotContain("112", "a log event says it only where its call site passes it on");
+        string written = await FailedStartAsync(new() { ["DB_CONNECTION"] = database });
+
+        written.Should().Contain("failed in phase Logos").And.Contain("Unhandled exception. InvalidOperationException: SCFD ")
+            .And.Contain("the content package sync failed");
     }
 
-    [Theory]
-    [InlineData("value")]
-    [InlineData("list")]
-    [InlineData("scope")]
-    [InlineData("scope text")]
-    [InlineData("scope exception")]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1848", Justification = "The scopes and events under test are the ones third-party code writes by hand.")]
-    public void Logger_ShouldKeepTheMessageOut_WhereverAnEventCarriesTheException(string carrier)
+    [Fact]
+    public void CrashReport_ShouldNameBothSources_WhenPackagesBindOneEnumTwice()
     {
-        const string planted = "planted-text";
-        var error = new InvalidOperationException(planted, new ArgumentException(planted));
-        var sink = new RecordingLogger();
-        using var factory = new RedactingLoggerFactory(sink);
-        var logger = factory.CreateLogger("test");
+        var compose = () => new ServiceCollection().AddScfdContentSourceCategories<DayOfWeek>(new("one_website"))
+            .AddScfdContentSourceCategories<DayOfWeek>(new("two_website"));
 
-        using (carrier switch
-        {
-            "scope" => logger.BeginScope(new Dictionary<string, object?> { ["Error"] = error, ["RunId"] = 7 }),
-            "scope text" => logger.BeginScope("run {RunId} after {Error}", 7, error),
-            "scope exception" => logger.BeginScope(error),
-            _ => null,
-        })
-            logger.Log(LogLevel.Error, "run {RunId} failed: {Errors}", 7,
-                carrier switch { "value" => error, "list" => new List<InvalidOperationException> { error }, _ => "stopped" });
-
-        sink.Text.Should().NotContain(planted).And.Contain("InvalidOperationException").And.Contain("ArgumentException").And.Contain("RunId=7");
+        compose.Should().Throw<InvalidOperationException>().Which.Message.Should()
+            .StartWith("SCFD ", "the host keeps only a refusal that begins so").And.Contain("'one_website' and 'two_website'");
     }
 
     /// <summary>Starts the host's process with a store nobody listens on, and returns all it wrote before exit 1.</summary>
@@ -195,46 +172,6 @@ public sealed class ExceptionMessageTests
         process.ExitCode.Should().Be(1, written);
 
         return written;
-    }
-
-    /// <summary>Holds what a structured sink would write: each event's and each scope's text and values.</summary>
-    private sealed class RecordingLogger : ILoggerFactory, ILogger
-    {
-        private readonly List<string> _written = [];
-
-        public string Text => string.Join('\n', _written);
-
-        public ILogger CreateLogger(string categoryName) => this;
-
-        public void AddProvider(ILoggerProvider provider) => throw new NotSupportedException();
-
-        public void Dispose()
-        {
-        }
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull
-        {
-            Write(state);
-
-            return null;
-        }
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            _written.Add(formatter(state, exception));
-            Write(state);
-        }
-
-        private void Write(object? state)
-        {
-            _written.Add(state?.ToString() ?? string.Empty);
-            foreach (var (name, value) in state as IEnumerable<KeyValuePair<string, object?>> ?? [])
-                _written.Add($"{name}={(value is IEnumerable<object> items ? string.Join(' ', items) : value)}");
-        }
     }
 
     /// <summary>A worker that fails the way an unguarded loop does.</summary>

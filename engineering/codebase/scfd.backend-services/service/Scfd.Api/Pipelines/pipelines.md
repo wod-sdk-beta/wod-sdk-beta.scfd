@@ -13,7 +13,7 @@ lanes' pauses and lifts a host's pause, from the deployed host with no operator 
 ## Rules
 
 - the sources are one shared pool: no verb takes a tenant; a `key` that matches several sources is refused
-- exit codes: `0` done, `1` refused, not found or a store error (the host's `VerbGuard`), `2` usage
+- exit codes: `0` done, `1` refused, not found or a store error (the host's `ServiceVerbGuard`), `2` usage
 - stderr carries the report; the last stdout line is one JSON object
 - the verb needs the internal source host: with `Scfd:Sources:Audience` `public` it exits `1`
 - a duration is spelled `15m`, `1h`, `2h30m` (`d` and `s` too) or as a `TimeSpan` such as `01:00:00`; `age` is whole seconds
@@ -65,9 +65,11 @@ lanes' pauses and lifts a host's pause, from the deployed host with no operator 
   name: a lane whose work is all Post Content Processing prints the host fields but is not counted paused by them, while a
   capture item in a policy lane named `process` is
 - a lane the read found no item for is held, as the claim holds any kind but Post Content Processing
-- `PostgresPipelineReportRepository.ReadHostsAsync` tells per lane whether any claimable item belongs to a run whose kind the
-  host's pause holds (every kind but Post Content Processing, the claim's own test of `runs.kind`); only claimable items count,
-  by the claim's own state test (queued, or running past its lease), so finished items hold no lane
+- `pausedUntilUtc` is the lane's own pause; `GET api/hosts` and `marketplace status` show the one in force, the host's too
+- `PostgresHostRepository.ReadHeldLanesAsync`, shared with the host list, tells per lane whether any claimable item belongs
+  to a run whose kind the host's pause holds (every kind but Post Content Processing, the claim's own test of `runs.kind`);
+  only claimable items count, by the claim's own state test (queued, or running past its lease), so finished items hold no
+  lane
 - stderr names each pause and why; a host whose lanes are all exempt prints no host pause or Retry-After, and a host with some
   exempt lanes names the lanes it holds (`every lane but …`)
 

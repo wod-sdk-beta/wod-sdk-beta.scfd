@@ -148,8 +148,9 @@
           BeforeTargets="CollectPackageReferences;IncludeTransitiveProjectReferences;ResolveProjectReferences;PrepareForBuild"
           Condition="'$(MSBuildProjectName)' == 'WoD.Sdk.Beta.Be.Scfd.Client'">
     <Error Condition="'%(ProjectReference.Identity)' != '' And '%(ProjectReference.ReferenceOutputAssembly)' != 'false'
-                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Abstractions'"
-           Text="$(MSBuildProjectName) can reference only the SCFD contract. Found %(ProjectReference.Identity)." />
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.Scfd.Abstractions'
+                      And '%(ProjectReference.Filename)' != 'WoD.Sdk.Beta.Be.ToExtract'"
+           Text="$(MSBuildProjectName) can reference only the SCFD contract and staged Core. Found %(ProjectReference.Identity)." />
     <Error Condition="'%(PackageReference.Identity)' != '' And '%(PackageReference.IsImplicitlyDefined)' != 'true'
                       And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be'
                       And '%(PackageReference.Identity)' != 'WoD.Sdk.Beta.Be.Identity.Auth'"

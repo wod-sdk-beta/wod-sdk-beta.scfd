@@ -1,4 +1,3 @@
-using Scfd.Api;
 using Scfd.Api.Configurations;
 using Scfd.Api.Subjects;
 using Scfd.Api.Extraction;
@@ -10,7 +9,8 @@ using Scfd.Api.Processing;
 using Scfd.Api.Sources;
 using Scfd.Api.Subscriptions;
 using Scfd.Api.Tagging;
-using WoD.Sdk.Beta.Be.Scfd.Hosting.Logging;
+using WoD.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Observability.Logging;
 
 // First, so a start that fails is reported as types and frames, without the exception's message.
 ExceptionOutput.ReportCrashesWithoutMessages();
@@ -21,8 +21,8 @@ return await Verbs.RunAsync(args, builder => builder.Configure(), app => app.Con
 // ReSharper disable once CheckNamespace
 public partial class Program
 {
-    /// <summary>Gets the host's own verbs behind <see cref="VerbGuard"/>.</summary>
-    public static VerbGuard Verbs { get; } = new VerbGuard()
+    /// <summary>Gets the host's own verbs, each behind <see cref="ServiceVerbGuard"/>.</summary>
+    public static ServiceVerbList Verbs { get; } = new ServiceVerbList("dotnet Scfd.Api.dll", "serves the API and runs its workers")
         .Add(OcharoSetupVerb.Name, (services, verb, ct) =>
             OcharoSetupVerb.RunAsync(services, verb.Arguments, verb.Output, verb.Error, ct))
         .Add(MarketplaceSetupVerb.Name, (services, verb, ct) =>

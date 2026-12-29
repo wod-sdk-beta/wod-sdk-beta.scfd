@@ -3,11 +3,11 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
-using Scfd.Api;
 using Scfd.Api.Marketplace;
 using Scfd.Api.Ocharo;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Meta;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -79,7 +79,7 @@ public sealed class SetupRunFailureTests
 
     /// <summary>Runs the marketplace verb behind the guard, as the process does.</summary>
     private static Task<(int Exit, string Output, string Error)> MarketplaceAsync(WebApplication host, params string[] arguments) =>
-        VerbOutput.CaptureAsync((output, error) => VerbGuard.GuardAsync(MarketplaceSetupVerb.Name, ct => MarketplaceSetupVerb.RunAsync(host.Services, arguments, output, error, ct), error, CancellationToken.None));
+        VerbOutput.CaptureAsync((output, error) => ServiceVerbGuard.GuardAsync(MarketplaceSetupVerb.Name, ct => MarketplaceSetupVerb.RunAsync(host.Services, arguments, output, error, ct), error, CancellationToken.None));
 
     private static JsonElement Last(string output) => JsonDocument.Parse(output.TrimEnd().Split('\n')[^1]).RootElement.Clone();
 

@@ -4,7 +4,6 @@ using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Foundation.Configuration;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
-using WoD.Sdk.Beta.Be.Scfd.Hosting.Logging;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Handlers;
@@ -16,6 +15,7 @@ using WoD.Sdk.Beta.Be.Mediator;
 using WoD.Sdk.Beta.Be.Mediator.Result;
 using WoD.Sdk.Beta.Be.Mediator.Validation;
 using WoD.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Observability.Logging;
 using WoD.Sdk.Beta.Be.Web.Json;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
@@ -31,7 +31,7 @@ public static partial class HostConfiguration
             options.EnableHttpsRedirection = !builder.Environment.IsDevelopment();
             options.TrustProxiesFrom(builder.Configuration.GetSection("Deployment"));
         });
-        builder.KeepExceptionMessagesOut();
+        builder.KeepExceptionMessagesOut(RefusalStart);
 
         builder.AddSourcesSettings().AddScfdStore().AddScfdAccess();
         builder.Services.AddScfdPostSearch();

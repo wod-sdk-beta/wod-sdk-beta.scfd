@@ -1,10 +1,10 @@
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Console;
-using WoD.Sdk.Beta.Be.Scfd.Hosting.Logging;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Meta;
+using WoD.Sdk.Beta.Be.Observability.Logging;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Sources;
 using WoD.Sdk.Beta.Be.Foundation.Options;
@@ -23,6 +23,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 /// <summary>Extends the host builder and the web application for startup wiring.</summary>
 public static partial class HostConfiguration
 {
+    /// <summary>Holds how every start refusal of SCFD begins; it names settings, migrations and types only.</summary>
+    private const string RefusalStart = "SCFD ";
+
     /// <summary>Binds <c>Scfd:Sources</c>, so the boot and <c>config check</c> refuse an unknown audience.</summary>
     private static WebApplicationBuilder AddSourcesSettings(this WebApplicationBuilder builder)
     {
@@ -51,7 +54,7 @@ public static partial class HostConfiguration
             defaults?.Invoke(options);
         });
         // After the defaults, which register the logger factory this wraps.
-        builder.KeepExceptionMessagesOut();
+        builder.KeepExceptionMessagesOut(RefusalStart);
 
         builder.Services
             .AddMediator(typeof(ScfdModuleAssembly).Assembly)

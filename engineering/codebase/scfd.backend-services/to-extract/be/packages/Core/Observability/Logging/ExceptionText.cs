@@ -1,25 +1,34 @@
+using System.Collections.Immutable;
 using System.Reflection;
 using System.Text;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Logging;
+namespace WoD.Sdk.Beta.Be.Observability.Logging;
 
 /// <summary>Writes an exception as its type, SQLSTATE and stack frames, without its message.</summary>
-/// <remarks>Described in <c>engineering/engineering.md</c> § Exceptions in outputs.</remarks>
 internal static class ExceptionText
 {
-    /// <summary>Holds the first word of SCFD's own start refusals, which this code authors.</summary>
-    private const string RefusalPrefix = "SCFD ";
-
-    /// <summary>Holds the start of core's refusal of a store at another level, which names sets and migrations.</summary>
+    /// <summary>Holds the start of the refusal of a store at another level, which names sets and migrations.</summary>
     private const string LevelRefusalPrefix = "The database does not match this build";
 
     /// <summary>Holds the start of the service container's assembly names; its messages name types only.</summary>
     private const string ContainerAssemblyPrefix = "Microsoft.Extensions.DependencyInjection";
 
     private const int MaxDepth = 10;
+
+    /// <summary>Holds the starts of the refusals a host authors; the crash report and the spans are process-wide too.</summary>
+    private static ImmutableHashSet<string> _refusalStarts = [LevelRefusalPrefix];
+
+    /// <summary>Adds starts of refusals the host authors, for the life of the process.</summary>
+    internal static void KeepRefusals(IReadOnlyCollection<string> starts)
+    {
+        foreach (string start in starts)
+            ArgumentException.ThrowIfNullOrWhiteSpace(start, nameof(starts));
+
+        ImmutableInterlocked.Update(ref _refusalStarts, static (known, added) => known.Union(added), starts);
+    }
 
     /// <summary>Returns the exception's type and frames, then those of each exception inside it.</summary>
     internal static string Of(Exception error) => Write(error, RefusalOf);
@@ -34,8 +43,7 @@ internal static class ExceptionText
     /// <remarks>It names only settings, migrations and types, and without it an operator cannot act.</remarks>
     internal static string? RefusalOf(Exception error) =>
         error is InvalidOperationException
-        && (error.Message.StartsWith(RefusalPrefix, StringComparison.Ordinal)
-            || error.Message.StartsWith(LevelRefusalPrefix, StringComparison.Ordinal)
+        && (_refusalStarts.Any(start => error.Message.StartsWith(start, StringComparison.Ordinal))
             || error.Source?.StartsWith(ContainerAssemblyPrefix, StringComparison.Ordinal) is true)
             ? error.Message
             : null;

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Http.Auth.OAuth2;
 using WoD.Sdk.Beta.Be.Http.Auth.OAuth2ClientCredentials;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 
@@ -8,11 +9,6 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client;
 /// <summary>Points every SCFD broker's HTTP client at the service root and attaches its credential.</summary>
 internal static class ScfdHttp
 {
-    /// <summary>Returns the service root with its trailing slash.</summary>
-    /// <param name="baseAddress">The configured root URL.</param>
-    internal static Uri Root(Uri baseAddress) =>
-        new(baseAddress.AbsoluteUri.EndsWith('/') ? baseAddress.AbsoluteUri : baseAddress.AbsoluteUri + "/");
-
     /// <summary>Sets the client's root and, when the client has one, its API key header.</summary>
     /// <param name="provider">The service provider.</param>
     /// <param name="http">The client being created.</param>
@@ -24,7 +20,7 @@ internal static class ScfdHttp
         if (options.BaseAddress is not { IsAbsoluteUri: true })
             throw new InvalidOperationException("ScfdClientOptions.BaseAddress must be an absolute URL.");
 
-        http.BaseAddress = Root(options.BaseAddress);
+        http.BaseAddress = options.BaseAddress.WithTrailingSlash();
         if (!string.IsNullOrEmpty(options.ApiKey))
             http.DefaultRequestHeaders.Add(ApiKeyAuthenticationDefaults.HeaderName, options.ApiKey);
     }
@@ -64,17 +60,6 @@ internal static class ScfdHttp
             });
         return builder.AddOAuth2ClientCredentials(_ => { });
     }
-
-    private static void WithoutRedirects(this IHttpClientBuilder builder) =>
-        // A followed redirect takes X-Api-Key to whatever host it names; .NET strips only Authorization.
-        // The handler is adjusted, not replaced, so a consumer's own handler, proxy and certificates stay.
-        builder.ConfigurePrimaryHttpMessageHandler((handler, _) =>
-        {
-            if (handler is SocketsHttpHandler { AllowAutoRedirect: true } sockets)
-                sockets.AllowAutoRedirect = false;
-            else if (handler is HttpClientHandler { AllowAutoRedirect: true } client)
-                client.AllowAutoRedirect = false;
-        });
 }
 
 /// <summary>Holds the credential <c>AddScfdClient</c> chose and the broker clients registered before it.</summary>

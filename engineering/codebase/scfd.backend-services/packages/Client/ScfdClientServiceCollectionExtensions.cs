@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using WoD.Sdk.Beta.Be.Http.Auth.OAuth2;
 using WoD.Sdk.Beta.Be.Scfd.Client.Reads;
 using WoD.Sdk.Beta.Be.Scfd.Client.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Client.Sources;
@@ -48,18 +49,10 @@ public static class ScfdClientServiceCollectionExtensions
             .WithCredentials(probe.Identity is not null, RealEstateOptionsName);
     }
 
-    private static void ConfigureClientOptions(OptionsBuilder<ScfdClientOptions> options, Action<ScfdClientOptions> configure)
-    {
+    private static void ConfigureClientOptions(OptionsBuilder<ScfdClientOptions> options, Action<ScfdClientOptions> configure) =>
         options
             .Configure(configure)
-            .Validate(options => options.BaseAddress is { IsAbsoluteUri: true }, "ScfdClientOptions.BaseAddress must be an absolute URL.")
-            .Validate(options => string.IsNullOrEmpty(options.ApiKey) || options.Identity is null, "ScfdClientOptions: set ApiKey or Identity, not both.")
-            .Validate(options => options.Identity is null or { TokenEndpoint.IsAbsoluteUri: true }, "ScfdClientOptions.Identity.TokenEndpoint must be an absolute URL.")
-            .Validate(options => options.Identity is null || !string.IsNullOrWhiteSpace(options.Identity.ClientId), "ScfdClientOptions.Identity.ClientId is required.")
-            .Validate(
-                options => options.Identity is null
-                    || string.IsNullOrWhiteSpace(options.Identity.ClientSecret) != string.IsNullOrWhiteSpace(options.Identity.ClientPrivateKey),
-                "ScfdClientOptions.Identity: set ClientSecret or ClientPrivateKey, exactly one.");
-
-    }
+            .ValidateServiceRoot(options => options.BaseAddress)
+            .ValidateOneCredential(options => options.ApiKey, options => options.Identity)
+            .ValidateOAuth2Client(options => options.Identity);
 }

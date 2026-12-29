@@ -1,6 +1,6 @@
 using Scfd.RealEstate.Api.Configurations;
 using WoD.Sdk.Beta.Be.Meta;
-using WoD.Sdk.Beta.Be.Scfd.Hosting.Logging;
+using WoD.Sdk.Beta.Be.Observability.Logging;
 
 namespace Scfd.RealEstate.Api;
 

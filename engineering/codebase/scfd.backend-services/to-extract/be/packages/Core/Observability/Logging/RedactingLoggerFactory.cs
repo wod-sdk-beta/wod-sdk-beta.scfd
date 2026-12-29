@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Logging;
+namespace WoD.Sdk.Beta.Be.Observability.Logging;
 
 /// <summary>Takes the message of every exception out of each event before the provider's sinks see it.</summary>
 /// <remarks>It wraps the factory, so it holds for every category, the framework's and EF's included.</remarks>
@@ -96,7 +96,7 @@ internal sealed class RedactingLoggerFactory(ILoggerFactory inner) : ILoggerFact
             foreach (var error in carried)
                 _replacements.Add((error.ToString(), ExceptionText.Of(error)));
 
-            // An AppException's message is the error catalogue's text, which an event may carry; a start refusal is SCFD's.
+            // An AppException's message is the error catalogue's text, which an event may carry; a start refusal is the host's.
             _replacements.AddRange(carried.SelectMany(ExceptionText.ChainOf)
                 .Where(error => error is not AppException && ExceptionText.RefusalOf(error) is null
                     && error.Message.Length >= MinMessageLength)
