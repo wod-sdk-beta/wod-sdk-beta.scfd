@@ -13,6 +13,7 @@ public static class ScfdExtractionServiceCollectionExtensions
     public static IServiceCollection AddScfdExtraction(this IServiceCollection services)
     {
         ListingFieldMaps.TryAddTo(services);
+        ApplicationDeadlineMappers.TryAddTo(services);
         services.TryAddSingleton<IPostExtractor, RulesPostExtractor>();
         return services;
     }

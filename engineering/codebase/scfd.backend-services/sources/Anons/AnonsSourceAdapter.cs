@@ -19,7 +19,7 @@ public sealed class AnonsSourceAdapter : ISourceAdapter, IContentSourceConfigura
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [.. new[] { "ru", "uz" }.Select(locale => new ContentSourceSectionDefinition("Events", $"https://{source.Url?.IdnHost}/{locale}/events", locale)
-            { Key = "events", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false })];
+            { Key = "events", IsRestrictedToPath = false })];
 
     /// <inheritdoc />
     public string Key => "anons-uz";

@@ -3,7 +3,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 /// <summary>Refers to what a step does; render is a capability a step requires, never a step.</summary>
 public enum StepRoleType
 {
-    /// <summary>Lists what exists: detail targets, the next page, an enumeration-complete flag.</summary>
+    /// <summary>Lists what exists: detail targets and the next page.</summary>
     Enumerate,
 
     /// <summary>Fetches one post: a page or an API object; yields a capture and its follow-up targets.</summary>

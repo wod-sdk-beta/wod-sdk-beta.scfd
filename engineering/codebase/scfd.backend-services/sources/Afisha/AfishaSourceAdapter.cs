@@ -8,7 +8,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
 
 /// <summary>Declares Afisha's public category, article and known-link check steps.</summary>
-public sealed class AfishaSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
+public sealed partial class AfishaSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
@@ -34,8 +34,6 @@ public sealed class AfishaSourceAdapter : ISourceAdapter, IContentSourceConfigur
                 $"https://{source.Url?.IdnHost}/{AfishaUrls.CollectedLocale}/{section.Key}", AfishaUrls.CollectedLocale)
             {
                 Key = section.Key,
-                // Afisha's pipeline plan declares the sections SCFD collects.
-                ShouldRegisterPassivePipeline = false,
                 // Afisha also publishes category entries at /{locale}/{date}/{slug}.
                 IsRestrictedToPath = false,
             }];

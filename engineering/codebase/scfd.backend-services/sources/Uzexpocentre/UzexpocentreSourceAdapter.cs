@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
 
 /// <summary>Declares the steps that read the venue's explicit exhibition calendar.</summary>
-public sealed class UzexpocentreSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
+public sealed partial class UzexpocentreSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
@@ -19,7 +19,7 @@ public sealed class UzexpocentreSourceAdapter : ISourceAdapter, IContentSourceCo
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [new("Venue calendar", $"https://{source.Url?.IdnHost}/en/menu/krgazmalar-rezhasi", "en")
-            { Key = "calendar", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }];
+            { Key = "calendar", IsRestrictedToPath = false }];
 
     /// <inheritdoc />
     public string Key => "uzexpocentre-uz";

@@ -6,12 +6,19 @@ using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Afisha;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Craftfair;
+using WoD.Sdk.Beta.Be.ScfdAdapters.Uzexpocentre;
 
 namespace Scfd.Tests.Unit.Extraction;
 
 /// <summary>A reader's <c>schemaOrg.{reader}</c> deadlines become typed deadlines of <c>wod.event.v1</c>.</summary>
 public sealed class EventDeadlineTests
 {
+    /// <summary>The mappers of the three sources whose readers record a deadline.</summary>
+    private static readonly ApplicationDeadlineMappers Mappers = new(
+        [new CraftfairSourceAdapter(), new UzexpocentreSourceAdapter(), new AfishaSourceAdapter()]);
+
     [Fact]
     public async Task Extract_ShouldTypeACraftfairDeadline_WithItsPrecisionRawTextAndClosedStatus()
     {
@@ -89,8 +96,9 @@ public sealed class EventDeadlineTests
         });
         var stored = post with { Dates = post.Dates.Where(date => date.RoleType != DateRoleType.Deadline).ToList() };
 
-        var mapped = EventSchemaMapper.Map(stored)!.Value.GetProperty("deadlines");
+        var mapped = EventSchemaMapper.Map(stored, Mappers)!.Value.GetProperty("deadlines");
 
+        EventSchemaMapper.Map(stored)!.Value.GetProperty("deadlines").GetArrayLength().Should().Be(0, "no source supplies a mapper");
         mapped.GetArrayLength().Should().Be(1);
         mapped[0].GetProperty("value").GetString().Should().Be("2026-10-26T23:59:59+05:00");
         mapped[0].GetProperty("status").GetString().Should().Be("closed");
@@ -111,7 +119,7 @@ public sealed class EventDeadlineTests
             ContentProjection = node.GetRawText(), Structured = [node],
         };
 
-        return (await new RulesPostExtractor().ExtractAsync(capture, new())).Data();
+        return (await new RulesPostExtractor(ListingFieldMaps.None, Mappers).ExtractAsync(capture, new())).Data();
     }
 
     private static JsonElement Deadline(PostEnvelope post) => post.Extras["event"].GetProperty("deadlines").EnumerateArray().Single();

@@ -33,7 +33,7 @@ public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IContentSource
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [new("Tashkent apartment rentals", RentCatalog, "und")
             {
-                Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false,
+                Key = "apartments-rent", IsRestrictedToPath = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             }];
 

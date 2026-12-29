@@ -15,6 +15,5 @@
     <InternalsVisibleTo Include="Scfd.Tests.Integration" />
     <InternalsVisibleTo Include="Scfd.Tests.Unit" />
     <InternalsVisibleTo Include="Scfd.Tests.Shared" />
-    <InternalsVisibleTo Include="Scfd.Tests.E2E" />
   </ItemGroup>
 </Project>

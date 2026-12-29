@@ -229,9 +229,9 @@ public sealed class ListingExtractionTests
 
         public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [
-            new("Tashkent long-term apartments", SearchUrl, "und") { Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false },
+            new("Tashkent long-term apartments", SearchUrl, "und") { Key = "apartments-rent", IsRestrictedToPath = false },
             new("Tashkent long-term houses", "https://www.olx.uz/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/", "und")
-                { Key = "houses-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false },
+                { Key = "houses-rent", IsRestrictedToPath = false },
         ];
     }
 }

@@ -6,7 +6,7 @@ using WoD.Sdk.Beta.Be.Platforms.Enums;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Craftfair;
 
 /// <summary>Declares the public Hunarmand event directory and its individual calls.</summary>
-public sealed class CraftfairSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
+public sealed partial class CraftfairSourceAdapter : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourceSectionCatalog
 {
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
@@ -19,7 +19,7 @@ public sealed class CraftfairSourceAdapter : ISourceAdapter, IContentSourceConfi
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [new("Events", $"https://{source.Url?.IdnHost}/events?lang=en", "en")
-            { Key = "events", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }];
+            { Key = "events", IsRestrictedToPath = false }];
 
     /// <inheritdoc />
     public string Key => "craftfair-uz";

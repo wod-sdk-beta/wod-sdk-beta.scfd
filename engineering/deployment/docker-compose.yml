@@ -46,9 +46,6 @@ services:
       Scfd__Integrations__OlxProxy__Username: ${SCFD_OLX_PROXY_USERNAME:-}
       Scfd__Integrations__OlxProxy__Password: ${SCFD_OLX_PROXY_PASSWORD:-}
       Scfd__Integrations__Captcha__Enabled: "false"
-      Scfd__Instagram__AccessToken: ${SCFD_INSTAGRAM_ACCESS_TOKEN:-}
-      Scfd__Instagram__ProfessionalAccountId: ${SCFD_INSTAGRAM_PROFESSIONAL_ACCOUNT_ID:-}
-      Scfd__Instagram__ApiVersion: ${SCFD_INSTAGRAM_API_VERSION:-}
     depends_on:
       database:
         condition: service_healthy

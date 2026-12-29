@@ -19,7 +19,7 @@ public sealed class DomtutSourceAdapter : ISourceAdapter, IContentSourceConfigur
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [new("New developments", $"https://{source.Url?.IdnHost}/catalog-nedvijimosty", "ru")
-            { Key = "new-developments", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }];
+            { Key = "new-developments", IsRestrictedToPath = false }];
 
     /// <inheritdoc />
     public string Key => "domtut-uz";

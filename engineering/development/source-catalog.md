@@ -260,7 +260,6 @@ it, and every gate reads it when it acts, not when the work was queued.
 | AI: tags, extraction, subjects, re-runs, the Post Content Processing stage | the model-processing fragments (`PostgresPostTagsRepository.AutoSql`, `ModeSql`), re-checked at claim | reads as `off`: queues nothing, and drops queued work at claim as mode `off` does; `processing rerun` restores it |
 | Image copies and favicons | the source-asset worker (`PostgresContentSourceAssetRepository`) | gets no favicon queued or claimed; a copy whose post every linking source is off stays queued and unfetched |
 | Delivery | the event writes and the selector scope | writes no event for a post whose every link is an off source |
-| Section staging at boot | `ReconcileScfdContentSourceSectionsAsync` | is skipped |
 
 - Turning off takes the scheduler lock; a step already in flight may finish.
 - Turning on again resumes the source as it was: neither switch changes its status, schedules, sections or

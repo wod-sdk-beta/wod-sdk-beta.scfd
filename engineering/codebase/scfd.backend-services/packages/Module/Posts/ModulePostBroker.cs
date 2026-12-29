@@ -39,6 +39,7 @@ internal sealed partial class ModulePostBroker(
     ListingFieldMaps listingMaps,
     ScfdDbContext db,
     SourceReaders readers,
+    IEnumerable<SignedMediaHosts> signedMediaHosts,
     ILogger<ModulePostBroker> logger) : IPostBroker
 {
     private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);

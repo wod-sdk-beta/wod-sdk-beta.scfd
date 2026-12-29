@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Represents a content source registration in an SCFD host.</summary>
-/// <remarks>Declaring a held key again overwrites the held source's model mode; an operator pauses its pipelines.</remarks>
+/// <remarks>Declaring a held key again updates its name and read method; status, model mode and pipelines stay.</remarks>
 public sealed record ContentSourceRegistration
 {
     /// <summary>Gets the content source's specification.</summary>

@@ -37,7 +37,7 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IContentSource
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) => IsCollected(source)
         ? [new("Tashkent apartment rentals", RentalCatalog, "ru")
             {
-                Key = "apartments-rent", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false,
+                Key = "apartments-rent", IsRestrictedToPath = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             }]
         : [];

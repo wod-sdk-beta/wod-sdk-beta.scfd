@@ -50,14 +50,12 @@ public sealed class Realt24SourceAdapter : ISourceAdapter, IContentSourceConfigu
             {
                 Key = "apartments-rent",
                 IsRestrictedToPath = false,
-                ShouldRegisterPassivePipeline = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             },
             new("Tashkent apartment sales", SaleCatalog, "uz")
             {
                 Key = "apartments-sale",
                 IsRestrictedToPath = false,
-                ShouldRegisterPassivePipeline = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             },
         ];

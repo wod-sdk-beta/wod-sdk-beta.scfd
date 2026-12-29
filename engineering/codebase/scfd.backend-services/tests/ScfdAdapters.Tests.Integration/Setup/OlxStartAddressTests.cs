@@ -65,7 +65,7 @@ public sealed class OlxStartAddressTests
             kept = $"""
                 SELECT concat_ws(E'\n', (SELECT string_agg(s.xmin || to_jsonb(s)::text, '') FROM scfd.schedules s WHERE s.pipeline_id = '{pipelineId}' AND s.type = 'capture'),
                     (SELECT string_agg(l.id || f.xmin::text || to_jsonb(f)::text, '') FROM scfd.post_links l JOIN scfd.post_link_pipelines f ON f.link_id = l.id WHERE f.pipeline_id = '{pipelineId}'),
-                    (SELECT string_agg(r.xmin || to_jsonb(r)::text, '' ORDER BY r.id) FROM scfd.runs r))
+                    (SELECT string_agg(r.xmin || (to_jsonb(r) - 'is_enumeration_complete')::text, '' ORDER BY r.id) FROM scfd.runs r))
                 """;
             stored = await before.ScalarAsync<string>(kept);
         }

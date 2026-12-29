@@ -37,7 +37,7 @@ public sealed class GenericSourceAdapter : ISourceAdapter, IContentSourceSection
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) => ReadMethod == ContentSourceReadMethod.Sitemap
         ? [new("Sitemap", $"https://{source.Url.IdnHost}/sitemap.xml", "und")
-            { Key = "sitemap", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }]
+            { Key = "sitemap", IsRestrictedToPath = false }]
         : [];
 
     /// <inheritdoc />

@@ -23,6 +23,7 @@ public sealed class MigrationMarkerTests
         ["109-post-search-terms"] = "v0.4.32",
         ["111-overview-count-indexes"] = "v0.4.32",
         ["114-drop-source-pause"] = "v0.4.32",
+        ["116-drop-enumeration-complete"] = "v0.4.32",
     };
 
     [Fact]

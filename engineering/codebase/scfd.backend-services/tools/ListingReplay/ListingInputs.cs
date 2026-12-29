@@ -107,7 +107,7 @@ internal static class ListingInputs
 	internal static async Task ReplayJoymeeAsync(string file, ReplayReport report)
 	{
 		var reader = new JoymeeCaptureReader();
-		var extractor = new RulesPostExtractor(ReplayReport.Maps);
+		var extractor = new RulesPostExtractor(ReplayReport.Maps, ApplicationDeadlineMappers.None);
 		var request = new ExtractionRequest { AiModeType = AiModeType.Off };
 		int rowNumber = 0;
 		foreach (JsonElement row in Rows(file, JoymeeName))

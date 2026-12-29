@@ -1,11 +1,11 @@
 using System.Text.RegularExpressions;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
 using WoD.Sdk.Beta.Be.Foundation.Text;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Posts.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -22,7 +22,7 @@ internal sealed partial class ModulePostBroker
     private static readonly Regex DuplicateNumbers = new(@"\p{Nd}+", RegexOptions.CultureInvariant);
 
     /// <summary>Rechecks a changed reading and the copies that depended on it, inside the posts lock.</summary>
-    private static async Task RefreshDuplicatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now, CancellationToken ct)
+    private async Task RefreshDuplicatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now, CancellationToken ct)
     {
         var recheck = new List<Guid> { linkId };
         foreach (var copy in await PostgresPostDuplicateRepository.DeleteForLinkAsync(connection, transaction, linkId, ct))
@@ -47,7 +47,7 @@ internal sealed partial class ModulePostBroker
     }
 
     /// <summary>Finds the link's best match by projection hash, among given links and, when asked, by text.</summary>
-    private static async Task<(Guid LinkId, float Score)?> FindContentMatchAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    private async Task<(Guid LinkId, float Score)?> FindContentMatchAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
         Guid linkId, IReadOnlyCollection<Guid> givenLinkIds, bool isTextSearched, CancellationToken ct)
     {
         if (await PostgresPostDuplicateRepository.ReadReadingAsync(connection, transaction, linkId, ct) is not { } raw)
@@ -78,7 +78,7 @@ internal sealed partial class ModulePostBroker
         return best;
     }
 
-    private static float ContentSimilarity(PostEnvelope incoming, string normalized, PostEnvelope candidate, bool isExactProjection)
+    private float ContentSimilarity(PostEnvelope incoming, string normalized, PostEnvelope candidate, bool isExactProjection)
     {
         if (!NumberSignature(incoming).AsSpan().SequenceEqual(NumberSignature(candidate))
             || !PostDuplicateRules.HasSameContacts(incoming, candidate)
@@ -106,7 +106,7 @@ internal sealed partial class ModulePostBroker
         return total == 0 ? 0 : Math.Min(.999f, (float)shared / total);
     }
 
-    private static bool IsSameMedia(PostMedia first, PostMedia second)
+    private bool IsSameMedia(PostMedia first, PostMedia second)
     {
         if (first.Type != second.Type)
             return false;
@@ -116,12 +116,11 @@ internal sealed partial class ModulePostBroker
         return string.Equals(MediaAddress(first.Url), MediaAddress(second.Url), StringComparison.Ordinal);
     }
 
-    private static string MediaAddress(string value)
+    private string MediaAddress(string value)
     {
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
             return value;
-        if (uri.IdnHost.EndsWith(InstagramConstants.CdnHostSuffix, StringComparison.Ordinal)
-            || uri.IdnHost.EndsWith(InstagramConstants.FacebookCdnHostSuffix, StringComparison.Ordinal))
+        if (signedMediaHosts.Any(hosts => hosts.Suffixes.Any(suffix => uri.IdnHost.EndsWith(suffix, StringComparison.Ordinal))))
             return uri.AbsolutePath;
 
         return NormalizeUrl(value);

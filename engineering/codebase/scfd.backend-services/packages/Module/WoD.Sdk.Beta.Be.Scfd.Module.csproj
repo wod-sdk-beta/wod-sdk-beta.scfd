@@ -23,7 +23,6 @@
     <ProjectReference Include="../../to-extract/ai/packages/Abstractions/WoD.Sdk.Beta.Be.Ai.Abstractions.ToExtract.csproj" />
     <ProjectReference Include="../../to-extract/ai/packages/Budgets/WoD.Sdk.Beta.Be.Ai.Budgets.ToExtract.csproj" />
     <ProjectReference Include="..\..\sources\Collection\WoD.Sdk.Beta.Be.Scfd.Collection.csproj" />
-    <ProjectReference Include="../../to-extract/eca/packages/SocialMedia/Abstractions/WoD.Sdk.Beta.Be.Eca.SocialMedia.Abstractions.ToExtract.csproj" />
   </ItemGroup>
   <!-- SQL migrations ship embedded (logical name "Migrations/NNN-name/Apply.sql"), resolved by the SDK migrator. -->
   <ItemGroup>

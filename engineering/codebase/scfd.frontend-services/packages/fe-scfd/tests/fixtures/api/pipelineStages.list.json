@@ -36,8 +36,7 @@
           "url": "https://events.example.test/sitemap.xml",
           "locale": "und",
           "key": "sitemap",
-          "isRestrictedToPath": false,
-          "shouldRegisterPassivePipeline": false
+          "isRestrictedToPath": false
         },
         "processorKeys": [],
         "processorLabels": {},

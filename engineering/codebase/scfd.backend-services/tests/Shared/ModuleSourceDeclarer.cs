@@ -100,12 +100,6 @@ public sealed class ModuleSourceDeclarer : IContentSourceDeclarer
         if (model is not Result<ContentSourceModel>.Success { Value: var source })
             return model;
 
-        if (isNew)
-        {
-            await scope.GetRequiredService<ContentSourceSectionRegistration>().StageAsync(source, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
         await transaction.CommitAsync(cancellationToken);
         host?.MakeContentSourceEligible(storedId);
 

@@ -63,7 +63,7 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IContentSourceCon
     private static ContentSourceSectionDefinition Section(string key, string name, string url, string domain) =>
         new(name, url, "und")
         {
-            Key = key, IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false, ImpliedTags = new SectionImpliedTags("listing", domain),
+            Key = key, IsRestrictedToPath = false, ImpliedTags = new SectionImpliedTags("listing", domain),
         };
 
     /// <inheritdoc />

@@ -15,10 +15,16 @@ public static class EventSchemaMapper
         Converters = { new StrictEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    /// <summary>Maps an event envelope into <c>wod.event.v1</c>, or returns null for another post kind.</summary>
+    /// <summary>Maps an event envelope with no site deadline mappers, so its typed dates state every deadline.</summary>
     /// <param name="envelope">The deterministic base-envelope reading.</param>
     /// <returns>The <c>wod.event.v1</c> payload.</returns>
-    public static JsonElement? Map(PostEnvelope envelope)
+    public static JsonElement? Map(PostEnvelope envelope) => Map(envelope, ApplicationDeadlineMappers.None);
+
+    /// <summary>Maps an event envelope into <c>wod.event.v1</c>, or returns null for another post kind.</summary>
+    /// <param name="envelope">The deterministic base-envelope reading.</param>
+    /// <param name="deadlineMappers">Read a deadline from the reader's evidence when no typed date states one.</param>
+    /// <returns>The <c>wod.event.v1</c> payload.</returns>
+    public static JsonElement? Map(PostEnvelope envelope, ApplicationDeadlineMappers deadlineMappers)
     {
         if (envelope.Type != PostType.Event) return null;
 
@@ -29,7 +35,7 @@ public static class EventSchemaMapper
             description = envelope.Text,
             starts = Date(envelope, DateRoleType.Start),
             ends = Date(envelope, DateRoleType.End),
-            deadlines = Deadlines(envelope),
+            deadlines = Deadlines(envelope, deadlineMappers),
             postedAt = envelope.PostedAt,
             organizer = envelope.FieldSources.ContainsKey("organizer") ? envelope.Author : null,
             place = envelope.Location,
@@ -71,10 +77,10 @@ public static class EventSchemaMapper
     }
 
     /// <summary>Lists the stated application deadlines, empty when none is stated.</summary>
-    private static object[] Deadlines(PostEnvelope envelope)
+    private static object[] Deadlines(PostEnvelope envelope, ApplicationDeadlineMappers deadlineMappers)
     {
         var dates = envelope.Dates.Where(value => value.RoleType == DateRoleType.Deadline).ToList();
-        if (dates.Count == 0 && envelope.Extras.TryGetValue("schemaOrg", out var node) && ApplicationDeadlines.Read(node) is { } stored)
+        if (dates.Count == 0 && envelope.Extras.TryGetValue("schemaOrg", out var node) && deadlineMappers.Read(node) is { } stored)
             dates.Add(stored);
 
         return dates.Select(date => (object)new

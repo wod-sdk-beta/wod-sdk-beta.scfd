@@ -87,6 +87,8 @@ reads, merge and unmerge; `AddScfdPosts()` registers the PostgreSQL implementati
 - `PostDuplicateRules` (`packages/Abstractions/Posts`), shared with the fake, says which readings are never one post by
   their text alone: other contacts, another number signature (dates and prices), or a link that is a reply or a part of a
   post. The intake's candidate query compares the contacts in SQL (`link_readings.contacts`), to the same effect
+- The duplicate check compares two media addresses by their path alone on a host whose addresses a source's package names
+  as signed per request (`SignedMediaHosts`); a host composed without that package compares the whole address
 - `NumberSignature` hashes the names its members had before v0.4.1 (`role`, `precision`, `certainty`, `yearInferred`, `negotiable`), so
   every `num_sig` an older store holds still matches a new capture of the same post
 - `WriteTagsAsync`: the answer is keyed by `(post_id, content_hash)`; the write-back keeps the title and text, so its

@@ -178,27 +178,6 @@ public sealed class PlannedSetupTests
     }
 
     [Fact]
-    public async Task OcharoSetup_ShouldGiveTheSamePlan_WhenBootRunsBeforeOrAfterIt()
-    {
-        await using TestDatabase bootFirst = await SetupHost.NewDatabaseAsync(), setupFirst = await SetupHost.NewDatabaseAsync();
-        await using (var host = await StartAsync(bootFirst))
-        {
-            await host.Provider.ReconcileScfdContentSourceSectionsAsync([.. host.EligibleSourceIds], CancellationToken.None);
-            await OcharoAsync(host, schedules: false);
-        }
-        await using (var host = await StartAsync(setupFirst))
-        {
-            await OcharoAsync(host, schedules: false);
-            await host.Provider.ReconcileScfdContentSourceSectionsAsync([.. host.EligibleSourceIds], CancellationToken.None);
-        }
-
-        var plans = await PipelinePlanSnapshot.PlansAsync(bootFirst);
-
-        plans.Split('\n').Where(line => line.StartsWith("afisha_website", StringComparison.Ordinal)).Should().HaveCount(2, "boot creates no pipeline for the concerts section");
-        (await PipelinePlanSnapshot.PlansAsync(setupFirst)).Should().Be(plans);
-    }
-
-    [Fact]
     public async Task Setup_ShouldKeepTheOperatorsSwitchAndValues_WhenAnotherProductAsksForSchedules()
     {
         await using var host = await StartAsync();

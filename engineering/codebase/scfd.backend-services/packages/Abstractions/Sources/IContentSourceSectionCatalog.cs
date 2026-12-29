@@ -16,9 +16,6 @@ public sealed record ContentSourceSectionDefinition(string Label, string Url, st
     /// <summary>Gets whether each discovered URL must start under the listing path.</summary>
     public bool IsRestrictedToPath { get; init; } = true;
 
-    /// <summary>Gets whether source registration creates a passive pipeline for this section.</summary>
-    public bool ShouldRegisterPassivePipeline { get; init; } = true;
-
     /// <summary>Gets the tags the host writes in code on every post this section supplies, or none.</summary>
     public SectionImpliedTags? ImpliedTags { get; init; }
 }

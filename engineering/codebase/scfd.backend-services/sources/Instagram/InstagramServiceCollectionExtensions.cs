@@ -31,6 +31,7 @@ public static class InstagramServiceCollectionExtensions
         services.AddSingleton(provider => new SourceReaderBinding(
             provider.GetServices<ISourceAdapter>().OfType<InstagramSourceAdapter>().Single(), ContentSourceReadMethod.Api));
         services.TryAddEnumerable(ServiceDescriptor.Transient<IStepBroker, InstagramStepBroker>());
+        services.AddSingleton(InstagramMedia.SignedHosts);
         return services.AddOptions<InstagramOptions>();
     }
 }

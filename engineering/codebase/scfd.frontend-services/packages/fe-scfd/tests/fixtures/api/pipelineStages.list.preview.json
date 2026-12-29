@@ -48,8 +48,7 @@
           "url": "https://listings.example.test/rent",
           "locale": "en",
           "key": "rent",
-          "isRestrictedToPath": true,
-          "shouldRegisterPassivePipeline": false
+          "isRestrictedToPath": true
         },
         "processorKeys": [],
         "processorLabels": {},

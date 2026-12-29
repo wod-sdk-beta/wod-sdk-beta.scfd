@@ -31,7 +31,7 @@ public sealed class CaexSourceAdapter : ISourceAdapter, IContentSourceConfigurat
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
         [new("Venue calendar", $"https://{Host}{CalendarPath}/", "und")
-            { Key = "calendar", IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false }];
+            { Key = "calendar", IsRestrictedToPath = false }];
 
     /// <inheritdoc />
     public AdapterDescriptor Describe(ContentSourceModel source) => new()

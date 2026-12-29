@@ -5,12 +5,12 @@ so it reads no `Scfd:Instagram` setting and `ocharo setup` adds no Instagram rou
 ([Ocharo provisioning](deployment.md#provisioning-ocharo-on-a-target)). This page describes a host that composes the collector
 and registers its accounts.
 
-Use only the test Meta account in local experiments or Wheelhouse target `harvest-dev`. Production needs a separate
+Use only the test Meta account in local experiments. Production needs a separate
 account and token. Do not place tokens in source control, frontend bundles, URLs or logs.
 
 ## Connection configuration
 
-Wheelhouse Settings/Secrets or a protected local `appsettings.Local.json` supplies only:
+The composing host's secret store or a protected local `appsettings.Local.json` supplies only:
 
 ```ini
 Scfd__Instagram__AccessToken=<secret>
@@ -20,7 +20,7 @@ Scfd__Instagram__BaseAddress=https://graph.facebook.com/
 Scfd__Instagram__RequestsPerHour=120
 ```
 
-`AccessToken` is secret/write-only in Wheelhouse. Account ID and API version describe the connection. Never use a
+`AccessToken` is a secret. Account ID and API version describe the connection. Never use a
 Facebook Page ID in place of the professional Instagram account ID. An absent or invalid connection reports
 configuration required; declaring a source itself makes no network requests.
 

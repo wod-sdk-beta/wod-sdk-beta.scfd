@@ -66,6 +66,6 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, IContentSourceConfig
     private static ContentSourceSectionDefinition Section(string key, string name, string url, string domain) =>
         new(name, url, "ru")
         {
-            Key = key, IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false, ImpliedTags = new SectionImpliedTags("listing", domain),
+            Key = key, IsRestrictedToPath = false, ImpliedTags = new SectionImpliedTags("listing", domain),
         };
 }

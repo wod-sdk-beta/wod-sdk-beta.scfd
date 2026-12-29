@@ -43,7 +43,6 @@ public sealed partial class HataSourceAdapter : ISourceAdapter, IContentSourceCo
         {
             Key = "apartments-rent",
             IsRestrictedToPath = false,
-            ShouldRegisterPassivePipeline = false,
             ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
         }];
     }

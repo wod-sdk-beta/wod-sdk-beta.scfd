@@ -67,7 +67,7 @@ internal sealed class ConsoleFixtureAdapter : ISourceAdapter, IContentSourceSect
 
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [new("Rent", Section, "en") { Key = "rent", ShouldRegisterPassivePipeline = false }];
+        [new("Rent", Section, "en") { Key = "rent" }];
 
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
