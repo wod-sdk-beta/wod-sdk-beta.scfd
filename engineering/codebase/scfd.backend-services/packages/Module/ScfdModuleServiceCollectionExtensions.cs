@@ -13,6 +13,10 @@ using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Identity.ApiKeys;
 using WoD.Sdk.Beta.Be.Observability.HealthChecks;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Errors;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiKeys;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
@@ -26,12 +30,16 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
+using WoD.Sdk.Beta.Be.Scfd.Module.Store;
+using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
+using WoD.Sdk.Beta.Be.Web.ErrorTranslation;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module;
 
@@ -48,6 +56,7 @@ public static class ScfdModuleServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddUtcClock();
+        services.AddErrorTexts(typeof(ScfdErrorText).Assembly, typeof(ScfdModuleAssembly).Assembly, typeof(PageTexts).Assembly);
         services.AddKeyedSingleton(ScfdModuleConstants.ServiceKey, (provider, _) =>
             ScfdEnumMappings.CreateDataSource(provider.GetRequiredService<IOptions<ScfdModuleOptions>>().Value.ConnectionString));
         // Keyed by the set's own name, so the migration set opens its connections here, never on the host's database.
@@ -61,16 +70,22 @@ public static class ScfdModuleServiceCollectionExtensions
             // EF caches a model per context type; a host that composes sources gets a model of its own sources.
             .ReplaceService<IModelCacheKeyFactory, ScfdModelCacheKeyFactory>()
             // Added to this context alone: the sdk's registration would attach it to every context of the host.
-            .AddInterceptors(new AuditInterceptor(provider.GetRequiredService<TimeProvider>())));
+            .AddInterceptors(new AuditInterceptor(provider.GetRequiredService<TimeProvider>())),
+            // Built once per host: they hold singletons alone, and a build per scope cost more than the context.
+            optionsLifetime: ServiceLifetime.Singleton);
         services.AddDatabaseBespokeMigrationSet(ScfdModuleConstants.MigrationSetName, typeof(ScfdModuleAssembly).Assembly, migrations =>
         {
             migrations.Provider = DatabaseProvider.Postgres;
             migrations.Version = MigrationVersionMapper.ToVersion(typeof(ScfdModuleAssembly).Assembly);
-            migrations.RenamedFrom(ScfdModuleConstants.FormerMigrationSetName);
         });
-        services.AddFluentValidatorsFromAssemblies(typeof(ScfdModuleAssembly).Assembly,
-            typeof(IContentPublisherRepository).Assembly);
+        services.RefuseEarlierStores();
+        services.AddSingletonValidatorsFromAssemblies(typeof(ScfdModuleAssembly).Assembly,
+            typeof(IContentPublisherRepository).Assembly, typeof(ScfdValidationAssembly).Assembly);
+        // The validators take these two, so both live as long as the host.
+        services.TryAddSingleton<IPipelineCapabilities, ModulePipelineCapabilities>();
+        services.TryAddSingleton<IDeliveryCapabilities, ModuleDeliveryCapabilities>();
         services.TryAddScoped<IContentPublisherRepository, PostgresContentPublisherRepository>();
+        services.TryAddScoped<IContentPublisherTextRepository, PostgresContentPublisherTextRepository>();
         services.TryAddScoped<IContentSourceRepository, PostgresContentSourceRepository>();
         services.TryAddScoped<IContentSourceCategoryRepository, PostgresContentSourceCategoryRepository>();
         services.AddScoped<IContentSourceSettingsRepository, PostgresContentSourceSettingsRepository>();

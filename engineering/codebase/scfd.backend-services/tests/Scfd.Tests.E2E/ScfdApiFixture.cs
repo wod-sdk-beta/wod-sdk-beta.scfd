@@ -1,5 +1,6 @@
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using System.Net.Http.Headers;
+using Microsoft.AspNetCore.RateLimiting;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Configurations;
 using WoD.Sdk.Beta.Be.Scfd.Module.Search;
 using Scfd.Tests.Shared;
@@ -72,6 +73,8 @@ public sealed class ScfdApiFixture : IAsyncLifetime
             ConfigureServicesHook = collection =>
             {
                 collection.AddFakeFiles().BindEveryGenericReader();
+                // The whole run calls one host from one address, more often than the 600 requests a minute a caller may make.
+                collection.PostConfigure<RateLimiterOptions>(limits => limits.GlobalLimiter = null);
                 collection.AddControllers().AddApplicationPart(typeof(PostSearchEngineProbeController).Assembly);
                 collection.AddOptions<PostSearchOptions>().BindConfiguration(PostSearchOptions.SectionName);
                 services?.Invoke(collection);

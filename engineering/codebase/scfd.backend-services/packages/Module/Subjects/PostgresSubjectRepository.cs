@@ -142,7 +142,7 @@ internal static partial class PostgresSubjectRepository
             """, ("subject", subjectId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
-            offers.Add((reader.GetGuid(0), SubjectJson.Object(reader.GetString(1))));
+            offers.Add((reader.GetGuid(0), SubjectJson.Object(reader, 1)));
 
         return offers;
     }
@@ -171,7 +171,7 @@ internal static partial class PostgresSubjectRepository
                 Id = reader.GetGuid(0), SubjectId = reader.GetGuid(1), Label = reader.GetString(2), Starts = reader.GetFieldValue<DateOnly>(3),
                 Ends = reader.IsDBNull(4) ? null : reader.GetFieldValue<DateOnly>(4), Precision = reader.GetString(5),
                 Certainty = reader.GetString(6), IsPredicted = reader.GetBoolean(7), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(8)),
-                Place = reader.IsDBNull(9) ? null : SubjectJson.Object(reader.GetString(9)), History = SubjectJson.Array(reader.GetString(10)),
+                Place = reader.IsDBNull(9) ? null : SubjectJson.Object(reader, 9), History = SubjectJson.Array(reader, 10),
                 CreatedAt = reader.GetFieldValue<DateTimeOffset>(11), UpdatedAt = reader.GetFieldValue<DateTimeOffset>(12),
             });
 
@@ -284,7 +284,7 @@ internal static partial class PostgresSubjectRepository
     {
         Id = reader.GetGuid(0), SubjectType = reader.GetString(1), Name = reader.GetString(2),
         NameKey = reader.GetString(3), Aliases = [.. reader.GetFieldValue<string[]>(4)], AliasKeys = [.. reader.GetFieldValue<string[]>(5)],
-        PrimaryDomain = reader.IsDBNull(6) ? null : reader.GetString(6), Facts = SubjectJson.Object(reader.GetString(7)),
+        PrimaryDomain = reader.IsDBNull(6) ? null : reader.GetString(6), Facts = SubjectJson.Object(reader, 7),
         Status = SubjectJson.Read<SubjectStatus>(reader.GetString(8)), Cadence = reader.GetString(9), CadenceConfidence = reader.GetDecimal(10),
         FirstSeenAt = reader.GetFieldValue<DateTimeOffset>(11), LastSeenAt = reader.GetFieldValue<DateTimeOffset>(12),
         MergedInto = reader.IsDBNull(13) ? null : reader.GetGuid(13), CreatedAt = reader.GetFieldValue<DateTimeOffset>(14),

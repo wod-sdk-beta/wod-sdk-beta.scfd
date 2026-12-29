@@ -54,7 +54,7 @@ internal static class PostgresPostExtractionRepository
         if (!await reader.ReadAsync(ct))
             return null;
 
-        return new ExtractionTags(reader.GetString(0), PostgresPostTagsRepository.Read(reader.GetString(1), new List<PostTagsDomain>()),
+        return new ExtractionTags(reader.GetString(0), StoreJson.Read(reader, 1, new List<PostTagsDomain>()),
             reader.IsDBNull(2) ? null : reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3),
             reader.IsDBNull(4) ? null : reader.GetString(4));
     }
@@ -81,7 +81,7 @@ internal static class PostgresPostExtractionRepository
 
         return new PostExtractionRecord(postId, contentHash, PostExtractionConstants.ListingUseCase, reader.GetInt32(0), ExtractionStatus.Done,
             Error: null, reader.IsDBNull(1) ? null : reader.GetInt32(1), PromptHash: null, InferenceId: null, reader.IsDBNull(2) ? null : reader.GetString(2),
-            new ValidatedExtraction(JsonElement.Parse(reader.GetString(4)), reader.GetString(3), PostgresPostTagsRepository.Read(reader.GetString(5), new List<PostTagsFlag>())),
+            new ValidatedExtraction(StoreJson.Deserialize<JsonElement>(reader, 4, JsonSerializerOptions.Default), reader.GetString(3), StoreJson.Read(reader, 5, new List<PostTagsFlag>())),
             Attempts: 1, RetryAtUtc: null, Claim: null, ReadAtUtc: null, CostMicroUsd: 0);
     }
 

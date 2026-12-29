@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
@@ -76,7 +78,7 @@ internal static class PostgresSubscriptionRepository
         await using var command = connection.Command(transaction, "SELECT content_source_id,scope::text FROM scfd.pipelines WHERE id=@pipeline", ("pipeline", pipelineId));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
-        return await reader.ReadAsync(ct) ? (reader.GetGuid(0), StoreJson.Read(reader.GetString(1), new PipelineScope())) : null;
+        return await reader.ReadAsync(ct) ? (reader.GetGuid(0), StoreJson.Read(reader, 1, new PipelineScope())) : null;
     }
 
     /// <summary>Reads whether the tenant has a subscription of the name that is not archived.</summary>
@@ -158,8 +160,9 @@ internal static class PostgresSubscriptionRepository
                 ItemId = reader.GetString(3), Type = reader.GetString(4), OccurredAt = reader.GetFieldValue<DateTimeOffset>(5),
                 PostId = reader.IsDBNull(6) ? null : reader.GetGuid(6), Revision = reader.IsDBNull(7) ? null : reader.GetInt32(7),
                 LinkId = reader.IsDBNull(8) ? null : reader.GetGuid(8), RunId = reader.IsDBNull(9) ? null : reader.GetGuid(9),
-                Reason = reader.IsDBNull(10) ? null : reader.GetString(10), Payload = reader.IsDBNull(11) ? null : reader.GetString(11),
-                Matched = reader.IsDBNull(12) ? null : reader.GetString(12),
+                Reason = reader.IsDBNull(10) ? null : reader.GetString(10),
+                Payload = reader.IsDBNull(11) ? null : StoreJson.Deserialize<JsonElement>(reader, 11, JsonSerializerOptions.Default),
+                Matched = reader.IsDBNull(12) ? null : StoreJson.Deserialize<StoredMatch>(reader, 12, JsonOptionsConstants.Default),
             }, ct, ("subscription", subscriptionId), ("tx", transactionId.ToString(CultureInfo.InvariantCulture)), ("row", rowId), ("limit", take));
     }
 
@@ -207,9 +210,9 @@ internal static class PostgresSubscriptionRepository
         {
             Id = reader.GetGuid(0), TenantId = reader.GetGuid(1), Type = reader.GetString(2), Status = reader.GetString(3),
             Name = reader.IsDBNull(4) ? null : reader.GetString(4),
-            Selector = reader.IsDBNull(5) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(5)),
+            Selector = reader.IsDBNull(5) ? null : PostgresSelectorRepository.ReadSelector(reader, 5),
             Version = reader.IsDBNull(6) ? null : reader.GetInt32(6), Schema = reader.IsDBNull(7) ? null : reader.GetString(7),
-            Context = StoreJson.Read(reader.GetString(8), new Dictionary<string, string>()),
+            Context = StoreJson.Read(reader, 8, new Dictionary<string, string>()),
         };
     }
 
@@ -274,7 +277,7 @@ internal static class PostgresSubscriptionRepository
                   WHERE l.post_id=@post AND l.retired_at IS NULL AND f.pipeline_id=p.id))
             """, reader => new ChannelSubscription(reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2),
                 reader.GetBoolean(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetBoolean(5), reader.GetGuid(6),
-                StoreJson.Read(reader.GetString(7), new PipelineScope()), reader.IsDBNull(8) ? null : reader.GetString(8)), ct, ("post", postId), ("received", shouldReadReceived), ("pipelines", pipelines?.ToArray()));
+                StoreJson.Read(reader, 7, new PipelineScope()), reader.IsDBNull(8) ? null : reader.GetString(8)), ct, ("post", postId), ("received", shouldReadReceived), ("pipelines", pipelines?.ToArray()));
     }
 
     /// <summary>Reads the active subscriptions whose log holds the post and last matched it, oldest first.</summary>
@@ -293,7 +296,7 @@ internal static class PostgresSubscriptionRepository
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             holders.Add((reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetGuid(2),
-                StoreJson.Read(reader.GetString(3), new PipelineScope())));
+                StoreJson.Read(reader, 3, new PipelineScope())));
 
         return holders;
     }
@@ -353,13 +356,13 @@ internal static class PostgresSubscriptionRepository
     {
         Id = reader.GetGuid(0), TenantId = reader.GetGuid(1), PipelineId = reader.IsDBNull(2) ? null : reader.GetGuid(2),
         Type = Enum.Parse<SubscriptionType>(reader.GetString(9), true),
-        ModeType = DeliveryModeType.Pull, Context = StoreJson.Read(reader.GetString(3), new Dictionary<string, string>()),
+        ModeType = DeliveryModeType.Pull, Context = StoreJson.Read(reader, 3, new Dictionary<string, string>()),
         Schema = reader.IsDBNull(4) ? null : reader.GetString(4), BackfillModeType = Enum.Parse<BackfillModeType>(reader.GetString(5), true),
         Status = Enum.Parse<SubscriptionStatus>(reader.GetString(6), true), CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(7),
         FilterKey = reader.IsDBNull(8) ? null : reader.GetString(8),
         Name = reader.IsDBNull(10) ? null : reader.GetString(10),
-        Selector = reader.IsDBNull(11) ? null : PostgresSelectorRepository.ReadSelector(reader.GetString(11)),
+        Selector = reader.IsDBNull(11) ? null : PostgresSelectorRepository.ReadSelector(reader, 11),
         SelectorVersion = reader.IsDBNull(12) ? null : reader.GetInt32(12),
-        Rules = StoreJson.Read<string[]>(reader.GetString(13), []),
+        Rules = StoreJson.Read<string[]>(reader, 13, []),
     };
 }

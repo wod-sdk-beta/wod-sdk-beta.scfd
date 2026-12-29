@@ -274,7 +274,7 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
                 continue;
             }
 
-            var post = ReadEnvelope(reader.GetString(5));
+            var post = ReadEnvelope(reader, 5);
 
             if (post is null)
             {
@@ -306,11 +306,11 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
     private static bool IsExternalUrl(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http" && uri.UserInfo.Length == 0;
 
-    private static PostEnvelope? ReadEnvelope(string value)
+    private static PostEnvelope? ReadEnvelope(NpgsqlDataReader reader, int ordinal)
     {
         try
         {
-            return JsonSerializer.Deserialize<PostEnvelope>(value, JsonOptionsConstants.Default);
+            return StoreJson.Deserialize<PostEnvelope>(reader, ordinal, JsonOptionsConstants.Default);
         }
         catch (JsonException)
         {

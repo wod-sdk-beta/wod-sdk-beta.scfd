@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Serialization.Converters;
 using WoD.Sdk.Beta.Be.Foundation.Text;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
@@ -101,12 +103,12 @@ internal static class SubjectJson
     internal static string AnswerWire<T>(T value) where T : struct, Enum => JsonSerializer.SerializeToElement(value, EvidenceWire.Options).GetString()!;
 
     /// <summary>Parses a jsonb object column, or returns an empty object.</summary>
-    internal static JsonObject Object(string? json) =>
-        string.IsNullOrWhiteSpace(json) ? new JsonObject() : JsonNode.Parse(json) as JsonObject ?? new JsonObject();
+    internal static JsonObject Object(NpgsqlDataReader reader, int ordinal) =>
+        StoreJson.Deserialize<JsonNode>(reader, ordinal, JsonSerializerOptions.Default) as JsonObject ?? new JsonObject();
 
     /// <summary>Parses a jsonb array column, or returns an empty array.</summary>
-    internal static JsonArray Array(string? json) =>
-        string.IsNullOrWhiteSpace(json) ? new JsonArray() : JsonNode.Parse(json) as JsonArray ?? new JsonArray();
+    internal static JsonArray Array(NpgsqlDataReader reader, int ordinal) =>
+        StoreJson.Deserialize<JsonNode>(reader, ordinal, JsonSerializerOptions.Default) as JsonArray ?? new JsonArray();
 
     /// <summary>Reads a string at a path of object keys, or null.</summary>
     internal static string? Text(JsonNode? node, params string[] path)

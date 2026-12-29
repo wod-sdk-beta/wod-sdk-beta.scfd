@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
@@ -36,7 +35,7 @@ internal static partial class PostgresPipelineRepository
             return (false, null);
 
         return (true, reader.IsDBNull(1) ? null
-            : JsonSerializer.Deserialize<PipelineTargetSelection>(reader.GetString(1), JsonOptionsConstants.Default));
+            : StoreJson.Deserialize<PipelineTargetSelection>(reader, 1, JsonOptionsConstants.Default));
     }
 
     /// <summary>Reads the one pipeline of a source key and section url; null when none or more than one has them.</summary>

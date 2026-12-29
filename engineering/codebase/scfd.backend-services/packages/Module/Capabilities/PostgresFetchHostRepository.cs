@@ -48,7 +48,6 @@ internal sealed class PostgresFetchHostRepository(
             read.Parameters.AddWithValue(host);
             await using var reader = await read.ExecuteReaderAsync(cancellationToken);
             await reader.ReadAsync(cancellationToken);
-            string robots = reader.GetString(8);
             string? reason = reader.IsDBNull(3) ? null : reader.GetString(3);
             var state = new FetchHostState
             {
@@ -62,7 +61,7 @@ internal sealed class PostgresFetchHostRepository(
                 AdaptiveDelayMilliseconds = reader.GetInt32(5),
                 MinimumDelayMilliseconds = reader.GetInt32(6),
                 CrawlDelaySeconds = reader.IsDBNull(7) ? null : reader.GetInt32(7),
-                Robots = JsonSerializer.Deserialize<Dictionary<string, RobotsAnswer>>(robots, JsonOptionsConstants.Default) ?? [],
+                Robots = StoreJson.Deserialize<Dictionary<string, RobotsAnswer>>(reader, 8, JsonOptionsConstants.Default) ?? [],
             };
             return new Lease(connection, held, clock, host, state, Stored(state));
         }

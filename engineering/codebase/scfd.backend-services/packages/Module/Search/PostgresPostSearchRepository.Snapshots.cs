@@ -98,8 +98,8 @@ internal sealed partial class PostgresPostSearchRepository
         if (!await reader.ReadAsync(ct))
             return null;
 
-        var criteria = StoreJson.Read(reader.GetString(1), new PostSearchCriteria());
-        var method = StoreJson.Read(reader.GetString(2), new PostSearchMethod(PostSearchModeType.Text, "weightedFullText", [], []));
+        var criteria = StoreJson.Read(reader, 1, new PostSearchCriteria());
+        var method = StoreJson.Read(reader, 2, new PostSearchMethod(PostSearchModeType.Text, "weightedFullText", [], []));
 
         return new(reader.GetGuid(0), criteria, method, reader.GetFieldValue<DateTimeOffset>(3), reader.GetInt32(4),
             reader.GetBoolean(5), reader.GetInt32(6));

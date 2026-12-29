@@ -1,6 +1,8 @@
+using System.Text.Json;
+
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 
-/// <summary>Represents one stored subscription event a pull reads; payload and match stay as stored text.</summary>
+/// <summary>Represents one stored subscription event a pull reads, its payload and match read.</summary>
 internal sealed record SubscriptionEventModel
 {
     /// <summary>Gets the writing transaction's id, the first half of the cursor.</summary>
@@ -36,9 +38,9 @@ internal sealed record SubscriptionEventModel
     /// <summary>Gets the reason, or null.</summary>
     public string? Reason { get; init; }
 
-    /// <summary>Gets the stored payload as JSON text, or null.</summary>
-    public string? Payload { get; init; }
+    /// <summary>Gets the stored payload, or null.</summary>
+    public JsonElement? Payload { get; init; }
 
-    /// <summary>Gets the stored match as JSON text, or null.</summary>
-    public string? Matched { get; init; }
+    /// <summary>Gets the stored match, or null.</summary>
+    public StoredMatch? Matched { get; init; }
 }

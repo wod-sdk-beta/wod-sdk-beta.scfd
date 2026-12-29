@@ -43,9 +43,6 @@ public sealed record Capture
     /// <summary>Gets how the link shows its post.</summary>
     public LinkRoleType RoleType { get; init; } = LinkRoleType.Primary;
 
-    /// <summary>Gets the external key of the thread root for parts and replies.</summary>
-    public string? ParentExternalKey { get; init; }
-
     /// <summary>Gets when the source says the post was published (UTC).</summary>
     public DateTimeOffset? PublishedAtUtc { get; init; }
 

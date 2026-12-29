@@ -135,11 +135,9 @@ internal static class PostgresProcessingRepository
             ORDER BY result.processed_at DESC LIMIT 1
             """, ("processor", key), ("link", input.LinkId), ("capture", input.CaptureId), ("hash", descriptionHash));
 
-        if (await command.ExecuteScalarAsync(ct) is not string stored)
-            return null;
+        await using var reader = await command.ExecuteReaderAsync(ct);
 
-        using var document = JsonDocument.Parse(stored);
-        return document.RootElement.Clone();
+        return await reader.ReadAsync(ct) ? StoreJson.Deserialize<JsonElement>(reader, 0, JsonSerializerOptions.Default) : null;
     }
 
     internal static async Task<int> CompleteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,

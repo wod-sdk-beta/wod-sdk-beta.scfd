@@ -6,12 +6,12 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 
 | Maps (`Entities/`) | Table |
 |---|---|
-| `TenantEntity` · `ApiKeyEntity` · `CheckPolicyEntity` · `PipelineEntity` · `ScheduleEntity` | `scfd.tenants` · `api_keys` · `check_policies` · `pipelines` · `schedules` (`001-baseline`) |
+| `TenantEntity` · `ApiKeyEntity` · `CheckPolicyEntity` · `PipelineEntity` · `ScheduleEntity` | `scfd.tenants` · `api_keys` · `check_policies` · `pipelines` · `schedules` |
 | [`ContentPublisherEntity`](../ContentPublishers/content-publishers.md) | `scfd.content_publishers` (088). The converter stores `OrganizationKey` as text bounded by `OrganizationKey.MaxLength` |
 | [`ContentSourceEntity`](../Sources/sources.md) | `scfd.content_sources` (089). Pipelines reference `content_sources.id` |
-| `ContentSourceSettingsEntity` | `scfd.content_source_settings` (090). Each source has at most one settings row |
-| `CatalogRecordEntity` | `scfd.catalog_sources` (`019-source-catalog`) |
-| [`ContentSourceCategoryEntity`](../ContentSourceCategories/content-source-categories.md) and its closed generics, one per composed source | `scfd.content_source_categories` (`086-content-source-categories`); table per hierarchy, mapped only when a host composes a source (below) |
+| `ContentSourceSettingsEntity` | `scfd.content_source_settings`. Each source has at most one settings row |
+| `CatalogRecordEntity` | `scfd.catalog_sources` |
+| [`ContentSourceCategoryEntity`](../ContentSourceCategories/content-source-categories.md) and its closed generics, one per composed source | `scfd.content_source_categories`; table per hierarchy, mapped only when a host composes a source (below) |
 
 - `AdvisoryLocks` names every advisory lock key (`AdvisoryLockKey`) and the statements derived from them; a new lock is
   declared there. The content package sync takes its lock through core's `AcquireTransactionLocksAsync` and keeps only
@@ -20,8 +20,8 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 - Hand-written SQL runs through the staged `NpgsqlConnectionExtensions`. `SqlExtensions` holds the pool lock and the
   fetch host lock a transaction takes; a fetch holds its host for the session, through `AcquireSessionLockAsync` on
   `AdvisoryLocks.FetchHost`. A host's lock has no command timeout either way.
-- `StoreJson` writes and reads the jsonb columns in the SDK's wire shape; `SnakeCaseEnum` maps an enum to the
-  snake_case text the schema's CHECK constraints name. `StoredModelExtensions.WithoutNul` cleans a capture and a post
+- `StoreJson` writes and reads the jsonb columns in the SDK's wire shape, taking a data reader's column as bytes; `SnakeCaseEnum`
+  maps an enum to the snake_case text the schema's CHECK constraints name. `StoredModelExtensions.WithoutNul` cleans a capture and a post
   envelope of U+0000 before they are stored.
 - The context runs the be sdk's `AuditInterceptor`: an entity that is `IUpdatedTimeAuditable` gets `updated_at` on every
   save, an insert included, and an `ICreatedTimeAuditable` one gets `created_at` on insert. The publisher, source,
@@ -35,8 +35,8 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   no internal category is stored). `ScfdModelCacheKeyFactory` keys EF's model cache by
   the context type and the contributions' keys and enums, so hosts with different sources or enums in one process do not share a model.
   A key with two enums, or an enum under two keys, throws at registration and at model build (`ScfdModelContributions`);
-  `CategoriesOf<TExternal>()` reads one source's rows by its key, since EF omits the discriminator filter when one source is composed. The entity's
-  doc: `engineering/development/source-categories.md` § The category entity.
+  `CategoriesOf<TExternal>()` reads one source's rows by its key, since EF omits the discriminator filter when one source
+  is composed. The entity's doc: `engineering/development/source-categories.md` § The category entity.
 - `ScfdValueConverters.Text<TEnum>()` is the one converter from an enum to its snake_case text (`SnakeCaseEnum`); the context and the
   category configuration both use it. A text that names no member throws `InvalidOperationException`.
 - `ScfdEnumMappings` maps the native enum types (054) on the module's data source and on EF; those columns take no
@@ -50,7 +50,7 @@ consumers reach the store through the contract's brokers. Lanes that need other 
   above does not list them. Which occurrences a resolution or a merge added, changed or removed is the lane's
   `OccurrenceChanges`, not a flag on the entity.
 - Two small folders beside it:
-  - `Store/`: the boot self-test (`StoreSelfTest`, `StoreProbe`), run by `ScfdStoreStartupExtensions`. Before
+  - `Store/`: the runner that refuses the store of an earlier release (`StoreMigrationRunnerService`) and the boot self-test (`StoreSelfTest`, `StoreProbe`), run by `ScfdStoreStartupExtensions`. Before
     migrating it reads the server version, the database encoding, whether `pg_trgm` is available and that the
     `search_path` reaches an installed one; after, it checks that trigrams see Cyrillic and that no event feed stores a
     transaction number from `pg_snapshot_xmax` up, as a restored dump does. It reads one index entry of

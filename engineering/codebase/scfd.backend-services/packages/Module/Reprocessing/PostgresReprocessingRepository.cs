@@ -159,7 +159,8 @@ internal static class PostgresReprocessingRepository
     }
 
     /// <summary>Reads a run's record: scope, filters, who asked, when and its counts; null when unknown.</summary>
-    internal static async Task<(string Scope, string[] UseCases, DateTimeOffset? Since, int? PromptBefore, string? By, DateTimeOffset At, string Counts)?>
+    internal static async Task<(string Scope, string[] UseCases, DateTimeOffset? Since, int? PromptBefore, string? By, DateTimeOffset At,
+        SortedDictionary<string, PostRerunCounts> Counts)?>
         ReadRunAsync(NpgsqlDataSource dataSource, Guid runId, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -173,7 +174,7 @@ internal static class PostgresReprocessingRepository
 
         return (reader.GetString(0), reader.GetFieldValue<string[]>(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
             reader.IsDBNull(3) ? null : reader.GetInt32(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetFieldValue<DateTimeOffset>(5),
-            reader.GetString(6));
+            StoreJson.Read(reader, 6, new SortedDictionary<string, PostRerunCounts>(StringComparer.Ordinal)));
     }
 
     /// <summary>Counts a run's queued rows by kind: waiting, held by a worker, and retrying with last errors.</summary>

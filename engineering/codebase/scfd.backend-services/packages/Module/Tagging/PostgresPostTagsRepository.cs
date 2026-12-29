@@ -126,12 +126,12 @@ internal static class PostgresPostTagsRepository
     internal static async Task<PostEnvelope?> ReadDeliveredBaseAsync(NpgsqlDataSource dataSource, Guid postId, int revision, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
-        var json = await connection.ScalarAsync(null, """
+        var bases = await connection.ListAsync(null, """
             SELECT (payload->'base')::text FROM scfd.subscription_event
             WHERE post_id=@post AND revision=@revision AND payload->'base' IS NOT NULL ORDER BY id LIMIT 1
-            """, ct, ("post", postId), ("revision", revision));
+            """, reader => StoreJson.Deserialize<PostEnvelope>(reader, 0, JsonOptionsConstants.Default), ct, ("post", postId), ("revision", revision));
 
-        return json is string text ? JsonSerializer.Deserialize<PostEnvelope>(text, JsonOptionsConstants.Default) : null;
+        return bases.FirstOrDefault();
     }
 
     /// <summary>Queues stored posts that have no done answer for their current title and text.</summary>
@@ -237,7 +237,7 @@ internal static class PostgresPostTagsRepository
         if (!await reader.ReadAsync(ct))
             return (null, null);
 
-        var tags = new StoredPostTags(reader.GetString(0), Read(reader.GetString(1), new List<PostTagsDomain>()),
+        var tags = new StoredPostTags(reader.GetString(0), StoreJson.Read(reader, 1, new List<PostTagsDomain>()),
             reader.GetFieldValue<string[]>(2), reader.IsDBNull(3) ? null : reader.GetString(3),
             reader.IsDBNull(4) ? null : reader.GetDecimal(4), reader.IsDBNull(5) ? null : reader.GetInt32(5),
             reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(10) ? null : reader.GetString(10),
@@ -326,9 +326,6 @@ internal static class PostgresPostTagsRepository
 
     /// <summary>Serializes a validated answer's domains or flags for a jsonb column.</summary>
     internal static string Json<T>(T value) => StoreJson.Write(value);
-
-    /// <summary>Reads a jsonb column written by <see cref="Json{T}"/>.</summary>
-    internal static T Read<T>(string json, T fallback) where T : class => StoreJson.Read(json, fallback);
 
     private static async Task<IReadOnlyDictionary<string, long>> CountByAsync(NpgsqlConnection connection, string sql, DateTimeOffset since, CancellationToken ct)
     {

@@ -60,12 +60,7 @@ internal static class PostgresPostProcessingReadRepository
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
-            JsonElement? output = null;
-            if (!reader.IsDBNull(8))
-            {
-                using var document = JsonDocument.Parse(reader.GetString(8));
-                output = document.RootElement.Clone();
-            }
+            JsonElement? output = reader.IsDBNull(8) ? null : StoreJson.Deserialize<JsonElement>(reader, 8, JsonSerializerOptions.Default);
             results.Add(new()
             {
                 CaptureId = reader.GetGuid(0), ContentSourceId = reader.GetGuid(1), LinkId = reader.GetGuid(2),

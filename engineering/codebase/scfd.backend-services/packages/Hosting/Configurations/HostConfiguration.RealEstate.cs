@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Foundation.Configuration;
-using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Handlers;
@@ -36,7 +35,6 @@ public static partial class HostConfiguration
         builder.AddSourcesSettings().AddScfdStore().AddScfdAccess();
         builder.Services.AddScfdPostSearch();
         builder.Services.AddMediator(assemblies: [])
-            .AddFluentValidatorsFromAssemblies(typeof(PostSearchStartQuery).Assembly)
             .AddMediatorValidatingInterceptor()
             .AddTransient<IRequestHandler<PostSearchStartQuery, AppResult<PostSearchResult>>, SearchRequestHandler>()
             .AddTransient<IRequestHandler<PostSearchReadSavedPageQuery, AppResult<PostSearchResult>>, SearchRequestHandler>();
@@ -46,6 +44,7 @@ public static partial class HostConfiguration
             manager.ApplicationParts.Clear();
             manager.ApplicationParts.Add(new AssemblyPart(controllers));
         });
+        builder.AddErrorAnswers();
 
         return builder;
     }
@@ -64,6 +63,7 @@ public static partial class HostConfiguration
         }
 
         var serviceAccess = app.Services.GetRequiredService<IOptions<ScfdServiceAccessOptions>>().Value.Enabled;
+        app.UseApiReaderLanguage();
         app.UseApiDefaults(access =>
         {
             access.UseAuthentication();

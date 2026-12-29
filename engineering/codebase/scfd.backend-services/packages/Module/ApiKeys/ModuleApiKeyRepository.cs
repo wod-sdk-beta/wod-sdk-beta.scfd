@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -9,8 +10,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiKeys;
 
 /// <summary>Answers core's API key scheme from the module's key table and the configured operator key.</summary>
 /// <remarks>A tenant key is live while unrevoked, unexpired and active; the operator key holds every scope.</remarks>
-internal sealed class ModuleApiKeyRepository(ScfdDbContext db, IOptions<ScfdModuleOptions> options, IUtcClock clock) : IApiKeyRepository
+internal sealed class ModuleApiKeyRepository(IServiceProvider services, IOptions<ScfdModuleOptions> options, IUtcClock clock) : IApiKeyRepository
 {
+    // Built only for a tenant's key: the operator key is answered from the options.
+    private ScfdDbContext Db => services.GetRequiredService<ScfdDbContext>();
+
     /// <inheritdoc />
     public async Task<ApiKeyRecord?> FindLiveByHashAsync(string hash, CancellationToken cancellationToken)
     {
@@ -27,6 +31,7 @@ internal sealed class ModuleApiKeyRepository(ScfdDbContext db, IOptions<ScfdModu
         }
 
         var now = clock.UtcNow;
+        var db = Db;
         var key = await (
                 from row in db.ApiKeys.AsNoTracking()
                 join tenant in db.Tenants.AsNoTracking() on row.TenantId equals tenant.Id
@@ -46,7 +51,7 @@ internal sealed class ModuleApiKeyRepository(ScfdDbContext db, IOptions<ScfdModu
         if (!Guid.TryParse(id, out var keyId))
             return;
 
-        await db.ApiKeys.Where(row => row.Id == keyId)
+        await Db.ApiKeys.Where(row => row.Id == keyId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.LastUsedAt, usedAt.ToUniversalTime()), cancellationToken);
     }
 }

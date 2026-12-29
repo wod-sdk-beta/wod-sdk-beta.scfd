@@ -1,5 +1,6 @@
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Console;
 using System.Security.Claims;
+using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Scfd.Hosting.Console;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -13,16 +14,19 @@ using WoD.Sdk.Beta.Be.Identity.Core.Organizations;
 namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Registration.Access;
 
 /// <summary>Resolves authenticated service credentials or browser sessions to an SCFD operator or tenant.</summary>
-/// <param name="broker">The tenant and key registry.</param>
+/// <param name="services">The request's services, which hold the tenant and key registry.</param>
 /// <param name="options">The service issuer and explicit client grants.</param>
 /// <param name="console">The browser session's operator and organization bindings.</param>
 public sealed class CallerResolver(
-    IRegistrationBroker broker,
+    IServiceProvider services,
     IOptions<ScfdServiceAccessOptions> options,
     IOptions<ScfdConsoleOptions> console)
 {
     // Scoped to one request, so its authorization handler and controller share the answer and nothing outlives it.
     private (ClaimsPrincipal User, Caller? Caller)? answer;
+
+    // Taken only to look up a tenant or a key: building it also builds the store context and the registry's validators.
+    private IRegistrationBroker Registry => services.GetRequiredService<IRegistrationBroker>();
 
     /// <summary>Resolves the caller, or null when the principal has no live SCFD authority.</summary>
     /// <remarks>One instance reads the store once per principal; register it scoped.</remarks>
@@ -58,7 +62,7 @@ public sealed class CallerResolver(
             if (!Guid.TryParse(keyId, out var id))
                 return null;
 
-            return await broker.GetApiKeyAsync(id, cancellationToken) is Result<ApiKeyModel>.Success { Value: var key }
+            return await Registry.GetApiKeyAsync(id, cancellationToken) is Result<ApiKeyModel>.Success { Value: var key }
                 ? new Caller(IsOperator: false, TenantId: key.TenantId) { Scopes = [.. key.Scopes.Select(scope => scope.ToText())] }
                 : null;
         }
@@ -85,7 +89,7 @@ public sealed class CallerResolver(
         if (!Guid.TryParse(identity.FindFirst(OrganizationClaimTypeConstants.Id)?.Value, out var organizationId)
             || principal.GetOrganizationRole(organizationId) is null
             || !settings.OrganizationTenants.TryGetValue(organizationId.ToString("D"), out var tenantId)
-            || await broker.GetTenantAsync(tenantId, cancellationToken)
+            || await Registry.GetTenantAsync(tenantId, cancellationToken)
                 is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
             return null;
 
@@ -116,7 +120,7 @@ public sealed class CallerResolver(
         var scopes = grant.Scopes.Where(scope => tokenScopes.Contains(ScfdScopeConstants.ToIdentityScope(scope))).ToArray();
 
         if (scopes.Length == 0 || grant.TenantId is { } tenantId
-            && await broker.GetTenantAsync(tenantId, cancellationToken)
+            && await Registry.GetTenantAsync(tenantId, cancellationToken)
                 is not Result<TenantModel>.Success { Value.Status: TenantStatus.Active })
             return null;
 
