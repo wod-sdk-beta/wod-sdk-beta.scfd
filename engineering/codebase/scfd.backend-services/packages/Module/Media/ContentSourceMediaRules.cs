@@ -1,4 +1,3 @@
-using Scfd.Domain.Media.Models;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
@@ -7,7 +6,7 @@ using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
-namespace Scfd.Infrastructure.Media.Services;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
 /// <summary>Resolves the image hosts each active web source's adapter declares.</summary>
 /// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Private source media.</remarks>

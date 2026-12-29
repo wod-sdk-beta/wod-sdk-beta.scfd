@@ -1,5 +1,3 @@
-using Scfd.Infrastructure.Media.BackgroundServices;
-using Scfd.Application.Media.Repositories;
 using Scfd.Application.Media.Queries;
 using Scfd.Application.Media.Models;
 using WoD.Sdk.Beta.Be.Files.Client;
@@ -11,6 +9,7 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
 using WoD.Sdk.Beta.Be.Mediator.Result;
+using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
 namespace Scfd.Infrastructure.Media.Handlers;
 

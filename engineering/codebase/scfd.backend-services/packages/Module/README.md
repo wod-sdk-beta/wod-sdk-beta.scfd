@@ -20,13 +20,17 @@ services.AddScfdDelivery();
 services.AddScfdContentSources();
 services.AddScfdEngine();
 services.AddScfdWorker(); // omit this line when another host processes the queue
+services.AddScfdContentSourceAssetWorker(); // copies post images to Files; omit it and no event carries a fileRef
 
 var app = builder.Build();
 await app.Services.MigrateScfdOnStartupAsync(); // create, check, migrate, check
 ```
 
 Boot also needs a bound `IFileUploadsBroker`, because declaring a publisher uploads its logo: a service host binds the
-Files client, a test host calls `AddFakeFiles()`.
+Files client, a test host calls `AddFakeFiles()`. The same broker takes the image copies of
+[`AddScfdContentSourceAssetWorker()`](Media/media.md); a pulled event then names each copy's file in `media[].fileRef`,
+and the host serves it from Files. The copied images the source overview lists carry the address of SCFD's asset route, which
+the module does not answer.
 
 ## Content packages
 

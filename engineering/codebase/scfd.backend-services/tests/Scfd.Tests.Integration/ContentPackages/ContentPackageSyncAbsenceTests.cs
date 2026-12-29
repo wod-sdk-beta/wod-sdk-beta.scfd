@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
-using Scfd.Persistence.Media.Repositories;
 using Scfd.Tests.Integration.Engine;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Shared;
@@ -17,6 +16,7 @@ using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
+using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -189,6 +189,6 @@ public sealed class ContentPackageSyncAbsenceTests
     }
 
     private static PostgresContentSourceAssetRepository Assets(SyncHost host) => new(
-        host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), Options.Create(new SourceFetchOptions()),
+        host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), Options.Create(new SourceFetchOptions()), [],
         host.Services.GetRequiredService<IUtcClock>());
 }

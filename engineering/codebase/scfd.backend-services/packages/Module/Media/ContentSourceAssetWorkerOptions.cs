@@ -1,4 +1,4 @@
-namespace Scfd.Infrastructure.Media.Settings;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
 /// <summary>Holds the waits and the deadline that pace the source asset worker's scans and copy attempts.</summary>
 internal sealed class ContentSourceAssetWorkerOptions

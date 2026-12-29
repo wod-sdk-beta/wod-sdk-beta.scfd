@@ -9,7 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="../Scfd.Application/Scfd.Application.csproj" />
     <ProjectReference Include="../Scfd.Infrastructure/Scfd.Infrastructure.csproj" />
-    <ProjectReference Include="../Scfd.Persistence/Scfd.Persistence.csproj" />
     <ProjectReference Include="../../sources/Module/WoD.Sdk.Beta.Be.ScfdAdapters.Module.csproj" />
     <ProjectReference Include="../../packages/Hosting/WoD.Sdk.Beta.Be.Scfd.Hosting.csproj" />
   </ItemGroup>

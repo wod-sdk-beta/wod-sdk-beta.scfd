@@ -22,8 +22,6 @@ public sealed class ClockReadTests
     [
         ("WoD.Sdk.Beta.Be.Scfd.Testing.", "Stopwatch.StartNew", "a conformance case's timeout must expire in real time"),
         ("Scfd.Api.Sources.Upgrade.PublisherLogoBackfill", "now()", "a one-off upgrade verb; nothing compares the time it stamps"),
-        ("WoD.Sdk.Beta.Be.Scfd.Module.ScfdStoreStartupExtensions", "now()",
-            "judges the month scfd.ensure_capture_partitions (migration 096) makes partitions for on the database's clock"),
     ];
 
     [Fact]

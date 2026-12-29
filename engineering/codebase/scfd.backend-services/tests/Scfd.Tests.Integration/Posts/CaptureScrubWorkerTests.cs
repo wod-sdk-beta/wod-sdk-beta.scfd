@@ -10,7 +10,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
 namespace Scfd.Tests.Integration.Posts;
 
-/// <summary>The worker on a fake clock: a host that never migrates still keeps its capture partitions ahead.</summary>
+/// <summary>A host that never migrates still keeps capture partitions ahead, by its own clock.</summary>
 public sealed class CaptureScrubWorkerTests
 {
     private const string LastPartition =
@@ -21,12 +21,12 @@ public sealed class CaptureScrubWorkerTests
     {
         await using var host = await ModuleHost.StartAsync();
         var dataSource = host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
-        string last = await host.ScalarAsync<string>(LastPartition);
+        const string last = "scfd.captures_y2031m08";
+        host.Clock.SetUtcNow(new DateTimeOffset(2031, 5, 20, 9, 0, 0, TimeSpan.Zero));
         using var worker = new CaptureScrubWorker(host.Services.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(new ScfdEngineOptions()), host.Services.GetRequiredService<CapturePartitions>(), new UtcClock(host.Clock), host.Clock,
             NullLogger<CaptureScrubWorker>.Instance);
 
-        await DropAsync();
         await worker.StartAsync(CancellationToken.None);
 
         try

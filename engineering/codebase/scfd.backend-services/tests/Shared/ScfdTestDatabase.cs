@@ -36,6 +36,10 @@ public static class ScfdTestDatabase
         await using (var provider = services.BuildServiceProvider(validateScopes: true))
         {
             await provider.MigrateScfdOnStartupAsync("test-template");
+            // A clone is a new store to its fixture: the fixture's own start sets the image cutoff by the fixture's clock.
+            await using (var reset = provider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey)
+                .CreateCommand("UPDATE scfd.source_image_policy SET collect_after=NULL"))
+                await reset.ExecuteNonQueryAsync();
             var runner = provider.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
             var status = (await runner.GetStatusAsync(CancellationToken.None)).ValueOrThrow();
             if (status.Applied.Count == 0 || status.Pending.Count > 0 || status.Drifted.Count > 0 || status.Orphaned.Count > 0)

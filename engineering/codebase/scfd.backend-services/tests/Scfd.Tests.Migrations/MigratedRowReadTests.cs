@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
-using Scfd.Persistence.Media.Repositories;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Ai.Evals;
 using WoD.Sdk.Beta.Be.Ai.Module;
@@ -26,6 +25,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Search;
@@ -131,7 +131,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
         var search = new PostgresPostSearchRepository(database, scope.ServiceProvider.GetRequiredService<ListingFieldMaps>(),
             NullLogger<PostgresPostSearchRepository>.Instance);
         var catalog = new PostgresContentSourceCatalogRepository(database, SystemUtcClock.Instance);
-        var images = new PostgresContentSourceImagePolicyRepository(database);
+        var images = new PostgresContentSourceImagePolicyRepository(database, SystemUtcClock.Instance);
 
         var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
         var source = (await registry.Declarer(scope.ServiceProvider).DeclareContentSourceAsync(new ContentSourceRegistration
@@ -165,7 +165,7 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
             UPDATE scfd.pipelines SET pinned=true,scope=(replace(scope::text,'"isRestrictedToPath":','"restrictToPath":'))::jsonb
                 || '{"restrictToPath":true}'::jsonb,step_overrides='{"detail":{"enabled":false}}';
             UPDATE scfd.schedules SET enabled=false,stage_options=(stage_options - 'isDisabled') || '{"disabled":true}'::jsonb;
-            UPDATE scfd.runs SET frozen={{{Frozen("frozen")}}},cancellation_requested=true,enumeration_complete=true;
+            UPDATE scfd.runs SET frozen={{{Frozen("frozen")}}},cancellation_requested=true;
             UPDATE scfd.posts SET last_changed_at='{{{StampText}}}',verifiable=false;
             UPDATE scfd.post_links SET last_changed_at='{{{StampText}}}';
             UPDATE scfd.subscription_event SET payload=(payload - 'lastUpdatedAtUtc') || '{"lastChangedAtUtc":"{{{StampText}}}"}'::jsonb;
@@ -208,14 +208,13 @@ public sealed class MigratedRowReadTests : IAsyncLifetime
                 'posts.is_verifiable', (SELECT is_verifiable FROM scfd.posts),
                 'post_links.last_updated_at', (SELECT last_updated_at='{{{StampText}}}' FROM scfd.post_links),
                 'retention_policies.is_mandatory', (SELECT is_mandatory FROM scfd.retention_policies WHERE key='standard'),
-                'runs.is_enumeration_complete', (SELECT is_enumeration_complete FROM scfd.runs),
                 'subscription_selectors.updated_by', (SELECT updated_by FROM scfd.subscription_selectors),
                 'subscriptions.is_ai_wanted', (SELECT is_ai_wanted FROM scfd.subscriptions),
                 'taxonomy_nodes.is_extension', (SELECT is_extension FROM scfd.taxonomy_nodes WHERE key='style-fashion'))::text
             """), """
             {"captures.is_logged_out":true,"enumerations.is_complete":true,"enumerations.is_guard_tripped":true,
             "link_schedule.is_due":false,"posts.is_verifiable":false,"post_links.last_updated_at":true,
-            "retention_policies.is_mandatory":true,"runs.is_enumeration_complete":true,
+            "retention_policies.is_mandatory":true,
             "subscription_selectors.updated_by":"old-operator","subscriptions.is_ai_wanted":true,"taxonomy_nodes.is_extension":true}
             """);
 

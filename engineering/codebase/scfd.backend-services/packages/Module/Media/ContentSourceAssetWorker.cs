@@ -1,29 +1,27 @@
-using Scfd.Infrastructure.Media.Services;
-using Scfd.Domain.Media.Models;
-using Scfd.Application.Media.Repositories;
-using Scfd.Infrastructure.Media.Policies;
-using Scfd.Infrastructure.Media.Settings;
 using AngleSharp.Html.Parser;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Jobs.Core;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Services;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
-namespace Scfd.Infrastructure.Media.BackgroundServices;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
 /// <summary>Copies eligible source images through the guarded fetcher to Files while the host's worker is on.</summary>
 internal sealed partial class ContentSourceAssetWorker(
     IContentSourceAssetRepository repository,
     IContentSourceImagePolicyRepository imagePolicy,
     ContentSourceMediaRules mediaRules,
+    IEnumerable<SignedMediaHosts> signedMediaHosts,
     EligibleContentSources eligible,
     IPageFetcher fetcher,
     IFileUploadsBroker uploads,
@@ -33,9 +31,10 @@ internal sealed partial class ContentSourceAssetWorker(
     ILogger<ContentSourceAssetWorker> logger,
     IOptions<ScfdEngineOptions>? engine = null) : BackgroundService
 {
+    private const int MaxFaviconBytes = 512 * 1024;
+
     // The icons still to ask for of a favicon whose host named a wait, by asset: its next claim goes on from them.
     private readonly Dictionary<Guid, Uri[]> iconsLeft = [];
-    private readonly FailureStreak _passFailures = new(clock);
     private DateTimeOffset scanAt = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -47,32 +46,14 @@ internal sealed partial class ContentSourceAssetWorker(
             return;
         }
 
-        while (!stoppingToken.IsCancellationRequested)
+        var loop = new DrainLoop(clock, (delay, token) => Task.Delay(delay, timeProvider, token))
         {
-            try
-            {
-                bool isCopied = await RunPassAsync(stoppingToken);
-                if (_passFailures.End() is { } recovery)
-                    LogPassRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds);
-                if (!isCopied)
-                    await Task.Delay(options.IdleDelay, timeProvider, stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (Exception error)
-            {
-                string exceptionType = ExceptionNames.NameOf(error);
-                if (_passFailures.ShouldWrite(exceptionType))
-                {
-                    long delayMs = (long)options.FailureDelay.TotalMilliseconds;
-                    LogPassFailed(exceptionType, _passFailures.FailureCount, delayMs);
-                }
-
-                await Task.Delay(options.FailureDelay, timeProvider, stoppingToken);
-            }
-        }
+            IdleDelay = () => options.IdleDelay,
+            FailureDelay = () => options.FailureDelay,
+            OnFailed = (exceptionType, failureCount, delay) => LogPassFailed(exceptionType, failureCount, (long)delay.TotalMilliseconds),
+            OnRecovered = recovery => LogPassRecovered(recovery.FailureCount, recovery.SuppressedCount, (long)recovery.Elapsed.TotalMilliseconds),
+        };
+        await loop.RunAsync(RunPassAsync, stoppingToken);
     }
 
     /// <summary>Queues the missing jobs when a scan is due, then copies one; false when none was claimed.</summary>
@@ -85,6 +66,8 @@ internal sealed partial class ContentSourceAssetWorker(
 
         if (clock.UtcNow >= scanAt)
         {
+            // A store the deployment's migrate verb made has met no host that set it.
+            await imagePolicy.EnsureCutoffAsync(ct);
             await repository.QueueMissingAsync(await mediaRules.ListAsync(ct), loaded, ct);
             scanAt = clock.UtcNow + options.ScanInterval;
         }
@@ -102,8 +85,9 @@ internal sealed partial class ContentSourceAssetWorker(
             ["AssetId"] = asset.Id,
             ["ContentSourceId"] = asset.ContentSourceId,
         });
-        var rule = asset.IsFavicon || asset.IsInstagram ? null : await mediaRules.FindAsync(asset.ContentSourceId, ct);
-        var policy = new ContentSourceAssetDestination(asset.Host, asset.IsInstagram, rule?.Domains);
+        string[] signedHosts = [.. signedMediaHosts.Where(hosts => hosts.PlatformInstanceType == asset.PlatformInstanceType).SelectMany(hosts => hosts.Suffixes)];
+        var rule = asset.IsFavicon || signedHosts.Length > 0 ? null : await mediaRules.FindAsync(asset.ContentSourceId, ct);
+        var policy = new ContentSourceAssetDestination(asset.Host, signedHosts, rule?.Domains);
 
         if (!Uri.TryCreate(asset.Url, UriKind.Absolute, out Uri? origin) || !policy.IsAllowed(origin))
         {
@@ -117,8 +101,9 @@ internal sealed partial class ContentSourceAssetWorker(
         TimeSpan? imageDelay = rule is not null && !string.Equals(origin.IdnHost, asset.Host, StringComparison.OrdinalIgnoreCase) ? rule.MinDelay : null;
         var result = asset.IsFavicon
             ? await FaviconAsync(asset, origin, policy, deadline.Token)
+            // A signed address is a file the platform's API handed out, not a page of a website to crawl.
             : await ReadAsync(asset.ContentSourceId, origin, policy, deadline.Token,
-                asset.IsInstagram ? RobotsPolicyType.Ignore : RobotsPolicyType.Obey, imageDelay);
+                signedHosts.Length > 0 ? RobotsPolicyType.Ignore : RobotsPolicyType.Obey, imageDelay);
         // The source left the eligible set: nothing is recorded, and the claim's lease makes the job due again.
         if (result is null)
             return;
@@ -131,7 +116,7 @@ internal sealed partial class ContentSourceAssetWorker(
             : !policy.IsAllowed(document.FinalUrl) ? ContentSourceAssetOutcomes.RedirectedOffPolicy
             : format is null ? ContentSourceAssetOutcomes.UnsupportedType
             : document.Body.IsEmpty ? ContentSourceAssetOutcomes.Empty
-            : document.Body.Length > (asset.IsFavicon ? 512 * 1024 : 5 * 1024 * 1024) ? ContentSourceAssetOutcomes.TooLarge
+            : document.Body.Length > (asset.IsFavicon ? MaxFaviconBytes : 5 * 1024 * 1024) ? ContentSourceAssetOutcomes.TooLarge
             : null;
 
         if (refusal is not null || document is null || format is null)
@@ -189,6 +174,8 @@ internal sealed partial class ContentSourceAssetWorker(
             icons = [.. candidates.Distinct().Take(3)];
         }
 
+        // The first image that is empty or too large: when no other icon will do, it says why.
+        FetchResponse? unusable = null;
         for (int index = 0; index < icons.Length; index++)
         {
             var result = await ReadAsync(asset.ContentSourceId, icons[index], policy, ct);
@@ -197,12 +184,17 @@ internal sealed partial class ContentSourceAssetWorker(
             // starting over there would take the host's turn again, and on a slow host no icon would ever be reached.
             if (result is { IsDeferred: true })
                 iconsLeft[asset.Id] = icons[index..];
-            if ((result?.OutcomeType == FetchOutcomeType.Ok && ContentSourceImageFormat.From(result.Document?.ContentType) is not null)
-                || result?.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
+            if (result?.OutcomeType is not (FetchOutcomeType.Ok or FetchOutcomeType.Gone))
                 return result;
+            if (result.Document is not { } icon || ContentSourceImageFormat.From(icon.ContentType) is null)
+                continue;
+            if (icon.Body.Length is > 0 and <= MaxFaviconBytes)
+                return result;
+
+            unusable ??= result;
         }
 
-        return new FetchResponse { OutcomeType = FetchOutcomeType.Gone };
+        return unusable ?? new FetchResponse { OutcomeType = FetchOutcomeType.Gone };
     }
 
     /// <summary>Reads a URL through the guarded fetcher; sends nothing and returns null for an ineligible source.</summary>
@@ -219,15 +211,15 @@ internal sealed partial class ContentSourceAssetWorker(
         }, ct);
     }
 
-    [LoggerMessage(EventId = 4001, Level = LogLevel.Warning,
+    [LoggerMessage(EventId = 1801, Level = LogLevel.Warning,
         Message = "The source media worker failed a pass ({ExceptionType}), {FailureCount} so far; retrying in {DelayMs}ms")]
     private partial void LogPassFailed(string exceptionType, int failureCount, long delayMs);
 
-    [LoggerMessage(EventId = 4002, Level = LogLevel.Information,
+    [LoggerMessage(EventId = 1802, Level = LogLevel.Information,
         Message = "The source media worker recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
     private partial void LogPassRecovered(int failureCount, int suppressedCount, long elapsedMs);
 
-    [LoggerMessage(EventId = 4003, Level = LogLevel.Warning, Message = "Files declined source asset {AssetId} ({ErrorType})")]
+    [LoggerMessage(EventId = 1803, Level = LogLevel.Warning, Message = "Files declined source asset {AssetId} ({ErrorType})")]
     private partial void LogAssetDeclined(Guid assetId, AppErrorType errorType);
 }
 

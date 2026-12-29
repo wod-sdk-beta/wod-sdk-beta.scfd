@@ -6,11 +6,16 @@ extension pg_trgm in public
 function scfd.ensure_capture_partitions(months_ahead integer)
   CREATE OR REPLACE FUNCTION scfd.ensure_capture_partitions(months_ahead integer)
    RETURNS integer
+   LANGUAGE sql
+  AS $function$ SELECT scfd.ensure_capture_partitions(months_ahead, now()) $function$
+function scfd.ensure_capture_partitions(months_ahead integer, at_time timestamp with time zone)
+  CREATE OR REPLACE FUNCTION scfd.ensure_capture_partitions(months_ahead integer, at_time timestamp with time zone)
+   RETURNS integer
    LANGUAGE plpgsql
    SET lock_timeout TO '5s'
   AS $function$
   DECLARE
-      first_month date := date_trunc('month', now() AT TIME ZONE 'UTC')::date;
+      first_month date := date_trunc('month', at_time AT TIME ZONE 'UTC')::date;
       month_start date;
       partition_name text;
       created     integer := 0;
@@ -933,7 +938,6 @@ table scfd.runs
   column heartbeat_at timestamp with time zone
   column id uuid not null
   column is_cancellation_requested boolean not null default false
-  column is_enumeration_complete boolean not null default false
   column lease_owner text
   column lease_until timestamp with time zone
   column message text
@@ -1033,7 +1037,7 @@ table scfd.source_assets
   index CREATE INDEX ix_source_assets_pending ON scfd.source_assets USING btree (retry_at, id) WHERE (file_id IS NULL)
   index CREATE UNIQUE INDEX ux_source_assets_favicon ON scfd.source_assets USING btree (content_source_id) WHERE (kind = 'favicon'::text)
 table scfd.source_image_policy
-  column collect_after timestamp with time zone not null default now()
+  column collect_after timestamp with time zone
   column is_singleton boolean not null default true
   column post_presets text[] not null default ARRAY['s1'::text, 's2'::text, 's3'::text, 's4'::text, 's5'::text]
   constraint source_image_policy_is_singleton_check CHECK (is_singleton)

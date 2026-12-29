@@ -18,7 +18,8 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
 - `Module`: `Persistence/` (the context and the registry rows), `Store/` (the boot self-test), `Registration/` (the broker and
   its rules), `ApiKeys/` (the key store core's scheme reads), and the lane folders `Capabilities/`, `Engine/`, `Readers/`,
   `Extraction/`, `Posts/`, `Delivery/`, `ContentPackages/`, `ContentPublishers/` and `ContentSourceCategories/` (the startup
-  sync), `Sources/` (source and settings rows, their sync, what a host may run, and the console's read side), `Tagging/` (the
+  sync), `Sources/` (source and settings rows, their sync, what a host may run, and the console's read side), `Media/` (the copying of
+  post images and site icons to Files), `Tagging/` (the
   Layer 1 `post-tags` pass over the shared AI contract and the IAB 3.1 taxonomy), `PostExtraction/` (Layer 2 `extract-event` and
   `extract-listing`, the demand gate and the evidence check `rental-terms@2` shares), `Subjects/` (the subject layer: events
   with occurrences, cadence and prediction, listings with offers, relations, unsure flags, merge and split; the reads
@@ -51,7 +52,6 @@ The code lives in `scfd.backend-services/` (.NET) and `scfd.frontend-services/` 
   keys under `Registration/Access/`.
 - `service/Scfd.RealEstate.Api` runs listing search as a separate process over the SCFD database (Hosting and AI);
   it is in neither the Dockerfile nor `deploy.yml` (`packages/Module/Search/search.md`).
-- `service/Scfd.Domain` owns the host's source asset and media rule models.
 - Tests include `Scfd.Tests.Unit` (package logic and content syncs), `Scfd.Tests.Architecture` (Module entities and
   the EF model), `Eca.Tests.Architecture` (contract and test kit isolation), `Scfd.Collection.Tests.Architecture` (Collection and OLX
   rules), `Integration` (the module over PostgreSQL: rows, self-test, key
@@ -136,7 +136,8 @@ The tiers are in § Backend; below are the facts a test name or a one-line summa
     decision; an entry is dropped once it is made, and none is added without one.
 - `HostVerbGuardTests`: a first word that names no verb exits 2 with the verb list and builds no host; `help` lists the
   verbs. A setting such as `--urls=http://127.0.0.1:0` or no argument starts the host. A bare `urls=...` exits 2
-  before boot. A host verb's store error exits 1 with one line. A cancelled verb exits 130.
+  before boot. A host verb's store error exits 1 with one line. `ServiceVerbGuardTests`, beside the staged guard, checks the
+  other endings: a timeout exits 1, a cancelled verb 130.
 - `RequestSizeLimitTests` boots Kestrel because the in-memory test server enforces no body limit; `POST api/posts/captures`
   declares no limit yet, so it has no case.
   - Kestrel refuses an over-limit body with 413, but the API's error handler answers 500 Unexpected until core maps

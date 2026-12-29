@@ -30,10 +30,8 @@ Client ──HTTP + token or X-Api-Key──► service/Scfd.Api
 | `packages/`, `delivery/`, `sources/`, `to-extract/*/packages/` | the libraries, each one's folder and purpose: [package registry § All projects](package-registry.md#all-projects) |
 | `service/Scfd.Api` | the deployable host and composition root for the generic and source-specific API, with the operational CLI entry points |
 | `service/Scfd.RealEstate.Api` | the listing search host over the SCFD database (Hosting and AI); not in the image |
-| `service/Scfd.Domain` | host-owned source asset and media rule models |
-| `service/Scfd.Application` | private host messages and ports for source media |
-| `service/Scfd.Infrastructure` | private host handlers, matching advisor and source media worker |
-| `service/Scfd.Persistence` | PostgreSQL repositories for the source image queue and image policy |
+| `service/Scfd.Application` | private host messages for source media |
+| `service/Scfd.Infrastructure` | private host handlers and matching advisor |
 | `fe-scfd` | the TypeScript contract mirror, registry and console clients (`./kit`), reusable management screens (`./admin`) |
 | `apps/web` | the console: one route per page, composing `fe-scfd/admin`; `pnpm dev:demo` serves it with synthetic data |
 

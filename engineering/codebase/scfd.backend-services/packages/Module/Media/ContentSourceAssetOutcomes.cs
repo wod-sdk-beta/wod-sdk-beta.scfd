@@ -1,7 +1,7 @@
 using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
-namespace Scfd.Infrastructure.Media.BackgroundServices;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
 /// <summary>The outcome codes a copy attempt records in <c>scfd.source_assets.outcome</c>.</summary>
 internal static class ContentSourceAssetOutcomes

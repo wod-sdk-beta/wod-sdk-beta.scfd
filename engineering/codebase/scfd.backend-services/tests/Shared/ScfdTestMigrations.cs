@@ -121,6 +121,8 @@ public static class ScfdTestMigrations
         "113-host-pause-challenge-type",
         "114-drop-source-pause",
         "115-run-sections",
+        "116-drop-enumeration-complete",
+        "117-clock-times",
     ];
 
     /// <summary>Gets every non-partition table expected after the last migration.</summary>

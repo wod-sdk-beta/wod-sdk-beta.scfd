@@ -1,7 +1,7 @@
 using System.Net;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Testing;
-using Scfd.Infrastructure.Media.BackgroundServices;
+using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
 namespace ScfdSources.Tests.E2E;
 
@@ -46,7 +46,7 @@ public sealed partial class ContentSourceAssetsTests
 
         await RunPassesAsync(worker, 1);
 
-        var declined = logger.Collector.GetSnapshot().Should().ContainSingle(record => record.Id.Id == 4003).Which;
+        var declined = logger.Collector.GetSnapshot().Should().ContainSingle(record => record.Id.Id == 1803).Which;
         var ids = declined.Scopes.OfType<IReadOnlyDictionary<string, object?>>().Should().ContainSingle().Which;
         $"{ids["AssetId"]}".Should().Be(declined.GetStructuredStateValue("AssetId"));
         ids.Should().ContainKey("ContentSourceId");

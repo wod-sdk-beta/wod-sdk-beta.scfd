@@ -26,16 +26,17 @@ before its first id, and keep a retired id in its row. `Scfd.Tests.Architecture`
 
 | Range | Area | Retired |
 |---|---|---|
-| 1001-1099 | Engine: workers, claims, schedules, the run feed (`packages/Module/Engine`) | - |
+| 1001-1099 | Engine: workers, claims, schedules, the run feed (`packages/Module/Engine`) | 1008, 1009 |
 | 1201-1299 | AI spend guard (`to-extract/ai/packages/Budgets`) | - |
 | 1301-1399 | Captures (`packages/Module/Posts`) | - |
 | 1401-1499 | Post extraction and tagging (`packages/Module/PostExtraction`, `Tagging`) | - |
 | 1501-1599 | Post search (`packages/Module/Search`) | - |
 | 1601-1699 | Subjects (`packages/Module/Subjects`) | - |
 | 1701-1799 | Delivery (`packages/Module/Delivery`) | - |
+| 1801-1899 | Source images (`packages/Module/Media`) | - |
 | 2101-2199 | Content package sync and repository range writes | - |
 | 3001-3099 | Hosting (`packages/Hosting`) | - |
-| 4001-4099 | Service hosts (`service/`) | - |
+| 4001-4099 | Service hosts (`service/`) | 4001, 4002, 4003 |
 | 5001-5099 | Source collection (`sources/Collection`) | - |
 | 5101-5199 | Source readers and integrations (the other `sources/` projects) | 5101 |
 
@@ -43,7 +44,7 @@ before its first id, and keep a retired id in its row. `Scfd.Tests.Architecture`
 
 Neither host writes an exception's message to a log, a span or its crash report: a message can quote a post or a
 connection string. Each holds the type and SQLSTATE, the stack frames and every inner exception the same way
-(`packages/Hosting/Logging`).
+(staged [`ExceptionOutput`](codebase/scfd.backend-services/to-extract/be/packages/Core/README.md#exception-messages-in-outputs)).
 
 - Logs: the logger factory is wrapped, so every category and sink is covered, EF's and ASP.NET's included, and so is an
   exception in a value, a list or a scope of an event.
@@ -53,7 +54,7 @@ connection string. Each holds the type and SQLSTATE, the stack frames and every 
   (`SCFD …`), core's refusal of a store at another level, and the service container's missing or broken registration.
 - Kept in the crash report too: a broken setting rule (`OptionsValidationException`) and the error catalogue's text of an
   `AppException`, except an unexpected one's. A log event keeps the catalogue's text where it carries the error as a value.
-- A host verb's store error is one stderr line with the type and SQLSTATE (`VerbGuard`).
+- A host verb's store error is one stderr line with the type and SQLSTATE (`ServiceVerbGuard`).
 - Not covered: a message a call site passes on as text, without the exception. The built-in `config` and `migrate`
   verbs are core's, so a configuration check's note and a migration's result still carry the exception's message.
 

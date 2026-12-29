@@ -21,6 +21,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Services;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
@@ -53,6 +54,7 @@ public static class ScfdModuleServiceCollectionExtensions
         services.AddKeyedSingleton<IDbConnectionFactory>(ScfdModuleConstants.ServiceKey, (provider, _) =>
             new StoreUpkeepConnectionFactory(provider.GetRequiredService<IOptions<ScfdModuleOptions>>().Value.ConnectionString));
         services.AddSingleton<CapturePartitions>();
+        services.TryAddSingleton<IContentSourceImagePolicyRepository, PostgresContentSourceImagePolicyRepository>();
         services.AddDbContext<ScfdDbContext>((provider, options) => options
             .UseNpgsql(provider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), ScfdEnumMappings.MapOnContext)
             .UseSnakeCaseNamingConvention()
@@ -84,9 +86,9 @@ public static class ScfdModuleServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IContentPackageSyncHook, ScfdContentPackageSyncHook>());
         services.AddOptions<ScfdContentSourceOptions>();
         services.AddScoped<IRegistrationBroker, ModuleRegistrationBroker>();
-        services.AddScoped<ContentSourceSectionRegistration>();
         services.TryAddKeyedSingleton<ICaptureProcessor, SavedReadingProcessor>(ICaptureProcessor.DefaultKey);
         ListingFieldMaps.TryAddTo(services);
+        ApplicationDeadlineMappers.TryAddTo(services);
         services.AddHealthChecks().AddDatabaseReadinessCheck<ScfdDbContext>();
 
         services.AddValidatedOptions<ScfdModuleOptions>(null, rules => rules

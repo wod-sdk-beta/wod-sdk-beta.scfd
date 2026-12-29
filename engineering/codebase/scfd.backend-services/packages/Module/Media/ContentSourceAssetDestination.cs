@@ -1,18 +1,20 @@
-using WoD.Sdk.Beta.Be.Eca.SocialMedia.Instagram.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
-namespace Scfd.Infrastructure.Media.Policies;
+namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
-/// <summary>Restricts web copies to the source host and declared image domains, Instagram ones to Meta CDNs.</summary>
-internal sealed class ContentSourceAssetDestination(string host, bool isInstagram, IReadOnlyList<string>? domains = null) : IFetchDestinationPolicy
+/// <summary>Restricts copies to the source's host and declared image domains, or to its platform's signed hosts.</summary>
+/// <param name="host">The source's own host.</param>
+/// <param name="signedHosts">The host endings the source's platform signs media on; with any, no other host counts.</param>
+/// <param name="domains">The image domains the source's adapter declares.</param>
+internal sealed class ContentSourceAssetDestination(string host, IReadOnlyList<string> signedHosts, IReadOnlyList<string>? domains = null)
+    : IFetchDestinationPolicy
 {
     /// <inheritdoc />
     public bool IsAllowed(Uri destination) => destination.Scheme == Uri.UriSchemeHttps
         && destination.IsDefaultPort && destination.UserInfo.Length == 0
-        && (isInstagram
+        && (signedHosts.Count > 0
             ? !destination.Query.Contains("access_token", StringComparison.OrdinalIgnoreCase)
-                && (destination.IdnHost.EndsWith(InstagramConstants.CdnHostSuffix, StringComparison.OrdinalIgnoreCase)
-                    || destination.IdnHost.EndsWith(InstagramConstants.FacebookCdnHostSuffix, StringComparison.OrdinalIgnoreCase))
+                && signedHosts.Any(suffix => destination.IdnHost.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
             : string.Equals(destination.IdnHost, host, StringComparison.OrdinalIgnoreCase) || IsOnDeclaredDomain(destination.IdnHost));
 
     /// <summary>Tells whether a host is a declared domain or a subdomain of one.</summary>

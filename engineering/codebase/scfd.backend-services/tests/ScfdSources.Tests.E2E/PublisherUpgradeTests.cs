@@ -195,7 +195,10 @@ public sealed class PublisherUpgradeTests
         await using var former = await SyncGateHost.BuildAsync(new FakeContentPackageSync(), database, "internal", settings,
             services => services.AddKeyedSingleton<IMigrationBroker>(ScfdModuleConstants.MigrationSetName,
                 new Through039Broker(oldComment, changedOrdinal)));
-        (await former.Services.MigrateScfdOnStartupAsync()).Should().Equal(ScfdTestMigrations.Names.Take(39));
+        // The migrations alone: today's start also reads and writes what later ones add.
+        await former.Services.GetRequiredKeyedService<IMigrationDialect>(ScfdModuleConstants.MigrationSetName).EnsureDatabaseExistsAsync(database);
+        (await former.Services.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName)
+            .ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(ScfdTestMigrations.Names.Take(39));
         (await SyncGateHost.ScalarAsync<long>(former, """
             WITH pool AS (
                 INSERT INTO scfd.containers (id, kind, created_at) VALUES (gen_random_uuid(), 'pool', now()) RETURNING id
