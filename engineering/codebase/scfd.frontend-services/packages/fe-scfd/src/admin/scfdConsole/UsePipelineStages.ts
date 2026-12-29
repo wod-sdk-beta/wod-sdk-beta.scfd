@@ -5,6 +5,7 @@ import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 import { createLatestRead, createReadSlot, timed } from './ConsoleRead';
 import { ReadState } from './ReadState';
 import { useScfdConsole } from './ScfdConsole';
+import { useLanguageRead } from './UseLanguageRead';
 
 export const PipelinePollMs = 4000;
 
@@ -45,6 +46,7 @@ export function usePipelineStages(pipelineId: MaybeRefOrGetter<string>) {
   );
 
   useEventListener('visibilitychange', () => (isForbidden = false));
+  useLanguageRead(read.start);
 
   function refresh() {
     isRefreshing.value = true;

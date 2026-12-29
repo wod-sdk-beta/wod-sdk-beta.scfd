@@ -1,3 +1,5 @@
+using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -14,6 +16,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Pipelines;
 public sealed record PipelineStageModel(WorkType Type, bool IsAvailable, ScheduleModel? Schedule,
     PipelineStageOptions Options, long? Pending, long? Failed, IReadOnlyList<RunModel> Runs)
 {
+    /// <summary>Gets the values the stage's settings accept.</summary>
+    public PipelineStageLimits Limits { get; init; } = PipelineStageLimits.Of(Type);
+
     /// <summary>Gets the published entry link for discovery.</summary>
     public ContentSourceSectionDefinition? Catalog { get; init; }
 
@@ -21,11 +26,11 @@ public sealed record PipelineStageModel(WorkType Type, bool IsAvailable, Schedul
     public IReadOnlyList<string> ProcessorKeys { get; init; } = [];
 
     /// <summary>Gets the console name of each key in <see cref="ProcessorKeys"/>.</summary>
-    public IReadOnlyDictionary<string, string> ProcessorLabels { get; init; } = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, LocalizedText> ProcessorLabels { get; init; } = new Dictionary<string, LocalizedText>();
 
     /// <summary>Gets the operations in the stage's current execution plan.</summary>
     public IReadOnlyList<string> OperationKeys { get; init; } = [];
 
     /// <summary>Why the selected processor cannot run yet; settings remain editable.</summary>
-    public string? ReadinessError { get; init; }
+    public LocalizableText? ReadinessError { get; init; }
 }

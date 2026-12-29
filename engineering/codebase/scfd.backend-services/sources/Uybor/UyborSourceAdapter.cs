@@ -1,3 +1,5 @@
+using WoD.Sdk.Beta.Be.Foundation.Localization;
+using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -34,13 +36,17 @@ public sealed class UyborSourceAdapter : ISourceAdapter, IContentSourceConfigura
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
     }
 
+    private static readonly LocalizedText Message = ScfdLocalizedText.Of("Reads the public Tashkent apartment rent and sale catalogs from Uybor's listing API.",
+        ru: "Читает открытые каталоги аренды и продажи квартир в Ташкенте через API объявлений Uybor.",
+        uz: "Toshkentdagi kvartira ijarasi va sotuvining ochiq kataloglarini Uybor e'lonlar APIsi orqali o'qiydi.");
+
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "Uybor",
-            Message = "Reads the public Tashkent apartment rent and sale catalogs from Uybor's listing API.",
+            Message = Message,
             ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             SourceFieldsSchema = UyborSourceFields.JsonSchema,
         };
@@ -52,13 +58,13 @@ public sealed class UyborSourceAdapter : ISourceAdapter, IContentSourceConfigura
     {
         return
         [
-            new("Tashkent apartment rentals", RentCatalog, "und")
+            new(ContentSourceTexts.TashkentApartmentRentals, RentCatalog, "und")
             {
                 Key = "apartments-rent",
                 IsRestrictedToPath = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             },
-            new("Tashkent apartment sales", SaleCatalog, "und")
+            new(ContentSourceTexts.TashkentApartmentSales, SaleCatalog, "und")
             {
                 Key = "apartments-sale",
                 IsRestrictedToPath = false,

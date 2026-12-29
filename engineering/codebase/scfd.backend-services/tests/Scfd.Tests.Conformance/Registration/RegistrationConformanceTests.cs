@@ -2,8 +2,10 @@ using AwesomeAssertions;
 using Scfd.Tests.Conformance.Sources;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -49,7 +51,10 @@ public sealed class ClientRegistrationConformanceTests(ServiceFixture fixture)
 /// <summary>The test kit's fake keeps the contract too, so a consumer's tests can rely on it.</summary>
 public sealed class FakeRegistrationConformanceTests : RegistrationBrokerConformance
 {
-    private static readonly FakeRegistrationBroker Shared = new(SystemUtcClock.Instance);
+    private static readonly FakeRegistrationBroker Shared = new(SystemUtcClock.Instance)
+    {
+        SectionCatalog = new GenericSourceAdapter(ContentSourceReadMethod.Sitemap),
+    };
 
     protected override IRegistrationBroker Broker => Shared;
     protected override IContentSourceDeclarer Declarer => Shared;

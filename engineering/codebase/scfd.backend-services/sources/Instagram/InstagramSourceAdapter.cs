@@ -1,6 +1,9 @@
 using Microsoft.Extensions.Options;
 using System.Text.Json;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -13,6 +16,34 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Instagram;
 /// <summary>Declares bounded recent-media collection for saved professional publisher profile URLs.</summary>
 public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options = null) : ISourceAdapter, IContentSourceConfigurationProvider, IContentSourcePipelineValidator, IContentSourceRunLimitsResolver
 {
+    private static readonly LocalizedText Name = ScfdLocalizedText.Of("Instagram professional publishers",
+        ru: "Издатели с профессиональным аккаунтом Instagram",
+        uz: "Instagramda professional akkauntli noshirlar");
+
+    private static readonly LocalizedText Configured = ScfdLocalizedText.Of("Local API configuration is present; publisher access is checked during execution.",
+        ru: "Настройки API заданы; доступ к издателю проверяется во время работы.",
+        uz: "API sozlamalari kiritilgan; noshirga kirish ish paytida tekshiriladi.");
+
+    private static readonly LocalizedText ConfigurationMissing = ScfdLocalizedText.Of("Configure the Meta token, professional account ID, API version and a request budget from 1 to 720 per hour.",
+        ru: "Укажите токен Meta, идентификатор профессионального аккаунта, версию API и лимит от 1 до 720 запросов в час.",
+        uz: "Meta tokeni, professional akkaunt identifikatori, API versiyasi va soatiga 1 dan 720 gacha so'rov limitini kiriting.");
+
+    private static readonly LocalizedText ProfileTitle = ScfdLocalizedText.Of("Publisher profile URL",
+        ru: "Адрес профиля издателя",
+        uz: "Noshir profili manzili");
+
+    private static readonly LocalizedText ProfileDescription = ScfdLocalizedText.Of("Save the public Instagram profile URL of an approved professional publisher.",
+        ru: "Укажите адрес открытого профиля Instagram одобренного издателя с профессиональным аккаунтом.",
+        uz: "Tasdiqlangan, professional akkauntli noshirning ochiq Instagram profili manzilini kiriting.");
+
+    private static readonly LocalizedText PostsTitle = ScfdLocalizedText.Of("Posts per run",
+        ru: "Публикаций за запуск",
+        uz: "Bir ishga tushirishdagi postlar");
+
+    private static readonly LocalizedText PostsDescription = ScfdLocalizedText.Of("Checks up to this many recent posts. Existing posts count.",
+        ru: "Проверяет не больше указанного числа последних публикаций. Уже сохранённые тоже считаются.",
+        uz: "So'nggi postlarning ko'pi bilan shuncha qismini tekshiradi. Saqlangan postlar ham hisobga olinadi.");
+
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
@@ -21,26 +52,26 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
         string? contentSourceProfile = InstagramPublishers.TryReadContentSourceProfile(InstagramPublishers.HandleOf(source.Url), out _, out string profile) ? profile : null;
         return new()
         {
-            DisplayName = "Instagram professional publishers",
+            DisplayName = Name,
             ReadinessType = configured ? ContentSourceReadinessType.Ready : ContentSourceReadinessType.ConfigurationRequired,
-            Message = configured ? "Local API configuration is present; publisher access is checked during execution."
-                : "Configure the Meta token, professional account ID, API version and a request budget from 1 to 720 per hour.",
-            ScopeSchema = JsonSerializer.SerializeToElement(new
+            Message = configured ? Configured
+                : ConfigurationMissing,
+            ScopeSchema = new LocalizedJson(culture => JsonSerializer.SerializeToElement(new
             {
                 schema = ContentSourceScopeSchemas.SchemaId, type = "object",
-                properties = new { url = new { type = "string", format = "uri", title = "Publisher profile URL", @const = contentSourceProfile,
-                    description = "Save the public Instagram profile URL of an approved professional publisher." } },
+                properties = new { url = new { type = "string", format = "uri", title = ProfileTitle.In(culture), @const = contentSourceProfile,
+                    description = ProfileDescription.In(culture) } },
                 required = new[] { "url" }, additionalProperties = false,
                 limits = new
                 {
                     maxItems = new
                     {
                         minimum = 1, maximum = PipelineConstants.MaxItemsCap, @default = InstagramCollectionLimits.DefaultPosts,
-                        title = "Posts per run", description = "Checks up to this many recent posts. Existing posts count.",
+                        title = PostsTitle.In(culture), description = PostsDescription.In(culture),
                         legacyProduct = new[] { new { key = "pageSize", @default = 25 }, new { key = "maxPages", @default = 4 } },
                     },
                 },
-            }),
+            })),
         };
     }
 
@@ -49,11 +80,14 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     {
         if (!CanServe(source) || !InstagramPublishers.TryReadProfile(scope.Url, out _, out var profile)
             || !InstagramPublishers.IsContentSourceMatch(InstagramPublishers.HandleOf(source.Url), profile) || scope.IsRestrictedToPath || scope.Parameters.Count > 0)
-            return Result.Fail(RegistrationErrors.Invalid("Instagram pipelines require the content source's public publisher profile URL, without query overrides or path restriction."));
-        if (limits.PageSize is < 1 or > 50 || limits.MaxPages is < 1 or > PipelineConstants.MaxPagesCap)
-            return Result.Fail(RegistrationErrors.Invalid("Instagram page size must be 1–50 and the run page limit 1–100."));
+            return Result.Fail(InstagramPipelineErrorTexts.ScopeUnsupported.ToFieldError(
+                scope.Parameters.Count > 0 ? "Scope.Parameters" : scope.IsRestrictedToPath ? "Scope.IsRestrictedToPath" : "Scope.Url"));
+        if (limits.PageSize is < 1 or > MaxPageSize)
+            return Result.Fail(InstagramPipelineErrorTexts.PageSizeOutOfRange.ToFieldError("Limits.PageSize", [("max", MaxPageSize)]));
+        if (limits.MaxPages is < 1 or > PipelineConstants.MaxPagesCap)
+            return Result.Fail(InstagramPipelineErrorTexts.PagesOutOfRange.ToFieldError("Limits.MaxPages", [("max", PipelineConstants.MaxPagesCap)]));
         if (limits.MaxItems is < 1 or > PipelineConstants.MaxItemsCap)
-            return Result.Fail(RegistrationErrors.Invalid("Instagram posts per run must be 1–2000."));
+            return Result.Fail(InstagramPipelineErrorTexts.ItemsOutOfRange.ToFieldError("Limits.MaxItems", [("max", PipelineConstants.MaxItemsCap)]));
 
         return Result.Ok();
     }
@@ -68,6 +102,8 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
 
     /// <summary>Holds the adapter's stable key.</summary>
     public const string AdapterKey = "instagram-business-discovery";
+
+    private const int MaxPageSize = 50;
     /// <inheritdoc />
     public string Key => AdapterKey;
     /// <inheritdoc />

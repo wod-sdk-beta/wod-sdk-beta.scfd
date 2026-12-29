@@ -43,11 +43,13 @@ export {
   StepOperationStatus,
   PipelineStageKind,
   type PipelineStageOptions,
+  type PipelineStageLimits,
   type PipelineStageModel,
   type PipelineDiscoveryModel,
   DiscoveryStatus,
   type RunAttemptModel,
   type RunOperationModel,
+  type RunStepModel,
 } from './PipelineStagesModel';
 export * from './ProcessedModels';
 export { ContentSourceProcessedLimits } from './ProcessedModels';

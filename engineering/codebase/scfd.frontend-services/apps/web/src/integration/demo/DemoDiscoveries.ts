@@ -1,5 +1,7 @@
 import { DiscoveryStatus, type PipelineDiscoveryModel } from '@wod-sdk-beta/fe-scfd/contracts';
 import { pageTokenOf, readPageToken } from './DemoPageToken';
+import { demoFieldProblem, demoProblem, type DemoFieldError } from './DemoProblem';
+import type { DemoSay } from './DemoTexts';
 
 /** The discoveries of the demo's section: three pages of the console's list (discoveries). @internal */
 const DiscoveryCount = 120;
@@ -58,22 +60,27 @@ export function demoDiscoveries(
 
 /** Pages a section's discoveries as `GET api/pipelines/{id}/discoveries` does. */
 export function demoDiscoveriesPage(
+  say: DemoSay,
   pipelineId: string,
   discoveries: readonly PipelineDiscoveryModel[],
   params: URLSearchParams,
 ): Response {
   const status = params.get('status');
   const limit = Number(params.get('limit') ?? DefaultPageSize);
-  const isKnownStatus = status === null || Object.values<string>(DiscoveryStatus).includes(status);
-  if (!isKnownStatus || !Number.isInteger(limit) || limit < 1 || limit > MaxPageSize)
-    return refused('Use a known discovery status and a page size from 1 to 200.');
+  const errors: DemoFieldError[] = [];
+  if (status !== null && !Object.values<string>(DiscoveryStatus).includes(status))
+    errors.push({ property: 'status', key: 'discoveries.status_unknown' });
+  if (!Number.isInteger(limit) || limit < 1 || limit > MaxPageSize)
+    errors.push({
+      property: 'limit',
+      key: 'request.limit_out_of_range',
+      params: { From: 1, To: MaxPageSize },
+    });
+  if (errors.length) return demoFieldProblem(say, errors);
   const cursor = params.get('cursor') ?? '';
   const [owner, lastId] = (cursor && readPageToken(cursor, 2)) || [];
   const position = discoveries.findIndex((row) => row.id === lastId);
-  if (cursor && (owner !== pipelineId || position < 0))
-    return refused(
-      "The cursor is malformed or belongs to another section's list: pass the previous page's next value.",
-    );
+  if (cursor && (owner !== pipelineId || position < 0)) return demoProblem(say, 400, 'discoveries.cursor_invalid');
   const waiting = discoveries.slice(position + 1).filter((row) => status === null || row.status === status);
   const rows = waiting.slice(0, limit);
   const last = rows.at(-1);
@@ -84,9 +91,4 @@ export function demoDiscoveriesPage(
       hasMore: waiting.length > limit,
     },
   });
-}
-
-/** @internal */
-function refused(title: string): Response {
-  return Response.json({ title, messageKey: 'Validation' }, { status: 400 });
 }

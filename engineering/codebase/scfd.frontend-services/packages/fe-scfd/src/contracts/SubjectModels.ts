@@ -74,6 +74,8 @@ export interface SubjectSummaryModel {
   readonly name: string;
   readonly aliases: readonly string[];
   readonly primaryDomain?: string;
+  /** The label of `primaryDomain`, in the reader's language. */
+  readonly primaryDomainLabel?: string;
   readonly status: SubjectStatus;
   /** `annual`, `semiannual`, `quarterly`, `monthly`, `irregular` or `unknown`. */
   readonly cadenceType: CadenceType;
@@ -103,6 +105,8 @@ export interface SubjectTimelineModel {
   readonly name: string;
   readonly aliases: readonly string[];
   readonly primaryDomain?: string;
+  /** The label of `primaryDomain`, in the reader's language. */
+  readonly primaryDomainLabel?: string;
   readonly status: SubjectStatus;
   readonly cadenceType: CadenceType;
   readonly cadenceConfidence: number;

@@ -10,7 +10,7 @@ public static class ContentPublisherExtensions
     /// <summary>Builds the specification of the publisher an organization runs under its brand.</summary>
     /// <param name="brand">The brand the publisher shows.</param>
     /// <param name="organization">The organization that carries the brand.</param>
-    /// <returns>The specification: the organization's key and the brand's name, description and logo.</returns>
+    /// <returns>The specification: the organization's key and the brand's name, default description and logo.</returns>
     /// <exception cref="ArgumentException">Thrown when the brand belongs to another organization.</exception>
     public static ContentPublisherSpec ToContentPublisherSpec(this IBrand brand, IOrganization organization)
     {
@@ -24,7 +24,7 @@ public static class ContentPublisherExtensions
         {
             Key = organization.Key,
             Name = brand.Name,
-            Description = brand.Description,
+            Description = brand.Description.Text,
             Logo = brand.Logo,
         };
     }

@@ -55,7 +55,7 @@ public sealed class RentalTermsProcessingTests
         var process = (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Type == WorkType.PostContentProcessing);
 
         process.ProcessorKeys.Should().Equal(Processor, ICaptureProcessor.DefaultKey);
-        process.ProcessorLabels.Should().BeEquivalentTo(new Dictionary<string, string>
+        process.ProcessorLabels.ToDictionary(label => label.Key, label => label.Value.Text).Should().BeEquivalentTo(new Dictionary<string, string>
         {
             [ICaptureProcessor.DefaultKey] = "Saved reading", [Processor] = "Rental terms",
         });

@@ -7,11 +7,12 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
 |---|---|
 | `IPostTagsBroker` (this lane's own seam: run, backfill, report, the worker's tick) · `IEvalSubjectSource` for `scfd:post:{id}@{revision}`, resolving `post-tags`, `extract-event` and `extract-listing` inputs | the shared AI contract `WoD.Sdk.Beta.Be.Ai.Abstractions` (`IAiRunner`, `IPromptsBroker`, `IInferencesBroker`); the Posts lane's resolve and the Delivery lane's `post.changed` append |
 
-- Owns: `scfd.taxonomy_nodes` (011), `scfd.post_tags` and `scfd.post_work` (012).
+- Owns: `scfd.taxonomy_nodes` and `scfd.taxonomy_node_labels` (015), `scfd.post_tags` and `scfd.post_work` (016).
 - Taxonomy: IAB Tech Lab Content Taxonomy 3.1 (CC BY 3.0) — its 34 subject domains and their 623 descendants, keyed by
   our slug path (`style-fashion/womens-fashion`), English labels; `Events`, `Genres` and `Sensitive Topics` stay out.
   The seed was generated once from the 3.1 TSV; neither the TSV nor the script is committed. Our own nodes join
-  as `extension` rows.
+  as `extension` rows. `taxonomy_node_labels` holds each label in other languages for the console; the prompt reads the
+  English one of the node alone, so a translation changes neither its text nor its hash (`TaxonomyPromptTests`).
 - Queue: a post write whose title or text has no `done` answer queues `post-tags` in `scfd.post_work`, inside the
   write's transaction — only when `Scfd:Processing:Tags:Enabled` is set, the host composes the AI module, and every
   source supplying the title and text is in `auto` mode (`PostgresPostTagsRepository.AutoSql`; a source the instance's catalog turned off counts as not `auto`). A waiting row takes

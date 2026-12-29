@@ -1,3 +1,5 @@
+using WoD.Sdk.Beta.Be.Foundation.Localization;
+using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -21,13 +23,21 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IContentSource
     public bool CanServe(ContentSourceModel source) =>
         source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
 
+    private static readonly LocalizedText FromRentalCategory = ScfdLocalizedText.Of("Collection starts from the published rental category.",
+        ru: "Сбор начинается с опубликованной категории аренды.",
+        uz: "Yig'ish e'lon qilingan ijara turkumidan boshlanadi.");
+
+    private static readonly LocalizedText NotReadable = ScfdLocalizedText.Of("Register BirBir as a readable site source with robots enabled.",
+        ru: "Зарегистрируйте BirBir как сайт, который разрешено читать с соблюдением robots.txt.",
+        uz: "BirBirni robots.txt qoidalariga amal qilib o'qiladigan sayt sifatida ro'yxatdan o'tkazing.");
+
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
         DisplayName = "BirBir",
         ReadinessType = CanCollect(source) ? ContentSourceReadinessType.Ready : ContentSourceReadinessType.ConfigurationRequired,
-        Message = CanCollect(source) ? "Collection starts from the published rental category."
-            : "Register BirBir as a readable site source with robots enabled.",
+        Message = CanCollect(source) ? FromRentalCategory
+            : NotReadable,
         ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
         SourceFieldsSchema = BirBirSourceFields.JsonSchema,
     };
@@ -35,7 +45,7 @@ public sealed partial class BirBirSourceAdapter : ISourceAdapter, IContentSource
     /// <inheritdoc />
     /// <remarks>Implies <c>listing</c> and <c>real-estate/apartments</c>, so its posts are tagged in code.</remarks>
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) => IsCollected(source)
-        ? [new("Tashkent apartment rentals", RentalCatalog, "ru")
+        ? [new(ContentSourceTexts.TashkentApartmentRentals, RentalCatalog, "ru")
             {
                 Key = "apartments-rent", IsRestrictedToPath = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),

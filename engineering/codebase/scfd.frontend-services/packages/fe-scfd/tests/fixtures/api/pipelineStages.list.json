@@ -31,6 +31,13 @@
             "isAttentionNeeded": false
           }
         ],
+        "limits": {
+          "minIntervalSeconds": 1,
+          "maxGapMs": 1,
+          "maxParallel": 1,
+          "maxTitleFilterLength": 1,
+          "maxModelLength": 1
+        },
         "catalog": {
           "label": "Sitemap",
           "url": "https://events.example.test/sitemap.xml",
@@ -120,6 +127,14 @@
             "isAttentionNeeded": false
           }
         ],
+        "limits": {
+          "maxBatchSize": 1,
+          "minIntervalSeconds": 1,
+          "maxGapMs": 1,
+          "maxParallel": 1,
+          "maxTitleFilterLength": 1,
+          "maxModelLength": 1
+        },
         "processorKeys": [],
         "processorLabels": {},
         "operationKeys": [
@@ -195,6 +210,14 @@
             "isAttentionNeeded": false
           }
         ],
+        "limits": {
+          "maxBatchSize": 1,
+          "minIntervalSeconds": 1,
+          "maxGapMs": 1,
+          "maxParallel": 1,
+          "maxTitleFilterLength": 1,
+          "maxModelLength": 1
+        },
         "processorKeys": [
           "fixture-model@1",
           "rental-terms@1",

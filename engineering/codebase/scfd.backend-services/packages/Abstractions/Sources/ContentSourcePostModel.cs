@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
@@ -64,8 +65,11 @@ public sealed record ContentSourcePostModel
     /// <summary>Gets the essential housing facts for a card, when a housing projection exists.</summary>
     public ContentSourceListingSummary? Listing { get; init; }
 
-    /// <summary>Gets the publisher's category label when the source adapter has item-level evidence.</summary>
-    public string? PublisherCategory { get; init; }
+    /// <summary>Gets the publisher category's key, a value of the section facet; null without item-level evidence.</summary>
+    public string? PublisherCategoryKey { get; init; }
+
+    /// <summary>Gets the label of <see cref="PublisherCategoryKey"/>.</summary>
+    public LocalizedText? PublisherCategory { get; init; }
 
     /// <summary>Gets the source adapter's timing at the query's reference time.</summary>
     public EventTimingType? EventTimingType { get; init; }

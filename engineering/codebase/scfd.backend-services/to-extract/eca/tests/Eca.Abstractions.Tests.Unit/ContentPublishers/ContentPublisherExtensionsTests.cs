@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Extensions;
 using WoD.Sdk.Beta.Be.Files.Content;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Omd.Brands.Constants;
 using WoD.Sdk.Beta.Be.Omd.Brands.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
@@ -17,7 +18,7 @@ public sealed class ContentPublisherExtensionsTests
     {
         Key = "acme_brand",
         Name = "Acme",
-        Description = "The Acme brand.",
+        Description = new LocalizedText("The Acme brand.", new Dictionary<string, string> { ["ru"] = "Бренд Acme." }),
         Logo = new FileContentSpec { ContentType = BrandConstants.LogoContentType, Content = Encoding.UTF8.GetBytes("<svg/>") },
         OrganizationKey = Organization.Key,
     };
@@ -29,7 +30,7 @@ public sealed class ContentPublisherExtensionsTests
 
         spec.Key.Should().Be(Organization.Key);
         spec.Name.Should().Be(Brand.Name);
-        spec.Description.Should().Be(Brand.Description);
+        spec.Description.Should().Be("The Acme brand.");
         spec.Logo.Should().BeSameAs(Brand.Logo);
     }
 

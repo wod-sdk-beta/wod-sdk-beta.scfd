@@ -10,7 +10,7 @@ public sealed record PipelineDeclaration
     /// <summary>Gets the part of the source the pipeline collects; the whole source when null or empty.</summary>
     public PipelineScope? Scope { get; init; }
 
-    /// <summary>Gets the pipeline's display name.</summary>
+    /// <summary>Gets the pipeline's display name; null names it after the declared section it follows, if any.</summary>
     public string? Name { get; init; }
 
     /// <summary>Gets the schedules for the pipeline's work kinds.</summary>

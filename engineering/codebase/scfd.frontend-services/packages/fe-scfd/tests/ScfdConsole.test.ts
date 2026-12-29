@@ -6,7 +6,7 @@ import { createFeedbackBus, NoticeTone } from '@wod-sdk-beta/fe/feedback';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
 import { InertPillVariant } from '@wod-sdk-beta/fe/presentation/display';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, isReadonly, shallowRef, type VNodeChild } from 'vue';
 import ScfdConnectPanel from '../src/admin/scfdConsole/ScfdConnectPanel.vue';
 import ScfdConsoleProvider from '../src/admin/scfdConsole/ScfdConsoleProvider.vue';
@@ -36,6 +36,10 @@ import { isFailedRun } from '../src/admin/scfdConsole/ConsoleFormat';
 import { statusWords } from '../src/admin/scfdConsole/RunWords';
 import { whenOf } from '../src/admin/scfdConsole/DateWords';
 import { FetchOutcomeType, RunReasonType } from '../src/contracts';
+import { StageLimits } from './StageLimits';
+import { loadViews } from './LoadedViews';
+
+beforeAll(loadViews);
 
 const wrappers: ReturnType<typeof mount>[] = [];
 /** The fixture's collections are dated 2026-11-10, so the clock is pinned there and "today" labels hold. */
@@ -96,6 +100,8 @@ const collected = {
     {
       pipelineId: 'pipeline-1',
       name: 'Afisha · Ocharo',
+      label: 'Fashion',
+      locale: 'ru',
       url: 'https://www.afisha.uz/ru/fashion',
       isCollecting: true,
       isPaused: false,
@@ -828,6 +834,9 @@ describe('SCFD console session', () => {
       },
     });
     await flushPromises();
+    current.openCapabilities('source-1');
+    current.openCapabilities('source-2');
+    await flushPromises();
     const failed = Object.keys(current.capabilityErrors.value).filter((id) => current.capabilityErrors.value[id]);
     expect(failed).toHaveLength(1);
     const before = reads.mock.calls.length;
@@ -911,16 +920,30 @@ describe('pipeline activity', () => {
       if (pathname === '/api/runs') return reply(runs());
       if (pathname === '/api/pipelines/pipeline-1/stages') {
         const stages: PipelineStageModel[] = [
-          { type: 'postPreviewCapture', isAvailable: true, options: { batchSize: 5 }, pending: 0, runs: [] },
+          {
+            type: 'postPreviewCapture',
+            isAvailable: true,
+            options: { batchSize: 5 },
+            limits: StageLimits.postPreviewCapture,
+            pending: 0,
+            runs: [],
+          },
           {
             type: 'postFollowUpCapture',
             isAvailable: true,
             options: { batchSize: 20 },
+            limits: StageLimits.postFollowUpCapture,
             pending: 1,
             runs: runs(),
             operationKeys: ['fetch', 'parse-response', 'save-capture'],
           },
-          { type: 'postContentProcessing', isAvailable: true, options: { batchSize: 20 }, runs: [] },
+          {
+            type: 'postContentProcessing',
+            isAvailable: true,
+            options: { batchSize: 20 },
+            limits: StageLimits.postContentProcessing,
+            runs: [],
+          },
         ];
         return reply(stages);
       }
@@ -1265,10 +1288,8 @@ describe('source review behavior', () => {
 
   it('shows source-load failure instead of an empty match list', async () => {
     const base = fixtureFetch();
-    let reads = 0;
-    // The connect probe reads the list once; every later read of it fails.
     const fetch: typeof globalThis.fetch = (input, init) =>
-      new URL(String(input), 'https://scfd.example.test').pathname === '/api/content-sources' && reads++ > 0
+      new URL(String(input), 'https://scfd.example.test').pathname === '/api/content-sources/overview'
         ? Promise.resolve(Response.json({ message: 'Unavailable' }, { status: 503 }))
         : base(input, init);
     const wrapper = mountConsole({
@@ -1441,20 +1462,19 @@ describe('a source', () => {
     await flushPromises();
     const settings = wrapper.get('[aria-label="Sections"]');
     expect(settings.findAll('input[type="url"], input[placeholder*="URL" i]')).toHaveLength(0);
-    await settings
-      .get('[data-section="Theatre"] input[type="checkbox"], [data-section="Theatre"] [role="switch"]')
-      .trigger('click');
+    await settings.get('[data-section="https://www.afisha.uz/ru/theatre"] input').trigger('click');
     await flushPromises();
     const call = fetch.mock.calls.find(
       ([input, init]) =>
         new URL(String(input), 'https://scfd.example.test').pathname === '/api/pipelines' && init?.method === 'POST',
     );
     expect(call).toBeDefined();
-    expect(JSON.parse(String(call![1]?.body))).toMatchObject({
+    const body = JSON.parse(String(call![1]?.body));
+    expect(body).not.toHaveProperty('name');
+    expect(body).toMatchObject({
       contentSourceId: 'source-1',
-      name: 'Afisha.uz · Theatre',
       scope: { url: 'https://www.afisha.uz/ru/theatre', isRestrictedToPath: true },
-      schedules: [{ type: 'capture', modeType: 'interval', every: 'PT360M', isEnabled: true }],
+      schedules: [{ type: 'capture', modeType: 'interval', every: 'PT6H', isEnabled: true }],
     });
   });
 
@@ -1739,12 +1759,11 @@ describe('post page and cards', () => {
       'Next slide',
       'Open the original of Fashion Show Line 2026',
     ]);
-    const images = several!.findAll('[data-post-image]');
-    expect(images.map((image) => image.attributes('src'))).toEqual([
-      'https://www.afisha.uz/media/show-1.jpg',
-      'https://www.afisha.uz/media/show-2.jpg',
-    ]);
-    await images[0]!.trigger('error');
+    const sources = () => several!.findAll('[data-post-image]').map((image) => image.attributes('src'));
+    expect(sources()).toEqual(['https://www.afisha.uz/media/show-1.jpg']);
+    await several!.get('[data-post-card]').trigger('pointerenter');
+    expect(sources()).toEqual(['https://www.afisha.uz/media/show-1.jpg', 'https://www.afisha.uz/media/show-2.jpg']);
+    await several!.get('[data-post-image]').trigger('error');
     const firstSlide = several!.get('[aria-roledescription="slide"][aria-label="1 of 2"]');
     expect(firstSlide.find('[data-post-image]').exists()).toBe(false);
     expect(firstSlide.find('svg[role="img"][aria-label="Image unavailable"]').exists()).toBe(true);

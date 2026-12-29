@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Client.Registration;
 
@@ -36,6 +37,8 @@ internal static class ScfdDataHttp
             var message = problem?.Detail ?? problem?.Title ?? $"The SCFD service answered {(int)response.StatusCode}.";
             var error = response.StatusCode switch
             {
+                HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity when Fields(problem) is { Length: > 0 } fields =>
+                    ValidationError.From(fields) with { Message = message },
                 HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity => AppErrorFactory.Validation(message),
                 HttpStatusCode.Unauthorized => AppErrorFactory.Unauthorized(message),
                 HttpStatusCode.Forbidden => AppErrorFactory.Forbidden(message),
@@ -44,18 +47,12 @@ internal static class ScfdDataHttp
                 _ => AppErrorFactory.ExternalUnavailable(message),
             };
 
-            return Result<T>.Fail(problem?.MessageKey is { } key ? WithMessageKey(error, key) : error);
+            return Result<T>.Fail(problem?.MessageKey is { Length: > 0 } key ? error.WithMessageKey(key, ProblemParams.Read(problem.Params)) : error);
         }
         catch (HttpRequestException) { return Result<T>.Fail(AppErrorFactory.ExternalUnavailable("The SCFD service is unreachable.")); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return Result<T>.Fail(AppErrorFactory.ExternalUnavailable("The SCFD service timed out.")); }
         catch (JsonException exception) { return Result<T>.Fail(AppErrorFactory.SerializationFailed("The SCFD service answered malformed JSON.", exception)); }
     }
 
-    /// <summary>Returns the error carrying its message key, as the in-process form of the same error does.</summary>
-    private static AppError WithMessageKey(AppError error, string key) => AppError.Of(error.Type, error.Message,
-        new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
-            ["messageKey"] = key,
-            ["problemExtensions"] = new Dictionary<string, object?>(StringComparer.Ordinal) { ["messageKey"] = key },
-        });
+    private static FieldError[] Fields(ProblemBody? problem) => [.. (problem?.Errors ?? []).OfType<ProblemFieldBody>().Select(field => field.ToFieldError())];
 }

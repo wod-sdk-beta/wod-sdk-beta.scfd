@@ -10,6 +10,7 @@ import type {
   PipelineStageOptions,
   ContentSourceOverviewModel,
 } from '../src/contracts';
+import { StageLimits } from './StageLimits';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -47,6 +48,7 @@ beforeEach(() => {
     publisherOf: () => undefined,
     capabilities: shallowRef({}),
     capabilityErrors: shallowRef({}),
+    openCapabilities: () => () => undefined,
     pipelines: ref([]),
     sectionsOf: () => [],
     canCapture: () => false,
@@ -65,6 +67,7 @@ async function openProcessSettings(
     type: 'postContentProcessing',
     isAvailable: true,
     options,
+    limits: StageLimits.postContentProcessing,
     runs: [],
     processorKeys: ['saved-reading@1', 'rental-terms@1', 'rental-terms@2'],
     processorLabels,

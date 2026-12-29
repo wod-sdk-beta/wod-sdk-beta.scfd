@@ -23,7 +23,7 @@ public sealed class SizeConformanceTests : AppendOnlyEnumConformance<SizeType>
 | `Testing.Containers.Postgres` | `PostgresServer` — `SharedAsync` returns the assembly's one throwaway server (`Image` is core's `PostgresFixture.DefaultImage`), `NewDatabase` names a database, `CreateDatabaseAsync` creates one with an encoding and the C locale, `ExecuteAsync` runs one statement and `DropAsync` drops a database; needs Docker; `TestDatabase` — one database, dropped on disposal, readable as its connection string |
 | `Testing.Time` | `SystemUtcClock.Instance` — an `IUtcClock` over `TimeProvider.System`, for a test that sets no time of its own |
 | `Testing.Architecture` | `EventIdTestBase` — a product's `[LoggerMessage]` ids against its [allocation table](#event-ids), beside core's `EntityNamingTestBase` |
-| `Testing.Texts` | `TextChecks.FailureOf` — a declared text: present, within a maximum length, no surrounding whitespace; the failure names the text by its subject |
+| `Testing.Texts` | `TextChecks.FailureOf` — a declared text: present, within a maximum length, no surrounding whitespace; the failure names the text by its subject, and by its language when a translation fails; `TextChecks.Languages` — the languages a set of localized texts lacks or has too many |
 
 ## Rules
 

@@ -85,5 +85,9 @@ public sealed class ContentPackageSyncServiceTests
         public Task<Result<ContentPublisherSyncOutcome>> SyncAsync(IReadOnlyList<ContentPublisherSpec> specs,
             IReadOnlyDictionary<OrganizationKey, Guid> logoFileIds, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        public Task<Result> SyncTextsAsync(IReadOnlyList<ContentPackageDeclaration> packages,
+            IReadOnlyDictionary<OrganizationKey, Guid> storedIds, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }

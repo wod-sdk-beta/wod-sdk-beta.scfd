@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
@@ -268,7 +269,7 @@ internal static partial class PostgresSubjectRepository
             if (reader.IsDBNull(3))
                 break;
 
-            var payload = JsonSerializer.Deserialize<EventPayload>(reader.GetString(13), SubjectJson.Options) ?? new EventPayload();
+            var payload = StoreJson.Deserialize<EventPayload>(reader, 13, SubjectJson.Options) ?? new EventPayload();
             events.Add((ulong.Parse(reader.GetString(3), CultureInfo.InvariantCulture), reader.GetInt64(4), new SubjectEvent
             {
                 EventId = reader.GetGuid(5), Type = SubjectJson.Read<SubjectEventType>(reader.GetString(6)), OccurredAtUtc = reader.GetFieldValue<DateTimeOffset>(7),
@@ -288,10 +289,33 @@ internal static partial class PostgresSubjectRepository
     {
         Id = reader.GetGuid(0), Label = reader.GetString(1), Starts = reader.GetFieldValue<DateOnly>(2),
         Ends = reader.IsDBNull(3) ? null : reader.GetFieldValue<DateOnly>(3), PrecisionLevel = SubjectJson.Read<DatePrecisionLevel>(reader.GetString(4)), CertaintyType = SubjectJson.Read<DateCertaintyType>(reader.GetString(5)),
-        IsPredicted = reader.GetBoolean(6), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(7)), Place = reader.IsDBNull(8) ? null : SubjectEventLog.Place(SubjectJson.Object(reader.GetString(8))),
+        IsPredicted = reader.GetBoolean(6), Status = SubjectJson.Read<OccurrenceStatus>(reader.GetString(7)), Place = reader.IsDBNull(8) ? null : SubjectEventLog.Place(SubjectJson.Object(reader, 8)),
     };
 
     private static string? Text(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
+    /// <summary>Reads the labels of taxonomy nodes by key, in every language they have.</summary>
+    internal static async Task<Dictionary<string, LocalizedText>> ReadDomainLabelsAsync(NpgsqlConnection connection, IEnumerable<string?> nodes,
+        CancellationToken ct)
+    {
+        var labels = new Dictionary<string, LocalizedText>(StringComparer.Ordinal);
+        string[] keys = [.. nodes.OfType<string>().Distinct(StringComparer.Ordinal)];
+
+        if (keys.Length == 0)
+            return labels;
+
+        await using var command = connection.Command(null, """
+            SELECT n.key,n.label,(SELECT jsonb_object_agg(l.language,l.label)::text FROM scfd.taxonomy_node_labels l WHERE l.node_key=n.key)
+            FROM scfd.taxonomy_nodes n WHERE n.key=ANY(@keys)
+            """, ("keys", keys));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            labels.Add(reader.GetString(0), Text(reader, 2) is { } texts
+                ? new LocalizedText(reader.GetString(1), JsonSerializer.Deserialize<Dictionary<string, string>>(texts)!)
+                : reader.GetString(1));
+
+        return labels;
+    }
 
     /// <summary>Reads a subject's relations with the source that published each post, earliest first.</summary>
     internal static async Task<List<SubjectRelationModel>> ReadRelationsAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
@@ -309,7 +333,7 @@ internal static partial class PostgresSubjectRepository
             {
                 PostId = reader.GetGuid(0), Role = reader.GetString(1), Updates = reader.GetFieldValue<string[]>(2),
                 OccurrenceId = reader.IsDBNull(3) ? null : reader.GetGuid(3), Confidence = reader.GetDecimal(4),
-                Offer = reader.IsDBNull(5) ? null : System.Text.Json.JsonDocument.Parse(reader.GetString(5)).RootElement.Clone(),
+                Offer = reader.IsDBNull(5) ? null : StoreJson.Deserialize<JsonElement>(reader, 5, JsonSerializerOptions.Default),
                 CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6), ContentSource = reader.IsDBNull(7) ? null : reader.GetString(7),
             });
 

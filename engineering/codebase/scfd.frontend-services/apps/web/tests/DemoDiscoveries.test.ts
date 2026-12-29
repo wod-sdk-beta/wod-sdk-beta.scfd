@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { DiscoveryStatus, PipelineDiscoveryModel } from '@wod-sdk-beta/fe-scfd/contracts';
-import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
+import { demoClient } from './DemoClient';
 
 /** The page the console asks for (discoveries). */
 const PageSize = 50;
 
 /** Opens the demo and returns its discoveries read, the section that holds some and one that holds none. */
 async function demo() {
-  const stages = createDemoScfdClient().pipelineStages!;
-  const pipelines = await createDemoScfdClient().listPipelines();
+  const stages = demoClient().pipelineStages!;
+  const pipelines = await demoClient().listPipelines();
   if (!pipelines.ok) throw new Error('Demo pipelines missing');
   const idOf = (name: string) => pipelines.value.find((pipeline) => pipeline.name?.endsWith(name))!.id;
   return { stages, concerts: idOf('· Concerts'), calendar: idOf('· Calendar') };

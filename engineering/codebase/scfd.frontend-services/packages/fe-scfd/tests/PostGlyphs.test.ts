@@ -13,13 +13,13 @@ describe('post pill glyphs', () => {
     expect(kindGlyphOf('anything-new')).toBe('other');
   });
 
-  it('reads a section’s glyph from the topic its name carries', () => {
-    expect(sectionGlyphOf('Exhibitions')).toBe('exhibition');
-    expect(sectionGlyphOf('Fashion')).toBe('fashion');
-    expect(sectionGlyphOf('Theatre')).toBe('theatre');
-    expect(sectionGlyphOf('Concerts')).toBe('concert');
-    expect(sectionGlyphOf('Events')).toBe('event');
-    expect(sectionGlyphOf('Whole source')).toBe('section');
+  it('reads a section’s glyph from the topic its key or path names', () => {
+    expect(sectionGlyphOf('exhibitions')).toBe('exhibition');
+    expect(sectionGlyphOf('/ru/fashion')).toBe('fashion');
+    expect(sectionGlyphOf('theatre')).toBe('theatre');
+    expect(sectionGlyphOf('concerts')).toBe('concert');
+    expect(sectionGlyphOf('events')).toBe('event');
+    expect(sectionGlyphOf('apartments-rent')).toBe('section');
   });
 
   it('maps every glyph name to a lucide component, never a pasted path', () => {

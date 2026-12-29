@@ -29,6 +29,7 @@ const timeline: SubjectTimelineModel = {
   name: 'Tashkent Fashion Week',
   aliases: ['Ташкентская неделя моды', 'Toshkent moda haftaligi'],
   primaryDomain: 'style-fashion/womens-fashion',
+  primaryDomainLabel: "Women's Fashion",
   status: 'active',
   cadenceType: 'annual',
   cadenceConfidence: 0.86,

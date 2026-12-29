@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Files.Content;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
 namespace WoD.Sdk.Beta.Be.Omd.Brands.Models;
@@ -13,7 +14,7 @@ public sealed record BrandSpec : IBrand
     public required string Name { get; init; }
 
     /// <inheritdoc />
-    public required string Description { get; init; }
+    public required LocalizedText Description { get; init; }
 
     /// <inheritdoc />
     public required FileContentSpec Logo { get; init; }

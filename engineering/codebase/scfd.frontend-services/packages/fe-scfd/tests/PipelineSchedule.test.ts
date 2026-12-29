@@ -5,9 +5,7 @@ import {
   defaultCalendar,
   durationWords,
   gapWords,
-  minimumInterval,
   parallelWords,
-  postBatchLimit,
   readCalendar,
   scheduleWords,
   TriggerWords,
@@ -76,14 +74,6 @@ describe('a stage tuned for fast, small requests', () => {
     expect(scheduleWords({ ...row, type: 'postPreviewCapture', modeType: 'interval', every: 'PT6H' })).toBe(
       'Every 6 hours',
     );
-  });
-
-  it('takes 500 posts per Post FollowUp Capture run, and gives each kind its shortest interval', () => {
-    expect(postBatchLimit('postFollowUpCapture')).toBe(500);
-    expect(postBatchLimit('postContentProcessing')).toBe(100);
-    expect(minimumInterval('postFollowUpCapture')).toBe(15);
-    for (const kind of ['capture', 'postPreviewCapture', 'refresh', 'check', 'postContentProcessing'] as const)
-      expect(minimumInterval(kind), kind).toBe(300);
   });
 
   it('names the walk, the gap and the parallel fetches', () => {

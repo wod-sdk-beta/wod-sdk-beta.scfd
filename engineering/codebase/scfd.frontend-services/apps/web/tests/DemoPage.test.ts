@@ -28,7 +28,7 @@ it('opens the demo console without a key or backend and resets its state', async
     expect(wrapper.get('[aria-label="Demo mode"]').text()).toContain('synthetic data');
     expect(state()).toContain('Idle');
     expect(wrapper.find('input[type="password"]').exists()).toBe(false);
-    const collect = () => wrapper.get('[data-section="Fashion"] input');
+    const collect = () => wrapper.get('[data-section$="/ru/fashion"] input');
     const isCollected = () => (collect().element as HTMLInputElement).checked;
     const initial = isCollected();
     await collect().trigger('click');

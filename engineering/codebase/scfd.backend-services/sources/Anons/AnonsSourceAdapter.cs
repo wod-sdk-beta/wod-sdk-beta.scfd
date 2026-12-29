@@ -12,13 +12,13 @@ public sealed class AnonsSourceAdapter : ISourceAdapter, IContentSourceConfigura
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
         DisplayName = "ANONS Uzbekistan",
-        Message = "The source adapter is installed. Remote access is evaluated during each run.",
+        Message = ContentSourceTexts.CheckedDuringRuns,
         ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
     };
 
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [.. new[] { "ru", "uz" }.Select(locale => new ContentSourceSectionDefinition("Events", $"https://{source.Url?.IdnHost}/{locale}/events", locale)
+        [.. new[] { "ru", "uz" }.Select(locale => new ContentSourceSectionDefinition(ContentSourceTexts.Events, $"https://{source.Url?.IdnHost}/{locale}/events", locale)
             { Key = "events", IsRestrictedToPath = false })];
 
     /// <inheritdoc />

@@ -453,7 +453,7 @@ public sealed class ContentSourceOverviewStoreTests
         first.Total.Should().Be(6);
         second.NextCursor.Should().BeNull();
         first.Facets.Single(facet => facet.Key == ContentSourcePostFilterKeys.Availability).Options
-            .Should().Equal(new ContentSourcePostFacetOption("live", "Live", 4), new ContentSourcePostFacetOption("gone", "Gone", 2));
+            .Select(option => (option.Value, option.Label.Text, option.Count)).Should().Equal(("live", "Live", 4), ("gone", "Gone", 2));
 
         var deleted = new ContentSourcePostQuery { SortType = ContentSourcePostSortType.Deleted, Limit = 3 };
         var deletedFirst = (await host.Overview.QueryContentSourcePostsAsync(source, deleted)).ValueOrThrow();

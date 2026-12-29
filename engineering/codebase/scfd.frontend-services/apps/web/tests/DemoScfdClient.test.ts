@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
+import { demoClient, sayInEnglish } from './DemoClient';
 import { demoRerunStatus } from '../src/integration/demo/DemoAiData';
 import { RunReasonType, type RunChangedMessage } from '@wod-sdk-beta/fe-scfd/contracts';
 
@@ -9,7 +9,7 @@ describe('standalone demo client', () => {
   it('edits sections, runs collections and pulls delivery without calling a backend or real source', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No network in demo'));
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const pipelines = await api.listPipelines();
     if (!pipelines.ok) throw new Error('Demo pipelines missing');
     const original = pipelines.value[0]!;
@@ -44,7 +44,7 @@ describe('standalone demo client', () => {
 
   it('tells its run feed of each step of a started run, and of a stop', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const pipelines = await api.listPipelines();
     if (!pipelines.ok) throw new Error('Demo pipelines missing');
     const { id: pipelineId, contentSourceId } = pipelines.value[0]!;
@@ -78,7 +78,7 @@ describe('standalone demo client', () => {
   });
 
   it('keeps one delivery log per subscription, each event as its declared schema', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const subscriptions = await api.listSubscriptions();
     if (!subscriptions.ok) throw new Error('Demo subscriptions missing');
     let delivered = 0;
@@ -97,7 +97,7 @@ describe('standalone demo client', () => {
   });
 
   it('refuses the cursor of another subscription, and a malformed one', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const subscriptions = await api.listSubscriptions();
     if (!subscriptions.ok) throw new Error('Demo subscriptions missing');
     const [first, second] = subscriptions.value.map((subscription) => subscription.id);
@@ -112,7 +112,7 @@ describe('standalone demo client', () => {
   });
 
   it('reads the newest runs of named pipelines or of all, and misses an unknown one', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const all = await api.listRuns([]);
     const pipelines = await api.listPipelines();
     if (!all.ok || !pipelines.ok) throw new Error('Demo runs missing');
@@ -132,7 +132,7 @@ describe('standalone demo client', () => {
   });
 
   it('serves the Sources area: twelve sources in seven publishers, Afisha.uz collected, its posts and revisions', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const overview = await api.listContentSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
     expect(overview.value).toHaveLength(12);
@@ -171,7 +171,7 @@ describe('standalone demo client', () => {
 
   it('names a host’s pause only while it lasts, and counts failed runs among the stage runs of a day', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const read = async () => {
       const overview = await api.listContentSourceOverview!();
       if (!overview.ok) throw new Error('Demo overview missing');
@@ -194,7 +194,7 @@ describe('standalone demo client', () => {
   });
 
   it('lists the seeded publishers as declared and never saved again', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const list = async () => {
       const result = await api.listContentPublishers();
       if (!result.ok) throw new Error('Demo publishers missing');
@@ -208,7 +208,7 @@ describe('standalone demo client', () => {
   });
 
   it('keeps one source it has not loaded: old posts and runs stay readable, nothing runs, and a run answers 409', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const overview = await api.listContentSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
     const unloaded = overview.value.filter((source) => !source.isAvailable);
@@ -234,14 +234,14 @@ describe('standalone demo client', () => {
     expect(stages.ok && stages.value.map((stage) => stage.isAvailable)).toEqual([false, false, false]);
     expect(stages.ok && stages.value[0]!.schedule).toMatchObject({ every: 'PT6H', isEnabled: true });
     const refused = await api.startRun(pipelineId, 'postPreviewCapture');
-    expect(!refused.ok && [refused.failure.status, refused.failure.problem?.['title']]).toEqual([
+    expect(!refused.ok && [refused.failure.status, refused.failure.problem?.['detail']]).toEqual([
       409,
       'This host has not loaded the package of the source.',
     ]);
   });
 
   it('registers a subscriber only under a slug the service accepts', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const named = await api.registerTenant({ slug: 'Ocharo Events', name: 'Ocharo Events' });
     expect(!named.ok && named.failure.status).toBe(400);
     const slugged = await api.registerTenant({ slug: 'ocharo-events', name: 'Ocharo Events' });
@@ -249,14 +249,14 @@ describe('standalone demo client', () => {
   });
 
   it('refuses an equal subscription in the service’s words, and accepts one that receives something else', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const seeded = await api.listSubscriptions();
     if (!seeded.ok) throw new Error('Demo subscriptions missing');
     const { tenantId, pipelineId } = seeded.value[0]!;
     const equal = { tenantId, pipelineId: pipelineId!, schema: 'wod.event.v1' };
     const answer = async (body: Parameters<typeof api.subscribe>[0]) => {
       const result = await api.subscribe(body);
-      return result.ok ? 'created' : [result.failure.status, result.failure.problem?.['title']];
+      return result.ok ? 'created' : [result.failure.status, result.failure.problem?.['detail']];
     };
     const held = [409, 'The tenant already has this subscription: the same pipeline, schema, filter and context.'];
     expect(await answer(equal)).toEqual(held);
@@ -280,14 +280,14 @@ describe('standalone demo client', () => {
   });
 
   it('refuses the schedules the service refuses, in its words', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const pipelines = await api.listPipelines();
     if (!pipelines.ok) throw new Error('Demo pipelines missing');
     const { id, scope } = pipelines.value[0]!;
     const capture = { type: 'capture', isEnabled: true, timeZone: 'Asia/Tashkent' } as const;
     const save = async (schedules: Parameters<typeof api.updatePipeline>[1]['schedules']) => {
       const saved = await api.updatePipeline(id, { scope, schedules });
-      return saved.ok ? 'saved' : saved.failure.problem?.['title'];
+      return saved.ok ? 'saved' : saved.failure.problem?.['detail'];
     };
     expect(await save([{ ...capture, modeType: 'interval', every: 'PT6H', cron: '0 9 * * *' }])).toBe(
       'An interval schedule takes no cron expression.',
@@ -302,7 +302,7 @@ describe('standalone demo client', () => {
       'A cron schedule needs a five- or six-field cron expression.',
     );
     expect(await save([{ ...capture, modeType: 'adaptive', every: 'PT6H', maxEvery: 'PT1H' }])).toBe(
-      'An adaptive schedule needs a shortest interval of at least five minutes and a longest at or above it.',
+      'An adaptive schedule needs a longest interval at or above its shortest one.',
     );
     expect(
       await save([
@@ -314,7 +314,7 @@ describe('standalone demo client', () => {
   });
 
   it('shows a tag subscription, a calendar section cut off by a restart, and a listing a processor read', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const subscriptions = await api.listSubscriptions();
     expect(subscriptions.ok && subscriptions.value.filter((row) => !row.pipelineId)).toMatchObject([
       { type: 'tag', rules: ['music', 'theatre'], status: 'active' },
@@ -344,7 +344,7 @@ describe('standalone demo client', () => {
   });
 
   it('says when a gone post left its source', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const overview = await api.listContentSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
     const page = await api.queryContentSourcePosts(overview.value[0]!.contentSourceId, {
@@ -359,7 +359,7 @@ describe('standalone demo client', () => {
   });
 
   it('parks the post whose tags pass failed in its re-run status', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const overview = await api.listContentSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
     const pages = await Promise.all(
@@ -368,7 +368,7 @@ describe('standalone demo client', () => {
     const posts = pages.flatMap((page) => (page.ok ? page.value.items : []));
     const failed = posts.filter((post) => post.tags.status === 'failed');
 
-    const status = demoRerunStatus(posts);
+    const status = demoRerunStatus(sayInEnglish, posts);
 
     expect(failed).toHaveLength(1);
     expect(status.remaining['post-tags']).toMatchObject({
@@ -388,7 +388,7 @@ describe('standalone demo client', () => {
   });
 
   it('fails only the reads it is asked to fail', async () => {
-    const api = createDemoScfdClient(['pipelines', 'overview']);
+    const api = demoClient(['pipelines', 'overview']);
     const pipelines = await api.listPipelines();
     expect(!pipelines.ok && pipelines.failure.status).toBe(503);
     expect((await api.listContentSourceOverview()).ok).toBe(false);
@@ -397,7 +397,7 @@ describe('standalone demo client', () => {
   });
 
   it('serves the source catalog: twelve sources on seven turned-on entries, five new entries and one turned off', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const read = async () => {
       const result = await api.listContentSourceCatalog();
       if (!result.ok) throw new Error('Demo catalog missing');
@@ -456,7 +456,7 @@ describe('standalone demo client', () => {
   });
 
   it('pages a source’s runs with tokens, newest first, filtered on the server and counted over its whole history', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const overview = await api.listContentSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
     const afisha = overview.value[0]!.contentSourceId;
@@ -515,8 +515,8 @@ describe('standalone demo client', () => {
   });
 
   it('keeps changes local to one demo instance and honours cancellation', async () => {
-    const first = createDemoScfdClient();
-    const second = createDemoScfdClient();
+    const first = demoClient();
+    const second = demoClient();
     const pipelines = await first.listPipelines();
     if (!pipelines.ok) throw new Error('Missing fixture');
     const pipeline = pipelines.value[0]!;
@@ -529,7 +529,7 @@ describe('standalone demo client', () => {
   });
 
   it('serves the AI views: processed posts with their provenance, and subjects with their years, posts and calendar', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const overview = await api.listContentSourceOverview();
     if (!overview.ok) throw new Error('Demo overview missing');
     const afisha = overview.value[0]!.contentSourceId;
@@ -605,7 +605,7 @@ describe('standalone demo client', () => {
     // The demo's next Tashkent Fashion Week starts two days from now and lasts three.
     vi.setSystemTime(new Date('2026-12-29T09:00:00Z'));
     try {
-      const subjects = createDemoScfdClient().subjects!;
+      const subjects = demoClient().subjects!;
       const found = await subjects.search({ q: 'fashion week', year: 2027 });
       if (!found.ok) throw new Error('Demo subjects missing');
       const week = found.value[0]!;

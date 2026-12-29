@@ -1,3 +1,5 @@
+using WoD.Sdk.Beta.Be.Foundation.Localization;
+
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
 /// <summary>Declares the published content sections a source adapter can discover.</summary>
@@ -8,7 +10,7 @@ public interface IContentSourceSectionCatalog
 }
 
 /// <summary>Represents a source section's label, locale and entry point.</summary>
-public sealed record ContentSourceSectionDefinition(string Label, string Url, string Locale)
+public sealed record ContentSourceSectionDefinition(LocalizedText Label, string Url, string Locale)
 {
     /// <summary>Gets the stable Posts filter value shared by language variants of this section.</summary>
     public string? Key { get; init; }

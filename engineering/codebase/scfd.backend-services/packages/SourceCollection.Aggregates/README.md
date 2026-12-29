@@ -6,6 +6,7 @@ The module supplies the PostgreSQL repositories, EF mappings and startup sync.
 | Area | Stored identity |
 |---|---|
 | Content publisher | Organization key |
+| Publisher's text | Publisher and language |
 | Content source | Source key under a fixed publisher, platform and address |
 | Source settings | One settings row per source ID when configured |
 | Source category | External member within a source |

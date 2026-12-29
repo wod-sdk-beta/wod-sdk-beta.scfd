@@ -1,3 +1,5 @@
+using WoD.Sdk.Beta.Be.Foundation.Localization;
+using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -19,11 +21,15 @@ public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IContentSource
     /// <inheritdoc />
     public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
 
+    private static readonly LocalizedText Message = ScfdLocalizedText.Of("Reads the public Tashkent long-term apartment rental catalog.",
+        ru: "Читает открытый каталог долгосрочной аренды квартир в Ташкенте.",
+        uz: "Toshkentdagi uzoq muddatli kvartira ijarasining ochiq katalogini o'qiydi.");
+
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
         DisplayName = "Joymee",
-        Message = "Reads the public Tashkent long-term apartment rental catalog.",
+        Message = Message,
         ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
         SourceFieldsSchema = JoymeeSourceFields.JsonSchema,
     };
@@ -31,7 +37,7 @@ public sealed partial class JoymeeSourceAdapter : ISourceAdapter, IContentSource
     /// <inheritdoc />
     /// <remarks>Implies <c>listing</c> and <c>real-estate/apartments</c>, so its posts are tagged in code.</remarks>
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [new("Tashkent apartment rentals", RentCatalog, "und")
+        [new(ContentSourceTexts.TashkentApartmentRentals, RentCatalog, "und")
             {
                 Key = "apartments-rent", IsRestrictedToPath = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),

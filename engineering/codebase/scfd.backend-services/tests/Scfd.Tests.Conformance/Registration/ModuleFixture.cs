@@ -2,7 +2,9 @@ using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using Scfd.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 
 namespace Scfd.Tests.Conformance.Registration;
 
@@ -26,6 +28,7 @@ public sealed class ModuleFixture : IAsyncLifetime
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(Clock);
         services.AddScfd().Configure(options => options.ConnectionString = database);
         services.AddFakeFiles();
+        services.BindGenericReaders(ContentSourceReadMethod.Sitemap);
         Services = services.BuildServiceProvider(validateScopes: true);
         await Services.MigrateScfdOnStartupAsync("test");
     }

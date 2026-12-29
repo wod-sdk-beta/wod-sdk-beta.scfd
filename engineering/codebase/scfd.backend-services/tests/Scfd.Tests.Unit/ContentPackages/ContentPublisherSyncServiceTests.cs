@@ -4,14 +4,18 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Eca.ContentPackages.Models;
+using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Models;
 using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Files.Store;
 using WoD.Sdk.Beta.Be.Files.Testing.Fakes;
 using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPackages.Enums;
@@ -27,6 +31,7 @@ namespace Scfd.Tests.Unit.ContentPackages;
 public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
 {
     private readonly MemoryContentPublisherRepository store = new() { Clock = new FakeTimeProvider(SyncSamples.Now) };
+    private readonly MemoryContentPublisherTextRepository texts = new();
     private readonly ServiceProvider files = new ServiceCollection().AddFakeFiles().BuildServiceProvider();
 
     [Fact]
@@ -216,6 +221,47 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task SyncTextsAsync_ShouldStoreWhatTheBrandDeclares_AndForgetWhatItNoLongerDoes()
+    {
+        var market = new OrganizationKey("market");
+        var (id, other) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        texts.Rows.AddRange([new(id, "kk", "Базар."), new(other, "ru", "Другой.")]);
+
+        var synced = await Sync().SyncTextsAsync([Declared(("ru", "Рынок."), ("uz", "Bozor."))], new Dictionary<OrganizationKey, Guid> { [market] = id });
+
+        synced.Should().BeOfType<Result.Success>();
+        texts.Rows.Should().BeEquivalentTo<ContentPublisherTextModel>([new(other, "ru", "Другой."), new(id, "ru", "Рынок."), new(id, "uz", "Bozor.")],
+            "a publisher this host does not declare keeps its texts");
+    }
+
+    [Fact]
+    public async Task SyncTextsAsync_ShouldStoreNoTranslation_WhenThePublisherShowsAnotherTextThanTheBrand()
+    {
+        var market = new OrganizationKey("market");
+        var package = Declared(("ru", "Рынок."));
+        package = package with { ContentPublishers = [package.ContentPublishers[0] with { Description = "Another text." }] };
+
+        (await Sync().SyncTextsAsync([package], new Dictionary<OrganizationKey, Guid> { [market] = Guid.CreateVersion7() }))
+            .Should().BeOfType<Result.Success>();
+
+        texts.Rows.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SyncTextsAsync_ShouldNameThePublisherAndTheLanguage_WhenATranslationIsTooLong()
+    {
+        var tooLong = new string('я', ContentPublisherConstants.MaxDescriptionLength + 1);
+
+        var synced = await Sync().SyncTextsAsync([Declared(("ru", tooLong))],
+            new Dictionary<OrganizationKey, Guid> { [new OrganizationKey("market")] = Guid.CreateVersion7() });
+
+        var error = synced.Should().BeOfType<Result.Failure>().Subject.Error.Should().BeOfType<ContentPackageSyncError>().Subject;
+        (error.StageType, error.ContentPublisherKey?.Value).Should().Be((ContentPackageSyncStageType.Publishers, "market"));
+        ((ValidationError)error.Cause!).Failures.Should().ContainSingle().Which.Message.Should().Contain("'ru'").And.NotContain(tooLong);
+        texts.Rows.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task UploadLogosAsync_ShouldKeepTheStoredFile_WhenItHoldsTheSameBytes()
     {
         var first = await Sync().UploadLogosAsync([SyncSamples.Publisher("market")]);
@@ -269,9 +315,18 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     private ContentPublisherSyncService Sync(IFileUploadsBroker? uploads = null, IFileStoreBroker? reads = null)
     {
         var scope = files.CreateScope();
-        return new(store, reads ?? scope.ServiceProvider.GetRequiredService<IFileStoreBroker>(),
+        return new(store, texts, reads ?? scope.ServiceProvider.GetRequiredService<IFileStoreBroker>(),
             uploads ?? scope.ServiceProvider.GetRequiredService<IFileUploadsBroker>(), Options.Create(new ScfdModuleOptions()),
             new UtcClock(new FakeTimeProvider(SyncSamples.Now)));
+    }
+
+    /// <summary>Builds a package whose brand says in other languages what the sample publisher shows.</summary>
+    private static ContentPackageDeclaration Declared(params (string Language, string Text)[] translations)
+    {
+        var publisher = SyncSamples.Publisher("market");
+        var description = new LocalizedText(publisher.Description, translations.ToDictionary(text => text.Language, text => text.Text));
+
+        return SyncSamples.Package([publisher], []) with { Brands = [SyncSamples.Brand("market", description)] };
     }
 
     private ContentPublisherEntity Stored(string key, Guid? logoFileId = null)

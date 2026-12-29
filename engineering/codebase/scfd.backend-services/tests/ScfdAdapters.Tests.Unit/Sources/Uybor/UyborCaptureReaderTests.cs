@@ -234,7 +234,7 @@ public sealed class UyborCaptureReaderTests
     public async Task DescribeConfiguration_ShouldPublishASchemaThatNamesEveryEnvelopeField()
     {
         var capture = (await Read(UyborSourceAdapter.RentCatalog, Page(1, Full))).Captures.Single();
-        var schema = new UyborSourceAdapter().DescribeConfiguration(null!).SourceFieldsSchema!.Value.GetProperty("properties");
+        var schema = new UyborSourceAdapter().DescribeConfiguration(null!).SourceFieldsSchema!.In(null).GetProperty("properties");
         var declared = schema.GetProperty("fields").GetProperty("properties");
 
         schema.GetProperty("schema").GetProperty("const").GetString().Should().Be(UyborSourceFields.Schema);

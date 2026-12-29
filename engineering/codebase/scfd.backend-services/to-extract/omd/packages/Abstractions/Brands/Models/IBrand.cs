@@ -1,5 +1,6 @@
 using WoD.Sdk.Beta.Be.Files.Content;
 using WoD.Sdk.Beta.Be.Foundation.Identifiers;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 
 namespace WoD.Sdk.Beta.Be.Omd.Brands.Models;
@@ -10,8 +11,8 @@ public interface IBrand : IHasKey
     /// <summary>Gets the brand's name.</summary>
     string Name { get; }
 
-    /// <summary>Gets the brand's description.</summary>
-    string Description { get; }
+    /// <summary>Gets the brand's description, in every language its package writes.</summary>
+    LocalizedText Description { get; }
 
     /// <summary>Gets the brand's logo.</summary>
     FileContentSpec Logo { get; }

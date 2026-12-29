@@ -8,7 +8,7 @@ import type { SubjectPostModel, SubjectSearchQuery, SubjectSummaryModel, Subject
 import { ChoicePicker } from '../src/to-extract/presentation/forms/choicePicker';
 import SubjectsPanel from '../src/admin/scfdConsole/SubjectsPanel.vue';
 import SubjectPanel from '../src/admin/scfdConsole/SubjectPanel.vue';
-import { cadenceWords, domainWords, occurrenceDates, roleWords } from '../src/admin/scfdConsole/SubjectWords';
+import { cadenceWords, occurrenceDates, roleWords } from '../src/admin/scfdConsole/SubjectWords';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -30,6 +30,7 @@ const week: SubjectSummaryModel = {
   name: 'Tashkent Fashion Week',
   aliases: ['Ташкентская неделя моды'],
   primaryDomain: 'style-fashion/womens-fashion',
+  primaryDomainLabel: "Women's Fashion",
   status: 'active',
   cadenceType: 'annual',
   years: [
@@ -49,6 +50,7 @@ const flatSummary: SubjectSummaryModel = {
   name: '2-room flat, Chilonzor 9',
   aliases: [],
   primaryDomain: 'real-estate/apartments',
+  primaryDomainLabel: 'Apartments',
   status: 'active',
   cadenceType: 'unknown',
   years: [{ year: 2024, occurrences: 0, posts: 1 }],
@@ -59,14 +61,13 @@ const flatSummary: SubjectSummaryModel = {
 };
 
 describe('subject words', () => {
-  it('writes dates at their precision, cadence, domain and roles', () => {
+  it('writes dates at their precision, cadence and roles', () => {
     expect(occurrenceDates({ starts: '2026-10-01', precisionLevel: 'month' })).toBe('Oct 2026');
     expect(occurrenceDates({ starts: '2027-01-01', precisionLevel: 'year' })).toBe('2027');
     expect(
       occurrenceDates({ starts: '2026-11-21', ends: '2026-11-23', precisionLevel: 'day' }, new Date('2026-01-01')),
     ).toBe('21–23 Nov');
     expect(cadenceWords('annual')).toBe('Every year');
-    expect(domainWords('style-fashion/womens-fashion')).toBe('Womens fashion');
     expect(roleWords({ roleType: 'update', updates: ['dates', 'place'] })).toBe('update: dates, place');
   });
 });
@@ -132,7 +133,7 @@ describe('subjects page', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]!.text()).toContain('Tashkent Fashion Week');
     expect(rows[0]!.text()).toContain('Every year');
-    expect(rows[0]!.text()).toContain('Womens fashion');
+    expect(rows[0]!.text()).toContain("Women's Fashion");
     expect(rows[0]!.text()).toContain('2 runs · 3 posts · 2 sources');
     expect(rows[0]!.text()).toMatch(/next 21 Nov 2027/);
     expect(JSON.parse(rows[0]!.get('a[data-to]').attributes('data-to')!)).toEqual({ kind: 'subject', id: 'week' });
@@ -183,6 +184,7 @@ describe('subject page', () => {
     name: 'Tashkent Fashion Week',
     aliases: ['Ташкентская неделя моды', 'Toshkent moda haftaligi'],
     primaryDomain: 'style-fashion/womens-fashion',
+    primaryDomainLabel: "Women's Fashion",
     status: 'active',
     cadenceType: 'annual',
     cadenceConfidence: 0.86,

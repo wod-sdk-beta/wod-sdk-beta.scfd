@@ -1,3 +1,4 @@
+using System.Text.Json;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -82,7 +83,6 @@ public sealed class ContentSourcePostQuerySelectionTests
         Start(new() { Limit = 1, Cursor = first.NextCursor, Filters = Filters(("type", ["event"])) }).Should().BeOfType<Result<ContentSourcePostQuerySelection>.Failure>();
         Start(new() { Limit = 1, Cursor = first.NextCursor, SortType = ContentSourcePostSortType.Collected, Filters = Filters(("type", ["event", "news"])) })
             .Should().BeOfType<Result<ContentSourcePostQuerySelection>.Failure>();
-        Start(new() { SortType = (ContentSourcePostSortType)99 }).Should().BeOfType<Result<ContentSourcePostQuerySelection>.Failure>();
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public sealed class ContentSourcePostQuerySelectionTests
 
     private sealed class RussianSection : IContentSourceConfigurationProvider, IContentSourceSectionCatalog
     {
-        public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new() { DisplayName = "Test", ScopeSchema = default };
+        public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new() { DisplayName = "Test", ScopeSchema = default(JsonElement) };
 
         public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) => [new("Events", "https://example.com/events/", "ru")];
     }

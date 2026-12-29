@@ -389,7 +389,7 @@ describe('stored source profiles', () => {
     expect(wrapper.text()).toContain('This host has not loaded the package that reads this source.');
     expect(wrapper.text()).not.toContain('cannot collect on this server yet');
     expect(wrapper.text()).not.toContain('lists no sections');
-    expect(wrapper.find('[data-section="Saved publisher"]').exists()).toBe(true);
+    expect(wrapper.find('[data-section="profile-1"]').exists()).toBe(true);
     expect(wrapper.text()).not.toContain('from an adapter release');
   });
 

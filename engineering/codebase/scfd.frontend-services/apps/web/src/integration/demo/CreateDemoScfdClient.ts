@@ -56,7 +56,18 @@ import { demoDiscoveries, demoDiscoveriesPage } from './DemoDiscoveries';
 import { pageTokenOf, readPageToken } from './DemoPageToken';
 import { DemoResource, DemoItem, DemoSegment, DemoHttpMethod } from './DemoRoute';
 import { createDemoRunFeed } from './DemoRunFeed';
-import { DemoProcessors, scheduleProblem, secondsOf, type DemoScheduleDeclaration } from './DemoScheduleRules';
+import { demoAttemptsOf, demoOperationKeys, demoRunMs, DemoStepMs, demoStepsOf } from './DemoRunSteps';
+import { demoFieldProblem, demoProblem } from './DemoProblem';
+import {
+  DemoProcessors,
+  DemoStageLimits,
+  hasPathsConflict,
+  pipelineScheduleErrors,
+  scheduleErrors,
+  secondsOf,
+  type DemoScheduleDeclaration,
+} from './DemoScheduleRules';
+import { createDemoSay, DemoPostTypes, type DemoTextKey, type DemoTexts } from './DemoTexts';
 
 /** Milliseconds in one day. @internal */
 const MillisecondsPerDay = 86_400_000;
@@ -88,6 +99,22 @@ const NonWordRuns = /\W+/g;
 /** A Cyrillic letter. @internal */
 const CyrillicScript = /\p{Script=Cyrillic}/u;
 
+/** The words of a section's label. @internal */
+type DemoSectionLabel = Extract<DemoTextKey, `label.sections.${string}` | `demo.sections.${string}`>;
+
+/** The words of a publisher's line. @internal */
+type DemoPublisherLine = Extract<DemoTextKey, `demo.publishers.${string}`>;
+
+/** A publisher as the demo stores it; the reply says its line. @internal */
+type DemoPublisher = Omit<ContentPublisherDto, 'description'> & { readonly description: DemoPublisherLine };
+
+/** A host's health as the demo stores it; the reply says why the host last refused. @internal */
+type DemoHealth = Omit<ContentSourceHealthModel, 'lastRefusal'> & {
+  readonly lastRefusal?: Omit<NonNullable<ContentSourceHealthModel['lastRefusal']>, 'message'> & {
+    readonly message: DemoTextKey;
+  };
+};
+
 /** One synthetic source: its publisher, where and how it is read, its sections and its earlier daily posts. */
 interface DemoContentSource {
   readonly name: string;
@@ -95,18 +122,13 @@ interface DemoContentSource {
   readonly url: string;
   readonly readMethod: ContentSourceReadMethod;
   readonly publisher: string;
-  readonly sections: readonly { readonly label: string; readonly path: string }[];
+  /** Each section with its default name, which a pipeline's own name keeps, and the words of its label. */
+  readonly sections: readonly { readonly name: string; readonly label: DemoSectionLabel; readonly path: string }[];
   /** New posts on each of the 13 days before today, oldest first. */
   readonly history?: readonly number[];
   /** This demo host has not loaded the package that reads it: its old posts and runs stay, and nothing runs. */
   readonly isUnloaded?: boolean;
 }
-
-/** The demo's answer to a run of a source whose package it has not loaded, as the service words it. @internal */
-const DemoUnloadedTitle = 'This host has not loaded the package of the source.';
-/** The demo's answer to a subscription equal to a held one, as the service words it. @internal */
-const DemoHeldSubscriptionTitle =
-  'The tenant already has this subscription: the same pipeline, schema, filter and context.';
 
 /** A tenant slug the service accepts, at most `TenantSlugMaxLength` characters. @internal */
 const TenantSlug = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
@@ -128,12 +150,12 @@ const DemoContentSources: readonly DemoContentSource[] = [
     readMethod: 'page',
     publisher: 'Afisha',
     sections: [
-      { label: 'Fashion', path: '/ru/fashion' },
-      { label: 'Exhibitions', path: '/ru/exhibitions' },
-      { label: 'Concerts', path: '/ru/concerts' },
-      { label: 'Theatre', path: '/ru/theatre' },
-      { label: 'Festivals', path: '/ru/festivals' },
-      { label: 'For children', path: '/ru/kids' },
+      { name: 'Fashion', label: 'label.sections.fashion', path: '/ru/fashion' },
+      { name: 'Exhibitions', label: 'label.sections.exhibitions', path: '/ru/exhibitions' },
+      { name: 'Concerts', label: 'label.sections.concerts', path: '/ru/concerts' },
+      { name: 'Theatre', label: 'demo.sections.theatre', path: '/ru/theatre' },
+      { name: 'Festivals', label: 'demo.sections.festivals', path: '/ru/festivals' },
+      { name: 'For children', label: 'demo.sections.children', path: '/ru/kids' },
     ],
     history: [0, 2, 0, 1, 3, 0, 0, 4, 1, 0, 2, 0, 5],
   },
@@ -160,8 +182,8 @@ const DemoContentSources: readonly DemoContentSource[] = [
     readMethod: 'page',
     publisher: 'Anons',
     sections: [
-      { label: 'Concerts', path: '/concerts' },
-      { label: 'Exhibitions', path: '/exhibitions' },
+      { name: 'Concerts', label: 'label.sections.concerts', path: '/concerts' },
+      { name: 'Exhibitions', label: 'label.sections.exhibitions', path: '/exhibitions' },
     ],
   },
   {
@@ -178,7 +200,7 @@ const DemoContentSources: readonly DemoContentSource[] = [
     url: 'https://uzexpocentre.uz/',
     readMethod: 'page',
     publisher: 'Uzexpocentre',
-    sections: [{ label: 'Exhibitions', path: '/en/exhibitions' }],
+    sections: [{ name: 'Exhibitions', label: 'label.sections.exhibitions', path: '/en/exhibitions' }],
   },
   {
     name: 'Craft fair site',
@@ -219,7 +241,7 @@ const DemoContentSources: readonly DemoContentSource[] = [
     url: 'https://caex.uz/',
     readMethod: 'page',
     publisher: 'CAEx',
-    sections: [{ label: 'Calendar', path: '/calendar' }],
+    sections: [{ name: 'Calendar', label: 'demo.sections.calendar', path: '/calendar' }],
   },
   {
     name: 'olx.uz',
@@ -228,8 +250,8 @@ const DemoContentSources: readonly DemoContentSource[] = [
     readMethod: 'page',
     publisher: 'OLX',
     sections: [
-      { label: 'Events', path: '/events' },
-      { label: 'Rentals', path: '/rentals' },
+      { name: 'Events', label: 'label.sections.events', path: '/events' },
+      { name: 'Rentals', label: 'demo.sections.rentals', path: '/rentals' },
     ],
   },
   {
@@ -238,7 +260,7 @@ const DemoContentSources: readonly DemoContentSource[] = [
     url: 'https://kultura.uz/',
     readMethod: 'page',
     publisher: 'Kultura',
-    sections: [{ label: 'Events', path: '/events' }],
+    sections: [{ name: 'Events', label: 'label.sections.events', path: '/events' }],
   },
 ];
 
@@ -261,7 +283,7 @@ const DemoOffKey = 'ocharo.kultura';
 const DemoNewEntries: readonly {
   readonly key: string;
   readonly name: string;
-  readonly description: string;
+  readonly description: DemoPublisherLine;
   readonly type: CatalogType;
   readonly hosts: readonly CatalogHost[];
   readonly channels: number;
@@ -269,7 +291,7 @@ const DemoNewEntries: readonly {
   {
     key: 'ocharo.city_philharmonic',
     name: 'City Philharmonic',
-    description: 'Concerts of the city philharmonic.',
+    description: 'demo.publishers.city_philharmonic',
     type: 'events',
     hosts: [{ platformInstanceType: 'other', url: 'https://city-philharmonic.example/' }],
     channels: 2,
@@ -277,7 +299,7 @@ const DemoNewEntries: readonly {
   {
     key: 'ocharo.opera_theatre',
     name: 'Opera and Ballet Theatre',
-    description: 'Performances and premieres.',
+    description: 'demo.publishers.opera_theatre',
     type: 'events',
     hosts: [
       { platformInstanceType: 'other', url: 'https://opera-theatre.example/' },
@@ -288,7 +310,7 @@ const DemoNewEntries: readonly {
   {
     key: 'ocharo.kassa_tickets',
     name: 'Kassa Tickets',
-    description: 'Ticket sales for concerts and shows.',
+    description: 'demo.publishers.kassa_tickets',
     type: 'events',
     hosts: [{ platformInstanceType: 'other', url: 'https://kassa.example/' }],
     channels: 4,
@@ -296,7 +318,7 @@ const DemoNewEntries: readonly {
   {
     key: 'marketplace.birbir_uz',
     name: 'BirBir',
-    description: 'Classified listings.',
+    description: 'demo.publishers.classified',
     type: 'listings',
     hosts: [{ platformInstanceType: 'other', url: 'https://birbir.uz/' }],
     channels: 3,
@@ -304,7 +326,7 @@ const DemoNewEntries: readonly {
   {
     key: 'marketplace.domtut_uz',
     name: 'Domtut',
-    description: 'Homes to rent and to buy.',
+    description: 'demo.publishers.domtut',
     type: 'listings',
     hosts: [{ platformInstanceType: 'other', url: 'https://domtut.uz/' }],
     channels: 2,
@@ -331,22 +353,22 @@ const freeDemoKey = (key: string, taken: readonly string[]): string => {
 };
 
 /** Each publisher's line on its tile. */
-const DemoPublishers: readonly { readonly name: string; readonly description: string }[] = [
-  { name: 'Afisha', description: 'Event listings across Uzbekistan.' },
-  { name: 'Anons', description: 'Event announcements.' },
-  { name: 'Uzexpocentre', description: 'Exhibition venue calendar.' },
-  { name: 'Craft fair', description: 'Craft fairs and markets.' },
-  { name: 'Teplo', description: 'A store with several branches.' },
-  { name: 'CAEx', description: 'Exhibition venue calendar.' },
-  { name: 'OLX', description: 'Classified listings.' },
-  { name: 'Kultura', description: 'Culture listings.' },
+const DemoPublishers: readonly { readonly name: string; readonly description: DemoPublisherLine }[] = [
+  { name: 'Afisha', description: 'demo.publishers.afisha' },
+  { name: 'Anons', description: 'demo.publishers.anons' },
+  { name: 'Uzexpocentre', description: 'demo.publishers.venue' },
+  { name: 'Craft fair', description: 'demo.publishers.craft_fair' },
+  { name: 'Teplo', description: 'demo.publishers.teplo' },
+  { name: 'CAEx', description: 'demo.publishers.venue' },
+  { name: 'OLX', description: 'demo.publishers.classified' },
+  { name: 'Kultura', description: 'demo.publishers.kultura' },
 ];
 
 /** The days a source's overview counts new posts for, as the service's `PostQueryConstants.OverviewDays`. */
 const OverviewDays = 14;
 
 /** A run as the demo stores it; the reply adds what the server computes. @internal */
-type DemoRun = Omit<RunModel, 'isAttentionNeeded'>;
+type DemoRun = Omit<RunModel, 'isAttentionNeeded' | 'message'> & { readonly message?: DemoTextKey };
 
 /** How long a started run waits, and then works (milliseconds). @internal */
 const RunStepMs = 2000;
@@ -374,7 +396,8 @@ function images(...urls: string[]) {
 }
 
 /** An offline synthetic service; `failingReads` names reads that answer 503, by the last name in their path. */
-export function createDemoScfdClient(failingReads: readonly string[] = []): ScfdClient {
+export function createDemoScfdClient(texts: () => DemoTexts, failingReads: readonly string[] = []): ScfdClient {
+  const say = createDemoSay(texts);
   const now = () => new Date().toISOString();
   let sequence = 40;
   const id = () => '00000000-0000-4000-8000-' + String(sequence++).padStart(12, '0');
@@ -384,7 +407,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   const tenants = [{ id: tenantId, slug: 'ocharo', name: 'Ocharo', status: 'active', createdAtUtc: ago(60 * 24 * 30) }];
   /** A publisher registered at `at` and not saved since. */
   const registeredAt = (at: string) => ({ createdAt: at, updatedAt: at });
-  const publishers: ContentPublisherDto[] = DemoPublishers.map((publisher, index) => ({
+  const publishers: DemoPublisher[] = DemoPublishers.map((publisher, index) => ({
     id: fixed(100 + index),
     key: demoKeyOf(publisher.name),
     ...publisher,
@@ -394,14 +417,14 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   const contentPublisherId = (name: string) => {
     const known = publishers.find((publisher) => publisher.name === name);
     if (known) return known.id;
-    const row: ContentPublisherDto = {
+    const row: DemoPublisher = {
       id: id(),
       key: freeDemoKey(
         demoKeyOf(name),
         publishers.map((publisher) => publisher.key),
       ),
       name,
-      description: 'Events and announcements.',
+      description: 'demo.publishers.other',
       ...registeredAt(now()),
     };
     publishers.push(row);
@@ -438,7 +461,12 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     demoContentSources[sources.findIndex((source) => source.id === contentSourceId)];
   const isAvailable = (contentSourceId: string) => !demoOf(contentSourceId)?.isUnloaded;
   const sectionUrl = (demo: DemoContentSource, path: string) => new URL(path, demo.url).href;
-  const health = new Map<string, ContentSourceHealthModel>(
+  /** The section of a source an address names, as its capabilities list it. */
+  const sectionAt = (contentSourceId: string, url?: string) => {
+    const demo = demoOf(contentSourceId);
+    return demo?.sections.find((section) => sectionUrl(demo, section.path) === url);
+  };
+  const health = new Map<string, DemoHealth>(
     sources.map((source) => [
       source.id,
       { hostKey: new URL(source.url).host, minDelayMs: 5000, consecutiveFailures: 0 },
@@ -446,7 +474,9 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   );
 
   /** An entry as the instance keeps it, before the sources it set up are listed. */
-  type DemoCatalogRow = Omit<CatalogContentSourceModel, 'contentSources'>;
+  type DemoCatalogRow = Omit<CatalogContentSourceModel, 'contentSources' | 'description'> & {
+    readonly description: DemoPublisherLine;
+  };
   const catalogRows: DemoCatalogRow[] = [
     ...Object.entries(DemoCatalogOf).map(([publisher, { key, kind }]): DemoCatalogRow => {
       const members = DemoContentSources.filter((demo) => demo.publisher === publisher);
@@ -455,7 +485,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         key,
         catalog: key.split('.')[0]!,
         name: publisher,
-        description: DemoPublishers.find((row) => row.name === publisher)?.description ?? 'Events and announcements.',
+        description: DemoPublishers.find((row) => row.name === publisher)?.description ?? 'demo.publishers.other',
         type: kind,
         hosts: members.map((demo) => ({ platformInstanceType: demo.platformInstanceType, url: demo.url })),
         channels: members.reduce((total, demo) => total + Math.max(1, demo.sections.length), 0),
@@ -475,6 +505,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   /** An entry with the sources it set up on this instance. */
   const entryOf = (row: DemoCatalogRow): CatalogContentSourceModel => ({
     ...row,
+    description: say(row.description),
     contentSources: sources
       .filter((source) => source.catalogKey === row.key)
       .map((source) => ({ contentSourceId: source.id, name: source.name })),
@@ -580,7 +611,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     run(exhibitions, 60 * 6 + 48, 'failed', {
       failed: 1,
       fetchOutcomeType: FetchOutcomeType.FetchTimeout,
-      message: 'the site did not answer within 30 seconds',
+      message: 'fetches.deadline_expired',
     }),
     run(fashion, 8 * 60 + 40, 'completed', { captured: 4, discovered: 4, pages: 1 }),
   ];
@@ -850,7 +881,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     failed: 1,
     fetchOutcomeType: FetchOutcomeType.RateLimited,
     completionReasonType: RunReasonType.SourceOutcome,
-    message: 'the host answered 429 Too Many Requests',
+    message: 'demo.too_many_requests' as const,
   };
   /** The run the demo keeps in progress: it never ends, so the Overview always has a running stage to show. */
   const inProgress: DemoRun = {
@@ -874,7 +905,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       failed: 1,
       fetchOutcomeType: FetchOutcomeType.FetchTimeout,
       completionReasonType: RunReasonType.SourceOutcome,
-      message: 'the site did not answer within 30 seconds',
+      message: 'fetches.deadline_expired',
     }),
     run(halls, 145, 'completed', { type: 'postPreviewCapture', discovered: 9, pages: 1 }),
     run(halls, 60 * 5, 'completed', { type: 'postContentProcessing', captured: 4 }),
@@ -882,6 +913,21 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     run(calendar, 60, 'completed', { type: 'postContentProcessing', captured: 3, unchanged: 11 }),
     run(calendar, 80, 'completed', { type: 'postPreviewCapture', discovered: 3, pages: 1 }),
   );
+  // A long run with a few failures among its successes; its own id keeps the demo's sequence where it was.
+  runs.push({
+    ...inProgress,
+    id: '00000000-0000-4000-8002-000000000001',
+    status: 'partial',
+    queuedAtUtc: ago(60 * 24 + 13),
+    startedAtUtc: ago(60 * 24 + 12),
+    finishedAtUtc: ago(60 * 24),
+    captured: 97,
+    unchanged: 13,
+    failed: 8,
+    completionReasonType: RunReasonType.ItemLimit,
+    fetchOutcomeType: FetchOutcomeType.UnexpectedContent,
+    message: 'steps.unreadable',
+  });
   /** New posts per UTC day the demo keeps no post for, by source: each `history` and caex.uz's earlier weeks. */
   const pastNewPosts = new Map<string, Map<string, number>>();
   const utcDayAgo = (days: number) =>
@@ -936,7 +982,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
           ? {
               fetchOutcomeType: FetchOutcomeType.FetchTimeout,
               completionReasonType: RunReasonType.SourceOutcome,
-              message: 'the site did not answer within 30 seconds',
+              message: 'fetches.deadline_expired',
             }
           : {}),
       });
@@ -1036,13 +1082,15 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     lastRefusal: {
       at: ago(35),
       outcomeType: FetchOutcomeType.RateLimited,
-      message: 'The host answered 429 Too Many Requests.',
+      message: 'demo.too_many_requests',
     },
   });
   health.set(uzexpo.id, { ...health.get(uzexpo.id)!, consecutiveFailures: 1 });
   /** A source's host health as the service answers it: a pause that ended is none. */
   const healthOf = (contentSourceId: string): ContentSourceHealthModel => {
-    const host = health.get(contentSourceId)!;
+    const stored = health.get(contentSourceId)!;
+    const refusal = stored.lastRefusal;
+    const host = { ...stored, lastRefusal: refusal && { ...refusal, message: say(refusal.message) } };
     if (!host.pausedUntil || new Date(host.pausedUntil) > new Date()) return host;
     const { hostKey, minDelayMs, consecutiveFailures, lastRefusal } = host;
     return { hostKey, minDelayMs, consecutiveFailures, ...(lastRefusal ? { lastRefusal } : {}) };
@@ -1068,7 +1116,11 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       row.completionReasonType !== RunReasonType.PageLimit &&
       row.completionReasonType !== RunReasonType.ItemLimit);
   /** A run as the API sends it, with the attention the server computes. */
-  const served = (row: DemoRun): RunModel => ({ ...row, isAttentionNeeded: needsAttention(row) });
+  const served = (row: DemoRun): RunModel => ({
+    ...row,
+    message: row.message && say(row.message),
+    isAttentionNeeded: needsAttention(row),
+  });
   const runFeed = createDemoRunFeed();
   /** Tells the feed of a run's write, as the service does. */
   const announceRun = (row: DemoRun) => {
@@ -1079,14 +1131,25 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     Object.assign(row, change);
     announceRun(row);
   };
-  /** Runs a queued run on its own: it waits, works and completes, unless it is cancelled on the way. */
+  /** The steps a run's stage plans; a run of another kind has none. */
+  const operationKeysOf = (row: Pick<DemoRun, 'pipelineId' | 'type'>) => {
+    const stage = StageKinds.find((kind) => kind === row.type);
+    const pipeline = pipelines.find((item) => item.id === row.pipelineId);
+    const options = pipeline?.schedules.find((item) => item.type === stage)?.stage;
+    return stage ? demoOperationKeys(stage, !!options?.model) : [];
+  };
+  /** Runs a queued run on its own: it waits, tells the feed of each step at work and completes, unless cancelled. */
   const execute = (row: DemoRun) => {
-    const after = (status: RunModel['status'], next: () => Partial<DemoRun>) =>
+    const after = (status: RunModel['status'], ms: number, next: () => Partial<DemoRun>) =>
       setTimeout(() => {
         if (row.status === status) updateRun(row, next());
-      }, RunStepMs);
-    after(RunStatus.Queued, () => {
-      after(RunStatus.Running, () => ({
+      }, ms);
+    after(RunStatus.Queued, RunStepMs, () => {
+      const progress = setInterval(() => {
+        if (row.status === RunStatus.Running) announceRun(row);
+        else clearInterval(progress);
+      }, DemoStepMs);
+      after(RunStatus.Running, demoRunMs(operationKeysOf(row)) || RunStepMs, () => ({
         status: RunStatus.Completed,
         finishedAtUtc: now(),
         discovered: 12,
@@ -1098,15 +1161,10 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   };
   /** Pages a source's synthetic runs as `GET api/content-sources/{id}/runs` does. */
   const contentSourceRuns = (contentSourceId: string, params: URLSearchParams): Response => {
-    if (!sources.some((source) => source.id === contentSourceId))
-      return Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
+    if (!sources.some((source) => source.id === contentSourceId)) return missingSource(contentSourceId);
     const token = params.get('pageToken');
     const [queuedBefore = '', afterId = ''] = (token && readPageToken(token, 2)) || [];
-    if (token && Number.isNaN(Date.parse(queuedBefore)))
-      return Response.json(
-        { title: 'The page token is not valid; start again from the first page.', messageKey: 'PageTokenInvalid' },
-        { status: 400 },
-      );
+    if (token && Number.isNaN(Date.parse(queuedBefore))) return demoProblem(say, 400, 'PageTokenInvalid');
     const asked = params.has('pageSize') ? Number(params.get('pageSize')) : ContentSourceRunLimits.default;
     const size = Number.isFinite(asked)
       ? Math.min(ContentSourceRunLimits.max, Math.max(1, Math.trunc(asked)))
@@ -1128,9 +1186,9 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     const from = params.has('from') ? Date.parse(params.get('from')!) : undefined;
     const to = params.has('to') ? Date.parse(params.get('to')!) : undefined;
     if (Number.isNaN(from) || Number.isNaN(to) || (from !== undefined && to !== undefined && from >= to))
-      return Response.json({ title: 'The range is not valid.', messageKey: 'Validation' }, { status: 400 });
+      return demoProblem(say, 400, 'runs.range_invalid');
     /** A range keeps the runs that finished inside `[from, to)`, so it drops the active ones. */
-    const inRange = (row: DemoRun) => {
+    const inRange = (row: Pick<RunModel, 'finishedAtUtc'>) => {
       if (from === undefined && to === undefined) return true;
       const finished = row.finishedAtUtc ? Date.parse(row.finishedAtUtc) : Number.NaN;
       return !Number.isNaN(finished) && (from === undefined || finished >= from) && (to === undefined || finished < to);
@@ -1198,9 +1256,11 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       const lastCapture = ownRuns.find((row) => row.pipelineId === pipeline.id && row.type === WorkType.Capture);
       const maxPages = Number(pipeline.limits['maxPages']);
       const nextDueAt = collecting ? nextDueOf(capture, lastCapture) : undefined;
+      const section = isAvailable(source.id) ? sectionAt(source.id, pipeline.scope.url) : undefined;
       return {
         pipelineId: pipeline.id,
         name: pipeline.name ?? source.name,
+        ...(section ? { label: say(section.label) } : {}),
         ...(pipeline.scope.url ? { url: pipeline.scope.url } : {}),
         isCollecting: collecting,
         ...(postFollowUpCaptureKind ? { postFollowUpCaptureType: postFollowUpCaptureKind } : {}),
@@ -1258,7 +1318,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         ? { lastSuccessfulPostFollowUpCapture: postFollowUpCaptureOf(lastSuccessfulPostFollowUpCapture) }
         : {}),
       ...(nextPostFollowUpCaptureAt ? { nextPostFollowUpCaptureAt } : {}),
-      processedCount: demoProcessedCount(contentSourcePosts(source.id)),
+      processedCount: demoProcessedCount(say, contentSourcePosts(source.id)),
       newPostsDaily: Array.from({ length: OverviewDays }, (_, at) => newPostsOn(utcDayAgo(OverviewDays - 1 - at))),
       sections: sectionRows,
       health: host,
@@ -1498,21 +1558,14 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     firstSeenAt: post.firstSeenAt,
     goneAt: post.goneAt,
   });
-  /** One value list for both tabs, in a fixed order; a kind outside it follows. */
-  const typeLabels: Readonly<Record<string, string>> = {
-    event: 'Event',
-    listing: 'Listing',
-    news: 'News',
-    article: 'Article',
-    post: 'Post',
+  /** A section as the service names it: by its declared label, else by the pipeline that collects it. */
+  const sectionLabelOf = ({ contentSourceId, scope, name }: PipelineModel) => {
+    const section = sectionAt(contentSourceId, scope.url);
+    if (section) return say(section.label);
+    return scope.url ? (name ?? say('label.facets.section')) : say('label.sections.whole_source');
   };
-  const languageLabel = (code: string) => {
-    try {
-      return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
-    } catch {
-      return code;
-    }
-  };
+  const languageLabel = (code: string) =>
+    code === 'en' || code === 'ru' || code === 'uz' ? say(`label.languages.${code}`) : code.toUpperCase();
 
   /** The contract's general query over synthetic rows: search, key filters, the three sorts and facets. */
   function filterQuery<Item>(
@@ -1567,21 +1620,16 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
         .map((value) => ({ value, label: value })),
     ];
     const optionsOf: Record<(typeof known)[number], { value: string; label: string }[]> = {
-      type: [
-        ...Object.entries(typeLabels).map(([value, label]) => ({ value, label })),
-        ...[...new Set(rows.map((row) => row.type))]
-          .filter((value) => !(value in typeLabels))
-          .map((value) => ({ value, label: value })),
-      ],
+      type: DemoPostTypes.map((value) => ({ value, label: say(`label.types.${value}`) })),
       section: pipelines
         .filter((pipeline) => pipeline.contentSourceId === contentSourceId)
-        .map((pipeline) => ({ value: pipeline.id, label: pipeline.name ?? 'Section' })),
+        .map((pipeline) => ({ value: pipeline.id, label: sectionLabelOf(pipeline) })),
       language: [...new Set(rows.flatMap((row) => (row.language ? [row.language] : [])))]
         .sort()
         .map((value) => ({ value, label: languageLabel(value) })),
       availability: [
-        { value: 'live', label: 'Live' },
-        { value: 'gone', label: 'Gone' },
+        { value: 'live', label: say('label.availability.live') },
+        { value: 'gone', label: say('label.availability.gone') },
       ],
     };
     const offset = Number(query.cursor ?? 0);
@@ -1597,6 +1645,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       maxPageSize: 90,
       facets: known.map((key) => ({
         key,
+        label: say(`label.facets.${key}`),
         options: withSelected(key, optionsOf[key]).map((option) => ({
           ...option,
           count: searched.filter(({ row }) => valueOf(row, key) === option.value && passes(row, key)).length,
@@ -1621,7 +1670,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   function queryProcessed(contentSourceId: string, query: ContentSourcePostQuery) {
     const saved = contentSourcePosts(contentSourceId);
     const rowsById = new Map(saved.map((post) => [post.postId, filterRowOf(post)]));
-    const processed = demoProcessedPage(saved, new URLSearchParams({ limit: String(saved.length + 1) })).items;
+    const processed = demoProcessedPage(say, saved, new URLSearchParams({ limit: String(saved.length + 1) })).items;
     return filterQuery(
       contentSourceId,
       processed.flatMap((item) => {
@@ -1634,7 +1683,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
 
   /** The AI's synthetic reading of Afisha.uz and the subjects it found, built on first use. */
   let subjects: ReturnType<typeof demoSubjects> | undefined;
-  const subjectsOf = () => (subjects ??= demoSubjects(afisha.id, contentSourcePosts(afisha.id), fixed));
+  const subjectsOf = () => (subjects ??= demoSubjects(say, afisha.id, contentSourcePosts(afisha.id), fixed));
 
   /** Every media size the policy can hold, in the order Media lists them. */
   const imagePresets: readonly ContentSourceImagePreset[] = ['s1', 's2', 's3', 's4', 's5'];
@@ -1642,8 +1691,10 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
   let imagePolicy: ContentSourceImagePolicyModel = { postPresets: ['s1', 's3', 's5'], hasFilesConfigured: true };
 
   const reply = (data: unknown) => Response.json({ data });
-  const missing = () => Response.json({ title: 'Not found in this demo workspace' }, { status: 404 });
-  const invalid = (title: string) => Response.json({ title }, { status: 400 });
+  const missing = () => demoProblem(say, 404, 'demo.not_found');
+  const missingSource = (contentSourceId: string) =>
+    demoProblem(say, 404, 'content_sources.not_found', { contentSourceId });
+  const missingPipeline = (pipelineId: string) => demoProblem(say, 404, 'pipelines.not_found', { pipelineId });
   const transport: typeof globalThis.fetch = async (input, init) => {
     const request = input instanceof Request ? input : null;
     const url = new URL(request?.url ?? String(input), 'https://demo.scfd.example.test');
@@ -1656,28 +1707,28 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     if (path[0] !== DemoSegment.Api) return missing();
     if (method === DemoHttpMethod.Get) {
       const read = path.filter((part) => !DemoIdPattern.test(part)).at(-1)!;
-      if (failingReads.includes(read))
-        return Response.json({ title: `The demo fails its ${read} read.` }, { status: 503 });
+      if (failingReads.includes(read)) return demoProblem(say, 503, 'demo.read_fails', { read });
       if (resource === DemoResource.Tenants) return reply(tenants);
       if (resource === DemoResource.Settings && itemId === DemoItem.ContentSourceImages) return reply(imagePolicy);
       if (resource === DemoResource.ContentSources && itemId === DemoItem.Catalog)
         return reply(catalogRows.map(entryOf));
       if (resource === DemoResource.ContentSources && itemId === DemoItem.Overview)
         return reply(sources.filter((source) => source.isTurnedOn).map(overviewOf));
-      if (resource === DemoResource.ContentPublishers && !itemId) return reply(publishers);
+      if (resource === DemoResource.ContentPublishers && !itemId)
+        return reply(publishers.map((row) => ({ ...row, description: say(row.description) })));
       if (resource === DemoResource.ContentSources && itemId && path[3] === DemoSegment.Posts)
         return reply(
           contentSourcePosts(itemId).slice(0, Number(url.searchParams.get('limit') ?? DefaultContentSourcePostsLimit)),
         );
       if (resource === DemoResource.ContentSources && itemId && path[3] === DemoSegment.Processed && path[4]) {
-        const details = demoProcessedPost(contentSourcePosts(itemId), path[4]);
+        const details = demoProcessedPost(say, contentSourcePosts(itemId), path[4]);
         return details ? reply(details) : missing();
       }
       if (resource === DemoResource.ContentSources && itemId && path[3] === DemoSegment.Runs)
         return contentSourceRuns(itemId, url.searchParams);
       if (resource === DemoResource.ContentSources && itemId && path[3] === DemoSegment.Summary) {
         const source = sources.find((row) => row.id === itemId);
-        return source ? reply(summaryOf(source)) : missing();
+        return source ? reply(summaryOf(source)) : missingSource(itemId);
       }
       if (resource === DemoResource.Subjects) {
         const data = subjectsOf();
@@ -1701,9 +1752,9 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
             contentSourceId: itemId,
             workTypes: [],
             configuration: {
-              displayName: 'No installed adapter',
+              displayName: say('label.adapter.missing'),
               readinessType: ContentSourceReadinessType.Unavailable,
-              message: 'This runtime has no adapter for this content source family.',
+              message: say('label.adapter.missing_reason'),
               scopeSchema: {
                 schema: ContentSourceScopeSchemaId,
                 type: 'object',
@@ -1721,33 +1772,29 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
               configuration: {
                 displayName: demo.publisher,
                 readinessType: ContentSourceReadinessType.Ready,
-                message: 'This in-memory demo never executes a real collection.',
+                message: say('demo.never_collects'),
                 postView: { shouldShowPhotos: true, shouldShowSourceText: demo.publisher === 'Afisha' },
                 scopeSchema: {
                   schema: ContentSourceScopeSchemaId,
                   type: 'object',
                   sections: demo.sections.map((section) => ({
-                    label: section.label,
+                    label: say(section.label),
                     url: sectionUrl(demo, section.path),
                   })),
                 },
               },
             })
-          : missing();
+          : missingSource(itemId);
       }
       if (resource === DemoResource.ContentSources) return reply(sources);
       if (resource === DemoResource.Pipelines && itemId && path[3] === DemoSegment.Stages) {
         const pipeline = pipelines.find((row) => row.id === itemId);
-        if (!pipeline) return missing();
+        if (!pipeline) return missingPipeline(itemId);
         const loaded = isAvailable(pipeline.contentSourceId);
+        const section = sectionAt(pipeline.contentSourceId, pipeline.scope.url);
         return reply(
           (['postPreviewCapture', 'postFollowUpCapture', 'postContentProcessing'] as const).map((kind) => {
             const schedule = pipeline.schedules.find((row) => row.type === kind);
-            const operations = {
-              postPreviewCapture: ['fetch', 'parse-response', 'paginate', 'save-discoveries'],
-              postFollowUpCapture: ['fetch', 'parse-response', 'normalize-capture', 'save-capture'],
-              postContentProcessing: ['load-capture', 'deserialize-capture', 'process-capture', 'save-result'],
-            };
             return {
               type: kind,
               isAvailable: loaded && pipeline.status === PipelineStatus.Active,
@@ -1759,16 +1806,19 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
                   postFollowUpCapture: { batchSize: 20, gapMs: 250, parallel: 4 },
                   postContentProcessing: { batchSize: 20 },
                 }[kind],
-              operationKeys: operations[kind],
+              limits: DemoStageLimits[kind],
+              operationKeys: operationKeysOf({ pipelineId: pipeline.id, type: kind }),
               ...(kind === WorkType.PostFollowUpCapture ? backlogOf(pipeline.id) : {}),
               ...(kind === WorkType.PostContentProcessing
                 ? {
-                    processorKeys: Object.keys(DemoProcessors),
-                    processorLabels: DemoProcessors,
+                    processorKeys: DemoProcessors,
+                    processorLabels: Object.fromEntries(
+                      DemoProcessors.map((key) => [key, say(`label.processors.${key}`)]),
+                    ),
                   }
                 : {}),
-              ...(loaded && kind === WorkType.PostPreviewCapture && pipeline.scope.url
-                ? { catalog: { label: 'Source catalog', url: pipeline.scope.url } }
+              ...(loaded && kind === WorkType.PostPreviewCapture && section
+                ? { catalog: { label: say(section.label), url: pipeline.scope.url } }
                 : {}),
               runs: runs.filter((run) => run.pipelineId === itemId && run.type === kind).map(served),
             };
@@ -1777,8 +1827,8 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       }
       if (resource === DemoResource.Pipelines && itemId && path[3] === DemoSegment.Discoveries)
         return pipelines.some((pipeline) => pipeline.id === itemId)
-          ? demoDiscoveriesPage(itemId, discoveries.get(itemId) ?? [], url.searchParams)
-          : missing();
+          ? demoDiscoveriesPage(say, itemId, discoveries.get(itemId) ?? [], url.searchParams)
+          : missingPipeline(itemId);
       if (resource === DemoResource.Pipelines) return reply(pipelines);
       if (resource === DemoResource.Posts && itemId && path[3] === DemoSegment.Revisions)
         return reply(revisions.get(itemId) ?? []);
@@ -1793,10 +1843,16 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       if (resource === DemoResource.Runs) {
         if (itemId) {
           const row = runs.find((run) => run.id === itemId);
-          return row ? reply(path[3] === DemoSegment.Audit ? [] : served(row)) : missing();
+          if (!row) return demoProblem(say, 404, 'runs.not_found');
+          if (path[3] !== DemoSegment.Audit && path[3] !== DemoSegment.Steps) return reply(served(row));
+          const attempts = demoAttemptsOf(say, served(row), operationKeysOf(row), Date.now());
+          if (path[3] === DemoSegment.Steps) return reply(demoStepsOf(attempts));
+          const offset = Number(url.searchParams.get('offset') ?? 0);
+          return reply(attempts.slice(offset, offset + Number(url.searchParams.get('limit') ?? attempts.length)));
         }
         const named = url.searchParams.getAll('pipelineId');
-        if (named.some((id) => !pipelines.some((pipeline) => pipeline.id === id))) return missing();
+        const unknown = named.find((id) => !pipelines.some((pipeline) => pipeline.id === id));
+        if (unknown) return missingPipeline(unknown);
         const visible = runs.filter((row) => !named.length || named.includes(row.pipelineId));
         // The newest `limit` runs of each pipeline, newest first over all, as `GET api/runs` answers.
         const limit = Number(url.searchParams.get('limit') ?? DefaultRunsLimit);
@@ -1812,7 +1868,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       if (resource === DemoResource.Subscriptions && itemId && path[3] === DemoSegment.Events) {
         if (!subscriptions.some((row) => row.id === itemId)) return missing();
         const position = readDemoCursor(itemId, url.searchParams.get('cursor'));
-        if (position === undefined) return invalid('The cursor is malformed or belongs to a different subscription.');
+        if (position === undefined) return demoProblem(say, 400, 'subscriptions.cursor_invalid');
         const log = deliveryLogs.get(itemId) ?? [];
         return reply({ data: log.slice(position), next: demoCursorOf(itemId, log.length), hasMore: false });
       }
@@ -1825,7 +1881,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       path[3] === DemoSegment.Posts &&
       path[4] === DemoSegment.Query
     )
-      return demoOf(itemId) ? reply(queryPosts(itemId, body)) : missing();
+      return demoOf(itemId) ? reply(queryPosts(itemId, body)) : missingSource(itemId);
     if (
       method === DemoHttpMethod.Post &&
       resource === DemoResource.ContentSources &&
@@ -1833,7 +1889,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       path[3] === DemoSegment.Processed &&
       path[4] === DemoSegment.Query
     )
-      return demoOf(itemId) ? reply(queryProcessed(itemId, body)) : missing();
+      return demoOf(itemId) ? reply(queryProcessed(itemId, body)) : missingSource(itemId);
     if (
       method === DemoHttpMethod.Put &&
       resource === DemoResource.Settings &&
@@ -1851,7 +1907,9 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     ) {
       const key = decodeURIComponent(path[3]);
       const row = catalogRows.find((entry) => entry.key === key);
-      return row ? reply(entryOf(switchCatalogEntry(row, body.isTurnedOn === true))) : missing();
+      return row
+        ? reply(entryOf(switchCatalogEntry(row, body.isTurnedOn === true)))
+        : demoProblem(say, 404, 'content_source_catalog.entry_not_found', { key });
     }
     if (
       method === DemoHttpMethod.Put &&
@@ -1860,27 +1918,34 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
       path[3] === DemoSegment.Reading
     ) {
       const host = health.get(itemId);
-      if (!host) return missing();
+      if (!host) return missingSource(itemId);
       const next = { ...host, minDelayMs: Number(body.minDelayMs) };
       health.set(itemId, next);
-      return reply(next);
+      return reply(healthOf(itemId));
     }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Tenants) {
       const slug = String(body.slug).trim().toLowerCase();
       if (slug.length > TenantSlugMaxLength || !TenantSlug.test(slug))
-        return invalid('The slug must be 1–63 lowercase letters, digits and inner hyphens.');
+        return demoFieldProblem(say, [{ property: 'slug', key: 'tenants.slug_malformed' }]);
       const row = { id: id(), slug, name: String(body.name), status: 'active', createdAtUtc: now() };
       tenants.push(row);
       return reply(row);
     }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Pipelines && !itemId) {
       const schedules = (body.schedules as DemoScheduleDeclaration[] | undefined) ?? [];
-      const problem = scheduleProblem(schedules);
-      if (problem) return invalid(problem);
+      const errors = pipelineScheduleErrors(schedules);
+      if (errors.length) return demoFieldProblem(say, errors);
+      const contentSourceId = String(body.contentSourceId);
+      const section = sectionAt(contentSourceId, (body.scope as { url?: string } | undefined)?.url);
+      const source = sources.find((item) => item.id === contentSourceId);
       const row: PipelineModel = {
         id: id(),
-        contentSourceId: String(body.contentSourceId),
-        ...(typeof body.name === 'string' ? { name: body.name } : {}),
+        contentSourceId,
+        ...(typeof body.name === 'string'
+          ? { name: body.name }
+          : source && section
+            ? { name: `${source.name} · ${section.name}` }
+            : {}),
         status: 'active',
         isPinned: true,
         aiModeType: 'off',
@@ -1896,7 +1961,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     }
     if (resource === DemoResource.Pipelines && itemId) {
       const index = pipelines.findIndex((row) => row.id === itemId);
-      if (index < 0) return missing();
+      if (index < 0) return missingPipeline(itemId);
       if (method === DemoHttpMethod.Put && path[3] === DemoSegment.Stages) {
         const current = pipelines[index]!;
         const schedule = body as DemoScheduleDeclaration;
@@ -1910,16 +1975,17 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
             ...(schedule.stage && isDisabled !== undefined ? { stage: { ...schedule.stage, isDisabled } } : {}),
           },
         ];
-        const problem = scheduleProblem(schedules);
-        if (problem) return invalid(problem);
+        const errors = scheduleErrors(schedule);
+        if (errors.length) return demoFieldProblem(say, errors);
+        if (hasPathsConflict(schedules)) return demoProblem(say, 400, 'pipelines.schedule_paths_conflict');
         pipelines[index] = { ...current, schedules };
         return reply(true);
       }
       if (method === DemoHttpMethod.Put) {
         const limits = body.limits as { maxPages?: number } | undefined;
         const schedules = (body.schedules as DemoScheduleDeclaration[] | undefined) ?? [];
-        const problem = scheduleProblem(schedules);
-        if (problem) return invalid(problem);
+        const errors = pipelineScheduleErrors(schedules);
+        if (errors.length) return demoFieldProblem(say, errors);
         pipelines[index] = {
           ...pipelines[index]!,
           ...(typeof body.name === 'string' ? { name: body.name } : {}),
@@ -1940,14 +2006,13 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Runs && !itemId) {
       const pipeline = pipelines.find((row) => row.id === body.pipelineId);
-      if (!pipeline) return missing();
+      if (!pipeline) return missingPipeline(String(body.pipelineId));
+      if (pipeline.status !== PipelineStatus.Active) return demoProblem(say, 409, 'pipelines.inactive');
       if (sources.find((row) => row.id === pipeline.contentSourceId)?.status !== ContentSourceStatus.Active)
-        return Response.json({ title: 'Enable this source first' }, { status: 409 });
-      if (pipeline.status !== PipelineStatus.Active)
-        return Response.json({ title: 'Turn this section on first' }, { status: 409 });
-      if (!isAvailable(pipeline.contentSourceId)) return Response.json({ title: DemoUnloadedTitle }, { status: 409 });
+        return demoProblem(say, 409, 'content_sources.unavailable');
+      if (!isAvailable(pipeline.contentSourceId)) return demoProblem(say, 409, 'content_sources.package_not_loaded');
       if (pipeline.schedules.some((row) => row.type === body.type && row.stage?.isDisabled))
-        return Response.json({ title: 'This stage is disabled.' }, { status: 409 });
+        return demoProblem(say, 409, 'pipelines.stage_disabled');
       const row: DemoRun = {
         id: id(),
         pipelineId: pipeline.id,
@@ -1970,7 +2035,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
     }
     if (method === DemoHttpMethod.Post && resource === DemoResource.Runs && itemId && path[3] === DemoSegment.Cancel) {
       const row = runs.find((item) => item.id === itemId);
-      if (!row) return missing();
+      if (!row) return demoProblem(say, 404, 'runs.not_found');
       updateRun(row, { status: RunStatus.Cancelled, finishedAtUtc: now() });
       return reply(served(row));
     }
@@ -1988,7 +2053,7 @@ export function createDemoScfdClient(failingReads: readonly string[] = []): Scfd
           Object.keys(held.context).length === context.length &&
           context.every(([key, value]) => held.context[key] === value),
       );
-      if (isHeld) return Response.json({ title: DemoHeldSubscriptionTitle }, { status: 409 });
+      if (isHeld) return demoProblem(say, 409, 'subscriptions.channel_taken');
       const row: SubscriptionModel = {
         ...asked,
         id: id(),

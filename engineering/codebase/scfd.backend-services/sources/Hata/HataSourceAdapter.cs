@@ -1,3 +1,5 @@
+using WoD.Sdk.Beta.Be.Foundation.Localization;
+using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -25,13 +27,17 @@ public sealed partial class HataSourceAdapter : ISourceAdapter, IContentSourceCo
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
     }
 
+    private static readonly LocalizedText Message = ScfdLocalizedText.Of("Reads the public Tashkent long-term apartment rental catalog and its listing details.",
+        ru: "Читает открытый каталог долгосрочной аренды квартир в Ташкенте и страницы объявлений.",
+        uz: "Toshkentdagi uzoq muddatli kvartira ijarasining ochiq katalogini va e'lon sahifalarini o'qiydi.");
+
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "HATA",
-            Message = "Reads the public Tashkent long-term apartment rental catalog and its listing details.",
+            Message = Message,
             ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
         };
     }
@@ -39,7 +45,7 @@ public sealed partial class HataSourceAdapter : ISourceAdapter, IContentSourceCo
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source)
     {
-        return [new("Tashkent apartment rentals", RentCatalog, "ru")
+        return [new(ContentSourceTexts.TashkentApartmentRentals, RentCatalog, "ru")
         {
             Key = "apartments-rent",
             IsRestrictedToPath = false,

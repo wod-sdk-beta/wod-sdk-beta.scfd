@@ -1,4 +1,4 @@
-using System.Text.Json;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -6,15 +6,15 @@ namespace WoD.Sdk.Beta.Be.Scfd.Sources;
 public sealed record ContentSourceConfigurationModel
 {
     /// <summary>Gets the human-readable adapter name.</summary>
-    public required string DisplayName { get; init; }
+    public required LocalizedText DisplayName { get; init; }
     /// <summary>Gets whether local configuration is sufficient to attempt execution.</summary>
     public ContentSourceReadinessType ReadinessType { get; init; } = ContentSourceReadinessType.Ready;
     /// <summary>Gets an operator-facing configuration message without secret values.</summary>
-    public string? Message { get; init; }
+    public LocalizedText? Message { get; init; }
     /// <summary>Gets a declarative JSON Schema for the saved pipeline scope. Execution remains authoritative.</summary>
-    public required JsonElement ScopeSchema { get; init; }
+    public required LocalizedJson ScopeSchema { get; init; }
     /// <summary>Gets the JSON Schema of the adapter's native <c>sourceFields</c> envelope, if declared.</summary>
-    public JsonElement? SourceFieldsSchema { get; init; }
+    public LocalizedJson? SourceFieldsSchema { get; init; }
     /// <summary>Gets the optional facets this adapter supports over its stored posts.</summary>
     public IReadOnlyList<ContentSourcePostFilterDefinition> PostFilters { get; init; } = [];
     /// <summary>Gets the optional capture-evidence sections this source displays in the console.</summary>

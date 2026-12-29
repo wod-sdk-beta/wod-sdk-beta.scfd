@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Eca.ContentPublishers.Extensions;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Files.Content;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Omd.Brands.Models;
 using WoD.Sdk.Beta.Be.Omd.Organizations.Models;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
@@ -29,7 +30,12 @@ public static class OlxContentPackage
         {
             Key = OlxConstants.OrganizationKey,
             Name = "OLX",
-            Description = "OLX Uzbekistan, a classifieds marketplace whose public category and search listings the source reads.",
+            Description = new LocalizedText("OLX Uzbekistan, a classifieds marketplace whose public category and search listings the source reads.",
+                new Dictionary<string, string>
+                {
+                    ["ru"] = "OLX Uzbekistan — площадка объявлений; источник читает её открытые категории и результаты поиска.",
+                    ["uz"] = "OLX Uzbekistan — e'lonlar maydonchasi; manba uning ochiq turkumlari va qidiruv natijalarini o'qiydi.",
+                }),
             Logo = Logo(),
             OrganizationKey = organization.Key,
         };

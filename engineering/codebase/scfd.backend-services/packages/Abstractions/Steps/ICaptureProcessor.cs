@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 
@@ -14,7 +15,7 @@ public interface ICaptureProcessor
     string Key { get; }
 
     /// <summary>Gets the name the console shows for this processor; the key when the processor names none.</summary>
-    string Label => Key;
+    LocalizedText Label => Key;
 
     /// <summary>Whether this processor may send saved text to a model.</summary>
     bool IsAiRequired { get; }

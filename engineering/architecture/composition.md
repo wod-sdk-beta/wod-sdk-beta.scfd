@@ -12,10 +12,12 @@ pnpm install --frozen-lockfile
 pnpm dev:demo
 ```
 
-Demo mode injects an in-memory `ScfdClient` with synthetic sources, editable pipelines, posts, run transitions,
-adapter metadata, resumable delivery, the AI's reading of Afisha.uz's posts and four subjects with their years, posts
-and calendar (`apps/web/src/integration/demo/DemoAiData.ts`). Changes live in one tab; Reset demo creates a fresh instance. It makes no
-backend, source or provider requests and needs no API key. Demo activation is a build/dev mode, never a URL parameter.
+Demo mode injects an in-memory `ScfdClient` with synthetic sources, editable pipelines, posts, run transitions, adapter
+metadata, resumable delivery, the AI's reading of Afisha.uz's posts and four subjects with their years, posts and
+calendar (`apps/web/src/integration/demo/DemoAiData.ts`). Changes live in one tab; Reset demo creates a fresh instance.
+It answers in the reader's language with the server's own words, and leaves its synthetic content as written. It makes
+no backend, source or provider requests and needs no API key. Demo activation is a build/dev mode, never a URL
+parameter.
 
 For real runtime development, set `VITE_API_TARGET` and use `pnpm dev:http`. The development proxy forwards API calls
 to that local API. An embedding frontend wraps its pages in `ScfdConsoleProvider` from

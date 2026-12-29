@@ -4,7 +4,7 @@ using WoD.Sdk.Beta.Be.Scfd.Module;
 
 namespace Scfd.Tests.Unit.Tagging;
 
-/// <summary>The IAB 3.1 seed in <c>011-taxonomy</c>: 34 domains and their descendants as slug paths.</summary>
+/// <summary>The IAB 3.1 seed in <c>015-taxonomy</c>: 34 domains and their descendants as slug paths.</summary>
 public sealed partial class TaxonomySeedTests
 {
     private static readonly string[] Domains =
@@ -25,7 +25,7 @@ public sealed partial class TaxonomySeedTests
 
         domains.Select(node => node.Label).Should().BeEquivalentTo(Domains);
         domains.Should().OnlyContain(node => node.Parent == null && !node.Key.Contains('/'));
-        domains.Single(node => node.Label == "Style & Fashion").Should().Be(new Node("style-fashion", "552", null, 1, "Style & Fashion", false));
+        domains.Single(node => node.Label == "Style & Fashion").Should().Be(new Node("style-fashion", "552", null, 1, "Style & Fashion"));
     }
 
     [Fact]
@@ -41,16 +41,29 @@ public sealed partial class TaxonomySeedTests
     public void Seed_ShouldCountEveryDescendantOnce_AsATreeOfSlugPaths()
     {
         Nodes.Value.Should().HaveCount(657);
+        Sql().Should().Contain("(key, parent_key, tier, label, iab_id) VALUES", "a seeded row is no extension: the column takes its default");
         Nodes.Value.GroupBy(node => node.Tier).ToDictionary(group => group.Key, group => group.Count())
             .Should().Equal(new Dictionary<int, int> { [1] = 34, [2] = 280, [3] = 274, [4] = 69 });
         Nodes.Value.Select(node => node.Key).Should().OnlyHaveUniqueItems();
         Nodes.Value.Select(node => node.IabId).Should().OnlyHaveUniqueItems();
-        Nodes.Value.Should().OnlyContain(node => SlugPath().IsMatch(node.Key) && node.Key.Split('/').Length == node.Tier && !node.IsExtension);
+        Nodes.Value.Should().OnlyContain(node => SlugPath().IsMatch(node.Key) && node.Key.Split('/').Length == node.Tier);
         var keys = Nodes.Value.Select(node => node.Key).ToHashSet(StringComparer.Ordinal);
         Nodes.Value.Where(node => node.Parent is not null).Should()
             .OnlyContain(node => keys.Contains(node.Parent!) && node.Key.StartsWith(node.Parent + "/", StringComparison.Ordinal));
         Nodes.Value.Should().Contain(node => node.Key == "sports/equine-sports/horse-racing" && node.Parent == "sports/equine-sports",
             "the tier path wins over 3.1's Parent column, which files Horse Racing under Sports");
+    }
+
+    [Fact]
+    public void Seed_ShouldLabelEveryNodeInRussianAndUzbek_WhenTheNodeIsSeeded()
+    {
+        var labels = LabelRow().Matches(Sql())
+            .Select(match => (Key: match.Groups["key"].Value, Ru: match.Groups["ru"].Value, Uz: match.Groups["uz"].Value)).ToArray();
+
+        labels.Select(label => label.Key).Should().BeEquivalentTo(Nodes.Value.Select(node => node.Key));
+        labels.Should().OnlyContain(label => Cyrillic().IsMatch(label.Ru), "a Russian label is not the English one copied");
+        labels.Should().OnlyContain(label => !Cyrillic().IsMatch(label.Uz), "Uzbek is written in Latin script");
+        labels.Where(label => label.Uz.Contains('\u2019') || label.Uz.Contains('\u02BB')).Should().BeEmpty("the apostrophe is the plain one");
     }
 
     [Fact]
@@ -61,7 +74,7 @@ public sealed partial class TaxonomySeedTests
 
     private static string Sql()
     {
-        using var stream = typeof(ScfdModuleAssembly).Assembly.GetManifestResourceStream("Migrations/011-taxonomy/Apply.sql")!;
+        using var stream = typeof(ScfdModuleAssembly).Assembly.GetManifestResourceStream("Migrations/015-taxonomy/Apply.sql")!;
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }
@@ -69,12 +82,18 @@ public sealed partial class TaxonomySeedTests
     private static IReadOnlyList<Node> Read() =>
         [.. Row().Matches(Sql()).Select(match => new Node(match.Groups["key"].Value, match.Groups["iab"].Value,
             match.Groups["parent"].Success ? match.Groups["parent"].Value : null, int.Parse(match.Groups["tier"].Value),
-            match.Groups["label"].Value.Replace("''", "'"), match.Groups["ext"].Value == "true"))];
+            match.Groups["label"].Value.Replace("''", "'")))];
 
-    private sealed record Node(string Key, string IabId, string? Parent, int Tier, string Label, bool IsExtension);
+    private sealed record Node(string Key, string IabId, string? Parent, int Tier, string Label);
 
-    [GeneratedRegex(@"^\s+\('(?<key>[^']+)', '(?<iab>[^']+)', (?:'(?<parent>[^']+)'|NULL), (?<tier>\d), '(?<label>(?:[^']|'')+)', (?<ext>true|false), true\)", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^\s+\('(?<key>[^']+)', (?:'(?<parent>[^']+)'|NULL), (?<tier>\d), '(?<label>(?:[^']|'')+)', '(?<iab>[^']+)'\)", RegexOptions.Multiline)]
     private static partial Regex Row();
+
+    [GeneratedRegex(@"^\s+\('(?<key>[^']+)', '(?<ru>(?:[^']|'')+)', '(?<uz>(?:[^']|'')+)'\)", RegexOptions.Multiline)]
+    private static partial Regex LabelRow();
+
+    [GeneratedRegex(@"\p{IsCyrillic}")]
+    private static partial Regex Cyrillic();
 
     [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$")]
     private static partial Regex SlugPath();

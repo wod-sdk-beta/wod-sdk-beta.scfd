@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { RunModel } from '@wod-sdk-beta/fe-scfd/contracts';
-import { createDemoScfdClient } from '../src/integration/demo/CreateDemoScfdClient';
+import { demoClient } from './DemoClient';
 
 /** Opens the demo and returns its client, Afisha.uz's source id and that source's pipelines. */
 async function afisha() {
-  const api = createDemoScfdClient();
+  const api = demoClient();
   const overview = await api.listContentSourceOverview();
   const pipelines = await api.listPipelines();
   if (!overview.ok || !pipelines.ok) throw new Error('Demo sources missing');
@@ -78,7 +78,7 @@ describe('demo source runs', () => {
   });
 
   it('draws caex.uz’s days with a failed one and varied new posts, and lists a grid day’s runs by their finish', async () => {
-    const api = createDemoScfdClient();
+    const api = demoClient();
     const caex = '00000000-0000-4000-8000-000000000210';
     const summary = await api.getContentSourceSummary!(caex);
     if (!summary.ok) throw new Error('Demo summary missing');

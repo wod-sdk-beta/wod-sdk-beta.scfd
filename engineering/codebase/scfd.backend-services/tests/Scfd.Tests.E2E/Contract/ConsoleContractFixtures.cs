@@ -1,5 +1,6 @@
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Platforms.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
@@ -81,7 +82,7 @@ internal sealed class ConsoleFixtureAdapter : ISourceAdapter, IContentSourceSect
     };
 
     /// <inheritdoc />
-    public string? ReadPostFilter(string key, ContentSourcePostModel post, DateTimeOffset asOf) => key == "publisherCategory" ? "agency" : null;
+    public string? ReadPostFilter(string key, string? url) => key == "publisherCategory" ? "agency" : null;
 }
 
 /// <summary>Accepts every post under a made-up key, so a recorded subscription carries a filter.</summary>
@@ -105,7 +106,7 @@ internal sealed class ConsoleFixtureProcessor : ICaptureProcessor
     public string Key => ProcessorKey;
 
     /// <inheritdoc />
-    public string Label => "Fixture model";
+    public LocalizedText Label { get; } = "Fixture model";
 
     /// <inheritdoc />
     public bool IsAiRequired => false;

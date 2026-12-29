@@ -146,19 +146,19 @@ const ArticleKinds: ReadonlySet<string> = new Set([ReportedKind.Article, Reporte
 /** The kinds an offer glyph stands for. @internal */
 const OfferKinds: ReadonlySet<string> = new Set([ReportedKind.Offer, ReportedKind.Listing, ReportedKind.Ad]);
 
-/** The name of a section about exhibitions. @internal */
+/** The key or path of a section about exhibitions. @internal */
 const ExhibitionTopic = /exhibit|gallery|museum|art\b/;
 
-/** The name of a section about fashion. @internal */
+/** The key or path of a section about fashion. @internal */
 const FashionTopic = /fashion|style|wear|clothes/;
 
-/** The name of a section about theatre. @internal */
+/** The key or path of a section about theatre. @internal */
 const TheatreTopic = /theat|drama|opera|ballet/;
 
-/** The name of a section about concerts. @internal */
+/** The key or path of a section about concerts. @internal */
 const ConcertTopic = /concert|music|festival|live/;
 
-/** The name of a section about events. @internal */
+/** The key or path of a section about events. @internal */
 const EventTopic = /event|show|afisha|what.?s on/;
 
 /** The glyph of a post's kind: `event`, `article`, an `offer`, else the catch-all dots. */
@@ -169,9 +169,9 @@ export function kindGlyphOf(kind: string): GlyphName {
   return Glyph.Other;
 }
 
-/** The glyph of a section, from the topic its name carries; any other name gets the folder. */
-export function sectionGlyphOf(name: string): GlyphName {
-  const topic = name.toLowerCase();
+/** The glyph of a section, from the topic its key or path names; any other gets the folder. */
+export function sectionGlyphOf(key: string): GlyphName {
+  const topic = key.toLowerCase();
   if (ExhibitionTopic.test(topic)) return Glyph.Exhibition;
   if (FashionTopic.test(topic)) return Glyph.Fashion;
   if (TheatreTopic.test(topic)) return Glyph.Theatre;

@@ -1,3 +1,5 @@
+using WoD.Sdk.Beta.Be.Foundation.Localization;
+using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -20,17 +22,25 @@ public sealed class CaexSourceAdapter : ISourceAdapter, IContentSourceConfigurat
     /// <inheritdoc />
     public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
 
+    private static readonly LocalizedText Name = ScfdLocalizedText.Of("CAEx venue calendar",
+        ru: "Календарь площадки CAEx",
+        uz: "CAEx ko'rgazma maydoni taqvimi");
+
+    private static readonly LocalizedText Message = ScfdLocalizedText.Of("Calendar rows supply venue dates, not exhibitor admission. Access is checked on each run.",
+        ru: "Календарь даёт даты площадки, а не условия участия. Доступ проверяется при каждом запуске.",
+        uz: "Taqvim ko'rgazma maydonidagi sanalarni beradi, ishtirok shartlarini emas. Kirish har bir ishga tushirishda tekshiriladi.");
+
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source) => new()
     {
-        DisplayName = "CAEx venue calendar",
-        Message = "Calendar rows supply venue dates, not exhibitor admission. Access is checked on each run.",
+        DisplayName = Name,
+        Message = Message,
         ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
     };
 
     /// <inheritdoc />
     public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) =>
-        [new("Venue calendar", $"https://{Host}{CalendarPath}/", "und")
+        [new(ContentSourceTexts.VenueCalendar, $"https://{Host}{CalendarPath}/", "und")
             { Key = "calendar", IsRestrictedToPath = false }];
 
     /// <inheritdoc />

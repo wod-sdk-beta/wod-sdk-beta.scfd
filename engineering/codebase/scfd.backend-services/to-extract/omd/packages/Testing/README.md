@@ -22,6 +22,6 @@ over every spec it declares, so a bad spec fails there and a store keeps the dec
 | Brand member | Rule |
 |---|---|
 | `Key` | lowercase snake_case, at most `BrandConstants.MaxKeyLength` |
-| `Name`, `Description` | at most `MaxNameLength` and `MaxDescriptionLength`, no surrounding whitespace |
+| `Name`, `Description` | at most `MaxNameLength` and `MaxDescriptionLength`, no surrounding whitespace; the description in each of its languages |
 | `OrganizationKey` | an `OrganizationKey`, checked as the organization's `Key` is |
 | `Logo` | an SVG (`LogoContentType`) of 1 to `MaxLogoSizeBytes` bytes; the content is not parsed |

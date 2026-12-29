@@ -1,23 +1,14 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { RefreshCw } from 'lucide-vue-next';
-import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import {
   cursorPaging,
   useLoadMore,
   LoadMorePhase,
   LoadMoreStateExtensions,
 } from '@wod-sdk-beta/fe/foundation/virtualization';
-import {
-  Button,
-  LoadMoreButton,
-  NewItemsButton,
-  ButtonShape,
-  ButtonVariant,
-} from '@wod-sdk-beta/fe/presentation/actions';
+import { LoadMoreButton, NewItemsButton } from '@wod-sdk-beta/fe/presentation/actions';
 import { DataRegion } from '@wod-sdk-beta/fe/presentation/feedback';
 import { Grid } from '@wod-sdk-beta/fe/presentation/layout';
-import { Tooltip } from '@wod-sdk-beta/fe/presentation/overlays';
 import {
   type ContentSourceOverviewModel,
   type ContentSourcePostFilters,
@@ -28,20 +19,23 @@ import {
 import { ContentSourceProcessedLimits } from '../../contracts/ProcessedModels';
 import { postCardAspectClass, postGalleryMinColumnWidth } from './PostGalleryStyles';
 import ProcessedPostCard from './ProcessedPostCard.vue';
+import RefreshButton from './RefreshButton.vue';
 import { useScfdConsole } from './ScfdConsole';
 import ContentSourceFilterBar from './ContentSourceFilterBar.vue';
+import { consoleLocale, consoleTexts } from './ConsoleLanguage';
 import {
   ContentSourceFilterBarAttribute,
   contentSourceFilterBarClass,
   contentSourceNewItemsClass,
 } from './ContentSourceHeadStyles';
 import { sameFilters, withoutEmptyFilters } from './UseContentSourcePostPages';
-import { Size, Tone } from '@wod-sdk-beta/fe/foundation/styles';
+import { useLanguageListRead } from './UseLanguageRead';
 
 /** What the AI passes made of a source's posts, one card per tagged post, under the shared `ContentSourceFilterBar`. */
 defineOptions({ name: 'ContentSourceProcessedTab' });
 const props = defineProps<{ source: ContentSourceOverviewModel }>();
 const session = useScfdConsole();
+const texts = computed(() => consoleTexts().processing.list);
 const grid = useTemplateRef<InstanceType<typeof Grid>>('grid');
 
 const SearchDelayMs = 250;
@@ -67,52 +61,43 @@ const filtered = computed(() => search.value.trim() !== '' || Object.keys(filter
 /** The last page's counts and facets; kept while a reset loads, so the bar never blanks out. */
 const facts = shallowRef<Omit<ContentSourceProcessedPage, 'items' | 'nextCursor'>>();
 
+const pages = cursorPaging<ContentSourceProcessedPostModel>(async ({ cursor, limit, signal }) => {
+  const result = await session.queryContentSourceProcessed(
+    props.source.contentSourceId,
+    {
+      ...(searchTerm.value ? { search: searchTerm.value } : {}),
+      filters: filters.value,
+      sortType: sort.value,
+      limit,
+      ...(cursor ? { cursor } : {}),
+    },
+    signal,
+  );
+  if (!result.ok) return result;
+  const { items, nextCursor, ...counts } = result.value;
+  if (!signal.aborted) facts.value = counts;
+  return { ok: true as const, value: { items, next: nextCursor ?? null, total: counts.matched } };
+});
+const keyOf = (post: ContentSourceProcessedPostModel) => post.postId;
+const pageSizes = { minimum: ContentSourceProcessedLimits.default, maximum: ContentSourceProcessedLimits.max };
 const loader = useLoadMore<ContentSourceProcessedPostModel, string>({
-  source: cursorPaging(async ({ cursor, limit, signal }) => {
-    const result = await session.queryContentSourceProcessed(
-      props.source.contentSourceId,
-      {
-        ...(searchTerm.value ? { search: searchTerm.value } : {}),
-        filters: filters.value,
-        sortType: sort.value,
-        limit,
-        ...(cursor ? { cursor } : {}),
-      },
-      signal,
-    );
-    if (!result.ok) return result;
-    const { items, nextCursor, ...counts } = result.value;
-    if (!signal.aborted) facts.value = counts;
-    return { ok: true as const, value: { items, next: nextCursor ?? null, total: counts.matched } };
-  }),
-  key: (post) => post.postId,
+  source: pages,
+  key: keyOf,
   list: grid,
   query: () => [props.source.contentSourceId, searchTerm.value, filters.value, sort.value],
-  pageSizes: { minimum: ContentSourceProcessedLimits.default, maximum: ContentSourceProcessedLimits.max },
+  pageSizes,
   layout: 'grid',
   // A card is its 4:5 cover plus a short extraction summary; measured rows correct the estimate.
   cardAspectRatio: 4 / 7,
-  onFailure: (failure, phase) =>
+  onFailure: (failure, phase) => {
+    const { moreFailed, updateFailed, loadFailed } = texts.value;
     session.reportReadFailure(
-      phase === LoadMorePhase.Next
-        ? 'Could not load more processed posts.'
-        : phase === LoadMorePhase.Head
-          ? 'Could not update processed posts.'
-          : 'Could not load processed posts.',
+      phase === LoadMorePhase.Next ? moreFailed : phase === LoadMorePhase.Head ? updateFailed : loadFailed,
       failure,
-    ),
+    );
+  },
 });
-// `@wod-sdk-beta/fe/query`'s `useRefresh` needs TanStack, which this package does not take; the button waits here.
-const refreshing = ref(false);
-async function refresh() {
-  refreshing.value = true;
-  try {
-    await loader.refresh();
-  } finally {
-    refreshing.value = false;
-  }
-}
-
+useLanguageListRead(loader, pages, keyOf, () => pageSizes);
 /** The count is pending until the first page of a search or filter lands, and after a failed read. */
 const counting = computed(() => !facts.value || !LoadMoreStateExtensions.isSettled(loader.state.value));
 </script>
@@ -128,41 +113,24 @@ const counting = computed(() => !facts.value || !LoadMoreStateExtensions.isSettl
         :matched="facts?.matched ?? 0"
         :total="facts?.total ?? props.source.processedCount ?? 0"
         :is-counting="counting"
-        search-placeholder="Search processed posts"
-        search-label="Search processed posts"
-        label="Filter processed posts"
+        :search-placeholder="texts.search"
+        :search-label="texts.search"
+        :label="texts.filter"
       >
         <template #summary-actions>
-          <Tooltip content="Refresh processed">
-            <Button
-              :variant="ButtonVariant.Ghost"
-              :tone="Tone.Neutral"
-              :size="Size.Sm"
-              :shape="ButtonShape.Circle"
-              aria-label="Refresh processed"
-              :is-disabled="refreshing"
-              :aria-busy="refreshing || undefined"
-              @click="refresh"
-            >
-              <Icon :icon="RefreshCw" :size="16" :class="refreshing && 'animate-spin motion-reduce:animate-none'" />
-            </Button>
-          </Tooltip>
+          <RefreshButton :label="texts.refresh" :refresh="loader.refresh" />
         </template>
       </ContentSourceFilterBar>
     </div>
 
     <DataRegion
       v-bind="loader.region.value"
-      :empty-title="filtered ? 'No processed post matches' : 'No processed posts yet'"
-      :empty-description="filtered ? undefined : 'Posts appear here once tags are ready.'"
-      unavailable-title="Could not load processed posts"
-      @retry="refresh"
+      :empty-title="filtered ? texts.noMatch : texts.none"
+      :empty-description="filtered ? undefined : texts.noneHint"
+      :unavailable-title="texts.notLoaded"
+      @retry="loader.refresh"
     >
-      <NewItemsButton
-        :loader="loader"
-        :label="(count: number) => `${count} new processed ${count === 1 ? 'post' : 'posts'}`"
-        :class="contentSourceNewItemsClass"
-      />
+      <NewItemsButton :loader="loader" :label="texts.newPosts" :class="contentSourceNewItemsClass" />
       <Grid
         ref="grid"
         :min-column-width="postGalleryMinColumnWidth"
@@ -186,13 +154,16 @@ const counting = computed(() => !facts.value || !LoadMoreStateExtensions.isSettl
           </div>
         </template>
       </Grid>
+      <!-- A new button for a new language: the old one keeps what it last announced. -->
       <LoadMoreButton
+        :key="consoleLocale()"
         :loader="loader"
+        :label="texts.showMore"
         :announce-loaded="
           (added: number, loaded: number, total?: number) =>
-            total === undefined ? `${added} more posts loaded` : `${added} more posts loaded, ${loaded} of ${total}`
+            total === undefined ? texts.moreLoaded(added) : texts.moreLoadedOf(added, loaded, total)
         "
-        :announce-end="(loaded: number) => `All ${loaded} posts loaded`"
+        :announce-end="texts.allLoaded"
       />
     </DataRegion>
   </div>

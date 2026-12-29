@@ -1,3 +1,5 @@
+using WoD.Sdk.Beta.Be.Foundation.Localization;
+using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -29,13 +31,17 @@ public sealed class Realt24SourceAdapter : ISourceAdapter, IContentSourceConfigu
         return source.PlatformInstanceType == PlatformInstanceType.Other && source.Url?.IdnHost == Host;
     }
 
+    private static readonly LocalizedText Message = ScfdLocalizedText.Of("Reads the public Tashkent apartment rent and sale catalogs and their ad details.",
+        ru: "Читает открытые каталоги аренды и продажи квартир в Ташкенте и страницы объявлений.",
+        uz: "Toshkentdagi kvartira ijarasi va sotuvining ochiq kataloglarini hamda e'lon sahifalarini o'qiydi.");
+
     /// <inheritdoc />
     public ContentSourceConfigurationModel DescribeConfiguration(ContentSourceModel source)
     {
         return new()
         {
             DisplayName = "Realt24",
-            Message = "Reads the public Tashkent apartment rent and sale catalogs and their ad details.",
+            Message = Message,
             ScopeSchema = ContentSourceScopeSchemas.Catalog(Sections(source)),
             SourceFieldsSchema = Realt24SourceFields.JsonSchema,
         };
@@ -46,13 +52,13 @@ public sealed class Realt24SourceAdapter : ISourceAdapter, IContentSourceConfigu
     {
         return
         [
-            new("Tashkent apartment rentals", RentCatalog, "uz")
+            new(ContentSourceTexts.TashkentApartmentRentals, RentCatalog, "uz")
             {
                 Key = "apartments-rent",
                 IsRestrictedToPath = false,
                 ImpliedTags = new SectionImpliedTags("listing", "real-estate/apartments"),
             },
-            new("Tashkent apartment sales", SaleCatalog, "uz")
+            new(ContentSourceTexts.TashkentApartmentSales, SaleCatalog, "uz")
             {
                 Key = "apartments-sale",
                 IsRestrictedToPath = false,

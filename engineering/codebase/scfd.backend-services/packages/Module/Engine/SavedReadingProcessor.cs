@@ -1,5 +1,7 @@
 using System.Text.Json;
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -11,7 +13,7 @@ internal sealed class SavedReadingProcessor : ICaptureProcessor
     public string Key => ICaptureProcessor.DefaultKey;
 
     /// <inheritdoc />
-    public string Label => "Saved reading";
+    public LocalizedText Label { get; } = ScfdLocalizedText.Of("Saved reading", ru: "Сохранённые данные", uz: "Saqlangan ma'lumotlar");
 
     /// <inheritdoc />
     public bool IsAiRequired => false;

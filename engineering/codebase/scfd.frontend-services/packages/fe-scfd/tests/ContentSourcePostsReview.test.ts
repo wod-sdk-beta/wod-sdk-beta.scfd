@@ -639,7 +639,9 @@ describe('post list review refinements', () => {
   });
 
   it('puts a post card’s label pills at its top start over the photo, each icon beside its lowercase label', async () => {
-    query().mockResolvedValue(ok(page([post('show', { publisherCategory: 'Fashion' })])));
+    query().mockResolvedValue(
+      ok(page([post('show', { publisherCategoryKey: 'exhibitions', publisherCategory: 'Выставки' })])),
+    );
     const wrapper = mount(ContentSourcePostsTab, {
       props: { source: source(), view: 'cards' },
       attachTo: document.body,
@@ -648,9 +650,9 @@ describe('post list review refinements', () => {
     await flushPromises();
     const card = wrapper.get('ul[aria-label="Posts"] > li');
     const row = card.get('[data-media-card-top="start"] [data-card-top-pills]');
-    const category = row.findAll('[data-variant]').find((pill) => pill.text() === 'fashion')!;
+    const category = row.findAll('[data-variant]').find((pill) => pill.text() === 'выставки')!;
     expect(category.attributes('data-variant')).toBe(InertPillVariant.Tint);
-    expect(category.find('[data-pill-leading] svg').exists()).toBe(true);
+    expect(category.find('[data-pill-leading] svg').classes()).toContain('lucide-image-icon');
     expect(category.find('[data-pill-label] svg').exists()).toBe(false);
     expect(card.get('[data-media-card-panel]').find('[data-card-top-pills]').exists()).toBe(false);
   });

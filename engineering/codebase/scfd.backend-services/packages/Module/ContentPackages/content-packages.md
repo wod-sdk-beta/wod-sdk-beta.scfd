@@ -47,7 +47,7 @@ declarations, distinct by reference, and runs these steps in order:
    `ContentRangeOutcomes`, with atomic validation and writing. A row no declaration names is never written. The sync
    reads nothing back, since the range answers with each input's stored id and action. A vector with nothing declared
    makes no call.
-6. Publishers come first. Each source takes its publisher's stored id and key from the accepted publisher map,
+6. Publishers come first, then their [texts in other languages](../ContentPublishers/content-publishers.md#startup-sync). Each source takes its publisher's stored id and key from the accepted publisher map,
    unchanged publishers included; a candidate id is a proposal only. Each category is built from the accepted source,
    a copy that holds the stored id, for every member; a retired member without a route is left out.
 7. The hooks' `OnAppliedAsync` seeds default settings for inserted sources only, then checks in one query that

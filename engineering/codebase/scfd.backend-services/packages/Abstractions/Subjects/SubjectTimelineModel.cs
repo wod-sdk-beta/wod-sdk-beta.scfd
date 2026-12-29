@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Localization;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Subjects;
@@ -23,6 +24,9 @@ public sealed record SubjectTimelineModel
 
     /// <summary>Gets its primary taxonomy node.</summary>
     public string? PrimaryDomain { get; init; }
+
+    /// <summary>Gets the label of <see cref="PrimaryDomain"/>.</summary>
+    public LocalizedText? PrimaryDomainLabel { get; init; }
 
     /// <summary>Gets its status: <c>active</c>, or <c>sold</c> or <c>withdrawn</c> for a listing.</summary>
     public required SubjectStatus Status { get; init; }

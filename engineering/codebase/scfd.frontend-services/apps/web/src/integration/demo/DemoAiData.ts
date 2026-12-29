@@ -28,6 +28,7 @@ import {
   SubjectRoleType,
   type PostRerunStatusModel,
 } from '@wod-sdk-beta/fe-scfd/contracts';
+import type { DemoDomain, DemoSay } from './DemoTexts';
 
 /** The demo page size when a query names none (items). @internal */
 const DefaultPageLimit = 30;
@@ -111,7 +112,10 @@ const Mini = 'openai/gpt-5-mini';
 const Flash = 'google/gemini-2.5-flash';
 
 /** The AI's reading of each demo post, by title; a post missing here is not processed yet. @internal */
-function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags' | 'extraction'> | undefined {
+function readingOf(
+  say: DemoSay,
+  post: DemoPost,
+): Pick<ContentSourceProcessedPostModel, 'tags' | 'extraction'> | undefined {
   const at = post.firstSeenAt;
   const tags = (value: Partial<ProcessedTagsModel> & Pick<ProcessedTagsModel, 'answer'>): ProcessedTagsModel => ({
     status: ExtractionStatus.Done,
@@ -123,13 +127,14 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
     flags: [],
     ...value,
   });
-  const fashion = { key: 'style-fashion', label: 'Style & Fashion', isPrimary: false };
+  const domain = (key: DemoDomain, isPrimary = true) => ({ key, label: say(`label.domains.${key}`), isPrimary });
+  const fashion = domain('style-fashion', false);
   switch (post.title) {
     case DemoPostTitle.FashionShowLine:
       return {
         tags: tags({
           subjectType: PostSubjectType.Event,
-          domains: [{ key: 'style-fashion/womens-fashion', label: "Women's Fashion", isPrimary: true }, fashion],
+          domains: [domain('style-fashion/womens-fashion'), fashion],
           topics: ['fashion-show', 'runway', 'autumn-collections'],
           about: 'a runway show of Tashkent designers’ autumn collections',
           timeframeType: PostTimeframeType.Upcoming,
@@ -164,7 +169,7 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
       return {
         tags: tags({
           subjectType: PostSubjectType.Event,
-          domains: [{ key: 'style-fashion/designer-clothing', label: 'Designer Clothing', isPrimary: true }, fashion],
+          domains: [domain('style-fashion/designer-clothing'), fashion],
           topics: ['showroom', 'autumn-collections'],
           about: 'a showroom presents autumn collections',
           timeframeType: PostTimeframeType.Upcoming,
@@ -211,7 +216,7 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
       return {
         tags: tags({
           subjectType: PostSubjectType.Event,
-          domains: [{ key: 'hobbies-interests/arts-and-crafts', label: 'Arts and Crafts', isPrimary: true }],
+          domains: [domain('hobbies-interests/arts-and-crafts')],
           topics: ['ceramics', 'rishtan', 'retrospective'],
           about: 'a retrospective of Rishtan ceramics',
           timeframeType: PostTimeframeType.Ongoing,
@@ -251,7 +256,7 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
       return {
         tags: tags({
           subjectType: PostSubjectType.None,
-          domains: [{ key: 'fine-art/photography', label: 'Photography', isPrimary: true }],
+          domains: [domain('hobbies-interests/arts-and-crafts/photography')],
           topics: ['museum', 'photography'],
           about: 'a guide to museum exhibitions',
           timeframeType: PostTimeframeType.Ongoing,
@@ -276,14 +281,14 @@ function readingOf(post: DemoPost): Pick<ContentSourceProcessedPostModel, 'tags'
 }
 
 /** How many of the demo posts carry a tags answer, as the source overview's `processedCount` reads it. */
-export function demoProcessedCount(posts: readonly DemoPost[]): number {
-  return posts.filter((post) => readingOf(post) !== undefined).length;
+export function demoProcessedCount(say: DemoSay, posts: readonly DemoPost[]): number {
+  return posts.filter((post) => readingOf(say, post) !== undefined).length;
 }
 
 /** The demo posts the AI passes read, each with its post fields and what the passes made of it. @internal */
-function processedPostsOf(posts: readonly DemoPost[]): ContentSourceProcessedPostModel[] {
+function processedPostsOf(say: DemoSay, posts: readonly DemoPost[]): ContentSourceProcessedPostModel[] {
   return posts.flatMap((post): ContentSourceProcessedPostModel[] => {
-    const reading = readingOf(post);
+    const reading = readingOf(say, post);
     return reading
       ? [
           {
@@ -309,10 +314,11 @@ function processedPostsOf(posts: readonly DemoPost[]): ContentSourceProcessedPos
  * Answers `GET api/content-sources/{id}/processed` over the demo posts: filters, then a cursor page of the given size.
  */
 export function demoProcessedPage(
+  say: DemoSay,
   posts: readonly DemoPost[],
   params: URLSearchParams,
 ): Pick<ContentSourceProcessedPage, 'items' | 'nextCursor' | 'total'> {
-  const items = processedPostsOf(posts);
+  const items = processedPostsOf(say, posts);
   const type = params.get('subjectType');
   const extracted = params.get('extracted');
   const hasExtraction = (post: ContentSourceProcessedPostModel) =>
@@ -409,10 +415,11 @@ function attemptsOf(answer: ProcessedAnswerModel, finalId: string, failedId?: st
  * Answers `GET api/content-sources/{id}/processed/{postId}`: the post, the quotes behind its extraction and each pass.
  */
 export function demoProcessedPost(
+  say: DemoSay,
   posts: readonly DemoPost[],
   postId: string,
 ): ContentSourceProcessedPostDetailsModel | undefined {
-  const post = processedPostsOf(posts).find((item) => item.postId === postId);
+  const post = processedPostsOf(say, posts).find((item) => item.postId === postId);
   if (!post) return undefined;
   const tagsId = runIdOf(post.postId, 1);
   const extractionId = runIdOf(post.postId, 2);
@@ -450,8 +457,8 @@ export function demoProcessedPost(
  * A re-run of the tags pass over the demo posts, as `GET api/processing/reruns/{runId}` answers it, with the posts whose
  * tags pass is parked. The console reads no re-run yet.
  */
-export function demoRerunStatus(posts: readonly DemoPost[]): PostRerunStatusModel {
-  const processed = processedPostsOf(posts);
+export function demoRerunStatus(say: DemoSay, posts: readonly DemoPost[]): PostRerunStatusModel {
+  const processed = processedPostsOf(say, posts);
   const parkedPosts = processed.flatMap(({ postId, tags }) =>
     tags.isParked && tags.errorType ? [{ postId, failureCount: tags.failureCount, reason: tags.errorType }] : [],
   );
@@ -475,7 +482,7 @@ interface DemoSubject {
   readonly subjectType: SubjectType;
   readonly name: string;
   readonly aliases: readonly string[];
-  readonly primaryDomain: string;
+  readonly primaryDomain: DemoDomain;
   readonly cadence: CadenceType;
   readonly cadenceConfidence: number;
   readonly occurrences: readonly OccurrenceModel[];
@@ -483,7 +490,7 @@ interface DemoSubject {
 }
 
 /** The demo's subjects, dated around today so the calendar always has a next run to show. */
-export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed: (n: number) => string) {
+export function demoSubjects(say: DemoSay, afishaId: string, posts: readonly DemoPost[], fixed: (n: number) => string) {
   const telegram = fixed(201);
   const uzexpo = fixed(205);
   const byTitle = (title: string) => posts.find((post) => post.title === title);
@@ -605,7 +612,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
       subjectType: 'event',
       name: 'Uzbekistan Textile Expo',
       aliases: ['Textile Expo Uzbekistan', 'Текстиль Экспо'],
-      primaryDomain: 'style-fashion/textiles',
+      primaryDomain: 'style-fashion',
       cadence: 'annual',
       cadenceConfidence: 0.74,
       occurrences: [
@@ -727,6 +734,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
       name: subject.name,
       aliases: subject.aliases,
       primaryDomain: subject.primaryDomain,
+      primaryDomainLabel: say(`label.domains.${subject.primaryDomain}`),
       status: 'active',
       cadenceType: subject.cadence,
       ...(score !== undefined ? { score } : {}),
@@ -776,6 +784,7 @@ export function demoSubjects(afishaId: string, posts: readonly DemoPost[], fixed
         name: subject.name,
         aliases: subject.aliases,
         primaryDomain: subject.primaryDomain,
+        primaryDomainLabel: say(`label.domains.${subject.primaryDomain}`),
         status: 'active',
         cadenceType: subject.cadence,
         cadenceConfidence: subject.cadenceConfidence,

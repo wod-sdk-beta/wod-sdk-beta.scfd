@@ -10,7 +10,7 @@ publisher whose package this host does not load keeps its row and stays readable
 ## Startup sync
 
 [ContentPublisherSyncService](Services/ContentPublisherSyncService.cs) serves the [startup sync](../ContentPackages/content-packages.md)
-in two steps. Each takes the declared publisher specs from the coordinator's one snapshot.
+in three steps. Each takes the declared publisher specs from the coordinator's one snapshot.
 
 - `UploadLogosAsync` runs before the transaction. It keeps a stored logo only when Files serves the declared bytes,
   restores a deleted file first and uploads a replacement otherwise. Any other lookup, read, restore or upload failure,
@@ -19,9 +19,18 @@ in two steps. Each takes the declared publisher specs from the coordinator's one
   and returns each key's stored id with the counts. `Inserted` is added and `Updated` is updated. An absent publisher is
   never written, and an empty declaration makes no call.
 
+- `SyncTextsAsync` runs right after it in the same transaction. It makes the publisher's rows in `scfd.content_publisher_texts`
+  equal to the translations of the package's brand whose description the publisher shows: a language the brand no longer has
+  is deleted, an equal text is not written. A translation over 1000 characters fails the sync at the `Publishers` stage. The
+  texts of a publisher this host does not load stay, and deleting a publisher deletes its texts.
+
+`GET api/content-publishers` answers `description` in [the reader's language](../../Abstractions/Localization/localized-texts.md): an
+English reader costs no more than before, another one costs one more read of the texts table. `IRegistrationBroker`
+returns the English row, and so does the .NET client, which sends no `Accept-Language`.
+
 ## Logo upload
 
-A publisher's logo is required (`logo_file_id` is NOT NULL since migration 085), and SCFD keeps no store of its own for
+A publisher's logo is required (`logo_file_id` is NOT NULL), and SCFD keeps no store of its own for
 it: the Files SDK's `IFileUploadsBroker` is the seam, and only a non-null file id is kept. `UploadLogosAsync` uploads the
 logo as a public file named `{key}.svg`. Its idempotency key is the publisher key plus the logo's SHA-256, so a replayed
 sync gets the same file back from Files; a replacement adds the id it replaces, so Files cannot answer with the file that
