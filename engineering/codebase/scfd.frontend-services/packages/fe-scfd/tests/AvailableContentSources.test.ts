@@ -21,6 +21,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   document.body.innerHTML = '';
+  window.history.replaceState(null, '', '/');
   vi.useRealTimers();
 });
 
@@ -276,6 +277,25 @@ describe('Available sources', () => {
     expect(off.get('[data-variant="warning"]').text()).toBe('turned off 8 Nov 2026');
     expect(off.get('a').text()).toBe('Kultura.uz');
     expect(off.get('a').attributes('href')).toBe('/#source');
+  });
+
+  it('takes its search from the address and writes it back beside every other key', async () => {
+    window.history.replaceState(null, '', '/?tab=1&q=bir');
+    const wrapper = mountConsole({
+      options: { client: createScfdClient({ fetch: service().fetch }) },
+      panels: () => h(AvailableContentSources),
+    });
+    await flushPromises();
+    const search = wrapper.get<HTMLInputElement>('input[aria-label="Search available sources"]');
+    expect(search.element.value).toBe('bir');
+    expect(wrapper.findAll('article').map((card) => card.attributes('aria-label'))).toEqual(['BirBir']);
+
+    await search.setValue('kultura');
+    await flushPromises();
+    expect(window.location.search).toBe('?tab=1&q=kultura');
+    await search.setValue('');
+    await flushPromises();
+    expect(window.location.search).toBe('?tab=1');
   });
 
   it('shows the same entries as rows through the same view prop', async () => {

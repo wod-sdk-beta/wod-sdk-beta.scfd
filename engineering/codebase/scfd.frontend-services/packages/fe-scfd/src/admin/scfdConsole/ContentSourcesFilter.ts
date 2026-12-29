@@ -10,6 +10,8 @@ export const ContentSourcesFilter = {
   Healthy: 'healthy',
   /** Refers to the sources that are manual or disabled. */
   Idle: 'idle',
+  /** Refers to the sources with no successful collection yet. */
+  NeverCollected: 'neverCollected',
 } as const;
 
 export type ContentSourcesFilter = (typeof ContentSourcesFilter)[keyof typeof ContentSourcesFilter];

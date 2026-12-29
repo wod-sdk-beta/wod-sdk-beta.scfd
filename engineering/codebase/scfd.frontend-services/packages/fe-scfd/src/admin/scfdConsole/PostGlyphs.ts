@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   Calendar,
   CircleCheck,
+  CircleDashed,
   Clock,
   Drama,
   FileText,
@@ -82,6 +83,8 @@ export const Glyph = {
   Branch: 'branch',
   /** Refers to a network, for a publisher. */
   Publisher: 'publisher',
+  /** Refers to a dashed circle, for a source never collected. */
+  Uncollected: 'uncollected',
 } as const;
 
 export type Glyph = (typeof Glyph)[keyof typeof Glyph];
@@ -114,6 +117,7 @@ export const Glyphs = {
   [Glyph.Social]: MessageSquare,
   [Glyph.Branch]: House,
   [Glyph.Publisher]: Network,
+  [Glyph.Uncollected]: CircleDashed,
 } as const satisfies Record<Glyph, unknown>;
 
 export type GlyphName = Glyph;

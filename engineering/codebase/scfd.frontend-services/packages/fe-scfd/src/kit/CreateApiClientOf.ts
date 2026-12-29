@@ -1,16 +1,24 @@
 import { createApiClient } from '@wod-sdk-beta/fe/foundation/http';
 import { ApiKeyConstants } from '../contracts';
 import type { RegistryClientOptions } from './CreateRegistryClient';
+import { readServerClock } from './ServerClock';
 
 /** The slashes at the end of a base url. @internal */
 const TrailingSlashes = /\/+$/;
 
-/** The fetch that names the reader's language on every request. @internal */
-function fetchIn(language: () => string, send: typeof globalThis.fetch | undefined): typeof globalThis.fetch {
-  return (input, init) => {
-    const headers = new Headers(init?.headers);
-    headers.set('Accept-Language', language());
-    return (send ?? globalThis.fetch)(input, { ...init, headers });
+/** The fetch of every request: it names the reader's language and takes the server's time off the answer. @internal */
+function fetchOf({ language, fetch: send }: RegistryClientOptions): typeof globalThis.fetch {
+  return async (input, init) => {
+    let request = init;
+    if (language !== undefined) {
+      const headers = new Headers(init?.headers);
+      headers.set('Accept-Language', language());
+      request = { ...init, headers };
+    }
+    const askedAt = Date.now();
+    const response = await (send ?? globalThis.fetch)(input, request);
+    readServerClock(response.headers, askedAt);
+    return response;
   };
 }
 
@@ -20,11 +28,7 @@ export function createApiClientOf(options: RegistryClientOptions) {
     baseUrl: options.baseUrl?.replace(TrailingSlashes, '') ?? '',
     ...(options.apiKey !== undefined ? { defaultHeaders: { [ApiKeyConstants.headerName]: options.apiKey } } : {}),
     ...(options.credentials !== undefined ? { credentials: options.credentials } : {}),
-    ...(options.language !== undefined
-      ? { fetch: fetchIn(options.language, options.fetch) }
-      : options.fetch !== undefined
-        ? { fetch: options.fetch }
-        : {}),
+    fetch: fetchOf(options),
     ...(options.scope !== undefined ? { scope: options.scope } : {}),
     ...(options.onUnauthorized !== undefined ? { onUnauthorized: options.onUnauthorized } : {}),
     ...(options.antiforgery !== undefined ? { antiforgery: options.antiforgery } : {}),

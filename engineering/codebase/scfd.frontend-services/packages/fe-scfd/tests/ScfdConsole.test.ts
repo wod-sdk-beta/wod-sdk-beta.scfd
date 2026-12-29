@@ -1103,10 +1103,44 @@ describe('Sources gallery', () => {
       .get('[aria-label="Filter by state"]')
       .findAll('button')
       .map((chip) => chip.text());
-    expect(chips).toEqual(['All 2', 'Running 0', 'Needs attention 0', 'Idle 1', 'Manual or disabled 1']);
+    expect(chips).toEqual([
+      'All 2',
+      'Running 0',
+      'Needs attention 0',
+      'Idle 1',
+      'Manual or disabled 1',
+      'Never collected 1',
+    ]);
     await wrapper.findAll('[aria-label="Filter by state"] button')[4]!.trigger('click');
     expect(wrapper.find('li[aria-label="Afisha.uz"]').exists()).toBe(false);
     expect(wrapper.find('li[aria-label="Afisha Telegram"]').exists()).toBe(true);
+  });
+
+  it('gathers the sources never collected, one whose only run failed among them', async () => {
+    const api = createScfdClient({ fetch: fixtureFetch() });
+    const failed = {
+      ...idle,
+      contentSourceId: 'source-3',
+      name: 'Afisha Instagram',
+      status: 'needsAttention',
+      lastPostFollowUpCapture: { ...collected.lastPostFollowUpCapture, status: 'failed' },
+    };
+    vi.spyOn(api, 'listContentSourceOverview').mockResolvedValue(
+      ResultExtensions.ok([collected, idle, failed] as unknown as ContentSourceOverviewModel[]),
+    );
+    const wrapper = mountConsole({
+      options: { client: api },
+      panels: () => h(ContentSourcesGallery, { view: 'rows' }),
+    });
+    await flushPromises();
+    // The third source is not a registered one, so `Active only` would leave it out.
+    await button(wrapper, 'Active only')!.trigger('click');
+    const pill = wrapper.get('[aria-label="Filter by state"] [data-filter-option="neverCollected"]');
+    expect(pill.text()).toBe('Never collected 2');
+    await pill.trigger('click');
+    expect(wrapper.find('li[aria-label="Afisha.uz"]').exists()).toBe(false);
+    expect(wrapper.find('li[aria-label="Afisha Telegram"]').exists()).toBe(true);
+    expect(wrapper.find('li[aria-label="Afisha Instagram"]').exists()).toBe(true);
   });
 
   it.each([
@@ -1139,7 +1173,14 @@ describe('Sources gallery', () => {
           .findAll('button')
           .map((chip) => chip.text());
 
-      expect(chips()).toEqual(['All 2', 'Running 0', 'Needs attention 0', 'Idle 0', 'Manual or disabled 1']);
+      expect(chips()).toEqual([
+        'All 2',
+        'Running 0',
+        'Needs attention 0',
+        'Idle 0',
+        'Manual or disabled 1',
+        'Never collected 1',
+      ]);
       const shown = wrapper.get(`${element}[aria-label="Afisha.uz"]`);
       expect(shown.get('[data-source-unavailable]').text()).toContain('not available');
       expect(shown.text()).toContain('This host has not loaded the package that reads this source.');

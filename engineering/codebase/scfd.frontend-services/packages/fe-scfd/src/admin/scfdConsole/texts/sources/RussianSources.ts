@@ -30,6 +30,7 @@ export const RussianSources: SourcesTexts = {
       needsAttention: 'Требуют внимания',
       healthy: 'Ожидают',
       idle: 'Ручные и выключенные',
+      neverCollected: 'Ещё не собирались',
     },
     activeLimit: 'Показывать только активные источники',
     activeOnly: 'Только активные',

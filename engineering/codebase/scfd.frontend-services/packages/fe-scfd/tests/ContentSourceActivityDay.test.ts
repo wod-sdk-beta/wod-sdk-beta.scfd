@@ -59,17 +59,45 @@ const summary: ContentSourceSummaryModel = {
 
 describe('the Overview’s activity grid', () => {
   /** The grid on its own, as the Overview places it with the summary it read. */
-  async function mountOverview() {
+  async function mountOverview(read: ContentSourceSummaryModel = summary) {
     const go = vi.fn();
     session = { navigation: ref({ href: () => '/sources/anons/runs', go }) } as unknown as ScfdConsole;
     const wrapper = mount(ContentSourceActivityGrid, {
-      props: { contentSourceId: 'anons', summary, state: 'ready', now, retry: vi.fn() },
+      props: { contentSourceId: 'anons', summary: read, state: 'ready', now, retry: vi.fn() },
       attachTo: document.body,
     });
     wrappers.push(wrapper);
     await flushPromises();
     return { wrapper, go };
   }
+
+  it('names the same range in its totals and its label, from the first activity or over 53 weeks', async () => {
+    for (const [read, totals, label, days] of [
+      [
+        summary,
+        '10 weeks · 20 runs · 1 failed · 44 new posts',
+        'Runs and new posts per day, 21 Sept 2026 to 28 Nov 2026',
+        69,
+      ],
+      [
+        { ...summary, days: [{ day: '2026-06-01', runs: {}, failed: 0, newPosts: 2 }] },
+        '26 weeks · 0 runs · 2 new posts',
+        'Runs and new posts per day, 1 Jun 2026 to 28 Nov 2026',
+        181,
+      ],
+      [
+        { ...summary, days: [] },
+        '53 weeks · 0 runs · 0 new posts',
+        'Runs and new posts per day, 23 Nov 2025 to 28 Nov 2026',
+        371,
+      ],
+    ] as const) {
+      const { wrapper } = await mountOverview(read);
+      expect(wrapper.get('[data-activity-totals]').text()).toBe(totals);
+      expect(wrapper.get('[role="group"]').attributes('aria-label')).toBe(label);
+      expect(wrapper.findAll('button[data-date]')).toHaveLength(days);
+    }
+  });
 
   it('sits under a plain heading, names each day and totals the window, window first', async () => {
     const { wrapper } = await mountOverview();
@@ -83,8 +111,8 @@ describe('the Overview’s activity grid', () => {
     );
     expect(grid.find('[data-date="2026-11-20"] [data-mark="cross"]').exists()).toBe(true);
     expect(grid.get('[data-date="2026-11-28"]').attributes('aria-current')).toBe('date');
-    expect(grid.findAll('button[data-date]')).toHaveLength(371);
-    expect(grid.get('[data-activity-totals]').text()).toBe('53 weeks · 20 runs · 1 failed · 44 new posts');
+    expect(grid.findAll('button[data-date]')).toHaveLength(69);
+    expect(grid.get('[data-activity-totals]').text()).toBe('10 weeks · 20 runs · 1 failed · 44 new posts');
   });
 
   it('opens the Runs tab on the chosen day', async () => {

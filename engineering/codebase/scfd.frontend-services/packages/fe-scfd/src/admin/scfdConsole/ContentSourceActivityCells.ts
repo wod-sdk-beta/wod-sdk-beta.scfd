@@ -38,7 +38,10 @@ export type ActivityDate = HeatmapCalendarGridCell['date'];
 /** The UTC days the summary's `days` cover, today included: 53 weeks (`ContentSourceSummaryRules.Days`). */
 export const ContentSourceActivityDays = 371;
 
-/** The grid's window: the summary's first day to today. */
+/** The fewest week columns a young source's grid draws: ten fit a 375px phone without a sideways scroll. */
+const MinActivityWeeks = 10;
+
+/** The grid's window: the first day it draws to today. */
 export interface ActivityWindow {
   readonly from: ActivityDate;
   readonly to: ActivityDate;
@@ -80,9 +83,18 @@ export function utcTodayOf(now: Date): ActivityDate {
   return activityDateOf(now.toISOString().slice(0, IsoDateLength))!;
 }
 
-/** The summary's window ending `today`: `ContentSourceActivityDays` days, both ends included. */
-export function activityWindowOf(today: ActivityDate): ActivityWindow {
-  return { from: today.subtract({ days: ContentSourceActivityDays - 1 }), to: today };
+/** The window from the first active day to `today`, at least ten weeks; the summary's 53 weeks while none is. */
+export function activityWindowOf(today: ActivityDate, days: readonly ContentSourceDayActivityModel[]): ActivityWindow {
+  const whole = today.subtract({ days: ContentSourceActivityDays - 1 });
+  const [first] = days
+    .filter((day) => activityLevelOf(day, undefined) > 0 && activityDateOf(day.day))
+    .map((day) => day.day)
+    .filter((day) => day >= whole.toString() && day <= today.toString())
+    .sort();
+  if (!first) return { from: whole, to: today };
+  // The Monday that leaves `MinActivityWeeks` columns up to today's week.
+  const shortest = today.subtract({ days: today.dayOfWeek - 1 + (MinActivityWeeks - 1) * DaysPerWeek });
+  return { from: first < shortest.toString() ? activityDateOf(first)! : shortest, to: today };
 }
 
 /** A UTC day's bounds as the half-open `[from, to)` instants the source runs read takes. */
@@ -189,9 +201,9 @@ export function activityCellsOf(
   return cells;
 }
 
-/** How many whole weeks the window spans, rounded: 371 days read `53 weeks`. */
+/** How many weeks the window reaches into: 371 days read `53 weeks`, 64 days `10 weeks`. */
 export function activityWeeksOf(window: ActivityWindow): number {
-  return Math.round((window.from.until(window.to).days + 1) / DaysPerWeek);
+  return Math.ceil((window.from.until(window.to).days + 1) / DaysPerWeek);
 }
 
 /** The window's totals for the panel's heading line: `53 weeks · 442 runs · 15 failed · 1,901 new posts`. */

@@ -1,17 +1,20 @@
-import { expect, test, type Browser, type Locator } from '@playwright/test';
+import { expect, type Browser, type Locator } from '@playwright/test';
+import { Desktop, Now, openTab, PhoneWidth, sizeOf, test } from './OpenTab';
 import { reachDown, Snap } from './Probe';
 import { settle } from './Settle';
 
 /** What the source page's header, filter bar and post cards measure in a browser: the layout no unit test can see. */
 
 const SourcePath = '/sources/00000000-0000-4000-8000-000000000200';
-const Now = new Date('2026-11-27T09:00:00Z');
+/** The demo's source whose processing never ends. */
+const RunningSourcePath = '/sources/00000000-0000-4000-8000-000000000203';
 
-/** Opens a page with motion on: under reduced motion the sdk makes every change a transition, one frame behind. */
+/** Under reduced motion the sdk makes every change a transition, one frame behind. */
+const Motion = { reducedMotion: 'no-preference' } as const;
+
+/** Opens a page with motion on. */
 async function open(browser: Browser, path: string) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await context.clock.setFixedTime(Now);
-  const page = await context.newPage();
+  const page = await openTab(browser, Desktop, Motion);
   await page.goto(path);
   await page.locator('[data-source-run]').waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -102,7 +105,6 @@ test('source header: its parts follow its own width', async ({ browser }) => {
 
   await header.evaluate((element) => (element.style.width = '220px'));
   await expect(header.locator('[data-source-trend]')).toBeHidden();
-  await page.context().close();
 });
 
 test('source header: a long name trims to one line, and the words keep clear of the knob', async ({ browser }) => {
@@ -112,7 +114,39 @@ test('source header: a long name trims to one line, and the words keep clear of 
   const { name, knob, timing } = await headerAt(header, 440);
   expect(name.height).toBe(24);
   expect(timing.x).toBeGreaterThanOrEqual(knob.right);
-  await page.context().close();
+});
+
+test('source header: the time of a run at work stays whole and clear of the trend, in every language', async ({
+  browser,
+}) => {
+  for (const locale of ['en-US', 'ru-RU', 'uz-UZ']) {
+    const page = await openTab(browser, Desktop, { ...Motion, locale });
+    await page.goto(RunningSourcePath);
+    const header = page.locator('header:has([data-source-run])');
+    const words = header.locator('[data-knob-words]');
+    // The demo dates its runs as it starts, so the time moves only after that.
+    await expect(words).toContainText(' · 1');
+    await page.clock.setFixedTime(new Date(Now.getTime() + 64 * 60_000));
+    await expect(words).toContainText(/ · 1\D+5\D/, { timeout: 15_000 });
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [286, 310, 341, 356, 391, 440, 500, 560, 608, 640, 780, 1000]) {
+      const { trend, run, knob, time } = await boxesOf(
+        header,
+        {
+          trend: '[data-source-trend]',
+          run: '[data-source-run]',
+          knob: '[data-knob]',
+          time: '[data-knob-words] [title] > :last-child',
+        },
+        width,
+      );
+      const place = `${locale} at ${width}px`;
+      expect(run.x, `the control beside the trend, ${place}`).toBeGreaterThanOrEqual(trend.right);
+      expect(time.x, `the time inside the control, ${place}`).toBeGreaterThan(run.x);
+      expect(time.right, `the time clear of the knob, ${place}`).toBeLessThanOrEqual(knob.x);
+    }
+    await page.context().close();
+  }
 });
 
 test('filter pills: a 40px track holds 32px pills, 4px inside its edge and 4px apart', async ({ browser }) => {
@@ -125,7 +159,6 @@ test('filter pills: a 40px track holds 32px pills, 4px inside its edge and 4px a
   });
   expect([outer.height, first.height, second.height]).toEqual([40, 32, 32]);
   expect([first.x - outer.x, first.y - outer.y, second.x - first.right].map(Math.round)).toEqual([4, 4, 4]);
-  await page.context().close();
 });
 
 test('filter pills: a strip narrower than the pills shrinks the track, and its pills scroll inside it', async ({
@@ -143,7 +176,6 @@ test('filter pills: a strip narrower than the pills shrinks the track, and its p
   });
   expect(strip).toEqual({ isInside: true, scrolls: true });
   expect((await pill.boundingBox())!.width, 'a pill keeps its label whole').toBe(width);
-  await page.context().close();
 });
 
 test('processed cards: the fade starts 2rem above the text and reaches the foot of the cover', async ({ browser }) => {
@@ -157,7 +189,73 @@ test('processed cards: the fade starts 2rem above the text and reaches the foot 
   expect(Math.round(title.y - fade.y)).toBe(32);
   expect([fade.x, fade.right, fade.bottom].map(Math.round)).toEqual([foot.x, foot.right, foot.bottom].map(Math.round));
   expect(Math.round((foot.width / foot.height) * 100)).toBe(80);
-  await page.context().close();
+});
+
+test('post cards: the blur starts 2rem above the text and reaches the foot of the card', async ({ browser }) => {
+  const page = await open(browser, `${SourcePath}/posts`);
+  const card = page.locator('[data-post-card]:has([data-post-image]):not(:has([data-listing-category]))').first();
+  await card.locator('[data-post-link]').evaluate((title) => (title.textContent = 'A long title of a post '.repeat(4)));
+  const { panel, blur, title } = await boxesOf(card, {
+    panel: '[data-media-card-panel]',
+    blur: '[data-media-card-panel] > [aria-hidden="true"]',
+    title: '[data-post-link]',
+  });
+  expect(Math.round(title.y - blur.y)).toBe(32);
+  expect([blur.x, blur.right, blur.bottom].map(Math.round)).toEqual(
+    [panel.x, panel.right, panel.bottom].map(Math.round),
+  );
+});
+
+test('processed cards: no stats footer, and the provider mark’s hover lists each pass', async ({ browser }) => {
+  const page = await open(browser, `${SourcePath}/processed`);
+  const cards = page.locator('article:has([data-processed-link])');
+  await expect(cards.first()).toBeVisible();
+  await expect(cards.locator('footer')).toHaveCount(0);
+  // A pass is told as `gpt-5-mini · $0.0005 · 3.1s · 1.4k tok · p2`; none of it stands on a card.
+  for (const words of await cards.allInnerTexts()) expect(words).not.toMatch(/\$\d+\.\d+|\btok\b/);
+  const card = cards.filter({ has: page.locator('[data-line]') }).first();
+  await card.locator('[data-provider-pill]').hover();
+  const passes = page.getByRole('tooltip').first();
+  for (const pass of ['tags', 'event']) await expect(passes).toContainText(new RegExp(`${pass} .+ tok · p\\d`));
+});
+
+test('processed cards: the body opens the card’s page, while ↗, the pills and the map icons keep their press', async ({
+  browser,
+}) => {
+  const page = await open(browser, `${SourcePath}/processed`);
+  // The original and the maps are other sites: the suite answers for them.
+  await page.context().route(
+    (url) => url.hostname !== 'localhost',
+    (route) => route.fulfill({ contentType: 'text/html', body: 'another site' }),
+  );
+  const card = page
+    .locator('article')
+    .filter({ has: page.locator('a[data-map-provider]') })
+    .filter({ has: page.getByRole('img', { name: /unsure/ }) })
+    .first();
+  await card.scrollIntoViewIfNeeded();
+  const list = page.url();
+  const post = (await card.locator('[data-processed-link]').getAttribute('href'))!;
+
+  for (const control of ['[data-open-original]', 'a[data-map-provider="yandex"]', 'a[data-map-provider="google"]']) {
+    const target = (await card.locator(control).getAttribute('href'))!;
+    const [other] = await Promise.all([page.waitForEvent('popup'), card.locator(control).click()]);
+    await expect(other, control).toHaveURL(new URL(target).href);
+    await other.close();
+    expect(page.url(), control).toBe(list);
+  }
+  for (const [pill, words] of [
+    ['[data-provider-pill]', 'answered'],
+    ['[role="img"][aria-label*="unsure"]', '→'],
+  ] as const) {
+    await card.locator(pill).hover();
+    await expect(page.getByRole('tooltip').filter({ hasText: words }).first(), pill).toBeVisible();
+    await card.locator(pill).click();
+    expect(page.url(), pill).toBe(list);
+  }
+  const line = (await card.locator('[data-line="name"]').boundingBox())!;
+  await page.mouse.click(line.x + line.width / 2, line.y + line.height / 2);
+  await expect(page).toHaveURL(new URL(post, list).href);
 });
 
 test('post cards: the whole card opens the post, and its controls and arrows stay above the link', async ({
@@ -196,22 +294,14 @@ test('post rows: the section and dates columns leave by the tab’s own width', 
   const table = page.getByRole('table', { name: 'Posts' });
   const cells = table.locator('[role="rowgroup"] > [role="row"]').first().locator('[role="cell"]');
   const shown = () => cells.evaluateAll((all) => all.map((cell) => cell.getBoundingClientRect().width > 0));
-  expect(await shown()).toEqual([true, true, true, true]);
+  await expect.poll(shown).toEqual([true, true, true, true]);
   await page.locator('[data-source-filter-bar]').evaluate((bar) => (bar.parentElement!.style.width = '600px'));
   await expect.poll(shown).toEqual([true, true, false, false]);
-  await page.context().close();
 });
 
 /** Opens a page under touch and waits until it holds still: a reach read while the head still grows is too short. */
 async function openUnderTouch(browser: Browser, path: string, width: number) {
-  const context = await browser.newContext({
-    viewport: { width, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-    reducedMotion: 'reduce',
-  });
-  await context.clock.setFixedTime(Now);
-  const page = await context.newPage();
+  const page = await openTab(browser, sizeOf(width), { hasTouch: true });
   await page.goto(path);
   await page.locator('[data-run-stage], [data-post-age]').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -222,7 +312,7 @@ async function openUnderTouch(browser: Browser, path: string, width: number) {
 test('runs: a finger reaches the stage label and the finding 24px high, a card’s run link 44px', async ({
   browser,
 }) => {
-  for (const width of [390, 1280]) {
+  for (const width of [PhoneWidth, 1280]) {
     const page = await openUnderTouch(browser, `${SourcePath}/runs`, width);
     const row = page.getByRole('table', { name: 'Runs' }).getByRole('row').nth(1);
     const stage = await row.locator('[data-run-stage]').evaluate(reachDown);
@@ -231,7 +321,7 @@ test('runs: a finger reaches the stage label and the finding 24px high, a card�
     const finding = await row.getByRole('cell').last().locator('[tabindex="0"]').evaluate(reachDown);
     expect(finding.height, `finding at ${width}px`).toBeGreaterThanOrEqual(24 - Snap);
     // In the card layout the run's own link is 44px high in itself, not the time pill alone.
-    if (width === 390) {
+    if (width === PhoneWidth) {
       const link = await row.getByRole('link', { name: /run audit$/ }).boundingBox();
       expect(link!.height, 'the run audit link').toBeGreaterThanOrEqual(44);
     }
@@ -242,11 +332,10 @@ test('runs: a finger reaches the stage label and the finding 24px high, a card�
 test('post cards: a finger reaches a date pill 44px high, and no more than half the gap above it', async ({
   browser,
 }) => {
-  const page = await openUnderTouch(browser, `${SourcePath}/posts`, 390);
+  const page = await openUnderTouch(browser, `${SourcePath}/posts`, PhoneWidth);
   const pill = page.locator('[data-post-card] [data-post-age]').first();
   await pill.waitFor();
   const { height, above } = await pill.evaluate(reachDown);
   expect(height).toBeGreaterThanOrEqual(44 - Snap);
   expect(above, 'the title link above keeps its words').toBeLessThanOrEqual(4 + 2 * Snap);
-  await page.context().close();
 });

@@ -25,7 +25,7 @@ function dayOf(
 }
 
 const today = utcTodayOf(new Date('2026-11-28T23:30:00Z'));
-const window = activityWindowOf(today);
+const window = activityWindowOf(today, []);
 
 describe('the activity window', () => {
   it('ends on today in UTC and spans the summary’s 371 days', () => {
@@ -33,6 +33,44 @@ describe('the activity window', () => {
     expect(window.to.toString()).toBe('2026-11-28');
     expect(window.from.toString()).toBe('2025-11-23');
     expect(activityCellsOf([], window)).toHaveLength(371);
+  });
+
+  it('starts on the first day with a run, a failure or a new post', () => {
+    const quiet = dayOf('2026-01-10', { postPreviewCapture: 0 });
+    for (const first of [
+      dayOf('2026-03-04', { postFollowUpCapture: 1 }),
+      dayOf('2026-03-04', {}, 1),
+      dayOf('2026-03-04', {}, 0, 1),
+    ]) {
+      const range = activityWindowOf(today, [dayOf('2026-11-20', {}, 0, 3), quiet, first]);
+      expect(range.from.toString()).toBe('2026-03-04');
+      expect(range.to.toString()).toBe('2026-11-28');
+      expect(activityTotalsWords([], range)).toBe('39 weeks · 0 runs · 0 new posts');
+    }
+  });
+
+  it('keeps ten week columns for a source a day or two old, from a Monday', () => {
+    const range = activityWindowOf(today, [dayOf('2026-11-27', { postPreviewCapture: 1 }, 0, 4)]);
+    expect([range.from.toString(), range.from.dayOfWeek]).toEqual(['2026-09-21', 1]);
+    expect(activityCellsOf([], range)).toHaveLength(9 * 7 + today.dayOfWeek);
+    expect(activityTotalsWords([], range)).toBe('10 weeks · 0 runs · 0 new posts');
+    // Early in a week the last column holds a day or two; the ten columns still read `10 weeks`.
+    const monday = utcTodayOf(new Date('2026-11-23T09:00:00Z'));
+    const early = activityWindowOf(monday, [dayOf('2026-11-23', {}, 0, 1)]);
+    expect([early.from.toString(), activityTotalsWords([], early)]).toEqual([
+      '2026-09-21',
+      '10 weeks · 0 runs · 0 new posts',
+    ]);
+  });
+
+  it('keeps the whole window when nothing in it was active', () => {
+    const outside = [
+      dayOf('2025-11-22', { postPreviewCapture: 9 }),
+      dayOf('2026-11-29', {}, 0, 5),
+      dayOf('2026-02-30', {}, 1),
+      dayOf('2026-11-28'),
+    ];
+    expect(activityWindowOf(today, outside).from.toString()).toBe(window.from.toString());
   });
 
   it('turns a day into its UTC bounds and refuses a malformed or impossible one', () => {

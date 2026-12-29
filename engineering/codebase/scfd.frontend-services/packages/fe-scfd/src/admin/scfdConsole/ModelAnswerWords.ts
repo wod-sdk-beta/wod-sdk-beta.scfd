@@ -9,6 +9,7 @@ import { formatShortCount } from '../../to-extract/foundation/formatters/Count';
 import { formatLatency } from '../../to-extract/foundation/formatters/Duration';
 import { formatMicroUsd } from '../../to-extract/foundation/formatters/Money';
 import { formatNumber } from '../../to-extract/foundation/i18n/NumberFormatters';
+import { consoleNow } from './ConsoleClock';
 import { consoleLocale, consoleTexts } from './ConsoleLanguage';
 import { agoOf, DurationSymbols } from './DateWords';
 
@@ -109,7 +110,7 @@ export function answeredAt(tags: ProcessedTagsModel, extraction?: ProcessedExtra
 }
 
 /** The brand mark tooltip's lines: one per answer, the pass named first, then `answered 3 hours ago`. */
-export function provenanceLines(tags: ProcessedTagsModel, extraction?: ProcessedExtractionModel, now = new Date()) {
+export function provenanceLines(tags: ProcessedTagsModel, extraction?: ProcessedExtractionModel, now = consoleNow()) {
   const texts = consoleTexts().processing.answer;
   const lines = [texts.tagsLine(answerLine(tags.answer))];
   if (extraction) {

@@ -50,6 +50,11 @@ const Filters = [
     icon: Glyph.Section,
     keeps: (source: ContentSourceOverviewModel) => contentSourceRunState(source) === ContentSourceCollectionStatus.Idle,
   },
+  {
+    key: ContentSourcesFilter.NeverCollected,
+    icon: Glyph.Uncollected,
+    keeps: (source: ContentSourceOverviewModel) => !source.lastSuccessfulPostFollowUpCapture,
+  },
 ] as const;
 
 /** The value of the one pill that limits the page to active sources. @internal */
@@ -291,17 +296,10 @@ watch(overviewState, () => void restoreView());
         :items="activeItems"
         class="shrink-0"
       />
-      <div class="flex min-w-0 max-w-full">
-        <ContentSourceFilterPills
-          v-model="filterModel"
-          :label="texts.gallery.stateFilter"
-          :items="chips"
-          :is-counting="counting"
-          is-single
-        />
-      </div>
       <div class="ms-auto flex shrink-0 items-center gap-2.5">
-        <Button :variant="ButtonVariant.Outline" @click="publishersOpen = true">{{ texts.publishers.title }}</Button>
+        <Button :variant="ButtonVariant.Outline" v-bind="{ 'aria-haspopup': 'dialog' }" @click="publishersOpen = true">
+          {{ texts.publishers.title }}
+        </Button>
         <FilterSummary
           :matched="kept.size"
           :total="overviews.length"
@@ -316,6 +314,15 @@ watch(overviewState, () => void restoreView());
             <RefreshButton :label="texts.gallery.refresh" :refresh="session.refresh" />
           </template>
         </FilterSummary>
+      </div>
+      <div class="flex min-w-0 max-w-full">
+        <ContentSourceFilterPills
+          v-model="filterModel"
+          :label="texts.gallery.stateFilter"
+          :items="chips"
+          :is-counting="counting"
+          is-single
+        />
       </div>
     </div>
 

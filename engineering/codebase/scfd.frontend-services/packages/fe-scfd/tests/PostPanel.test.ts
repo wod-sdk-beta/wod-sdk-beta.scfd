@@ -4,7 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResultExtensions } from '@wod-sdk-beta/fe/foundation/results';
 import type { ScfdConsole, PostDetails } from '../src/admin/scfdConsole/ScfdConsole';
 import { ApiFailureFactory } from '@wod-sdk-beta/fe/foundation/http';
-import type { ListingProjection, PostModel, ContentSourceProcessedPostDetailsModel } from '../src/contracts';
+import type {
+  ContentSourcePostModel,
+  ListingProjection,
+  PostModel,
+  ContentSourceProcessedPostDetailsModel,
+} from '../src/contracts';
 import PostPanel from '../src/admin/scfdConsole/PostPanel.vue';
 
 /** The session members the post page reads; a new one it reads must be added here. */
@@ -53,7 +58,10 @@ function postOf(extras?: Record<string, unknown>): PostDetails {
   return { post, revisions: [] };
 }
 
-async function mountPost(details: PostDetails, { processed = false } = {}) {
+async function mountPost(
+  details: PostDetails,
+  { processed = false, listed }: { processed?: boolean; listed?: Partial<ContentSourcePostModel> } = {},
+) {
   session = {
     overviewOf: () => undefined,
     capabilities: shallowRef({}),
@@ -62,8 +70,10 @@ async function mountPost(details: PostDetails, { processed = false } = {}) {
     retryCapabilities: async () => undefined,
     pageTitle: shallowRef<string>(),
     readPost: async () => ResultExtensions.ok(details),
-    queryContentSourcePosts: async () =>
-      ResultExtensions.ok({ items: [], matched: 0, total: 0, ignored: [], facets: [] }),
+    queryContentSourcePosts: async () => {
+      const items = listed ? [listed as ContentSourcePostModel] : [];
+      return ResultExtensions.ok({ items, matched: items.length, total: items.length, ignored: [], facets: [] });
+    },
     readContentSourceProcessedPost: async () =>
       processed
         ? ResultExtensions.ok({} as ContentSourceProcessedPostDetailsModel)
@@ -89,6 +99,16 @@ describe('post page listing facts', () => {
     expect(page.get('section[aria-label="Offer"]').text()).toContain('400 USD / month');
     expect(page.get('section[aria-label="Place"]').text()).toContain('Chilonzor tumani · Toshkent shahri');
     expect(page.find('[data-map-provider]').exists()).toBe(false);
+  });
+
+  it('opens a venue’s place in both maps, and names its capture issues as a group', async () => {
+    const page = await mountPost(postOf(), {
+      listed: { venue: 'Humo Arena', city: 'Tashkent', captureFlags: ['source_warning:photos_incomplete'] },
+    });
+    const links = page.get('section[aria-label="Place"]').findAll('a[data-map-provider]');
+    expect(links.map((link) => link.attributes('data-map-provider'))).toEqual(['yandex', 'google']);
+    for (const link of links) expect(link.attributes('href')).toContain(encodeURIComponent('Humo Arena · Tashkent'));
+    expect(page.get('[role="group"][aria-label="Capture issues"]').text()).toContain('Gallery incomplete');
   });
 
   it('shows no listing facts on a post that is not a listing', async () => {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { ArrowUpRight, Sparkles, Unlink } from 'lucide-vue-next';
+import { MapLinks } from '@wod-sdk-beta/fe/domain/maps';
 import { Icon } from '@wod-sdk-beta/fe/foundation/icons';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { EmptyState, InertPillVariant, InertPill } from '@wod-sdk-beta/fe/presentation/display';
@@ -28,7 +29,7 @@ import { HttpStatus } from '../../to-extract/foundation/http/HttpStatus';
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 
-import { Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, Size, FocusRing } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 import { ContentSourceTab } from './ContentSourceTab';
@@ -247,7 +248,11 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
             class="min-w-0 rounded-2xl border border-border bg-card p-5"
           >
             <h2 class="text-lg font-semibold">{{ texts.post.place }}</h2>
-            <p v-for="line in place" :key="line" class="mt-2 break-words text-sm text-muted-foreground">{{ line }}</p>
+            <p v-for="line in place" :key="line" class="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <span class="min-w-0 break-words">{{ line }}</span>
+              <!-- A listing's parsed place is not precise enough for a map search. -->
+              <MapLinks v-if="!listingPlace.length" :query="line" class="shrink-0" />
+            </p>
           </section>
           <section
             v-if="contentSourceLink?.externalKey || timestamps.length || flags.length"
@@ -262,7 +267,13 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
             <div v-if="timestamps.length" class="mt-3 flex flex-wrap gap-2">
               <template v-for="timestamp in timestamps" :key="timestamp.key">
                 <Tooltip :content="dateTimeOf(timestamp.value)" :open-delay="200">
-                  <InertPill :variant="InertPillVariant.Outline" :size="Size.Lg" is-focusable>
+                  <InertPill
+                    :variant="InertPillVariant.Outline"
+                    :size="Size.Lg"
+                    is-focusable
+                    class="relative"
+                    :class="CoarseHitArea.After"
+                  >
                     <span class="text-muted-foreground">{{ texts.post.timestamps[timestamp.key] }}</span>
                     <time :datetime="timestamp.value">{{ ageOf(timestamp.value, undefined, true) }}</time>
                   </InertPill>
@@ -275,7 +286,12 @@ const phoneNeedsReveal = computed(() => flags.value.includes(CaptureFlag.PhoneRe
                 />
               </template>
             </div>
-            <div v-if="flags.length" class="mt-3 flex flex-wrap items-center gap-2" :aria-label="texts.post.issues">
+            <div
+              v-if="flags.length"
+              role="group"
+              :aria-label="texts.post.issues"
+              class="mt-3 flex flex-wrap items-center gap-2"
+            >
               <InertPill v-if="photoIssue" :variant="InertPillVariant.Warning">{{ photoIssue }}</InertPill>
               <InertPill v-if="photoCopyFailed" :variant="InertPillVariant.Warning">
                 {{ texts.post.photoCopyFailed }}

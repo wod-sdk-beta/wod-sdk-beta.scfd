@@ -27,6 +27,7 @@ export const UzbekSources: SourcesTexts = {
       needsAttention: "E'tibor kerak",
       healthy: 'Kutmoqda',
       idle: "Qo'lda yoki o'chirilgan",
+      neverCollected: "Hali yig'ilmagan",
     },
     activeLimit: "Faqat faol manbalarni ko'rsatish",
     activeOnly: 'Faqat faollar',

@@ -30,6 +30,7 @@ export const EnglishSources = {
       needsAttention: 'Needs attention',
       healthy: 'Idle',
       idle: 'Manual or disabled',
+      neverCollected: 'Never collected',
     },
     activeLimit: 'Limit to active sources',
     activeOnly: 'Active only',

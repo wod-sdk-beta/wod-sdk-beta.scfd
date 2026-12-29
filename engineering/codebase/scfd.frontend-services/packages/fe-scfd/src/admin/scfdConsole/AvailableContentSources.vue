@@ -13,6 +13,8 @@ import { isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import RefreshButton from './RefreshButton.vue';
 import { ReadState } from './ReadState';
+import { useTextFilterAddress } from '../../to-extract/router/hooks/UseFilterAddress';
+import { useConsoleAddress } from './UseConsoleAddress';
 
 /** Collect › Available: the registered sources this instance has not turned on, with search and **Turn on**. */
 defineOptions({ name: 'AvailableContentSources' });
@@ -22,6 +24,7 @@ const texts = computed(() => consoleTexts().sources);
 const counts = computed(() => consoleTexts().shared.counts);
 const { catalog, catalogState, canOperate } = session;
 const search = ref('');
+useTextFilterAddress({ q: { state: search, unset: '' } }, useConsoleAddress());
 
 const available = computed(() => catalog.value.filter((entry) => entry.status !== CatalogStatus.On));
 const query = computed(() => search.value.trim().toLocaleLowerCase(consoleLocale()));
@@ -65,6 +68,7 @@ onMounted(() => void session.loadCatalog());
             :is-counting="counting"
             :labels="ContentSourceListSummaryLabels"
             :has-filters="false"
+            v-bind="{ 'data-touch-change': 'compact-filter-summary' }"
             @clear="search = ''"
           >
             <template #actions>
