@@ -37,7 +37,8 @@ internal static class PostgresSubscriptionRepository
     /// <remarks>A suspect post may still be there, and its payload carries the status.</remarks>
     internal const string Deliverable = "p.merged_into IS NULL AND p.purged_at IS NULL AND p.status IN ('live','suspect')";
 
-    private const string Columns =
+    /// <summary>The columns <see cref="Map"/> reads, from ordinal 0 to 13.</summary>
+    internal const string Columns =
         "id,tenant_id,pipeline_id,context::text,schema,backfill_mode_type,status,created_at,filter_key,type,name,selector::text,selector_version,rules::text";
 
     /// <summary>Holds the insert every delivery write reaches; a repeated item and type writes nothing.</summary>
@@ -48,22 +49,13 @@ internal static class PostgresSubscriptionRepository
         ON CONFLICT(subscription_id,item_id,type) DO NOTHING
         """;
 
-    /// <summary>Reads one subscription, or null when none has the id.</summary>
+    /// <summary>Reads one subscription without its lag, or null when none has the id.</summary>
     internal static async Task<SubscriptionModel?> ReadAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid id, CancellationToken ct)
     {
         await using var command = connection.Command(transaction, $"SELECT {Columns} FROM scfd.subscriptions WHERE id=@id", ("id", id));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         return !await reader.ReadAsync(ct) ? null : Map(reader);
-    }
-
-    /// <summary>Reads a tenant's subscriptions, or all if <paramref name="tenantId"/> is null, oldest first.</summary>
-    internal static async Task<List<SubscriptionModel>> ListAsync(NpgsqlConnection connection, Guid? tenantId, CancellationToken ct)
-    {
-        return await connection.ListAsync(null, $"""
-            SELECT {Columns} FROM scfd.subscriptions
-            WHERE CAST(@tenant AS uuid) IS NULL OR tenant_id=@tenant ORDER BY created_at,id
-            """, reader => Map(reader), ct, ("tenant", tenantId));
     }
 
     /// <summary>Reads whether the tenant exists and is active.</summary>
@@ -352,7 +344,7 @@ internal static class PostgresSubscriptionRepository
     ];
 
     /// <summary>Maps the current row of a <see cref="Columns"/> read.</summary>
-    private static SubscriptionModel Map(NpgsqlDataReader reader) => new()
+    internal static SubscriptionModel Map(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetGuid(0), TenantId = reader.GetGuid(1), PipelineId = reader.IsDBNull(2) ? null : reader.GetGuid(2),
         Type = Enum.Parse<SubscriptionType>(reader.GetString(9), true),

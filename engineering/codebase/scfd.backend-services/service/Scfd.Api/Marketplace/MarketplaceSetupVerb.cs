@@ -4,10 +4,12 @@ using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using Scfd.Api.Pipelines;
 using Scfd.Api.Sources;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module;
@@ -51,6 +53,9 @@ public static class MarketplaceSetupVerb
 
             return 1;
         }
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
         if (command == "status")
             return await StatusAsync(scope.ServiceProvider, provisioner, profile, output, error, ct);
         // A setup reads the synced publishers and sources, so it runs the serving startup's sync first; a status reads only.
@@ -156,7 +161,8 @@ public static class MarketplaceSetupVerb
         }
 
         var runs = services.GetRequiredService<IRunBroker>();
-        var delivery = services.GetRequiredService<IDeliveryBroker>();
+        var feeds = services.GetRequiredService<ModuleDeliveryBroker>();
+        var self = new Caller(IsOperator: true, TenantId: null);
         var lines = new List<string>();
         foreach (var search in status.Searches)
         {
@@ -179,7 +185,7 @@ public static class MarketplaceSetupVerb
             });
             string delivered = search.SubscriptionId is not { } subscription ? " no subscription"
                 : search.SubscriptionStatus is { } state && state != SubscriptionStatus.Active ? " subscription " + Snake(state)
-                : await delivery.PullAsync(subscription, null, 100, ct) is Result<CursorPage<DeliveryEvent>>.Success { Value: var page }
+                : await feeds.PullAsync(subscription, null, 100, self, ct) is Result<CursorPage<DeliveryEvent>>.Success { Value: var page }
                     ? $"; events {page.Data.Count}{(page.HasMore ? "+" : "")}" : "; events unreadable";
             string cadence = pipeline.Schedules.Count == 0 ? "imports" : string.Join("; ", parts);
             string line = search.Key + " " + cadence + delivered;

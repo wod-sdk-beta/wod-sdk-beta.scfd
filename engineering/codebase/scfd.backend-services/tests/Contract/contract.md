@@ -82,6 +82,9 @@ The rule for `wod.post.v1` and `wod.event.v1`, the schemas these pages pin:
 
 `wod.event.v1` (the pages' git history before 2026-11-30 lives under `harvest.backend-services/tests/Contract`):
 
+- 2026-12-29: a subscription's `GET` says how far its log was read: `pending`, `hasMorePending`, and, when there is one,
+  `lastReadAtUtc` and `oldestPendingAtUtc`. `subscription.json`, `selector/subscription.json` and both manifests regenerated;
+  no pull page changed. Additive. Move: the Events golden copy; the `fe-scfd` `./contracts` mirror moved with it.
 - 2026-12-24: `language` follows the post's own words, not the page's locale: `code` can differ from the page's claim,
   `isMixed` means two languages with several words each (a name alone no longer counts) and `confidence` is `0.4` when
   only the page claims. Same keys; `06-event-kind`, `09-deadline` and `11-estimated` regenerated.

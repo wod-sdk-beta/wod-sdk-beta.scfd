@@ -1,3 +1,4 @@
+import { countUzbek } from '../../../../to-extract/foundation/i18n/PluralForms';
 import type { SubscribersTexts } from './EnglishSubscribers';
 
 /** Contains the Uzbek words of the subscribers page and of what its actions say. */
@@ -35,6 +36,11 @@ export const UzbekSubscribers: SubscribersTexts = {
     selection: 'Postlar tanlamasi',
     tags: (tags) => `Teglar · ${tags}`,
     keywords: (keywords) => `Kalit so'zlar · ${keywords}`,
+    readAt: (ago) => `${ago} o'qilgan`,
+    neverRead: "hali o'qilmagan",
+    noneWaiting: "yangi hodisa yo'q",
+    waiting: (count, hasMore, ago) =>
+      `${hasMore ? 'kamida ' : ''}${countUzbek(count, 'hodisa')} kutmoqda, eng eskisi ${ago} kelgan`,
     onlyTag: (tag) => `faqat ${tag} tegi`,
     only: (filter) => `faqat ${filter}`,
     sourceGone: "Manba endi bu ish maydonida yo'q",

@@ -2,11 +2,13 @@ using System.Text.Json;
 using Scfd.Api.Configurations;
 using WoD.Sdk.Beta.Be.Foundation.Naming;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using Scfd.Api.Pipelines;
 using Scfd.Api.Sources;
+using Scfd.Api.Subscriptions.Formatters;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module;
 using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 
@@ -57,6 +59,9 @@ public static class OcharoSetupVerb
 
             return 1;
         }
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
+
         // A setup reads the synced publishers and sources, so it runs the serving startup's sync first; a status reads only.
         if (!await services.TrySyncContentPackagesAsync("ocharo setup", "nothing was provisioned", error, ct))
             return 1;
@@ -180,6 +185,8 @@ public static class OcharoSetupVerb
 
             return 1;
         }
+        if (!await services.TryCheckStoreLevelAsync(Name, error, ct))
+            return 1;
 
         var read = await provisioner.ReadAsync(publishers.Count == 0 ? null : publishers, tenant, ct);
 
@@ -216,10 +223,18 @@ public static class OcharoSetupVerb
             lines.Add(line);
             await error.WriteLineAsync($"{line} (pipeline {pipeline.Id})");
         }
-        await output.WriteLineAsync(JsonSerializer.Serialize(new { tenant, pipelines = lines }));
+        var subscriptions = status.Subscriptions.Select(subscription => $"{Label(subscription, status.Channels)} {SubscriptionTextFormatter.Lag(subscription)}").ToList();
+        foreach (string line in subscriptions)
+            await error.WriteLineAsync("subscription " + line);
+        await output.WriteLineAsync(JsonSerializer.Serialize(new { tenant, pipelines = lines, subscriptions }));
 
         return 0;
     }
+
+    /// <summary>Names a channel subscription by its registry channel, and any other as every verb does.</summary>
+    private static string Label(SubscriptionModel subscription, IReadOnlyList<OcharoChannelStatus> channels) =>
+        channels.FirstOrDefault(channel => subscription.PipelineId is { } followed && channel.Pipeline?.Id == followed) is { } channel
+            ? channel.ContentPublisherId + "/" + channel.ChannelId : SubscriptionTextFormatter.Label(subscription);
 
     private static string Cadence(ScheduleModel schedule) => schedule switch
     {

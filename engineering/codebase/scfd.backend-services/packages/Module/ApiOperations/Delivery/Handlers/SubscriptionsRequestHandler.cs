@@ -3,6 +3,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
+using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Queries;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Commands;
 using WoD.Sdk.Beta.Be.Mediator.Cqrs;
@@ -10,7 +11,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Handlers;
 
-internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
+internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery, ModuleDeliveryBroker feeds)
     : IQueryHandler<ListSubscriptionsQuery, AppResult<IReadOnlyList<SubscriptionModel>>>,
         IQueryHandler<GetSubscriptionQuery, AppResult<SubscriptionModel>>,
         IQueryHandler<PullSubscriptionEventsQuery, AppResult<CursorPage<DeliveryEvent>>>,
@@ -21,19 +22,21 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
     /// <inheritdoc />
     public async ValueTask<AppResult<IReadOnlyList<SubscriptionModel>>> HandleAsync(ListSubscriptionsQuery message, CancellationToken ct)
     {
-        var (tenantId, resolvedCaller) = message;
+        var (tenantId, catalog, resolvedCaller) = message;
 
         Caller? caller = resolvedCaller;
 
         if (caller is null)
             return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(AppErrorFactory.Unauthorized());
-        if (!caller.Scopes.Contains(ScfdScopeConstants.SubscriptionsManage)
-            && !(caller.IsIdentitySession && caller.Scopes.Contains(ScfdScopeConstants.EventsRead)))
+        if (!caller.Scopes.Contains(ScfdScopeConstants.SubscriptionsManage) && !caller.Scopes.Contains(ScfdScopeConstants.EventsRead))
             return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(SubscriptionErrorTexts.ListForbidden.ToError(AppErrorType.Forbidden));
         if (!caller.IsOperator && tenantId is not null && tenantId != caller.TenantId)
             return AppResult<IReadOnlyList<SubscriptionModel>>.Fail(SubscriptionErrors.TenantNotFound());
 
-        return (await delivery.ListSubscriptionsAsync(caller.IsOperator ? tenantId : caller.TenantId, ct)).ToAppResult();
+        var listed = await delivery.ListSubscriptionsAsync(caller.IsOperator ? tenantId : caller.TenantId, ct);
+
+        return catalog is null || listed is not Result<IReadOnlyList<SubscriptionModel>>.Success { Value: var held } ? listed.ToAppResult()
+            : AppResult<IReadOnlyList<SubscriptionModel>>.Ok([.. held.Where(item => item.Context.GetValueOrDefault("catalog") == catalog)]);
     }
 
     /// <inheritdoc />
@@ -52,10 +55,8 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery)
     {
         var (subscriptionId, cursor, limit, resolvedCaller) = message;
 
-        if (await OwnedAsync(subscriptionId, ct, resolvedCaller) is null)
-            return AppResult<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrors.NotFound());
-
-        return (await delivery.PullAsync(subscriptionId, cursor, limit, ct)).ToAppResult();
+        return resolvedCaller is not { } caller ? AppResult<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrors.NotFound())
+            : (await feeds.PullAsync(subscriptionId, cursor, limit, caller, ct)).ToAppResult();
     }
 
     /// <inheritdoc />

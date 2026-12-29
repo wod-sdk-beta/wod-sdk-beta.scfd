@@ -57,8 +57,8 @@ public sealed class SubscriptionsVerbTests
         var owned = await world.RunAsync("list", "--tenant", "ocharo");
 
         owned.Exit.Should().Be(0, owned.Error);
-        owned.Error.Should().Contain($"{selector.Id:D} selector ocharo-events selector v1 active")
-            .And.Contain($"{channel.Id:D} channel - {FilterKey} active")
+        owned.Error.Should().Contain($"{selector.Id:D} selector ocharo-events selector v1 active 0 waiting, never read")
+            .And.Contain($"{channel.Id:D} channel - {FilterKey} active 0 waiting, never read")
             .And.NotContain(other.Id.ToString("D"));
         var rows = Last(owned.Output).GetProperty("subscriptions").EnumerateArray().ToArray();
         rows.Select(row => row.GetProperty("id").GetGuid()).Should().BeEquivalentTo([selector.Id, channel.Id]);
@@ -68,6 +68,7 @@ public sealed class SubscriptionsVerbTests
         selectorRow.GetProperty("name").GetString().Should().Be("ocharo-events");
         selectorRow.GetProperty("selectorVersion").GetInt32().Should().Be(1);
         selectorRow.GetProperty("status").GetString().Should().Be("active");
+        selectorRow.GetProperty("pending").GetInt32().Should().Be(0);
         rows.Single(row => row.GetProperty("id").GetGuid() == channel.Id).GetProperty("filterKey").GetString().Should().Be(FilterKey);
 
         var everyone = await world.RunAsync("list");
@@ -99,7 +100,7 @@ public sealed class SubscriptionsVerbTests
         Last(byId.Output).GetProperty("tenant").GetString().Should().Be("other");
         ambiguous.Exit.Should().Be(1);
         ambiguous.Output.Should().BeEmpty();
-        byName.Error.Should().Be(Lines($"{selector.Id:D} selector ocharo-events selector v1 active"));
+        byName.Error.Should().Be(Lines($"{selector.Id:D} selector ocharo-events selector v1 active 0 waiting, never read"));
         ambiguous.Error.Should().MatchRegex("^subscriptions show: 'ocharo-events' names 2 subscriptions \\(("
             + $"{selector.Id:D}, {other.Id:D}|{other.Id:D}, {selector.Id:D})\\); name one by its id or add --tenant\\.\r?\n$");
         (await world.RunAsync("show", "--subscription", "ocharo-events", "--tenant", "other")).Exit.Should().Be(0);
@@ -137,7 +138,8 @@ public sealed class SubscriptionsVerbTests
         counts.GetProperty("subscriptionId").GetGuid().Should().Be(subscription.Id);
         counts.GetProperty("selectorVersion").GetInt32().Should().Be(2);
         counts.GetProperty("isUpdated").GetBoolean().Should().BeTrue();
-        counts.GetProperty("windowSinceUtc").GetDateTimeOffset().Date.Should().Be(sinceDate);
+        counts.GetProperty("windowSinceUtc").GetDateTimeOffset().Should().Be(new DateTimeOffset(sinceDate, TimeSpan.Zero).AddHours(-5),
+            "a date alone starts at midnight in Tashkent, five hours ahead of UTC");
         (counts.GetProperty("considered").GetInt32(), counts.GetProperty("newMatches").GetInt32(), counts.GetProperty("unmatched").GetInt32(),
             counts.GetProperty("rematched").GetInt32(), counts.GetProperty("pending").GetInt32()).Should().Be((8, 0, 1, 0, 1),
             "the three held posts and every live post in the window are re-judged: the fashion week leaves, the untagged post waits");
@@ -228,6 +230,7 @@ public sealed class SubscriptionsVerbTests
             result.GetProperty("filterOnly").GetInt32(), result.GetProperty("selectorOnly").GetInt32(), result.GetProperty("neither").GetInt32(),
             result.GetProperty("pending").GetInt32(), result.GetProperty("filterUndecided").GetInt32())
             .Should().Be((8, 1, 2, 2, 1, 1, 1, 0));
+        result.GetProperty("unextracted").GetInt32().Should().Be(3, "both and selector only");
         var items = result.GetProperty("items").EnumerateArray().ToArray();
         items.Select(item => item.GetProperty("postId").GetGuid()).Should().Equal([.. InPostOrder(posts.Build, posts.Beauty), posts.Show, posts.Waiting],
             "the filter-only posts come first, then the selector-only one, then the pending one");
@@ -248,7 +251,8 @@ public sealed class SubscriptionsVerbTests
         waiting.GetProperty("selectorVerdictType").GetString().Should().Be("pending");
         Texts(waiting.GetProperty("clauses")).Should().Equal("untagged");
         diff.Error.Should().StartWith($"ocharo-events v1 against {FilterKey} since {Minute(result.GetProperty("sinceUtc"))}: "
-                + "8 posts, 1 out of scope, 2 both, 2 filter only, 1 selector only, 1 neither, 1 pending, 0 filter undecided" + Environment.NewLine)
+                + "8 posts, 1 out of scope, 2 both, 2 filter only, 1 selector only, 1 neither, 1 pending, 0 filter undecided" + Environment.NewLine
+                + "  3 matched without extraction: no operator asks for their topic or source" + Environment.NewLine)
             .And.Contain(Lines($"  {posts.Beauty:D} filter yes selector noMatch [except:style-fashion/beauty] afisha_example_source"));
 
         var listed = await world.RunAsync("diff", "--subscription", "ocharo-events", "--tenant", "ocharo", "--against", FilterKey);
@@ -380,6 +384,7 @@ public sealed class SubscriptionsVerbTests
         result.GetProperty("subscription").GetString().Should().Be("ocharo-events");
         (result.GetProperty("considered").GetInt32(), result.GetProperty("tagged").GetInt32(), result.GetProperty("matched").GetInt32(),
             result.GetProperty("noMatch").GetInt32(), result.GetProperty("pending").GetInt32()).Should().Be((9, 8, 4, 4, 1));
+        result.GetProperty("unextracted").GetInt32().Should().Be(4, "this host's operator asked for no extraction");
         var clauses = result.GetProperty("clauses").EnumerateArray().ToDictionary(clause => clause.GetProperty("clause").GetString()!);
         clauses["except:style-fashion/beauty"].GetProperty("removes").GetInt32().Should().Be(1, "dropping the beauty exception admits the beauty expo");
         clauses["topic:fashion-show"].GetProperty("adds").GetInt32().Should().Be(1, "the beauty expo with a show passes only on its topic");
@@ -393,6 +398,7 @@ public sealed class SubscriptionsVerbTests
         result.GetProperty("nearMisses").EnumerateArray().Should().NotBeEmpty();
         preview.Error.Should().Be(Lines(
             $"ocharo-events v1 since {Minute(result.GetProperty("sinceUtc"))}: 9 considered, 8 tagged, 4 matched, 4 no match, 1 pending",
+            "  4 matched without extraction: no operator asks for their topic or source",
             "  type adds 0 removes 0",
             "  domain:style-fashion adds 2 removes 0",
             "  domain:business-and-finance/industries/apparel-industry adds 0 removes 0",
@@ -439,17 +445,18 @@ public sealed class SubscriptionsVerbTests
     }
 
     [Fact]
-    public async Task List_ShouldSayTheStoreCouldNotBeReached_WhenTheStoreFails()
+    public async Task List_ShouldEndInTheGuardsOneLine_WhenTheStoreFails()
     {
         var collection = new ServiceCollection();
         collection.AddSingleton(BrokerStub.Of<IDeliveryBroker>(_ => throw new StoreDown()));
         collection.AddSingleton(BrokerStub.Of<IRegistrationBroker>(method => throw new NotSupportedException(method)));
         await using var services = collection.BuildServiceProvider();
 
-        var run = await VerbOutput.CaptureAsync((output, error) =>
-            SubscriptionsVerb.RunAsync(services, ["list"], output, error, CancellationToken.None));
+        var run = await VerbOutput.CaptureAsync((output, error) => ServiceVerbGuard.GuardAsync(SubscriptionsVerb.Name,
+            ct => SubscriptionsVerb.RunAsync(services, ["list"], output, error, ct), error, CancellationToken.None));
 
-        (run.Exit, run.Output, run.Error).Should().Be((1, "", Lines("The store could not be reached. Check the SCFD migrations.")));
+        (run.Exit, run.Output, run.Error).Should().Be((1, "",
+            Lines("subscriptions: the store failed (StoreDown); check the database connection and run `migrate check`.")));
     }
 
     [Fact]
@@ -474,13 +481,16 @@ public sealed class SubscriptionsVerbTests
     [Fact]
     public async Task List_ShouldPrintDashes_WhenASubscriptionHasNoNameAndNoFilterKey()
     {
-        var tag = Stored(SubscriptionType.Tag);
+        var tag = Stored(SubscriptionType.Tag) with
+        {
+            Pending = DeliveryConstants.MaxPendingCount, HasMorePending = true, LastReadAtUtc = new DateTimeOffset(2026, 11, 20, 8, 30, 0, TimeSpan.Zero),
+        };
         IReadOnlyList<SubscriptionModel> all = [tag];
         await using var services = Stubbed(_ => Task.FromResult(Result<IReadOnlyList<SubscriptionModel>>.Ok(all)));
 
         var run = await RunAsync(services, "list");
 
-        run.Error.Should().Be(Lines($"{tag.Id:D} tag - - active", "1 subscription(s)"));
+        run.Error.Should().Be(Lines($"{tag.Id:D} tag - - active at least 1000 waiting, read 2026-11-20T08:30Z", "1 subscription(s)"));
     }
 
     [Fact]

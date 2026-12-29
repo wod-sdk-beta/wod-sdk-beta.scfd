@@ -31,8 +31,7 @@
 - live/since backfill and capture writes share the posts lock, so joining cannot miss a racing write. A
   subscribe reads, judges and renders the pool before the lock (`ChannelJudge`, `SelectorJudge`) and keeps the events in a
   temporary table of its session; under the lock it judges only the posts that changed or were found meanwhile and copies
-  the events into the log, so a capture waits under a second for a backfill of 20,000 posts; on a host that extracts, a
-  selector's queued extractions add about half a second for a pool of 20,000 tagged posts
+  the events into the log, so a capture waits under a second for a backfill of 20,000 posts
 - `LockPostsAsync` waits without a command timeout, so a post write behind a long one is late and not lost; the caller's
   cancellation ends the wait
 - hosts register `IDeliveryPostFilter` implementations; nullable `FilterKey` selects one independently of opaque
@@ -67,6 +66,7 @@
 - a pull cursor binds its subscription and reads `(tx, id)` below `pg_snapshot_xmin(pg_current_snapshot())`;
   transactions that commit late cannot be skipped, and long-running transactions can delay visibility
 - an empty poll preserves its cursor; an older cursor replays the same event identifiers and revision snapshots
+- a pull marks how far the log was read (§ How far a log was read)
 - `wod.event.v1` subscriptions project the stored event mapping with post identity, revision, `status`, links, field
   provenance and `capture` (the newest captured link's id, time and URL); a subscription without that schema reads the
   complete post snapshot
@@ -102,6 +102,26 @@
   `DeliveryVerdictConformance` (finders, and which writes judge again) run the same contract cases against the module, HTTP
   client and in-memory consumer fakes. Each suite has a host of its own, and the first one's client run is near the
   host's limit of 600 requests a minute, so new cases go to the second
+
+### How far a log was read
+
+`subscriptions.last_read_at` and the position `(last_read_tx, last_read_id)`, a pair of the log's `(tx, id)`, say when the
+tenant last pulled and the furthest event a pull returned. `PostgresSubscriptionLagRepository` is their only writer and
+reader.
+
+- A pull marks after it read its page: at once when the page moved the position, otherwise once a minute. A poller that
+  asks every five seconds then writes 1,440 times a day in place of 17,280, and the readers of `lastReadAtUtc` say its age
+  in minutes. An idle poll makes two round trips, for the subscription and for its page.
+- The mark takes the row with `SKIP LOCKED`, so a pull never waits for a selector or state change that holds it, and has a
+  second to finish. A skipped or failed mark (logged as a warning) loses nothing: the next pull is ahead of the position.
+- `IDeliveryBroker.PullAsync` is the subscriber's own read. The HTTP route and `marketplace status` go through
+  `ModuleDeliveryBroker.PullAsync` with their caller instead: an operator's look marks nothing.
+- The position only moves forward, for two readers of one log, and stops at the log's last event, so a cursor made up past
+  the end hides no later event.
+- `GetSubscriptionAsync` and `ListSubscriptionsAsync` count what the next pull would return, below the same snapshot
+  horizon, in the order of its index, and stop at 1,001. On a log of 1,000,000 unread events that is 0.4 ms and 17 pages,
+  against 660 ms and 89,000 pages for the whole count. The read turns sorting off for itself: over a log without
+  statistics yet the planner would read and sort all of it. Writes and pulls read the subscription without the count.
 
 ### Which pipeline found a post
 
@@ -168,7 +188,7 @@ selectors.
   `archived`; only an active subscription receives writes, and an archived one frees its name.
 - Read: `PullAsync` renders `DeliveryEvent.Match` from `matched` and sets the payload's top-level `context` to its stored
   context, after the schema's render.
-- Hooks: a registered `ISelectorUpdateHook` runs twice for each subscribe or change. `OnPreparingAsync` reads before the posts
-  lock and returns the write that runs in the change's transaction, under that lock: it stores what must follow the change even
-  when the host stops right after the commit, and reads again only what may have moved since. A throw of either fails the change.
-  `OnUpdatedAsync` runs after the commit, and a throw is logged and ignored.
+- Extraction: no write here queues an AI pass, whatever the selector names (`ExtractionDemandTests`). A preview and a diff
+  count the matched events and listings no operator asks to extract
+  (`PostgresSubscriptionPreviewReadRepository.ReadUnaskedAsync`): no done answer about their content, and no wanted pair for
+  their tags or a source of their text that is not `auto`.

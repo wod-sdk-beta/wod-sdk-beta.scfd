@@ -3,12 +3,16 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery;
 
 namespace Scfd.Api.Subscriptions.Formatters;
 
-/// <summary>Formats a subscription's label, an enum's lowercase name and a UTC minute for the stderr report.</summary>
+/// <summary>Formats a subscription's label and lag, an enum's name and a UTC minute for a verb's report.</summary>
 internal static class SubscriptionTextFormatter
 {
     internal static string Label(SubscriptionModel subscription) => subscription.Name ?? subscription.Id.ToString("D");
 
     internal static string Lower<TEnum>(TEnum value) where TEnum : struct, Enum => value.ToString().ToLowerInvariant();
+
+    /// <summary>Formats how many events wait and when the tenant last read: <c>at least 1000 waiting, never read</c>.</summary>
+    internal static string Lag(SubscriptionModel subscription) => $"{(subscription.HasMorePending ? "at least " : "")}{subscription.Pending ?? 0} waiting, "
+        + (subscription.LastReadAtUtc is { } at ? "read " + Time(at) : "never read");
 
     internal static string Time(DateTimeOffset? at) => at?.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm'Z'", CultureInfo.InvariantCulture) ?? "-";
 }

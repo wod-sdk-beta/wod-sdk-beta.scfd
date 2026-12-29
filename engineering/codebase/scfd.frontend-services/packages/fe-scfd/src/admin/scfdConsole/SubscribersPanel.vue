@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { usePolling } from '@wod-sdk-beta/fe/foundation/net';
 import { Button, ButtonVariant } from '@wod-sdk-beta/fe/presentation/actions';
 import { InertPill, Card } from '@wod-sdk-beta/fe/presentation/display';
 import { TextInput } from '@wod-sdk-beta/fe/presentation/forms';
@@ -10,11 +11,14 @@ import { combinedState, isReadKnown } from './ConsoleRead';
 import ReadFailure from './ReadFailure.vue';
 import { consoleTexts } from './ConsoleLanguage';
 import { useScfdConsole } from './ScfdConsole';
-import { dateOf } from './DateWords';
+import { agoOf, dateOf, dateTimeOf } from './DateWords';
 import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { ButtonType } from '@wod-sdk-beta/fe/foundation/dom';
 import { ReadState } from './ReadState';
 import { PlaceKind } from './PlaceKind';
+
+/** How often the subscriptions are read while the panel is open; the server notes a pull to the minute (ms). @internal */
+const LagPollMs = 60_000;
 
 /** What a filter key of one tag starts with. @internal */
 const TagFilterPrefix = 'tag:';
@@ -26,6 +30,8 @@ const texts = computed(() => consoleTexts().subscribers);
 const { tenants, tenantState, subscriptions, subscriptionState, pipelines, pipelineState } = session;
 const { pending, can, arePermissionsKnown, registerTenant, subscribe } = session;
 const props = defineProps<{ section?: string }>();
+// A tab seen again reads every list by itself.
+usePolling(session.readSubscriptions, { intervalMs: LagPollMs, refreshOnResume: false });
 const name = ref('');
 const tenantId = ref('');
 const contentSourceId = ref('');
@@ -118,6 +124,15 @@ function factsOf({ tenantId, modeType, filterKey, createdAtUtc }: SubscriptionMo
     .filter(Boolean)
     .join(' · ');
 }
+/** Whether the subscriber still reads and how far behind it is; nothing for one that receives no more. */
+function lagOf({ status, lastReadAtUtc, pending, hasMorePending, oldestPendingAtUtc }: SubscriptionModel) {
+  if (pending === undefined || status === SubscriptionStatus.Archived) return undefined;
+  const words = texts.value.subscriptions;
+  return [
+    lastReadAtUtc ? words.readAt(agoOf(lastReadAtUtc)) : words.neverRead,
+    pending ? words.waiting(pending, hasMorePending ?? false, agoOf(oldestPendingAtUtc)) : words.noneWaiting,
+  ].join(' · ');
+}
 async function register() {
   if (await registerTenant(name.value.trim())) name.value = '';
 }
@@ -184,7 +199,7 @@ function create() {
           :aria-label="texts.register"
           @submit.prevent="register"
         >
-          <label class="block min-w-0 flex-1 space-y-2 text-sm">
+          <label class="block min-w-0 flex-1 basis-28 space-y-2 text-sm">
             <span>{{ texts.newName }}</span>
             <TextInput v-model="name" :placeholder="texts.nameExample" :is-required="true" />
           </label>
@@ -209,7 +224,7 @@ function create() {
             :key="subscription.id"
             class="flex flex-wrap items-center justify-between gap-3 py-3"
           >
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1 basis-64">
               <p class="text-sm font-medium">
                 <ConsoleLink
                   v-if="followed(subscription.pipelineId)"
@@ -229,6 +244,16 @@ function create() {
               </p>
               <p class="mt-1 text-xs text-muted-foreground">
                 {{ factsOf(subscription) }}
+              </p>
+              <p
+                v-if="lagOf(subscription)"
+                class="mt-1 text-xs text-muted-foreground"
+                v-bind="{
+                  'data-lag': '',
+                  title: subscription.lastReadAtUtc && dateTimeOf(subscription.lastReadAtUtc),
+                }"
+              >
+                {{ lagOf(subscription) }}
               </p>
             </div>
             <InertPill>

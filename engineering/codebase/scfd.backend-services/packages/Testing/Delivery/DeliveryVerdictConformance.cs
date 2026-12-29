@@ -41,6 +41,9 @@ public abstract class DeliveryVerdictConformance
     /// <param name="pipelineId">The pipeline.</param>
     /// <param name="type">What the run did.</param>
     protected abstract Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type);
+    /// <summary>Gets delivery as the tenant itself calls it; a form without callers answers its one broker.</summary>
+    /// <param name="tenantId">The tenant that reads its subscriptions.</param>
+    protected virtual Task<IDeliveryBroker> SubscriberAsync(Guid tenantId) => Task.FromResult(Delivery);
 
     /// <summary>A selector's pipeline ref takes what that pipeline found, wherever the addresses lie.</summary>
     [Fact]
@@ -307,6 +310,48 @@ public abstract class DeliveryVerdictConformance
         (await PollAsync(subscription, page => page.Data.Count >= 1)).Select(item => item.PostId).Should().Equal(mark.Post.Id);
     }
 
+    /// <summary>A subscription says when its tenant last read and what waits, until the tenant pulls it.</summary>
+    [Fact]
+    public async Task GetSubscription_ShouldSayWhatWaits_UntilTheSubscriberPullsIt()
+    {
+        var context = await ContextAsync();
+        var subscriber = await SubscriberAsync(context.Tenant);
+        var id = await FollowAsync(context, context.First);
+        await FindAsync(context, context.First, Capture("one"));
+
+        var unread = await WaitingAsync(subscriber, context.Tenant, id, 1);
+        (unread.LastReadAtUtc, unread.HasMorePending).Should().Be((null, false));
+        unread.OldestPendingAtUtc.Should().NotBeNull();
+
+        var page = (await subscriber.PullAsync(id)).ValueOrThrow();
+        page.Data.Should().ContainSingle().Which.OccurredAtUtc.Should().Be(unread.OldestPendingAtUtc);
+
+        var read = await WaitingAsync(subscriber, context.Tenant, id, 0);
+        read.LastReadAtUtc.Should().NotBeNull();
+        read.OldestPendingAtUtc.Should().BeNull();
+
+        await FindAsync(context, context.First, Capture("two"));
+        await WaitingAsync(subscriber, context.Tenant, id, 1);
+        // A second reader that starts over moves the position forward or not at all.
+        (await subscriber.PullAsync(id, limit: 1)).ValueOrThrow().Data.Should().ContainSingle();
+        (await WaitingAsync(subscriber, context.Tenant, id, 1)).Pending.Should().Be(1);
+        (await subscriber.PullAsync(id, page.Next)).ValueOrThrow().Data.Should().ContainSingle();
+        await WaitingAsync(subscriber, context.Tenant, id, 0);
+    }
+
+    /// <summary>The answer of a write counts nothing; the two reads do.</summary>
+    [Fact]
+    public async Task Subscribe_ShouldLeaveTheCountOut_WhenItAnswers()
+    {
+        var context = await ContextAsync();
+
+        var written = (await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.First })).ValueOrThrow();
+
+        written.Pending.Should().BeNull();
+        (await Delivery.SetStateAsync(written.Id, SubscriptionStatus.Suspended)).ValueOrThrow().Pending.Should().BeNull();
+        (await Delivery.GetSubscriptionAsync(written.Id)).ValueOrThrow().Pending.Should().Be(0);
+    }
+
     /// <summary>Declares a checked source with two pipelines, the second limited to the <c>second/</c> path.</summary>
     private async Task<Context> ContextAsync()
     {
@@ -368,6 +413,27 @@ public abstract class DeliveryVerdictConformance
 
             if (ready(page)) return page.Data;
             if (elapsed.Elapsed > TimeSpan.FromSeconds(60)) throw new TimeoutException($"No awaited page within a minute; the last one held {page.Data.Count} events.");
+
+            await Task.Delay(50);
+        }
+    }
+
+    /// <summary>Reads the subscription, by its id and in its tenant's list, until the count waits.</summary>
+    private static async Task<SubscriptionModel> WaitingAsync(IDeliveryBroker delivery, Guid tenantId, Guid id, int pending)
+    {
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            var read = (await delivery.GetSubscriptionAsync(id)).ValueOrThrow();
+
+            if (read.Pending == pending)
+            {
+                (await delivery.ListSubscriptionsAsync(tenantId)).ValueOrThrow().Should().ContainSingle().Which.Pending.Should().Be(pending);
+
+                return read;
+            }
+
+            if (elapsed.Elapsed > TimeSpan.FromSeconds(60)) throw new TimeoutException($"{read.Pending} events waited, not {pending}, after a minute.");
 
             await Task.Delay(50);
         }

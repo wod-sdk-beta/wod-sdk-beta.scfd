@@ -18,6 +18,7 @@ selector subscriptions from the deployed host with no operator token, so it runs
 ## Sub-commands
 
 - `subscriptions list [--tenant <slug>]` and `show --subscription <id|name> [--tenant <slug>]` read subscriptions
+  and how far behind each reader is: `12 waiting, read 2026-12-29T10:00Z`, `at least 1000 waiting, never read`
 - `selector --subscription … [--set '<selector json>'] [--since <date>] [--by <who>]` prints the stored selector, or with
   `--set` changes it through `IDeliveryBroker.SetSelectorAsync`
   - `--by` defaults to `operator`; `--since` is the change window's start; both belong to `--set`

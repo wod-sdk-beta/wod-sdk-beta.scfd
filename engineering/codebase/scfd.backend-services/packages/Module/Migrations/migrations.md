@@ -34,7 +34,7 @@ deployed host only checks the level, after the `migrate` job has applied them.
 | `015-taxonomy` | the category tree posts are tagged against, with its rows and their labels in other languages |
 | `016-post-processing` | the work models do over posts and their answers: runs, tags, extractions |
 | `017-subjects` | the real things posts are about, their names, occurrences, relations and events |
-| `018-delivery` | subscriptions, selectors and the event log tenants read |
+| `018-delivery` | subscriptions, selectors, the event log tenants read and how far each was read |
 | `019-resource-usage` | what each counted or paid unit was spent on |
 
 `012-captures` makes no month: a host asks `scfd.ensure_capture_partitions` for this month and the next ones at start and

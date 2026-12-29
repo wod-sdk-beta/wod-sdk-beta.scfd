@@ -51,7 +51,7 @@ import {
   ContentSourceScopeSchemaId,
 } from '@wod-sdk-beta/fe-scfd/contracts';
 import { DemoPostTitle, demoSubjects, demoProcessedCount, demoProcessedPage, demoProcessedPost } from './DemoAiData';
-import { demoCursorOf, demoDeliveryLog, readDemoCursor } from './DemoDelivery';
+import { demoCursorOf, demoDeliveryLog, readDemoCursor, withDemoLag, type DemoReader } from './DemoDelivery';
 import { demoDiscoveries, demoDiscoveriesPage } from './DemoDiscoveries';
 import { pageTokenOf, readPageToken } from './DemoPageToken';
 import { DemoResource, DemoItem, DemoSegment, DemoHttpMethod } from './DemoRoute';
@@ -1074,6 +1074,11 @@ export function createDemoScfdClient(texts: () => DemoTexts, failingReads: reado
   const deliveryLogs = new Map(
     subscriptions.map((subscription) => [subscription.id, demoDeliveryLog(subscription, posts, id)]),
   );
+  /** One subscriber keeps up, one stopped reading after its first event, and any other never read. */
+  const readers = new Map<string, DemoReader>([
+    [subscriptions[0]!.id, { at: ago(2), position: deliveryLogs.get(subscriptions[0]!.id)!.length }],
+    [subscriptions[1]!.id, { at: ago(60 * 24 * 3), position: 1 }],
+  ]);
   health.set(anons.id, {
     ...health.get(anons.id)!,
     pausedUntil: ago(-100),
@@ -1872,7 +1877,8 @@ export function createDemoScfdClient(texts: () => DemoTexts, failingReads: reado
         const log = deliveryLogs.get(itemId) ?? [];
         return reply({ data: log.slice(position), next: demoCursorOf(itemId, log.length), hasMore: false });
       }
-      if (resource === DemoResource.Subscriptions) return reply(subscriptions);
+      if (resource === DemoResource.Subscriptions)
+        return reply(subscriptions.map((row) => withDemoLag(row, deliveryLogs.get(row.id) ?? [], readers.get(row.id))));
     }
     if (
       method === DemoHttpMethod.Post &&

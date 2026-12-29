@@ -37,17 +37,10 @@ public sealed class PostClientFixture : IAsyncLifetime
     public IServiceProvider HostServices => host?.Services ?? throw new ImageRunSkipException();
     async Task IAsyncLifetime.InitializeAsync()
     {
-        var services = new ServiceCollection().AddLogging();
-        var runningUrl = Environment.GetEnvironmentVariable(ServiceFixture.BaseUrlVariable);
-        if (!string.IsNullOrWhiteSpace(runningUrl))
+        string? key = Environment.GetEnvironmentVariable(ServiceFixture.ApiKeyVariable);
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ServiceFixture.BaseUrlVariable)))
         {
-            services.AddScfdClient(options =>
-            {
-                options.BaseAddress = new Uri(runningUrl); options.ApiKey = Environment.GetEnvironmentVariable(ServiceFixture.ApiKeyVariable);
-            });
-        }
-        else
-        {
+            key = ServiceFixture.OperatorKey;
             database = await ScfdTestDatabase.CreateMigratedAsync("post_client_conformance");
             var connectionString = ConnectionString = database;
             host = new WebApiTestHost<Program>
@@ -69,12 +62,22 @@ public sealed class PostClientFixture : IAsyncLifetime
                     services.PostConfigure<RateLimiterOptions>(limiter => limiter.GlobalLimiter = null);
                 },
             };
-            var server = host.Server;
-            services.AddScfdClient(options => { options.BaseAddress = server.BaseAddress; options.ApiKey = ServiceFixture.OperatorKey; });
-            services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = server.CreateHandler()));
         }
+        Services = BuildClient(key);
+    }
+
+    /// <summary>Builds the client's services under a key, over the in-process host or the running one.</summary>
+    /// <param name="apiKey">The operator's key or a tenant's.</param>
+    public ServiceProvider BuildClient(string? apiKey)
+    {
+        var services = new ServiceCollection().AddLogging();
+        var address = host?.Server.BaseAddress ?? new Uri(Environment.GetEnvironmentVariable(ServiceFixture.BaseUrlVariable)!);
+        services.AddScfdClient(options => { options.BaseAddress = address; options.ApiKey = apiKey; });
+        if (host?.Server is { } server)
+            services.ConfigureAll<HttpClientFactoryOptions>(options => options.HttpMessageHandlerBuilderActions.Add(builder => builder.PrimaryHandler = server.CreateHandler()));
         services.AddScfdDataClient();
-        Services = services.BuildServiceProvider(validateScopes: true);
+
+        return services.BuildServiceProvider(validateScopes: true);
     }
     async Task IAsyncLifetime.DisposeAsync()
     {

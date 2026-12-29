@@ -53,4 +53,17 @@ public sealed record SubscriptionModel
 
     /// <summary>Gets when the tenant subscribed (UTC).</summary>
     public required DateTimeOffset CreatedAtUtc { get; init; }
+
+    /// <summary>Gets when the tenant last pulled the log (UTC, to the minute), or null when it never did.</summary>
+    public DateTimeOffset? LastReadAtUtc { get; init; }
+
+    /// <summary>Gets how many events wait for the next pull, or null in the answer of a write.</summary>
+    /// <remarks>Counts to <see cref="DeliveryConstants.MaxPendingCount"/>; an event a pull returned no longer waits.</remarks>
+    public int? Pending { get; init; }
+
+    /// <summary>Gets whether more events wait than <see cref="Pending"/> counts.</summary>
+    public bool HasMorePending { get; init; }
+
+    /// <summary>Gets when the first waiting event occurred (UTC), or null when none waits.</summary>
+    public DateTimeOffset? OldestPendingAtUtc { get; init; }
 }

@@ -1,11 +1,14 @@
+using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Scfd.Tests.Conformance.Posts;
 using Scfd.Tests.Shared;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
+using WoD.Sdk.Beta.Be.Scfd.Tenants;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
@@ -26,14 +29,23 @@ public sealed class ModuleDeliveryVerdictConformanceTests(PostModuleFixture fixt
 }
 
 /// <summary>Runs the same rules through the HTTP client and operator-authorized service routes.</summary>
-public sealed class ClientDeliveryVerdictConformanceTests(PostClientFixture fixture) : DeliveryVerdictConformance, IClassFixture<PostClientFixture>
+public sealed class ClientDeliveryVerdictConformanceTests(PostClientFixture fixture) : DeliveryVerdictConformance, IClassFixture<PostClientFixture>, IDisposable
 {
+    private ServiceProvider? subscriber;
     protected override IRegistrationBroker Registry => fixture.Services.GetRequiredService<IRegistrationBroker>();
     protected override IContentSourceDeclarer Declarer => fixture.Declarer;
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => fixture.Services.GetRequiredService<IDeliveryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
     protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
+    protected override async Task<IDeliveryBroker> SubscriberAsync(Guid tenantId)
+    {
+        var issued = await Registry.IssueApiKeyAsync(tenantId, new ApiKeyIssue { Name = "reader", Scopes = [ScfdScopeConstants.EventsRead] });
+        subscriber = fixture.BuildClient(issued.Should().BeOfType<Result<IssuedApiKeyModel>.Success>().Subject.Value.Secret);
+
+        return subscriber.GetRequiredService<IDeliveryBroker>();
+    }
+    public void Dispose() => subscriber?.Dispose();
 }
 
 /// <summary>Runs the same rules over the test kit's in-memory consumer fakes.</summary>

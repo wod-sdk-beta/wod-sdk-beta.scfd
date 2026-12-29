@@ -21,6 +21,9 @@ public static class DeliveryConstants
     /// <summary>Holds the most events one pull returns.</summary>
     public const int MaxPullLimit = 500;
 
+    /// <summary>Holds the most waiting events a subscription read counts.</summary>
+    public const int MaxPendingCount = 1000;
+
     /// <summary>Holds the most sample matches a preview returns.</summary>
     public const int MaxPreviewSamples = 50;
 }

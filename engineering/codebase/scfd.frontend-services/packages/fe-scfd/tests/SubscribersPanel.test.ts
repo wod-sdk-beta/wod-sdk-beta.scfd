@@ -5,6 +5,8 @@ import type { ScfdConsole } from '../src/admin/scfdConsole/ScfdConsole';
 import type { PipelineModel, SubscriptionModel, TenantModel } from '../src/contracts';
 import SubscribersPanel from '../src/admin/scfdConsole/SubscribersPanel.vue';
 import { dateOf } from '../src/admin/scfdConsole/DateWords';
+import { RussianSubscribers } from '../src/admin/scfdConsole/texts/subscribers/RussianSubscribers';
+import { UzbekSubscribers } from '../src/admin/scfdConsole/texts/subscribers/UzbekSubscribers';
 
 let session: ScfdConsole;
 vi.mock('../src/admin/scfdConsole/ScfdConsole', () => ({ useScfdConsole: () => session }));
@@ -113,6 +115,48 @@ describe('subscriptions', () => {
   it('names the filter that narrows a section subscription', () => {
     const [row] = rowsOf(show([subscriptionOf('s1', { pipelineId: 'p1', filterKey: 'tag:music' })]));
     expect(row!.text()).toContain('pulls its posts · only tag music · since');
+  });
+
+  it('says when each subscriber last read and what waits for it', () => {
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    const rows = rowsOf(
+      show([
+        subscriptionOf('keeps-up', { pipelineId: 'p1', lastReadAtUtc: minutesAgo(3), pending: 0 }),
+        subscriptionOf('behind', {
+          pipelineId: 'p1',
+          lastReadAtUtc: minutesAgo(180),
+          pending: 1,
+          oldestPendingAtUtc: minutesAgo(120),
+        }),
+        subscriptionOf('never', {
+          pipelineId: 'p1',
+          pending: 1000,
+          hasMorePending: true,
+          oldestPendingAtUtc: minutesAgo(120),
+        }),
+        subscriptionOf('written', { pipelineId: 'p1' }),
+        subscriptionOf('retired', { pipelineId: 'p1', status: 'archived', pending: 4 }),
+      ]),
+    );
+    expect(rows.map((row) => row.find('[data-lag]').exists() && row.get('[data-lag]').text())).toEqual([
+      'read 3 min ago · nothing waiting',
+      'read 3 hours ago · 1 event waiting, the oldest came 2 hours ago',
+      'never read · at least 1000 events waiting, the oldest came 2 hours ago',
+      false,
+      false,
+    ]);
+    expect(rows[0]!.get('[data-lag]').attributes('title')).toBeTruthy();
+    expect(rows[2]!.get('[data-lag]').attributes('title')).toBeUndefined();
+  });
+
+  it('agrees with its count in Russian and Uzbek', () => {
+    const russian = RussianSubscribers.subscriptions;
+    const uzbek = UzbekSubscribers.subscriptions;
+    const plain = (text: string) => text.replace(/\u00a0/g, ' ');
+    expect(plain(russian.waiting(1, false, 'час назад'))).toBe('ждёт 1 событие, самое раннее пришло час назад');
+    expect(plain(russian.waiting(3, false, 'час назад'))).toBe('ждут 3 события, самое раннее пришло час назад');
+    expect(plain(russian.waiting(1000, true, 'вчера'))).toBe('ждут не меньше 1 000 событий, самое раннее пришло вчера');
+    expect(plain(uzbek.waiting(1000, true, 'kecha'))).toBe('kamida 1 000 ta hodisa kutmoqda, eng eskisi kecha kelgan');
   });
 
   it('keeps the removed-source words for a section the workspace no longer holds', () => {

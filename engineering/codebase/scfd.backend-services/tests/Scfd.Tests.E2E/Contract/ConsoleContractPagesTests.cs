@@ -68,6 +68,9 @@ public sealed partial class ConsoleContractPagesTests
             ["pull"] = await CountAsync(database, $"SELECT count(*) FROM scfd.subscription_event WHERE subscription_id='{seeded.Channel}'"),
             ["subjects.events"] = await CountAsync(database, "SELECT count(*) FROM scfd.subject_events"),
         };
+        // The channel's subscriber reads one event of several, so its row says when it read and what still waits.
+        await using (var scope = host.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().PullUntilAsync(seeded.Channel, page => page.HasMore, null, 1);
         foreach (var (name, path, body) in Reads(seeded))
             pages.Add(name, await ReadAsync(client, path, body, feeds.GetValueOrDefault(name)));
 
@@ -117,6 +120,7 @@ public sealed partial class ConsoleContractPagesTests
         ("pull", $"/api/subscriptions/{seeded.Channel}/events", null),
         ("subjects.search", "/api/subjects?q=craft", null),
         ("subjects.get", $"/api/subjects/{seeded.MergedSubject}", null),
+        ("subjects.get.gone", $"/api/subjects/{seeded.GoneSubject}", null),
         ("subjects.posts", $"/api/subjects/{seeded.Subject}/posts", null),
         ("subjects.calendar", "/api/subjects/calendar?from=2026-12-01&to=2027-11-30", null),
         ("subjects.events", "/api/subjects/events", null),

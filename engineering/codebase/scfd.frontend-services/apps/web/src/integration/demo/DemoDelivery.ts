@@ -74,6 +74,28 @@ export function demoDeliveryLog(
     }));
 }
 
+/** How far a subscription's reader got in its log, and when. */
+export interface DemoReader {
+  readonly at: string;
+  readonly position: number;
+}
+
+/** The subscription with what its reader has not read yet; one without a reader was never read. */
+export function withDemoLag(
+  subscription: SubscriptionModel,
+  log: readonly DeliveryEvent[],
+  reader?: DemoReader,
+): SubscriptionModel {
+  const waiting = log.slice(reader?.position ?? 0);
+  return {
+    ...subscription,
+    ...(reader ? { lastReadAtUtc: reader.at } : {}),
+    pending: waiting.length,
+    hasMorePending: false,
+    ...(waiting[0] ? { oldestPendingAtUtc: waiting[0].occurredAtUtc } : {}),
+  };
+}
+
 /** The cursor after the first `position` events of a subscription's log. */
 export function demoCursorOf(subscriptionId: string, position: number) {
   return btoa(`${subscriptionId}:${position}`);

@@ -95,7 +95,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (posts.Gate) return Task.FromResult(subscriptions.TryGetValue(subscriptionId, out var entry)
-            ? Result<SubscriptionModel>.Ok(entry.Subscription) : Result<SubscriptionModel>.Fail(SubscriptionErrors.NotFound()));
+            ? Result<SubscriptionModel>.Ok(WithLag(entry)) : Result<SubscriptionModel>.Fail(SubscriptionErrors.NotFound()));
     }
 
     /// <inheritdoc />
@@ -103,7 +103,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        lock (posts.Gate) return Task.FromResult(Result<IReadOnlyList<SubscriptionModel>>.Ok(subscriptions.Values.Select(entry => entry.Subscription)
+        lock (posts.Gate) return Task.FromResult(Result<IReadOnlyList<SubscriptionModel>>.Ok(subscriptions.Values.Select(WithLag)
             .Where(subscription => tenantId is null || subscription.TenantId == tenantId).OrderBy(subscription => subscription.CreatedAtUtc).ThenBy(subscription => subscription.Id).ToArray()));
     }
 
@@ -111,17 +111,19 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     public Task<Result<CursorPage<DeliveryEvent>>> PullAsync(Guid subscriptionId, string? cursor = null, int limit = 100, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (pageValidator.Check(new DeliveryEventPage(limit)) is { } invalid)
-            return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Fail(invalid));
-        if (!TryCursor(subscriptionId, cursor, out var offset))
-            return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrorTexts.CursorInvalid.ToFieldError("Cursor")));
 
         lock (posts.Gate)
         {
             if (!subscriptions.TryGetValue(subscriptionId, out var entry))
                 return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrors.NotFound()));
+            if (pageValidator.Check(new DeliveryEventPage(limit)) is { } invalid)
+                return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Fail(invalid));
+            if (!TryCursor(subscriptionId, cursor, out var offset))
+                return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Fail(SubscriptionErrorTexts.CursorInvalid.ToFieldError("Cursor")));
 
             var data = entry.Events.Skip(offset).Take(limit).Select(item => Rendered(entry, item)).ToArray();
+            entry.LastReadAtUtc = clock.UtcNow;
+            entry.Read = Math.Max(entry.Read, Math.Min(offset + data.Length, entry.Events.Count));
             return Task.FromResult(Result<CursorPage<DeliveryEvent>>.Ok(new CursorPage<DeliveryEvent>
             {
                 Data = data, Next = data.Length == 0 && cursor is not null ? cursor : Encode(subscriptionId, offset + data.Length), HasMore = offset + data.Length < entry.Events.Count,
@@ -271,6 +273,18 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
 
             return Result<SubscriptionModel>.Ok(subscription);
         }
+    }
+
+    /// <summary>Returns the subscription with how far behind its reader is; a test's pull is always the subscriber's.</summary>
+    private static SubscriptionModel WithLag(Entry entry)
+    {
+        int waiting = entry.Events.Count - entry.Read;
+
+        return entry.Subscription with
+        {
+            LastReadAtUtc = entry.LastReadAtUtc, Pending = Math.Min(waiting, DeliveryConstants.MaxPendingCount),
+            HasMorePending = waiting > DeliveryConstants.MaxPendingCount, OldestPendingAtUtc = waiting > 0 ? entry.Events[entry.Read].OccurredAtUtc : null,
+        };
     }
 
     private bool IsNameTaken(Guid tenantId, string name) => subscriptions.Values.Any(entry => entry.Subscription.TenantId == tenantId
@@ -573,5 +587,7 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         internal SubscriptionModel Subscription { get; set; } = subscription;
         internal List<DeliveryEvent> Events { get; } = [];
         internal Dictionary<Guid, IReadOnlyDictionary<string, string>> MatchContexts { get; } = [];
+        internal DateTimeOffset? LastReadAtUtc { get; set; }
+        internal int Read { get; set; }
     }
 }

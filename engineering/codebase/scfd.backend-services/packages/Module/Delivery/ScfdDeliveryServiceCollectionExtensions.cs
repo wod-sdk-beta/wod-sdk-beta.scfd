@@ -13,6 +13,7 @@ public static class ScfdDeliveryServiceCollectionExtensions
     {
         services.AddUtcClock();
         services.TryAddScoped<IDeliveryBroker, ModuleDeliveryBroker>();
+        services.TryAddScoped<ModuleDeliveryBroker>();
         return services;
     }
 }

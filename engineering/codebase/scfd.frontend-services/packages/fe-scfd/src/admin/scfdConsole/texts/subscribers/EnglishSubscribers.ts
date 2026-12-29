@@ -1,3 +1,5 @@
+import { countEnglish } from '../../../../to-extract/foundation/i18n/PluralForms';
+
 /** Contains the English words of the subscribers page and of what its actions say. */
 export const EnglishSubscribers = {
   title: 'Subscribers',
@@ -36,6 +38,13 @@ export const EnglishSubscribers = {
     selection: 'A selection of posts',
     tags: (tags: string) => `Tag · ${tags}`,
     keywords: (keywords: string) => `Keyword · ${keywords}`,
+    /** When the subscriber last pulled its posts. */
+    readAt: (ago: string) => `read ${ago}`,
+    neverRead: 'never read',
+    noneWaiting: 'nothing waiting',
+    /** Deliveries the subscriber has not pulled yet; more than were counted read as `at least`. */
+    waiting: (count: number, hasMore: boolean, ago: string) =>
+      `${hasMore ? 'at least ' : ''}${countEnglish(count, 'event')} waiting, the oldest came ${ago}`,
     /** The one tag a subscription is narrowed to. */
     onlyTag: (tag: string) => `only tag ${tag}`,
     /** A filter of a kind this console does not know. */

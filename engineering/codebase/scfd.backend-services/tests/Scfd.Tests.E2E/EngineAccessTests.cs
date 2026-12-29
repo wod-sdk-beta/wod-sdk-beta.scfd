@@ -342,6 +342,47 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     [Fact]
+    public async Task Subscriptions_ShouldMarkTheTenantsReads_AndNeverTheOperators()
+    {
+        using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var own = await LaneAsync(operatorClient);
+        using var client = fixture.CreateClient(await KeyAsync(operatorClient, own.TenantId, "events:read"));
+        var path = $"/api/subscriptions/{(await DataAsync(await PostAsync(operatorClient, "/api/subscriptions", Subscription(own)))).GetProperty("id").GetString()}";
+
+        await ExpectAsync(operatorClient.GetAsync($"{path}/events"), HttpStatusCode.OK);
+        (await DataAsync(await client.GetAsync(path))).TryGetProperty("lastReadAtUtc", out _).Should().BeFalse("an operator only looked");
+        await ExpectAsync(client.GetAsync($"{path}/events"), HttpStatusCode.OK);
+        var read = await DataAsync(await operatorClient.GetAsync(path));
+
+        read.GetProperty("lastReadAtUtc").GetDateTimeOffset().Should().BeOnOrAfter(ScfdApiFixture.StartsAt);
+        read.GetProperty("pending").GetInt32().Should().Be(0);
+        read.GetProperty("hasMorePending").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Subscriptions_ShouldListTheTenantsOwnByCatalog_WhenAKeyOnlyReadsEvents()
+    {
+        using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var own = await LaneAsync(operatorClient);
+        var other = await LaneAsync(operatorClient);
+        using var client = fixture.CreateClient(await KeyAsync(operatorClient, own.TenantId, "events:read"));
+        async Task<string> SubscribeAsync(Lane lane, string catalog) => (await DataAsync(await PostAsync(operatorClient, "/api/subscriptions", new
+        {
+            tenantId = lane.TenantId, pipelineId = lane.PipelineId, backfillModeType = "none", context = new { catalog },
+        }))).GetProperty("id").GetString()!;
+        async Task<string?[]> ListAsync(string query) =>
+            [.. (await DataAsync(await client.GetAsync("/api/subscriptions" + query))).EnumerateArray().Select(row => row.GetProperty("id").GetString())];
+        var fashion = await SubscribeAsync(own, "fashion");
+        var music = await SubscribeAsync(own, "music");
+        await SubscribeAsync(other, "fashion");
+
+        (await ListAsync("")).Should().BeEquivalentTo([fashion, music], "created at one time of the test clock, they come in any order");
+        (await ListAsync($"?tenantId={own.TenantId}&context.catalog=fashion")).Should().Equal(fashion);
+        (await ListAsync("?context.catalog=Fashion")).Should().BeEmpty();
+        await ExpectAsync(client.GetAsync($"/api/subscriptions?tenantId={other.TenantId}"), HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Subscriptions_ShouldRefuseAnotherTenantsStateAndSelectorWrite_AndLeaveItUnchanged()
     {
         using var operatorClient = fixture.CreateClient(ScfdApiFixture.OperatorKey);

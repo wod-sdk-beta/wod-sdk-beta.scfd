@@ -156,7 +156,8 @@ public sealed class OcharoSetupVerbTests
         await using var host = await StartAsync();
 
         var missing = await Run(host.Services, ["status", "--publisher", "afisha"]);
-        await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules"]);
+        await Run(host.Services, ["setup", "--publisher", "afisha", "--schedules", "--selector"]);
+        await ReadFirstAsync(host.Services);
         var status = await Run(host.Services, ["status", "--publisher", "afisha"]);
         var again = await Run(host.Services, ["status", "--publisher", "afisha"]);
 
@@ -170,8 +171,19 @@ public sealed class OcharoSetupVerbTests
         lines.Should().Contain("afisha/instagram none");
         lines.Where(line => line != "afisha/instagram none").Should().NotBeEmpty().And.OnlyContain(line => line.StartsWith("afisha/") && line.Contains("capture cron due ")
             && line.Contains("check 1d due "));
+        result.GetProperty("subscriptions").EnumerateArray().Select(item => item.GetString()!).Should().HaveCount(3)
+            .And.ContainSingle(line => line == "ocharo-events 0 waiting, never read")
+            .And.ContainSingle(line => line.StartsWith("afisha/") && line.Contains(" 0 waiting, read 20"));
         again.Output.Should().Be(status.Output, "status reads and never queues or writes");
         (await Run(host.Services, ["status", "--force"])).Exit.Should().Be(2);
+    }
+
+    /// <summary>Pulls the tenant's oldest subscription as its subscriber does.</summary>
+    private static async Task ReadFirstAsync(IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
+        (await delivery.PullAsync((await delivery.ListSubscriptionsAsync()).ValueOrThrow()[0].Id)).ValueOrThrow();
     }
 
     [Fact]

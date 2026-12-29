@@ -305,6 +305,14 @@ export interface SubscriptionModel {
   readonly status: SubscriptionStatus;
   readonly context: Readonly<Record<string, string>>;
   readonly createdAtUtc: string;
+  /** When the tenant last pulled the log, to the minute; absent when it never did. */
+  readonly lastReadAtUtc?: string;
+  /** The events the next pull would start with, counted to 1000; absent from the answer of a write. */
+  readonly pending?: number;
+  /** Whether more events wait than `pending` counts. */
+  readonly hasMorePending?: boolean;
+  /** When the first waiting event occurred; absent when none waits. */
+  readonly oldestPendingAtUtc?: string;
 }
 
 /** Mirrors a pull delivery event and its immutable payload snapshot. */

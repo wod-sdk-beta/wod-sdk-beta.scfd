@@ -119,6 +119,9 @@ public sealed class MarketplaceSetupVerbTests
         lines[5].Should().Contain("birbir-collection capture 2h due ").And.NotContain("check");
         lines[6].Should().Be("domtut-apartments-rent imports; events 0");
         again.Output.Should().Be(status.Output, "status reads and never queues or writes");
+        await using var scope = host.Services.CreateAsyncScope();
+        (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().ListSubscriptionsAsync()).ValueOrThrow()
+            .Should().HaveCount(7).And.OnlyContain(subscription => subscription.LastReadAtUtc == null, "the verb's look is no consumer's read");
     }
 
     [Fact]

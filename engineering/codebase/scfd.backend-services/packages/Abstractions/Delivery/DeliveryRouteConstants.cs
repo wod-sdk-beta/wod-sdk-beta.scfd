@@ -21,6 +21,9 @@ public static class DeliveryRouteConstants
     /// <summary>Holds the query parameter that names a tenant.</summary>
     public const string TenantIdParameter = "tenantId";
 
+    /// <summary>Holds the query parameter that keeps the subscriptions of one <c>context.catalog</c>.</summary>
+    public const string CatalogParameter = "context.catalog";
+
     /// <summary>Holds the query parameter that continues an event log.</summary>
     public const string CursorParameter = "cursor";
 

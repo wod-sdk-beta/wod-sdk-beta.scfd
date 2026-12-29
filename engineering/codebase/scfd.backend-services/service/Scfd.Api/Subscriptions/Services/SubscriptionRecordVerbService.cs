@@ -31,6 +31,10 @@ internal sealed class SubscriptionRecordVerbService(IDeliveryBroker delivery, Su
                 schema = subscription.Schema,
                 status = subscription.Status,
                 createdAtUtc = subscription.CreatedAtUtc,
+                lastReadAtUtc = subscription.LastReadAtUtc,
+                pending = subscription.Pending,
+                hasMorePending = subscription.HasMorePending,
+                oldestPendingAtUtc = subscription.OldestPendingAtUtc,
             }).ToArray(),
         };
     }
@@ -57,5 +61,5 @@ internal sealed class SubscriptionRecordVerbService(IDeliveryBroker delivery, Su
     private static string Row(SubscriptionModel subscription) =>
         $"{subscription.Id:D} {SubscriptionTextFormatter.Lower(subscription.Type)} {subscription.Name ?? "-"} "
         + $"{(subscription.Type == SubscriptionType.Selector ? $"selector v{subscription.SelectorVersion}" : subscription.FilterKey ?? "-")} "
-        + SubscriptionTextFormatter.Lower(subscription.Status);
+        + $"{SubscriptionTextFormatter.Lower(subscription.Status)} {SubscriptionTextFormatter.Lag(subscription)}";
 }

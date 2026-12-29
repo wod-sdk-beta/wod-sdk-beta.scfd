@@ -337,7 +337,8 @@ public sealed class OcharoContentSourceProvisioner
                 .Where(row => selection is not null || row.Setup == "default" || row.Status.Pipeline is not null)
                 .Select(row => row.Status)
                 .ToList();
-            return Result<OcharoStatus>.Ok(new(tenant.Id, channels));
+            var subscriptions = Value(await delivery.ListSubscriptionsAsync(tenant.Id, cancellationToken));
+            return Result<OcharoStatus>.Ok(new(tenant.Id, channels, [.. subscriptions.Where(item => item.Status != SubscriptionStatus.Archived)]));
         }
         catch (ProvisioningFailure failure) { return Result<OcharoStatus>.Fail(failure.Error); }
     }

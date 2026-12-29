@@ -82,6 +82,8 @@ public sealed class ServiceAccessTests
         await ExpectAsync(apiClient, havenFeed, HttpStatusCode.OK);
         await ExpectAsync(apiClient, eventsFeed, HttpStatusCode.NotFound);
         await ExpectAsync(apiClient, "/api/tenants", HttpStatusCode.Forbidden);
+        using (var listed = JsonDocument.Parse(await apiClient.GetStringAsync("/api/subscriptions")))
+            listed.RootElement.GetProperty("data").EnumerateArray().Select(row => row.GetProperty("id").GetString()).Should().Equal(haven.Subscription);
         SetToken("events", "harvest.events-read");
         await ExpectAsync(apiClient, eventsFeed, HttpStatusCode.OK);
         await ExpectAsync(apiClient, havenFeed, HttpStatusCode.NotFound);

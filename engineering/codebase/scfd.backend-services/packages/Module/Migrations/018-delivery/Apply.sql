@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS scfd.subscriptions (
     endpoint_state     text        NOT NULL DEFAULT 'healthy',
     created_at         timestamptz NOT NULL,
     last_read_at       timestamptz NULL,
+    -- The furthest event a pull of the tenant returned, a pair of subscription_event's (tx, id); zeros before the first.
+    last_read_tx       xid8        NOT NULL DEFAULT '0',
+    last_read_id       bigint      NOT NULL DEFAULT 0,
 
     CONSTRAINT pk_subscriptions PRIMARY KEY (id),
     CONSTRAINT fk_subscriptions_tenant FOREIGN KEY (tenant_id) REFERENCES scfd.tenants (id),

@@ -1,3 +1,4 @@
+import { countRussian, russianNoun } from '../../../../to-extract/foundation/i18n/PluralForms';
 import type { SubscribersTexts } from './EnglishSubscribers';
 
 /** Contains the Russian words of the subscribers page and of what its actions say. */
@@ -35,6 +36,14 @@ export const RussianSubscribers: SubscribersTexts = {
     selection: 'Выборка публикаций',
     tags: (tags) => `Теги · ${tags}`,
     keywords: (keywords) => `Ключевые слова · ${keywords}`,
+    readAt: (ago) => `читали ${ago}`,
+    neverRead: 'ещё не читали',
+    noneWaiting: 'новых событий нет',
+    waiting: (count, hasMore, ago) =>
+      (hasMore
+        ? `ждут не меньше ${countRussian(count, 'события', 'событий', 'событий')}`
+        : `${russianNoun(count, 'ждёт', 'ждут', 'ждут')} ${countRussian(count, 'событие', 'события', 'событий')}`) +
+      `, самое раннее пришло ${ago}`,
     onlyTag: (tag) => `только тег ${tag}`,
     only: (filter) => `только ${filter}`,
     sourceGone: 'Источника больше нет в этом рабочем пространстве',
