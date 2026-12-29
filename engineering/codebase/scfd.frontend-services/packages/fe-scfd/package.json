@@ -34,6 +34,7 @@
   },
   "scripts": {
     "build": "vite build && vue-tsc -p tsconfig.build.json",
+    "build:code": "vite build --no-emptyOutDir --logLevel error",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "lint": "eslint .",

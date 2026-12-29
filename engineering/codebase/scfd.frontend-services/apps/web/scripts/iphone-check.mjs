@@ -26,6 +26,7 @@ const output = 'node_modules/.playwright/iphone';
 const simctl = (...args) => execFileSync('xcrun', ['simctl', ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
 
 const demo = { mode: 'demo', logLevel: 'error', build: { outDir: `${output}/demo` } };
+execFileSync('pnpm', ['--filter', '@wod-sdk-beta/fe-scfd', 'build:code'], { stdio: 'inherit' });
 await build(demo);
 const server = await preview({ ...demo, preview: { port: Port, strictPort: true } });
 let askedAt = 0;

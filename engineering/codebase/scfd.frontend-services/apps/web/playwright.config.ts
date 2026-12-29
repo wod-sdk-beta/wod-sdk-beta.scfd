@@ -35,7 +35,9 @@ export default defineConfig({
     { name: 'webkit', workers: 2, use: { ...devices['Desktop Safari'] } },
   ],
   webServer: {
+    // The app reads the package's `dist/`, so its code is built first; its type files stay.
     command:
+      `pnpm --filter @wod-sdk-beta/fe-scfd build:code && ` +
       `pnpm exec vite build --logLevel error --config vite.browser.config.ts --mode demo --outDir ${demo} && ` +
       `pnpm exec vite preview --mode demo --outDir ${demo} --port ${port} --strictPort`,
     url: `http://localhost:${port}/`,

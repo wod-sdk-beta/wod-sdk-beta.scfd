@@ -895,8 +895,8 @@ them away and drops the demo client and its data.
 
 `browser/*.browser.ts` runs over the demo as it is built (`vite.browser.config.ts`, the shipped build plus
 `/harness.js`), because the dev server hides faults of the bundle and reloads every open page when a file changes. No
-window opens: Chromium runs without one, and Playwright's WebKit keeps its own out of Mission Control since 1.63. The
-package build must exist first (`pnpm build:packages`), as for `dev:demo`. From `apps/web`:
+window opens: Chromium runs without one, and Playwright's WebKit keeps its own out of Mission Control since 1.63. Each
+run builds the code of `fe-scfd` first, since the app reads its `dist/`. From `apps/web`:
 
 | When                                    | Command                                                           | Looks in                                |
 | --------------------------------------- | ----------------------------------------------------------------- | --------------------------------------- |
