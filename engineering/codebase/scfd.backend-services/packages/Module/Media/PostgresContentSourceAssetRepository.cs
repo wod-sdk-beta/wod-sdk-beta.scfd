@@ -28,7 +28,7 @@ internal sealed class PostgresContentSourceAssetRepository(
         $@"^https://([a-z0-9-]+\.)+({string.Join('|', hosts.Suffixes.Select(suffix => Regex.Escape(suffix[1..])))})(:443)?/")];
 
     /// <summary>Holds the order jobs are claimed in, over alias <c>a</c>: favicons first, then the longest due.</summary>
-    /// <remarks>The columns of <c>ix_source_assets_pending</c>: a claim reads the head of the queue alone.</remarks>
+    /// <remarks>The first columns of <c>ix_source_assets_pending</c>: a claim reads the head of the queue alone.</remarks>
     private const string ClaimOrder = "a.kind,a.retry_at,a.id";
 
     /// <summary>Holds how many due jobs one claim checks against their posts at most.</summary>
@@ -200,19 +200,24 @@ internal sealed class PostgresContentSourceAssetRepository(
             WITH RECURSIVE limits AS (
                 SELECT r.content_source_id,min(r.max_images) AS max_images
                 FROM unnest(@rule_sources,@rule_domains,@rule_limits) AS r(content_source_id,domain,max_images) GROUP BY r.content_source_id
-            ), head AS MATERIALIZED (
-                SELECT a.id,a.content_source_id,a.kind,a.origin_url,a.post_id,a.retry_at,sh.host,cs.platform_instance_type
-                FROM scfd.source_assets a JOIN scfd.content_source_settings s ON s.content_source_id=a.content_source_id
-                JOIN scfd.content_sources cs ON cs.id=s.content_source_id
+            ), sources AS MATERIALIZED (
+                SELECT s.content_source_id,s.catalog_key,sh.host,cs.platform_instance_type
+                FROM scfd.content_source_settings s JOIN scfd.content_sources cs ON cs.id=s.content_source_id
                 CROSS JOIN LATERAL (SELECT {HostOf("cs")} AS host) sh
                 LEFT JOIN scfd.host_state h ON h.host_key=sh.host
-                -- The host the file is on, which a source's images need not share with its pages, keeps its own pace.
-                LEFT JOIN scfd.host_state f ON f.host_key=lower(substring(a.origin_url from '^https?://([^/?#:]+)'))
-                WHERE a.file_id IS NULL AND a.retry_at<=@now AND s.status='active' AND sh.host IS NOT NULL
-                    AND a.content_source_id=ANY(@eligible)
-                    AND (a.kind<>'favicon' OR NOT {CatalogGate.ContentSourceOff})
+                WHERE s.status='active' AND sh.host IS NOT NULL AND s.content_source_id=ANY(@eligible)
                     AND (h.paused_until IS NULL OR h.paused_until<=@now)
                     AND (h.retry_after_until IS NULL OR h.retry_after_until<=@now)
+            ), head AS MATERIALIZED (
+                SELECT a.id,a.content_source_id,a.kind,a.origin_url,a.post_id,a.retry_at,s.host,s.platform_instance_type
+                FROM scfd.source_assets a JOIN sources s ON s.content_source_id=a.content_source_id
+                -- The host the file is on, which a source's images need not share with its pages, keeps its own pace.
+                -- Split, not matched by a pattern: with that host waiting, every due job is asked for its host.
+                LEFT JOIN scfd.host_state f ON f.host_key=lower(split_part(split_part(a.origin_url,'/',3),':',1))
+                WHERE a.file_id IS NULL AND a.retry_at<=@now
+                    -- With no source to claim for, no job is read; with some, ix_source_assets_pending passes those of the others.
+                    AND EXISTS (SELECT 1 FROM sources) AND a.content_source_id=ANY(ARRAY(SELECT content_source_id FROM sources))
+                    AND (a.kind<>'favicon' OR NOT {CatalogGate.ContentSourceOff})
                     AND (f.next_allowed_at IS NULL OR f.next_allowed_at<=@now+@reach)
                 ORDER BY {ClaimOrder}
                 LIMIT @judged FOR UPDATE OF a SKIP LOCKED

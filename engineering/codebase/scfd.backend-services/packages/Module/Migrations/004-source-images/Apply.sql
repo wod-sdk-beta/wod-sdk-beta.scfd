@@ -37,8 +37,10 @@ CREATE TABLE IF NOT EXISTS scfd.source_assets (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS ux_source_assets_favicon ON scfd.source_assets (content_source_id) WHERE kind = 'favicon';
--- The order a claim takes the jobs in: 'favicon' sorts before 'image'.
-CREATE INDEX IF NOT EXISTS ix_source_assets_pending ON scfd.source_assets (kind, retry_at, id) WHERE file_id IS NULL;
+-- The order a claim takes the jobs in ('favicon' sorts before 'image'), then the source: a claim passes the jobs of a
+-- paused source without reading their rows.
+CREATE INDEX IF NOT EXISTS ix_source_assets_pending ON scfd.source_assets (kind, retry_at, id, content_source_id)
+    WHERE file_id IS NULL;
 
 -- Marks a post or a link with the transaction that last changed what the image queue reads of it. A transaction id and
 -- no time: one that commits late still has an id no pass has gone past.

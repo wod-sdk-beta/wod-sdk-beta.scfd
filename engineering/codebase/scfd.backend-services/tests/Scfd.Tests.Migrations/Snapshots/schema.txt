@@ -926,7 +926,7 @@ table scfd.source_assets
   constraint fk_source_assets_content_source FOREIGN KEY (content_source_id) REFERENCES scfd.content_sources(id) ON DELETE CASCADE
   constraint pk_source_assets PRIMARY KEY (id)
   constraint ux_source_assets_origin UNIQUE (content_source_id, kind, origin_url)
-  index CREATE INDEX ix_source_assets_pending ON scfd.source_assets USING btree (kind, retry_at, id) WHERE (file_id IS NULL)
+  index CREATE INDEX ix_source_assets_pending ON scfd.source_assets USING btree (kind, retry_at, id, content_source_id) WHERE (file_id IS NULL)
   index CREATE UNIQUE INDEX ux_source_assets_favicon ON scfd.source_assets USING btree (content_source_id) WHERE (kind = 'favicon'::text)
 table scfd.source_image_policy
   column collect_after timestamp with time zone
@@ -1085,6 +1085,7 @@ table scfd.subjects
   constraint ck_subjects_type CHECK ((subject_type = ANY (ARRAY['event'::text, 'listing'::text])))
   constraint fk_subjects_merged_into FOREIGN KEY (merged_into) REFERENCES scfd.subjects(id)
   constraint pk_subjects PRIMARY KEY (id)
+  index CREATE INDEX ix_subjects_last_seen ON scfd.subjects USING btree (last_seen_at DESC, id) WHERE (merged_into IS NULL)
   index CREATE INDEX ix_subjects_listing_item ON scfd.subjects USING btree (COALESCE(((facts -> 'item'::text) -> 'rooms'::text), 'null'::jsonb), COALESCE(((facts -> 'item'::text) -> 'floor'::text), 'null'::jsonb), COALESCE(((facts -> 'item'::text) -> 'floors'::text), 'null'::jsonb)) WHERE ((subject_type = 'listing'::text) AND (merged_into IS NULL))
   index CREATE INDEX ix_subjects_merged_into ON scfd.subjects USING btree (merged_into) WHERE (merged_into IS NOT NULL)
   index CREATE INDEX ix_subjects_open ON scfd.subjects USING btree (subject_type, last_seen_at DESC) WHERE (merged_into IS NULL)
@@ -1146,6 +1147,8 @@ table scfd.subscriptions
   column id uuid not null
   column is_ai_wanted boolean not null default false
   column last_read_at timestamp with time zone
+  column last_read_id bigint not null default 0
+  column last_read_tx xid8 not null default '0'::xid8
   column max_staleness interval
   column mode_type text not null
   column name text

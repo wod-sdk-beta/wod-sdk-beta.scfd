@@ -38,7 +38,7 @@ public static class ScfdStoreStartupExtensions
         StoreProbe probe;
         await using (var connection = await connections.CreateOpenAsync(cancellationToken))
             probe = await StoreSelfTest.ProbeBeforeMigrationAsync(connection, cancellationToken);
-        ThrowIfRefused(probe);
+        ThrowIfRefused(StoreSelfTest.Evaluate(probe));
 
         var runner = services.GetRequiredService<IMigrationSetRegistry>().GetRunner(ScfdModuleConstants.MigrationSetName);
         var applied = (await runner.ApplyPendingAsync(appliedBy, cancellationToken)).ValueOrThrow();
@@ -47,7 +47,7 @@ public static class ScfdStoreStartupExtensions
 
         await using (var connection = await connections.CreateOpenAsync(cancellationToken))
             probe = await StoreSelfTest.ProbeAfterMigrationAsync(connection, probe, cancellationToken);
-        ThrowIfRefused(probe);
+        ThrowIfRefused(StoreSelfTest.Evaluate(probe));
         await EnsureCapturePartitionsAsync(services, cancellationToken);
         await services.GetRequiredService<IContentSourceImagePolicyRepository>().EnsureCutoffAsync(cancellationToken);
 
@@ -98,12 +98,19 @@ public static class ScfdStoreStartupExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         RequireFiles(services);
+        ThrowIfRefused(await services.ListScfdStoreFailuresAsync(cancellationToken));
+    }
 
+    /// <summary>Lists what a migrated store fails of the checks, without changing it; empty when none.</summary>
+    internal static async Task<IReadOnlyList<string>> ListScfdStoreFailuresAsync(this IServiceProvider services, CancellationToken cancellationToken)
+    {
         var connections = services.GetRequiredKeyedService<IDbConnectionFactory>(ScfdModuleConstants.ServiceKey);
         await using var connection = await connections.CreateOpenAsync(cancellationToken);
         var probe = await StoreSelfTest.ProbeBeforeMigrationAsync(connection, cancellationToken);
-        ThrowIfRefused(probe);
-        ThrowIfRefused(await StoreSelfTest.ProbeAfterMigrationAsync(connection, probe, cancellationToken));
+        var failures = StoreSelfTest.Evaluate(probe);
+
+        // The second probe calls pg_trgm, which a store the first one refuses may not reach.
+        return failures.Count > 0 ? failures : StoreSelfTest.Evaluate(await StoreSelfTest.ProbeAfterMigrationAsync(connection, probe, cancellationToken));
     }
 
     /// <summary>Refuses a boot with no Files upload broker bound.</summary>
@@ -116,10 +123,8 @@ public static class ScfdStoreStartupExtensions
                 + "a test host calls services.AddFakeFiles() from WoD.Sdk.Beta.Be.Files.Testing.");
     }
 
-    private static void ThrowIfRefused(StoreProbe probe)
+    private static void ThrowIfRefused(IReadOnlyList<string> failures)
     {
-        var failures = StoreSelfTest.Evaluate(probe);
-
         if (failures.Count > 0)
             throw new InvalidOperationException(StoreSelfTest.Describe(failures));
     }

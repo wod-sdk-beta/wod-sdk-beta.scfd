@@ -61,7 +61,8 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 - `SnakeCaseEnum.ReadStored` reads leniently: the snake_case form, or in a row an older writer left the member's own name (`RateLimited`);
   text naming neither, comma-separated names included, and null text read as no value.
 - `StoreJson` keeps a jsonb column reading as its API model does.
-- `VerifyScfdStoreAsync` checks the store without changing it; a deployed host calls it after the migration-level check.
+- `VerifyScfdStoreAsync` checks the store without changing it; a deployed host calls it after the migration-level check, and
+  a host verb asks the same checks.
 
 ## Content repositories
 

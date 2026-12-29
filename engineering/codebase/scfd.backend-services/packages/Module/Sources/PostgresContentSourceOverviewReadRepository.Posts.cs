@@ -1,5 +1,6 @@
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Posts.Constants;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -14,6 +15,85 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 /// <summary>Holds the reads of a source's post list: the newest-first list and the scan-and-hydrate page.</summary>
 internal static partial class PostgresContentSourceOverviewReadRepository
 {
+    /// <summary>The column of <see cref="PostsSql"/> that holds the source of the duplicate reference link.</summary>
+    private const int ReferenceContentSourceColumn = 24;
+
+    /// <summary>Selects what the filter set reads of every post of a source, or of the exact one.</summary>
+    internal static readonly string PostsScanSql = ScanSql("p.kind", "", "AND (CAST(@post_id AS uuid) IS NULL OR p.id=@post_id)");
+
+    /// <summary>Opens the command that reads the named posts of a source in full.</summary>
+    private static NpgsqlCommand ReadPosts(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid contentSourceId, Guid[] ids, bool isExact) =>
+        connection.Command(transaction, PostsSql, ("source", contentSourceId), ("ids", ids), ("exact", isExact),
+            ("images", PostQueryConstants.MaxPostImages),
+            ("asset_prefix", $"/api/content-sources/{contentSourceId:D}/{ContentSourceRouteConstants.Assets}/"));
+
+    /// <summary>Selects the named posts in full, each with its first link of the source, newest first.</summary>
+    private const string PostsSql = """
+        SELECT p.id,p.base->>'title',p.kind,p.status,p.revision,p.first_seen_at,p.last_updated_at,fc.pipeline_id,
+            (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
+                THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='start' LIMIT 1),
+            fl.url,
+            COALESCE(
+                (SELECT d->>'value' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
+                    THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='end' LIMIT 1),
+                (SELECT d->>'end' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'dates')='array'
+                    THEN p.base->'dates' ELSE '[]'::jsonb END) d WHERE d->>'roleType'='start' LIMIT 1)),
+            p.base->'postedAt'->>'value',
+            ARRAY(SELECT CASE WHEN a.file_id IS NULL THEN m.value->>'url'
+                    ELSE @asset_prefix || a.id::text END FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
+                    THEN p.base->'media' ELSE '[]'::jsonb END) WITH ORDINALITY m(value,position)
+                LEFT JOIN scfd.source_assets a ON a.content_source_id=@source AND a.kind='image' AND a.origin_url=m.value->>'url'
+                WHERE m.value->>'type'='image' AND m.value->>'url' IS NOT NULL
+                ORDER BY m.position LIMIT CASE WHEN p.kind='listing' THEN NULL ELSE @images END),
+            coalesce(nullif(p.base->'language'->>'code','und'),nullif(fl.locale,'')),
+            CASE WHEN p.kind='listing' THEN COALESCE(reading.fields,p.base)::text END,
+            dr.id,dr.post_id,dr.url,d.match,d.similarity,
+            CASE WHEN @exact THEN ARRAY(
+                SELECT f.flag
+                FROM jsonb_array_elements_text(
+                    CASE WHEN jsonb_typeof(reading.fields->'flags')='array' THEN reading.fields->'flags'
+                         WHEN jsonb_typeof(p.base->'flags')='array' THEN p.base->'flags'
+                         ELSE '[]'::jsonb END) f(flag)
+                WHERE f.flag IN ('source_warning:photos_not_extracted','source_warning:photos_incomplete')
+                   OR (f.flag='source_warning:phone_reveal_required' AND NOT EXISTS (
+                       SELECT 1 FROM jsonb_array_elements(
+                           CASE WHEN jsonb_typeof(reading.contacts)='array' THEN reading.contacts
+                                WHEN jsonb_typeof(p.base->'contacts')='array' THEN p.base->'contacts'
+                                ELSE '[]'::jsonb END) contact WHERE contact->>'type'='phone'))
+                UNION ALL
+                SELECT 'photo_copy_failed'
+                WHERE EXISTS (
+                    SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.base->'media')='array'
+                        THEN p.base->'media' ELSE '[]'::jsonb END) m
+                    JOIN scfd.source_assets a ON a.content_source_id=@source AND a.kind='image' AND a.origin_url=m->>'url'
+                    WHERE m->>'type'='image' AND a.file_id IS NULL AND a.outcome IS NOT NULL)
+            ) ELSE ARRAY[]::text[] END,
+            jsonb_path_query_first(p.base,'$.location.mentions[*] ? (@.type == "venue").text') #>> '{}',
+            jsonb_path_query_first(p.base,'$.location.mentions[*] ? (@.type == "city").text') #>> '{}',
+            CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
+                WHERE g.post_id=p.id AND g.content_source_id=@source) END,
+            dr.content_source_id
+        FROM scfd.posts p
+        JOIN LATERAL (
+            SELECT l.id,l.url,l.locale,l.url_key FROM scfd.post_links l WHERE l.post_id=p.id AND l.content_source_id=@source
+            ORDER BY l.first_seen_at,l.id LIMIT 1
+        ) fl ON true
+        LEFT JOIN scfd.link_readings reading ON (p.kind='listing' OR @exact) AND reading.link_id=fl.id
+        LEFT JOIN scfd.post_duplicates d ON d.link_id=fl.id
+        LEFT JOIN scfd.post_links dr ON dr.id=d.reference_link_id
+            AND dr.retired_at IS NULL AND dr.url_key<>fl.url_key
+        -- Each post's first capture, read in one pass of the captures instead of one search per post.
+        LEFT JOIN (
+            SELECT DISTINCT ON (l.post_id) l.post_id,r.pipeline_id FROM scfd.post_links l
+            JOIN scfd.captures c ON c.link_id=l.id
+            LEFT JOIN scfd.runs r ON r.id=c.run_id
+            WHERE l.content_source_id=@source AND l.post_id=ANY(@ids)
+            ORDER BY l.post_id,c.captured_at,c.id
+        ) fc ON fc.post_id=p.id
+        WHERE p.merged_into IS NULL AND p.id=ANY(@ids)
+        ORDER BY p.first_seen_at DESC,p.id DESC
+        """;
+
     /// <summary>Reads a source's newest posts with their images and listing summaries.</summary>
     /// <param name="connection">The open connection.</param>
     /// <param name="source">The source.</param>
@@ -156,5 +236,28 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         var offer = listing.Offers.FirstOrDefault();
         return new(listing.Property.Type, listing.Unit.Rooms, listing.Unit.TotalAreaM2, listing.Unit.Floor,
             listing.Unit.BuildingFloors, listing.Place?.City, listing.Place?.District, offer?.TransactionType, offer?.PeriodType, offer?.Price);
+    }
+
+    /// <summary>Reads whether the post exists.</summary>
+    internal static async Task<bool> PostExistsAsync(NpgsqlConnection connection, Guid postId, CancellationToken ct) =>
+        await connection.ScalarAsync(null, "SELECT 1 FROM scfd.posts WHERE id=@post", ct, ("post", postId)) is not null;
+
+    /// <summary>Reads the post's revisions, newest first.</summary>
+    internal static async Task<List<PostRevisionModel>> ReadRevisionsAsync(NpgsqlConnection connection, Guid postId, CancellationToken ct)
+    {
+        await using var command = connection.Command(null,
+            "SELECT revision,at,updated_fields FROM scfd.post_revisions WHERE post_id=@post ORDER BY revision DESC",
+            ("post", postId));
+        var revisions = new List<PostRevisionModel>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            revisions.Add(new PostRevisionModel
+            {
+                Revision = reader.GetInt32(0),
+                At = reader.GetFieldValue<DateTimeOffset>(1),
+                UpdatedFields = reader.GetFieldValue<string[]>(2),
+            });
+
+        return revisions;
     }
 }

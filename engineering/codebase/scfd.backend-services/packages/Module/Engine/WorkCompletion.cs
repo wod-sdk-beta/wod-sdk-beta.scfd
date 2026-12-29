@@ -67,85 +67,24 @@ internal sealed class WorkCompletion(
         (RunReasonType? limit, int used) = await LimitAsync(connection, transaction, claim, now, ct);
         // A full run takes nothing more; a result fetched as the run met another limit is stored before the run stops.
         bool isFull = limit == RunReasonType.ItemLimit;
-        bool ok = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone;
+        bool ok = IsRead(result.OutcomeType);
         bool refused = IsRefusal(result.OutcomeType);
-        // A page that takes all of a second run's requests is out of any run's reach: it fails, or it would stop every run.
-        int maxRequests = claim.Frozen.Pipeline.Limits.MaxRequests ?? options.Value.MaxRequests;
-        if (result is { OutcomeType: FetchOutcomeType.FetchTimeout, IsDeferred: true } && claim.RequestsLeft == maxRequests
-            && result.ResourceUsage.Requests >= maxRequests
-            && await PostgresWorkItemRepository.WasLeftByLastRunAsync(connection, transaction, claim.Item, ct))
-            result = result with { IsDeferred = false, RetryAfter = null };
-        // It waits the run's duration limit from its first claim that found no broker; the run itself may be older.
-        if (result is { OutcomeType: FetchOutcomeType.CapabilityUnavailable, IsDeferred: true }
-            && !await PostgresWorkItemRepository.IsBrokerAwaitedAsync(connection, transaction, claim.Item.WorkItemId,
-                claim.Frozen.Pipeline.Limits.MaxDuration ?? options.Value.MaxDuration, now, ct))
-            result = result with { IsDeferred = false, RetryAfter = null };
+        result = await SettleDeferralAsync(connection, transaction, claim, result, now, ct);
         // An item whose host, model or broker was never asked for it is not yet read rather than failed.
         bool isNotYet = result is
         {
             OutcomeType: FetchOutcomeType.FetchTimeout or FetchOutcomeType.CapabilityUnavailable, IsDeferred: true, RetryAfter: not null,
         };
-        int captured = 0;
-        int created = 0;
-        int unchanged = 0;
-        Guid? detailLink = null;
-        var savedKeys = new HashSet<string>(StringComparer.Ordinal);
-        var refusals = new List<Exception>();
-        if (result.OutcomeType == FetchOutcomeType.Ok)
-        {
-            int remaining = claim.Frozen.Type == WorkType.PostPreviewCapture ? readings.Count
-                : Math.Max(0, (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems) - used);
-            foreach ((Capture capture, PostEnvelope envelope) in readings)
-            {
-                if (captured + unchanged == remaining)
-                    break;
-
-                (CaptureSaveResult? saved, Exception? refusal) =
-                    await SaveCaptureAsync(connection, transaction, claim.Item, source, capture, envelope, ct);
-                if (saved is null)
-                {
-                    refusals.Add(refusal!);
-                    trace.Refuse(capture, refusal!);
-                    continue;
-                }
-
-                detailLink ??= saved.LinkId;
-                if (saved.IsPostCreated)
-                    created++;
-                if (saved.IsUpdated)
-                    captured++;
-                else
-                    unchanged++;
-                savedKeys.Add(capture.ExternalKey);
-            }
-            // A capture neither saved nor refused was left out by the item limit.
-            if (captured + unchanged + refusals.Count < readings.Count || result.Captures.Count > readings.Count)
-                limit ??= RunReasonType.ItemLimit;
-            // A page whose every capture is refused fails its item, as any refused result does.
-            if (refusals.Count > 0 && captured + unchanged == 0)
-                throw refusals[0];
-        }
+        SavedReadings saved = result.OutcomeType == FetchOutcomeType.Ok
+            ? await SaveReadingsAsync(connection, transaction, claim, result, source, readings, used, trace, ct) : SavedReadings.None;
+        int captured = saved.Captured;
+        if (saved.IsCutShort)
+            limit ??= RunReasonType.ItemLimit;
         if (result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Unrecognized
             && result.CompletionReasonType is RunReasonType.ItemLimit or RunReasonType.PageLimit)
             limit ??= result.CompletionReasonType;
         if (ok)
-            foreach (LinkObservation observation in result.Links)
-            {
-                if (result.Captures.Count > 0 && !savedKeys.Contains(observation.ExternalKey))
-                    continue;
-                // A page found gone is evidence on the link the store holds for it, and on nothing when it holds none.
-                string? key = result.OutcomeType == FetchOutcomeType.Gone
-                    ? await PostgresLinkRepository.ReadStoredKeyAsync(connection, transaction, claim.Item.ContentSourceId, observation.ExternalKey,
-                        PostgresDiscoveryRepository.PayloadId(claim.Item, "discoveryId"), ct) : observation.ExternalKey;
-                if (key is null)
-                    continue;
-
-                Result<Guid> observed = await posts.ObserveLinkAsync(connection, transaction, claim.Item.ContentSourceId,
-                    observation with { ExternalKey = key }, claim.Item.RunId, ct);
-
-                if (observed is Result<Guid>.Failure failure)
-                    throw new StoreRefusalException(failure.Error);
-            }
+            await ObserveLinksAsync(connection, transaction, claim, result, saved.Keys, ct);
 
         // A link that could not be read moves on in the queue, so the links behind it are reached.
         if (!ok && !isNotYet && claim.Frozen.Type is WorkType.Check or WorkType.Refresh
@@ -156,7 +95,7 @@ internal sealed class WorkCompletion(
         int savedResults = 0;
         if (claim.Frozen.Type == WorkType.PostFollowUpCapture && !isFull && !isNotYet)
         {
-            await PostgresDiscoveryRepository.CompleteDetailAsync(connection, transaction, claim.Item, result.OutcomeType, detailLink,
+            await PostgresDiscoveryRepository.CompleteDetailAsync(connection, transaction, claim.Item, result.OutcomeType, saved.DetailLink,
                 now, result.RetryAfter is { } detailWait ? now + detailWait : null, ct);
             // After the capture's own time, so the pipeline whose run captured the listing stays its first.
             await sightings.RecordDetailAsync(connection, transaction, claim.Item, clock.UtcNow, ct);
@@ -188,48 +127,13 @@ internal sealed class WorkCompletion(
         }
         else if (limit is null && result.OutcomeType == FetchOutcomeType.Ok && claim.Frozen.Type != WorkType.PostFollowUpCapture)
         {
-            int max = (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems)
-                + (claim.Frozen.Pipeline.Limits.MaxPages ?? 100);
-            int existing = await PostgresWorkItemRepository.CountByRunAsync(connection, transaction, claim.Item.RunId, ct);
-            bool isPageLimit = false;
-            // New targets first, then the rest: the budget never goes to the same few known items.
-            foreach (StepTarget target in await RunPlanner.OrderForAdmissionAsync(connection, transaction, claim.Frozen, result.Next,
-                now, ct))
-            {
-                if (existing >= max)
-                {
-                    await PostgresRunRepository.SetCompletionReasonAsync(connection, transaction, claim.Item.RunId, RunReasonType.ItemLimit, ct);
-                    break;
-                }
-
-                RunPlanner.EnqueueResultType queued = await RunPlanner.EnqueueAsync(connection, transaction, claim.Frozen,
-                    claim.Item.RunId, target, now, ct);
-                isPageLimit |= queued == RunPlanner.EnqueueResultType.PageLimit;
-                if (queued == RunPlanner.EnqueueResultType.Enqueued)
-                {
-                    existing++;
-                    discovered++;
-                }
-            }
-            if (isPageLimit)
-                await PostgresRunRepository.SetCompletionReasonIfNoneAsync(connection, transaction, claim.Item.RunId, RunReasonType.PageLimit, ct);
+            discovered = await AdmitTargetsAsync(connection, transaction, claim, result.Next, now, ct);
         }
 
         if (resumableCapture)
             now = clock.UtcNow;
-        bool rateLimitedCapture = resumableCapture && result.OutcomeType == FetchOutcomeType.RateLimited;
-        bool gatedByExistingCooldown = rateLimitedCapture && result.ResourceUsage.Requests == 0 && result.RetryAfter is not null;
-        // An error pauses the lane as long as the fetch paused the host for it, which it names; a refusal always does.
-        bool pausesHost = !isNotYet && (refused || result.RetryAfter is not null)
-            && HostPauseRules.ShouldPauseHost(result.OutcomeType, httpStatus, result.RetryAfter);
-        if (pausesHost && !gatedByExistingCooldown)
-            await BackoffAsync(connection, transaction, claim, result, now, ct);
-        else if (ok && claim.Frozen.Type != WorkType.PostContentProcessing)
-            await PostgresHostRepository.ClearBackoffAsync(connection, transaction, claim.Item.HostKey, claim.Item.Lane,
-                result.OutcomeType == FetchOutcomeType.Ok && IsDetail(claim), now, ct);
-        DateTimeOffset? resumeAt = isNotYet ? now + result.RetryAfter : rateLimitedCapture && limit is null
-            ? await RateLimitedCaptureResumeAtAsync(connection, transaction, claim, result.RetryAfter, gatedByExistingCooldown, now, ct)
-            : null;
+        (DateTimeOffset? resumeAt, bool pausesHost) = await SettleHostAsync(connection, transaction, claim, result, httpStatus, isNotYet,
+            resumableCapture, limit, now, ct);
         bool deferred = resumeAt is not null;
         bool stopForHost = refused && pausesHost && !deferred || result.OutcomeType == FetchOutcomeType.NetworkError;
         if (storeOperation is int index)
@@ -238,18 +142,18 @@ internal sealed class WorkCompletion(
             {
                 WorkType.PostPreviewCapture => new StepOperationResult(Input: result.Next.Count, Output: discovered, Message: trace.Refused),
                 WorkType.PostContentProcessing => new StepOperationResult(Input: 1, Output: savedResults),
-                _ => new StepOperationResult(Input: readings.Count, Output: captured + unchanged,
+                _ => new StepOperationResult(Input: readings.Count, Output: captured + saved.Unchanged,
                     Message: result.OutcomeType is FetchOutcomeType.Gone ? RunStepTexts.MarkedGone.ToText() : trace.Refused),
             };
             trace.End(index, isFull ? new(StepOperationStatus.Skipped, Message: RunStepTexts.LimitBeforeSaving.ToText()) : measurement);
         }
         // The item and the run say why a capture was left out, each reason once.
-        LocalizableText? message = refusals.Select(RefusalMessage).Distinct().Aggregate(result.Message, (said, refusal) =>
+        LocalizableText? message = saved.Refusals.Select(RefusalMessage).Distinct().Aggregate(result.Message, (said, refusal) =>
             said is null ? refusal : RunStepTexts.Pair.ToText([("first", said), ("second", refusal)]));
         await PostgresWorkItemRepository.RecordResultAsync(connection, transaction, claim, result, new(
             State: deferred ? "queued" : ok ? "done" : refused ? "blocked" : "failed", IsDeferred: deferred, ResumeAt: resumeAt, IsOk: ok,
-            IsNotYet: isNotYet, Message: message, Captured: captured, Created: created, Unchanged: unchanged, Discovered: discovered,
-            Failed: (ok || deferred ? 0 : 1) + refusals.Count, HttpStatus: httpStatus, Operations: trace.Snapshot(),
+            IsNotYet: isNotYet, Message: message, Captured: captured, Created: saved.Created, Unchanged: saved.Unchanged, Discovered: discovered,
+            Failed: (ok || deferred ? 0 : 1) + saved.Refusals.Count, HttpStatus: httpStatus, Operations: trace.Snapshot(),
             CategoryPath: IsDetail(claim) ? PublishedCategoryPath(result.Captures) : null), now, ct);
         foreach ((string resource, long units) in new[] { ("requests", result.ResourceUsage.Requests), ("bytes", result.ResourceUsage.Bytes) })
         {
@@ -259,6 +163,162 @@ internal sealed class WorkCompletion(
             await PostgresRunRepository.AddResourceUsageAsync(connection, transaction, claim, resource, units, now, ct);
         }
 
+        string? verdict = await EndRunAsync(connection, transaction, claim, result, limit, stopForHost, isPaused: deferred && !isNotYet, now, ct);
+        await transaction.CommitAsync(ct);
+
+        return verdict == "failed";
+    }
+
+    /// <summary>Ends the deferral of a result that waiting longer would not help; any other result stays as it is.</summary>
+    private async Task<StepResult> SettleDeferralAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
+        StepResult result, DateTimeOffset now, CancellationToken ct)
+    {
+        // A page that takes all of a second run's requests is out of any run's reach: it fails, or it would stop every run.
+        int maxRequests = claim.Frozen.Pipeline.Limits.MaxRequests ?? options.Value.MaxRequests;
+        if (result is { OutcomeType: FetchOutcomeType.FetchTimeout, IsDeferred: true } && claim.RequestsLeft == maxRequests
+            && result.ResourceUsage.Requests >= maxRequests
+            && await PostgresWorkItemRepository.WasLeftByLastRunAsync(connection, transaction, claim.Item, ct))
+            result = result with { IsDeferred = false, RetryAfter = null };
+        // It waits the run's duration limit from its first claim that found no broker; the run itself may be older.
+        if (result is { OutcomeType: FetchOutcomeType.CapabilityUnavailable, IsDeferred: true }
+            && !await PostgresWorkItemRepository.IsBrokerAwaitedAsync(connection, transaction, claim.Item.WorkItemId,
+                claim.Frozen.Pipeline.Limits.MaxDuration ?? options.Value.MaxDuration, now, ct))
+            result = result with { IsDeferred = false, RetryAfter = null };
+
+        return result;
+    }
+
+    /// <summary>Saves the captures the run still has room for; a page whose every capture is refused throws.</summary>
+    private async Task<SavedReadings> SaveReadingsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
+        StepResult result, ContentSourceSettingsEntity? source, IReadOnlyList<(Capture Capture, PostEnvelope Envelope)> readings, int used,
+        StepTrace trace, CancellationToken ct)
+    {
+        int captured = 0;
+        int created = 0;
+        int unchanged = 0;
+        Guid? detailLink = null;
+        var savedKeys = new HashSet<string>(StringComparer.Ordinal);
+        var refusals = new List<Exception>();
+        int remaining = claim.Frozen.Type == WorkType.PostPreviewCapture ? readings.Count
+            : Math.Max(0, (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems) - used);
+        foreach ((Capture capture, PostEnvelope envelope) in readings)
+        {
+            if (captured + unchanged == remaining)
+                break;
+
+            (CaptureSaveResult? saved, Exception? refusal) =
+                await SaveCaptureAsync(connection, transaction, claim.Item, source, capture, envelope, ct);
+            if (saved is null)
+            {
+                refusals.Add(refusal!);
+                trace.Refuse(capture, refusal!);
+                continue;
+            }
+
+            detailLink ??= saved.LinkId;
+            if (saved.IsPostCreated)
+                created++;
+            if (saved.IsUpdated)
+                captured++;
+            else
+                unchanged++;
+            savedKeys.Add(capture.ExternalKey);
+        }
+        // A capture neither saved nor refused was left out by the item limit.
+        bool isCutShort = captured + unchanged + refusals.Count < readings.Count || result.Captures.Count > readings.Count;
+        // A page whose every capture is refused fails its item, as any refused result does.
+        if (refusals.Count > 0 && captured + unchanged == 0)
+            throw refusals[0];
+
+        return new(captured, created, unchanged, detailLink, savedKeys, refusals, isCutShort);
+    }
+
+    /// <summary>Records what a result says of its links, but for those whose capture was not saved.</summary>
+    private async Task ObserveLinksAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim, StepResult result,
+        HashSet<string> savedKeys, CancellationToken ct)
+    {
+        foreach (LinkObservation observation in result.Links)
+        {
+            if (result.Captures.Count > 0 && !savedKeys.Contains(observation.ExternalKey))
+                continue;
+            // A page found gone is evidence on the link the store holds for it, and on nothing when it holds none.
+            string? key = result.OutcomeType == FetchOutcomeType.Gone
+                ? await PostgresLinkRepository.ReadStoredKeyAsync(connection, transaction, claim.Item.ContentSourceId, observation.ExternalKey,
+                    PostgresDiscoveryRepository.PayloadId(claim.Item, "discoveryId"), ct) : observation.ExternalKey;
+            if (key is null)
+                continue;
+
+            Result<Guid> observed = await posts.ObserveLinkAsync(connection, transaction, claim.Item.ContentSourceId,
+                observation with { ExternalKey = key }, claim.Item.RunId, ct);
+
+            if (observed is Result<Guid>.Failure failure)
+                throw new StoreRefusalException(failure.Error);
+        }
+    }
+
+    /// <summary>Queues what a result found next, up to the run's budget, and says when a limit left some out.</summary>
+    /// <returns>How many targets were queued.</returns>
+    private async Task<int> AdmitTargetsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
+        IReadOnlyList<StepTarget> targets, DateTimeOffset now, CancellationToken ct)
+    {
+        int discovered = 0;
+        int max = (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems)
+            + (claim.Frozen.Pipeline.Limits.MaxPages ?? 100);
+        int existing = await PostgresWorkItemRepository.CountByRunAsync(connection, transaction, claim.Item.RunId, ct);
+        bool isPageLimit = false;
+        // New targets first, then the rest: the budget never goes to the same few known items.
+        foreach (StepTarget target in await RunPlanner.OrderForAdmissionAsync(connection, transaction, claim.Frozen, targets,
+            now, ct))
+        {
+            if (existing >= max)
+            {
+                await PostgresRunRepository.SetCompletionReasonAsync(connection, transaction, claim.Item.RunId, RunReasonType.ItemLimit, ct);
+                break;
+            }
+
+            RunPlanner.EnqueueResultType queued = await RunPlanner.EnqueueAsync(connection, transaction, claim.Frozen,
+                claim.Item.RunId, target, now, ct);
+            isPageLimit |= queued == RunPlanner.EnqueueResultType.PageLimit;
+            if (queued == RunPlanner.EnqueueResultType.Enqueued)
+            {
+                existing++;
+                discovered++;
+            }
+        }
+        if (isPageLimit)
+            await PostgresRunRepository.SetCompletionReasonIfNoneAsync(connection, transaction, claim.Item.RunId, RunReasonType.PageLimit, ct);
+
+        return discovered;
+    }
+
+    /// <summary>Pauses the claim's lane on its host, or clears what earlier failures left there.</summary>
+    /// <returns>When the item is asked again, null when it is not, and whether the result pauses the host.</returns>
+    private async Task<(DateTimeOffset? ResumeAt, bool PausesHost)> SettleHostAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        WorkClaim claim, StepResult result, int? httpStatus, bool isNotYet, bool resumableCapture, RunReasonType? limit, DateTimeOffset now,
+        CancellationToken ct)
+    {
+        bool rateLimitedCapture = resumableCapture && result.OutcomeType == FetchOutcomeType.RateLimited;
+        bool gatedByExistingCooldown = rateLimitedCapture && result.ResourceUsage.Requests == 0 && result.RetryAfter is not null;
+        // An error pauses the lane as long as the fetch paused the host for it, which it names; a refusal always does.
+        bool pausesHost = !isNotYet && (IsRefusal(result.OutcomeType) || result.RetryAfter is not null)
+            && HostPauseRules.ShouldPauseHost(result.OutcomeType, httpStatus, result.RetryAfter);
+        if (pausesHost && !gatedByExistingCooldown)
+            await BackoffAsync(connection, transaction, claim, result, now, ct);
+        else if (IsRead(result.OutcomeType) && claim.Frozen.Type != WorkType.PostContentProcessing)
+            await PostgresHostRepository.ClearBackoffAsync(connection, transaction, claim.Item.HostKey, claim.Item.Lane,
+                result.OutcomeType == FetchOutcomeType.Ok && IsDetail(claim), now, ct);
+        DateTimeOffset? resumeAt = isNotYet ? now + result.RetryAfter : rateLimitedCapture && limit is null
+            ? await RateLimitedCaptureResumeAtAsync(connection, transaction, claim, result.RetryAfter, gatedByExistingCooldown, now, ct)
+            : null;
+
+        return (resumeAt, pausesHost);
+    }
+
+    /// <summary>Ends the run's open work at a limit or its host's refusal, then pauses or finishes the run.</summary>
+    /// <returns>The run's verdict, or null when this call did not finish it.</returns>
+    private async Task<string?> EndRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim, StepResult result,
+        RunReasonType? limit, bool stopForHost, bool isPaused, DateTimeOffset now, CancellationToken ct)
+    {
         if (await PostgresWorkItemRepository.HasOpenAsync(connection, transaction, claim.Item.RunId, ct))
             limit ??= (await LimitAsync(connection, transaction, claim, now, ct)).Limit;
 
@@ -269,13 +329,12 @@ internal sealed class WorkCompletion(
 
         // The verdict comes with the terminal write, so only the transaction that finished the run judges it.
         string? verdict = null;
-        if (deferred && !isNotYet && !isEnded)
+        if (isPaused && !isEnded)
             await PostgresRunRepository.PauseForCooldownAsync(connection, transaction, claim.Item.RunId, ct);
         else
             verdict = await PostgresRunRepository.FinishAsync(connection, transaction, claim.Item.RunId, now, ct);
-        await transaction.CommitAsync(ct);
 
-        return verdict == "failed";
+        return verdict;
     }
 
     /// <summary>Saves one capture under a savepoint, so a capture the store refuses rolls back alone.</summary>
@@ -384,6 +443,9 @@ internal sealed class WorkCompletion(
     private static bool IsDetail(WorkClaim claim) =>
         claim.Frozen.Adapter.Steps.FirstOrDefault(step => step.Key == claim.Item.StepKey)?.RoleType == StepRoleType.Detail;
 
+    /// <summary>Tells whether the page was read, or found gone.</summary>
+    private static bool IsRead(FetchOutcomeType outcome) => outcome is FetchOutcomeType.Ok or FetchOutcomeType.Gone;
+
     internal static bool IsRefusal(FetchOutcomeType outcome)
     {
         return IsHostRefusal(outcome)
@@ -393,6 +455,21 @@ internal sealed class WorkCompletion(
     /// <summary>Tells whether the host refused the request itself, which says nothing about the page.</summary>
     internal static bool IsHostRefusal(FetchOutcomeType outcome) =>
         outcome is FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited;
+
+    /// <summary>Represents what saving a result's readings left in the store.</summary>
+    /// <param name="Captured">How many captures updated their link.</param>
+    /// <param name="Created">How many posts are new.</param>
+    /// <param name="Unchanged">How many captures held nothing new.</param>
+    /// <param name="DetailLink">The link of the first capture saved.</param>
+    /// <param name="Keys">The external keys of the captures saved.</param>
+    /// <param name="Refusals">Why each refused capture was refused.</param>
+    /// <param name="IsCutShort">Whether the item limit left captures out.</param>
+    private sealed record SavedReadings(int Captured, int Created, int Unchanged, Guid? DetailLink, HashSet<string> Keys,
+        IReadOnlyList<Exception> Refusals, bool IsCutShort)
+    {
+        /// <summary>Holds what a result without a page to save leaves.</summary>
+        internal static readonly SavedReadings None = new(0, 0, 0, null, [], [], false);
+    }
 
     /// <summary>Carries the post store's refusal of a capture or an observation, with its message.</summary>
     internal sealed class StoreRefusalException(AppError error) : Exception(error.Message)
