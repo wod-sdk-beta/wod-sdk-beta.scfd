@@ -6,25 +6,10 @@ namespace Scfd.Tests.Unit.Store;
 /// <summary>The markers of a migration file, which the migrator records and an older release is judged by.</summary>
 public sealed class MigrationMarkerTests
 {
-    /// <summary>The last file that was applied before the contract marker was asked for.</summary>
-    private const string LastUnmarked = "091";
-
     private const string Marker = "-- @contract since=";
 
     /// <summary>The first release that no longer reads what each contract file removes, by file.</summary>
-    private static readonly Dictionary<string, string> Releases = new()
-    {
-        ["092-host-source-availability"] = "v0.4.32",
-        ["102-robots-per-origin"] = "v0.4.32",
-        ["103-scope-first-seen"] = "v0.4.32",
-        ["104-subject-names"] = "v0.4.30",
-        ["106-stored-member-names"] = "v0.4.1",
-        ["108-subject-name-index"] = "v0.4.30",
-        ["109-post-search-terms"] = "v0.4.32",
-        ["111-overview-count-indexes"] = "v0.4.32",
-        ["114-drop-source-pause"] = "v0.4.32",
-        ["116-drop-enumeration-complete"] = "v0.4.32",
-    };
+    private static readonly Dictionary<string, string> Releases = [];
 
     [Fact]
     public void Apply_ShouldNameTheFirstReleaseThatCanRunIt_WhenTheFileIsAContract()
@@ -50,8 +35,7 @@ public sealed class MigrationMarkerTests
     }
 
     private static Dictionary<string, string> Files() => typeof(ScfdModuleAssembly).Assembly.GetManifestResourceNames()
-        .Where(name => name.StartsWith("Migrations/", StringComparison.Ordinal) && name.EndsWith("/Apply.sql", StringComparison.Ordinal)
-            && string.CompareOrdinal(name["Migrations/".Length..][..3], LastUnmarked) > 0)
+        .Where(name => name.StartsWith("Migrations/", StringComparison.Ordinal) && name.EndsWith("/Apply.sql", StringComparison.Ordinal))
         .ToDictionary(name => name, Read);
 
     private static string Read(string resource)

@@ -137,16 +137,18 @@ public sealed class StoreBootTests
     }
 
     [Fact]
-    public async Task EnsureCapturePartitions_ShouldFollowTheDatabasesClock_WhenAnOlderReleasePassesNoTime()
+    public async Task EnsureCapturePartitions_ShouldAddOnlyTheMissingMonths_WhenAskedFurtherAhead()
     {
         await using var host = await StartFarOffAsync();
         const string count = "SELECT count(*) FROM pg_inherits WHERE inhparent = 'scfd.captures'::regclass";
         long before = await host.ScalarAsync<long>(count);
 
-        var created = await host.ScalarAsync<int>("SELECT scfd.ensure_capture_partitions(5)");
-        var again = await host.ScalarAsync<int>("SELECT scfd.ensure_capture_partitions(5)");
+        string further = $"SELECT scfd.ensure_capture_partitions(5, '{FarOff:yyyy-MM-dd HH:mm:ss}Z')";
 
-        created.Should().Be(2, "001 already made the current month and three ahead");
+        var created = await host.ScalarAsync<int>(further);
+        var again = await host.ScalarAsync<int>(further);
+
+        created.Should().Be(2, "startup already made the month of its clock and three ahead");
         again.Should().Be(0);
         (await host.ScalarAsync<long>(count)).Should().Be(before + 2);
     }

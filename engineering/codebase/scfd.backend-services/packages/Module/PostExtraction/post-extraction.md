@@ -51,8 +51,8 @@ type `event`.
 - Scrub: `title` and `text` pass `../Tagging/PhoneScrub` first (a phone becomes `[phone]`), as do the attribute lines;
   the quote corpus is built from the scrubbed text, so a quote can never hold a number the prompt did not. The listing
   schema has no field for a name, phone or contact. `extract-listing` is at version 2 of its schema, replaced in place
-  under the same use case key: the `extract prompt` verb refreshes a stored older code schema (the SQL checks of 013,
-  014 and 017 name the key).
+  under the same use case key: the `extract prompt` verb refreshes a stored older code schema (the SQL checks
+  of `016-post-processing` and `017-subjects` name the key).
 - Normalizing: `PostExtractionDefinitions.Parse` runs `AnswerNormalizer`, SCFD's rules over the generic
   [answer repair](../../../to-extract/ai/packages/Abstractions/README.md#answer-repair), before the strict read, so a model
   value the schema lacks no longer discards the answer. A value outside an enum becomes `unsure` (else `unknown`, else `null`

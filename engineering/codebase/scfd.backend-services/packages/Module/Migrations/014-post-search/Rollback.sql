@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS scfd.search_matches;
+DROP TABLE IF EXISTS scfd.search_snapshots;
+DROP TRIGGER IF EXISTS trg_posts_move_search_terms ON scfd.posts;
+DROP TRIGGER IF EXISTS trg_posts_write_search_terms ON scfd.posts;
+DROP FUNCTION IF EXISTS scfd.write_post_search_terms();
+DROP TABLE IF EXISTS scfd.post_search_terms;
+DROP FUNCTION IF EXISTS scfd.stated_listing(text, jsonb);
+DROP FUNCTION IF EXISTS scfd.search_terms(jsonb);
+DROP FUNCTION IF EXISTS scfd.search_metadata(jsonb);
+DROP FUNCTION IF EXISTS scfd.search_event_spans(jsonb, jsonb);
+DROP FUNCTION IF EXISTS scfd.search_date_boundary(text, boolean);

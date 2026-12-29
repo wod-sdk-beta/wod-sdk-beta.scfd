@@ -16,7 +16,7 @@ public sealed partial class SourceNameTests
         ("Module/Tagging/ContactScrub.cs", "t.me", "that handle's link form"),
         ("Module/Tagging/PhoneScrub.cs", "Telegram", "the messenger label any author writes beside a phone number"),
         ("SourceCollection.Aggregates/Sources/Constants/ContentSourceSettingsConstants.cs", "Telegram",
-            "a stored retention class, one of the rows migration 001 seeds"),
+            "a stored retention class, one of the rows 003-content-sources seeds"),
     ];
 
     [Fact]

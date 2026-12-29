@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS scfd.catalog_sources;
+DROP TABLE IF EXISTS scfd.content_source_categories;
+DROP TABLE IF EXISTS scfd.content_source_settings;
+DROP TABLE IF EXISTS scfd.content_sources;
+DROP TABLE IF EXISTS scfd.check_policies;
+DROP TABLE IF EXISTS scfd.retention_policies;
+DROP TYPE IF EXISTS scfd.robots_policy_type;
+DROP TYPE IF EXISTS scfd.content_source_status;
+DROP TYPE IF EXISTS scfd.content_source_read_method;
+DROP TYPE IF EXISTS scfd.platform_instance_type;
