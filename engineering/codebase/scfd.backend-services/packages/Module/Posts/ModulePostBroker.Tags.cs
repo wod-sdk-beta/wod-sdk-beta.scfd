@@ -52,6 +52,7 @@ internal sealed partial class ModulePostBroker
         bool done = record.Status == ExtractionStatus.Done && record.Tags is not null;
         string? before = done && record.Claim?.RunId is not null
             ? await PostgresPostTagsRepository.ReadExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct) : null;
+        var former = done ? await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, record.PostId, record.ContentHash, ct) : null;
         await PostgresPostTagsRepository.UpsertAnswerAsync(connection, transaction, record, done, now, ct);
 
         int? revised = null;
@@ -67,6 +68,8 @@ internal sealed partial class ModulePostBroker
                 before != await PostgresPostTagsRepository.ReadExtractionInputsAsync(connection, transaction, record.PostId, record.ContentHash, ct), now, ct);
         else if (done && current)
             await QueueExtractionAsync(connection, transaction, record.PostId, record.ContentHash, now, record.IsExplicit, isRepriced: false, ct);
+        if (current && former is not null)
+            await QueueReturnAsync(connection, transaction, record, former, now, ct);
         await (record.Claim is { } claim
             ? PostgresPostWorkRepository.SettleAsync(connection, transaction, claim, record.RetryAtUtc, record.Error, ct)
             : PostgresPostWorkRepository.SettleUnclaimedAsync(connection, transaction, record.PostId, PostTagsConstants.WorkKind, record.ContentHash,

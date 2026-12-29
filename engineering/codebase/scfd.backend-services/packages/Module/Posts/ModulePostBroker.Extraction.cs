@@ -93,6 +93,17 @@ internal sealed partial class ModulePostBroker
         return PostExtractionConstants.UseCaseFor(tags.SubjectType) is null;
     }
 
+    /// <summary>Queues a post back into the subjects that its former tags ruled out and its new ones do not.</summary>
+    /// <remarks>Its answer stands, so nothing extracts it again and no other write queues it.</remarks>
+    private async Task QueueReturnAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, ExtractionTags former,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        string[] returned = [.. PostExtractionConstants.RuledOutBy(former.SubjectType).Except(PostExtractionConstants.RuledOutBy(record.Tags!.SubjectType))];
+        if (extraction.IsResolvingSubjects && returned.Length > 0
+            && await PostgresSubjectRepository.HasAnswerAsync(connection, transaction, record.PostId, returned, ct))
+            await PostgresSubjectRepository.QueueAsync(connection, transaction, record.PostId, record.ContentHash, now, record.Claim?.RunId, force: true, ct);
+    }
+
     /// <summary>Queues the extraction a re-run's done tags lead to, carrying the run.</summary>
     private async Task QueueRerunExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, Guid runId,
         bool changed, DateTimeOffset now, CancellationToken ct)

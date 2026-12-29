@@ -9,6 +9,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 internal sealed record PostWorkClaim(Guid PostId, string Kind, byte[] ContentHash, int Attempts, string Owner, DateTimeOffset QueuedAt,
     Guid? RunId, bool IsExplicit);
 
+/// <summary>Represents work a scan found missing: the kind, and the post's revision and content at the scan.</summary>
+internal sealed record MissingPostWork(Guid PostId, int Revision, string Kind, byte[] ContentHash);
+
 /// <summary>Holds the claim, lease and settle SQL of <c>scfd.post_work</c> for every kind.</summary>
 /// <remarks>A re-queue of a claimed row must move <c>queued_at</c> on, or its claim's settle removes it.</remarks>
 internal static class PostgresPostWorkRepository
@@ -24,6 +27,9 @@ internal static class PostgresPostWorkRepository
         WHERE w.post_id=due.post_id AND w.kind=due.kind
         RETURNING w.post_id,w.kind,w.content_hash,w.attempts,w.queued_at,w.run_id,w.is_explicit
         """;
+
+    /// <summary>The most rows one transaction queues, so a post write never waits long behind a backfill.</summary>
+    private const int QueueChunk = 1000;
 
     /// <summary>The attempt from which a failing tags or extraction row is parked until it is queued again.</summary>
     private const int ParkingAttempts = 12;
@@ -53,6 +59,41 @@ internal static class PostgresPostWorkRepository
     internal static TimeSpan RetryDelayAfter(int attempts, TimeSpan retryDelay) =>
         retryDelay >= MaxRetryDelay / Math.Max(1, attempts) ? MaxRetryDelay : retryDelay * Math.Max(1, attempts);
 
+    /// <summary>Queues what a scan found missing, in chunks, each in a transaction under the posts lock.</summary>
+    /// <remarks>A post with another text since the scan was queued by that write, and stays as it queued it.</remarks>
+    /// <param name="connection">The open connection.</param>
+    /// <param name="missing">What the scan found.</param>
+    /// <param name="isRestart">Whether a row queued for the same text starts over, a given up one included.</param>
+    /// <param name="now">The time to stamp.</param>
+    /// <param name="dueAt">When the rows may first be claimed.</param>
+    /// <param name="ct">A token to cancel the operation.</param>
+    /// <returns>The number of rows queued; a row a worker holds stays as it is and is not counted.</returns>
+    internal static async Task<int> QueueMissingAsync(NpgsqlConnection connection, IReadOnlyList<MissingPostWork> missing, bool isRestart,
+        DateTimeOffset now, DateTimeOffset dueAt, CancellationToken ct)
+    {
+        int queued = 0;
+        foreach (var chunk in missing.Chunk(QueueChunk))
+        {
+            await using var transaction = await connection.BeginTransactionAsync(ct);
+            await connection.LockPostsAsync(transaction, ct);
+            queued += await connection.ExecuteAsync(transaction, $"""
+                INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
+                SELECT p.id,m.kind,m.hash,@now,@due FROM unnest(@posts,@revisions,@kinds,@hashes) AS m(post_id,revision,kind,hash)
+                JOIN scfd.posts p ON p.id=m.post_id AND (p.revision=m.revision OR {PostTagsContent.SqlHash("p.base")}=m.hash)
+                WHERE p.merged_into IS NULL AND p.purged_at IS NULL
+                  AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE m.kind='{PostTagsConstants.WorkKind}' AND t.post_id=p.id AND t.content_hash=m.hash AND t.status='done')
+                  AND NOT EXISTS(SELECT 1 FROM scfd.post_extractions e WHERE e.post_id=p.id AND e.content_hash=m.hash AND e.use_case=m.kind AND e.status='done')
+                ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
+                    not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
+                WHERE scfd.post_work.lease_owner IS NULL AND (@restart OR scfd.post_work.content_hash<>EXCLUDED.content_hash)
+                """, ct, ("restart", isRestart), ("posts", chunk.Select(work => work.PostId).ToArray()), ("revisions", chunk.Select(work => work.Revision).ToArray()),
+                ("kinds", chunk.Select(work => work.Kind).ToArray()), ("hashes", chunk.Select(work => work.ContentHash).ToArray()), ("now", now), ("due", dueAt));
+            await transaction.CommitAsync(ct);
+        }
+
+        return queued;
+    }
+
     /// <summary>Claims up to <paramref name="batch"/> due rows of the kinds under a lease, counting the attempt.</summary>
     internal static async Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(NpgsqlDataSource dataSource, IReadOnlyList<string> kinds, string owner,
         DateTimeOffset now, TimeSpan lease, int batch, CancellationToken ct)
@@ -75,6 +116,11 @@ internal static class PostgresPostWorkRepository
             WHERE post_id=@post AND kind=@kind AND lease_owner=@owner RETURNING queued_at=@queued
             """, ct, ("post", claim.PostId), ("kind", claim.Kind), ("owner", claim.Owner), ("queued", claim.QueuedAt), ("until", until)) is true;
     }
+
+    /// <summary>Locks a post's row until the transaction ends; whatever queues the row again waits for it.</summary>
+    internal static Task<int> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostWorkClaim claim, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, "SELECT 1 FROM scfd.post_work WHERE post_id=@post AND kind=@kind FOR UPDATE", ct,
+            ("post", claim.PostId), ("kind", claim.Kind));
 
     /// <summary>Reads when an operator asked for a claimed row: its re-run's start, else its tags' time.</summary>
     /// <remarks>The row's own queue time moves with every text change, so it never tells when the request came.</remarks>

@@ -15,6 +15,25 @@ Before switching a populated instance or lane to PostgreSQL 19, stop its writers
 Restore into a fresh volume. Preserve the migration history and events, then check search and route lookups before
 restarting workers. Keep the original volume until verification succeeds.
 
+A dump keeps each event's transaction number (`tx`) but not the cluster's transaction counter. Both event feeds (a
+subscription's pull and `GET /api/subjects/events`) read only rows below that counter, so a restored store hides
+events, and a subscriber's saved cursor skips every event written until the counter passes it. `pg_upgrade` keeps the
+counter. After a dump and restore, once the migrations have run and before any worker starts, move it past the stored
+numbers with `psql` in autocommit. A host refuses to start until then and names each feed that is behind. The verbs
+still run and `migrate check` does not report it, so run none that writes before the repair:
+
+```sql
+SET synchronous_commit = off;
+DO $$
+DECLARE
+    stored xid8 := greatest((SELECT max(tx) FROM scfd.subscription_event), (SELECT max(tx) FROM scfd.subject_events));
+BEGIN
+    WHILE pg_current_xact_id() <= stored LOOP
+        COMMIT;
+    END LOOP;
+END $$;
+```
+
 From `engineering/deployment/`, copy `.env.example` to the ignored `.env` and set independent local values; generate
 an operator key with `printf 'hv_%s\n' "$(openssl rand -hex 16)"`.
 
@@ -45,7 +64,6 @@ curl --fail http://127.0.0.1:8397/api/system/status
 | `SCFD_OLX_PROXY_PROFILE` · `SCFD_PROXY_PROFILES_JSON` | empty | `Scfd:Integrations:{OlxProxyProfile,ProxyProfilesJson}` |
 | `SCFD_OLX_PROXY_{SERVER,USERNAME,PASSWORD}` | empty | `Scfd:Integrations:OlxProxy:*`, the inline alternative to a profile |
 | `SCFD_FILES_URL` · `SCFD_FILES_KEY` | required · empty | `Scfd:Assets:Files:{BaseAddress,ApiKey}` (§ Files service); compose refuses to start without the URL |
-| `SCFD_INSTAGRAM_{ACCESS_TOKEN,PROFESSIONAL_ACCOUNT_ID,API_VERSION}` | empty | `Scfd:Instagram:{AccessToken,ProfessionalAccountId,ApiVersion}`, which the shipped host does not read ([Instagram](instagram.md)) |
 
 ## Local lanes
 
@@ -323,7 +341,7 @@ Check that the absent source's settings and historical data remain intact.
 ## Private source media
 
 The internal host queues icons for registered web sources with pipelines and copies HTTPS images from newly collected
-posts; the source media worker runs only while `Scfd:Worker:Enabled` is true, and only for sources whose package this
+posts, as any host of the module does that adds the worker (`packages/Module/Media/media.md`); the source media worker runs only while `Scfd:Worker:Enabled` is true, and only for sources whose package this
 host loaded. Images already copied stay readable without the package. Eligible images are on the source's own host or on the image domains its adapter declares
 (`AdapterDescriptor.Media`; OLX declares `olxcdn.com`, first 6 images of a post), a declared domain and its subdomains
 only, with the default port and no credentials in the URL. Requests use SCFD's robots policy and host pacing, and a
@@ -341,10 +359,12 @@ Each minute a pass looks for images that have no job yet. A host's first pass re
 only the posts and links changed since, by the transaction that last changed them (`images_tx`, migration `110`). A pass starts
 from the oldest transaction still open at the one before, so a change that commits late is read too. A source is read whole
 again when it is resumed or its package loads, when its host, its declared domains, its image limit or the cutoff changes, and
-after the database server restarts, since a restored store counts its transactions anew. A pass queues up to 500 images and
-leaves the rest to the next. A job deleted by hand comes back at the next whole read.
+after the database server restarts or a restored copy takes the store's place, since a restored store counts its transactions
+anew or lacks jobs of older ones. A pass queues up to 500 images and leaves the rest to the next. A job deleted by hand
+comes back at the next whole read.
 
-The collection cutoff is recorded when migration `023-source-image-policy` runs. Older posts with missing copies
+The collection cutoff is the time on SCFD's clock when a new store's first host with the worker on started, and the time of
+migration `023-source-image-policy` for a store that already held posts at migration `117`. Older posts with missing copies
 are deferred to the backlogged manual refresh.
 
 The copier records each attempt on the job (migration `020-asset-outcomes`): `outcome` and `finished_at` for every attempt,
@@ -616,8 +636,8 @@ Provider setup and protocols: [integration-providers.md](../research/integration
     server bills, while the 5 MiB response limit stays on the decoded page.
   - The route reads `robots.txt` once per host and day, not once per fetch, and keeps its proxy connections for the process.
 - CAPTCHA: `deploy.yml` declares no CAPTCHA key; configuring it on a target requires declaring its credential keys.
-- Instagram: the shipped host composes no collector (`Scfd.Api` never calls `AddScfdInstagram()`), so nothing reads the
-  connection keys `deploy.yml` declares; [instagram.md](instagram.md) covers a host that composes one.
+- Instagram: the host composes no collector, so `deploy.yml` and Compose declare no `Scfd:Instagram` setting. A host that
+  composes it needs a connection plus declared, unpaused publisher pipelines ([Instagram](instagram.md)).
 
 ## Wheelhouse
 
@@ -730,8 +750,8 @@ own verbs (every verb in the index but the built-in `migrate` and `config`):
 | Code | Means |
 |---|---|
 | `0` | done |
-| `1` | refused, not found, nothing to read, or a store error (every own verb but `help`): one stderr line ``<verb>: the store failed (…); check the database connection and run `migrate check`.``, no stack trace |
-| `2` | usage: the verb prints its usage on stderr; an unknown first word prints `Unknown verb '…'; nothing was started.` and the verb list, and builds no host, so nothing serves, no worker starts and the database is never opened |
+| `1` | refused, not found, nothing to read, or a store error (every own verb but `help`): the last stderr line is ``<verb>: the store failed (…); check the database connection and run `migrate check`.``, no stack trace |
+| `2` | usage: the verb prints its usage on stderr; an unknown first word prints `unknown verb '…'; known verbs: …` and builds no host, so nothing serves, no worker starts and the database is never opened |
 
 The built-in `migrate` and `config` keep core's codes and end stdout with a prefixed result line, not a bare JSON object:
 
@@ -740,16 +760,16 @@ The built-in `migrate` and `config` keep core's codes and end stdout with a pref
 | `migrate` | done or current | refused | failed: a script or the connection failed | busy: a migrator lock was not acquired in time | `migrate-result {json}` |
 | `config check` | consistent | refused: an invalid value, an unknown key or stranding | failed: the check could not finish, such as an unreachable database, or a usage error | | `config-result {json}` |
 
-- `VerbGuard`: a first argument is a verb when it matches a registered or built-in verb exactly; one that starts with `-`
-  or `/` or holds `=` is a host setting (a test host passes `--environment=Development`), and with no argument at all
-  the host serves.
+- Core's `ServiceHost`: a first argument is a verb when it matches a registered or built-in verb exactly; one that starts
+  with `-` is a host setting (a test host passes `--environment=Development`), and with no argument at all the host serves.
+  Any other first word is refused; a bare `Key=value` or `/Key` gets the hint to write it as `--Key=value`.
 - `help` lists the verbs in the order: the host's own verbs, then the built-in `migrate` and `config`, then `help`.
-- A store error a host verb lets through (`DbException`, `DbUpdateException` or `TimeoutException`) is one stderr line
-  naming the verb and the error's type and SQLSTATE, never its message, no stack trace, exit `1`; a `DbUpdateException`
-  reports the database's own inner error; any other exception still escapes, so a bug stays loud.
-- A cancelled verb exits `130` only through the test overload of `VerbGuard.RunAsync`, whose token reaches the verb; the
+- A store error a host verb lets through (`DbException`, `DbUpdateException` or `TimeoutException`) ends stderr with a line
+  naming the verb and the error's type and SQLSTATE, never its message, exit `1`; EF's own log of the failed call comes before
+  it, with the message left out. A `DbUpdateException` reports the database's own inner error; any other exception still
+  escapes, so a bug stays loud.
+- A cancelled verb exits `130` only through the test overload of `ServiceVerbList.RunAsync`, whose token reaches the verb; the
   process overload passes `CancellationToken.None` to `ServiceHost`, so a deployed verb is never cancelled this way.
-- The unknown-word check stands in for core: drop it once `ServiceHost` refuses a bare unknown word itself.
 
 ### A run stuck queued or running
 
@@ -841,8 +861,8 @@ The built-in `migrate` and `config` keep core's codes and end stdout with a pref
 
 The keys below are bound from target settings and validated at boot and by `config check`; a value outside its
 range fails both. The other keys are in their sections: service access (§ Shared API access), browser sign-in (§ Browser
-sign-in), `Scfd:Sources:Audience` (§ Source profiles), the other `Scfd:Assets:Files` keys (§ Files service), `Scfd:Integrations` and
-`Scfd:Instagram` (§ Integrations), `Scfd:PipelineStages` (§ Source stages), the spend guard
+sign-in), `Scfd:Sources:Audience` (§ Source profiles), the other `Scfd:Assets:Files` keys (§ Files service), `Scfd:Integrations`
+(§ Integrations), `Scfd:PipelineStages` (§ Source stages), the spend guard
 ([ai-operations.md](../development/ai-operations.md) § Spend guard) and the AI keys
 ([post-tags.md](../development/post-tags.md), [extraction.md](../development/extraction.md), [olx-ai.md](../development/olx-ai.md),
 and [subjects.md](../development/subjects.md) for `Scfd:Subjects:MatchModel`). `Ai:Module` selects no model: it holds the

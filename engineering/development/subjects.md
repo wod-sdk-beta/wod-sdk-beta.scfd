@@ -127,11 +127,12 @@ A host with `MatchModel` set asks one model question for an event post, under th
   told before the present text.
 - **A run that already passed** is history: only a post that states that very run by its dates, or the dates it was
   moved off, changes it; so does a postponement that moved it off its days when the posts are told again. When they are
-  told again and make no run of its days, it is withdrawn only if a post told then states those days: the resolving
-  post, unless it repeats itself, or one an undone merge gave back. A post told after such a run passed gets a run of
-  its own on a date that run once had. An update or a cancellation that names no date is about the nearest run ahead,
-  from the post's own date and within `UpdateWindowDays`; with none ahead it changes nothing. One exception: a
-  postponement that names a new date, with no run ahead, moves the nearest passed run that was not held or cancelled.
+  told again and make no run of its days, it is withdrawn only if a post told then states those days (the resolving
+  post, unless it repeats itself, or one an undone merge gave back) or a postponement moved it onto another run. A post
+  told after such a run passed gets a run of its own on a date that run once had. An update or a cancellation that names
+  no date is about the nearest run ahead, from the post's own date and within `UpdateWindowDays`; with none ahead it
+  changes nothing. One exception: a postponement that names a new date, with no run ahead, moves the nearest
+  passed run that was not held or cancelled.
 - **An update of several runs**: each stated date that no run has moves the nearest open run ahead, unless the date has
   passed. A run the post also names by its own date moves only to a later one ("from the 20th to the 27th", whichever is
   listed first). A postponement marks the moved runs; the place and status of any other update reach every run whose
@@ -143,7 +144,8 @@ A host with `MatchModel` set asks one model question for an event post, under th
   - the post's place and status move along; a changed statement wins over what others still state, a repeated one does not
   - a run on dates no live post states goes to the date a post states with no run of its own, else it is withdrawn; two runs
     never share the same dates
-  - a date an `announcement` or `update` states, whose run another post had moved, gets a run again once that post is gone
+  - a date an `announcement` or `update` states, whose run another post had moved, gets a run again once that post is
+    gone, lengthened by the other announcements as above
   - a place or status that no live post states any more falls back to what another post states, else the place is empty
     and the status `scheduled`
   - a `place` update that names no venue leaves the event's place alone; the parts another one leaves out stay
@@ -272,10 +274,12 @@ dotnet Scfd.Api.dll subjects report
   prediction: it stays predicted, the feed says nothing, and it is dropped once its day passes.
 - An update's place and status do not reach a cancelled run when its other date has passed (seed 400867). Whether a
   postponement's place reaches a run it names and cannot move is not decided.
-- 1 of 12,000 made-up histories ends in one of these, seed 400867: 1 of 2,100 plain (seeds from 400000 and 700000), none
-  of 4,200 with days passing (from 500000 and 800000), none of 1,900 shuffled (from 600000 and 900000), none of 1,900
-  with merges undone and none of 1,900 when a merged page also went and came back (both from 1000 and 20000). A seed
-  played alone plays the same every time; `SCFD_SUBJECT_SEEDS=500000:3000` makes `SubjectOrderTests` play a range.
+- 11 of 30,000 fresh made-up histories end wrong (seeds from 7000000 and 7400000 in each of the five plays): 2 plain, 4 with
+  days passing, none answered in another order, 5 with merges undone. Among them are: an update's place or status that
+  does not reach a second date it names (4200234, 5201849, 7001408), a longer run that is not restored when the update which
+  moved or cancelled it goes away after it began (4002204, 5000451), and an estimated date that a second pass changes
+  (6203706). A seed played alone plays the same every time; `SCFD_SUBJECT_SEEDS=500000:3000` makes `SubjectOrderTests`
+  play a range.
 - An event's name is the one of the post answered first, and a post edited twice is told with its last two texts only.
 - The author of a post with several pages, or one ever merged, who goes back to a text the post had before is not heard
   as making a new statement. When such a post shows an older text again its run stays where it is, but the run's `history` can

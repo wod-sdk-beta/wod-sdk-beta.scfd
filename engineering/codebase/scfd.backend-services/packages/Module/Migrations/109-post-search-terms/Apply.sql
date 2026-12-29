@@ -86,16 +86,22 @@ FROM (
 ) p CROSS JOIN LATERAL scfd.stated_listing(p.kind, p.doc) stated
 ON CONFLICT (post_id) DO NOTHING;
 
--- The few left out that their writer gave no row.
-INSERT INTO scfd.post_search_terms (post_id, listing_type, transaction_types, title, terms)
-SELECT p.id, stated.listing_type, stated.transaction_types, lower(btrim(p.doc->>'title')), scfd.search_terms(p.doc)
-FROM (
-    SELECT id, kind, base #> '{}' AS doc FROM scfd.posts
-    WHERE status = 'live' AND merged_into IS NULL AND purged_at IS NULL
-        AND NOT EXISTS (SELECT 1 FROM scfd.post_search_terms stored WHERE stored.post_id = posts.id)
-    OFFSET 0 FOR SHARE
-) p CROSS JOIN LATERAL scfd.stated_listing(p.kind, p.doc) stated
-ON CONFLICT (post_id) DO NOTHING;
+-- The few left out that their writer gave no row. A writer of several posts holds this lock (AdvisoryLocks.Posts) from its
+-- first write to its end, so none is left that waits for a post filled here while this waits for one of its own.
+DO $$
+BEGIN
+    PERFORM pg_advisory_xact_lock(hashtextextended('posts', 0));
+    INSERT INTO scfd.post_search_terms (post_id, listing_type, transaction_types, title, terms)
+    SELECT p.id, stated.listing_type, stated.transaction_types, lower(btrim(p.doc->>'title')), scfd.search_terms(p.doc)
+    FROM (
+        SELECT id, kind, base #> '{}' AS doc FROM scfd.posts
+        WHERE status = 'live' AND merged_into IS NULL AND purged_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM scfd.post_search_terms stored WHERE stored.post_id = posts.id)
+        OFFSET 0 FOR SHARE
+    ) p CROSS JOIN LATERAL scfd.stated_listing(p.kind, p.doc) stated
+    ON CONFLICT (post_id) DO NOTHING;
+END
+$$;
 
 -- The triggers write this table, so a plain build would hold every writer of a post. Rebuild on retry because an
 -- interrupted concurrent build can leave an invalid index.

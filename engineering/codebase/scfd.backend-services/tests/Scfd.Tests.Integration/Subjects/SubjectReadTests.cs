@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
@@ -100,6 +101,16 @@ public sealed class SubjectReadTests
         var predicted = next.Should().ContainSingle().Which;
         (predicted.SubjectId, predicted.CadenceType, predicted.Occurrence.IsPredicted, predicted.Occurrence.Starts, predicted.Posts)
             .Should().Be((created.SubjectId!.Value, CadenceType.Annual, true, new DateOnly(2027, 10, 19), 0L));
+    }
+
+    [Fact]
+    public async Task ListPosts_ShouldRefuseACursorWhoseKeyNoTextColumnHolds()
+    {
+        await using var host = await StartAsync();
+        var (post, resolved) = await host.EventAsync("fair", Event("Navoi Book Fair"));
+
+        (await host.Reads().ListPostsAsync(resolved.SubjectId!.Value, cursor: SubjectCursors.Posts(resolved.SubjectId!.Value, post, "2026\0")))
+            .Should().BeOfType<Result<CursorPage<SubjectPostModel>>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Validation);
     }
 
     [Fact]

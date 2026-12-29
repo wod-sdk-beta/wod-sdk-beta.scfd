@@ -36,7 +36,8 @@ internal static class SubjectCursors
         if (string.IsNullOrEmpty(cursor))
             return true;
         if (!PageTokenMapper.TryDecode(cursor, [typeof(Guid), typeof(Guid), typeof(string)], out var keys)
-            || keys[0] is not Guid owner || owner != subjectId || keys[1] is not Guid post || keys[2] is not string { Length: > 0 } key)
+            || keys[0] is not Guid owner || owner != subjectId || keys[1] is not Guid post
+            || keys[2] is not string { Length: > 0 } key || key.Contains('\0'))
             return false;
 
         (sortKey, postId) = (key, post);

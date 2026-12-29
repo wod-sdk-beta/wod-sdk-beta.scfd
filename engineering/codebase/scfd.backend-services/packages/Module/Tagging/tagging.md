@@ -26,6 +26,10 @@ tags subscriptions and later steps rely on — subject type, IAB domains, open E
     table at one instant, and one statement over several kinds sorted all of it for each claim
   - every queue statement moves `queued_at` on when it takes over a row a worker may hold, so a row re-queued meanwhile
     survives the older claim's settle, with its lease released; a row another worker claimed is not touched
+  - a statement over many stored posts (a backfill, a selector's queueing after its commit, a re-run) finds them without a
+    lock and queues them under the posts lock, only while each has the text it was found with (`QueueMissingAsync`, 1,000 a
+    transaction): an older text never takes the place of the one a write queued meanwhile, and no two writers take the rows
+    of several posts in two orders
   - a settle with no retry time removes the row; with one it sets `not_before` and `last_error`
   - the row settles by its claim, not by the text the worker read: a post edited after the row was queued still settles it
   - before each row the tags and extraction workers renew its lease (`RenewAsync`), so a batch may outlive the lease it was

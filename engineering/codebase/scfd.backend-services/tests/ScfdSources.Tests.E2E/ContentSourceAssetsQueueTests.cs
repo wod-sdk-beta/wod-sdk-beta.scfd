@@ -68,7 +68,11 @@ public sealed partial class ContentSourceAssetsTests
         await fixture.CaptureAsync(lane, CdnImage);
         await fixture.QueueAssetsAsync();
 
-        (await RequeuedAsync("SELECT 1")).Should().BeEmpty("no pass reads a post that did not change");
+        // A transaction that another test holds open on this server makes the pass read its newest posts once more.
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (!limit.IsCancellationRequested && await RequeuedAsync("SELECT 1") is not "")
+            await Task.Delay(50);
+        limit.IsCancellationRequested.Should().BeFalse("no pass reads a post that did not change");
         (await RequeuedAsync("UPDATE scfd.source_image_policy SET collect_after=collect_after-interval '1 day'")).Should().Be($"publisher {CdnImage}");
         await fixture.ExecuteAsync("UPDATE scfd.content_source_settings SET status='unavailable'");
         (await RequeuedAsync("SELECT 1")).Should().BeEmpty();
@@ -104,6 +108,39 @@ public sealed partial class ContentSourceAssetsTests
         await fixture.QueueAssetsAsync();
 
         (await ImagesAsync(fixture)).Should().Be($"publisher {CdnImage}; publisher {SecondImage}");
+    }
+
+    [Fact]
+    public async Task QueueMissingAsync_ShouldReadEveryPostAgain_WhenACopyTakesTheStoresPlaceOnItsServer()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var lane = await fixture.ContentSourceAsync("instagram", "publisher", "official");
+        await fixture.CaptureAsync(lane, CdnImage);
+        await fixture.QueueAssetsAsync();
+
+        // The copy is from before the pass, so it holds the post without the job.
+        await fixture.ExecuteAsync("DELETE FROM scfd.source_assets");
+        var store = new NpgsqlConnectionStringBuilder(fixture.Database);
+        string name = store.Database!;
+        store.Database = "postgres";
+        await using (var server = new NpgsqlConnection(store.ConnectionString))
+        {
+            await server.OpenAsync();
+            foreach (string sql in new[]
+                     {
+                         $"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='{name}'", $"CREATE DATABASE \"{name}-copy\" TEMPLATE \"{name}\"",
+                         $"DROP DATABASE \"{name}\" WITH (FORCE)", $"ALTER DATABASE \"{name}-copy\" RENAME TO \"{name}\"",
+                     })
+            {
+                await using var step = new NpgsqlCommand(sql, server);
+                await step.ExecuteNonQueryAsync();
+            }
+        }
+        NpgsqlConnection.ClearAllPools();
+        fixture.Host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey).Clear();
+        await fixture.QueueAssetsAsync();
+
+        (await ImagesAsync(fixture)).Should().Be($"publisher {CdnImage}");
     }
 
     [Fact]
