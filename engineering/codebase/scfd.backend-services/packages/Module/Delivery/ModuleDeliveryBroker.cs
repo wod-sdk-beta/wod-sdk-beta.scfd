@@ -27,6 +27,7 @@ internal sealed partial class ModuleDeliveryBroker(
     IEnumerable<IDeliveryPostFilter> filters,
     IEnumerable<ISelectorUpdateHook> hooks,
     ListingFieldMaps listingMaps,
+    ApplicationDeadlineMappers deadlineMappers,
     ILogger<ModuleDeliveryBroker> logger) : IDeliveryBroker
 {
     private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
@@ -105,7 +106,7 @@ internal sealed partial class ModuleDeliveryBroker(
         foreach (var row in await PostgresSubscriptionRepository.ReadEventsAsync(connection, subscriptionId, transactionId, rowId, limit + 1, cancellationToken))
         {
             var matched = row.Matched is null ? null : JsonSerializer.Deserialize<StoredMatch>(row.Matched, JsonOptionsConstants.Default);
-            var data = row.Payload is null ? (JsonElement?)null : RenderPayload(JsonSerializer.Deserialize<JsonElement>(row.Payload), subscription.Schema);
+            var data = row.Payload is null ? (JsonElement?)null : RenderPayload(JsonSerializer.Deserialize<JsonElement>(row.Payload), subscription.Schema, deadlineMappers);
             if (data is { } payload && matched?.Context is { } matchedContext)
                 data = WithContext(payload, matchedContext);
             rows.Add((row.TransactionId, row.Id, new DeliveryEvent
@@ -165,6 +166,7 @@ internal sealed partial class ModuleDeliveryBroker(
 
         var json = StoreJson.Write(selector);
         var judge = new SelectorJudge(connection, listingMaps, selector, stored.Schema, stored.Context, isPreparing: false);
+        IReadOnlyList<SelectorUpdateWrite>? followers = null;
 
         // The posts lock stops every post write, so the reading and judging run before it and only what moved runs again.
         if (!await PostgresSubscriptionRepository.IsSelectorStoredAsync(connection, null, subscriptionId, json, cancellationToken))
@@ -174,6 +176,7 @@ internal sealed partial class ModuleDeliveryBroker(
             if (WindowProblem(early) is { } tooMany) return Invalid<SelectorUpdateModel>(tooMany);
 
             await judge.JudgeAsync(null, early, cancellationToken);
+            followers = await PrepareHooksAsync(connection, subscriptionId, selector, window, cancellationToken);
         }
 
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -210,8 +213,9 @@ internal sealed partial class ModuleDeliveryBroker(
         var (newMatches, unmatched, rematched) = (written.GetValueOrDefault(DeliveryEventType.PostNew),
             written.GetValueOrDefault(DeliveryEventType.PostUnmatched), written.GetValueOrDefault(DeliveryEventType.PostChanged));
         await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, subscriptionId, next, json, window, (considered, newMatches, unmatched, rematched, pending), update.UpdatedBy, now, cancellationToken);
-        foreach (var hook in hooks)
-            await hook.OnUpdatingAsync(connection, transaction, window, cancellationToken);
+        // Another change stored this selector before the first read and took it back since: the hooks read under the lock.
+        foreach (var write in followers ?? await PrepareHooksAsync(connection, subscriptionId, selector, window, cancellationToken))
+            await write(transaction, cancellationToken);
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, subscriptionId, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
 
@@ -286,6 +290,8 @@ internal sealed partial class ModuleDeliveryBroker(
             await judge.JudgeAsync(null, await PostgresSubscriptionRepository.ReadSelectorCandidatesAsync(connection, null, since, cancellationToken), cancellationToken);
         }
 
+        var followers = await PrepareHooksAsync(connection, null, selector, since, cancellationToken);
+
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
 
@@ -317,8 +323,8 @@ internal sealed partial class ModuleDeliveryBroker(
             newMatches = await PostgresBackfillRepository.AppendRangeAsync(connection, transaction, id, matches, now, cancellationToken);
         }
         await PostgresSubscriptionRepository.InsertSelectorVersionAsync(connection, transaction, id, 1, json, since, (considered, newMatches, 0, 0, pending), null, now, cancellationToken);
-        foreach (var hook in hooks)
-            await hook.OnUpdatingAsync(connection, transaction, since, cancellationToken);
+        foreach (var write in followers)
+            await write(transaction, cancellationToken);
 
         var model = (await PostgresSubscriptionRepository.ReadAsync(connection, transaction, id, cancellationToken))!;
         await transaction.CommitAsync(cancellationToken);
@@ -376,6 +382,17 @@ internal sealed partial class ModuleDeliveryBroker(
         candidates.Count(candidate => !candidate.WasSeen) <= SelectorRules.MaxWindowPosts ? null
             : $"The window holds more than {SelectorRules.MaxWindowPosts} posts the subscription does not hold; narrow it.";
 
+    /// <summary>Asks each selector-change hook what the change stores with itself.</summary>
+    private async Task<IReadOnlyList<SelectorUpdateWrite>> PrepareHooksAsync(NpgsqlConnection connection, Guid? subscriptionId, SubscriptionSelector selector,
+        DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
+    {
+        var writes = new List<SelectorUpdateWrite>();
+        foreach (var hook in hooks)
+            writes.Add(await hook.OnPreparingAsync(connection, subscriptionId, selector, windowSinceUtc, cancellationToken));
+
+        return writes;
+    }
+
     /// <summary>Calls each selector-change hook after the commit; a failing hook is logged and ignored.</summary>
     private async Task RunHooksAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
     {
@@ -426,7 +443,7 @@ internal sealed partial class ModuleDeliveryBroker(
         catch (FormatException) { return false; }
     }
 
-    private static JsonElement RenderPayload(JsonElement payload, string? schema)
+    private static JsonElement RenderPayload(JsonElement payload, string? schema, ApplicationDeadlineMappers deadlineMappers)
     {
         if (schema != PostEnvelopeConstants.EventSchema || !payload.TryGetProperty("base", out var envelope)
             || envelope.ValueKind != JsonValueKind.Object) return payload;
@@ -437,7 +454,7 @@ internal sealed partial class ModuleDeliveryBroker(
         JsonElement mapped;
         if (stored is { } own && !own.TryGetProperty("mapping", out _))
             mapped = own;
-        else if (envelope.Deserialize<PostEnvelope>(JsonOptionsConstants.Default) is { } post && EventSchemaMapper.Map(post) is { } projection)
+        else if (envelope.Deserialize<PostEnvelope>(JsonOptionsConstants.Default) is { } post && EventSchemaMapper.Map(post, deadlineMappers) is { } projection)
             mapped = projection;
         else if (stored is { } fallback)
             mapped = fallback;

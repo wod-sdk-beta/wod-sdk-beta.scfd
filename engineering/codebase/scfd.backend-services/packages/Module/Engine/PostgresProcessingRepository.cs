@@ -13,6 +13,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 internal static class PostgresProcessingRepository
 {
     internal const string Step = "process";
+
+    /// <summary>Holds how long a reading without a result waits before it is asked about again.</summary>
+    internal static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(5);
+
     // Each in-scope link's current reading with no result under the stage's key, or a due retryable one that no
     // run of an active pipeline holds and no worker processes.
     private const string DueReadings = """
@@ -157,7 +161,7 @@ internal static class PostgresProcessingRepository
                 processed_at=CASE WHEN @result::jsonb IS NULL THEN NULL ELSE @now END,
                 next_ready_at=CASE WHEN @retryable THEN @retry ELSE 'infinity'::timestamptz END
             WHERE capture_id=@capture AND processor=@processor AND run_id=@run AND result IS NULL
-            """, ct, ("result", StoredText.CleanJson(output)), ("now", now), ("retry", now.AddMinutes(5)), ("retryable", canRetry),
+            """, ct, ("result", StoredText.CleanJson(output)), ("now", now), ("retry", now + RetryDelay), ("retryable", canRetry),
             ("capture", capture), ("processor", CaptureProcessors.ResultKey(frozen.Stage)), ("run", item.RunId));
     }
 

@@ -241,6 +241,23 @@ public sealed class ContentPackageCompositionRulesTests
         field.Message.Should().Contain(nameof(OlxLikeCategoryType)).And.Contain(sources);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Validate_ShouldRejectAnEnumBoundTwiceWithTwoSetKeys(bool isAcrossPackages)
+    {
+        var again = Binding<OlxLikeCategoryType>("market_site") with { CategorySetKey = "other_categories" };
+        ContentPackageDeclaration[] packages = isAcrossPackages
+            ? [Package(["market"], [("market_site", "market")], Binding<OlxLikeCategoryType>("market_site")), Package(["afisha"], [("afisha_website", "afisha")], again)]
+            : [Package(["market"], [("market_site", "market")], Binding<OlxLikeCategoryType>("market_site"), again, again)];
+
+        var field = Fields(ContentPackageCompositionRules.Validate(packages)).Should().ContainSingle(error => error.Code != "ForeignSource").Which;
+
+        field.Code.Should().Be("DuplicateKey");
+        field.Property.Should().Be("CategorySetKey");
+        field.Message.Should().Contain("market_site").And.Contain(nameof(OlxLikeCategoryType)).And.Contain("other_categories");
+    }
+
     [Fact]
     public void Validate_ShouldReportEveryProblemInOnePass_InDeclarationOrder()
     {

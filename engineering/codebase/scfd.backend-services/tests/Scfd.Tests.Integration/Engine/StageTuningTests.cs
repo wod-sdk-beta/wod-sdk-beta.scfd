@@ -2,10 +2,12 @@ using System.Text;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
 using WoD.Sdk.Beta.Be.Scfd.Steps;
@@ -319,6 +321,51 @@ public sealed class StageTuningTests
             .Should().HaveCount(2).And.OnlyContain(attempt => attempt.FinishedAtUtc != null, "no work goes on in a run that ended");
         (await host.ScalarAsync<string>("SELECT state FROM scfd.work_item WHERE id=@id", ("id", working.Item.WorkItemId))).Should().Be("blocked");
         (await host.ScalarAsync<string>("SELECT status FROM scfd.runs WHERE id=@id", ("id", run.Id))).Should().Be("failed");
+    }
+
+    [Fact]
+    public async Task PausedLane_ShouldKeepItsFailureCountAndKind_WhenAPageAskedForBeforeTheRefusalArrivesAfterIt()
+    {
+        await using var host = await StartAsync();
+        string catalog = PublishAds(host, Host, 6);
+        var parallel = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 2, parallel: 2)]);
+        var plain = await host.RegisterAsync(schedules: [PostPreviewCapture(walk: null), PostFollowUpCapture(batch: 4)],
+            pipelineScope: new() { Url = catalog });
+        await RunAsync(host, parallel.PipelineId, WorkType.PostPreviewCapture);
+        await RunAsync(host, plain.PipelineId, WorkType.PostPreviewCapture);
+        await RunAsync(host, parallel.PipelineId, WorkType.PostFollowUpCapture, drain: false);
+        await RunAsync(host, plain.PipelineId, WorkType.PostFollowUpCapture, drain: false);
+        using var scope = host.Services.CreateScope();
+        var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
+        // Two runs read the one lane: a refusal ends its own run, and the other's page is already under way.
+        var working = (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None))!;
+        var refused = (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Parallel, CancellationToken.None))!;
+        TimeSpan first = scope.ServiceProvider.GetRequiredService<IOptions<ScfdEngineOptions>>().Value.RefusalBackoff;
+
+        await RefuseAsync(refused);
+        await engine.ExecuteAsync(working, CancellationToken.None);
+
+        (await host.ScalarAsync<string>("SELECT state FROM scfd.work_item WHERE id=@id", ("id", working.Item.WorkItemId))).Should().Be("done");
+        (await LaneAsync()).Should().Be($"1 CaptchaTurnstile {first}", "a page asked for before the refusal says nothing of the host after it");
+        (await host.ScalarAsync<bool>("SELECT recovered_at IS NULL FROM scfd.host_lane")).Should().BeTrue();
+
+        host.Clock.Advance(first);
+        await RefuseAsync((await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None))!);
+
+        (await LaneAsync()).Should().Be($"2 CaptchaTurnstile {first * 2}", "the second refusal in a row waits twice as long");
+
+        async Task RefuseAsync(ScfdEngine.WorkClaim claim)
+        {
+            host.Fetcher.Set(claim.Item.Target, (_, _) => Task.FromResult(new FetchResponse
+            {
+                OutcomeType = FetchOutcomeType.Challenge, ChallengeType = ChallengeType.CaptchaTurnstile, ResourceUsage = new() { Requests = 1 },
+            }));
+            await engine.ExecuteAsync(claim, CancellationToken.None);
+        }
+
+        Task<string> LaneAsync() => host.ScalarAsync<string>(
+            "SELECT consecutive_failures||' '||coalesce(last_challenge_type,'-')||' '||(paused_until-@now) FROM scfd.host_lane",
+            ("now", host.Clock.GetUtcNow()));
     }
 
     [Fact]

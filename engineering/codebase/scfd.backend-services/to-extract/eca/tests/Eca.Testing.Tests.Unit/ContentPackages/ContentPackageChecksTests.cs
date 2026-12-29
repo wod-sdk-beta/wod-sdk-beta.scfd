@@ -207,6 +207,19 @@ public sealed class ContentPackageChecksTests
     }
 
     [Fact]
+    public void CategoryBindingsUnique_ShouldFail_AnEnumBoundTwiceWithTwoSetKeys()
+    {
+        var again = Binding<SampleExternalCategoryType>("alpha_website") with { CategorySetKey = "other_categories" };
+        var broken = Bound(Alpha, Binding<SampleExternalCategoryType>("alpha_website"), again, again);
+
+        var failures = ContentPackageChecks.CategoryBindingsUnique([broken]);
+
+        failures.Should().ContainSingle().Which.Should().StartWith("alpha_website: CategorySetKey: Give content source alpha_website one category set key")
+            .And.Contain("other_categories");
+        ContentPackageChecks.Valid([broken]).Should().BeEquivalentTo(failures);
+    }
+
+    [Fact]
     public void CategoryBindingsUnique_ShouldFail_ASourceThatBindsTwoEnums_WithinOnePackage()
     {
         var broken = Bound(Alpha, Binding<SampleExternalCategoryType>("alpha_website"), Binding<OtherExternalCategoryType>("alpha_website"));

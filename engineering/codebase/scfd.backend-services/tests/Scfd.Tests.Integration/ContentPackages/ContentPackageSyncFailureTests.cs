@@ -79,6 +79,7 @@ public sealed class ContentPackageSyncFailureTests
     [InlineData("a source of a foreign publisher")]
     [InlineData("a binding of a foreign source")]
     [InlineData("a null binding")]
+    [InlineData("an enum bound twice with two set keys")]
     public async Task Sync_ShouldFailAtTheCompositionStageBeforeFilesAndBeforeAnySql_WhenTheDeclarationsBreakARule(string breakage)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
@@ -128,6 +129,22 @@ public sealed class ContentPackageSyncFailureTests
         host.Parts.Sql.Statements.Should().BeEmpty();
         (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().Equal(before);
         host.Eligible.Ids.Should().BeEquivalentTo(previous);
+    }
+
+    [Fact]
+    public async Task Sync_ShouldNameTheDuplicateKeyAtTheCompositionStage_WhenOneEnumIsBoundUnderTwoSetKeys()
+    {
+        await using var connectionString = await SyncHost.CreateDatabaseAsync();
+        await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, configure: services =>
+            services.AddSingleton(Broken("an enum bound twice with two set keys")));
+
+        var error = (await host.SyncAsync()).ShouldFail();
+
+        error.StageType.Should().Be(ContentPackageSyncStageType.Composition);
+        error.Cause.Should().BeOfType<ValidationError>().Which.Failures.Should().ContainSingle().Which.Code.Should().Be("DuplicateKey");
+        host.Parts.FileUploads.Uploads.Should().Be(0, "no logo is sent for a set the sync refuses");
+        (await ContentStoreProbe.AllRowsAsync(connectionString)).Should().BeEmpty();
+        host.Eligible.Ids.Should().BeEmpty();
     }
 
     [Fact]
@@ -266,19 +283,11 @@ public sealed class ContentPackageSyncFailureTests
         host.Eligible.Ids.Should().BeEmpty();
     }
 
-    [Theory]
-    [InlineData("two members of one enum share a stored name")]
-    [InlineData("one enum is bound under two set keys")]
-    public async Task Sync_ShouldFailAtTheCategoriesStageAndWriteNothing_WhenTwoRowsClaimOneMember(string conflict)
+    [Fact]
+    public async Task Sync_ShouldFailAtTheCategoriesStageAndWriteNothing_WhenTwoMembersOfOneEnumShareAStoredName()
     {
         var key = new ContentSourceKey("conflict_site");
-        ContentSourceCategoryBinding[] bindings = conflict == "one enum is bound under two set keys"
-            ?
-            [
-                ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(key, "first_categories"),
-                ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(key, "second_categories"),
-            ]
-            : [ContentSourceCategoryBinding.Of<SameNameCategoryType>(key, "conflict_categories")];
+        ContentSourceCategoryBinding[] bindings = [ContentSourceCategoryBinding.Of<SameNameCategoryType>(key, "conflict_categories")];
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         await using var host = await SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, configure: services =>
             services.AddSingleton(PackageSamples.Package(
@@ -319,6 +328,12 @@ public sealed class ContentPackageSyncFailureTests
         "a binding of a foreign source" => PackageSamples.Package(
             [PackageSamples.Publisher("other_publisher", "Other")], [],
             [ContentSourceCategoryBinding.Of<OlxExternalCategoryType>(new ContentSourceKey(OlxConstants.SourceKey), "olx_uz_categories")]),
+        "an enum bound twice with two set keys" => PackageSamples.Package(
+            [PackageSamples.Publisher("other_publisher", "Other")], [PackageSamples.Source("other_site", "other_publisher")],
+            [
+                ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new ContentSourceKey("other_site"), "first_categories"),
+                ContentSourceCategoryBinding.Of<ContentPackageSyncTests.RoutedCategoryType>(new ContentSourceKey("other_site"), "second_categories"),
+            ]),
         "a null binding" => PackageSamples.Package([PackageSamples.Publisher("other_publisher", "Other")], [], [null!]),
         _ => throw new ArgumentOutOfRangeException(nameof(breakage)),
     };

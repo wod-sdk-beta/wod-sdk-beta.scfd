@@ -81,5 +81,5 @@ A source package's tests run `ContentPackageChecks.Valid` over the declarations 
 | `ReferencesResolve` | a source names no declared publisher, or a publisher or brand names no declared organization (across packages) |
 | `LogosValid` | a brand or publisher logo is not a well-formed SVG, or holds anything outside the plain SVG shapes (`LogoChecks` of the ECA contract); an empty logo is the spec check's |
 | `CategoryBindingsResolve` | a category binding names a source no package declares |
-| `CategoryBindingsUnique` | a source binds two enums, or one enum is bound to two sources, inside a package or across packages; one identical binding repeated passes |
+| `CategoryBindingsUnique` | a source binds two enums, or one enum under two set keys, or one enum is bound to two sources, inside a package or across packages; one identical binding repeated passes |
 | `CategoryRoutesDeclared` | a category binding names no enum, or a member of its enum carries no route |

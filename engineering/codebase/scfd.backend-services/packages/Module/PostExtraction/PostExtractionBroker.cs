@@ -160,13 +160,13 @@ internal sealed partial class PostExtractionBroker(
 
                 // A re-run's row needs only its subject type's tags; any other row needs a wanted pair.
                 if (subject is not { IsCurrent: true } || !subject.IsAllowed(claim.IsExplicit) || tags is null || !PostTagsContent.HasContent(subject.Post.Base)
-                    || (claim.RunId is null
-                        ? PostExtractionDemand.Match(await ReadWantedAsync(cancellationToken), tags.SubjectType, tags.Domains)
-                        : PostExtractionConstants.UseCaseFor(tags.SubjectType)) != claim.Kind)
+                    || claim.RunId is not null && PostExtractionConstants.UseCaseFor(tags.SubjectType) != claim.Kind)
                 {
                     await PostgresPostWorkRepository.SettleAsync(dataSource, claim, null, null, cancellationToken);
                     continue;
                 }
+                if (claim.RunId is null && await RemoveUnwantedAsync(claim, tags, cancellationToken))
+                    continue;
                 // A save, a backfill or a crash before the answer was stored queues a text that had its last invalid answer.
                 if (await OpenRoutesAsync(subject, claim, cancellationToken) is not { } routes)
                 {
@@ -189,12 +189,27 @@ internal sealed partial class PostExtractionBroker(
         return claims.Count;
     }
 
-    /// <summary>Reads the pairs wanted now: a selector may have asked again for a row since its batch was claimed.</summary>
-    private async Task<IReadOnlyList<PostExtractionWant>> ReadWantedAsync(CancellationToken ct)
+    /// <summary>Removes a claimed row no pair wants now; false when a selector asked for it again since the claim.</summary>
+    private async Task<bool> RemoveUnwantedAsync(PostWorkClaim claim, ExtractionTags tags, CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
+        async Task<bool> IsWantedAsync() =>
+            PostExtractionDemand.Match(await gate.WantedAsync(connection, ct), tags.SubjectType, tags.Domains) == claim.Kind;
 
-        return await gate.WantedAsync(connection, ct);
+        if (await IsWantedAsync())
+            return false;
+
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        // A selector's change takes the lock of each row it asks for: the pairs read under it hold until the row is gone.
+        await PostgresPostWorkRepository.LockAsync(connection, transaction, claim, ct);
+
+        if (await IsWantedAsync())
+            return false;
+
+        await PostgresPostWorkRepository.SettleAsync(connection, transaction, claim, null, null, ct);
+        await transaction.CommitAsync(ct);
+
+        return true;
     }
 
     /// <summary>Lists the routes the row's text may still ask with this prompt and these models; null once given up.</summary>

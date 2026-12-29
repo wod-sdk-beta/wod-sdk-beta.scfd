@@ -71,14 +71,14 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
                 };
 
             result = await broker.ReadTracedAsync(username, pageSize, after, context, cancellationToken);
+            // Before the lease is completed: a step that throws there has still spent the request.
+            context.Observe(new()
+            {
+                OutcomeType = result.OutcomeType, HttpStatus = result.HttpStatus, Requests = result.ResourceUsage.Requests,
+                Bytes = result.ResourceUsage.Bytes, RetryAfter = result.RetryAfter,
+            });
             await lease.CompleteAsync(result.OutcomeType, result.RetryAfter, cancellationToken);
         }
-
-        context.Observe(new()
-        {
-            OutcomeType = result.OutcomeType, HttpStatus = result.HttpStatus,
-            Bytes = result.ResourceUsage.Bytes, RetryAfter = result.RetryAfter,
-        });
 
         if (result.OutcomeType != FetchOutcomeType.Ok)
             return new() { OutcomeType = result.OutcomeType, ResourceUsage = result.ResourceUsage, RetryAfter = result.RetryAfter, Message = result.Message };
@@ -116,7 +116,7 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
         {
             OutcomeType = next.Length == 0 && captures.Length == 0 && (media.Length > 0 || scanned > 0 && recognized == 0)
                 ? FetchOutcomeType.Unrecognized : FetchOutcomeType.Ok,
-            Captures = captures, Next = next, ResourceUsage = result.ResourceUsage, RetryAfter = result.RetryAfter, IsEnumerationComplete = false,
+            Captures = captures, Next = next, ResourceUsage = result.ResourceUsage, RetryAfter = result.RetryAfter,
             CompletionReasonType = postLimit ? RunReasonType.ItemLimit : pageLimit ? RunReasonType.PageLimit : null,
             Message = limitMessage ?? (captures.Length != result.Media.Count
                 ? "Some malformed media records were skipped; review the source response." : null),

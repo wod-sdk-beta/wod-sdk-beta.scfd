@@ -10,8 +10,8 @@ set and run before flattening, Files or any write. One `ValidationError` lists e
 declares exactly one publisher, its sources name that publisher and its bindings name its own sources. Two
 distinct declarations never claim one publisher key or declare one source key, even with identical values.
 The registered [pipeline plans](#pipeline-plans) are checked right after the packages, also on a host with no package.
-A source binds at most one enum and an enum belongs to one source. The same declaration instance registered
-twice counts once. Package tests keep the spec, logo, URL and enum-route checks.
+A source binds at most one enum, under one category set key (`DuplicateKey`), and an enum belongs to one
+source. The same declaration instance registered twice counts once. Package tests keep the spec, logo, URL and enum-route checks.
 
 ## Startup
 

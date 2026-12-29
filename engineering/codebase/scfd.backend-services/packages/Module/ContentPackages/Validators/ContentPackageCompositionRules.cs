@@ -32,6 +32,7 @@ internal static class ContentPackageCompositionRules
             .. DuplicatePublisherKeys(packages),
             .. DuplicateSourceKeys(packages),
             .. EnumBindings(packages),
+            .. CategorySets(packages),
         ];
         FieldError[] errors = [.. findings.OrderBy(finding => finding.Position).Select(finding => finding.Error)];
 
@@ -162,6 +163,17 @@ internal static class ContentPackageCompositionRules
                         + $" {string.Join(", ", group.Select(pair => pair.Source.Value))}. Bind each enum to one source."))),
         ];
     }
+
+    // Two sets of one enum claim each category twice, so the code is the one a range answers for that.
+    private static IEnumerable<Finding> CategorySets(Package[] packages) =>
+        packages.SelectMany((package, position) => package.Bindings
+                .Where(binding => binding.ExternalCategoryType is not null)
+                .Select(binding => (Source: binding.ContentSourceKey, Enum: binding.ExternalCategoryType, SetKey: binding.CategorySetKey, Position: position)))
+            .DistinctBy(bound => (bound.Source, bound.Enum, bound.SetKey))
+            .GroupBy(bound => (bound.Source, bound.Enum)).Where(group => group.Count() > 1)
+            .Select(group => (group.First().Position, Error("DuplicateKey", nameof(ContentSourceCategoryBinding.CategorySetKey),
+                $"Content source {group.Key.Source.Value} binds category enum {TypeName(group.Key.Enum)} under {group.Count()} set keys:"
+                + $" {string.Join(", ", group.Select(bound => bound.SetKey))}. Give the source one set key.")));
 
     private static Dictionary<TKey, string> OwnerLabels<TKey>(
         Package[] packages, Func<Package, IEnumerable<TKey>> keysOf) where TKey : notnull

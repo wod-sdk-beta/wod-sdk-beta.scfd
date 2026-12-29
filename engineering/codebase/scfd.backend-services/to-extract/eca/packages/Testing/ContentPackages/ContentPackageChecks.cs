@@ -57,9 +57,9 @@ public static class ContentPackageChecks
     /// <returns>One message per binding whose source no package declares.</returns>
     public static IReadOnlyList<string> CategoryBindingsResolve(IEnumerable<ContentPackageDeclaration> declarations) => CategoryBindingsResolve(Declared.Of(declarations));
 
-    /// <summary>Checks that each source binds at most one enum and each enum belongs to one source.</summary>
+    /// <summary>Checks that a source binds at most one enum under one set key, and an enum belongs to one source.</summary>
     /// <param name="declarations">The package declarations to check together.</param>
-    /// <returns>One message per source with several enums and per enum with several sources.</returns>
+    /// <returns>One message per source with several enums or set keys and per enum with several sources.</returns>
     public static IReadOnlyList<string> CategoryBindingsUnique(IEnumerable<ContentPackageDeclaration> declarations) => CategoryBindingsUnique(Declared.Of(declarations));
 
     /// <summary>Checks that each binding names an enum and that every member of it carries a route.</summary>
@@ -127,14 +127,17 @@ public static class ContentPackageChecks
     private static IReadOnlyList<string> CategoryBindingsUnique(Declared all)
     {
         // One identical binding repeated for the same source and enum is harmless, so it counts once.
-        var bindings = all.CategoryBindings.OfType<ContentSourceCategoryBinding>().Where(binding => binding.ExternalCategoryType is not null)
-            .DistinctBy(binding => (binding.ContentSourceKey.Value, binding.ExternalCategoryType)).ToArray();
+        var declared = all.CategoryBindings.OfType<ContentSourceCategoryBinding>().Where(binding => binding.ExternalCategoryType is not null)
+            .DistinctBy(binding => (binding.ContentSourceKey.Value, binding.ExternalCategoryType, binding.CategorySetKey)).ToArray();
+        var bindings = declared.DistinctBy(binding => (binding.ContentSourceKey.Value, binding.ExternalCategoryType)).ToArray();
         return
         [
             .. bindings.GroupBy(binding => binding.ContentSourceKey.Value, StringComparer.Ordinal).Where(group => group.Count() > 1)
                 .Select(group => $"{group.Key}: {nameof(ContentSourceCategoryBinding.ExternalCategoryType)}: Bind one enum to content source {group.Key}, not {string.Join(", ", group.Select(binding => binding.ExternalCategoryType.FullName ?? binding.ExternalCategoryType.Name))}."),
             .. bindings.GroupBy(binding => binding.ExternalCategoryType).Where(group => group.Count() > 1)
                 .Select(group => $"{group.First().ContentSourceKey.Value}: {nameof(ContentSourceCategoryBinding.ContentSourceKey)}: Bind enum {group.Key.FullName ?? group.Key.Name} to one content source, not {string.Join(", ", group.Select(binding => binding.ContentSourceKey.Value))}."),
+            .. declared.GroupBy(binding => (binding.ContentSourceKey.Value, binding.ExternalCategoryType)).Where(group => group.Count() > 1)
+                .Select(group => $"{group.Key.Value}: {nameof(ContentSourceCategoryBinding.CategorySetKey)}: Give content source {group.Key.Value} one category set key, not {string.Join(", ", group.Select(binding => binding.CategorySetKey))}."),
         ];
     }
 

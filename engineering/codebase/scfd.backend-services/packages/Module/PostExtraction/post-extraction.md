@@ -31,7 +31,8 @@ type `event`.
   worker holds, since the claim's fence keeps the re-armed row (`../Tagging/tagging.md` § Claim and settle);
   `runId` marks the row with its re-run, and a row keeps its run and explicit mark when automatic work takes it over. A done
   answer passes its run to the subject queue. The worker removes a claimed row whose post is gone, merged or opted out, whose
-  content moved on or that nobody wants. The claim, the lease renewed before each row, the settle and the wait of a failed or
+  content moved on or that nobody wants; the last it decides under the row's lock, which a selector's change takes for each row it
+  asks for, so a row asked for at that moment is kept or queued again. The claim, the lease renewed before each row, the settle and the wait of a failed or
   throwing row are the shared queue's (`PostgresPostWorkRepository`). `BackfillAsync` re-arms a waiting row unless a
   worker holds it.
 - Call: use case `extract-event` or `extract-listing`, versioned, `KeepOutputs` true, the code-owned schema

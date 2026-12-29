@@ -322,6 +322,44 @@ public sealed class ProcessingAdmissionTests
     }
 
     [Fact]
+    public async Task DeferredItem_ShouldWaitInTheQueueWithoutAFailure_UntilItsProcessorCanAsk()
+    {
+        var wait = TimeSpan.FromMinutes(5);
+        // One more wait than an item has counted attempts, so a counted one would fail it.
+        var processor = new RecordingProcessor(deferredCalls: WorkClaimer.MaxAttemptsPerItem + 1, wait: wait);
+        await using var host = await EngineHost.StartAsync(services => services.AddKeyedSingleton<ICaptureProcessor>(processor.Key, processor));
+        var registration = await host.RegisterAsync();
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var registry = services.GetRequiredService<IRegistrationBroker>();
+        var pipeline = (await registry.GetPipelineAsync(registration.PipelineId)).ValueOrThrow();
+        var source = (await registry.GetContentSourceAsync(pipeline.ContentSourceId)).ValueOrThrow();
+        var capture = await SaveReadingAsync(services, pipeline, source, host.Clock.GetUtcNow());
+        await SetPromptAsync(services, pipeline, source, processor.Key, 1);
+        var runs = services.GetRequiredService<IRunBroker>();
+        var broker = services.GetRequiredService<IPostProcessingBroker>();
+        var queued = (await runs.StartAsync(pipeline.Id, WorkType.PostContentProcessing)).ValueOrThrow();
+
+        for (int call = 1; call <= WorkClaimer.MaxAttemptsPerItem + 1; call++)
+        {
+            (await host.DrainAsync()).Should().Be(1, "the item is asked for once, then waits");
+            processor.Calls.Should().HaveCount(call);
+            var waiting = (await runs.GetAsync(queued.Id)).ValueOrThrow();
+            (waiting.Status, waiting.Failed, waiting.Pages, waiting.CompletionReasonType, waiting.FetchOutcomeType)
+                .Should().Be((RunStatus.Running, 0, 0, null, null));
+            (await broker.ListAsync(capture.Post.Id)).ValueOrThrow().Should().NotContain(result => result.IsReviewRequired);
+            host.Clock.Advance(wait - TimeSpan.FromSeconds(1));
+            (await host.DrainAsync()).Should().Be(0, "its wait is not over");
+            host.Clock.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        (await host.DrainAsync()).Should().Be(1);
+        var run = (await runs.GetAsync(queued.Id)).ValueOrThrow();
+        (run.Status, run.Captured, run.Failed).Should().Be((RunStatus.Completed, 1, 0));
+        (await broker.ListAsync(capture.Post.Id)).ValueOrThrow().Should().ContainSingle().Which.Output.Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task ProcessingRead_ShouldNotWaitForThePostsLock_AndStillHideAMissingOrPurgedPost()
     {
         var processor = new RecordingProcessor();
@@ -435,7 +473,7 @@ public sealed class ProcessingAdmissionTests
     }
 
     private sealed class RecordingProcessor(int? rejectedPromptVersion = null, Func<CancellationToken, Task>? beforeAnswer = null,
-        int? unavailablePromptVersion = null)
+        int? unavailablePromptVersion = null, int deferredCalls = 0, TimeSpan wait = default)
         : ICaptureProcessor
     {
         public string Key => "fixture-model@1";
@@ -451,6 +489,8 @@ public sealed class ProcessingAdmissionTests
             Calls.Add((input.CaptureId, input.PromptVersion));
             if (beforeAnswer is not null)
                 await beforeAnswer(cancellationToken);
+            if (Calls.Count <= deferredCalls)
+                return new(new StepResult { OutcomeType = FetchOutcomeType.FetchTimeout, RetryAfter = wait, IsDeferred = true });
 
             if (rejectedPromptVersion is { } rejected && input.PromptVersion == rejected)
                 return new(new StepResult { OutcomeType = FetchOutcomeType.UnexpectedContent }, CanRetry: false);
