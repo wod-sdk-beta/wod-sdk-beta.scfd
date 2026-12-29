@@ -5,9 +5,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Scfd.Tests.Integration.ContentPackages;
+using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
@@ -20,8 +25,11 @@ public sealed class StoreBootTests
 {
     private const string PartitionsSql = """
         SELECT array_agg(relid::regclass::text ORDER BY relid::regclass::text) FROM pg_partition_tree('scfd.captures')
-        WHERE relid::regclass::text LIKE 'scfd.captures\_y%'
+        WHERE relid::regclass::text LIKE 'scfd.captures\_y2031%'
         """;
+
+    /// <summary>Holds the time on the clock of the partition tests: no month of it is near the database's own.</summary>
+    private static readonly DateTimeOffset FarOff = new(2031, 5, 20, 9, 0, 0, TimeSpan.Zero);
 
     [Fact]
     public async Task MigrateScfdOnStartup_ShouldCreateTheDatabaseAndApplyTheSetOnce_WhenTheDatabaseIsMissing()
@@ -35,6 +43,19 @@ public sealed class StoreBootTests
         second.Should().BeEmpty();
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd_migration_history")).Should().Be(first.Count);
         (await host.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm')")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task MigrateScfdOnStartup_ShouldTakeItsTimesFromScfdsClock_WhenItIsYearsFromTheDatabases()
+    {
+        await using var host = await ModuleHost.CreateAsync();
+        host.Clock.SetUtcNow(FarOff);
+
+        await host.Services.MigrateScfdOnStartupAsync("test");
+
+        (await host.ScalarAsync<string[]>(PartitionsSql)).Should().Equal(
+            "scfd.captures_y2031m05", "scfd.captures_y2031m06", "scfd.captures_y2031m07", "scfd.captures_y2031m08");
+        (await host.ScalarAsync<DateTime>("SELECT collect_after FROM scfd.source_image_policy")).Should().Be(FarOff.UtcDateTime);
     }
 
     [Fact]
@@ -116,22 +137,24 @@ public sealed class StoreBootTests
     }
 
     [Fact]
-    public async Task EnsureCapturePartitions_ShouldCreateOnlyTheMissingMonths_WhenRunAgainWithMoreMonths()
+    public async Task EnsureCapturePartitions_ShouldFollowTheDatabasesClock_WhenAnOlderReleasePassesNoTime()
     {
-        await using var host = await ModuleHost.StartAsync();
+        await using var host = await StartFarOffAsync();
+        const string count = "SELECT count(*) FROM pg_inherits WHERE inhparent = 'scfd.captures'::regclass";
+        long before = await host.ScalarAsync<long>(count);
 
         var created = await host.ScalarAsync<int>("SELECT scfd.ensure_capture_partitions(5)");
         var again = await host.ScalarAsync<int>("SELECT scfd.ensure_capture_partitions(5)");
 
         created.Should().Be(2, "001 already made the current month and three ahead");
         again.Should().Be(0);
-        (await host.ScalarAsync<long>("SELECT count(*) FROM pg_inherits WHERE inhparent = 'scfd.captures'::regclass")).Should().Be(7);
+        (await host.ScalarAsync<long>(count)).Should().Be(before + 2);
     }
 
     [Fact]
     public async Task Startup_ShouldCreateNextMonthsPartition_WhenTheStoreIsCurrent()
     {
-        await using var host = await ModuleHost.StartAsync();
+        await using var host = await StartFarOffAsync();
         var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
         await ExecuteAsync(host, $"DROP TABLE {partitions[^1]}");
 
@@ -143,7 +166,7 @@ public sealed class StoreBootTests
     [Fact]
     public async Task Startup_ShouldWarnOnceAndGoOn_WhenTheDefaultPartitionHoldsAMonth()
     {
-        await using var host = await ModuleHost.StartAsync();
+        await using var host = await StartFarOffAsync();
         using var recorder = new SyncEventRecorder();
         host.Services.GetRequiredService<ILoggerFactory>().AddProvider(recorder);
         var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
@@ -153,7 +176,7 @@ public sealed class StoreBootTests
         await ExecuteAsync(host, """
             SET session_replication_role = replica;
             INSERT INTO scfd.captures (id, content_source_id, captured_at, request_url, final_url, raw_hash, content_hash, retention_class)
-            VALUES (gen_random_uuid(), gen_random_uuid(), date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' + interval '2 months 1 day',
+            VALUES (gen_random_uuid(), gen_random_uuid(), timestamptz '2031-07-02 00:00Z',
                 'https://mstar.uz/e/1', 'https://mstar.uz/e/1', sha256('raw'), sha256('content'), 'standard');
             RESET session_replication_role
             """);
@@ -170,13 +193,14 @@ public sealed class StoreBootTests
     [Fact]
     public async Task EnsureCapturePartitions_ShouldLeaveTheWorkToTheOtherHost_WhenTwoCallAtOnce()
     {
-        await using var host = await ModuleHost.StartAsync();
+        await using var host = await StartFarOffAsync();
         var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
         await ExecuteAsync(host, $"DROP TABLE {partitions[^1]}");
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        await using var first = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(3)", connection, transaction);
+        await using var first = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(3, @now)", connection, transaction);
+        first.Parameters.AddWithValue("now", FarOff);
         (await first.ExecuteScalarAsync()).Should().Be(1);
 
         var (created, warnings) = await EnsureAsync(host);
@@ -190,7 +214,7 @@ public sealed class StoreBootTests
     [Fact]
     public async Task EnsureCapturePartitions_ShouldStopAtTheFirstMonth_WhenCapturesStaysInUse()
     {
-        await using var host = await ModuleHost.StartAsync();
+        await using var host = await StartFarOffAsync();
         var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
         await ExecuteAsync(host, $"DROP TABLE {partitions[^2]}, {partitions[^1]}");
         await using var connection = new NpgsqlConnection(host.ConnectionString);
@@ -212,12 +236,12 @@ public sealed class StoreBootTests
     [Fact]
     public async Task Startup_ShouldLeaveAFailedUpkeepToTheDailyOne_UnlessThisMonthHasNoPartition()
     {
-        await using var host = await ModuleHost.StartAsync();
+        await using var host = await StartFarOffAsync();
         using var recorder = new SyncEventRecorder();
         host.Services.GetRequiredService<ILoggerFactory>().AddProvider(recorder);
         var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
         await ExecuteAsync(host, """
-            CREATE OR REPLACE FUNCTION scfd.ensure_capture_partitions(months_ahead integer) RETURNS integer
+            CREATE OR REPLACE FUNCTION scfd.ensure_capture_partitions(months_ahead integer, at_time timestamptz) RETURNS integer
             LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the upkeep is broken'; END $$
             """);
 
@@ -235,7 +259,7 @@ public sealed class StoreBootTests
     [Fact]
     public async Task Startup_ShouldRefuseUntilThisMonthHasAPartition_WhenCapturesStaysInUse()
     {
-        await using var host = await ModuleHost.StartAsync();
+        await using var host = await StartFarOffAsync();
         var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
         await ExecuteAsync(host, $"DROP TABLE {partitions[0]}");
         await using var connection = new NpgsqlConnection(host.ConnectionString);
@@ -256,14 +280,18 @@ public sealed class StoreBootTests
     [Fact]
     public async Task Startup_ShouldWaitForTheOtherHost_WhenThatOneIsCreatingThisMonth()
     {
-        await using var host = await ModuleHost.StartAsync();
+        await using var host = await StartFarOffAsync();
         var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
         await ExecuteAsync(host, $"DROP TABLE {partitions[0]}");
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        await using (var other = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(3)", connection, transaction))
+        await using (var other = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(3, @now)", connection, transaction))
+        {
+            other.Parameters.AddWithValue("now", FarOff);
             (await other.ExecuteScalarAsync()).Should().Be(1);
+        }
+
         var boot = host.Services.MigrateScfdOnStartupAsync("test");
         using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (!boot.IsCompleted && !await host.ScalarAsync<bool>("""
@@ -281,13 +309,13 @@ public sealed class StoreBootTests
     [Fact]
     public async Task Startup_ShouldGoOn_WhenThisMonthsCapturesAlreadyLieInTheDefaultPartition()
     {
-        await using var host = await ModuleHost.StartAsync();
+        await using var host = await StartFarOffAsync();
         var partitions = await host.ScalarAsync<string[]>(PartitionsSql);
         await ExecuteAsync(host, $"DROP TABLE {partitions[0]}");
         await ExecuteAsync(host, """
             SET session_replication_role = replica;
             INSERT INTO scfd.captures (id, content_source_id, captured_at, request_url, final_url, raw_hash, content_hash, retention_class)
-            VALUES (gen_random_uuid(), gen_random_uuid(), now(),
+            VALUES (gen_random_uuid(), gen_random_uuid(), timestamptz '2031-05-20 09:00Z',
                 'https://mstar.uz/e/1', 'https://mstar.uz/e/1', sha256('raw'), sha256('content'), 'standard');
             RESET session_replication_role
             """);
@@ -324,6 +352,62 @@ public sealed class StoreBootTests
         partition.Should().MatchRegex("^scfd\\.captures_y\\d{4}m\\d{2}$");
     }
 
+    [Fact]
+    public async Task Startup_ShouldRefuseARestoredStore_UntilTheDocumentedRepairPassesItsEventNumbers()
+    {
+        await using var posts = await PostHost.StartAsync();
+        var subscription = await PullSubscriptionAsync(posts);
+        await SeedEventsAsync(posts.ConnectionString, subscription, "written-here", ahead: 0);
+        // A restored dump keeps each event's transaction number, and the new server's counter starts below it.
+        await SeedEventsAsync(posts.ConnectionString, subscription, "restored", ahead: 100_000);
+        await using var host = await ModuleHost.CreateAsync(posts.ConnectionString);
+        var boot = () => host.Services.MigrateScfdOnStartupAsync("test");
+        var verify = () => host.Services.VerifyScfdStoreAsync();
+
+        (await boot.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "SCFD refuses to start*scfd.subject_events is * and scfd.subscription_event is * ahead*engineering/deployment/deployment.md*");
+        await verify.Should().ThrowAsync<InvalidOperationException>().WithMessage("SCFD refuses to start*");
+
+        foreach (var statement in DocumentedRepair())
+            await ExecuteAsync(posts.ConnectionString, statement);
+
+        await boot.Should().NotThrowAsync();
+        await verify.Should().NotThrowAsync();
+        (await posts.PullUntilAsync(subscription, page => page.Data.Count == 2)).Data.Select(item => item.ItemId)
+            .Should().Equal("written-here", "restored");
+        (await SubjectFeedAsync(posts.ConnectionString, count: 2)).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Startup_ShouldGoOn_WhenAnotherTransactionIsStillOpenBelowTheStoredEventNumbers()
+    {
+        await using var posts = await PostHost.StartAsync();
+        var subscription = await PullSubscriptionAsync(posts);
+        await using var other = new NpgsqlConnection(posts.ConnectionString);
+        await other.OpenAsync();
+        await using var transaction = await other.BeginTransactionAsync();
+        await using (var write = new NpgsqlCommand("SELECT pg_current_xact_id()", other, transaction))
+            await write.ExecuteScalarAsync();
+        await SeedEventsAsync(posts.ConnectionString, subscription, "beside", ahead: 0);
+        (await posts.ScalarAsync<bool>("SELECT tx > pg_snapshot_xmin(pg_current_snapshot()) FROM scfd.subject_events"))
+            .Should().BeTrue("the feed holds the row back until the older transaction ends");
+        await using var host = await ModuleHost.CreateAsync(posts.ConnectionString);
+
+        var boot = () => host.Services.MigrateScfdOnStartupAsync("test");
+
+        await boot.Should().NotThrowAsync();
+    }
+
+    /// <summary>Boots a host over a migrated store, then again years later on its own clock.</summary>
+    private static async Task<ModuleHost> StartFarOffAsync()
+    {
+        var host = await ModuleHost.StartAsync();
+        host.Clock.SetUtcNow(FarOff);
+        await host.Services.MigrateScfdOnStartupAsync("test");
+
+        return host;
+    }
+
     /// <summary>Calls the upkeep on a connection of its own and returns its count with the warnings it raised.</summary>
     private static async Task<(int Created, List<string> Warnings)> EnsureAsync(ModuleHost host)
     {
@@ -331,9 +415,59 @@ public sealed class StoreBootTests
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         connection.Notice += (_, raised) => warnings.Add(raised.Notice.MessageText);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(3)", connection);
+        await using var command = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(3, @now)", connection);
+        command.Parameters.AddWithValue("now", FarOff);
 
         return ((int)(await command.ExecuteScalarAsync())!, warnings);
+    }
+
+    private static async Task<Guid> PullSubscriptionAsync(PostHost host) => (await host.Delivery.SubscribeAsync(
+        new SubscriptionDeclaration { TenantId = host.TenantId, PipelineId = host.PipelineId, BackfillModeType = BackfillModeType.None })).ValueOrThrow().Id;
+
+    /// <summary>Stores one row in each event feed, numbered <paramref name="ahead"/> past the writing transaction.</summary>
+    private static Task SeedEventsAsync(string connectionString, Guid subscriptionId, string item, int ahead)
+    {
+        var number = $"(pg_current_xact_id()::text::numeric + {ahead})::text::xid8";
+
+        return ExecuteAsync(connectionString, $$"""
+            SET session_replication_role = replica;
+            INSERT INTO scfd.subject_events (tx, event_id, subject_id, subject_type, type, occurred_at)
+            VALUES ({{number}}, gen_random_uuid(), gen_random_uuid(), 'event', 'subject.created', now());
+            INSERT INTO scfd.subscription_event (tx, subscription_id, event_id, item_id, type, revision, occurred_at, payload)
+            VALUES ({{number}}, '{{subscriptionId}}', gen_random_uuid(), '{{item}}', 'post.changed', 1, now(), '{}');
+            RESET session_replication_role
+            """);
+    }
+
+    /// <summary>Reads the subject feed from its start until it holds <paramref name="count"/> events.</summary>
+    private static async Task<IReadOnlyList<SubjectEvent>> SubjectFeedAsync(string connectionString, int count)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        while (true)
+        {
+            var (events, _) = await PostgresSubjectRepository.ReadFeedAsync(connection, 0, 0, 100, null, null, patience.Token);
+            if (events.Count >= count)
+                return [.. events.Select(read => read.Event)];
+
+            // Another test's open transaction holds the horizon back for a moment.
+            await Task.Delay(20, patience.Token);
+        }
+    }
+
+    /// <summary>Reads a restored store's repair from <c>deployment.md</c>, one statement each, as psql runs them.</summary>
+    private static string[] DocumentedRepair()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder.FullName, "engineering", "deployment", "deployment.md")))
+            folder = folder.Parent ?? throw new FileNotFoundException("No deployment.md above the test output.");
+        var sql = File.ReadAllText(Path.Combine(folder.FullName, "engineering", "deployment", "deployment.md"))
+            .Split("```sql").Skip(1).Select(block => block.Split("```")[0])
+            .Single(block => block.Contains("pg_current_xact_id()", StringComparison.Ordinal));
+        var loop = sql.IndexOf("DO $$", StringComparison.Ordinal);
+
+        return [sql[..loop], sql[loop..]];
     }
 
     private static async Task ExecuteAsync(string connectionString, string sql)

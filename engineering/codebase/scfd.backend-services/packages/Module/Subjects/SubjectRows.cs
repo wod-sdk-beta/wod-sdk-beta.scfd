@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using WoD.Sdk.Beta.Be.Foundation.Serialization.Converters;
 using WoD.Sdk.Beta.Be.Foundation.Text;
+using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
@@ -96,6 +97,9 @@ internal static class SubjectJson
     /// <summary>Writes an enum member as its wire string.</summary>
     internal static string Wire<TEnum>(TEnum value) where TEnum : struct, Enum => JsonSerializer.SerializeToElement(value, Options).GetString()!;
 
+    /// <summary>Names an enum value as an answer writes it (<c>rent-or-sale</c>, <c>management-company</c>).</summary>
+    internal static string AnswerWire<T>(T value) where T : struct, Enum => JsonSerializer.SerializeToElement(value, EvidenceWire.Options).GetString()!;
+
     /// <summary>Parses a jsonb object column, or returns an empty object.</summary>
     internal static JsonObject Object(string? json) =>
         string.IsNullOrWhiteSpace(json) ? new JsonObject() : JsonNode.Parse(json) as JsonObject ?? new JsonObject();
@@ -124,6 +128,9 @@ internal static class SubjectJson
 
     /// <summary>Whether two JSON values hold the same data.</summary>
     internal static bool IsSame(JsonNode? left, JsonNode? right) => JsonNode.DeepEquals(left, right);
+
+    /// <summary>Trims a text; one of spaces alone is none.</summary>
+    internal static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>Cuts a text to <paramref name="max"/> characters without splitting a surrogate pair.</summary>
     internal static string? Clip(string? value, int max) =>

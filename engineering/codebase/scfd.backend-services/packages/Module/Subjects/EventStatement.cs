@@ -16,15 +16,15 @@ internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Ro
     EventStatement? Previous)
 {
     /// <summary>Gets the dates the post states.</summary>
-    internal IReadOnlyList<EventSpan> Spans { get; } = SubjectResolver.Spans(Answer?.Occurrences);
+    internal IReadOnlyList<EventSpan> Spans { get; } = EventSpans.Read(Answer?.Occurrences);
 
     /// <summary>Gets the place the post states; none from a post that only mentions the event.</summary>
-    internal JsonObject? Place { get; } = Role is "announcement" or "update" or "report" ? SubjectResolver.PlaceOf(Answer?.Place) : null;
+    internal JsonObject? Place { get; } = Role is "announcement" or "update" or "report" ? EventAnswerMapper.Place(Answer?.Place) : null;
 
     /// <summary>Gets the status the post states in its role, if any.</summary>
     internal OccurrenceStatus? Status { get; } = Role switch
     {
-        "announcement" when Answer is { Status: not EventStatus.Unsure } answer => SubjectResolver.Status(answer.Status),
+        "announcement" when Answer is { Status: not EventStatus.Unsure } answer => EventAnswerMapper.Status(answer.Status),
         "update" when Answer?.Relation?.Status is RelationStatus.Cancelled => OccurrenceStatus.Cancelled,
         "update" when Answer?.Relation?.Status is RelationStatus.Postponed => OccurrenceStatus.Postponed,
         "report" => OccurrenceStatus.Held,

@@ -134,6 +134,26 @@ public sealed class SubjectResolutionTests
     }
 
     [Fact]
+    public async Task LookupAdvice_ShouldLeaveThePostForReview_WhenTheChosenEventChangedMeanwhile()
+    {
+        TagsHost? store = null;
+        var advisor = new SelectOnlyCandidate
+        {
+            OnChosen = id => store!.ExecuteAsync("UPDATE scfd.subjects SET updated_at=updated_at+interval '1 second' WHERE id=@id", ("id", id)),
+        };
+        await using var host = store = await StartAdvisedAsync(advisor);
+        var (_, first) = await host.EventAsync("poetry-invite",
+            Event("She'riyat Kechasi", null, [Run("2026-11-13")], venue: "Teplo Store"));
+
+        var (post, report) = await host.EventAsync("poetry-recap",
+            Event("Poetry Evening at Teplo Store", null, [Run("2026-11-13")], role: "report", status: "held", venue: "Teplo Store"));
+
+        advisor.Calls.Should().Be(1);
+        (report.Outcome, report.Reason, report.SubjectId).Should().Be(("unsure", "needs-event-review", first.SubjectId));
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_relations WHERE post_id=@post", ("post", post))).Should().Be(0);
+    }
+
+    [Fact]
     public async Task Advice_ShouldEndWithinTheClaimsLease_WhenTheModelDoesNotAnswer()
     {
         var advisor = new SilentAdvisor();
@@ -396,7 +416,7 @@ public sealed class SubjectResolutionTests
         "SELECT string_agg(use_case,',' ORDER BY use_case) FROM scfd.subject_relations WHERE post_id=@post", ("post", post));
 
     private static async Task SetModeAsync(TagsHost host, Guid contentSourceId, ModelProcessingModeType mode) =>
-        PostHost.Value(await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, mode: mode));
+        (await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, mode: mode)).ValueOrThrow();
 
     private static Task<TagsHost> StartAdvisedAsync(IEventMatchAdvisor advisor, Action<IServiceCollection>? configure = null) =>
         TagsHost.StartAsync(enabled: false, ai: false, configure: services =>
@@ -454,6 +474,9 @@ public sealed class SubjectResolutionTests
     {
         internal int Calls { get; private set; }
 
+        /// <summary>Gets what happens to the chosen event before the advice returns.</summary>
+        internal Func<Guid, Task> OnChosen { get; init; } = _ => Task.CompletedTask;
+
         public async Task<EventMatchDecision?> AdviseAsync(EventMatchEvidence evidence,
             Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken)
         {
@@ -463,6 +486,7 @@ public sealed class SubjectResolutionTests
             candidates.Should().ContainSingle();
             candidates[0].Venue.Should().Be("Teplo Store");
             candidates[0].StartsOn.Should().Be(evidence.StartsOn);
+            await OnChosen(candidates[0].SubjectId);
             return new("link", candidates[0].SubjectId);
         }
     }
@@ -774,6 +798,27 @@ public sealed class SubjectResolutionTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work")).Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Tags_ShouldBringAPostBackToItsSubject_WhenTheyNameAnEventAgain(bool hasLeft)
+    {
+        await using var host = await StartAsync(options => options.Enabled = true);
+        var (post, resolved) = await host.EventAsync("tfw", Event(Tfw, null, [Run("2026-12-20")]));
+        await TagAsync(host, post, "none");
+        if (hasLeft)
+        {
+            await host.Subjects().ProcessDueAsync();
+            (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subject_relations")).Should().Be(0);
+        }
+
+        await TagAsync(host, post, "event");
+        await host.Subjects().ProcessDueAsync();
+
+        (await host.ScalarAsync<Guid>("SELECT subject_id FROM scfd.subject_relations")).Should().Be(resolved.SubjectId!.Value, "its answer stands and is not asked for again");
+        (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work")).Should().Be(0);
+    }
+
     [Fact]
     public async Task Resolve_ShouldRefuseAPostWithoutAnswers_AndWriteNothingOnADryRun_AndBackfillOnlyWhenEnabled()
     {
@@ -839,13 +884,15 @@ public sealed class SubjectResolutionTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='subject-resolve'")).Should().Be(0);
     }
 
-    /// <summary>Stores done tags that name no event and no listing for the post's present text.</summary>
-    private static async Task TagAsNoneAsync(TagsHost host, Guid postId)
+    private static Task TagAsNoneAsync(TagsHost host, Guid postId) => TagAsync(host, postId, "none");
+
+    /// <summary>Stores done tags of a subject type for the post's present text, as an operator's direct call does.</summary>
+    private static async Task TagAsync(TagsHost host, Guid postId, string subjectType)
     {
         var post = (await host.Posts.GetPostAsync(postId)).ValueOrThrow();
         await ((ModulePostBroker)host.Posts).WriteTagsAsync(new PostTagsRecord(postId, PostTagsContent.Hash(post.Base), post.Revision, ExtractionStatus.Done,
             Error: null, PromptVersion: 1, PromptHash: null, InferenceId: null, Model: "test",
-            new ValidatedPostTags("none", [], [], null, "past", 1, "en", 1m, null, []), RetryAtUtc: null, Claim: null), CancellationToken.None);
+            new ValidatedPostTags(subjectType, [], [], null, "past", 1, "en", 1m, null, []), RetryAtUtc: null, Claim: null), CancellationToken.None);
     }
 
     private static Task<string> OccurrenceAsync(TagsHost host, Guid id) => host.ScalarAsync<string>("""

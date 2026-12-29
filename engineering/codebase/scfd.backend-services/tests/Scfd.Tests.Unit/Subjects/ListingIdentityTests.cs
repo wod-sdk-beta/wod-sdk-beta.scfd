@@ -22,7 +22,7 @@ public sealed class ListingIdentityTests
         JsonObject areaRate = JsonNode.Parse(
             """{"price":{"amount":10,"currency":"USD","period":"month","basis":"per-square-meter"}}""")!.AsObject();
 
-        var spread = SubjectResolver.Spread([(Guid.NewGuid(), monthly), (Guid.NewGuid(), areaRate)]);
+        var spread = ListingFactsMapper.Spread([(Guid.NewGuid(), monthly), (Guid.NewGuid(), areaRate)]);
 
         var band = spread.Should().ContainSingle().Subject!;
         band["min"]!.GetValue<decimal>().Should().Be(500m);
@@ -126,7 +126,7 @@ public sealed class ListingIdentityTests
              "priceSpread":[{"currency":"USD","period":"month","min":500,"max":550}]}
             """)!;
 
-        var read = SubjectResolver.ListingFactsOf(facts);
+        var read = ListingFactsMapper.FactsOf(facts);
 
         (read.OfferType, read.City, read.District, read.Rooms, read.AreaM2, read.Floor, read.Floors, read.Building, read.YearBuilt)
             .Should().Be(("rent", "Tashkent", "Yunusobod", 2, 64.5m, 5, 9, "Sample Residence", 2021));

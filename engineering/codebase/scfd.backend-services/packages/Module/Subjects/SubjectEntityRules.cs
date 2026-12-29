@@ -53,4 +53,8 @@ internal static class SubjectEntityRules
         });
         changes.Change(occurrence);
     }
+
+    /// <summary>Returns the values a run's field had before each change that a post told.</summary>
+    internal static IEnumerable<JsonNode?> Earlier(OccurrenceEntity row, string field) =>
+        row.History.Where(entry => SubjectJson.Text(entry, "field") == field && entry!["isRetold"] is null).Select(entry => entry!["from"]);
 }

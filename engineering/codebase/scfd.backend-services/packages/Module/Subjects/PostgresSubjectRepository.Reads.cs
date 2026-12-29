@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
 using Npgsql;
-using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
-using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
@@ -16,8 +16,8 @@ internal sealed record SubjectHit(Guid Id, string SubjectType, string Name, stri
 /// <summary>Represents a subject's counts across its occurrences and surviving posts.</summary>
 internal sealed record SubjectCounts(long Occurrences, DateOnly? Predicted, long Posts, long ContentSources);
 
-/// <summary>Holds the read SQL of <see cref="ISubjectsBroker"/> over the subject tables and the change feed.</summary>
-internal static class PostgresSubjectReadRepository
+/// <summary>Reads what the product and the operator see of the stored subjects, and the change feed.</summary>
+internal static partial class PostgresSubjectRepository
 {
     /// <summary>Joins a relation <c>r</c> to its surviving post <c>p</c>.</summary>
     private const string LivePost = "JOIN scfd.posts p ON p.id=r.post_id AND p.merged_into IS NULL AND p.purged_at IS NULL";
@@ -57,20 +57,21 @@ internal static class PostgresSubjectReadRepository
     private const string DomainFilter =
         "(CAST(@domain AS text) IS NULL OR {0}=@domain OR left({0},length(@domain)+1)=@domain || '/')";
 
-    private const string OccurrenceColumns = "o.id,o.label,o.starts,o.ends,o.precision_level,o.certainty_type,o.is_predicted,o.status,o.place::text";
+    /// <summary>Holds the columns <see cref="Occurrence"/> reads, for an occurrence aliased <c>o</c>.</summary>
+    private const string ShownOccurrenceColumns = "o.id,o.label,o.starts,o.ends,o.precision_level,o.certainty_type,o.is_predicted,o.status,o.place::text";
 
     /// <summary>Reads a subject, following merges to the one that stays; null when there is no such subject.</summary>
-    internal static async Task<SubjectEntity?> ResolveAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
+    internal static async Task<SubjectEntity?> ReadSurvivorAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
     {
-        var subject = await PostgresSubjectRepository.ReadSubjectAsync(connection, null, subjectId, ct);
+        var subject = await ReadSubjectAsync(connection, null, subjectId, ct);
         for (int hop = 0; subject?.MergedInto is { } into && hop < 10; hop++)
-            subject = await PostgresSubjectRepository.ReadSubjectAsync(connection, null, into, ct);
+            subject = await ReadSubjectAsync(connection, null, into, ct);
 
         return subject is { MergedInto: null } ? subject : null;
     }
 
     /// <summary>Finds the open subjects by name and alias similarity, best first; else newest.</summary>
-    /// <remarks>A year keeps the subjects <see cref="YearsAsync"/> lists it for, before the limit cuts.</remarks>
+    /// <remarks>A year keeps the subjects <see cref="ReadYearsAsync"/> lists it for, before the limit cuts.</remarks>
     internal static async Task<List<SubjectHit>> SearchAsync(NpgsqlConnection connection, IReadOnlyList<string> keys, string? text,
         int? year, string? subjectType, string? domain, int limit, CancellationToken ct)
     {
@@ -112,7 +113,7 @@ internal static class PostgresSubjectReadRepository
 
     /// <summary>Reads the years each subject has an occurrence or a surviving post in, earliest first.</summary>
     /// <remarks>An occurrence that runs into a later year counts in each of its years, and so do its posts.</remarks>
-    internal static async Task<Dictionary<Guid, List<SubjectYearSummaryModel>>> YearsAsync(NpgsqlConnection connection, IReadOnlyCollection<Guid> ids,
+    internal static async Task<Dictionary<Guid, List<SubjectYearSummaryModel>>> ReadYearsAsync(NpgsqlConnection connection, IReadOnlyCollection<Guid> ids,
         CancellationToken ct)
     {
         var years = ids.ToDictionary(id => id, _ => new List<SubjectYearSummaryModel>());
@@ -144,7 +145,7 @@ internal static class PostgresSubjectReadRepository
     }
 
     /// <summary>Counts a subject's real occurrences, predicted start, surviving posts and their sources.</summary>
-    internal static async Task<Dictionary<Guid, SubjectCounts>> CountsAsync(NpgsqlConnection connection, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, SubjectCounts>> ReadCountsAsync(NpgsqlConnection connection, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         var counts = new Dictionary<Guid, SubjectCounts>();
 
@@ -170,7 +171,7 @@ internal static class PostgresSubjectReadRepository
 
     /// <summary>Reads one page of a subject's surviving posts, newest posted first, after a position.</summary>
     /// <returns>Up to <paramref name="limit"/> posts with each one's sort key.</returns>
-    internal static async Task<List<(SubjectPostModel Post, string SortKey)>> PostsAsync(NpgsqlConnection connection, Guid subjectId, int? year,
+    internal static async Task<List<(SubjectPostModel Post, string SortKey)>> ReadPostPageAsync(NpgsqlConnection connection, Guid subjectId, int? year,
         string? role, int limit, string? afterKey, Guid afterPost, CancellationToken ct)
     {
         var posts = new List<(SubjectPostModel, string)>();
@@ -206,12 +207,12 @@ internal static class PostgresSubjectReadRepository
     }
 
     /// <summary>Reads the occurrences of the open subjects that overlap a window, earliest first.</summary>
-    internal static async Task<List<SubjectCalendarEntryModel>> CalendarAsync(NpgsqlConnection connection, DateOnly from, DateOnly to,
+    internal static async Task<List<SubjectCalendarEntryModel>> ReadCalendarAsync(NpgsqlConnection connection, DateOnly from, DateOnly to,
         string? subjectType, string? domain, CancellationToken ct)
     {
         var entries = new List<SubjectCalendarEntryModel>();
         await using var command = connection.Command(null, $"""
-            SELECT {OccurrenceColumns},e.id,e.subject_type,e.name,e.primary_domain,e.cadence_type,
+            SELECT {ShownOccurrenceColumns},e.id,e.subject_type,e.name,e.primary_domain,e.cadence_type,
                 (SELECT count(*) FROM scfd.subject_relations r {LivePost} WHERE r.occurrence_id=o.id)
             FROM scfd.subject_occurrences o JOIN scfd.subjects e ON e.id=o.subject_id
             WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
@@ -236,7 +237,7 @@ internal static class PostgresSubjectReadRepository
 
     /// <summary>Reads committed change events below the snapshot horizon after a position, in log order.</summary>
     /// <returns>Up to <paramref name="limit"/> events with positions, and the last position below the horizon.</returns>
-    internal static async Task<(List<(ulong TransactionId, long RowId, SubjectEvent Event)> Events, (ulong TransactionId, long RowId)? Last)> EventsAsync(
+    internal static async Task<(List<(ulong TransactionId, long RowId, SubjectEvent Event)> Events, (ulong TransactionId, long RowId)? Last)> ReadFeedAsync(
         NpgsqlConnection connection, ulong afterTransaction, long afterRow, int limit, string? subjectType, string? domain, CancellationToken ct)
     {
         var events = new List<(ulong, long, SubjectEvent)>();
@@ -282,7 +283,7 @@ internal static class PostgresSubjectReadRepository
         return (events, last);
     }
 
-    /// <summary>Reads an occurrence from the first columns of <see cref="OccurrenceColumns"/>.</summary>
+    /// <summary>Reads an occurrence from <see cref="ShownOccurrenceColumns"/>.</summary>
     private static OccurrenceModel Occurrence(NpgsqlDataReader reader) => new()
     {
         Id = reader.GetGuid(0), Label = reader.GetString(1), Starts = reader.GetFieldValue<DateOnly>(2),
@@ -291,6 +292,101 @@ internal static class PostgresSubjectReadRepository
     };
 
     private static string? Text(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
+
+    /// <summary>Reads a subject's relations with the source that published each post, earliest first.</summary>
+    internal static async Task<List<SubjectRelationModel>> ReadRelationsAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
+    {
+        var relations = new List<SubjectRelationModel>();
+        await using var command = connection.Command(null, """
+            SELECT r.post_id,r.role_type,r.updates,r.occurrence_id,r.confidence,r.offer::text,r.created_at,
+                (SELECT s.name FROM scfd.post_links l JOIN scfd.content_sources s ON s.id=l.content_source_id
+                 WHERE l.post_id=r.post_id ORDER BY l.retired_at IS NULL DESC,l.first_seen_at,l.id LIMIT 1)
+            FROM scfd.subject_relations r WHERE r.subject_id=@subject ORDER BY r.created_at,r.post_id
+            """, ("subject", subjectId));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            relations.Add(new SubjectRelationModel
+            {
+                PostId = reader.GetGuid(0), Role = reader.GetString(1), Updates = reader.GetFieldValue<string[]>(2),
+                OccurrenceId = reader.IsDBNull(3) ? null : reader.GetGuid(3), Confidence = reader.GetDecimal(4),
+                Offer = reader.IsDBNull(5) ? null : System.Text.Json.JsonDocument.Parse(reader.GetString(5)).RootElement.Clone(),
+                CreatedAtUtc = reader.GetFieldValue<DateTimeOffset>(6), ContentSource = reader.IsDBNull(7) ? null : reader.GetString(7),
+            });
+
+        return relations;
+    }
+
+    /// <summary>Finds open subjects whose name or an alias is similar to the query keys or text.</summary>
+    internal static async Task<List<SubjectSearchHitModel>> SearchAsync(NpgsqlDataSource dataSource, IReadOnlyList<string> keys, string text,
+        string? subjectType, string? domain, int limit, CancellationToken ct)
+    {
+        var hits = new List<SubjectSearchHitModel>();
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await PostgresSubjectNameRepository.SetFloorAsync(connection, transaction, PostgresSubjectNameRepository.SearchFloor, ct);
+        await using var command = connection.Command(transaction, $"""
+            SELECT e.id,e.subject_type,e.name,e.primary_domain,e.cadence_type,e.status,m.score,
+                (SELECT array_agg(DISTINCT CAST(extract(year FROM o.starts) AS integer) ORDER BY CAST(extract(year FROM o.starts) AS integer))
+                 FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.is_predicted) AS years,
+                (SELECT min(o.starts) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.is_predicted) AS predicted,
+                (SELECT count(*) FROM scfd.subject_relations r WHERE r.subject_id=e.id) AS posts
+            FROM ({PostgresSubjectNameRepository.SearchMatchesSql}) m JOIN scfd.subjects e ON e.id=m.subject_id
+            WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
+              AND (CAST(@domain AS text) IS NULL OR e.primary_domain=@domain OR left(e.primary_domain,length(@domain)+1)=@domain || '/')
+            ORDER BY m.score DESC,e.name,e.id LIMIT @limit
+            """, ("keys", keys.ToArray()), ("text", text), ("type", subjectType), ("domain", domain), ("limit", limit));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            hits.Add(new SubjectSearchHitModel
+            {
+                Id = reader.GetGuid(0), SubjectType = reader.GetString(1), Name = reader.GetString(2),
+                PrimaryDomain = reader.IsDBNull(3) ? null : reader.GetString(3), Cadence = reader.GetString(4), Status = SubjectJson.Read<SubjectStatus>(reader.GetString(5)),
+                Score = Math.Round((decimal)reader.GetFloat(6), 3), Years = reader.IsDBNull(7) ? [] : reader.GetFieldValue<int[]>(7),
+                Predicted = reader.IsDBNull(8) ? null : reader.GetFieldValue<DateOnly>(8), Posts = reader.GetInt64(9),
+            });
+
+        return hits;
+    }
+
+    /// <summary>Counts subjects, occurrences, relations, open flags and the queue; never post text.</summary>
+    internal static async Task<SubjectReportModel> CountAsync(NpgsqlDataSource dataSource, CancellationToken ct)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(ct);
+        var flags = new List<SubjectFlagCount>();
+        await using (var command = connection.Command(null, """
+                         SELECT field,reason,count(*) FROM scfd.subject_flags WHERE resolved_at IS NULL GROUP BY 1,2 ORDER BY 3 DESC,1,2
+                         """))
+        await using (var reader = await command.ExecuteReaderAsync(ct))
+            while (await reader.ReadAsync(ct))
+                flags.Add(new SubjectFlagCount { Field = reader.GetString(0), Reason = reader.GetString(1), Count = reader.GetInt64(2) });
+
+        return new SubjectReportModel
+        {
+            Types = await CountByAsync(connection, "SELECT subject_type,count(*) FROM scfd.subjects WHERE merged_into IS NULL GROUP BY 1", ct),
+            Cadences = await CountByAsync(connection,
+                "SELECT cadence_type,count(*) FROM scfd.subjects WHERE merged_into IS NULL AND subject_type='event' GROUP BY 1", ct),
+            Statuses = await CountByAsync(connection, "SELECT status,count(*) FROM scfd.subjects WHERE merged_into IS NULL GROUP BY 1", ct),
+            Occurrences = await CountByAsync(connection,
+                "SELECT CASE WHEN is_predicted THEN 'predicted' ELSE status END,count(*) FROM scfd.subject_occurrences GROUP BY 1", ct),
+            Roles = await CountByAsync(connection, "SELECT role_type,count(*) FROM scfd.subject_relations GROUP BY 1", ct),
+            Flags = flags,
+            Merged = (long)(await connection.ScalarAsync(null, "SELECT count(*) FROM scfd.subjects WHERE merged_into IS NOT NULL", ct))!,
+            KeptApart = (long)(await connection.ScalarAsync(null, "SELECT count(*) FROM scfd.subject_keep_apart", ct))!,
+            Queued = (long)(await connection.ScalarAsync(null, "SELECT count(*) FROM scfd.post_work WHERE kind=@kind", ct,
+                ("kind", SubjectConstants.WorkKind)))!,
+        };
+    }
+
+    private static async Task<SortedDictionary<string, long>> CountByAsync(NpgsqlConnection connection, string sql, CancellationToken ct)
+    {
+        var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
+        await using var command = connection.Command(null, sql);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            counts[reader.GetString(0)] = reader.GetInt64(1);
+
+        return counts;
+    }
 
     /// <summary>Represents the stored payload of a change event.</summary>
     private sealed record EventPayload

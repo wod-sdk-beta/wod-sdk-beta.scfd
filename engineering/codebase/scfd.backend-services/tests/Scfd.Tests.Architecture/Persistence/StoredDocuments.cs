@@ -77,7 +77,7 @@ internal static class StoredDocuments
         new("stored_member_rewrites.original") { Untyped = "a document as it was before 106" },
         new("subject_events.payload")
         {
-            Type = typeof(PostgresSubjectReadRepository).GetNestedType("EventPayload", BindingFlags.NonPublic)!, Options = SubjectJson.Options,
+            Type = typeof(PostgresSubjectRepository).GetNestedType("EventPayload", BindingFlags.NonPublic)!, Options = SubjectJson.Options,
         },
         new("subject_occurrences.history") { Untyped = ByName },
         new("subject_occurrences.place") { Untyped = ByName },

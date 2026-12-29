@@ -29,8 +29,8 @@ public sealed class SubjectSearchCostTests
         await connection.ExecuteAsync(null, "VACUUM ANALYZE", CancellationToken.None);
 
         var documents = await QueryPlan.PagesAsync(connection, BulkPosts.OpenOnceSql);
-        var rare = await QueryPlan.PagesAsync(connection, PostgresSubjectReadRepository.YearSubjectsSql, ("year", 2019));
-        var common = await QueryPlan.PagesAsync(connection, PostgresSubjectReadRepository.YearSubjectsSql, ("year", 2026));
+        var rare = await QueryPlan.PagesAsync(connection, PostgresSubjectRepository.YearSubjectsSql, ("year", 2019));
+        var common = await QueryPlan.PagesAsync(connection, PostgresSubjectRepository.YearSubjectsSql, ("year", 2026));
 
         documents.Should().BeGreaterThan(2 * BulkPosts.Count, "each document stands outside its row, so opening it reads pages of its own");
         rare.Should().BeLessThan(documents / 20, "a year of few posts costs little more than those posts");
@@ -55,5 +55,5 @@ public sealed class SubjectSearchCostTests
     }
 
     private static Task<List<SubjectHit>> SearchAsync(NpgsqlConnection connection, string? text, int? year, int limit = 100) =>
-        PostgresSubjectReadRepository.SearchAsync(connection, text is null ? [] : [SubjectNames.Key(text)], text, year, null, null, limit, CancellationToken.None);
+        PostgresSubjectRepository.SearchAsync(connection, text is null ? [] : [SubjectNames.Key(text)], text, year, null, null, limit, CancellationToken.None);
 }

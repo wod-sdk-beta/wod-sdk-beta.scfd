@@ -77,7 +77,7 @@ public sealed class SubjectNameLookupTests
             found += candidates.Count;
             nearFloor += candidates.Count(row => row.Score < 0.4);
 
-            var hits = await PostgresSubjectReadRepository.SearchAsync(connection, keys, text, null, null, null, 100, CancellationToken.None);
+            var hits = await PostgresSubjectRepository.SearchAsync(connection, keys, text, null, null, null, 100, CancellationToken.None);
 
             hits.Select(hit => (hit.Id, hit.Score)).Should().Equal((await ScoredAsync(connection, "true", 100, keys, text, 0.35))
                 .Select(row => (row.Id, (decimal?)Math.Round((decimal)row.Score, 3))), "of the text {0}", text);
@@ -103,7 +103,7 @@ public sealed class SubjectNameLookupTests
             string text = Name(random);
             string[] keys = [.. new[] { SubjectNames.Key(text) }.Where(key => key.Length > 0)];
 
-            var hits = await PostgresSubjectReadRepository.SearchAsync(connection, keys, text, null, null, null, 5, CancellationToken.None);
+            var hits = await PostgresSubjectRepository.SearchAsync(connection, keys, text, null, null, null, 5, CancellationToken.None);
 
             hits.Select(hit => (hit.Id, hit.Score)).Should().Equal((await ScoredAsync(connection, "true", 5, keys, text, 0.35))
                 .Select(row => (row.Id, (decimal?)Math.Round((decimal)row.Score, 3))), "of the text {0}", text);

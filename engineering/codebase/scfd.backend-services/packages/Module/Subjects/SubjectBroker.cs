@@ -159,7 +159,7 @@ internal sealed partial class SubjectBroker(
             }
 
             moved++;
-            var match = resolver.Match(intoRows, new EventSpan(row.Starts, row.Ends, row.Precision, row.Certainty), SubjectNames.Year(row.Label));
+            var match = resolver.Runs.Match(intoRows, new EventSpan(row.Starts, row.Ends, row.Precision, row.Certainty), SubjectNames.Year(row.Label));
 
             if (match is { IsPredicted: false })
             {
@@ -192,7 +192,7 @@ internal sealed partial class SubjectBroker(
         into.FirstSeenAt = from.FirstSeenAt < into.FirstSeenAt ? from.FirstSeenAt : into.FirstSeenAt;
         into.LastSeenAt = from.LastSeenAt > into.LastSeenAt ? from.LastSeenAt : into.LastSeenAt;
         if (into.SubjectType == SubjectConstants.ListingType)
-            into.Facts["priceSpread"] = SubjectResolver.Spread(
+            into.Facts["priceSpread"] = ListingFactsMapper.Spread(
                 await PostgresSubjectRepository.ReadOffersAsync(connection, transaction, into.Id, cancellationToken));
         else
             await resolver.SettleAsync(into, intoRows, null, cancellationToken);

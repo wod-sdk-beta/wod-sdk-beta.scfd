@@ -17,8 +17,17 @@ asks under the spend guard and the source modes (`engineering/development/subjec
 - Entities (`Entities/`): `SubjectEntity` and `OccurrenceEntity` (rows of `scfd.subjects` and `scfd.subject_occurrences`)
   and `SubjectEventEntity` (a row of `scfd.subject_events`) hold data only. What resolution does to them is
   `SubjectEntityRules` (aliases, the seen window, an occurrence's last day, dates and history record), and which
-  occurrences a resolution or merge added, changed or removed is `OccurrenceChanges`, held by the `SubjectResolver`
+  occurrences a resolution or merge added, changed or removed is `OccurrenceChanges`, held by the resolution's `EventRuns`
   and read by `SaveOccurrenceRangeAsync` and the change feed's `Diff`.
+- Types of a resolution; only the first two touch the database:
+  - `SubjectResolver` reads, matches, saves and binds, in the caller's transaction and under the subjects lock
+  - `PostgresSubjectRepository` holds the layer's SQL, but for the name lookup, the advisor's evidence and the feed's append:
+    the stored rows, `.Candidates` (what a post may be about), `.Posts` (what posts tell, and the queue) and `.Reads`
+    (what both brokers show)
+  - `SubjectMatching` picks among scored candidates; `ListingIdentity` scores an ad against a listing
+  - `EventReplay` tells an event's posts in order, `EventRoles` applies one of them in its role, `EventSettlement` weighs
+    all of them, and `EventRuns` finds and changes the runs for the three, as of one day
+  - `EventSpans` reads and compares days; `EventAnswerMapper` and `ListingFactsMapper` shape an answer for its rows
 - Change feed (`SubjectEventLog`): resolution, `merge` and `split` append one row per change in their transaction — a
   snapshot taken before the change is compared with the rows after it:
   - a new subject is `subject.created`; the subject's status, cadence or prices `subject.updated`; a price spread or an
@@ -32,7 +41,7 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   - payloads carry names, dates, statuses and places, never post text
 
   Reads
-  (`PostgresSubjectReadRepository`) page it on `(tx, id)` below the snapshot horizon; a posts cursor (`SubjectCursors`) binds to its
+  (`PostgresSubjectRepository.ReadFeedAsync`) page it on `(tx, id)` below the snapshot horizon; a posts cursor (`SubjectCursors`) binds to its
   subject. An empty filtered page returns the last position below the horizon, read in the page's own statement.
   Subscription delivery never reads it.
   On a shared server, feed delivery waits for the oldest open write anywhere, so any database's long write delays it.
@@ -55,6 +64,8 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   - the tags' write looks for the answer, not for the relation it made: a resolution an operator started beside it
     (`subjects resolve --post`) has no queue row and shows its relation only once it commits. The queued one waits for the
     subjects lock, so it comes after. A post that left before is resolved again when its tags are done again, to no effect
+  - tags of the same text that stop ruling a use case out queue the post again when it has a done answer (`QueueReturnAsync`):
+    the answer stands, so no extraction would bring the post back to its subject
   - an unmerge queues both posts; it and a leaving post also re-arm a waiting row of the same content (`force`). A row a
     worker holds is re-armed by every queue but `backfill`, since the worker may have read the post already
 - Names (`SubjectNames`): `name_key` is the sorted Latin words of a name, so word order never matters:
@@ -70,17 +81,17 @@ asks under the spend guard and the source modes (`engineering/development/subjec
     reads `k`), so `Yunusobod tumani` and `Юнусабадский район` compare by stem; two place keys name one place when equal,
     or when every word of the shorter one starts or is started by a word of the other, five letters or more; an empty
     key never matches
-- Events (`SubjectResolver`): candidates are the twenty best stored events whose `name_key` or an alias key reaches
-  `CandidateFloor` less 0.2 in pg_trgm similarity; a known different city or tier-1 domain rules one out, except the city
+- Events (`SubjectResolver`, `EventRoles`): candidates are the twenty best stored events whose `name_key` or an alias
+  key reaches `CandidateFloor` less 0.2 in pg_trgm similarity; a known different city or tier-1 domain rules one out, except the city
   of the post's own event that no other post tells about; the same city and an edition overlap add 0.1 each. An edition
   overlaps when a date of the post overlaps a run's (within `EventDateWindowDays` when either is an estimate), or, where
-  one is an estimate, when the post's edition year names one run. `Spans` makes one of the stated days of an answer that
-  overlap; across posts `IsLengthening` and `Lengthened` give a run the days of the announcement that ends last.
+  one is an estimate, when the post's edition year names one run. `EventSpans.Read` makes one of the
+  stated days of an answer that overlap; across posts `IsLengthening` and `Lengthened` give a run the days of the announcement that ends last.
   Roles: `announcement` creates or confirms occurrences (a predicted one turns real), `update` first turns a
   predicted one its dates name real (`ConfirmNamed`), then applies its updates (dates, a `cancelled` or `postponed`
   status, place, prices, registration) with history, `report` marks the occurrence held, `mention` and `unsure` only attach. Where the post's
   dates pick no run, a named edition year keeps the choice to runs of that year (`IsOfEdition`).
-- What live posts state (`SubjectResolver.Statements.cs`): `ReadStatementsAsync` reads each live post's answer for the
+- What live posts state (`EventReplay`, `EventSettlement`): `ReadStatementsAsync` reads each live post's answer for the
   content its relation holds, and `Settle` checks every run after the post was applied. The rules are in
   `engineering/development/subjects.md` § How a post binds.
   - each `EventStatement` knows when it was told (`ToldAt`) and what its post told before (`Previous`: its latest answer
@@ -95,8 +106,9 @@ asks under the spend guard and the source modes (`engineering/development/subjec
     after its text before (`Earlier`), and `Adopt` gives the stored runs what came out, predictions aside: ids stay, a
     run's `history` gains only what changes now, and a run that has passed changes only by a post told now (`ToldNow`)
     that states it, or when a postponement of the replay moved it off its days; one the replay does not make goes only
-    when such a post states the days it is on. A date the run showed only for want of the late answer, and a move the
-    replay does not make, are marked `isRetold` there, so no later post takes them for a move
+    when such a post states the days it is on, or when a postponement of the replay moved it onto another stored
+    run. A date the run showed only for want of the late answer, and a move the replay does not make, are marked
+    `isRetold` there, so no later post takes them for a move
   - `Find` is `Match`, plus the run a live update that moves dates (`IsMoving`) took off the stated days, so a repeat of the old
     date adds no run. It passes over a run on another date of the post for a guessed day apart from it, and an update
     finds a predicted run by its days alone
@@ -104,7 +116,8 @@ asks under the spend guard and the source modes (`engineering/development/subjec
   - until a post given back by an undone merge (`WasAway`) is resolved, every resolution of a post of its event tells
     them all again, so the two posts of the merge come out the same in either order
   - `Settle` gives a run that has passed, which the resolving post states, the longer days of an announcement that
-    still go on (`Lengthened`)
+    still go on (`Lengthened`), and does the same for a run it gives back once the post that moved
+    it is gone
   - `TrySettleDates` keeps, moves or withdraws a run ahead, never onto dates another run is on, and onto a stated date before an
     estimated one; `SettleStatus` and `SettlePlace` do the same per value, the
     place part by part
@@ -150,7 +163,7 @@ asks under the spend guard and the source modes (`engineering/development/subjec
 
 ## Searching by year
 
-`YearSubjectsSql` selects the subjects `YearsAsync` lists the year for, in three parts: those with an occurrence in the
+`YearSubjectsSql` selects the subjects `ReadYearsAsync` lists the year for, in three parts: those with an occurrence in the
 year, those with a surviving post of such an occurrence, and those with a surviving post of the year that belongs to no
 occurrence. A post is of its posted year, or of its first-seen year when it states none (`OwnYear`).
 
