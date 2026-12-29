@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -28,8 +28,6 @@ internal static class StoredLinkChecks
     internal static Task<int> EnableAsync(ScfdDbContext db, SourceReaders readers, ContentSourceModel source,
         CancellationToken cancellationToken = default) =>
         CanCheck(readers, source)
-            ? db.Database.ExecuteSqlAsync(
-                $"UPDATE scfd.post_links SET check_capability='full' WHERE content_source_id={source.Id} AND check_capability='none'",
-                cancellationToken)
+            ? PostgresLinkRepository.EnableChecksRangeAsync(db, source.Id, cancellationToken)
             : Task.FromResult(0);
 }

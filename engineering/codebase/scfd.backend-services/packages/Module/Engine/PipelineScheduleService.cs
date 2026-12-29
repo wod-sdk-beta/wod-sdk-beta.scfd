@@ -100,8 +100,7 @@ internal sealed class PipelineScheduleService(ScfdDbContext db, SourceReaders re
         // A check turned on writes links, and the posts lock comes before any pipeline row.
         if (isCheckWritten)
             await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, cancellationToken);
-        var pipeline = await RelationalQueryableExtensions.FromSql(db.Pipelines,
-            $"SELECT * FROM scfd.pipelines WHERE id = {pipelineId} FOR NO KEY UPDATE").AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        var pipeline = await PostgresPipelineRepository.GetByIdForUpdateAsync(db, pipelineId, isTracked: false, cancellationToken);
 
         return pipeline?.ToModel(await db.Schedules.AsNoTracking().Where(row => row.PipelineId == pipelineId).ToListAsync(cancellationToken));
     }
@@ -111,7 +110,7 @@ internal sealed class PipelineScheduleService(ScfdDbContext db, SourceReaders re
     {
         var command = (NpgsqlTransaction)transaction.GetDbTransaction();
 
-        return PipelineAutoOff.ResumeAsync(command.Connection!, command, pipelineId, now, cancellationToken);
+        return PostgresPipelineRepository.ResumeAutoOffAsync(command.Connection!, command, pipelineId, now, cancellationToken);
     }
 
     /// <summary>Makes the source's stored links checkable, as a check schedule turned on does.</summary>

@@ -189,7 +189,8 @@ contract.
 - Explicit schema.org Product nodes map to `PostType.Listing`, listed prices, seller and place without event dates
   or ticket semantics; the common rule version is `rules@5`.
 - `IStepContext`: the engine builds one per claim; `Http` is a direct client under SCFD's user agent with no cookie jar,
-  which the caller does not dispose.
+  which the caller does not dispose. `RequestsLeft` is what the run's request budget leaves the step: a broker hands it to its
+  fetch as `FetchRequest.MaxRequests`.
 - Pacing, destinations and a source's model mode are never left to a default: `IStepContext` and
   `IContentSourceRequestLease` have none, nor does `ICaptureProcessor.IsAiRequired`.
   `InterfaceDefaultTests` names the defaults that remain.
@@ -232,14 +233,16 @@ contract.
 
 - PostgreSQL 19, UTF-8, `pg_trgm`. `MigrateScfdOnStartupAsync` creates the database, refuses a server older than 19, a
   non-UTF-8 database or one without `pg_trgm`, applies the migration set `scfd` (history `scfd_migration_history`, own
-  advisory lock), and refuses a database whose `show_trgm('привет')` is empty. `VerifyScfdStoreAsync` refuses the same.
-  The set ran as `harvest` before; its first run moves that name's history tables to its own and keeps every row.
+  advisory lock), and refuses a database whose `show_trgm('привет')` is empty, or whose event feeds store transaction
+  numbers its server has not reached (`engineering/deployment/deployment.md` § Local Compose).
+  `VerifyScfdStoreAsync` refuses the same. The set ran as `harvest` before; its first run moves that name's history
+  tables to its own and keeps every row.
 - Tables live in the schema `scfd` with plain names, beside a Form 1 consumer's own
   (`packages/Module/Migrations/migrations.md` § Schema); constraint and index names are plain too (`pk_runs`). The
   module keeps its own keyed Npgsql data source and connection factory, keyed `scfd` like the migration set, because the
   migrator opens a set's connections from the factory keyed by the set's name. `scfd.captures` is monthly-partitioned with a default partition;
-  `scfd.ensure_capture_partitions(n)` creates months ahead. `MigrateScfdOnStartupAsync` and, daily, the capture scrub keep
-  three ready.
+  `scfd.ensure_capture_partitions(n, time)` creates months ahead of SCFD's clock. `MigrateScfdOnStartupAsync` and, daily,
+  the capture scrub keep three ready.
 - `AddScfd` keys its data source, connection factory and migration set `scfd`, so they sit beside a host's own database
   and migrator; `MigrateScfdOnStartupAsync` runs before serving.
 - Stage kinds are stored as snake_case text in the type columns and as camelCase tokens in a frozen run; migration
@@ -255,6 +258,10 @@ contract.
   `HostsAsync`, `SetReadingPaceAsync(contentSourceId, minDelayMs)` (1000–60000 ms on the source's host, returns its
   `ContentSourceHealthModel`). Routes: `api/runs`, `GET api/content-sources/{id}/runs`, `api/runs/{id}/cancel`,
   `api/pipelines/{id}/pause`, `api/hosts`, `PUT api/content-sources/{id}/reading`.
+- `HostsAsync` (`GET api/hosts`) lists each host lane the work used with its queue and the pause in force: `pausedUntilUtc`
+  is the later of the lane's pause and the host's (its pause or Retry-After), `pauseScopeType` (`host` or `lane`) says whose,
+  with `pauseReasonType` and `pauseChallengeType`. The host's does not hold a lane whose open work is all Post Content
+  Processing.
 - `ListAsync(pipelineIds, limit)` (`GET api/runs?pipelineId&limit`, `pipelineId` repeated once per pipeline) returns the
   newest `limit` runs (1–200, the route's default 50) of each named pipeline, or of every pipeline when none is named:
   newest queued first over all, the run id breaking a tie. A read names at most 100 pipelines, a repeated id counted
@@ -264,6 +271,7 @@ contract.
 - `GetAsync` (`GET api/runs/{id}`), `StartAsync` and `CancelAsync` fill `RunModel.sections`: a `RunSectionModel` per listing the
   run was asked to collect, with `url`, `categoryId` (the row of the listing the pipeline's selection names, else absent),
   `status` (`pending`, `read`, `stopped`, `refused`, `notReached`) and, when not read, `stopReasonType` and `fetchOutcomeType`.
+  A listing whose address answers 404 or 410 is `stopped` with `gone`; its run still ends `completed`.
   List reads leave it absent, as does a run with no listing recorded.
 - `ListByContentSourceAsync` (`GET api/content-sources/{id}/runs`) pages a source's runs across its pipelines by keyset, newest queued first
   (the run id breaks a tie). Optional `pipelineId`, `isAttentionNeeded`, `from` and `to`, `pageToken` and `pageSize`
@@ -540,9 +548,10 @@ other type is a lifecycle write (`link.state`, `post.merged`, `post.unmerged`, `
 | yes | pending | content | the write's type only when the post's state changed, else nothing |
 
 "Seen" and "newest content record" are read as `DeliveryEventWriter.AppendAsync` reads them (the lateral `previous` and
-`revision` subqueries over the subscription's log). A pipeline subscription follows the same first four rows, its section
-and filter in the verdict's place (`ChannelDeliveryRules.Choose`). One thing differs: a `post.changed` of a post it never
-saw stays `post.changed`, unless its pipeline finds the post with that write or the write brings the post back.
+`revision` subqueries over the subscription's log, in `PostgresSubscriptionRepository.ReadChannelsAsync`). A pipeline
+subscription follows the same first four rows, its section and filter in the verdict's place
+(`ChannelDeliveryRules.Choose`). One thing differs: a `post.changed` of a post it never saw stays `post.changed`, unless
+its pipeline finds the post with that write or the write brings the post back.
 
 Two writes are judged as content although their own type is none, and append only a verdict the log does not hold yet:
 
@@ -899,17 +908,18 @@ operator setup (`Scfd:Sources:Audience` `internal` only):
   `selectorSubscriptionId` and `selectorVersion`. § Subscription selectors.
 - `media` `[{ type, url, fileRef, hash, width, height, role }]` lists the post's media with the source `url`, the credit link
   every consumer shows. `fileRef` is the Files file id (GUID, `D` form) of SCFD's copy of an `image`, filled when a page is
-  pulled from the source-asset copy, and `null` for an image not copied yet and for any other kind (additive; golden
-  `13-image-copied.json`). A copy made after an event was pulled arrives with the post's next event.
+  pulled from the source-asset copy, and `null` for an image not copied yet, for any other kind and on a host that copies
+  none (additive; golden `13-image-copied.json`). A copy made after an event was pulled arrives with the post's next event.
 - The event payload keeps canonical source provenance in `links` and registration/ticket/other URLs in
   `contentLinks`. Dates keep their precision and evidence. `starts` and `ends` are `{ value, precisionLevel, certaintyType }`;
   `certaintyType` is `stated` for a date the post states and `estimated` for one the extraction pass estimated from an
   undated post (S17, `../development/extraction.md` § Estimated dates; additive). A stated date always replaces an
   estimate. An application deadline a reader states travels in the
   top-level `deadlines` list (additive to `wod.event.v1`; `[]` when none is stated):
-  `{ kind: "application", value, precisionLevel, raw, status: open | closed | unknown }`, copied from
-  `schemaOrg.craftfair.applicationDeadline` (status from its badge), `schemaOrg.uzexpocentre.applicationDeadline` and
-  `schemaOrg.afisha.applicationDeadlineEvidence.date`. The namespaces stay as recorded, with participation evidence;
+  `{ kind: "application", value, precisionLevel, raw, status: open | closed | unknown }`, copied by the source's
+  `IApplicationDeadlineMapper` from `schemaOrg.craftfair.applicationDeadline` (status from its badge),
+  `schemaOrg.uzexpocentre.applicationDeadline` and `schemaOrg.afisha.applicationDeadlineEvidence.date`. The namespaces stay
+  as recorded, with participation evidence;
   missing eligibility, fees or routes are unknown. Afisha/ANONS articles without an event announcement stay raw posts
   outside this stream.
 - No relevance verdict (decided 2026-11-30): neither `wod.post.v1` nor `wod.event.v1` carries `classification`, and

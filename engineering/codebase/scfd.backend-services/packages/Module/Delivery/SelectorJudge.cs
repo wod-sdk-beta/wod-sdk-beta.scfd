@@ -68,7 +68,7 @@ internal sealed class SelectorJudge(NpgsqlConnection connection, ListingFieldMap
             var posts = await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, transaction, [.. chunk.Select(outcome => outcome.PostId)], ct);
             var events = posts.Select(post => new DeliveryBackfillEvent(post, byPost[post.Id].Type, byPost[post.Id].Reason,
                 PostgresSelectorRepository.Matched(version, judged[post.Id].Evaluation), $":s{version}")).ToList();
-            foreach (var (type, count) in await DeliveryEventWriter.AppendRangeAsync(connection, transaction, subscriptionId, events, at, ct))
+            foreach (var (type, count) in await PostgresSubscriptionRepository.AppendEventRangeAsync(connection, transaction, subscriptionId, events, at, ct))
                 written[type] = written.GetValueOrDefault(type) + count;
         }
 

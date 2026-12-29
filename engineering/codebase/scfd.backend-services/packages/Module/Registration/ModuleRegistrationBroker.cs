@@ -162,18 +162,13 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
     /// <inheritdoc />
     public async Task<Result<ApiKeyModel>> RevokeApiKeyAsync(Guid tenantId, Guid keyId, CancellationToken cancellationToken = default)
     {
-        var row = await db.ApiKeys.SingleOrDefaultAsync(key => key.Id == keyId && key.TenantId == tenantId, cancellationToken);
+        var now = clock.UtcNow;
+        // One statement, so callers at once keep the first one's time: every answer names the moment the key stopped working.
+        await db.ApiKeys.Where(key => key.Id == keyId && key.TenantId == tenantId && key.RevokedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(key => key.RevokedAt, now), cancellationToken);
+        var row = await db.ApiKeys.AsNoTracking().SingleOrDefaultAsync(key => key.Id == keyId && key.TenantId == tenantId, cancellationToken);
 
-        if (row is null)
-            return Result<ApiKeyModel>.Fail(RegistrationErrors.ApiKeyNotFound(keyId));
-
-        if (row.RevokedAt is null)
-        {
-            row.RevokedAt = clock.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        return Result<ApiKeyModel>.Ok(row.ToModel());
+        return row is null ? Result<ApiKeyModel>.Fail(RegistrationErrors.ApiKeyNotFound(keyId)) : Result<ApiKeyModel>.Ok(row.ToModel());
     }
 
     /// <inheritdoc />
@@ -309,9 +304,7 @@ internal sealed class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock
         // Before the pipeline row, as in a capture's save.
         if (update.Schedules.Any(spec => spec.Type == WorkType.Check))
             await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockPosts, cancellationToken);
-        // No key lock: a completing item holds a key share of this row until it commits.
-        var pipeline = await RelationalQueryableExtensions.FromSql(db.Pipelines,
-            $"SELECT * FROM scfd.pipelines WHERE id = {pipelineId} FOR NO KEY UPDATE").SingleOrDefaultAsync(cancellationToken);
+        var pipeline = await PostgresPipelineRepository.GetByIdForUpdateAsync(db, pipelineId, isTracked: true, cancellationToken);
 
         if (pipeline is null)
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));

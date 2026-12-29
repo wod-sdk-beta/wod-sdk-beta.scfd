@@ -1,14 +1,31 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
+using WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
-/// <summary>Holds the SQL over <c>scfd.subscriptions</c>, its selector versions and its tenant.</summary>
+/// <summary>Represents an active channel subscription, with what its log holds of one post.</summary>
+/// <param name="Id">The subscription's identifier.</param>
+/// <param name="PipelineId">The pipeline it follows.</param>
+/// <param name="FilterKey">Its post filter, or null.</param>
+/// <param name="WasSeen">Whether the log holds any event of the post.</param>
+/// <param name="State">The post state the log's newest event of the post carried, or null when none.</param>
+/// <param name="IsUnmatched">Whether the log's newest content event of the post is <c>post.unmatched</c>.</param>
+/// <param name="ContentSourceId">The pipeline's source.</param>
+/// <param name="Scope">The pipeline's section.</param>
+/// <param name="Received">The payload of the newest event, read for a <c>post.changed</c> only.</param>
+internal sealed record ChannelSubscription(Guid Id, Guid PipelineId, string? FilterKey, bool WasSeen, string? State, bool IsUnmatched,
+    Guid ContentSourceId, PipelineScope Scope, string? Received);
+
+/// <summary>Holds the SQL over <c>scfd.subscriptions</c>, their selector versions, event log and tenant.</summary>
 internal static class PostgresSubscriptionRepository
 {
     /// <summary>The event types that carry a post's content, quoted for an <c>IN</c> list.</summary>
@@ -20,6 +37,14 @@ internal static class PostgresSubscriptionRepository
 
     private const string Columns =
         "id,tenant_id,pipeline_id,context::text,schema,backfill_mode_type,status,created_at,filter_key,type,name,selector::text,selector_version,rules::text";
+
+    /// <summary>Holds the insert every delivery write reaches; a repeated item and type writes nothing.</summary>
+    private const string InsertEventSql = $"""
+        INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,link_id,run_id,reason,occurred_at,payload,matched)
+        SELECT @subscription,@event,@item,@type,@post,@key,@revision,@link,@run,@reason,@at,CAST(@payload AS jsonb),CAST(@matched AS jsonb)
+        WHERE NOT {CatalogGate.PostOff}
+        ON CONFLICT(subscription_id,item_id,type) DO NOTHING
+        """;
 
     /// <summary>Reads one subscription, or null when none has the id.</summary>
     internal static async Task<SubscriptionModel?> ReadAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid id, CancellationToken ct)
@@ -224,6 +249,104 @@ internal static class PostgresSubscriptionRepository
             ORDER BY p.first_seen_at,p.id
             """, reader => new SelectorCandidate(reader.GetGuid(0), reader.GetInt32(1), reader.GetBoolean(2), IsUnmatched: false), ct, ("into", into), ("from", from));
     }
+
+    /// <summary>Reads the channel subscriptions that hold the post or whose pipeline found it.</summary>
+    /// <param name="connection">The connection the read runs on.</param>
+    /// <param name="transaction">The transaction the read joins.</param>
+    /// <param name="postId">The post.</param>
+    /// <param name="pipelines">The pipelines to read the subscriptions of, or null for all.</param>
+    /// <param name="shouldReadReceived">Whether to read the payload each subscription last received.</param>
+    /// <param name="ct">Cancels the read.</param>
+    internal static async Task<List<ChannelSubscription>> ReadChannelsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
+        IReadOnlyCollection<Guid>? pipelines, bool shouldReadReceived, CancellationToken ct)
+    {
+        return await connection.ListAsync(transaction, """
+            SELECT s.id,p.id,s.filter_key,previous.id IS NOT NULL,previous.payload->>'status',COALESCE(revision.type='post.unmatched',false),
+                p.content_source_id,p.scope::text,CASE WHEN CAST(@received AS boolean) THEN previous.payload::text END
+            FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
+            LEFT JOIN LATERAL (SELECT e.id,e.payload FROM scfd.subscription_event e
+                WHERE e.subscription_id=s.id AND e.post_id=@post ORDER BY e.id DESC LIMIT 1) previous ON true
+            LEFT JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e
+                WHERE e.subscription_id=s.id AND e.post_id=@post AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched')
+                ORDER BY e.id DESC LIMIT 1) revision ON true
+            WHERE s.status='active' AND (CAST(@pipelines AS uuid[]) IS NULL OR p.id=ANY(CAST(@pipelines AS uuid[])))
+              AND (previous.id IS NOT NULL OR EXISTS(SELECT 1 FROM scfd.post_links l JOIN scfd.post_link_pipelines f ON f.link_id=l.id
+                  WHERE l.post_id=@post AND l.retired_at IS NULL AND f.pipeline_id=p.id))
+            """, reader => new ChannelSubscription(reader.GetGuid(0), reader.GetGuid(1), reader.IsDBNull(2) ? null : reader.GetString(2),
+                reader.GetBoolean(3), reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetBoolean(5), reader.GetGuid(6),
+                StoreJson.Read(reader.GetString(7), new PipelineScope()), reader.IsDBNull(8) ? null : reader.GetString(8)), ct, ("post", postId), ("received", shouldReadReceived), ("pipelines", pipelines?.ToArray()));
+    }
+
+    /// <summary>Reads the active subscriptions whose log holds the post and last matched it, oldest first.</summary>
+    internal static async Task<List<(Guid Id, string? FilterKey, Guid ContentSourceId, PipelineScope Scope)>> ReadPostHoldersAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, CancellationToken ct)
+    {
+        var holders = new List<(Guid Id, string? FilterKey, Guid ContentSourceId, PipelineScope Scope)>();
+        await using var command = connection.Command(transaction, """
+            SELECT s.id,s.filter_key,p.content_source_id,p.scope::text
+            FROM scfd.subscriptions s JOIN scfd.pipelines p ON p.id=s.pipeline_id
+            JOIN LATERAL (SELECT e.type FROM scfd.subscription_event e WHERE e.subscription_id=s.id AND e.post_id=@post
+                AND e.type IN ('post.new','post.changed','post.extracted','post.unmatched') ORDER BY e.id DESC LIMIT 1) newest ON true
+            WHERE s.status='active' AND newest.type<>'post.unmatched'
+            ORDER BY s.created_at,s.id
+            """, ("post", postId));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            holders.Add((reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetGuid(2),
+                StoreJson.Read(reader.GetString(3), new PipelineScope())));
+
+        return holders;
+    }
+
+    /// <summary>Appends one event of a post revision to a subscription's log; a repeat writes nothing.</summary>
+    /// <remarks>A post whose every link is a source the catalog turned off gets nothing, an unmatch included.</remarks>
+    internal static Task<int> AppendEventAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, PostModel post,
+        DeliveryEventType type, Guid? runId, Guid? linkId, string reason, DateTimeOffset at, string? matched, string? itemSuffix, CancellationToken ct) =>
+        connection.ExecuteAsync(transaction, InsertEventSql, ct, EventValues(subscriptionId, post, type, runId, linkId, reason, at, matched, itemSuffix));
+
+    /// <summary>Appends a chunk of events of stored posts to a subscription's log in one round trip, in order.</summary>
+    /// <param name="connection">The connection that runs the batch.</param>
+    /// <param name="transaction">The transaction the batch joins.</param>
+    /// <param name="subscriptionId">The subscription the events belong to.</param>
+    /// <param name="events">The events, in the order they enter the log.</param>
+    /// <param name="at">The time the events are stamped with.</param>
+    /// <param name="ct">Cancels the batch.</param>
+    /// <returns>The events written of each type; a repeated item, or a post the catalog turned off, writes none.</returns>
+    /// <remarks>Each event runs the insert of <see cref="AppendEventAsync"/>, one after another, in the order given.</remarks>
+    internal static async Task<IReadOnlyDictionary<DeliveryEventType, int>> AppendEventRangeAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, Guid subscriptionId, IReadOnlyList<DeliveryBackfillEvent> events, DateTimeOffset at, CancellationToken ct)
+    {
+        var written = new Dictionary<DeliveryEventType, int>();
+
+        if (events.Count == 0) return written;
+
+        await using var batch = new NpgsqlBatch(connection, transaction);
+        foreach (var item in events)
+        {
+            var command = new NpgsqlBatchCommand(InsertEventSql);
+            foreach (var (name, value) in EventValues(subscriptionId, item.Post, item.Type, null, null, item.Reason, at, item.Matched, item.ItemSuffix))
+                command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+            batch.BatchCommands.Add(command);
+        }
+        await batch.ExecuteNonQueryAsync(ct);
+        for (var index = 0; index < events.Count; index++)
+            written[events[index].Type] = written.GetValueOrDefault(events[index].Type) + batch.BatchCommands[index].RecordsAffected;
+
+        return written;
+    }
+
+    /// <summary>Returns the id a reader knows an event's content by: stable, and one per type and suffix.</summary>
+    internal static string ItemId(PostModel post, DeliveryEventType type, string? itemSuffix) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{type.ToText()}{itemSuffix}"))).ToLowerInvariant();
+
+    private static (string Name, object? Value)[] EventValues(Guid subscriptionId, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId,
+        string reason, DateTimeOffset at, string? matched, string? itemSuffix) =>
+    [
+        ("subscription", subscriptionId), ("event", Guid.CreateVersion7(at)),
+        ("item", ItemId(post, type, itemSuffix)),
+        ("type", type.ToText()), ("post", post.Id), ("key", post.Id.ToString("N")), ("revision", post.Revision), ("link", linkId),
+        ("run", runId), ("reason", reason), ("at", at), ("payload", StoreJson.Write(post)), ("matched", matched),
+    ];
 
     /// <summary>Maps the current row of a <see cref="Columns"/> read.</summary>
     private static SubscriptionModel Map(NpgsqlDataReader reader) => new()

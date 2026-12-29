@@ -44,7 +44,7 @@ internal sealed partial class CaptureScrubWorker(
 
                 do
                 {
-                    batch = await CaptureScrub.RunAsync(dataSource, clock.UtcNow, Batch, stoppingToken);
+                    batch = await PostgresLinkRepository.ScrubExpiredCaptureRangeAsync(dataSource, clock.UtcNow, Batch, stoppingToken);
                     scrubbed += batch;
                 }
                 while (batch == Batch);

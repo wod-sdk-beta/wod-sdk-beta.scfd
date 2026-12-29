@@ -80,9 +80,7 @@ internal sealed class PipelinePlanSyncService(
             return Fail(PipelinePlanErrors.NoAdapter(plan.ContentSourceKey.Value));
 
         var descriptor = adapter.Describe(source);
-        // No key lock: a completing item holds a key share of its pipeline's row.
-        var pipelines = await RelationalQueryableExtensions.FromSql(db.Pipelines,
-            $"SELECT * FROM scfd.pipelines WHERE content_source_id = {contentSourceId} ORDER BY id FOR NO KEY UPDATE").ToListAsync(ct);
+        var pipelines = await PostgresPipelineRepository.ListByContentSourceForUpdateAsync(db, contentSourceId, ct);
         var ids = pipelines.Select(row => row.Id).ToArray();
         var schedules = (await db.Schedules.Where(row => ids.Contains(row.PipelineId)).ToListAsync(ct)).ToLookup(row => row.PipelineId);
         int added = 0, updated = 0;
@@ -134,11 +132,10 @@ internal sealed class PipelinePlanSyncService(
         if (plan.Targets.Any(Checks) || schedules.Any(rows => rows.Any(row => row.Type == WorkType.Check)))
             await StoredLinkChecks.EnableAsync(db, readers, source, ct);
 
-        // The rows are written one by one, so each that moves leaves its address first and the next may take it.
         var moved = pipelines.Where(row => db.Entry(row) is { State: EntityState.Modified } entry && entry.Property(item => item.ScopeKey).IsModified)
             .Select(row => row.Id).ToArray();
         if (moved.Length > 0)
-            await db.Database.ExecuteSqlAsync($"UPDATE scfd.pipelines SET scope_key = id::text WHERE id = ANY({moved})", ct);
+            await PostgresPipelineRepository.ReleaseScopeKeyRangeAsync(db, moved, ct);
 
         return Result<PipelinePlanSyncOutcome>.Ok(new PipelinePlanSyncOutcome { Added = added, Updated = updated });
     }

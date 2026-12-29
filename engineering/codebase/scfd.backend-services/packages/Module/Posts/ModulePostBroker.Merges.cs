@@ -29,9 +29,9 @@ internal sealed partial class ModulePostBroker
 
         var now = clock.UtcNow;
         var mergeId = Guid.CreateVersion7(now);
-        var loserBefore = await PostRevisionLog.ReadAsync(connection, transaction, loserId, cancellationToken);
+        var loserBefore = await PostgresPostRepository.ReadBaseAndRevisionAsync(connection, transaction, loserId, cancellationToken);
         await PostgresPostDuplicateRepository.MergeAsync(connection, transaction, mergeId, survivorId, loserId, now, cancellationToken);
-        await PostRevisionLog.RecordAsync(connection, transaction, loserId, loserBefore, now, cancellationToken);
+        await PostgresPostRepository.RecordRevisionAsync(connection, transaction, loserId, loserBefore, now, cancellationToken);
         var before = await ResolveAsync(connection, transaction, survivorId, now, true, cancellationToken);
         var merged = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken))!;
         var resolved = (await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken))!;

@@ -66,7 +66,7 @@ internal sealed partial class ModulePostBroker
 
         if (readings.Count == 0) return null;
 
-        var previous = increment ? await PostRevisionLog.ReadAsync(connection, transaction, postId, ct) : null;
+        var previous = increment ? await PostgresPostRepository.ReadBaseAndRevisionAsync(connection, transaction, postId, ct) : null;
         var (resolved, provenance) = ResolveFields(readings);
         var contentHash = PostTagsContent.Hash(resolved);
         var signature = NumberSignature(resolved);
@@ -84,7 +84,7 @@ internal sealed partial class ModulePostBroker
         var before = await PostgresPostRepository.RollUpStateAsync(connection, transaction, postId, now, ct);
         await PostgresPostRepository.WriteResolvedAsync(connection, transaction, postId, resolved, provenance, Kind(resolved), increment ? 1 : 0, now,
             TextExtensions.Cut(normalizedText, 1000), MD5.HashData(Encoding.UTF8.GetBytes(normalizedText)), signature, readings[0].LinkId, ct);
-        await PostRevisionLog.RecordAsync(connection, transaction, postId, previous, now, ct);
+        await PostgresPostRepository.RecordRevisionAsync(connection, transaction, postId, previous, now, ct);
         await QueueTagsAsync(connection, transaction, postId, resolved, contentHash, now, ct);
         await QueueFollowUpAsync(connection, transaction, postId, contentHash, now, ct);
 

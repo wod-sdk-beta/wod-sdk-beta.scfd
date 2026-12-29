@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -64,6 +65,24 @@ internal static class PostgresPostExtractionRepository
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
         return await ReadTagsAsync(connection, null, postId, contentHash, ct);
+    }
+
+    /// <summary>Reads the done listing answer about a post's content, or null when that content has none.</summary>
+    internal static async Task<PostExtractionRecord?> ReadDoneListingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
+        byte[] contentHash, CancellationToken ct)
+    {
+        await using var command = connection.Command(transaction, """
+            SELECT revision,prompt_version,model,role,answer::text,flags::text FROM scfd.post_extractions
+            WHERE post_id=@post AND content_hash=@hash AND use_case=@useCase AND status='done'
+            """, ("post", postId), ("hash", contentHash), ("useCase", PostExtractionConstants.ListingUseCase));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+
+        if (!await reader.ReadAsync(ct)) return null;
+
+        return new PostExtractionRecord(postId, contentHash, PostExtractionConstants.ListingUseCase, reader.GetInt32(0), ExtractionStatus.Done,
+            Error: null, reader.IsDBNull(1) ? null : reader.GetInt32(1), PromptHash: null, InferenceId: null, reader.IsDBNull(2) ? null : reader.GetString(2),
+            new ValidatedExtraction(JsonElement.Parse(reader.GetString(4)), reader.GetString(3), PostgresPostTagsRepository.Read(reader.GetString(5), new List<PostTagsFlag>())),
+            Attempts: 1, RetryAtUtc: null, Claim: null, ReadAtUtc: null, CostMicroUsd: 0);
     }
 
     /// <summary>Reads what the post's newest revision changed for its extraction and subject.</summary>
@@ -155,24 +174,32 @@ internal static class PostgresPostExtractionRepository
     /// <summary>Queues stored posts whose done tags match a wanted pair and that have no done answer.</summary>
     internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, IReadOnlyList<PostExtractionWant> wanted, DateTimeOffset? since, int limit, DateTimeOffset now, CancellationToken ct)
     {
-        if (wanted.Count == 0)
-            return 0;
-
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
-        return await connection.ExecuteAsync(null, $"""
-            {WantedSql},
-            due AS (
-                SELECT p.id,t.content_hash,'extract-' || t.subject_type AS kind {WantedPostsSql}
-                ORDER BY p.last_updated_at DESC,p.id LIMIT @limit)
-            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
-            SELECT id,kind,content_hash,@now,@now FROM due
-            ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
-                not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
-            WHERE scfd.post_work.lease_owner IS NULL
-            """, ct, ("types", wanted.Select(want => want.SubjectType).ToArray()), ("domains", wanted.Select(want => want.Domain).ToArray()),
-            ("since", since), ("limit", limit),
-            ("now", now));
+        return await PostgresPostWorkRepository.QueueMissingAsync(connection, await FindMissingAsync(connection, wanted, since, limit, ct), isRestart: true, now, now, ct);
+    }
+
+    /// <summary>Finds the newest posts whose done tags match a wanted pair and that have no done answer.</summary>
+    internal static async Task<IReadOnlyList<MissingPostWork>> FindMissingAsync(NpgsqlConnection connection, IReadOnlyList<PostExtractionWant> wanted,
+        DateTimeOffset? since, int limit, CancellationToken ct)
+    {
+        if (wanted.Count == 0)
+            return [];
+
+        await using var command = connection.Command(null, $"""
+            {WantedSql}
+            SELECT p.id,p.revision,'extract-' || t.subject_type,t.content_hash {WantedPostsSql}
+            ORDER BY p.last_updated_at DESC,p.id LIMIT @limit
+            """, ("types", wanted.Select(want => want.SubjectType).ToArray()), ("domains", wanted.Select(want => want.Domain).ToArray()),
+            ("since", since?.ToUniversalTime()), ("limit", limit));
+        // It reads every tagged post, and nothing would queue them again after a timeout.
+        command.CommandTimeout = 0;
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var missing = new List<MissingPostWork>();
+        while (await reader.ReadAsync(ct))
+            missing.Add(new(reader.GetGuid(0), reader.GetInt32(1), reader.GetString(2), reader.GetFieldValue<byte[]>(3)));
+
+        return missing;
     }
 
     /// <summary>Counts answers since a time per use case, and the queue; never post text.</summary>

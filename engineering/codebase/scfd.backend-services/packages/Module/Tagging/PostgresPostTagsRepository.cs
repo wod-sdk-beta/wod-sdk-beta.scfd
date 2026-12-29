@@ -71,6 +71,20 @@ internal static class PostgresPostTagsRepository
         return (keys, string.Join('\n', lines));
     }
 
+    /// <summary>Reads which of the keys name an active taxonomy node.</summary>
+    internal static async Task<HashSet<string>> ReadActiveNodeKeysAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, string[] keys,
+        CancellationToken ct)
+    {
+        var known = new HashSet<string>(StringComparer.Ordinal);
+        await using var command = connection.Command(transaction,
+            "SELECT key FROM scfd.taxonomy_nodes WHERE is_active AND key=ANY(@nodes)", ("nodes", keys));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            known.Add(reader.GetString(0));
+
+        return known;
+    }
+
     /// <summary>Reads a post by id, or null when it does not exist.</summary>
     internal static async Task<PostTagsSubject?> ReadSubjectAsync(NpgsqlDataSource dataSource, ListingFieldMaps maps, Guid postId, CancellationToken ct)
     {
@@ -127,9 +141,8 @@ internal static class PostgresPostTagsRepository
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         string hash = PostTagsContent.SqlHash("p.base");
 
-        return await connection.ExecuteAsync(null, $"""
-            INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
-            SELECT p.id,@kind,{hash},@now,@now FROM scfd.posts p
+        var untagged = await connection.ListAsync(null, $"""
+            SELECT p.id,p.revision,{hash} FROM scfd.posts p
             WHERE p.merged_into IS NULL AND p.purged_at IS NULL
               AND (CAST(@since AS timestamptz) IS NULL OR p.last_updated_at>=@since)
               AND (btrim(COALESCE(p.base->>'title',''))<>'' OR btrim(COALESCE(p.base->>'text',''))<>'')
@@ -138,10 +151,10 @@ internal static class PostgresPostTagsRepository
               AND {AutoSql}
               AND NOT EXISTS(SELECT 1 FROM scfd.post_tags t WHERE t.post_id=p.id AND t.content_hash={hash} AND t.status='done')
             ORDER BY p.last_updated_at DESC,p.id LIMIT @limit
-            ON CONFLICT (post_id,kind) DO UPDATE SET content_hash=EXCLUDED.content_hash,queued_at=EXCLUDED.queued_at,
-                not_before=EXCLUDED.not_before,attempts=0,last_error=NULL
-            WHERE scfd.post_work.lease_owner IS NULL
-            """, ct, ("kind", PostTagsConstants.WorkKind), ("now", now), ("since", since), ("source", contentSourceId), ("limit", limit));
+            """, reader => new MissingPostWork(reader.GetGuid(0), reader.GetInt32(1), PostTagsConstants.WorkKind, reader.GetFieldValue<byte[]>(2)), ct,
+            ("since", since), ("source", contentSourceId), ("limit", limit));
+
+        return await PostgresPostWorkRepository.QueueMissingAsync(connection, untagged, isRestart: true, now, now, ct);
     }
 
     /// <summary>The condition, over a <c>scfd.post_tags</c> row, that a model gave the answer, not a rule.</summary>

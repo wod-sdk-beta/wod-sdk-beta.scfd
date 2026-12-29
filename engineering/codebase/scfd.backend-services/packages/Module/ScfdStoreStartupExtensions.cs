@@ -7,6 +7,8 @@ using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
 using WoD.Sdk.Beta.Be.Files.Uploads;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Store;
@@ -47,6 +49,7 @@ public static class ScfdStoreStartupExtensions
             probe = await StoreSelfTest.ProbeAfterMigrationAsync(connection, probe, cancellationToken);
         ThrowIfRefused(probe);
         await EnsureCapturePartitionsAsync(services, cancellationToken);
+        await services.GetRequiredService<IContentSourceImagePolicyRepository>().EnsureCutoffAsync(cancellationToken);
 
         return applied;
     }
@@ -82,14 +85,8 @@ public static class ScfdStoreStartupExtensions
         await using (var others = store.CreateCommand(AdvisoryLocks.LockCapturePartitions))
             await others.ExecuteNonQueryAsync(cancellationToken);
 
-        await using var month = store.CreateCommand("""
-            SELECT to_regclass('scfd.captures_y' || to_char(now() AT TIME ZONE 'UTC', 'YYYY"m"MM')) IS NULL
-                AND NOT EXISTS (SELECT 1 FROM scfd.captures_default
-                    WHERE captured_at >= date_trunc('month', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'
-                        AND captured_at < (date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month') AT TIME ZONE 'UTC')
-            """);
-
-        return await month.ExecuteScalarAsync(cancellationToken) is true;
+        return await PostgresLinkRepository.IsCapturePartitionMissingAsync(store, services.GetRequiredService<IUtcClock>().UtcNow,
+            cancellationToken);
     }
 
     /// <summary>Checks the store without changing it.</summary>

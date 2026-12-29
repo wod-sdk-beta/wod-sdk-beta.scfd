@@ -52,7 +52,7 @@ Which reader serves a source is stated once, where the reader is registered, and
 | `MissingStep` | a plan declares an operation with a step no broker runs, unless the step is optional |
 
 - a declared source without a plan and without a reader starts: it is stored and read, and collects nothing
-- a pipeline made outside a plan is not checked: a run that meets a step without a broker ends `capability_unavailable`
+- a pipeline made outside a plan is not checked: its run meets a step without a broker (§ Claims and completion)
 
 ## Execution
 
@@ -91,9 +91,24 @@ Which reader serves a source is stated once, where the reader is registered, and
 - `maxPages` bounds the pages a run whose plan reads listings admits, listing and detail pages alike; admitted pages
   finish within the other budgets and the run ends `page_limit`; a refresh or staged Post FollowUp Capture counts listing pages only
 - request/byte budgets are evaluated at step boundaries; one fetch includes robots and redirect transport attempts, and a step that
-  threw or ran out of time counts what its observed answers cost (`StepSignal.Requests`). A run with
-  parallel fetches has no more items under way than requests left, one at least, since the end of a run throws away what is still
-  being read
+  threw or ran out of time counts what its observed answers cost (`StepSignal.Requests`)
+- the request budget also holds inside a step: a claim learns how many requests its run has left (`WorkClaim.RequestsLeft`, one kept
+  back for each other item under way), the reader hands it on (`IStepContext.RequestsLeft`, `FetchRequest.MaxRequests`), and the
+  fetch stops before the `robots.txt`, page or redirect that would pass it. What was sent is counted, the robots it read are kept,
+  and the run ends `request_limit` as at a step boundary: its item is `blocked`, no failure of the run, the listing, the link or the
+  lane, and the next run reads the page. A page that takes all of a run's requests after the run before left it unread too needs more
+  than any run may send: it fails `fetch_timeout`, so it moves back in its queue and the run counts toward the auto-off
+- three things still pass a budget: a step's bytes, since a reply's size is known only once it is read; a parallel run, by what its
+  items under way send beyond one request each; and a provider's own client (`AcquireRequestAsync`), whose requests count
+  when its step ends
+- a result that comes after its claim lost the lease, or after its run ended, saves nothing and ends nothing, but its requests, bytes
+  and price are added to the run and to `scfd.resource_usage`, once however often it is delivered. A model's answer reports a price and
+  no request: its late row holds 0 requests and the price
+- so the report of a run that ended can still gain requests, bytes and price, past its budget too, while its status, reason, end
+  time, items and counters of saved work stay. No run ends twice and `PipelineAutoOff` judges none twice; the run feed, which sends
+  every write of a run, repeats the status the run already had
+- a run with parallel fetches has no more items under way than requests left, one at least, since the end of a run throws away
+  what is still being read
 - a result fetched while its run reached its request, byte or time limit is stored first; the run then ends with that reason
   and nothing the page queued runs. A run at its item limit stores nothing more; a follow-up listing whose page the item limit
   cut counts as captured
@@ -119,13 +134,14 @@ Which reader serves a source is stated once, where the reader is registered, and
 - a lane's pause doubles with each refusal in a row (`RefusalBackoff` × 2^n, n capped at 6); a successful network step on
   the lane resets the count, so the next refusal backs off from the first step. An error that pauses the lane
   counts too. A read that only met the host's running pause waits that pause out: it adds nothing to the count and keeps the
-  lane's last challenge
+  lane's last challenge. So does a page that another run on the lane asked for before the refusal and that arrives during the pause:
+  it resets nothing and marks no recovery
 - `ScfdEngine.UnpauseHostAsync` (the `pipelines unpause-host` verb) is the one write that lowers a pause: under the scheduler
   lock and the host's fetch lock it clears `host_lane.paused_until` and `consecutive_failures` (every lane, or one) and the
   host's `host_state` pause, Retry-After and reason, keeps `last_challenge_type`, and returns the old values
 - `PipelineAutoOff` turns a pipeline's capture, check, refresh, Post Preview Capture and Post FollowUp Capture schedules off after `AutoOffAfter` failed
   runs in a row (a pipeline's `auto_off_after` wins; 0 never): the count is read from `scfd.runs`, never stored, as the leading
-  `failed` verdicts of `PipelineAutoOff.Verdict` (`skip` for `completed no_items`, cancelled and still-active runs, and a `partial`
+  `failed` verdicts of `RunSqlConstants.Verdict` (`skip` for `completed no_items`, cancelled and still-active runs, and a `partial`
   run with nothing saved and no failed step; `reset` for anything saved, any other `completed` run, and a run with a result as
   `FinishAsync` means it. A follow-up run that a limit ended after it only found ads gone resets too, since no step of it
   failed; one refused after a gone ad ends `failed` and counts. A preview run that saved listings resets the count, refused
@@ -161,6 +177,25 @@ Which reader serves a source is stated once, where the reader is registered, and
     two ads each; the plain run reads a second site
 - full-sweep absence inference, adaptive cadence tuning and retention maintenance past the capture body scrub (`Posts/posts.md`) are outside this slice
 
+## Repositories
+
+The engine's SQL sits in static repositories that take the caller's connection and transaction. The caller decides what to
+write, takes the locks in order and commits.
+
+| Repository | Statements over |
+|---|---|
+| `PostgresWorkItemRepository` (`.Claim.cs` holds the claim) | `work_item` and `step_attempts`: claim, lease, queueing, result, run audit |
+| `PostgresRunRepository` | `runs` and `resource_usage`, the run reads, and the ending or cancelling of a run |
+| `PostgresPipelineRepository` (`.Schedules.cs`) | a pipeline's row lock, run state and auto-off record, and `schedules` |
+| `PostgresHostRepository` | `host_lane` and `host_state` |
+| `PostgresDiscoveryRepository` | `discoveries`, `discovery_scopes` and `catalog_pages` |
+| `PostgresProcessingRepository` | `processing_results` and the readings due one |
+| `Posts/PostgresLinkRepository` | the links and link schedules the engine reads to plan, claim and complete |
+
+- a write that spans tables in one round trip sits with the row it is about: a claim and a result with the work item, the end
+  of a run with the run
+- outside them: the SQL fragments several reads share (`RunSqlConstants`) and the advisory locks (`Persistence/AdvisoryLocks`)
+
 ## Scheduling
 
 - a transaction that holds an advisory lock opens no second connection, since its waiters can empty the pool (`PoolOfOneTests`)
@@ -187,8 +222,8 @@ Which reader serves a source is stated once, where the reader is registered, and
   A row it leaves off gets `turned_off_at` (`Registration/registration.md`)
 - a startup stage seed writes only a row without stage settings that no operator turned off
 - each due schedule row works under its own savepoint: a row that throws rolls back alone, is logged and tried again after
-  `FailedScheduleRetry` (`PipelineConstants.MinInterval`); a bad cron or time zone disables the row (`ScheduleCron` throws
-  `Cronos.CronFormatException`); a pipeline turned off this tick queues nothing more; a tick counts only the runs it created
+  `FailedScheduleRetry` (`PipelineConstants.MinInterval`); a bad cron or time zone disables the row (core's cron
+  parser throws `Cronos.CronFormatException`); a pipeline turned off this tick queues nothing more; a tick counts only the runs it created
 - a slot that already had its run returns that run as it stands: an ended run gets no more work
 - a scheduled Post FollowUp Capture or Post Content Processing slot with nothing due queues no run and passes without a
   stamp, so a 15 s cadence does not fill a pipeline's run lists with `no_items` runs; a manual start, and a check or
@@ -211,21 +246,24 @@ Which reader serves a source is stated once, where the reader is registered, and
   timeout, 30 s by default), the wait at which the fetch itself refuses a start; until then it stays queued and holds no worker slot
 - the shared pool's one item per run and per lane and a run's `parallel` hold across worker processes: the claim's snapshot
   misses a claim another process committed a moment before, so once the item's run and lane are locked a second read
-  counts the running items again (`FitsAsync`). An item that no longer fits stays queued and the claim looks for the next one
+  counts the running items again (`ReadSpentAsync`). An item that no longer fits stays queued and the claim looks for the next one
   (`TwoWorkerTests`). The host's pace holds by itself: every request takes its host's turn under the fetch
   host lock, so two starts stay a gap apart whoever holds the items
 - a `FetchTimeout` with `IsDeferred` says the page was never asked for (`sources/Collection/README.md` § Fetching): the item goes back to
   the queue, due after that wait, and the run stays `running`. It is no failed item or page of the run, no failed detail fetch, no failed check and
   no refusal of the lane, and it does not count toward `MaxAttemptsPerItem`; its attempt row keeps the outcome, the reason and the
   retry time. Claims that pass the check together still meet such refusals: one of them takes the start, the others wait again.
+  A processor says the same of a reading whose model was never asked, as `rental-terms@2` does when it waited a third of the
+  step for room under the AI spend limit, which leaves the model the rest: the reading stays its run's and is asked about
+  5 minutes later.
   A `FetchTimeout` without it is a failed read, also when the host's `robots.txt` was asked for and did not answer; a `RetryAfter`
   it names puts off the listing's next detail read
 - a claim first reads the pool's runs that can work now and the open lanes that hold work, and stops when there is none of either:
   every lane is paused or busy, or no run sets parallel fetches. It then takes the first item that fits in the order of
   `ix_work_item_open`, only among those runs and lanes. `enable_sort` is off for that statement alone, since the planner would
   otherwise read and sort the whole queue
-- a claim fails, in its own transaction, an item already claimed `MaxAttemptsPerItem` (5) times, gated rate-limit resumes and refused starts
-  aside, or whose frozen run or plan no longer reads, then claims the next due item (at most 20 items ended without a claim per call); the
+- a claim fails, in its own transaction, an item already claimed `MaxAttemptsPerItem` (5) times, gated rate-limit resumes, refused starts
+  and steps without a broker aside, or whose frozen run or plan no longer reads, then claims the next due item (at most 20 items ended without a claim per call); the
   stored message names the exception's type and JSON path only, as its text may quote the post. A `parallel` that is no small whole
   number counts as 1 in the claim's SQL, so it too fails its item alone
 - the failed item's target is then released as after a failed read: a catalog page is finished, a discovery counts a failed attempt, a
@@ -237,11 +275,18 @@ Which reader serves a source is stated once, where the reader is registered, and
   no reading of its own and makes no model call
 - a source that is not `active` holds its runs, started or not, until it is again; an operator pauses its pipelines
 - completion locks the run before its claim, as cancellation does, and reads the time after the posts lock and the run lock, so
-  a result whose run was cancelled, or whose claim expired while it waited for either, writes nothing
+  a result whose run was cancelled, or whose claim expired while it waited for either, only counts what it cost (§ Execution)
+- an item whose step has no broker on this host goes back to the queue: during a deployment an older release may claim what a newer
+  one queued. A host that has the broker may take it after 30 s (`WorkExecutor.BrokerRetry`), one that has not after a minute, since
+  the host that put it back asks again the moment it is due and would keep it from the other. It is no failed item or page, no failed
+  detail fetch and no failed check, its attempts do not count toward `MaxAttemptsPerItem`, and the run stays `running`. The item fails
+  `capability_unavailable` once the run's duration limit has passed since its first claim that found no broker, counted anew after
+  a claim that found one; the run's own age does not count, since a run may wait hours for its host
 - the posts lock gives a transaction no id, so completions and saves take their ids in the order of the lock: the order in which
   the delivery log reads their events
 - `RandomWriteEngineTests` makes random writes from three hosts, one at a time and at once, and reads `EngineRules` after them: what
   this page promises about the stored rows, as SQL. `SCFD_RANDOM_ENGINE=8` plays 8 times as many seeds, each 8 times as long
+- `DayOfTwoHostsTests` plays one scheduled day with the workers of one host and of two: both leave the same rows
 - each capture of a page is saved under a savepoint of its own. One the post store refuses, or whose data PostgreSQL rejects
   (SQLSTATE class 22 or 23, or 54000, a key too long for its index), rolls back alone: the page's other captures, their links and
   its next targets are kept, the run's `failed` counts it and the item and the run get the store's message or the SQLSTATE.
@@ -312,16 +357,19 @@ Which reader serves a source is stated once, where the reader is registered, and
   activity grid buckets its days by `finished_at`, so an active run drops out
 - attention is failed, interrupted, or partial for a reason other than the page or item limit: `RunSqlConstants` states
   `RunAttention.IsMatch` in SQL, and a `RunBrokerConformance` case ties the two
-- the host rows: `PostgresHostRepository` holds the pause and the reading pace, `PostgresFetchHostRepository` the fetch lease over
-  the same rows; a host's row is shared by every source on it, and the planner creates it the same way
+- the host rows: `PostgresHostRepository` holds the pause, the lane backoff and the reading pace, `PostgresFetchHostRepository` the
+  fetch lease over the same rows; a host's row is shared by every source on it, and the write of a run's work items creates it
+  the same way
 - a pipeline pause by the operator changes no row when refused; a resume needs its source active and on
 - a run's sections are grouped from `work_item.section_url`, the listing each item was queued for, so no table repeats the items;
   the item carries it and not the attempt, since a listing none of whose items was claimed has no attempt
 - the read of one run (`GetAsync`, and the answers of start and cancel) fills `RunModel.Sections`; list reads leave it null, as does
   a run with no listing recorded: one stored before `115`, a check, a refresh, processing
 - a section is `pending` while its run is active and an item of it is open; else `notReached` when none of its items was claimed,
-  `refused` when none was read and one was refused, `stopped` when one is unread or a walk ended early, else `read`; a section that
-  is not read carries the run's completion reason and the outcome of its latest refusal or, with none, of its latest unread item
+  `refused` when none was read and one was refused, `stopped` when one is unread, a walk ended early or the listing's own address
+  answered 404 or 410, else `read`; a section that is not read carries the run's completion reason and an outcome: `gone` for such an
+  address, else that of its latest refusal or, with none, of its latest unread item. The run of a gone listing still ends `completed`
+  `exhausted`, and an ad or a later page that is gone leaves its listing `read`
 - an item's category row is joined only where its listing is the run's own (`runs.frozen.sectionUrl`), the one the pipeline's
   selection names; a follow-up's ad from a listing the pipeline was moved from keeps the address alone
 - the audit answer carries each attempt's `sectionUrl`, `categoryId` and `observedCategoryPath`: the last is the path the ad's own
@@ -339,10 +387,12 @@ Which reader serves a source is stated once, where the reader is registered, and
   `ScfdRunChangeFeedOptions.SubscriberCapacity` (256) that drops its oldest change and lives until the enumeration ends or the token passed
   to `SubscribeAsync` is cancelled (a caller that never enumerates cancels it). A subscriber whose buffer dropped a change reads one
   `RunChange.Resync` before its next change, so an overflow is never silent.
-- `PostgresRunChangeFeed` holds one `LISTEN` connection per process, taken from the keyed data source, and waits on it. After a quiet
-  `PingInterval` (30 s) it checks the connection. When the connection fails it waits `ReconnectDelay` (2 s, on the host's `TimeProvider`),
-  listens again and emits one `RunChange.Resync` to every subscriber, since notifications sent in the gap are lost. `AddScfdRunChangeFeed()` registers it and starts it with the
-  host; only a host that serves the hub calls it. A write before the listener first holds its `LISTEN` is not seen; the listener's ready task completes once it does.
+- `PostgresRunChangeFeed` is a handler of core's `PostgresNotificationListenerBackgroundService` and runs one of its own on the
+  module's store, since the host's shared listener is on the host's database. The listener holds one `LISTEN` connection per process
+  with a 30 s keepalive. When the connection fails it logs a warning, waits `ReconnectDelay` (2 s, on the host's `TimeProvider`) and
+  listens again. Every `LISTEN`, the first included, emits one `RunChange.Resync` to the subscribers there before any later change,
+  since a run written before it was announced to no one. `AddScfdRunChangeFeed()` registers the feed and starts it with the host;
+  only a host that serves the hub calls it. The feed's ready task completes at the first `LISTEN`.
 - Hosting's `ScfdHub` (`/hubs/scfd`) and `RunChangeBroadcaster` send the feed to every connected console, since any caller allowed to connect may read every run over REST. A run's first change in a 500 ms
   window goes out at once as `RunChanged`; its later changes in that window coalesce to the latest, which goes out when the window closes
   and counts as that run's first send of the next window. A resync (the listener reconnected, a subscriber overflowed, or the broadcaster

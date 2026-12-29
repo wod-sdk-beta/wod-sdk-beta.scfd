@@ -40,7 +40,10 @@ A selector judges the Layer 1 tags a post revision carries (`type:`, `domain:`, 
   since the change's window, or since the backfill date (any age without one) for a new subscription, at most 1,000 at
   once, newest first. They are due 20 seconds later, when no host still holds the older cached pairs. It queues them in the
   change's own transaction, so a host that stops right after the commit leaves them to the next pass of any worker, and a
-  failure there fails the change. A row already queued for the same text stays as it is: a change gives a failing or given
+  failure there fails the change. Every tagged post is read before the posts lock, for the pairs as the change will leave them;
+  under the lock the hook judges again only the posts found and those that moved, or got their tags, since 10 minutes before
+  that read, which covers a write under way and the difference between the hosts' clocks. When another change brought a pair
+  meanwhile, it reads every post under the lock. A row already queued for the same text stays as it is: a change gives a failing or given
   up extraction no new tries, for the edits of one tenant would pay for it again and again. After the commit it calls
   `Invalidate` and queues what is still missing; a failure there is logged and never fails the selector write. When more
   match, a warning names the count left and the command that queues them,
@@ -81,7 +84,7 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
 | `list [--tenant <slug>]` | one stderr row per subscription, `<id> <type> <name\|-> <filterKey\|selector vN> <status>`; `{ subscriptions: [...] }` with tenant slug, type, name, filter key, selector version, pipeline, schema, status |
 | `show --subscription <id\|name>` | the subscription as the broker reads it, selector included: `{ tenant, subscription }` |
 | `selector --subscription … [--set '<selector json>'] [--since <yyyy-mm-dd>] [--by <who>]` | without `--set` prints the stored selector and version; with it, changes the selector on the same cursor -> § Changing a selector |
-| `state --subscription … --state active\|suspended\|archived` | moves any subscription, a channel included; `active` and `suspended` swap, `archived` is final and a later `active` is refused |
+| `state --subscription … --state active\|suspended\|archived` | moves any subscription, a channel included; `active` and `suspended` swap, `archived` is final and a later `active` is refused. A selector turned `active` again queues no extraction for posts tagged while it was suspended: run `extract backfill` |
 | `preview --subscription … [--since <date>] [--samples N]` | judges the saved selector over the pool's live and suspect posts and writes nothing -> § Preview |
 | `diff --subscription … --against <filter key> [--since <date>] [--limit N] [--counts-only] [--pending]` | compares the selector with a registered filter and writes nothing -> § Diff |
 | `explain --subscription … --post <id>` | judges one post's current revision: verdict, clauses, merged context, and what the log holds of it |
@@ -89,8 +92,8 @@ dotnet Scfd.Api.dll subscriptions diff --subscription ocharo-events --tenant och
 
 - Every verdict is `SubscriptionSelectorMatcher.Evaluate` over the stored revision's own envelope, the function the delivery
   writer, the change window and the preview use. `preview`, `diff` and `explain` read in one repeatable-read transaction and
-  write nothing; `adopt` writes under the posts lock through the same `DeliveryEventWriter.AppendRangeAsync` a selector
-  change uses.
+  write nothing; `adopt` writes under the posts lock through the same `PostgresSubscriptionRepository.AppendEventRangeAsync`
+  a selector change uses.
 - `explain` is not found for a missing subscription or post, and refuses a subscription that is not
   a selector.
 

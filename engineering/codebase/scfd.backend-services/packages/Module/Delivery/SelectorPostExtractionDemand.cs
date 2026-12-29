@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
@@ -17,8 +16,6 @@ public sealed class SelectorPostExtractionDemand(
 {
     /// <summary>The longest a host may go on using the pairs of selectors that changed since.</summary>
     internal static readonly TimeSpan CacheFor = TimeSpan.FromSeconds(10);
-
-    private const string ActiveSelectorsSql = "SELECT selector::text FROM scfd.subscriptions WHERE type='selector' AND status='active' ORDER BY created_at,id";
 
     private readonly object gate = new();
     private Snapshot? snapshot;
@@ -34,12 +31,19 @@ public sealed class SelectorPostExtractionDemand(
 
     /// <summary>Lists the pairs of the selectors as the caller's transaction sees them, past the cache.</summary>
     /// <remarks>What queues or removes a row asks here: nothing looks again for a post that older pairs left out.</remarks>
-    internal async Task<IReadOnlyList<PostExtractionWant>> ReadWantedAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken ct)
-    {
-        await using var command = connection.Command(transaction, ActiveSelectorsSql);
+    internal async Task<IReadOnlyList<PostExtractionWant>> ReadWantedAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken ct) =>
+        PostExtractionDemand.Normalize([.. options.CurrentValue.Wanted,
+            .. DistinctPairs(await PostgresSelectorRepository.ReadActiveAsync(connection, transaction, ct))]);
 
-        return PostExtractionDemand.Normalize([.. options.CurrentValue.Wanted, .. await ReadPairsAsync(command, ct)]);
-    }
+    /// <summary>Lists the pairs that will be wanted once a subscription holds a selector that is not stored yet.</summary>
+    /// <param name="connection">The connection the read runs on.</param>
+    /// <param name="subscriptionId">The subscription whose stored selector goes, or null for a new one.</param>
+    /// <param name="selector">The selector it will hold.</param>
+    /// <param name="ct">Cancels the read.</param>
+    internal async Task<IReadOnlyList<PostExtractionWant>> ReadWantedAsync(NpgsqlConnection connection, Guid? subscriptionId, SubscriptionSelector selector,
+        CancellationToken ct) =>
+        PostExtractionDemand.Normalize([.. options.CurrentValue.Wanted,
+            .. DistinctPairs(await PostgresSelectorRepository.ReadActiveExceptAsync(connection, subscriptionId, ct)), .. PairsOf(selector)]);
 
     /// <summary>Forgets the cached selector pairs, so the next call reads the active selectors again.</summary>
     public void Invalidate()
@@ -63,8 +67,7 @@ public sealed class SelectorPostExtractionDemand(
             seen = generation;
         }
 
-        await using var command = dataSource.CreateCommand(ActiveSelectorsSql);
-        var read = await ReadPairsAsync(command, ct);
+        var read = DistinctPairs(await PostgresSelectorRepository.ReadActiveAsync(dataSource, ct));
 
         lock (gate)
         {
@@ -76,16 +79,11 @@ public sealed class SelectorPostExtractionDemand(
         return read;
     }
 
-    private static async Task<IReadOnlyList<PostExtractionWant>> ReadPairsAsync(NpgsqlCommand command, CancellationToken ct)
-    {
-        var pairs = new List<PostExtractionWant>();
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            foreach (var (subjectType, domain) in SelectorRules.Pairs(PostgresSelectorRepository.ReadSelector(reader.GetString(0))))
-                pairs.Add(new PostExtractionWant { SubjectType = subjectType, Domain = domain });
+    private static IReadOnlyList<PostExtractionWant> DistinctPairs(IEnumerable<SubscriptionSelector> selectors) =>
+        [.. selectors.SelectMany(PairsOf).Distinct()];
 
-        return [.. pairs.Distinct()];
-    }
+    private static IEnumerable<PostExtractionWant> PairsOf(SubscriptionSelector selector) =>
+        SelectorRules.Pairs(selector).Select(pair => new PostExtractionWant { SubjectType = pair.SubjectType, Domain = pair.Domain });
 
     private sealed record Snapshot(IReadOnlyList<PostExtractionWant> Pairs, DateTimeOffset ExpiresAt);
 }

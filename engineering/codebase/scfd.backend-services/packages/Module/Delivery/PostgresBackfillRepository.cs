@@ -29,7 +29,7 @@ internal static class PostgresBackfillRepository
                 e(post_id,revision,item_id,payload,matched)
             ON CONFLICT(post_id) DO UPDATE SET revision=EXCLUDED.revision,item_id=EXCLUDED.item_id,payload=EXCLUDED.payload,matched=EXCLUDED.matched
             """, ct, ("posts", events.Select(item => item.Post.Id).ToArray()), ("revisions", events.Select(item => item.Post.Revision).ToArray()),
-            ("items", events.Select(item => DeliveryEventWriter.ItemId(item.Post, item.Type, item.ItemSuffix)).ToArray()),
+            ("items", events.Select(item => PostgresSubscriptionRepository.ItemId(item.Post, item.Type, item.ItemSuffix)).ToArray()),
             ("payloads", events.Select(item => StoreJson.Write(item.Post)).ToArray()), ("matched", events.Select(item => item.Matched).ToArray()));
     }
 

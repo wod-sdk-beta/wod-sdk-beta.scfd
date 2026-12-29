@@ -14,12 +14,12 @@
 - a channel subscription reads the posts its pipeline found (§ Which pipeline found a post), judged and received as
   stored; its section and filter then decide. A selector subscription reads the whole pool. An event names the triggering
   link and run as the write gave them
-- `DeliveryEventWriter.AppendOneAsync` is the one insert every delivery write reaches (ingest, extraction, backfill,
-  selector change, adopt): a repeat of the same item and type writes nothing, and a post whose every link is a source the
+- `PostgresSubscriptionRepository.AppendEventAsync` is the one insert every delivery write reaches (ingest, extraction,
+  backfill, selector change, adopt): a repeat of the same item and type writes nothing, and a post whose every link is a source the
   instance turned off in its source catalog gets nothing, an unmatch included. The payload is written as given and a selector
   event stores its verdict json in `matched`. An item suffix such as `:s2`, a selector version, joins the item hash input, so
   a second unmatch or re-match at one revision stays a distinct item; a verdict a pipeline's find turned carries
-  `:f{linkId}:{pipelineId}`, a pair that is new once. `AppendRangeAsync` writes a chunk in one round trip, each event
+  `:f{linkId}:{pipelineId}`, a pair that is new once. `AppendEventRangeAsync` writes a chunk in one round trip, each event
   through that statement with its own gate and conflict rule, one after another, so the rows get their log ids in the order
   given; a selector change and an adoption write through it. A subscribe writes its backfill in one statement instead
   (`PostgresBackfillRepository`), with the same gate
@@ -73,7 +73,7 @@
 - `media[].fileRef` of a `wod.event.v1` payload is the Files file id (GUID, `D` form) of the copy SCFD holds for that image,
   filled when a page is pulled (`DeliveryMediaFiles`) from `scfd.source_assets` through the sources the post is linked
   from; the source `url` stays beside it as the credit link, and an image with no copy yet keeps `null`. A copy made after
-  an event was pulled reaches the subscriber with the post's next event
+  an event was pulled reaches the subscriber with the post's next event. Only a host with the worker of `../Media/media.md` copies
 - every pulled event names its subscription's `pipelineId`; tag, keyword and selector subscriptions leave it null
 - a stored event projection that carries the `mapping` stamp renders again through the current `EventSchemaMapper`, so
   every revision reads with camelCase string enums; a reader's own projection, without the stamp, is sent as stored
@@ -114,7 +114,7 @@ locks its pipeline's row, so a write to several pipelines goes in the order of t
 |---|---|
 | `ModulePostBroker.SaveCaptureAsync` with a run | the run's pipeline, when the run finds links (capture, preview, follow-up, sweep, link or intake) or the capture brought the link: a refresh can read a page whose address, and so its key, moved |
 | the same without a run (operator import) | every pipeline of the source with `is_imported`, only while no run has found the link |
-| `NewPipelines.SaveAsync`: `DeclarePipelineAsync`, the plan sync and the section staging | the new pipeline with `is_imported`, for every link of its source that was imported and no run has found |
+| `NewPipelines.SaveAsync`: `DeclarePipelineAsync` and the plan sync | the new pipeline with `is_imported`, for every link of its source that was imported and no run has found |
 | `LinkSightingWriter.RecordListedAsync`, on each completed results page | the run's pipeline for every listed link the store already holds, whether the run then reads its page or not |
 | `LinkSightingWriter.RecordDetailAsync`, on each captured discovery | every pipeline whose results page listed that discovery before it was captured |
 
@@ -172,6 +172,7 @@ selectors.
   `archived`; only an active subscription receives writes, and an archived one frees its name.
 - Read: `PullAsync` renders `DeliveryEvent.Match` from `matched` and sets the payload's top-level `context` to its stored
   context, after the schema's render.
-- Hooks: a registered `ISelectorUpdateHook` runs twice for each subscribe or change. `OnUpdatingAsync` runs in its
-  transaction, under the posts lock, and stores what must follow the change even when the host stops right after the commit;
-  a throw fails the change. `OnUpdatedAsync` runs after the commit, and a throw is logged and ignored.
+- Hooks: a registered `ISelectorUpdateHook` runs twice for each subscribe or change. `OnPreparingAsync` reads before the posts
+  lock and returns the write that runs in the change's transaction, under that lock: it stores what must follow the change even
+  when the host stops right after the commit, and reads again only what may have moved since. A throw of either fails the change.
+  `OnUpdatedAsync` runs after the commit, and a throw is logged and ignored.

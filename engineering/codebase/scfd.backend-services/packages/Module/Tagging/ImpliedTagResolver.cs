@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -35,18 +36,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
         if (services.GetService<SourceReaders>() is not { } readers)
             return null;
 
-        var addresses = new List<(Guid ContentSourceId, string? Address)>();
-        await using (var command = connection.Command(transaction, """
-                         SELECT l.content_source_id,pl.scope->>'url'
-                         FROM scfd.post_links l
-                         JOIN scfd.captures c ON c.id=l.latest_capture_id AND c.captured_at=l.latest_captured_at
-                         JOIN scfd.runs r ON r.id=c.run_id
-                         JOIN scfd.pipelines pl ON pl.id=r.pipeline_id
-                         WHERE l.id=ANY(@links)
-                         """, ("links", linkIds.ToArray())))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-                addresses.Add((reader.GetGuid(0), reader.IsDBNull(1) ? null : reader.GetString(1)));
+        var addresses = await PostgresLinkRepository.ReadCaptureSectionsAsync(connection, transaction, linkIds, ct);
 
         if (addresses.Count != linkIds.Count || addresses.Any(item => item.Address is null))
             return null;
@@ -76,12 +66,7 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
             return null;
 
         var nodes = declared.Select(implied => implied.Domain.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToArray();
-        var known = new HashSet<string>(StringComparer.Ordinal);
-        await using (var command = connection.Command(transaction,
-                         "SELECT key FROM scfd.taxonomy_nodes WHERE is_active AND key=ANY(@nodes)", ("nodes", nodes)))
-        await using (var reader = await command.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct))
-                known.Add(reader.GetString(0));
+        var known = await PostgresPostTagsRepository.ReadActiveNodeKeysAsync(connection, transaction, nodes, ct);
 
         return nodes.All(known.Contains) ? new ImpliedTags(subjectType, nodes) : null;
     }

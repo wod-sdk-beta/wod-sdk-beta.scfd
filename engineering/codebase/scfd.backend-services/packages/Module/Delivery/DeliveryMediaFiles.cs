@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
-using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
+using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
@@ -28,23 +28,9 @@ internal static class DeliveryMediaFiles
                 posts.Add(post);
                 urls.UnionWith(wanted);
             }
-        var files = new Dictionary<(Guid, string), Guid>();
+        if (posts.Count == 0) return new Dictionary<(Guid, string), Guid>();
 
-        if (posts.Count == 0) return files;
-
-        await using var command = connection.Command(null, """
-            SELECT DISTINCT ON (l.post_id,a.origin_url) l.post_id,a.origin_url,a.file_id
-            FROM scfd.subscriptions s
-            JOIN scfd.post_links l ON l.post_id=ANY(@posts)
-            JOIN scfd.source_assets a ON a.content_source_id=l.content_source_id AND a.kind='image' AND a.origin_url=ANY(@urls) AND a.file_id IS NOT NULL
-            WHERE s.id=@subscription
-            ORDER BY l.post_id,a.origin_url,a.file_id
-            """, ("subscription", subscriptionId), ("posts", posts.ToArray()), ("urls", urls.ToArray()));
-        await using var reader = await command.ExecuteReaderAsync(ct);
-        while (await reader.ReadAsync(ct))
-            files[(reader.GetGuid(0), reader.GetString(1))] = reader.GetGuid(2);
-
-        return files;
+        return await PostgresContentSourceAssetRepository.ReadCopiedFilesAsync(connection, subscriptionId, posts.ToArray(), urls.ToArray(), ct);
     }
 
     /// <summary>Returns the payload with each image's copied file id set, or null when none changes.</summary>

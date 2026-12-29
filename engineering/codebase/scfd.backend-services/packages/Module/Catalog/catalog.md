@@ -14,8 +14,8 @@ records the choice, and an off source never schedules, captures, is processed by
 - Gate fragment: `CatalogGate.ContentSourceOff` (alias `s`) / `Off(alias)` is `EXISTS(… is_turned_on = false for the source's
   catalog_key)`; every gate reads it when it acts: `ScfdEngine` (candidates, claim), `RunScheduler`, `RunPlanner.QueueAsync`
   and the resume in `ModuleRunBroker` (`source-turned-off`), `SaveCaptureAsync`, `PostgresPostTagsRepository.AutoSql`/`ModeSql`,
-  `DeliveryEventWriter.AppendOneAsync` (`PostOff`: every link an off source), the delivery backfill, post search and the
-  section reconcile. `ContentSourceModel.IsTurnedOn` carries it; the overview omits off sources.
+  `PostgresSubscriptionRepository.AppendEventAsync` (`PostOff`: every link an off source), the delivery backfill, post search, the
+  image queue (`PostgresContentSourceAssetRepository`) and the section reconcile. `ContentSourceModel.IsTurnedOn` carries it; the overview omits off sources.
 - `ContentSourceCatalogBroker` lists entries (every registered `IContentSourceCatalog`'s, merged with the records and stamped sources;
   none registered, the list is empty) and switches one. An entry is `new` with no record and no source set up, `on` with a
   record that is on or with no record and a source set up, `off` with a record that is off.
