@@ -17,13 +17,22 @@ const ViewLoading = () =>
     consoleTexts().shared.viewLoading,
   );
 
-/** Says that a view's code did not load; a browser keeps a failed chunk, so trying again reloads the page. @internal */
+/** How long a chunk has to answer before the page reloads without it (ms). @internal */
+const RefetchMs = 5000;
+
+/**
+ * Reloads the page for a chunk that failed, which a browser keeps until then. Safari keeps it over the reload too, until
+ * a plain request brings the file; the bundler's preload links name the files. @internal
+ */
+async function reload() {
+  const links = document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]');
+  await Promise.allSettled([...links].map(({ href }) => fetch(href, { signal: AbortSignal.timeout(RefetchMs) })));
+  window.location.reload();
+}
+
+/** Says that a view's code did not load. @internal */
 const ViewNotLoaded = () =>
-  h(ReadFailure, {
-    what: consoleTexts().shared.view,
-    state: ReadState.Unavailable,
-    retry: () => window.location.reload(),
-  });
+  h(ReadFailure, { what: consoleTexts().shared.view, state: ReadState.Unavailable, retry: reload });
 
 /** Creates a view whose code loads once it is shown. */
 export function lazyView<TView extends Component>(loader: ViewLoader<TView>): TView {

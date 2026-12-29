@@ -6,6 +6,7 @@ import { lazyView, useViewLoaders, type ViewLoader } from '../src/admin/scfdCons
 const wrappers: VueWrapper[] = [];
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
+  document.head.replaceChildren();
   vi.unstubAllGlobals();
 });
 
@@ -43,9 +44,13 @@ describe('a view whose code loads when it is shown', () => {
     expect(wrapper.text()).toBe('Posts of Afisha');
   });
 
-  it('says that its code did not load, and Retry reloads the page', async () => {
+  it('says that its code did not load, and Retry fetches the preloaded code and then reloads the page', async () => {
     vi.spyOn(console, 'error').mockReturnValue();
     vi.spyOn(console, 'warn').mockReturnValue();
+    document.head.innerHTML = '<link rel="modulepreload" href="/assets/Posts.js" />';
+    let refuse!: () => void;
+    const fetched = vi.fn(() => new Promise((_, reject) => (refuse = () => reject(new Error('Gone')))));
+    vi.stubGlobal('fetch', fetched);
     const reload = vi.spyOn(window.location, 'reload').mockReturnValue();
     const chunk = chunkOf(Posts);
     const wrapper = show(lazyView(chunk.load), { name: 'Afisha' });
@@ -53,6 +58,10 @@ describe('a view whose code loads when it is shown', () => {
     await flushPromises();
     expect(wrapper.get('[role="alert"]').text()).toBe('This part of the page could not be loaded.');
     await wrapper.get('button').trigger('click');
+    expect(fetched).toHaveBeenCalledWith(expect.stringMatching(/\/assets\/Posts\.js$/), expect.anything());
+    expect(reload).not.toHaveBeenCalled();
+    refuse();
+    await flushPromises();
     expect(reload).toHaveBeenCalledOnce();
   });
 

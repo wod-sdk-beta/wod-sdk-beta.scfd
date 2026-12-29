@@ -41,6 +41,12 @@ opened foldable held upright (673 px) would be blocked.
 `readGateDevice()` gives the same answer about the device once and at once, before the mount, for a caller that picks the
 first view by it.
 
+## On a small phone
+
+- The gate comes into view when it goes up: what stands above it can take the whole screen between the page's bars. It
+  scrolls the least that shows it, in the frame after, since a router first puts a new page at its top.
+- On a screen under 512 px high the drawing shrinks, to 80 px at the least, so the words and the controls keep their room.
+
 ## Turning the screen
 
 - Where the browser has full screen and an orientation lock (Android), a button enters full screen and locks the allowed
@@ -60,4 +66,6 @@ The gate takes the focus only from a control it covers and gives it back when it
 
 - [OrientationGate.test.ts](../../../../../tests/OrientationGate.test.ts): each case above, the kept state, the focus, the
   lock, its release and its refusal.
+- The console's browser suite (`PipelineCanvas.browser.ts`): the whole gate between the bars at 320 × 454, 375 × 547 and
+  402 × 714, with and without the demo's banner, in three languages.
 - Not yet verified: a real Android phone with its rotation lock on, and a real foldable.

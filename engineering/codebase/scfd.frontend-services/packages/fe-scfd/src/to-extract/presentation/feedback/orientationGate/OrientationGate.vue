@@ -47,6 +47,8 @@ watch(isBlocked, (isUp) => {
   if (isUp) {
     covered = active instanceof HTMLElement && screen.value?.contains(active) ? active : undefined;
     if (covered) void nextTick(() => gate.value?.focus());
+    // What stands above can push the gate under the page's bottom bar; a router first puts a new page at its top.
+    requestAnimationFrame(() => gate.value?.scrollIntoView({ block: 'nearest' }));
     return;
   }
   const target = covered;
@@ -72,11 +74,12 @@ onBeforeUnmount(() => (covered = undefined));
       v-if="isBlocked"
       ref="gate"
       tabindex="-1"
-      class="mx-auto grid max-w-sm justify-items-center gap-5 px-4 py-10 text-center outline-hidden"
+      class="mx-auto grid max-w-sm -scroll-my-8 justify-items-center gap-5 px-4 py-10 text-center outline-hidden"
       :aria-labelledby="titleId"
       v-bind="{ 'data-orientation-gate': blocked }"
     >
-      <TurningPhone :blocked="blocked" />
+      <!-- On a low screen the drawing gives way to the words: 22rem hold them, the controls and a page's two bars. -->
+      <TurningPhone :blocked="blocked" class="h-[clamp(5rem,100svh-22rem,10rem)] w-auto" />
       <div class="grid gap-1.5">
         <h2 :id="titleId" class="text-xl font-semibold tracking-tight">{{ texts.title }}</h2>
         <p class="text-sm text-balance text-muted-foreground">{{ texts.description }}</p>

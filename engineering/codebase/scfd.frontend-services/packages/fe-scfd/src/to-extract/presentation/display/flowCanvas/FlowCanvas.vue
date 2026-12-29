@@ -217,8 +217,10 @@ function onFocusIn(event: FocusEvent) {
   const target = event.target as HTMLElement;
   if (!target.matches(':focus-visible')) return;
   show(target);
-  // The browser scrolls the page to where the control stood before the plane moved.
-  requestAnimationFrame(() => target.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  // The browser scrolls the page to where the control stood before the plane moved. A focus that went on keeps its place.
+  requestAnimationFrame(() => {
+    if (target === document.activeElement) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
 }
 
 function onNodeKeydown(id: string, event: KeyboardEvent) {
@@ -294,10 +296,13 @@ defineExpose({ el: computed(rootOf), fit: () => area.value?.fit(), reveal, focus
 
 <template>
   <div v-bind="rest" :class="cn('relative h-96 min-w-0', attrs.class as string)" @keydown="onKeydown">
-    <!-- `clip` keeps the browser from scrolling the plane itself when a node takes the focus. -->
+    <!--
+      `clip` keeps the browser from scrolling the plane itself when a node takes the focus. The plane has no transition:
+      where the reader wants less motion the SDK gives every one a length, and a node measured then stands a frame behind.
+    -->
     <CanvasArea
       ref="area"
-      class="h-full overflow-clip rounded-xl bg-background"
+      class="h-full overflow-clip rounded-xl bg-background *:transition-none"
       :fit-padding="FitPadding"
       :min-zoom="Math.min(MinZoom, wholeZoom)"
       :labels="texts"
