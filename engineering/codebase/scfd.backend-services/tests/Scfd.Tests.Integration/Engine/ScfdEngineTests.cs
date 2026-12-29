@@ -1,13 +1,16 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Scfd.Tests.Integration.Delivery;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
+using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
@@ -384,6 +387,48 @@ public sealed class ScfdEngineTests
 
         EngineHost.Data(await runs.GetAsync(next.Id)).Sections.Should().Equal(
             new RunSectionModel { Url = listing, Status = RunSectionStatus.Read });
+    }
+
+    [Theory]
+    [InlineData(404)]
+    [InlineData(410)]
+    public async Task Run_ShouldSayItsListingIsGone_WhenTheListingsAddressAnswersSo(int status)
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        const string listing = "https://mstar.uz/sitemap.xml";
+        host.Fetcher.Set(listing, "gone", status: status);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var queued = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+
+        await host.DrainAsync();
+
+        var run = EngineHost.Data(await runs.GetAsync(queued.Id));
+        run.Sections.Should().Equal(new RunSectionModel
+        {
+            Url = listing, Status = RunSectionStatus.Stopped, StopReasonType = RunReasonType.Exhausted,
+            FetchOutcomeType = FetchOutcomeType.Gone,
+        });
+        (run.Status, run.CompletionReasonType, run.Pages, run.Failed)
+            .Should().Be((RunStatus.Completed, RunReasonType.Exhausted, 1, 0), "the run itself ends as before");
+    }
+
+    [Fact]
+    public async Task Run_ShouldKeepItsListingRead_WhenOnlyAnAdOfItIsGone()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        Fixtures(host, "mstar.uz", count: 2);
+        host.Fetcher.Set("https://mstar.uz/events/2", "gone", status: 404);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var queued = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+
+        await host.DrainAsync();
+
+        EngineHost.Data(await runs.GetAsync(queued.Id)).Sections.Should().Equal(
+            new RunSectionModel { Url = "https://mstar.uz/sitemap.xml", Status = RunSectionStatus.Read });
     }
 
     [Fact]
@@ -839,7 +884,7 @@ public sealed class ScfdEngineTests
     }
 
     [Fact]
-    public async Task LateOwner_ShouldWriteNothing_WhenAReplacementHoldsTheItem()
+    public async Task LateOwner_ShouldSaveNothing_WhenAReplacementHoldsTheItem()
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync();
@@ -907,9 +952,162 @@ public sealed class ScfdEngineTests
     }
 
     [Theory]
+    [InlineData(WorkType.Capture)]
+    [InlineData(WorkType.PostPreviewCapture)]
+    [InlineData(WorkType.PostFollowUpCapture)]
+    [InlineData(WorkType.Check)]
+    public async Task Item_ShouldWaitAMinuteAtATime_WhileNoHostReadsItsStep(WorkType type)
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(schedules: [new() { Type = WorkType.Check, ModeType = ScheduleModeType.Manual }]);
+        Fixtures(host, "mstar.uz", count: 1);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        if (type is WorkType.PostFollowUpCapture or WorkType.Check)
+            EngineHost.Data(await runs.StartAsync(registration.PipelineId, type == WorkType.Check ? WorkType.Capture : WorkType.PostPreviewCapture));
+        await host.DrainAsync();
+        host.Clock.Advance(TimeSpan.FromDays(1));
+        int asked = host.Fetcher.Calls.Count;
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, type));
+        await UseReaderAsync(host, run.Id, "newer-release");
+
+        for (int minute = 0; minute <= ScfdEngine.MaxAttemptsPerItem; minute++)
+        {
+            (await host.DrainAsync()).Should().Be(1, "this host only finds that another one has to read it");
+            host.Clock.Advance(TimeSpan.FromSeconds(59));
+            (await host.ProcessAsync()).Should().BeFalse();
+            host.Clock.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        var waiting = EngineHost.Data(await runs.GetAsync(run.Id));
+        (waiting.Status, waiting.Failed, waiting.Pages, waiting.FetchOutcomeType).Should().Be((RunStatus.Running, 0, 0, (FetchOutcomeType?)null));
+        host.Fetcher.Calls.Should().HaveCount(asked);
+        (await host.ScalarAsync<int>("SELECT COALESCE((SELECT max(detail_attempts) FROM scfd.discoveries),0)+COALESCE((SELECT max(fail_count) FROM scfd.link_schedule),0)")).Should().Be(0);
+        await UseReaderAsync(host, run.Id, "generic-site");
+
+        (await host.DrainAsync()).Should().BePositive();
+
+        EngineHost.Data(await runs.GetAsync(run.Id)).Status.Should().Be(RunStatus.Completed);
+        host.Fetcher.Calls.Count.Should().BeGreaterThan(asked, "the host that has the reader reads the item");
+    }
+
+    [Fact]
+    public async Task Item_ShouldFail_WhenNoHostReadItsStepForAsLongAsItsRunMayWork()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync(limits: new() { MaxDuration = TimeSpan.FromMinutes(3) });
+        Fixtures(host, "mstar.uz", count: 1);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+        await host.ProcessAsync();
+        host.Clock.Advance(TimeSpan.FromHours(2)); // A wait for the host, which is no part of the run's time.
+        await UseReaderAsync(host, run.Id, "retired");
+        var from = host.Clock.GetUtcNow();
+
+        while (EngineHost.Data(await runs.GetAsync(run.Id)).FinishedAtUtc is null && host.Clock.GetUtcNow() - from < TimeSpan.FromMinutes(10))
+            if (!await host.ProcessAsync())
+                host.Clock.Advance(TimeSpan.FromSeconds(30));
+
+        var failed = EngineHost.Data(await runs.GetAsync(run.Id));
+        (failed.Status, failed.Failed, failed.FetchOutcomeType, failed.FinishedAtUtc - from)
+            .Should().Be((RunStatus.Failed, 1, (FetchOutcomeType?)FetchOutcomeType.CapabilityUnavailable, (TimeSpan?)TimeSpan.FromMinutes(3)));
+        failed.Message.Should().Be("No broker is registered for the frozen step.");
+        (await host.ScalarAsync<bool>("SELECT paused_until IS NULL FROM scfd.host_lane WHERE host_key='mstar.uz'")).Should().BeTrue("the host is not at fault");
+    }
+
+    [Fact]
+    public async Task Item_ShouldWaitAgain_WhenAHostThatHasItsReaderPutItBackMeanwhile()
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        Fixtures(host, "mstar.uz", count: 1);
+        host.Fetcher.Set("https://mstar.uz/sitemap.xml", (_, _) => Task.FromResult(new FetchResponse
+        {
+            OutcomeType = FetchOutcomeType.FetchTimeout, IsDeferred = true, RetryAfter = TimeSpan.FromHours(2),
+        }));
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId, WorkType.PostPreviewCapture));
+        foreach (string reader in new[] { "newer-release", "generic-site", "newer-release" })
+        {
+            await UseReaderAsync(host, run.Id, reader);
+            (await host.ProcessAsync()).Should().BeTrue();
+            host.Clock.Advance(reader == "generic-site" ? TimeSpan.FromHours(2) : TimeSpan.FromMinutes(1));
+        }
+
+        var waiting = EngineHost.Data(await runs.GetAsync(run.Id));
+        (waiting.Status, waiting.Failed).Should().Be((RunStatus.Running, 0), "a host asked for the item since this one first found no reader");
+        (await host.ScalarAsync<bool>("SELECT bool_and(completed_at IS NULL) FROM scfd.catalog_pages")).Should().BeTrue("nobody read the page");
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Completion_ShouldWriteNothing_WhenItsClaimExpiresWhileItWaits(bool isPostsLock)
+    public async Task LateResult_ShouldAddItsCostToItsRunAndChangeNothingElse_WhenItsClaimWasLost(bool isRunCancelled)
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        Fixtures(host, "mstar.uz", count: 1);
+        using var scope = host.Services.CreateScope();
+        var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
+        var run = EngineHost.Data(await runs.StartAsync(registration.PipelineId));
+        await host.ProcessAsync();
+        var before = EngineHost.Data(await runs.GetAsync(run.Id));
+        string rows = string.Empty;
+        host.Fetcher.Set("https://mstar.uz/events/1", async (_, _) =>
+        {
+            if (isRunCancelled)
+                EngineHost.Data(await runs.CancelAsync(run.Id));
+            else
+                host.Clock.Advance(TimeSpan.FromSeconds(31));
+            rows = await host.ScalarAsync<string>(EngineRules.Digest);
+
+            return host.Fetcher.Response("https://mstar.uz/events/1", "late");
+        });
+
+        (await host.ProcessAsync()).Should().BeTrue();
+
+        var after = EngineHost.Data(await runs.GetAsync(run.Id));
+        (after.Requests, after.Bytes).Should().Be((before.Requests + 1, before.Bytes + 4), "the host answered it");
+        (await host.ScalarAsync<string>("""
+            SELECT string_agg(u.resource||' '||u.units::int,', ' ORDER BY u.resource) FROM scfd.resource_usage u
+            JOIN scfd.work_item w ON w.id=u.work_item_id WHERE w.step='detail'
+            """)).Should().Be("bytes 4, requests 1");
+        (await host.ScalarAsync<string>(EngineRules.Digest)).Should().Be(rows, "a late result saves nothing and ends nothing");
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    [InlineData(true, 0)]
+    public async Task Result_ShouldBeCountedOnce_WhenItIsDeliveredTwice(bool isLate, int requests)
+    {
+        await using var host = await EngineHost.StartAsync();
+        var registration = await host.RegisterAsync();
+        using var scope = host.Services.CreateScope();
+        EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(registration.PipelineId));
+        var claim = (await scope.ServiceProvider.GetRequiredService<ScfdEngine>().ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None))!;
+        if (isLate)
+            host.Clock.Advance(TimeSpan.FromSeconds(31));
+        // A model's answer names its price alone.
+        var result = new StepResult { OutcomeType = FetchOutcomeType.Ok, ResourceUsage = new() { Requests = requests, Bytes = 40 * requests, EstimatedUsd = 0.25m } };
+
+        for (int delivery = 0; delivery < 2; delivery++)
+            await scope.ServiceProvider.GetRequiredService<WorkCompletion>().CompleteAsync(claim, result, [], null, 200,
+                new StepTrace(scope.ServiceProvider.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey), claim.Item, claim.Owner,
+                    scope.ServiceProvider.GetRequiredService<IUtcClock>(), NullLogger.Instance, CancellationToken.None),
+                null, CancellationToken.None, retryProcessing: true, resumableCapture: false);
+
+        (await host.ScalarAsync<string>("SELECT concat_ws(' ',requests,bytes,cost_usd_est::numeric(6,2)) FROM scfd.runs")).Should().Be($"{requests} {40 * requests} 0.25");
+        (await host.ScalarAsync<long>("SELECT COALESCE(sum(units),0)::bigint FROM scfd.resource_usage")).Should().Be(41 * requests);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Completion_ShouldSaveNothing_WhenItsClaimExpiresWhileItWaits(bool isPostsLock)
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync();
@@ -1100,6 +1298,10 @@ public sealed class ScfdEngineTests
 
         return Task.FromResult(host.Fetcher.Response(url, body, contentType));
     });
+
+    /// <summary>Names the reader a run was frozen with; a host without it is an older release than the run's.</summary>
+    private static Task UseReaderAsync(EngineHost host, Guid run, string adapterKey) => host.ExecuteAsync(
+        "UPDATE scfd.runs SET frozen=jsonb_set(frozen,'{adapterKey}',to_jsonb(@key::text)) WHERE id=@run", ("key", adapterKey), ("run", run));
 
     private static void Fixtures(EngineHost host, string site, int count)
     {

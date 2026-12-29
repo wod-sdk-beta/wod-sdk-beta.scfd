@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
@@ -91,6 +92,34 @@ public sealed class TwoWorkerTests
         host.Fetcher.Calls.Should().HaveCount(budget, "a page read past the budget is thrown away and read again by the next run");
         (await host.ScalarAsync<string>("SELECT requests||' '||captured||' '||completion_reason_type FROM scfd.runs WHERE id=@id", ("id", runId)))
             .Should().Be($"{budget} {budget} request_limit");
+    }
+
+    [Fact]
+    public async Task Item_ShouldBeReadByTheHostWithItsReader_WhenAHostWithoutItAsksFirstEachTime()
+    {
+        bool isOlder = false;
+        await using var host = await EngineHost.StartAsync(services =>
+        {
+            if (isOlder)
+                services.RemoveAll<IStepBroker>();
+        });
+        var (_, runId) = await QueueListingsAsync(host, items: 1, parallel: 1);
+        PublishEvent(host, Site, 1, new Gauge(reach: 1));
+        isOlder = true;
+        await using var older = host.NewProcess("older release");
+        var from = host.Clock.GetUtcNow();
+
+        // A worker polls again from the end of its claim, so the host that put an item back asks as soon as it is due.
+        while (await host.ScalarAsync<bool>("SELECT finished_at IS NULL FROM scfd.runs WHERE id=@id", ("id", runId))
+            && host.Clock.GetUtcNow() - from < TimeSpan.FromMinutes(10))
+        {
+            await TryProcessAsync(older);
+            await TryProcessAsync(host.Services);
+            host.Clock.Advance(TimeSpan.FromSeconds(2));
+        }
+
+        (await host.ScalarAsync<string>("SELECT status||' '||captured||' '||failed FROM scfd.runs WHERE id=@id", ("id", runId))).Should().Be("completed 1 0");
+        (host.Clock.GetUtcNow() - from).Should().BeLessThan(TimeSpan.FromMinutes(2));
     }
 
     [Fact]
@@ -232,6 +261,13 @@ public sealed class TwoWorkerTests
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         while (!await scope.ServiceProvider.GetRequiredService<ScfdEngine>().ProcessNextAsync())
             await Task.Delay(10, deadline.Token);
+    }
+
+    private static async Task<bool> TryProcessAsync(IServiceProvider process)
+    {
+        await using var scope = process.CreateAsyncScope();
+
+        return await scope.ServiceProvider.GetRequiredService<ScfdEngine>().ProcessNextAsync();
     }
 
     private static string Catalog(string site) => $"https://{site}/sitemap.xml";

@@ -30,6 +30,9 @@ internal sealed partial class WorkExecutor(
     TimeProvider timeProvider,
     ILogger<WorkExecutor> logger)
 {
+    /// <summary>Holds how long an item whose step has no broker here waits, and then waits for a host that has it.</summary>
+    internal static readonly TimeSpan BrokerRetry = TimeSpan.FromSeconds(30);
+
     /// <summary>Runs one claim: the step, the extraction, the fenced result write and the auto-off check.</summary>
     internal async Task ExecuteAsync(WorkClaim claim, CancellationToken cancellationToken)
     {
@@ -52,7 +55,7 @@ internal sealed partial class WorkExecutor(
         var context = new EngineStepContext(claim.Plan, claim.Frozen.ContentSource, http, challenges, clock,
             timeProvider, renderers.FirstOrDefault(), claim.Frozen.Pipeline.Scope, trace)
         {
-            Limits = claim.Frozen.Pipeline.Limits, Adapter = claim.Frozen.Adapter,
+            Limits = claim.Frozen.Pipeline.Limits, RequestsLeft = claim.RequestsLeft, Adapter = claim.Frozen.Adapter,
             HostRequests = services.GetService<IFetchHostRepository>(),
         };
         StepResult result;
@@ -65,10 +68,15 @@ internal sealed partial class WorkExecutor(
                 && candidate.StepKey == claim.Item.StepKey);
             resumableCapture = (claim.Frozen.Type is WorkType.Capture or WorkType.Sweep) && claim.Frozen.Stage?.Parallel is not > 1
                 && broker?.ShouldResumeAfterRateLimit is true;
-            if (claim.Plan.Requirements.RenderNeedType == RenderNeedType.Required && context.Browser is null)
+            // Another host may have the step's broker: during a deployment an older release claims what a newer one queued.
+            if (broker is null)
+                result = new StepResult
+                {
+                    OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "No broker is registered for the frozen step.",
+                    IsDeferred = true, RetryAfter = BrokerRetry,
+                };
+            else if (claim.Plan.Requirements.RenderNeedType == RenderNeedType.Required && context.Browser is null)
                 result = new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "No browser renderer is registered." };
-            else if (broker is null)
-                result = new StepResult { OutcomeType = FetchOutcomeType.CapabilityUnavailable, Message = "No broker is registered for the frozen step." };
             else if (broker.OperationKeys.Count > 0)
                 result = await broker.ExecuteAsync(claim.Item, context, lifetime.Token);
             else
@@ -200,7 +208,7 @@ internal sealed partial class WorkExecutor(
             StepResult refused = result with
             {
                 OutcomeType = FetchOutcomeType.UnexpectedContent, Message = message, ChallengeType = null, Captures = [], Next = [],
-                Links = [], IsEnumerationComplete = false, CompletionReasonType = null, RetryAfter = null,
+                Links = [], CompletionReasonType = null, RetryAfter = null,
             };
 
             return await completion.CompleteAsync(claim, refused, [], null, httpStatus, trace, null, ct, retryProcessing, resumableCapture);

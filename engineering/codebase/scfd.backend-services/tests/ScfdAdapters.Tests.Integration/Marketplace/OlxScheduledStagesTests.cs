@@ -144,7 +144,8 @@ public sealed class OlxScheduledStagesTests
         (await host.ScalarAsync<string>(
                 $"SELECT string_agg(outcome, ',' ORDER BY attempt) FROM scfd.step_attempts WHERE work_item_id = '{first.Item.WorkItemId}'"))
             .Should().Be("interrupted,ok");
-        (await host.RunsAsync())[1].Should().Be("post_follow_up_capture completed exhausted captured=2 unchanged=0 failed=0 requests=2");
+        (await host.RunsAsync())[1].Should().Be("post_follow_up_capture completed exhausted captured=2 unchanged=0 failed=0 requests=3",
+            "the site also answered the late worker");
     }
 
     [Fact]
