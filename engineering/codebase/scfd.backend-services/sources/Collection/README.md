@@ -43,6 +43,8 @@ through `SourceFetchHandler`, which sends nothing that has not taken the host's 
   `IsDeferred` and a `RetryAfter` of at least the fetch minimum: the page did not fail, and a turn that is too far off
   leaves the host's state as it was. Every other `FetchTimeout` is a failed read: a page without a reply names no
   wait, a `robots.txt` without a reply names the pause it set.
+- **Budget.** A `FetchRequest.MaxRequests` stops the fetch before the request that would pass it, `robots.txt` and redirects
+  included; none is sent past it. The read ends deferred, after what it sent, and the host's state keeps the robots it read.
 - **Who waits.** Only a deferred read is waited for, by the owner of the loop, within its own limits and its
   cancellation: the engine requeues the item, `SourceCollectionPipelines` waits and asks again, the asset worker
   requeues the copy and goes on from the icon it had reached. So a host whose `robots.txt` never answers uses up its
@@ -81,6 +83,11 @@ through `SourceFetchHandler`, which sends nothing that has not taken the host's 
 
 Beside the model:
 
+- `SourceFetchHandler` is the sequence of one fetch: take the turn, let the lock go for a paced request, send, take the lock
+  back, record, release. Only `HostTurnService` takes, saves and gives back the lock; it waits for the turn, with
+  `RobotsTxtService` reading `robots.txt` and judging the page under that lock. `FetchRouteClient` sends one request and reads
+  its reply within the limits, `HostReplyService` records what the reply means, and `HostPacingPolicy` holds the gap, the wait
+  and the pause a request leaves in the host's state.
 - `InMemoryFetchHostRepository`: a restart reads robots again and starts each host at its minimum gap; the validators
   drop the oldest past `MaximumValidators`.
 - `SourceFetchClientNames` registers two guarded, proxy-free clients over core's safe outbound transport with no
