@@ -24,6 +24,24 @@ public static class PostReprocessingConstants
     /// <summary>Holds the maximum number of posts an eval set request can sample.</summary>
     public const int MaxSample = 500;
 
+    /// <summary>Holds the maximum number of use cases a re-run can list, repeats included.</summary>
+    public const int MaxUseCases = 100;
+
+    /// <summary>Holds the maximum length of an eval set's key.</summary>
+    public const int MaxSetKeyLength = 64;
+
+    /// <summary>Holds the maximum trimmed length of who asked for a re-run.</summary>
+    public const int MaxRequestedByLength = 100;
+
+    /// <summary>Holds the maximum number of answer fields a new eval set scores.</summary>
+    public const int MaxScoreFields = 100;
+
+    /// <summary>Holds the maximum length of one scored answer field.</summary>
+    public const int MaxScoreFieldLength = 200;
+
+    /// <summary>Holds the maximum trimmed length of a new eval set's note.</summary>
+    public const int MaxNoteLength = 2000;
+
     /// <summary>Expected answers start as an empty object.</summary>
     public const string ExpectedEmpty = "empty";
 

@@ -12,6 +12,9 @@ public static class PostTagsConstants
     /// <summary>The eval subject prefix: <c>scfd:post:{id}@{revision}</c>.</summary>
     public const string SubjectPrefix = "scfd:post:";
 
+    /// <summary>Holds the maximum number of posts one backfill queues.</summary>
+    public const int MaxBackfill = 100_000;
+
     /// <summary>The host configuration section of <see cref="PostTagsOptions"/>.</summary>
     public const string SectionName = "Scfd:Processing:Tags";
 

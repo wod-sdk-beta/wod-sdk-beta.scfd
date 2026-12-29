@@ -1,4 +1,5 @@
 using WoD.Sdk.Beta.Be.Foundation.Results;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
@@ -13,7 +14,8 @@ internal sealed partial class ModulePostBroker
     /// <inheritdoc />
     public async Task<Result<PostMergeModel>> MergeAsync(Guid survivorId, Guid loserId, CancellationToken cancellationToken = default)
     {
-        if (survivorId == loserId) return Invalid<PostMergeModel>("A post cannot merge into itself.");
+        if (mergeValidator.Check(new MergePostsRequest { SurvivorId = survivorId, LoserId = loserId }) is { } invalid)
+            return Result<PostMergeModel>.Fail(invalid);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -21,11 +23,11 @@ internal sealed partial class ModulePostBroker
         var survivor = await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, survivorId, cancellationToken);
         var loser = await PostgresPostRepository.ReadPostAsync(listingMaps, connection, transaction, loserId, cancellationToken);
 
-        if (survivor is null || loser is null) return Missing<PostMergeModel>("Both posts must exist.");
+        if (survivor is null || loser is null) return Result<PostMergeModel>.Fail(PostErrors.MergePostsNotFound());
         if (survivor.MergedInto is not null || loser.MergedInto is not null)
-            return Conflict<PostMergeModel>("A merged post must be unmerged before another merge.");
+            return Result<PostMergeModel>.Fail(PostErrors.MergePostMerged());
         if (await PostgresPostDuplicateRepository.HasOpenMergeAsync(connection, transaction, [survivorId, loserId], cancellationToken))
-            return Conflict<PostMergeModel>("Undo the existing merge before changing either post's membership again.");
+            return Result<PostMergeModel>.Fail(PostErrors.MergeOpen());
 
         var now = clock.UtcNow;
         var mergeId = Guid.CreateVersion7(now);
@@ -50,7 +52,7 @@ internal sealed partial class ModulePostBroker
         await connection.LockPostsAsync(transaction, cancellationToken);
         var merge = await PostgresPostDuplicateRepository.ReadMergeAsync(connection, transaction, mergeId, cancellationToken);
 
-        if (merge is null) return Missing<PostMergeModel>("Merge not found.");
+        if (merge is null) return Result<PostMergeModel>.Fail(PostErrors.MergeNotFound());
 
         var (survivorId, loserId, links, undone) = (merge.SurvivorId, merge.LoserId, merge.LinkIds, merge.IsUndone);
 

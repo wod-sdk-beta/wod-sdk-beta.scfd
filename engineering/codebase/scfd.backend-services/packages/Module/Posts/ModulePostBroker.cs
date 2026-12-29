@@ -7,6 +7,7 @@ using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -40,6 +41,10 @@ internal sealed partial class ModulePostBroker(
     ScfdDbContext db,
     SourceReaders readers,
     IEnumerable<SignedMediaHosts> signedMediaHosts,
+    IValidator<SaveCaptureRequest> captureValidator,
+    IValidator<LinkObservation> observationValidator,
+    IValidator<MergePostsRequest> mergeValidator,
+    IValidator<PostListPage> listValidator,
     ILogger<ModulePostBroker> logger) : IPostBroker
 {
     private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
@@ -48,21 +53,50 @@ internal sealed partial class ModulePostBroker(
     public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
     {
         // Refused before the posts lock is waited for.
-        if (CaptureProblem(ref capture, ref envelope) is { } problem)
-            return Invalid<CaptureSaveResult>(problem);
+        if (CaptureProblem(contentSourceId, runId, ref capture, ref envelope) is { } problem)
+            return Result<CaptureSaveResult>.Fail(problem);
 
         // Read before this save holds a connection: under the posts lock it must never wait for a second one.
         var source = await ReadSettingsAsync(contentSourceId, cancellationToken);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await connection.LockPostsAsync(transaction, cancellationToken);
-        var saved = await SaveCaptureAsync(connection, transaction, source, contentSourceId, runId, capture, envelope, cancellationToken);
 
-        if (saved is Result<CaptureSaveResult>.Success)
-            await transaction.CommitAsync(cancellationToken);
+        try
+        {
+            var saved = await SaveCaptureAsync(connection, transaction, source, contentSourceId, runId, capture, envelope, cancellationToken);
 
-        return saved;
+            if (saved is Result<CaptureSaveResult>.Success)
+                await transaction.CommitAsync(cancellationToken);
+
+            return saved;
+        }
+        catch (PostgresException error) when (KeyProblem(error, capture) is not null)
+        {
+            return Result<CaptureSaveResult>.Fail(KeyProblem(error, capture)!);
+        }
     }
+
+    /// <summary>Returns the error of the key its index refused; none when the store failed for another reason.</summary>
+    /// <remarks>An index row past a whole page comes without the index's name, so the longer key is named.</remarks>
+    internal static AppError? KeyProblem(PostgresException error, Capture capture)
+    {
+        if (error.SqlState != PostgresErrorCodes.ProgramLimitExceeded)
+            return null;
+
+        string? key = error.ConstraintName switch
+        {
+            "ix_post_links_origin_key" => nameof(Capture.OriginKey),
+            "ux_post_links_identity" => nameof(Capture.ExternalKey),
+            _ when Bytes(capture.OriginKey) > Math.Max(Bytes(capture.ExternalKey), PostCaptureConstants.IndexedBytes) => nameof(Capture.OriginKey),
+            _ when Bytes(capture.ExternalKey) > PostCaptureConstants.IndexedBytes => nameof(Capture.ExternalKey),
+            _ => null,
+        };
+
+        return key is null ? null : PostErrorTexts.KeyTooLong.ToFieldError($"{nameof(SaveCaptureRequest.Capture)}.{key}", ("MaxBytes", PostCaptureConstants.IndexedBytes));
+    }
+
+    private static int Bytes(string? key) => Encoding.UTF8.GetByteCount(key ?? string.Empty);
 
     /// <summary>Reads the settings a capture's save needs, on a connection of its own.</summary>
     internal Task<ContentSourceSettingsEntity?> ReadSettingsAsync(Guid contentSourceId, CancellationToken ct) =>
@@ -74,17 +108,17 @@ internal sealed partial class ModulePostBroker(
         ContentSourceSettingsEntity? source, Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope,
         CancellationToken cancellationToken)
     {
-        if (CaptureProblem(ref capture, ref envelope) is { } problem)
-            return Invalid<CaptureSaveResult>(problem);
+        if (CaptureProblem(contentSourceId, runId, ref capture, ref envelope) is { } problem)
+            return Result<CaptureSaveResult>.Fail(problem);
 
         var available = await PostgresPostRepository.ReadSourceAvailabilityAsync(connection, transaction, contentSourceId, cancellationToken);
 
         if (source is null || available is null)
-            return Missing<CaptureSaveResult>("Source not found.");
+            return Result<CaptureSaveResult>.Fail(PostErrors.SourceNotFound());
         if (available is false)
             return Result<CaptureSaveResult>.Fail(ContentSourceCatalogConstants.TurnedOff());
         if (runId is { } run && !await PostgresRunRepository.IsRunOfContentSourceAsync(connection, transaction, run, contentSourceId, cancellationToken))
-            return Invalid<CaptureSaveResult>("The capture's run must belong to its source.");
+            return Result<CaptureSaveResult>.Fail(PostErrors.CaptureRunForeign());
 
         var now = clock.UtcNow;
         capture = capture with { CapturedAtUtc = capture.CapturedAtUtc.ToMicroseconds() };
@@ -99,7 +133,7 @@ internal sealed partial class ModulePostBroker(
             {
                 postId = Guid.CreateVersion7(now);
                 isNewPost = true;
-                await PostgresPostRepository.InsertAsync(connection, transaction, postId.Value, Kind(envelope), now, envelope, capture.PublishedAtUtc, cancellationToken);
+                await PostgresPostRepository.InsertAsync(connection, transaction, postId.Value, Kind(envelope), now, capture.PublishedAtUtc, cancellationToken);
             }
             var linkId = Guid.CreateVersion7(now);
             await PostgresLinkRepository.InsertAsync(connection, transaction, linkId, contentSourceId, postId.Value, capture, UrlKey(capture),
@@ -133,8 +167,10 @@ internal sealed partial class ModulePostBroker(
         if (!changed)
             await PostgresLinkRepository.RefreshEvidenceAsync(connection, transaction, link.PostId, link.Id, envelope, now, cancellationToken);
 
-        await PostgresLinkRepository.RecordReadingAsync(connection, transaction, link.Id, capture.CapturedAtUtc, cancellationToken);
-        if (!isOutdated)
+        // A new link's schedule started with this reading.
+        if (isOutdated)
+            await PostgresLinkRepository.RecordReadingAsync(connection, transaction, link.Id, capture.CapturedAtUtc, cancellationToken);
+        else if (!newLink)
             await PostgresLinkRepository.TouchScheduleAsync(connection, transaction, link.Id, capture.CapturedAtUtc, cancellationToken);
         if (restored)
             await PostgresLinkRepository.SetStateAsync(connection, transaction, link.Id, link.Status,
@@ -160,25 +196,16 @@ internal sealed partial class ModulePostBroker(
         return Result<CaptureSaveResult>.Ok(new CaptureSaveResult { Post = unchanged, LinkId = link.Id, CaptureId = null, IsUpdated = false });
     }
 
-    /// <summary>Cleans a capture and its envelope; returns why the store cannot take them, or null.</summary>
-    private static string? CaptureProblem(ref Capture capture, ref PostEnvelope envelope)
+    /// <summary>Cleans a capture and its envelope, then checks them; returns why they are refused, or null.</summary>
+    private ValidationError? CaptureProblem(Guid contentSourceId, Guid? runId, ref Capture capture, ref PostEnvelope envelope)
     {
-        if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null)
-            return "A capture and an envelope with its extraction stamp are required.";
+        // The rules judge what the store would keep; a missing part is left for them to name.
+        if (capture is not null && envelope?.Extraction is not null)
+            (capture, envelope) = (capture.WithoutNul(), envelope.WithoutNul());
 
-        (capture, envelope) = (capture.WithoutNul(), envelope.WithoutNul());
-
-        if (string.IsNullOrWhiteSpace(capture.ExternalKey) || !IsWebUrl(capture.Url) || !IsWebUrl(capture.RequestUrl) || !IsWebUrl(capture.FinalUrl) || !Enum.IsDefined(capture.RoleType))
-            return "A capture requires a source-local key and absolute HTTP(S) URLs.";
-        if (capture.CapturedAtUtc.Offset != TimeSpan.Zero)
-            return "CapturedAtUtc must use UTC.";
-        if (envelope.Extras?.TryGetValue("listing", out var listing) == true && ListingProjection.HasCombinedOrNumericEnumValue(listing))
-            return "A listing field with a fixed set of values takes one name, not a number or a comma-separated list.";
-
-        return null;
+        return captureValidator.Check(new SaveCaptureRequest { ContentSourceId = contentSourceId, RunId = runId, Capture = capture!, Envelope = envelope! });
     }
 
-    private static bool IsWebUrl(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
     private static string NormalizeUrl(string value) => new UriBuilder(value) { Fragment = string.Empty }.Uri.AbsoluteUri;
     private static byte[] UrlKey(Capture capture) => UrlKey(capture.Url);
 
@@ -186,7 +213,4 @@ internal sealed partial class ModulePostBroker(
     internal static byte[] UrlKey(string url) => MD5.HashData(Encoding.UTF8.GetBytes(NormalizeUrl(url)));
 
     private static string Kind(PostEnvelope value) => value.Type?.ToString().ToLowerInvariant() ?? "unknown";
-    private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
-    private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
-    private static Result<T> Conflict<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Conflict(message));
 }

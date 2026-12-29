@@ -12,10 +12,12 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts.Models;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
@@ -29,9 +31,10 @@ internal sealed partial class PostTagsBroker(
     IProcessingBudget budget,
     IServiceProvider services,
     IUtcClock clock,
+    IValidator<PostTagsBackfillRequest> backfillValidator,
+    IValidator<PostReportWindow> reportValidator,
     ILogger<PostTagsBroker> logger) : IPostTagsBroker
 {
-    private const int MaxBackfill = 100_000;
     private const int LatencySample = 1000;
 
     private (IReadOnlySet<string> Keys, string Rendered)? taxonomy;
@@ -40,18 +43,18 @@ internal sealed partial class PostTagsBroker(
     public async Task<Result<PostTagsRunModel>> RunAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default)
     {
         if (services.GetService<IAiRunner>() is null)
-            return Result<PostTagsRunModel>.Fail(AppErrorFactory.Conflict("The shared AI runner is not composed in this host."));
+            return Result<PostTagsRunModel>.Fail(PostPassErrors.AiRunnerMissing());
         if (await budget.ReadAsync(cancellationToken) is { Status: BudgetStatus.Hard } exhausted)
-            return Result<PostTagsRunModel>.Fail(AppErrorFactory.Conflict(exhausted.RefusalMessage()));
+            return Result<PostTagsRunModel>.Fail(exhausted.Refusal());
 
         var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
 
         if (subject is null || !subject.IsCurrent)
-            return Result<PostTagsRunModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
+            return Result<PostTagsRunModel>.Fail(PostPassErrors.PostNotCurrent());
         if (!subject.IsExplicit)
-            return Result<PostTagsRunModel>.Fail(AppErrorFactory.Forbidden("A source supplying the post's title or text has model processing off."));
+            return Result<PostTagsRunModel>.Fail(PostPassErrors.ModelProcessingOff());
         if (!PostTagsContent.HasContent(subject.Post.Base))
-            return Result<PostTagsRunModel>.Fail(AppErrorFactory.Validation("The post has no title or text to tag."));
+            return Result<PostTagsRunModel>.Fail(PostPassErrorTexts.NothingToTag.ToError(AppErrorType.Validation));
 
         return Result<PostTagsRunModel>.Ok(await TagAsync(subject, null, options.Value.Models, dryRun, cancellationToken));
     }
@@ -60,8 +63,8 @@ internal sealed partial class PostTagsBroker(
     public async Task<Result<int>> BackfillAsync(PostTagsBackfillRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Limit is < 1 or > MaxBackfill)
-            return Result<int>.Fail(AppErrorFactory.Validation($"The limit must be between 1 and {MaxBackfill}."));
+        if (backfillValidator.Check(request) is { } invalid)
+            return Result<int>.Fail(invalid);
 
         return Result<int>.Ok(await PostgresPostTagsRepository.BackfillAsync(dataSource, request.SinceUtc?.ToUniversalTime(), request.Limit,
             request.ContentSourceId, clock.UtcNow, cancellationToken));
@@ -73,8 +76,8 @@ internal sealed partial class PostTagsBroker(
         var now = clock.UtcNow;
         var since = (sinceUtc ?? now.AddDays(-7)).ToUniversalTime();
 
-        if (since >= now)
-            return Result<PostTagsReportModel>.Fail(AppErrorFactory.Validation("The report must start before now."));
+        if (reportValidator.Check(new PostReportWindow(sinceUtc)) is { } invalid)
+            return Result<PostTagsReportModel>.Fail(invalid);
 
         var report = await PostgresPostTagsRepository.CountAsync(dataSource, since, cancellationToken);
         var (attempts, cost, p95, sampled) = await InferenceStatsAsync(since, now, cancellationToken);

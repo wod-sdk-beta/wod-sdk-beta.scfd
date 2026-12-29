@@ -1,4 +1,3 @@
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
@@ -16,7 +15,7 @@ internal sealed class PostProcessingRequestHandler(IPostProcessingBroker results
         var (postId, limit, contentSourceId, resolvedCaller) = message;
 
         if (resolvedCaller is null)
-            return AppResult<IReadOnlyList<PostProcessingModel>>.Fail(AppErrorFactory.NotFound("The post was not found."));
+            return AppResult<IReadOnlyList<PostProcessingModel>>.Fail(PostErrors.NotFound());
 
         return (await results.ListAsync(postId, limit, contentSourceId, ct)).ToAppResult();
     }

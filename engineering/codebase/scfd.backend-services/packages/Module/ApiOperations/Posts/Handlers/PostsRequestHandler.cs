@@ -1,5 +1,4 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
-using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Queries;
@@ -9,7 +8,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Handlers;
 
-internal sealed class PostsRequestHandler(IPostBroker posts, IUtcClock clock)
+internal sealed class PostsRequestHandler(IPostBroker posts)
     : IQueryHandler<ListPostsQuery, AppResult<IReadOnlyList<PostModel>>>,
         IQueryHandler<GetPostByIdQuery, AppResult<PostModel>>,
         ICommandHandler<SavePostCaptureCommand, AppResult<CaptureSaveResult>>,
@@ -44,12 +43,8 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IUtcClock clock)
     {
         var request = message.Request;
 
-        // A reader in this host stamps a capture with the host's own clock; a caller's clock is another one.
-        if (PostEvidenceRules.IsAhead(request.Capture?.CapturedAtUtc, clock.UtcNow))
-            return AppResult<CaptureSaveResult>.Fail(AppErrorFactory.Validation(PostEvidenceRules.AheadMessage("CapturedAtUtc")));
-
         return (await posts.SaveCaptureAsync(request.ContentSourceId, request.RunId,
-            request.Capture!, request.Envelope, ct)).ToAppResult();
+            request.Capture, request.Envelope, ct)).ToAppResult();
     }
 
     /// <inheritdoc />
@@ -64,7 +59,9 @@ internal sealed class PostsRequestHandler(IPostBroker posts, IUtcClock clock)
     /// <inheritdoc />
     public async ValueTask<AppResult<PostMergeModel>> HandleAsync(MergePostsCommand message, CancellationToken ct)
     {
-        return (await posts.MergeAsync(message.SurvivorId, message.LoserId, ct)).ToAppResult();
+        var request = message.Request;
+
+        return (await posts.MergeAsync(request.SurvivorId, request.LoserId, ct)).ToAppResult();
     }
 
     /// <inheritdoc />

@@ -4,6 +4,4 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Posts.Commands;
 
-internal sealed record MergePostsCommand(
-    Guid SurvivorId,
-    Guid LoserId) : ICommand<AppResult<PostMergeModel>>;
+internal sealed record MergePostsCommand(MergePostsRequest Request) : ICommand<AppResult<PostMergeModel>>;

@@ -1,13 +1,14 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Posts.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -19,6 +20,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Testing.Posts;
 /// <summary>Implements the post contract in memory for consumer tests; no database or transport is involved.</summary>
 public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock) : IPostBroker
 {
+    private readonly IValidator<SaveCaptureRequest> captureValidator = Adapt(new SaveCaptureRequestValidator());
+    private readonly IValidator<LinkObservation> observationValidator = Adapt(new LinkObservationValidator(clock));
+    private readonly IValidator<MergePostsRequest> mergeValidator = Adapt(new MergePostsRequestValidator());
+    private readonly IValidator<PostListPage> listValidator = Adapt(new PostListPageValidator());
     private readonly Dictionary<Guid, PostModel> posts = [];
     private readonly Dictionary<Guid, LinkEntry> links = [];
     private readonly Dictionary<Guid, (PostMergeModel Merge, Guid[] Links)> merges = [];
@@ -49,19 +54,18 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (capture is null || envelope?.Extraction is null || capture.ContentProjection is null || string.IsNullOrWhiteSpace(capture.ExternalKey)
-            || !IsWeb(capture.Url) || !IsWeb(capture.RequestUrl) || !IsWeb(capture.FinalUrl) || capture.CapturedAtUtc.Offset != TimeSpan.Zero
-            || !Enum.IsDefined(capture.RoleType))
-            return Invalid<CaptureSaveResult>("A capture requires its identity, HTTP(S) URLs, UTC timestamp and extraction stamp.");
+        if (captureValidator.Check(new SaveCaptureRequest { ContentSourceId = contentSourceId, RunId = runId, Capture = capture, Envelope = envelope })
+            is { } invalid)
+            return Result<CaptureSaveResult>.Fail(invalid);
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success)
-            return Missing<CaptureSaveResult>("Source not found.");
+            return Result<CaptureSaveResult>.Fail(PostErrors.SourceNotFound());
         PipelineModel[] pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var listed }
             ? [.. listed.Where(pipeline => pipeline.ContentSourceId == contentSourceId)] : [];
         var hasCheckSchedule = pipelines.Any(pipeline => pipeline.Schedules.Any(schedule => schedule.Type == WorkType.Check));
 
         lock (Gate)
         {
-            if (!IsValidRun(runId, contentSourceId)) return Invalid<CaptureSaveResult>("The run must belong to its source.");
+            if (!IsValidRun(runId, contentSourceId)) return Result<CaptureSaveResult>.Fail(PostErrors.CaptureRunForeign());
 
             var now = clock.UtcNow;
             capture = capture with { CapturedAtUtc = capture.CapturedAtUtc.ToMicroseconds() };
@@ -128,10 +132,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     public async Task<Result<PostModel>> ObserveLinkAsync(Guid contentSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(observation.ExternalKey) || !Enum.IsDefined(observation.SignalType) || !Reasons.Contains(observation.Reason)
-            || (observation.ObservedAtUtc is { } stated && stated.Offset != TimeSpan.Zero)) return Invalid<PostModel>("Invalid observation.");
-        if (PostEvidenceRules.IsAhead(observation.ObservedAtUtc, clock.UtcNow))
-            return Invalid<PostModel>(PostEvidenceRules.AheadMessage(nameof(LinkObservation.ObservedAtUtc)));
+        if (observationValidator.Check(observation) is { } invalid)
+            return Result<PostModel>.Fail(invalid);
 
         var contentSourceResult = await registry.GetContentSourceAsync(contentSourceId, cancellationToken);
 
@@ -139,8 +141,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
         {
             var entry = links.Values.SingleOrDefault(link => link.ContentSourceId == contentSourceId && link.Key == observation.ExternalKey);
 
-            if (entry is null) return Missing<PostModel>("Link not found in the source.");
-            if (!IsValidRun(runId, contentSourceId)) return Invalid<PostModel>("The run must belong to its source.");
+            if (entry is null) return Result<PostModel>.Fail(PostErrors.LinkNotFound());
+            if (!IsValidRun(runId, contentSourceId)) return Result<PostModel>.Fail(PostErrors.ObservationRunForeign());
             if (observation.SignalType != LinkSignalType.Present && (!entry.IsCheckable || contentSourceResult is not Result<ContentSourceModel>.Success { Value.Status: ContentSourceStatus.Active }))
                 return Result<PostModel>.Ok(Read(entry.PostId));
             if (runId is { } run && !observed.Add((entry.Id, run))) return Result<PostModel>.Ok(Read(entry.PostId));
@@ -187,13 +189,13 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (Gate) return Task.FromResult(posts.ContainsKey(postId)
-            ? Result<PostModel>.Ok(Read(postId)) : Missing<PostModel>("Post not found."));
+            ? Result<PostModel>.Ok(Read(postId)) : Result<PostModel>.Fail(PostErrors.NotFound()));
     }
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(int limit = 100, CancellationToken cancellationToken = default)
     {
-        if (limit is < 1 or > 500) return Invalid<IReadOnlyList<PostModel>>("The limit must be between 1 and 500.");
+        if (listValidator.Check(new PostListPage(limit)) is { } invalid) return Result<IReadOnlyList<PostModel>>.Fail(invalid);
 
         lock (Gate) return Result<IReadOnlyList<PostModel>>.Ok(Snapshot().Where(post => post.MergedInto is null)
             .OrderByDescending(post => post.LastUpdatedAtUtc).ThenByDescending(post => post.Id).Take(limit).ToArray());
@@ -206,12 +208,15 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
 
         lock (Gate)
         {
-            if (survivorId == loserId) return Task.FromResult(Invalid<PostMergeModel>("A post cannot merge into itself."));
+            if (mergeValidator.Check(new MergePostsRequest { SurvivorId = survivorId, LoserId = loserId }) is { } invalid)
+                return Task.FromResult(Result<PostMergeModel>.Fail(invalid));
             if (!posts.TryGetValue(survivorId, out var survivor) || !posts.TryGetValue(loserId, out var loser))
-                return Task.FromResult(Missing<PostMergeModel>("Both posts must exist."));
-            if (survivor.MergedInto is not null || loser.MergedInto is not null || merges.Values.Any(value => !value.Merge.IsUndone
+                return Task.FromResult(Result<PostMergeModel>.Fail(PostErrors.MergePostsNotFound()));
+            if (survivor.MergedInto is not null || loser.MergedInto is not null)
+                return Task.FromResult(Result<PostMergeModel>.Fail(PostErrors.MergePostMerged()));
+            if (merges.Values.Any(value => !value.Merge.IsUndone
                     && (value.Merge.SurvivorId == survivorId || value.Merge.LoserId == survivorId || value.Merge.SurvivorId == loserId || value.Merge.LoserId == loserId)))
-                return Task.FromResult(Conflict<PostMergeModel>("Undo the existing merge first."));
+                return Task.FromResult(Result<PostMergeModel>.Fail(PostErrors.MergeOpen()));
 
             var ids = links.Values.Where(link => link.PostId == loserId).Select(link => link.Id).ToArray();
             foreach (var id in ids) links[id].PostId = survivorId;
@@ -234,7 +239,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
 
         lock (Gate)
         {
-            if (!merges.TryGetValue(mergeId, out var state)) return Task.FromResult(Missing<PostMergeModel>("Merge not found."));
+            if (!merges.TryGetValue(mergeId, out var state)) return Task.FromResult(Result<PostMergeModel>.Fail(PostErrors.MergeNotFound()));
             if (state.Merge.IsUndone) return Task.FromResult(Result<PostMergeModel>.Ok(state.Merge));
 
             foreach (var id in state.Links) links[id].PostId = state.Merge.LoserId;
@@ -432,11 +437,7 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     private static string LanguageOf(PostEnvelope envelope) => envelope.Language?.Code ?? "und";
     private static (Guid, Guid) Pair(Guid first, Guid second) => first.CompareTo(second) < 0 ? (first, second) : (second, first);
     private bool IsValidRun(Guid? runId, Guid contentSourceId) => runId is null || runs.TryGetValue(runId.Value, out var run) && run.ContentSource == contentSourceId;
-    private static bool IsWeb(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && string.IsNullOrEmpty(uri.UserInfo);
-    private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Validation(message));
-    private static Result<T> Missing<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.NotFound(message));
-    private static Result<T> Conflict<T>(string message) where T : notnull => Result<T>.Fail(AppErrorFactory.Conflict(message));
-    private static readonly HashSet<string> Reasons = ["direct_410", "direct_404", "named_redirect", "soft_404", "node_vanished", "absent_from_enumeration", "embed_not_found", "mtproto_empty", "delete_update", "provider_error_item", "compliance_delete", "api_missing", "seen_again", "manual"];
+    private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
     private sealed class LinkEntry
     {
         internal required Guid Id, ContentSourceId;

@@ -12,10 +12,12 @@ using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Logging;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Budget;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
+using WoD.Sdk.Beta.Be.Scfd.Module.Posts.Models;
 using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 
@@ -32,35 +34,36 @@ internal sealed partial class PostExtractionBroker(
     IProcessingBudget budget,
     IServiceProvider services,
     IUtcClock clock,
+    IValidator<PostExtractionBackfillRequest> backfillValidator,
+    IValidator<PostReportWindow> reportValidator,
     ILogger<PostExtractionBroker> logger) : IPostExtractionBroker
 {
-    private const int MaxBackfill = 100_000;
     private const int LatencySample = 1000;
 
     /// <inheritdoc />
     public async Task<Result<PostExtractionRunModel>> RunAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default)
     {
         if (services.GetService<IAiRunner>() is null)
-            return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Conflict("The shared AI runner is not composed in this host."));
+            return Result<PostExtractionRunModel>.Fail(PostPassErrors.AiRunnerMissing());
         if (await budget.ReadAsync(cancellationToken) is { Status: BudgetStatus.Hard } exhausted)
-            return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Conflict(exhausted.RefusalMessage()));
+            return Result<PostExtractionRunModel>.Fail(exhausted.Refusal());
 
         var readAt = await ReadSettledTimeAsync(cancellationToken);
         var subject = await PostgresPostTagsRepository.ReadSubjectAsync(dataSource, listingMaps, postId, cancellationToken);
 
         if (subject is null || !subject.IsCurrent)
-            return Result<PostExtractionRunModel>.Fail(AppErrorFactory.NotFound("Post not found, or merged or purged."));
+            return Result<PostExtractionRunModel>.Fail(PostPassErrors.PostNotCurrent());
         if (!subject.IsExplicit)
-            return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Forbidden("A source supplying the post's title or text has model processing off."));
+            return Result<PostExtractionRunModel>.Fail(PostPassErrors.ModelProcessingOff());
         if (!PostTagsContent.HasContent(subject.Post.Base))
-            return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Validation("The post has no title or text to extract."));
+            return Result<PostExtractionRunModel>.Fail(PostPassErrorTexts.NothingToExtract.ToError(AppErrorType.Validation));
 
         var hash = PostTagsContent.Hash(subject.Post.Base);
 
         if (await PostgresPostExtractionRepository.ReadTagsAsync(dataSource, postId, hash, cancellationToken) is not { } tags)
-            return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Conflict("Tag the post first: its current title and text have no done post-tags answer."));
+            return Result<PostExtractionRunModel>.Fail(PostPassErrorTexts.NotTagged.ToError(AppErrorType.Conflict));
         if (PostExtractionConstants.UseCaseFor(tags.SubjectType) is not { } useCase)
-            return Result<PostExtractionRunModel>.Fail(AppErrorFactory.Validation("The post's tags name neither an event nor a listing."));
+            return Result<PostExtractionRunModel>.Fail(PostPassErrorTexts.NotEventOrListing.ToError(AppErrorType.Validation));
 
         return Result<PostExtractionRunModel>.Ok(await ExtractAsync(subject, tags, useCase, hash, null, readAt, options.Value.Models, dryRun,
             cancellationToken));
@@ -83,10 +86,10 @@ internal sealed partial class PostExtractionBroker(
     private async Task<Result<int>> BackfillCoreAsync(PostExtractionBackfillRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Limit is < 1 or > MaxBackfill)
-            return Result<int>.Fail(AppErrorFactory.Validation($"The limit must be between 1 and {MaxBackfill}."));
+        if (backfillValidator.Check(request) is { } invalid)
+            return Result<int>.Fail(invalid);
         if (!gate.IsEnabled)
-            return Result<int>.Fail(AppErrorFactory.Conflict("Extraction needs the shared AI runner and a demand source in this host."));
+            return Result<int>.Fail(PostPassErrorTexts.ExtractionUnavailable.ToError(AppErrorType.Conflict));
 
         var wanted = await gate.WantedAsync(cancellationToken);
 
@@ -100,8 +103,8 @@ internal sealed partial class PostExtractionBroker(
         var now = clock.UtcNow;
         var since = (sinceUtc ?? now.AddDays(-7)).ToUniversalTime();
 
-        if (since >= now)
-            return Result<PostExtractionReportModel>.Fail(AppErrorFactory.Validation("The report must start before now."));
+        if (reportValidator.Check(new PostReportWindow(sinceUtc)) is { } invalid)
+            return Result<PostExtractionReportModel>.Fail(invalid);
 
         var counts = await PostgresPostExtractionRepository.CountAsync(dataSource, since, cancellationToken);
         if (services.GetService<IInferencesBroker>() is { } inferences)

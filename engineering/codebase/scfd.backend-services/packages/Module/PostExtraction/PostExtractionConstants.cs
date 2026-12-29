@@ -15,6 +15,9 @@ public static class PostExtractionConstants
     /// <summary>The subject type <see cref="ListingUseCase"/> serves, as <c>post-tags</c> names it.</summary>
     public const string ListingType = "listing";
 
+    /// <summary>Holds the maximum number of extractions one backfill queues.</summary>
+    public const int MaxBackfill = 100_000;
+
     /// <summary>The host configuration section of <see cref="PostExtractionOptions"/>.</summary>
     public const string SectionName = "Scfd:Processing:Extraction";
 

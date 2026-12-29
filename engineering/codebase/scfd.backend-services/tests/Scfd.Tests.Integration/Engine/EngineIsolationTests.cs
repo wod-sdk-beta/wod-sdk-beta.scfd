@@ -14,7 +14,7 @@ namespace Scfd.Tests.Integration.Engine;
 /// <summary>One bad row stays one bad row: each failure is alone and the engine's other work goes on.</summary>
 public sealed class EngineIsolationTests
 {
-    private const string StoreMessage = "A capture and an envelope with its extraction stamp are required.";
+    private const string StoreMessage = "'Extraction' must not be empty.";
 
     [Fact]
     public async Task Scheduler_ShouldQueueTheOtherRows_AndMoveTheThrowingRowOn_WhenOneRowThrows()

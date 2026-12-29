@@ -74,9 +74,7 @@ public sealed class PostsController(ISender sender, CallerResolver callers) : Co
     [Authorize(Policy = AccessPolicies.ManageStorage)]
     public async Task<IActionResult> Merge([FromBody] MergePostsRequest request, CancellationToken ct)
     {
-        var result = await sender.SendAsync(
-            new MergePostsCommand(request.SurvivorId, request.LoserId),
-            ct);
+        var result = await sender.SendAsync(new MergePostsCommand(request), ct);
 
         return result.Match<IActionResult>(
             success => Ok(ApiResponse<PostMergeModel>.Ok(success.Data)),

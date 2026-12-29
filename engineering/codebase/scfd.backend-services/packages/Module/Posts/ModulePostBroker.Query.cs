@@ -4,6 +4,7 @@ using System.Text.Json;
 using Npgsql;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Text;
+using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -23,14 +24,14 @@ internal sealed partial class ModulePostBroker
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var post = await PostgresPostRepository.ReadPostAsync(listingMaps, connection, null, postId, cancellationToken);
 
-        return post is null ? Missing<PostModel>("Post not found.") : Result<PostModel>.Ok(post);
+        return post is null ? Result<PostModel>.Fail(PostErrors.NotFound()) : Result<PostModel>.Ok(post);
     }
 
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(int limit = 100, CancellationToken cancellationToken = default)
     {
-        if (limit is < 1 or > 500)
-            return Invalid<IReadOnlyList<PostModel>>("The limit must be between 1 and 500.");
+        if (listValidator.Check(new PostListPage(limit)) is { } invalid)
+            return Result<IReadOnlyList<PostModel>>.Fail(invalid);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 

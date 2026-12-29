@@ -123,18 +123,20 @@ public sealed class StoreRejectionTests
     }
 
     [Theory]
-    [InlineData(false, "A capture requires a source-local key and absolute HTTP(S) URLs.", "Validation")]
-    [InlineData(true, "The store rejected the data (PostgresException 23514).", "PostgresException 23514")]
-    public async Task Page_ShouldKeepItsOtherCaptures_WhenTheStoreRefusesTheMiddleOne(bool isRejectedByPostgres, string message, string kind)
+    [InlineData(null, "'External Key' must not be empty.", "Validation")]
+    [InlineData("23514", "The store rejected the data (PostgresException 23514).", "PostgresException 23514")]
+    // A limit of the store that is not the key's: this key is short.
+    [InlineData("54000", "The store rejected the data (PostgresException 54000).", "PostgresException 54000")]
+    public async Task Page_ShouldKeepItsOtherCaptures_WhenTheStoreRefusesTheMiddleOne(string? state, string message, string kind)
     {
         await using var host = await EngineHost.StartAsync(services =>
-            services.ReplaceStepBrokers(_ => new ThreeEvents(isMiddleUnnamed: !isRejectedByPostgres)));
+            services.ReplaceStepBrokers(_ => new ThreeEvents(isMiddleUnnamed: state is null)));
         var pipeline = (await host.RegisterAsync()).PipelineId;
-        if (isRejectedByPostgres)
+        if (state is not null)
             await host.ExecuteAsync($"""
                 CREATE FUNCTION scfd.fixture_refuse_link() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN
-                  IF NEW.external_key='event-2' THEN RAISE EXCEPTION '{PostText}' USING ERRCODE='23514'; END IF;
+                  IF NEW.external_key='event-2' THEN RAISE EXCEPTION '{PostText}' USING ERRCODE='{state}'; END IF;
                   RETURN NEW;
                 END $$;
                 CREATE TRIGGER fixture_refuse_link BEFORE INSERT ON scfd.post_links FOR EACH ROW EXECUTE FUNCTION scfd.fixture_refuse_link();
@@ -145,7 +147,7 @@ public sealed class StoreRejectionTests
 
         await host.ProcessAsync();
 
-        EngineHost.Data(await runs.GetAsync(queued.Id)).Message.Should().Be(message);
+        EngineHost.Data(await runs.GetAsync(queued.Id)).Message!.Text.Should().Be(message);
         (await host.ScalarAsync<string>("SELECT state||' '||last_error FROM scfd.work_item WHERE target=@url", ("url", Entry)))
             .Should().Be("done " + message);
         (await SaveOperationAsync(host, Entry)).Should().Be($"completed Refused 1: https://mstar.uz/events/2 ({kind}).", "the trace names the capture");

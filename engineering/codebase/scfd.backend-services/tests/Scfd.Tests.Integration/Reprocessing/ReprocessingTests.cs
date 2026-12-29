@@ -379,18 +379,18 @@ public sealed class ReprocessingTests
     }
 
     [Fact]
-    public async Task Rerun_ShouldCutALongRequesterName_WithoutSplittingASurrogatePair()
+    public async Task Rerun_ShouldKeepARequesterNameAtTheLimit_AndRefuseALongerOne()
     {
         await using var host = await StartAsync();
         var saved = await host.SaveAsync("named", Title, Text);
-        string name = new('x', 99);
+        string name = new string('x', PostReprocessingConstants.MaxRequestedByLength - 2) + "\U0001F600";
+        var request = new PostRerunRequest { PostIds = [saved.Post.Id], UseCases = [PostTagsConstants.UseCase] };
 
-        var started = (await Reruns(host).RerunAsync(new PostRerunRequest
-        {
-            PostIds = [saved.Post.Id], UseCases = [PostTagsConstants.UseCase], RequestedBy = name + "\U0001F600 and more",
-        })).ValueOrThrow();
+        var started = (await Reruns(host).RerunAsync(request with { RequestedBy = " " + name + " " })).ValueOrThrow();
+        var refused = await Reruns(host).RerunAsync(request with { RequestedBy = name + "y" });
 
         (await Reruns(host).GetRunAsync(started.RunId!.Value)).ValueOrThrow().RequestedBy.Should().Be(name);
+        refused.Should().BeOfType<Result<PostRerunModel>.Failure>().Which.Error.Type.Should().Be(AppErrorType.Validation);
     }
 
     [Fact]
