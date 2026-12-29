@@ -43,8 +43,8 @@ Shape: wod-ws/conventions/planning/version-track/version-track.md
 
 ### Iteration 27 — Sonnet tagging
 
-- [ ] Ability to report `post-tags` cost per model
-- [ ] Fix `--since` to read a date within the current day
+- [x] Ability to report `post-tags` cost per model
+- [x] Fix `--since` to read a date within the current day
   - `--since 2026-11-21` exited 1 with no output
 
 ### Iteration 28 — Listing extraction v2
@@ -148,7 +148,7 @@ Shape: wod-ws/conventions/planning/version-track/version-track.md
   - no band under the tabs when nothing sticky follows
 - [ ] Ability to tap the whole row on phone
 - [ ] Fix the header's "4 days" and "due" labels
-- [ ] Ability to start the activity grid at the first activity
+- [x] Ability to start the activity grid at the first activity
 - [ ] Ability to open posts with issues in Processed from an Overview stat
   - needs a backend count and a capture-flag filter
 - [ ] Move the refresh button into the `FilterSummary` actions slot
@@ -175,7 +175,8 @@ Shape: wod-ws/conventions/planning/version-track/version-track.md
 
 ### Iteration 52 — Close-out
 
-- [ ] Check every console page at 320, 375, 425, 767, 768, 1023, 1024, 1440
+- [x] Check every console page at 320, 375, 425, 767, 768, 1023, 1024, 1440
+  - `pnpm test:sweep`, in English, Russian and Uzbek
 - [ ] Deploy to Wheelhouse dev, then prod
 - [ ] Move on to the other tabs and filters
 
@@ -248,7 +249,8 @@ Shape: wod-ws/conventions/planning/version-track/version-track.md
   - the `match` half rests on SL7's golden case
 - [ ] Run `subscriptions diff` on dev daily → each line is recorded.
   - in `selector-shadow.md`
-- [ ] Change a selector, extraction on → `extract-event` queues new pairs.
+- [ ] Preview a selector for a topic nobody extracts → `unextracted` counts it.
+  - a selector change queues nothing
 - [ ] Run Events' `intake check` after cutover → `ocharo-events` is `ok`.
 - [ ] Open Ocharo dev after cutover → Visa Fashion Week, TFT Expo list.
   - Texworld (past), CAEx Build & Co and marathons stay absent
@@ -293,29 +295,23 @@ Shape: wod-ws/conventions/planning/version-track/version-track.md
 |---|---|---|
 | Instagram Capture stage controls | feature | Phase 1: expose the adapter's supported Capture operation and cadence in the generic pipeline overview. Current stage cards cover only Post Preview Capture, Post FollowUp Capture and Post Content Processing; Instagram has neither a preview catalog nor a follow-up step, so the two capture cards cannot collect it. Source Settings already offers working Capture now. The engine accepts `kind=capture` schedules through pipeline updates; the generic stage-settings API/UI must expose that supported path without inventing a catalog or treating Post Content Processing as collection. |
 | Console UI extraction | engineering | once each look is approved: the knob button, the photo gallery, the pipeline step flow, the sparkline bar readout, option tiles with pending values |
-| Ages against the server's clock | engineering | ages, due times and pause ends are counted on the browser's clock, so a wrong device clock shifts them; take the offset from the server's time on each answer |
-| Unbounded console lists | engineering | window the posts grid, which loads on scroll with no cap; page Subjects by cursor past the first 100 |
 | Post card composition | engineering | review date layout first, then isolate the card from list state and adopt the SDK primitives that preserve card links and controls |
 | Adaptive pagination in the frontend SDK | engineering | extract the cursor loader and scroll-velocity prefetch after reviewing both SCFD views. Reuse the SDK virtual windowing, test slow networks and keyboard navigation, and expose page-size bounds to consumers. |
 | Afisha publisher category coverage | feature | review categories beyond Fashion, Exhibitions and Concerts against saved publisher evidence. Keep publisher category, event timing and Post FollowUp Capture section available as facets. |
 | Manual source-image refresh | feature | operator action for selected sources or all sources. Check previously collected posts for missing, unavailable or outdated media. Respect source pacing, keep stable file references, and report checked, updated and failed counts. Run on demand. |
-| Listing Posts filters | feature | extend the OLX room-count pilot with rent or sale, property type, district and price. Price comparisons use a known currency and billing period. The listing integration lane owns those additions. |
 | Listing price conversion | feature | Start with a minimal USD conversion API using Haven's exchange-rate approach. Return the source amount, source currency, USD estimate and rate timestamp. Persist the original price and billing period for display and review. |
 | Stated apartment availability | feature | Capture or extract the explicit move-in day and quote the supporting wording. Expose it to both listing galleries when present. Keep publication and first Post FollowUp Capture in their own fields. |
 | Publisher logo sync | engineering | Two analyses queued after the required logo (declare uploads it once, on the first insert only). Logo change detection: compare the declared logo's SHA-256 with the stored file's, upload a changed one, then attach the new file and detach the old one through the Files references broker. An id-to-URL mapping: turn a `logoFileId` into a public URL with no per-request Files call, so the console and consumers read it without a round trip. |
 | Extract shared pipeline tooling to the SDKs | engineering | validate the stage and run contracts with SCFD and Haven. Move common scheduling, queue and audit contracts into the backend SDK. Move the stage flow, live run monitor and history into the frontend SDK. Keep adapter plans and settings in the apps. |
 | Extract the photo gallery to the frontend SDK | engineering | move the preview grid and overflow tile alongside the shared lightbox after reviewing SCFD and Haven together. |
-| Full Runs history | feature | the source's Runs tab shows the latest 50 runs per pipeline |
 | Browsing state in the URL | feature | search, filters, collapse and scroll live in the console session only, so a link or reload loses them |
-| Never-run and unscheduled sources on the Sources page | feature | the source page's switches no longer say "no Post FollowUp Capture yet" or "not scheduled" (developer, 2026-11-27: "just chart is enough"); the Sources grid gets sort and filters that surface sources never collected and sources with no schedule, where sources are compared |
+| Never-run and unscheduled sources on the Sources page | feature | the source page's switches no longer say "no Post FollowUp Capture yet" or "not scheduled" (developer, 2026-11-27: "just chart is enough"); the Sources grid surfaces them where sources are compared. Never collected has its filter; a filter for sources with no schedule and a sort remain |
 | Custom post-publisher glyph | feature | the shared Publisher glyph is provisional |
 | Pipelines in the sidebar or the operator menu | decision | the console lists Pipelines in the sidebar; console decision #42 puts it in the operator menu · needs the developer |
 | Map pins for processed places | feature | a processed event's or listing's place opens as a Yandex Maps pin and a Google Maps pin; a place neither search resolves is flagged on the card and queued for the custom locations list; resolution comes from the shared WoD Locations domain (wod-ws `docs/platform-apps.md` #18), never a console-only geocoder · the links shipped 2026-11-20 as the fe sdk `domain/maps` `MapLinks` (a search on the place text, no geocoding); the links now show in the console beside every place; the unresolved flag and the custom list wait for Locations |
 | Evidence for every extracted field | feature | the processed post page quotes evidence only for dates, prices, registration and a listing's price and terms; the extraction answer stores none for name, place, format, access and status, so their rows show no quote. Add evidence spans to those fields in both extraction prompts, then the page shows them |
-| Console cards in light theme and at phone width | engineering | the 2026-11-20 card round (content-anchored blur, md pills, ↗ on Processed cards, the provider pill, the processed post page) was checked in dark theme at desktop width, and the page also at 390 px over the demo client; light theme and the dev host remain |
-| Available page lead | fix | the page shows its route description and the panel's own lead line, two lines saying the same; keep one |
-| Run progress on the run switch | feature | the source header's run switch says only "Running" while a run lasts; add the elapsed time, a progress bar (steps done of planned) or an ETA to that switch (developer, 2026-11-27) · live updates come from the run feed |
-| Run page | feature | a routed page per run (`/runs/{id}`): the whole log of what happened, each pipeline run in it with its steps, counts and failures, live over SignalR while it runs; the source's Runs tab and the run switch link to it (developer, 2026-11-27) |
+| Run progress on the run switch | feature | the source header's run switch says how long a run lasts; a progress bar or an ETA needs a planned count of steps, which a run does not hold (developer, 2026-11-27) |
+| Run page link | feature | the run switch links to the run's page (`/runs/{id}`), as the source's Runs tab does (developer, 2026-11-27) |
 
 ## Events integration
 
@@ -357,18 +353,12 @@ ChatGPT builds these in the pull order of wod-ws `system/sessions/events-integra
 | S38 Decide what the marketplace collectors keep about people | decision | spec in `tasks-scfd.md` · needs the developer |
 | Craftfair challenge-detector posture | decision | `GenericChallengeDetector` reads Craftfair's complete 200 listing as `javascript_interstitial` because Cloudflare's passive JS-detection script is on the page; the detector changes only on the developer's posture call (#50), before S18 runs Craftfair · needs the developer |
 | S18 Run Craftfair for Ocharo after its challenge posture call | product | spec in `tasks-scfd.md`; ANONS, Uzexpocentre and CAEx run on dev on schedule (v0.2) |
-| E19 Let a subscriber list its tenant's subscriptions | feature | spec in `tasks-events-path.md` |
 | S19 Read trade-fair edition pages (TITF, Texworld, TFT Expo) | feature | spec in `tasks-scfd.md` |
-| S20 Keep one size of each Afisha picture | fix | spec in `tasks-scfd.md`; a generic de-dup by `PostMedia.Hash` and a posts list that counts distinct pictures go with it |
-| S12 Record each subscription's pull lag | feature | spec in `tasks-scfd.md` |
 | S22 Read Hunarmand association calls | feature | spec in `tasks-scfd.md` |
 | S23 Read regional tourism news on gov.uz | feature | spec in `tasks-scfd.md` |
 | S26 Read iTicket and ShowGo event listings | feature | spec in `tasks-scfd.md` |
-| S28 Let adapters declare each section's topic | engineering | spec in `tasks-scfd.md` |
-| S29 Show an event's place on cards and the post page | feature | spec in `tasks-scfd.md` |
 | S30 Event timing and an event-date sort for every source | feature | spec in `tasks-scfd.md` |
 | S31 Give Ocharo a client view with Sources and Following | feature | spec in `tasks-scfd.md` |
-| S32 Let an operator grant a restricted source | feature | spec in `tasks-scfd.md` |
 | S34 Drop IP-lease pools and CAPTCHA solving from the image | engineering | spec in `tasks-scfd.md` |
 
 ## Sources
@@ -400,12 +390,12 @@ ChatGPT builds these in the pull order of wod-ws `system/sessions/events-integra
 | Item | Type | Notes |
 |---|---|---|
 | Retire legacy paths | decision | `WorkKind.Capture` (52 references, documented as legacy), rental terms v1 registered beside v2, and the undeployed `Scfd.RealEstate.Api`: retire or keep each |
-| Backend structure | engineering | three files are still past 500 lines: `PostgresContentSourceOverviewReadRepository`, `ListingFieldInput`, `PostExtractionValidation`; move the rule logic out of `packages/Abstractions` into a rules package |
+| Backend structure | engineering | `ListingFieldInput` is still past 500 lines; move the rule logic out of `packages/Abstractions` into a rules package |
 | Lease queues → SDK messaging | engineering | the engine's SKIP LOCKED claims, post work and the subject worker onto the be SDK's claim repository |
 | Pipeline tooling → SDK | engineering | the schedule calculator, queue claim, step trace and auto-off; its own Adoption version, validated on Haven first |
 | xunit v3 for the conformance skips | engineering | when core moves to xunit v3 (core and SCFD are both on xunit 2.9.2 now), `Assert.Skip` replaces the custom skip sink in `tests/Scfd.Tests.Conformance/Skipping/` (ana, 2026-12-06) |
 | Seed a running image for the client conformance suites | engineering | waits on the startup registry-sync design (v0.4 § Left for the later build): a case that declares a source through `IContentSourceDeclarer` is skipped while `CONFORMANCE_BASE_URL` is set, because sources are declared in code and no route seeds an image; once the sync exists, give the client fixtures a declarer that reaches it and drop `tests/Scfd.Tests.Conformance/Skipping` |
-| AI processing as an operator switch | engineering | remove selector demand (`IPostExtractionDemand`'s selector implementation `SelectorPostExtractionDemand`, `SubscriptionSelectorConfiguration`) and `Scfd:Processing:Extraction:Wanted`; operators alone turn sources, categories and AI passes on (decisions.md, 2026-11-28; decided, not built) |
+| AI processing as an operator switch | engineering | replace `Scfd:Processing:Extraction:Wanted`, an operator's list in the deployment, by switches an operator turns on per source and category (decisions.md, 2026-11-28); a subscription's selector asks for nothing since v0.4 Iteration 32 |
 | Subject-type architecture | feature | a basic collector (sources, pipelines, posts) with subject-type modules on top, each with its own logic: events link recurring editions, marketplace dedups and researches prices, news gets its own components; other source wrappers may feed it too (developer, 2026-11-18: "we need entity type based architecture and we'll break it down as such later"). Deadline 2026-11-30, wod-ws `pln-tasks.md` `app-t-010`. Build plan in wod-ws `ideas/scfd-entity-model.md`: step A shipped in v0.2 iteration 10 — the Layer 1 `post-tags` pass, the IAB 3.1 taxonomy, tags written back as revisions, unsure flags and the `scfd:post:` eval subject (`development/post-tags.md`); step B shipped in iteration 11 — Layer 2 `extract-event` and `extract-listing`, gated by
 wanted (subject type, domain) pairs until the selector supplies demand, evidence-checked into `scfd.post_extractions`
 (`development/extraction.md`); step C shipped in iteration 12 — the subject layer: events with occurrences, cadence and a
@@ -478,7 +468,6 @@ Decisions of the merge (v0.2 iteration 1) and what they leave.
 | Names of the source projects | engineering | The SCFD rename moved the readers to `WoD.Sdk.Beta.Be.ScfdAdapters.*`; whether they take another name stays open. |
 | One test project per tier | engineering | `ScfdAdapters.Tests.{Unit,Integration}` and `ScfdSources.Tests.E2E` sit beside `Scfd.Tests.*`; folding them into one project per tier needs no behaviour change |
 | `Scfd:Sources:Audience` | question | `public` existed for an image without the readers; one image now always carries them, so the switch only hides the Ocharo routes; keep or drop is a behaviour question for the developer |
-| Drop the SignalR Redis security pin | engineering | the transitive `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 11.0.0 pin (GHSA-wr8v-9x5q-ggcm) in `Directory.Packages.props` is redundant: the pinned be sdk `11.0.5-beta` brings 11.0.0 itself (its nuspec) |
 
 ## Code health leftovers
 
@@ -491,7 +480,6 @@ give a wrong result, lose work or cost too much are in [v0.4](version-track/v0.4
 | Package grain | engineering | empty and tiny projects beside a very large `Module`; `Scfd.Collection` references all of Core and ASP.NET for a few helpers |
 | Store shapes | engineering | text enum columns, names off the rule, unbounded `text`, a Tashkent time-zone default, and stored documents on the wire's JSON options |
 | Sync layer shapes | engineering | vector services build the coordinator's error, the binding rule exists three times, a category binding takes any `Type`, outcome types lack the `Model` suffix |
-| Two E2E tiers for one host | tests | `Scfd.Tests.E2E` and `ScfdSources.Tests.E2E` both start the service host: merge them, or say what each is for |
 | Source and account identities | design | websites are typed `PlatformInstanceType.Other` and account keys are open (`real-world-model.md`) |
 | Workspace hub files | docs | `ports.md` lists the harvest names with a port collision at 8396; `catalog.yml` says v0.2 (wod-ws) |
 
