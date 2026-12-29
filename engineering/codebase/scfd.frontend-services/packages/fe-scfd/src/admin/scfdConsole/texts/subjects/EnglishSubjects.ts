@@ -44,6 +44,15 @@ export const EnglishSubjects = {
   none: 'No subjects yet. They appear once posts are extracted.',
   noMatch: 'No subject matches.',
   count: (count: number) => countEnglish(count, 'subject'),
+  /** The list's pages: beside the count while more wait, the new ones above, and the reads that failed. */
+  pages: {
+    loaded: (count: number) => `${countEnglish(count, 'subject')} loaded, more below`,
+    showMore: 'Show more',
+    newSubjects: (count: number) => countEnglish(count, 'new subject'),
+    unavailable: 'Could not load subjects',
+    notLoaded: 'Could not load subjects.',
+    moreNotLoaded: 'Could not load more subjects.',
+  },
   /** Beside the count, when the search stopped at its limit. */
   firstOnly: (limit: number) => `First ${limit} only. Narrow the search to see the rest.`,
   nothingOnCalendar: 'Nothing on the calendar for the next twelve months.',

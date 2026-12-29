@@ -235,6 +235,8 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
             "q subjects.query_length|year subjects.year_out_of_range|type subjects.type_unknown|domain subjects.domain_malformed|limit request.limit_out_of_range",
             "MaxLength=300" },
         { "?q=a%00", "q StorableTextValidator", "" },
+        { "?cursor=AAAA", "cursor subjects.cursor_invalid", "" },
+        { "?q=a&cursor=AAAA", "cursor subjects.cursor_with_query", "" },
         { "/5d1c5f0e-4e0a-4d0e-9a55-0d6b6a1c7c11/posts?year=1&role=x&limit=201",
             "year subjects.year_out_of_range|role subjects.role_unknown|limit request.limit_out_of_range", "" },
         { "/calendar", "from subjects.calendar_days_missing|to subjects.calendar_days_missing", "" },

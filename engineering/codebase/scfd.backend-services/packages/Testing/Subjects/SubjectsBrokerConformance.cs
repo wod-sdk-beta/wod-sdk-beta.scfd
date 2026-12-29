@@ -7,6 +7,7 @@ using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -53,7 +54,7 @@ public abstract class SubjectsBrokerConformance
     {
         var context = await ContextAsync();
 
-        var hits = (await Subjects.SearchAsync("Visa Fashion Week", year: null)).ValueOrThrow().Where(found => found.Id == context.Visa).ToList();
+        var hits = (await Subjects.SearchAsync("Visa Fashion Week", year: null)).ValueOrThrow().Data.Where(found => found.Id == context.Visa).ToList();
 
         var hit = hits.Should().ContainSingle().Which;
         hit.Id.Should().Be(context.Visa);
@@ -68,12 +69,12 @@ public abstract class SubjectsBrokerConformance
         hit.Predicted.Should().Be(new DateOnly(2026, 10, 19));
         (hit.Occurrences, hit.Posts, hit.ContentSources).Should().Be((3L, 5L, 2L));
 
-        (await Subjects.SearchAsync("visa fashion week", year: null, domain: "style-fashion")).ValueOrThrow().Where(found => found.Id == context.Visa).Select(found => found.Id)
+        (await Subjects.SearchAsync("visa fashion week", year: null, domain: "style-fashion")).ValueOrThrow().Data.Where(found => found.Id == context.Visa).Select(found => found.Id)
             .Should().Equal(context.Visa);
-        (await Subjects.SearchAsync("Visa Fashion Week", year: null, domain: "hobbies-interests")).ValueOrThrow().Should().BeEmpty();
-        (await Subjects.SearchAsync("Visa Fashion Week", year: null, SubjectType.Listing)).ValueOrThrow().Should().BeEmpty();
+        (await Subjects.SearchAsync("Visa Fashion Week", year: null, domain: "hobbies-interests")).ValueOrThrow().Data.Should().BeEmpty();
+        (await Subjects.SearchAsync("Visa Fashion Week", year: null, SubjectType.Listing)).ValueOrThrow().Data.Should().BeEmpty();
 
-        var listed = (await Subjects.SearchAsync(null, year: null, domain: "hobbies-interests")).ValueOrThrow().Where(found => found.Id == context.Fair).ToList().Should().ContainSingle().Which;
+        var listed = (await Subjects.SearchAsync(null, year: null, domain: "hobbies-interests")).ValueOrThrow().Data.Where(found => found.Id == context.Fair).ToList().Should().ContainSingle().Which;
 
         listed.Id.Should().Be(context.Fair);
         listed.Score.Should().BeNull();
@@ -94,7 +95,7 @@ public abstract class SubjectsBrokerConformance
         await SeedAsync(old);
 
         async Task<IReadOnlyList<Guid>> OfYear(int year, string? domain) =>
-            [.. (await Subjects.SearchAsync(null, year, domain: domain, limit: SubjectRouteConstants.MaxSearchLimit)).ValueOrThrow().Select(found => found.Id)];
+            [.. (await Subjects.SearchAsync(null, year, domain: domain, limit: SubjectRouteConstants.MaxSearchLimit)).ValueOrThrow().Data.Select(found => found.Id)];
 
         // 2022 holds a post and no occurrence, 2026 the predicted run only.
         (await OfYear(2022, "style-fashion")).Should().Contain(context.Visa);
@@ -102,9 +103,93 @@ public abstract class SubjectsBrokerConformance
         (await OfYear(2021, "style-fashion")).Should().NotContain(context.Visa);
         (await OfYear(2025, "hobbies-interests")).Should().Contain(context.Fair);
         (await OfYear(2022, "hobbies-interests")).Should().NotContain(context.Fair);
-        (await Subjects.SearchAsync(null, 2019, limit: 1)).ValueOrThrow().Select(found => found.Id).Should().Equal(old.Id);
+        (await Subjects.SearchAsync(null, 2019, limit: 1)).ValueOrThrow().Data.Select(found => found.Id).Should().Equal(old.Id);
         Error(await Subjects.SearchAsync(null, SubjectQueryRules.MinYear - 1)).Type.Should().Be(AppErrorType.Validation);
         Error(await Subjects.SearchAsync(null, SubjectQueryRules.MaxYear + 1)).Type.Should().Be(AppErrorType.Validation);
+    }
+
+    /// <summary>The list pages through every subject once, newest first, while others are added between two pages.</summary>
+    [Fact]
+    public async Task Search_ShouldPageEverySubjectOnce_AcrossSharedTimesAndSubjectsAddedBetweenPages()
+    {
+        const int year = 1951;
+        var newest = DaysAgo(40);
+        SubjectSeed Seen(DateTimeOffset at) => new()
+        {
+            Name = $"Paged Fair {Guid.NewGuid():N}", PrimaryDomain = CraftDomain, SeenAtUtc = at,
+            Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(year, 5, 1), OccurrenceStatus.Held, null)],
+        };
+        // Thirty subjects share each time, so both page ends fall between subjects of one time.
+        const int limit = 40;
+        SubjectSeed[] seeds = [.. Enumerable.Range(0, SubjectRouteConstants.MaxSearchLimit + 5).Select(number => Seen(newest.AddMinutes(-(number / 30))))];
+        foreach (var seed in seeds)
+            await SeedAsync(seed);
+        async Task<CursorPage<SubjectSummaryModel>> PageAsync(string? cursor) =>
+            (await Subjects.SearchAsync(null, year, limit: limit, cursor: cursor)).ValueOrThrow();
+
+        var first = await PageAsync(null);
+        var added = Seen(newest.AddMinutes(1));
+        await SeedAsync(added);
+        // Shares the time of the last subject read and sorts before it, so no later page shows it.
+        await SeedAsync(Seen(newest.AddMinutes(-1)) with { Id = new Guid($"00000000-0000-0000-0000-0000{run}") });
+        var second = await PageAsync(first.Next);
+        var third = await PageAsync(second.Next);
+        var end = await PageAsync(third.Next);
+
+        (first.HasMore, second.HasMore, third.HasMore, end.HasMore).Should().Be((true, true, false, false));
+        (first.Data.Count, second.Data.Count, third.Data.Count, end.Data.Count).Should().Be((limit, limit, seeds.Length - 2 * limit, 0));
+        first.Data.Concat(second.Data).Concat(third.Data).Select(found => found.Id).Should().Equal(
+            seeds.OrderByDescending(seed => seed.SeenAtUtc).ThenBy(seed => seed.Id.ToString("N"), StringComparer.Ordinal).Select(seed => seed.Id));
+        end.Next.Should().Be(third.Next, "an empty page keeps its place");
+        (await PageAsync(null)).Data[0].Id.Should().Be(added.Id, "the first page read again shows what was added");
+    }
+
+    /// <summary>Every page keeps the filters: type, domain and year; a page may end where its limit does.</summary>
+    [Fact]
+    public async Task Search_ShouldKeepItsFilters_OnEveryPage()
+    {
+        const int year = 1952;
+        var seen = DaysAgo(39);
+        SubjectSeed Of(int minute, SubjectType type, string domain, int held) => new()
+        {
+            Name = $"Filtered Fair {Guid.NewGuid():N}", SubjectType = type, PrimaryDomain = domain, SeenAtUtc = seen.AddMinutes(-minute),
+            Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(held, 5, 1), OccurrenceStatus.Held, null)],
+        };
+        SubjectSeed[] kept = [.. Enumerable.Range(0, 4).Select(number => Of(4 * number, SubjectType.Event, CraftDomain, year))];
+        SubjectSeed[] dropped =
+        [
+            .. Enumerable.Range(0, 4).SelectMany(number => new[]
+            {
+                Of(4 * number + 1, SubjectType.Listing, CraftDomain, year), Of(4 * number + 2, SubjectType.Event, FashionDomain, year),
+                Of(4 * number + 3, SubjectType.Event, CraftDomain, year + 1),
+            }),
+        ];
+        foreach (var seed in kept.Concat(dropped))
+            await SeedAsync(seed);
+        async Task<CursorPage<SubjectSummaryModel>> PageAsync(string? cursor) =>
+            (await Subjects.SearchAsync(null, year, SubjectType.Event, "hobbies-interests", 2, cursor)).ValueOrThrow();
+
+        var first = await PageAsync(null);
+        var second = await PageAsync(first.Next);
+
+        first.Data.Concat(second.Data).Select(found => found.Id).Should().Equal(kept.Select(seed => seed.Id));
+        (first.HasMore, second.HasMore).Should().Be((true, false), "the second page ends exactly at its limit");
+    }
+
+    /// <summary>A search by name is one page of the best matches: it names no next page and takes no cursor.</summary>
+    [Fact]
+    public async Task Search_ShouldAnswerOnePage_WhenItSeeksAName()
+    {
+        foreach (string edition in new[] { "First", "Second", "Third" })
+            await SeedAsync(new SubjectSeed { Name = $"{edition} Lantern Parade {run}", SeenAtUtc = Clock.UtcNow });
+
+        var page = (await Subjects.SearchAsync($"Lantern Parade {run}", year: null, limit: 2)).ValueOrThrow();
+        var list = (await Subjects.SearchAsync("  ", year: null, limit: 2)).ValueOrThrow();
+
+        page.Data.Should().HaveCount(2);
+        (page.HasMore, page.Next).Should().Be((false, ""));
+        (list.HasMore, list.Data.Count).Should().Be((true, 2), "a blank text lists");
+        Refused(await Subjects.SearchAsync($"Lantern Parade {run}", year: null, cursor: list.Next), "cursor subjects.cursor_with_query");
     }
 
     /// <summary>An occurrence that runs over New Year belongs to both years in every read, and so do its posts.</summary>
@@ -131,17 +216,17 @@ public abstract class SubjectsBrokerConformance
 
         foreach (int year in new[] { 2017, 2018 })
         {
-            (await Subjects.SearchAsync(null, year)).ValueOrThrow().Select(found => found.Id).Should().Contain([fair.Id, unposted.Id], "each has a day in {0}", year);
+            (await Subjects.SearchAsync(null, year)).ValueOrThrow().Data.Select(found => found.Id).Should().Contain([fair.Id, unposted.Id], "each has a day in {0}", year);
             (await Subjects.ListPostsAsync(fair.Id, year)).ValueOrThrow().Data.Select(post => (post.PostId, post.Year)).Should().Equal((opens, 2017));
         }
 
         foreach (int year in new[] { 2016, 2019 })
         {
-            (await Subjects.SearchAsync(null, year)).ValueOrThrow().Select(found => found.Id).Should().NotContain([fair.Id, unposted.Id], "neither has a day in {0}", year);
+            (await Subjects.SearchAsync(null, year)).ValueOrThrow().Data.Select(found => found.Id).Should().NotContain([fair.Id, unposted.Id], "neither has a day in {0}", year);
             (await Subjects.ListPostsAsync(fair.Id, year)).ValueOrThrow().Data.Should().BeEmpty();
         }
 
-        var summary = (await Subjects.SearchAsync(null, 2018)).ValueOrThrow().Single(found => found.Id == fair.Id);
+        var summary = (await Subjects.SearchAsync(null, 2018)).ValueOrThrow().Data.Single(found => found.Id == fair.Id);
         summary.Years.Select(year => (year.Year, year.Occurrences, year.IsPredicted, year.Posts)).Should().Equal((2017, 1L, false, 1L), (2018, 1L, false, 1L));
         (summary.Occurrences, summary.Posts).Should().Be((1L, 1L), "the totals count it once");
         var timeline = (await Subjects.GetAsync(fair.Id)).ValueOrThrow();
@@ -283,16 +368,77 @@ public abstract class SubjectsBrokerConformance
         Refused(await Subjects.PullEventsAsync(limit: SubjectRouteConstants.MaxEventsLimit + 1), "limit request.limit_out_of_range");
     }
 
+    /// <summary>A subject is gone once none of its posts is left at its source, from when the last was found gone.</summary>
+    [Fact]
+    public async Task Reads_ShouldSayASubjectIsGone_OnlyOnceItsLastPostIs()
+    {
+        var source = await CheckedContentSourceAsync($"gone-{Guid.NewGuid():N}.example");
+        var first = await PostAsync(source, "first-ad", "Two rooms to let", "2026-01-05");
+        var second = await PostAsync(source, "second-ad", "Two rooms, a lower price", "2026-01-09");
+        var flat = await BoundAsync("Flat let twice", first, second);
+        (await GoneAsync(flat)).Should().BeNull();
+
+        await ObserveAsync(source, "first-ad", LinkSignalType.StrongNegative, "direct_410", PostStatus.Gone);
+        (await GoneAsync(flat)).Should().BeNull("a gone post beside a live one leaves the subject live");
+        await ObserveAsync(source, "second-ad", LinkSignalType.StrongNegative, "direct_404", PostStatus.Suspect);
+        (await GoneAsync(flat)).Should().BeNull("a post missed once is not found gone");
+
+        // A clock that runs tells the two posts' times apart; a clock that stands gives both the same one.
+        await Task.Delay(20);
+        var found = Clock.UtcNow.AddMilliseconds(-1);
+        await ObserveAsync(source, "second-ad", LinkSignalType.StrongNegative, "direct_410", PostStatus.Gone);
+        (await GoneAsync(flat)).Should().NotBeNull().And.BeOnOrAfter(found, "the last post found gone dates it").And.BeOnOrBefore(Clock.UtcNow);
+    }
+
+    /// <summary>A post found again takes its subject back.</summary>
+    [Fact]
+    public async Task Reads_ShouldNotSayASubjectIsGone_OnceOneOfItsPostsComesBack()
+    {
+        var source = await CheckedContentSourceAsync($"back-{Guid.NewGuid():N}.example");
+        var ad = await PostAsync(source, "ad", "A room to let", "2026-02-01");
+        var room = await BoundAsync("Room let again", ad);
+        await ObserveAsync(source, "ad", LinkSignalType.StrongNegative, "direct_410", PostStatus.Gone);
+        (await GoneAsync(room)).Should().NotBeNull();
+
+        await ObserveAsync(source, "ad", LinkSignalType.Present, "seen_again", PostStatus.Live);
+
+        (await GoneAsync(room)).Should().BeNull();
+    }
+
+    /// <summary>Only the posts a subject still counts speak for it: none, and one merged away, say nothing.</summary>
+    [Fact]
+    public async Task Reads_ShouldAskOnlyThePostsASubjectCounts_WhenTheySayItIsGone()
+    {
+        var source = await CheckedContentSourceAsync($"merged-{Guid.NewGuid():N}.example");
+        var closed = await PostAsync(source, "closed-ad", "A shop to let", "2026-03-01");
+        var folded = await PostAsync(source, "folded-ad", "The shop again", "2026-03-02");
+        var keeper = await PostAsync(source, "keeper-ad", "An office to let", "2026-03-03");
+        var shop = await BoundAsync("Shop let twice", closed, folded);
+        var bare = await BoundAsync("Shop without an ad");
+        var moved = await BoundAsync("Shop whose ad moved", folded);
+        await ObserveAsync(source, "closed-ad", LinkSignalType.StrongNegative, "direct_410", PostStatus.Gone);
+        (await GoneAsync(shop)).Should().BeNull("its other post is live");
+
+        (await Posts.MergeAsync(keeper, folded)).ValueOrThrow();
+
+        (await GoneAsync(shop)).Should().NotBeNull("a post merged away is no longer the subject's");
+        (await GoneAsync(moved)).Should().BeNull("a subject whose only post was merged away has none left");
+        (await GoneAsync(bare)).Should().BeNull("a subject without a post was never at a source");
+    }
+
     /// <summary>Malformed searches are refused.</summary>
     [Fact]
     public async Task Reads_ShouldRefuseMalformedFilters()
     {
-        _ = await ContextAsync();
+        var context = await ContextAsync();
 
         Refused(await Subjects.SearchAsync("Visa", year: null, limit: 0), "limit request.limit_out_of_range");
         Refused(await Subjects.SearchAsync("Visa", year: null, (SubjectType)99), "type subjects.type_unknown");
         Refused(await Subjects.SearchAsync("Visa", year: null, domain: "Style Fashion!"), "domain subjects.domain_malformed");
         Refused(await Subjects.SearchAsync(new string('v', SubjectQueryRules.MaxQueryLength + 1), year: null), "q subjects.query_length");
+        var postsCursor = (await Subjects.ListPostsAsync(context.Visa, limit: 1)).ValueOrThrow().Next;
+        foreach (var cursor in new[] { "not-a-cursor", "AAAA", postsCursor })
+            Refused(await Subjects.SearchAsync(null, year: null, cursor: cursor), "cursor subjects.cursor_invalid");
     }
 
     private async Task<Context> ContextAsync()
@@ -339,6 +485,40 @@ public abstract class SubjectsBrokerConformance
         await SeedAsync(fair);
 
         return new Context(contentSourceA, contentSourceB, visa.Id, fair.Id, occurrences, announceA, reportB, returnA, historyB, teaserA);
+    }
+
+    /// <summary>Seeds a listing the posts are bound to, under a name of its own.</summary>
+    private async Task<SubjectSeed> BoundAsync(string name, params Guid[] posts)
+    {
+        var seed = new SubjectSeed
+        {
+            Name = $"{name} {Guid.NewGuid():N}", SubjectType = SubjectType.Listing, SeenAtUtc = Clock.UtcNow,
+            Relations = [.. posts.Select(post => new SubjectRelationSeed { PostId = post, BoundAtUtc = Clock.UtcNow })],
+        };
+        await SeedAsync(seed);
+        return seed;
+    }
+
+    /// <summary>Reads when a subject was gone, which its row in a search and its own read say alike.</summary>
+    private async Task<DateTimeOffset?> GoneAsync(SubjectSeed seed)
+    {
+        var row = (await Subjects.SearchAsync(seed.Name, year: null)).ValueOrThrow().Data.Single(found => found.Id == seed.Id);
+        var read = (await Subjects.GetAsync(seed.Id)).ValueOrThrow();
+        read.GoneAtUtc.Should().Be(row.GoneAtUtc);
+        return read.GoneAtUtc;
+    }
+
+    private async Task ObserveAsync(ContentSourceModel source, string key, LinkSignalType signal, string reason, PostStatus expected) =>
+        (await Posts.ObserveLinkAsync(source.Id, new LinkObservation { ExternalKey = key, SignalType = signal, Reason = reason }))
+            .ValueOrThrow().Status.Should().Be(expected);
+
+    /// <summary>Declares a source whose links are checked, so that a check can find a post gone.</summary>
+    private async Task<ContentSourceModel> CheckedContentSourceAsync(string handle)
+    {
+        var source = await ContentSourceAsync(handle);
+        var checks = new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) };
+        (await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source.Id, Schedules = [checks] })).ValueOrThrow();
+        return source;
     }
 
     private async Task<ContentSourceModel> ContentSourceAsync(string handle) =>
@@ -407,6 +587,9 @@ public abstract class SubjectsBrokerConformance
             await Task.Delay(50);
         }
     }
+
+    // On a whole second, which every store keeps as given.
+    private DateTimeOffset DaysAgo(int days) => new(Clock.UtcNow.UtcDateTime.Date.AddDays(-days), TimeSpan.Zero);
 
     private static OccurrenceModel Occurrence(Guid id, DateOnly starts, OccurrenceStatus status, OccurrencePlaceModel? place) => new()
     {

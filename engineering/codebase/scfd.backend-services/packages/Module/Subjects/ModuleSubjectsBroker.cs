@@ -18,31 +18,44 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
     IValidator<SubjectCalendarWindow> calendarValidator, IValidator<SubjectFeedPage> feedValidator) : ISubjectsBroker
 {
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null,
-        string? domain = null, int limit = SubjectRouteConstants.DefaultSearchLimit, CancellationToken cancellationToken = default)
+    public async Task<Result<CursorPage<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null,
+        string? domain = null, int limit = SubjectRouteConstants.DefaultSearchLimit, string? cursor = null, CancellationToken cancellationToken = default)
     {
         string? text = SubjectQueryRules.Text(query), type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
-        if (searchValidator.Check(new(query, year, subjectType?.ToString(), domain, limit)) is { } invalid)
-            return Result<IReadOnlyList<SubjectSummaryModel>>.Fail(invalid);
+        if (searchValidator.Check(new(query, year, subjectType?.ToString(), domain, limit, cursor)) is { } invalid)
+            return Result<CursorPage<SubjectSummaryModel>>.Fail(invalid);
+
+        // The validator has read the cursor, so it names a position or the start.
+        SubjectListCursor.TryDecode(cursor, out var afterSeen, out var afterSubject);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         string nameKey = text is null ? "" : SubjectNames.Key(text);
-        var hits = await PostgresSubjectRepository.SearchAsync(connection, nameKey.Length > 0 ? [nameKey] : [], text, year, type, key, limit,
-            cancellationToken);
+        // A search by name is one page of the best matches; the list asks for one subject more to know if a page follows.
+        var hits = await PostgresSubjectRepository.SearchAsync(connection, nameKey.Length > 0 ? [nameKey] : [], text, year, type, key,
+            text is null ? limit + 1 : limit, afterSeen, afterSubject, cancellationToken);
+        bool hasMore = hits.Count > limit;
+        if (hasMore)
+            hits.RemoveAt(hits.Count - 1);
+        string next = text is not null ? "" : hits.Count == 0 ? cursor ?? "" : SubjectListCursor.Encode(hits[^1].LastSeenAt, hits[^1].Id);
         var ids = hits.Select(hit => hit.Id).ToArray();
         var years = await PostgresSubjectRepository.ReadYearsAsync(connection, ids, cancellationToken);
         var counts = await PostgresSubjectRepository.ReadCountsAsync(connection, ids, cancellationToken);
         var labels = await PostgresSubjectRepository.ReadDomainLabelsAsync(connection, hits.Select(hit => hit.PrimaryDomain), cancellationToken);
 
-        return Result<IReadOnlyList<SubjectSummaryModel>>.Ok([.. hits.Select(hit => new SubjectSummaryModel
+        return Result<CursorPage<SubjectSummaryModel>>.Ok(new CursorPage<SubjectSummaryModel>
         {
-            Id = hit.Id, SubjectType = SubjectJson.Read<SubjectType>(hit.SubjectType), Name = hit.Name, Aliases = hit.Aliases, PrimaryDomain = hit.PrimaryDomain,
-            PrimaryDomainLabel = DomainLabel(labels, hit.PrimaryDomain),
-            Status = hit.Status, CadenceType = SubjectJson.Read<CadenceType>(hit.Cadence), Score = hit.Score, Years = years[hit.Id], Predicted = counts[hit.Id].Predicted,
-            Occurrences = counts[hit.Id].Occurrences, Posts = counts[hit.Id].Posts, ContentSources = counts[hit.Id].ContentSources, LastSeenAtUtc = hit.LastSeenAt,
-        })]);
+            Data = [.. hits.Select(hit => new SubjectSummaryModel
+            {
+                Id = hit.Id, SubjectType = SubjectJson.Read<SubjectType>(hit.SubjectType), Name = hit.Name, Aliases = hit.Aliases, PrimaryDomain = hit.PrimaryDomain,
+                PrimaryDomainLabel = DomainLabel(labels, hit.PrimaryDomain),
+                Status = hit.Status, CadenceType = SubjectJson.Read<CadenceType>(hit.Cadence), Score = hit.Score, Years = years[hit.Id], Predicted = counts[hit.Id].Predicted,
+                Occurrences = counts[hit.Id].Occurrences, Posts = counts[hit.Id].Posts, ContentSources = counts[hit.Id].ContentSources, LastSeenAtUtc = hit.LastSeenAt,
+                GoneAtUtc = counts[hit.Id].GoneAt,
+            })],
+            Next = next, HasMore = hasMore,
+        });
     }
 
     /// <inheritdoc />
@@ -65,7 +78,7 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
             Name = subject.Name, Aliases = subject.Aliases, PrimaryDomain = subject.PrimaryDomain,
             PrimaryDomainLabel = DomainLabel(labels, subject.PrimaryDomain), Status = subject.Status, CadenceType = SubjectJson.Read<CadenceType>(subject.Cadence),
             CadenceConfidence = subject.CadenceConfidence, FirstSeenAtUtc = subject.FirstSeenAt, LastSeenAtUtc = subject.LastSeenAt, Posts = counts.Posts,
-            ContentSources = counts.ContentSources,
+            ContentSources = counts.ContentSources, GoneAtUtc = counts.GoneAt,
             Years = [.. years.Select(year => new SubjectTimelineYearModel
             {
                 Year = year.Year, Posts = year.Posts,

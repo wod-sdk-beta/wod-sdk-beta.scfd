@@ -175,6 +175,28 @@ occurrence. A post is of its posted year, or of its first-seen year when it stat
 - Measured on 18,685 posts and 15,317 subjects: a search by year took 700 ms before and 32 ms with it. The index holds
   144 kB and builds in 0.4 s; 2,000 posts written with and without it took the same time.
 
+## Listing by page
+
+A list without a text goes by `last_seen_at`, newest first, then by id. `SubjectListCursor` holds both of the last subject
+read, and the next page starts after it.
+
+- `ix_subjects_last_seen` holds that order for the open subjects, so a page reads its own rows however deep it starts.
+  `ix_subjects_open` still serves a rare type.
+- Measured on 100,000 subjects: a page of 100 after the first 50,000 took 23 ms and 3,076 pages of the table before the
+  index, 0.1 ms and 15 pages with it. The index holds 4 MB and builds in 43 ms.
+- A year or a rare domain is filtered as before, 10 to 240 ms by how much of the store it holds: neither has an order of
+  its own.
+
+## Gone from its source
+
+`goneAtUtc` comes with the post count (`PostgresSubjectRepository.ReadCountsAsync`), from the same rows of
+`scfd.posts`: the latest `state_since` when every surviving post is `gone`. It is not stored, so a page asks only its
+own subjects.
+
+- Measured on 100,000 subjects and 175,000 posts: the counts of a page of 100 subjects (179 posts) read 3,174 blocks
+  with it and without it, in the same 5 ms.
+- The list itself takes no filter by it: that needs a stored state, which waits for the split of the subjects table.
+
 ## Finding a subject by name
 
 The resolver's candidates, the event match lookup and both subject searches compare a name with the names of every

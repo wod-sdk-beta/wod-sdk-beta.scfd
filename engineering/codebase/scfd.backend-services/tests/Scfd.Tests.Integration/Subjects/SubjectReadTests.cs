@@ -10,6 +10,8 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
+using WoD.Sdk.Beta.Be.Scfd.Pipelines;
+using WoD.Sdk.Beta.Be.Scfd.Posts;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
@@ -34,7 +36,7 @@ public sealed class SubjectReadTests
         var (third, _) = await host.EventAsync("tfw-2026", Event(Tfw, "Tashkent Fashion Week 2026", [Run("2026-10-19", "2026-10-24")]));
         var subjectId = created.SubjectId!.Value;
 
-        var hit = (await host.Reads().SearchAsync("Неделя моды Ташкент", null, SubjectType.Event, "style-fashion")).ValueOrThrow()
+        var hit = (await host.Reads().SearchAsync("Неделя моды Ташкент", null, SubjectType.Event, "style-fashion")).ValueOrThrow().Data
             .Should().ContainSingle().Which;
 
         hit.Id.Should().Be(subjectId);
@@ -75,14 +77,53 @@ public sealed class SubjectReadTests
             """, ("old", old), ("spanning", spanning.SubjectId!.Value), ("guest", guest), ("gone", gone));
         Guid[] running = [spanning.SubjectId.Value, moved.SubjectId!.Value];
 
-        async Task<IEnumerable<Guid>> InYearAsync(int year) => (await host.Reads().SearchAsync(null, year)).ValueOrThrow().Select(hit => hit.Id);
+        async Task<IEnumerable<Guid>> InYearAsync(int year) => (await host.Reads().SearchAsync(null, year)).ValueOrThrow().Data.Select(hit => hit.Id);
 
         (await InYearAsync(2018)).Should().BeEmpty();
         (await InYearAsync(2019)).Should().Equal([posted.SubjectId!.Value], "the post names its year");
         (await InYearAsync(2024)).Should().BeEquivalentTo(running, "a post of an occurrence counts in each of its years");
         (await InYearAsync(2025)).Should().BeEquivalentTo(running);
         (await InYearAsync(2026)).Should().Equal([collected.SubjectId!.Value], "only a post without an occurrence and a stated year counts when it was first seen");
-        (await host.Reads().SearchAsync(null, null)).ValueOrThrow().Should().Contain(hit => hit.Id == purged.SubjectId && hit.Years.Count == 0);
+        (await host.Reads().SearchAsync(null, null)).ValueOrThrow().Data.Should().Contain(hit => hit.Id == purged.SubjectId && hit.Years.Count == 0);
+    }
+
+    [Fact]
+    public async Task Reads_ShouldDateAListingGoneByItsLastAd_UntilANewAdMatchesIt()
+    {
+        await using var host = await StartAsync();
+        var olx = await host.ContentSourceAsync("www.olx.uz");
+        // Only a link a pipeline checks can be found gone.
+        var checks = new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) };
+        (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = olx, Schedules = [checks] })).ValueOrThrow();
+        const string owner = "https://www.olx.uz/list/user/one/", other = "https://www.olx.uz/list/user/two/";
+        async Task<Guid> AdAsync(string key, decimal price, string author)
+        {
+            var post = await host.PostAsync(key, $"Ijaraga 2 xonali kvartira {price}", olx, "www.olx.uz", author);
+            await host.ExtractAsync(post, "extract-listing", Listing(price), "real-estate/apartments");
+            return (await host.Subjects().ResolveAsync(post)).ValueOrThrow().Outcomes.Single().SubjectId!.Value;
+        }
+        async Task RemoveAsync(string key) => (await host.Posts.ObserveLinkAsync(olx,
+            new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410" })).ValueOrThrow()
+            .Status.Should().Be(PostStatus.Gone);
+        async Task<DateTimeOffset?> GoneAsync(Guid subject)
+        {
+            var row = (await host.Reads().SearchAsync(null, null)).ValueOrThrow().Data.Single(found => found.Id == subject);
+            var read = (await host.Reads().GetAsync(subject)).ValueOrThrow();
+            read.GoneAtUtc.Should().Be(row.GoneAtUtc);
+            return read.GoneAtUtc;
+        }
+        var flat = await AdAsync("a1", 500m, owner);
+        (await AdAsync("a2", 450m, owner)).Should().Be(flat);
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        await RemoveAsync("a1");
+        (await GoneAsync(flat)).Should().BeNull("the second ad is up");
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        var last = host.Clock.GetUtcNow();
+        await RemoveAsync("a2");
+
+        (await GoneAsync(flat)).Should().Be(last);
+        (await AdAsync("b1", 520m, other)).Should().Be(flat, "a flat whose ads are gone still takes its next ad");
+        (await GoneAsync(flat)).Should().BeNull();
     }
 
     [Fact]

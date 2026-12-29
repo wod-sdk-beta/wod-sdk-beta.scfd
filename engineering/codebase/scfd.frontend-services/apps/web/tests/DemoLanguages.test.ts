@@ -30,7 +30,7 @@ describe('the demo server in the language of its reader', () => {
       const process = valueOf(await api.pipelineStages!.list(pipeline.id)).at(-1)!;
       const overview = valueOf(await api.listContentSourceOverview());
       const processed = valueOf(await api.queryContentSourceProcessed!(source.contentSourceId, {})).items;
-      const [subject] = valueOf(await api.subjects!.search({}));
+      const [subject] = valueOf(await api.subjects!.search({})).data;
       return {
         facets: page.facets.map((facet) => facet.label),
         section: page.facets[1]!.options[0]!.label,

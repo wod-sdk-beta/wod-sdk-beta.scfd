@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS scfd.subjects (
 );
 
 CREATE INDEX IF NOT EXISTS ix_subjects_open ON scfd.subjects (subject_type, last_seen_at DESC) WHERE merged_into IS NULL;
+-- Pages the list of every open subject, newest first; ix_subjects_open serves it for one type.
+CREATE INDEX IF NOT EXISTS ix_subjects_last_seen ON scfd.subjects (last_seen_at DESC, id) WHERE merged_into IS NULL;
 CREATE INDEX IF NOT EXISTS ix_subjects_merged_into ON scfd.subjects (merged_into) WHERE merged_into IS NOT NULL;
 -- Finds the open listings an ad may repeat by its rooms, floor and floor count; a fact a listing does not know is 'null'.
 CREATE INDEX IF NOT EXISTS ix_subjects_listing_item ON scfd.subjects ((COALESCE(facts->'item'->'rooms','null')),

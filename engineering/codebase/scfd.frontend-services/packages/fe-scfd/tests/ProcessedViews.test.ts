@@ -1229,7 +1229,7 @@ describe('processed and subject routes', () => {
           : path.endsWith('/calendar')
             ? []
             : path === '/api/subjects'
-              ? [{ id: 'e' }]
+              ? { data: [{ id: 'e' }], next: '', hasMore: false }
               : { id: 'e', name: 'Tashkent Fashion Week', years: [] };
       return Response.json({ data });
     });

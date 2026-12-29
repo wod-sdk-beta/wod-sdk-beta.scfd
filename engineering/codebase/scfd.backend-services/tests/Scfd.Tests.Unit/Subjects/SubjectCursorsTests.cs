@@ -1,10 +1,11 @@
 using AwesomeAssertions;
 using WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
+using WoD.Sdk.Beta.Be.Scfd.Subjects;
 using WoD.Sdk.Beta.Be.Web.Contracts.Paging;
 
 namespace Scfd.Tests.Unit.Subjects;
 
-/// <summary>The subject reads' opaque cursors: each round-trips; the posts cursor is bound to its subject.</summary>
+/// <summary>The subject reads' opaque cursors: each round-trips; one read refuses another's.</summary>
 public sealed class SubjectCursorsTests
 {
     [Fact]
@@ -45,5 +46,20 @@ public sealed class SubjectCursorsTests
         SubjectCursors.TryFeed(cursor, out _, out _).Should().BeFalse("nor does a posts cursor name an event");
         SubjectCursors.TryPosts(subject, "", out key, out _).Should().BeTrue();
         key.Should().BeNull();
+    }
+
+    [Fact]
+    public void List_ShouldRoundTripATimeToItsLastTick_AndRefuseEveryOtherCursor()
+    {
+        var subject = Guid.NewGuid();
+        var seen = new DateTimeOffset(2026, 11, 19, 14, 30, 0, TimeSpan.FromHours(5)).AddTicks(1_234_567);
+
+        SubjectListCursor.TryDecode(SubjectListCursor.Encode(seen, subject), out var lastSeen, out var after).Should().BeTrue();
+        (lastSeen, after).Should().Be((seen, subject));
+        lastSeen!.Value.Offset.Should().Be(TimeSpan.Zero, "the store takes a time in UTC only");
+        SubjectListCursor.TryDecode(null, out lastSeen, out _).Should().BeTrue();
+        lastSeen.Should().BeNull("no cursor starts over");
+        foreach (var other in new[] { "%%%", "AAAA", SubjectCursors.Feed(1, 1), SubjectCursors.Posts(subject, subject, "2026"), PageTokenMapper.Encode([null, subject]) })
+            SubjectListCursor.TryDecode(other, out _, out _).Should().BeFalse(other);
     }
 }

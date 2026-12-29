@@ -7,7 +7,7 @@ import { type SubjectPostModel, type SubjectTimelineModel, DateCertaintyType, Su
 import BackLink from './BackLink.vue';
 import ConsoleLink from './ConsoleLink.vue';
 import PillIcon from './PillIcon.vue';
-import { kindGlyphOf } from './PostGlyphs';
+import { Glyph, kindGlyphOf } from './PostGlyphs';
 
 import {
   cadenceWords,
@@ -24,14 +24,14 @@ import { placeText } from './EventWords';
 
 import { consoleTexts } from './ConsoleLanguage';
 import { createLatestRead, createReadSlot } from './ConsoleRead';
-import { dateOf } from './DateWords';
+import { agoOf, dateOf, dateTimeOf } from './DateWords';
 import { useScfdConsole } from './ScfdConsole';
 import { useLanguageRead } from './UseLanguageRead';
 
 import ReadFailure from './ReadFailure.vue';
 import { ReadState } from './ReadState';
 
-import { Padding } from '@wod-sdk-beta/fe/foundation/styles';
+import { CoarseHitArea, Padding } from '@wod-sdk-beta/fe/foundation/styles';
 import { PlaceKind } from './PlaceKind';
 
 import { ContentSourceTab } from './ContentSourceTab';
@@ -153,6 +153,13 @@ function postPlace(post: SubjectPostModel) {
       <InertPill v-if="subject.status !== SubjectStatus.Active" :variant="InertPillVariant.Warning">
         {{ subjectStatusWords(subject.status) }}
       </InertPill>
+      <InertPill v-if="subject.goneAtUtc" :variant="InertPillVariant.Outline" v-bind="{ 'data-subject-gone': '' }">
+        <template #leading><PillIcon :name="Glyph.Deleted" /></template>
+        {{ consoleTexts().posts.pills.removed }}
+        <time :datetime="subject.goneAtUtc" :title="dateTimeOf(subject.goneAtUtc)">
+          {{ agoOf(subject.goneAtUtc) }}
+        </time>
+      </InertPill>
     </header>
     <p v-if="subject.requestedId" class="text-sm text-muted-foreground" role="status">{{ texts.merged }}</p>
 
@@ -233,7 +240,12 @@ function postPlace(post: SubjectPostModel) {
                   </span>
                 </li>
               </ul>
-              <ul v-if="row.posts.length" class="grid gap-1 border-t border-border pt-3" :aria-label="texts.posts">
+              <ul
+                v-if="row.posts.length"
+                class="grid gap-1 border-t border-border pt-3 [--coarse-hit-gap-y:8px]"
+                :aria-label="texts.posts"
+                v-bind="{ 'data-touch-change': 'dense' }"
+              >
                 <li
                   v-for="post in row.posts"
                   :key="post.postId"
@@ -244,6 +256,7 @@ function postPlace(post: SubjectPostModel) {
                     v-if="postPlace(post)"
                     :to="postPlace(post)!"
                     class="min-w-0 font-medium break-words hover:underline"
+                    :class="['relative', CoarseHitArea.After]"
                   >
                     {{ post.title ?? texts.untitledPost }}
                   </ConsoleLink>

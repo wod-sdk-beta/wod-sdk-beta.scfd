@@ -25,6 +25,8 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     private readonly IValidator<MergePostsRequest> mergeValidator = Adapt(new MergePostsRequestValidator());
     private readonly IValidator<PostListPage> listValidator = Adapt(new PostListPageValidator());
     private readonly Dictionary<Guid, PostModel> posts = [];
+    // When each gone post was found gone, as the module's state_since keeps it.
+    private readonly Dictionary<Guid, DateTimeOffset> goneSince = [];
     private readonly Dictionary<Guid, LinkEntry> links = [];
     private readonly Dictionary<Guid, (PostMergeModel Merge, Guid[] Links)> merges = [];
     private readonly HashSet<(Guid, Guid)> keptApart = [];
@@ -296,6 +298,12 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
         .Select(link => new LinkView(link.Id, link.PostId, link.ContentSourceId, link.Url, link.FirstSeen, link.FirstRun, link.FoundFirstBy,
             link.Status == LinkStatus.Gone ? link.StateSince : null))];
 
+    /// <summary>Gets when a post was found gone; null while it is not gone.</summary>
+    internal DateTimeOffset? GoneSince(Guid postId)
+    {
+        lock (Gate) return goneSince.TryGetValue(postId, out var since) ? since : null;
+    }
+
     /// <summary>Gets a post as stored, or null when the fake holds none.</summary>
     internal PostModel? Find(Guid postId) => posts.TryGetValue(postId, out var post) ? post : null;
 
@@ -373,6 +381,10 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
             Status = checkable.Length == 0 || checkable.Any(row => row.Status is LinkStatus.Live or LinkStatus.Relisted) ? PostStatus.Live
                 : checkable.Any(row => row.Status == LinkStatus.Suspect) ? PostStatus.Suspect : PostStatus.Gone,
         };
+        if (posts[postId].Status == PostStatus.Gone)
+            goneSince.TryAdd(postId, clock.UtcNow);
+        else
+            goneSince.Remove(postId);
         Record(postId, bump ? before : null);
         RecordText(postId, rows[0].Id);
     }

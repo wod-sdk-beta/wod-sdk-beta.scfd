@@ -49,6 +49,9 @@ public sealed record SubjectTimelineModel
     /// <summary>Gets how many sources published those posts.</summary>
     public long ContentSources { get; init; }
 
+    /// <summary>Gets when its last surviving post was found gone; null while one is not gone, or with none.</summary>
+    public DateTimeOffset? GoneAtUtc { get; init; }
+
     /// <summary>Gets the years it has an occurrence or a bound post in, earliest first.</summary>
     public required IReadOnlyList<SubjectTimelineYearModel> Years { get; init; }
 }

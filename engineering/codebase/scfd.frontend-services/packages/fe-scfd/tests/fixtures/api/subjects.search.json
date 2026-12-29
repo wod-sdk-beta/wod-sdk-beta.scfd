@@ -1,37 +1,65 @@
 {
   "request": "GET /api/subjects",
   "response": {
-    "data": [
-      {
-        "id": "00000000-0000-7000-8000-000000000001",
-        "subjectType": "event",
-        "name": "Autumn craft fair",
-        "aliases": [],
-        "primaryDomain": "style-fashion",
-        "primaryDomainLabel": "Style & Fashion",
-        "status": "active",
-        "cadenceType": "annual",
-        "score": 1,
-        "years": [
-          {
-            "year": 1,
-            "occurrences": 1,
-            "isPredicted": false,
-            "posts": 1
-          },
-          {
-            "year": 1,
-            "occurrences": 1,
-            "isPredicted": true,
-            "posts": 1
-          }
-        ],
-        "predicted": "2026-01-01",
-        "occurrences": 1,
-        "posts": 1,
-        "contentSources": 1,
-        "lastSeenAtUtc": "2026-01-01T00:00:00+00:00"
-      }
-    ]
+    "data": {
+      "data": [
+        {
+          "id": "00000000-0000-7000-8000-000000000001",
+          "subjectType": "event",
+          "name": "Autumn craft fair",
+          "aliases": [],
+          "primaryDomain": "style-fashion",
+          "primaryDomainLabel": "Style & Fashion",
+          "status": "active",
+          "cadenceType": "annual",
+          "score": 1,
+          "years": [
+            {
+              "year": 1,
+              "occurrences": 1,
+              "isPredicted": false,
+              "posts": 1
+            },
+            {
+              "year": 1,
+              "occurrences": 1,
+              "isPredicted": true,
+              "posts": 1
+            }
+          ],
+          "predicted": "2026-01-01",
+          "occurrences": 1,
+          "posts": 1,
+          "contentSources": 1,
+          "lastSeenAtUtc": "2026-01-01T00:00:00+00:00"
+        },
+        {
+          "id": "00000000-0000-7000-8000-000000000002",
+          "subjectType": "event",
+          "name": "Closed craft fair",
+          "aliases": [],
+          "primaryDomain": "style-fashion",
+          "primaryDomainLabel": "Style & Fashion",
+          "status": "active",
+          "cadenceType": "unknown",
+          "score": 1,
+          "years": [
+            {
+              "year": 1,
+              "occurrences": 1,
+              "isPredicted": false,
+              "posts": 1
+            }
+          ],
+          "occurrences": 1,
+          "posts": 1,
+          "contentSources": 1,
+          "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+          "goneAtUtc": "2026-01-01T00:00:00+00:00"
+        }
+      ],
+      "next": "cursor",
+      "hasMore": false
+    }
   }
 }

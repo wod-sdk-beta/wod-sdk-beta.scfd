@@ -124,7 +124,7 @@ public sealed class ReaderLanguageTests(ScfdApiFixture fixture)
         var known = await SubjectAsync(name, "style-fashion/womens-fashion");
         var retired = await SubjectAsync(name, "of-no-taxonomy");
 
-        var found = Items(await ReadAsync(client, $"/api/subjects?q={Uri.EscapeDataString(name)}", language)).ToArray();
+        var found = Items((await ReadAsync(client, $"/api/subjects?q={Uri.EscapeDataString(name)}", language)).GetProperty("data")).ToArray();
         var single = await ReadAsync(client, $"/api/subjects/{known}", language);
 
         string label = language switch { "ru" => "Женская мода", "uz" => "Ayollar modasi", _ => "Women's Fashion" };

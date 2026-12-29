@@ -122,6 +122,17 @@ describe('subject page header', () => {
     expect(session.pageTitle.value).toBeUndefined();
   });
 
+  it('says when every post of the subject is gone, and says nothing while one is live', async () => {
+    const live = await show(readOk(), pageOk());
+    expect(live.find('[data-subject-gone]').exists()).toBe(false);
+
+    const goneAtUtc = '2026-11-18T09:00:00Z';
+    const gone = await show(readOk({ ...timeline, goneAtUtc }), pageOk());
+    const pill = gone.get('header [data-subject-gone]');
+    expect(pill.text()).toContain('removed');
+    expect(pill.get('time').attributes('datetime')).toBe(goneAtUtc);
+  });
+
   it('keeps the generic word when the subject carries no name', async () => {
     const wrapper = await show(readOk({ ...timeline, name: '  ' }), pageOk());
     expect(wrapper.get('h1').text()).toBe('Subject');

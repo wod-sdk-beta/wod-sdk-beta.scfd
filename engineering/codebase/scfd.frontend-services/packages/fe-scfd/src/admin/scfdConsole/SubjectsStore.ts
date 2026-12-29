@@ -4,7 +4,7 @@ import type { ConsoleClientRead } from './ConsoleClientRead';
 /** Reads the subjects posts are about; the views keep what they read. */
 export function createSubjectsStore(read: ConsoleClientRead) {
   return {
-    /** Searches the pool's subjects. */
+    /** Reads one page of the pool's subjects, or the best matches of a name. */
     searchSubjects: (query: SubjectSearchQuery, signal?: AbortSignal) =>
       read(signal, (api, reading) => api.subjects.search(query, reading)),
     /** Reads one subject of the pool with its occurrences by year. */

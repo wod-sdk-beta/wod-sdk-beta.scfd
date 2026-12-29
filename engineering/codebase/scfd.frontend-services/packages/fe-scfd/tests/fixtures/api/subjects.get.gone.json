@@ -1,0 +1,28 @@
+{
+  "request": "GET /api/subjects/00000000-0000-7000-8000-000000000001",
+  "response": {
+    "data": {
+      "id": "00000000-0000-7000-8000-000000000001",
+      "subjectType": "event",
+      "name": "Closed craft fair",
+      "aliases": [],
+      "primaryDomain": "style-fashion",
+      "primaryDomainLabel": "Style & Fashion",
+      "status": "active",
+      "cadenceType": "unknown",
+      "cadenceConfidence": 1,
+      "firstSeenAtUtc": "2026-01-01T00:00:00+00:00",
+      "lastSeenAtUtc": "2026-01-01T00:00:00+00:00",
+      "posts": 1,
+      "contentSources": 1,
+      "goneAtUtc": "2026-01-01T00:00:00+00:00",
+      "years": [
+        {
+          "year": 1,
+          "occurrences": [],
+          "posts": 1
+        }
+      ]
+    }
+  }
+}

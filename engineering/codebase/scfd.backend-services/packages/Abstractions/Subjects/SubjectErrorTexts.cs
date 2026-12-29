@@ -24,6 +24,12 @@ public static class SubjectErrorTexts
         ru: "Курсор повреждён или относится к другой ленте или другому объекту.",
         uz: "Kursor buzilgan yoki boshqa lenta yoxud obyektga tegishli.");
 
+    /// <summary>Holds the text for a cursor sent with a search by name.</summary>
+    public static readonly ErrorText CursorWithQuery = ScfdErrorText.Of("subjects.cursor_with_query",
+        en: "A search by name has one page and takes no cursor.",
+        ru: "У поиска по названию одна страница, курсор для него не нужен.",
+        uz: "Nom bo'yicha qidiruv bitta sahifadan iborat, unga kursor kerak emas.");
+
     /// <summary>Holds the text for an unknown subject type.</summary>
     public static readonly ErrorText TypeUnknown = ScfdErrorText.Of("subjects.type_unknown",
         en: "The type is event or listing.",

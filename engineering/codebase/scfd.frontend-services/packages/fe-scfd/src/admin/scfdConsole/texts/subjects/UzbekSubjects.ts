@@ -46,6 +46,14 @@ export const UzbekSubjects: SubjectsTexts = {
   none: "Hozircha obyektlar yo'q. Ular postlar tahlil qilingach paydo bo'ladi.",
   noMatch: 'Mos obyekt topilmadi.',
   count: (count) => countUzbek(count, 'obyekt'),
+  pages: {
+    loaded: (count) => `${countUzbek(count, 'obyekt')} yuklandi, pastda yana bor`,
+    showMore: "Yana ko'rsatish",
+    newSubjects: (count) => countUzbek(count, 'yangi obyekt'),
+    unavailable: "Obyektlarni yuklab bo'lmadi",
+    notLoaded: "Obyektlarni yuklab bo'lmadi.",
+    moreNotLoaded: "Keyingi obyektlarni yuklab bo'lmadi.",
+  },
   firstOnly: (limit) =>
     `Faqat dastlabki ${limit} tasi ko'rsatilgan. Qolganlarini ko'rish uchun qidiruvni aniqlashtiring.`,
   nothingOnCalendar: "Keyingi o'n ikki oy uchun taqvimda hech narsa yo'q.",

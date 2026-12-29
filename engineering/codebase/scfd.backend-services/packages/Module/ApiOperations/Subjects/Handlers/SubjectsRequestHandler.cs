@@ -14,24 +14,24 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Subjects.Handlers;
 
 internal sealed class SubjectsRequestHandler(ISubjectsBroker subjects, IValidator<SubjectPostsPage> postsValidator)
-    : IQueryHandler<SearchSubjectsQuery, AppResult<IReadOnlyList<SubjectSummaryModel>>>,
+    : IQueryHandler<SearchSubjectsQuery, AppResult<CursorPage<SubjectSummaryModel>>>,
         IQueryHandler<GetSubjectQuery, AppResult<SubjectTimelineModel>>,
         IQueryHandler<ListSubjectPostsQuery, AppResult<CursorPage<SubjectPostModel>>>,
         IQueryHandler<ReadSubjectCalendarQuery, AppResult<IReadOnlyList<SubjectCalendarEntryModel>>>,
         IQueryHandler<ReadSubjectEventsQuery, AppResult<CursorPage<SubjectEvent>>>
 {
     /// <inheritdoc />
-    public async ValueTask<AppResult<IReadOnlyList<SubjectSummaryModel>>> HandleAsync(SearchSubjectsQuery message, CancellationToken ct)
+    public async ValueTask<AppResult<CursorPage<SubjectSummaryModel>>> HandleAsync(SearchSubjectsQuery message, CancellationToken ct)
     {
         var (page, resolvedCaller) = message;
 
         if (AccessError(resolvedCaller) is { } error)
-            return AppResult<IReadOnlyList<SubjectSummaryModel>>.Fail(error);
+            return AppResult<CursorPage<SubjectSummaryModel>>.Fail(error);
 
         // The query's validator has read the type, so it names a member or nothing.
         SubjectQueryRules.TryRead<SubjectType>(page.Type, out var type);
 
-        return (await subjects.SearchAsync(page.SearchText, page.Year, type, page.Domain, page.Limit, ct)).ToAppResult();
+        return (await subjects.SearchAsync(page.SearchText, page.Year, type, page.Domain, page.Limit, page.Cursor, ct)).ToAppResult();
     }
 
     /// <inheritdoc />

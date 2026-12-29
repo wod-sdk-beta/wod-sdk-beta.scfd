@@ -43,14 +43,20 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
 
         var hits = await ReadAsync(reader.GetAsync($"/api/subjects?q=Visa%20Fashion%20Week&type=event"));
 
-        hits.EnumerateArray().Select(hit => hit.GetProperty("id").GetGuid()).Should().Contain(ownSubject.Id);
-        hits[0].GetProperty("years").EnumerateArray().Select(year => (year.GetProperty("year").GetInt32(), year.GetProperty("isPredicted").GetBoolean()))
+        hits.GetProperty("data").EnumerateArray().Select(hit => hit.GetProperty("id").GetGuid()).Should().Contain(ownSubject.Id);
+        hits.GetProperty("data")[0].GetProperty("years").EnumerateArray().Select(year => (year.GetProperty("year").GetInt32(), year.GetProperty("isPredicted").GetBoolean()))
             .Should().Equal((2025, false), (2026, true));
 
         var held = await ReadAsync(reader.GetAsync($"/api/subjects?q=Visa%20Fashion%20Week&year=2025"));
-        held.EnumerateArray().Select(hit => hit.GetProperty("id").GetGuid()).Should().Contain(ownSubject.Id);
+        held.GetProperty("data").EnumerateArray().Select(hit => hit.GetProperty("id").GetGuid()).Should().Contain(ownSubject.Id);
         var past = await ReadAsync(reader.GetAsync($"/api/subjects?q=Visa%20Fashion%20Week&year=2024"));
-        past.GetArrayLength().Should().Be(0, "no run and no post falls in 2024");
+        past.GetProperty("data").GetArrayLength().Should().Be(0, "no run and no post falls in 2024");
+
+        var listed = await ReadAsync(reader.GetAsync("/api/subjects?limit=1"));
+        var next = await ReadAsync(reader.GetAsync($"/api/subjects?limit=1&cursor={Uri.EscapeDataString(listed.GetProperty("next").GetString()!)}"));
+
+        listed.GetProperty("hasMore").GetBoolean().Should().BeTrue("two subjects are seeded");
+        next.GetProperty("data")[0].GetProperty("id").GetGuid().Should().NotBe(listed.GetProperty("data")[0].GetProperty("id").GetGuid());
 
         var timeline = await ReadAsync(reader.GetAsync($"/api/subjects/{ownSubject.Id}"));
 
@@ -92,6 +98,7 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
 
         await ExpectAsync(reader.GetAsync($"/api/subjects/calendar?from=2026-01-01"), HttpStatusCode.BadRequest);
         await ExpectAsync(reader.GetAsync($"/api/subjects/events?cursor=AAAA"), HttpStatusCode.BadRequest);
+        await ExpectAsync(reader.GetAsync($"/api/subjects?cursor=AAAA"), HttpStatusCode.BadRequest);
         await ExpectAsync(reader.GetAsync($"/api/subjects?type=news"), HttpStatusCode.BadRequest);
         await ExpectAsync(reader.GetAsync($"/api/subjects?year=1899"), HttpStatusCode.BadRequest);
         await ExpectAsync(reader.GetAsync($"/api/subjects?year=soon"), HttpStatusCode.BadRequest);
@@ -107,6 +114,35 @@ public sealed class SubjectEndpointTests(ScfdApiFixture fixture)
 
         await ExpectAsync(reader.GetAsync($"/api/subjects/{subject.Id}"), HttpStatusCode.OK);
         await ExpectAsync(reader.GetAsync($"/api/subjects/events"), HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task SubjectRoutes_ShouldSayASubjectIsGone_OnceItsPostIs()
+    {
+        using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
+        var lane = await PoolLaneAsync(client);
+        var name = "Closed Craft Fair " + Unique();
+        // Only a link a pipeline checks can be found gone.
+        await DataAsync(PostAsync(client, "/api/pipelines", new
+        {
+            contentSourceId = lane.ContentSourceId, schedules = new object[] { new { type = "check", modeType = "interval", every = "PT6H" } },
+        }));
+        var subject = await SeedAsync(client, lane, name);
+        var route = $"/api/subjects/{subject.Id}";
+        (await ReadAsync(client.GetAsync(route))).TryGetProperty("goneAtUtc", out _).Should().BeFalse("its post is live");
+        var link = (await DataAsync(client.GetAsync($"/api/posts/{subject.PostId}"))).GetProperty("links")[0];
+
+        var post = await DataAsync(PostAsync(client, "/api/posts/observations", new
+        {
+            contentSourceId = lane.ContentSourceId,
+            observation = new { externalKey = link.GetProperty("externalKey").GetString(), signalType = "strongNegative", reason = "direct_410" },
+        }));
+
+        post.GetProperty("status").GetString().Should().Be("gone");
+        var read = await ReadAsync(client.GetAsync(route));
+        var row = (await ReadAsync(client.GetAsync($"/api/subjects?q={Uri.EscapeDataString(name)}"))).GetProperty("data").EnumerateArray()
+            .Single(found => found.GetProperty("id").GetGuid() == subject.Id);
+        read.GetProperty("goneAtUtc").GetDateTimeOffset().Should().Be(row.GetProperty("goneAtUtc").GetDateTimeOffset());
     }
 
     /// <summary>Writes an event with a held 2025 run, a predicted 2026 run, a bound post and creation events.</summary>

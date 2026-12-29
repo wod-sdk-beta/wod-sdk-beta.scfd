@@ -19,26 +19,28 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Subjects.Controllers;
 [Route(SubjectRouteConstants.Subjects)]
 public sealed class SubjectsController(ISender sender, CallerResolver callers) : ControllerBase
 {
-    /// <summary>Finds subjects by name, year, type and domain, with their years.</summary>
+    /// <summary>Finds subjects by name, or lists a page of the newest, by year, type and domain.</summary>
     /// <param name="query">The name to search for; blank lists by filters only.</param>
     /// <param name="year">The year to keep; every year when left out.</param>
     /// <param name="type">The subject type, <c>event</c> or <c>listing</c>.</param>
     /// <param name="domain">The taxonomy key the primary domain equals or sits under.</param>
-    /// <param name="limit">The most subjects, 1 to 100.</param>
+    /// <param name="limit">The page size, 1 to 100.</param>
+    /// <param name="cursor">The cursor a previous page returned; a search by name has one page and takes none.</param>
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
-    [ProducesResponseType<ApiResponse<IReadOnlyList<SubjectSummaryModel>>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiResponse<CursorPage<SubjectSummaryModel>>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Search([FromQuery(Name = SubjectRouteConstants.QueryParameter)] string? query,
         [FromQuery(Name = SubjectRouteConstants.YearParameter)] int? year, [FromQuery(Name = SubjectRouteConstants.TypeParameter)] string? type,
         [FromQuery(Name = SubjectRouteConstants.DomainParameter)] string? domain,
-        [FromQuery(Name = SubjectRouteConstants.LimitParameter)] int limit = SubjectRouteConstants.DefaultSearchLimit, CancellationToken ct = default)
+        [FromQuery(Name = SubjectRouteConstants.LimitParameter)] int limit = SubjectRouteConstants.DefaultSearchLimit,
+        [FromQuery(Name = SubjectRouteConstants.CursorParameter)] string? cursor = null, CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
-        var result = await sender.SendAsync(new SearchSubjectsQuery(new(query, year, type, domain, limit), resolvedCaller), ct);
+        var result = await sender.SendAsync(new SearchSubjectsQuery(new(query, year, type, domain, limit, cursor), resolvedCaller), ct);
 
         return result.Match<IActionResult>(
-            success => Ok(ApiResponse<IReadOnlyList<SubjectSummaryModel>>.Ok(success.Data)),
+            success => Ok(ApiResponse<CursorPage<SubjectSummaryModel>>.Ok(success.Data)),
             failure => this.ToProblem(failure.Error));
     }
 

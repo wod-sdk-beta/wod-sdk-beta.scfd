@@ -185,8 +185,8 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
 
 | Route | Returns |
 |---|---|
-| `GET api/subjects?q=&year=&type=&domain=&limit=` | subjects by name or alias, best first (newest first without `q`), of one `year` when given (an occurrence or a post in it): id, type, name, aliases, primary domain, status, cadence, score, the years with an occurrence or a post (each with its real occurrences, posts and a predicted mark), the predicted next start, counts of occurrences, posts and sources |
-| `GET api/subjects/{id}` | the subject with its occurrences by year — dates, precision, certainty, status, place, predicted — and posts per year; a merged id reads as the subject it went into |
+| `GET api/subjects?q=&year=&type=&domain=&limit=&cursor=` | one `{ data, next, hasMore }` page of subjects, newest first, or with `q` the best matches by name or alias on one page, of one `year` when given (an occurrence or a post in it): id, type, name, aliases, primary domain, status, cadence, score, the years with an occurrence or a post (each with its real occurrences, posts and a predicted mark), the predicted next start, counts of occurrences, posts and sources, `goneAtUtc` |
+| `GET api/subjects/{id}` | the subject with its occurrences by year — dates, precision, certainty, status, place, predicted — and posts per year, `goneAtUtc`; a merged id reads as the subject it went into |
 | `GET api/subjects/{id}/posts?year=&role=&limit=&cursor=` | one page of the bound posts from every source, newest posted first: post id, role, updates, occurrence, year, title, link, source, posted date, first seen, bound at |
 | `GET api/subjects/calendar?from=&to=&domain=&type=` | the occurrences overlapping a window whose last day is at most 366 days after its first, earliest first, predicted ones marked, each with its event |
 | `GET api/subjects/events?cursor=&limit=&type=&domain=` | one `{ data, next, hasMore }` page of the pool's change feed |
@@ -201,10 +201,19 @@ add; `AddScfdSubjectClient()` over HTTP). A browser reads them through `fe-scfd`
 - `SearchAsync` matches a name or alias in any of the sources' languages; a `domain` filter matches the key itself and
   every node under it. A taxonomy key is lowercase slugs joined by `/`: `style-fashion/womens-fashion` is under
   `style-fashion`, `style-fashion-x` is not; a null key keeps every node.
+- The list without `q` pages by an opaque cursor, `(last seen, subject id)`, 1 to 100 subjects a page: each subject once,
+  also when several were seen at one moment or subjects are added between two pages. The filters go with every page. A
+  subject that gets a post while a reader pages moves to the front; the first page read again shows it.
+- A search with `q` is ordered by its score and stays one page: `hasMore` is false and `next` empty, so as many subjects as
+  `limit` may leave matches out. A cursor sent with `q` is refused (`subjects.cursor_with_query`).
 - No read carries more of a post than its title and link.
 - A post's year (`SubjectPostModel.Year`) is its occurrence's start year, else the year it says it was posted, else the
   year SCFD first saw it; a year with posts but no occurrence still lists. Only surviving posts count: not merged into
   another, not purged.
+- `goneAtUtc` says every surviving post of a subject, whatever its role, is `gone` (`packages/Module/Posts/posts.md`):
+  the time the last of them was found gone. It is null while one is `live` or `suspect` and on a subject without a post,
+  and null again once a post comes back or a new one binds. It is computed at read: no column, no feed event, no filter,
+  and `status` and matching do not follow it. A reader of the feed learns it by reading the subject again.
 - An occurrence is in every year it has a day in (`SubjectQueryRules.IsInYear`), and its posts go with it: the search, the
   years, the timeline, the posts of a year and `subjects show` agree, so a fair over the New Year shows in both.
 - `SubjectSummaryModel.Years` and `SubjectYearSummaryModel` mark the year that holds the predicted next occurrence;

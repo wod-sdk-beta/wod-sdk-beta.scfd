@@ -26,7 +26,7 @@ namespace Scfd.Tests.E2E.Contract;
 /// <summary>Holds the ids the console's reads name.</summary>
 internal sealed record ConsoleSeeded(
     Guid Events, Guid Listings, Guid FollowUp, Guid Preview, Guid FailedRun, Guid Post, Guid MergedPost, Guid ListingPost,
-    Guid FailedPost, Guid Channel, Guid Subject, Guid MergedSubject);
+    Guid FailedPost, Guid Channel, Guid Subject, Guid MergedSubject, Guid GoneSubject);
 
 /// <summary>Fills a host with made-up data in which the console's optional fields hold a value.</summary>
 /// <remarks>What only a running worker writes, such as run outcomes and host health, goes into the store.</remarks>
@@ -115,6 +115,7 @@ internal sealed class ConsoleContractSeed(
         await AnswersAsync(posts);
         await OutcomesAsync(events, listings, followUp, preview, failed, processing, posts);
         var (subject, merged) = await SubjectsAsync(posts.Post);
+        var closed = await ClosedSubjectAsync(posts.Gone);
 
         foreach (var entry in catalog.Entries())
         {
@@ -125,7 +126,7 @@ internal sealed class ConsoleContractSeed(
         host.Services.SetContentSourceEligible(absent, isEligible: false);
 
         return new ConsoleSeeded(events, listings, followUp, preview, failed, posts.Post, posts.Merged, posts.Listing, posts.Failed,
-            channel, subject, merged);
+            channel, subject, merged, closed);
     }
 
     private sealed record Posts(Guid Post, Guid Listing, Guid Failed, Guid Merged, Guid Duplicate, Guid Gone);
@@ -391,6 +392,20 @@ internal sealed class ConsoleContractSeed(
             ("now", host.Clock.GetUtcNow()));
 
         return (subject, merged);
+    }
+
+    /// <summary>A subject whose one post is gone from its source.</summary>
+    private async Task<Guid> ClosedSubjectAsync(Guid gone)
+    {
+        var subject = Guid.NewGuid();
+        await SqlAsync("""
+            INSERT INTO scfd.subjects(id,subject_type,name,name_key,primary_domain,first_seen_at,last_seen_at,created_at,updated_at)
+                VALUES(@subject,'event','Closed craft fair','closed craft fair','style-fashion',@now,@now,@now,@now);
+            INSERT INTO scfd.subject_relations(post_id,subject_id,content_hash,use_case,role_type,confidence,created_at,updated_at)
+                VALUES(@post,@subject,sha256('closed'),'extract-event','announcement',1,@now,@now)
+            """, ("subject", subject), ("post", gone), ("now", host.Clock.GetUtcNow()));
+
+        return subject;
     }
 
     private async Task<Guid> PipelineAsync(Guid source, string name, string? url, params object[] schedules) =>

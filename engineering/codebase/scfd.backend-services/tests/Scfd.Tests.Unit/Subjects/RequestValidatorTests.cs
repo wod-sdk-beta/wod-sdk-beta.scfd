@@ -18,7 +18,7 @@ public sealed class RequestValidatorTests
     [Fact]
     public void Search_ShouldNameTheParameterAndTheCode_AtEachEdge()
     {
-        var page = new SubjectSearchPage(null, null, null, null, 20);
+        var page = new SubjectSearchPage(null, null, null, null, 20, null);
         var longest = new string('q', SubjectQueryRules.MaxQueryLength);
 
         Check(page, null);
@@ -40,8 +40,11 @@ public sealed class RequestValidatorTests
         Check(page with { Limit = SubjectRouteConstants.MaxSearchLimit }, null);
         Check(page with { Limit = 0 }, "Limit request.limit_out_of_range");
         Check(page with { Limit = SubjectRouteConstants.MaxSearchLimit + 1 }, "Limit request.limit_out_of_range");
-        Check(new("q", 1, "x", "x y", 0),
-            "Year subjects.year_out_of_range|Type subjects.type_unknown|Domain subjects.domain_malformed|Limit request.limit_out_of_range");
+        Check(page with { Cursor = "" }, null);
+        Check(page with { Cursor = "not-a-cursor" }, "Cursor subjects.cursor_invalid");
+        Check(new("q", 1, "x", "x y", 0, "not-a-cursor"),
+            "Year subjects.year_out_of_range|Type subjects.type_unknown|Domain subjects.domain_malformed|Limit request.limit_out_of_range"
+            + "|Cursor subjects.cursor_with_query");
 
         static void Check(SubjectSearchPage page, string? expected) =>
             Codes(Search.Check(page)).Should().Equal(Expect(expected), page.ToString());

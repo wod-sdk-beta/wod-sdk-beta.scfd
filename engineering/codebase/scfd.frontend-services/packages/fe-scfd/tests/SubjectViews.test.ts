@@ -75,7 +75,11 @@ describe('subject words', () => {
 describe('subjects page', () => {
   function show() {
     const search = vi.fn(async ({ year }: SubjectSearchQuery) =>
-      ResultExtensions.ok([week, flatSummary].filter((found) => !year || found.years.some((row) => row.year === year))),
+      ResultExtensions.ok({
+        data: [week, flatSummary].filter((found) => !year || found.years.some((row) => row.year === year)),
+        next: '',
+        hasMore: false,
+      }),
     );
     const calendar = vi.fn(async () =>
       ResultExtensions.ok([
@@ -115,7 +119,7 @@ describe('subjects page', () => {
       ]),
     );
     session = {
-      client: ref(null),
+      client: ref({}),
       searchSubjects: search,
       readSubjectCalendar: calendar,
     } as unknown as ScfdConsole;

@@ -87,6 +87,8 @@ export interface SubjectSummaryModel {
   readonly posts: number;
   readonly contentSources: number;
   readonly lastSeenAtUtc: string;
+  /** When the last post was found gone from its source; omitted while one is live, or with none. */
+  readonly goneAtUtc?: string;
 }
 
 /** Mirrors `SubjectTimelineYearModel`. */
@@ -114,6 +116,8 @@ export interface SubjectTimelineModel {
   readonly lastSeenAtUtc: string;
   readonly posts: number;
   readonly contentSources: number;
+  /** When the last post was found gone from its source; omitted while one is live, or with none. */
+  readonly goneAtUtc?: string;
   readonly years: readonly SubjectTimelineYearModel[];
 }
 
@@ -166,17 +170,19 @@ export interface SubjectEvent {
   readonly postId?: string;
 }
 
-/** The filters of a subject search. */
+/** The filters and page of a subject search. */
 export interface SubjectSearchQuery {
-  /** The name to search for; blank lists by filters only, newest first. */
+  /** The name to search for, best matches first; blank lists by filters only, newest first. */
   readonly q?: string;
   /** The year to keep: the subjects with an occurrence or a post in it. */
   readonly year?: number;
   readonly type?: SubjectType;
   /** The taxonomy key the primary domain equals or sits under. */
   readonly domain?: string;
-  /** The requested maximum number of subjects. */
+  /** The requested number of subjects per page. */
   readonly limit?: number;
+  /** The `next` of the page before; a search by name has one page and takes none. */
+  readonly cursor?: string;
 }
 
 /** The filters and page of a subject's posts. */

@@ -178,7 +178,9 @@ describe('a page that reads for itself', () => {
   });
 
   it('keeps the list and the typed search while the subjects are read again', async () => {
-    const { session, fail } = sessionOf({ searchSubjects: () => [subject()] });
+    const { session, fail } = sessionOf({
+      searchSubjects: () => ({ data: [subject()], next: '', hasMore: false }),
+    });
     const wrapper = mountPanel(SubjectsPanel, {}, session);
     await flushPromises();
     const input = wrapper.get<HTMLInputElement>('input[type="search"], input[type="text"]');

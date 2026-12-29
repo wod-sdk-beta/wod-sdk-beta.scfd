@@ -16,12 +16,18 @@ const timeline = { id: 'week', name: 'Week', years: [] };
 
 describe('subjects client', () => {
   it.each<[string, unknown, (client: SubjectsClient) => Promise<unknown>, string]>([
-    ['search', [], (client) => client.search(), '/api/subjects'],
+    ['search', page, (client) => client.search(), '/api/subjects'],
     [
       'search with every filter',
-      [],
+      page,
       (client) => client.search({ q: ' week ', year: 2024, type: 'event', domain: 'style-fashion', limit: 100 }),
       '/api/subjects?q=week&year=2024&type=event&domain=style-fashion&limit=100',
+    ],
+    [
+      'the page after another',
+      page,
+      (client) => client.search({ year: 2024, limit: 100, cursor: 'n2' }),
+      '/api/subjects?year=2024&limit=100&cursor=n2',
     ],
     ['one subject', timeline, (client) => client.get('a/b'), '/api/subjects/a%2Fb'],
     [
@@ -51,13 +57,14 @@ describe('subjects client', () => {
   });
 
   it('leaves a blank search out of the query', async () => {
-    const { client, asked } = serve([]);
+    const { client, asked } = serve(page);
     await client.search({ q: '   ', domain: '' });
     expect(asked()).toEqual(['/api/subjects']);
   });
 
   it.each<[string, unknown, (client: SubjectsClient) => Promise<unknown>]>([
-    ['a search row without an id', [{ name: 'Week' }], (client) => client.search()],
+    ['a search row without an id', { ...page, data: [{ name: 'Week' }] }, (client) => client.search()],
+    ['subjects that are a bare list', [], (client) => client.search()],
     ['a subject without its years', { id: 'week', name: 'Week' }, (client) => client.get('week')],
     ['posts that are a bare list', [], (client) => client.posts('week')],
     ['a calendar entry without a subject', [{ id: 'x' }], (client) => client.calendar({ from: 'a', to: 'b' })],

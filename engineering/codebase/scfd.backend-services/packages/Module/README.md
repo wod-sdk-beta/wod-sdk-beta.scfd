@@ -56,7 +56,7 @@ A publisher or source the loaded packages do not declare stays exactly as stored
   the AI module. Its taxonomy is IAB Tech Lab Content Taxonomy 3.1 (CC BY 3.0).
 - `IPostExtractionBroker` — Layer 2 extraction (`extract-event`, `extract-listing`) over the same AI contract:
   `AddScfdPostExtraction()` and `AddScfdPostExtractionWorker()`; done tags queue it only for the pairs
-  `IPostExtractionDemand` wants (by default `PostExtractionOptions.Wanted`). It stores evidence-checked answers and
+  `IPostExtractionDemand` wants (the operators' `PostExtractionOptions.Wanted`; a subscription adds none). It stores evidence-checked answers and
   never writes the post.
 - `IPostReprocessingBroker` — the operators' controls over the AI passes: `AddScfdPostReprocessing()`; re-runs over
   named posts, listed sources or every source through the passes' own queue (dry runs priced from the inference log),
@@ -66,8 +66,8 @@ A publisher or source the loaded packages do not declare stays exactly as stored
   `AddScfdSubjectsWorker()`; a done answer queues resolution only when `SubjectOptions.Enabled` is set. Each post binds
   with a role to one event (occurrences, cadence, a predicted next run) or one listing (offers across authors and
   sites); weak matches are flagged, never merged. Every subject change appends to the subject change feed.
-- `ISubjectsBroker` — the subject reads: search with years, a subject's occurrences by year, its posts per year, the
-  calendar and the change feed on a replaying pull cursor; `AddScfdSubjectReads()` (also added by
+- `ISubjectsBroker` — the subject reads: the list by page and the search, a subject's occurrences by year, its posts per year,
+  the calendar and the change feed on a replaying pull cursor; `AddScfdSubjectReads()` (also added by
   `AddScfdSubjects()`), read only.
 - Fetching, readers, extraction, posts, delivery and the engine register explicitly through their `Module.*` namespaces.
 - Direct HTTP obeys host policy and reports refusals. No external transport, challenge solver or model provider is bound; the post-tags and extraction passes reference the AI contract only.

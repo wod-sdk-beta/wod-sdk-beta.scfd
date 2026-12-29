@@ -96,6 +96,21 @@ describe('standalone demo client', () => {
     expect(delivered).toBeGreaterThan(0);
   });
 
+  it('shows a subscriber that keeps up, one that stopped reading and one that never read', async () => {
+    const api = demoClient();
+    const listed = await api.listSubscriptions();
+    if (!listed.ok) throw new Error('Demo subscriptions missing');
+    const [current, behind, never] = listed.value;
+    expect(current).toMatchObject({ lastReadAtUtc: expect.any(String), pending: 0, hasMorePending: false });
+    expect(current).not.toHaveProperty('oldestPendingAtUtc');
+    expect(behind).toMatchObject({ lastReadAtUtc: expect.any(String), oldestPendingAtUtc: expect.any(String) });
+    expect(behind!.pending).toBeGreaterThan(0);
+    expect(never).not.toHaveProperty('lastReadAtUtc');
+    // The demo's reader is an operator, whose own look marks nothing.
+    await api.pull(behind!.id);
+    expect(await api.listSubscriptions()).toMatchObject({ value: [current, behind, never] });
+  });
+
   it('refuses the cursor of another subscription, and a malformed one', async () => {
     const api = demoClient();
     const subscriptions = await api.listSubscriptions();
@@ -585,7 +600,7 @@ describe('standalone demo client', () => {
     const subjects = api.subjects!;
     const found = await subjects.search({ q: 'fashion week' });
     if (!found.ok) throw new Error('Demo subjects missing');
-    const week = found.value[0]!;
+    const week = found.value.data[0]!;
     expect(week).toMatchObject({ name: 'Tashkent Fashion Week', cadenceType: 'annual' });
     expect(week.years.some((year) => year.isPredicted)).toBe(true);
     const timeline = await subjects.get(week.id);
@@ -600,6 +615,33 @@ describe('standalone demo client', () => {
     expect(calendar.ok && calendar.value.some((entry) => entry.occurrence.isPredicted)).toBe(true);
   });
 
+  it('pages its subjects past the first 100, and answers one page to a name', async () => {
+    const subjects = demoClient().subjects!;
+    const ids: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await subjects.search({ limit: 100, ...(cursor ? { cursor } : {}) });
+      if (!page.ok) throw new Error('Demo subjects missing');
+      ids.push(...page.value.data.map((subject) => subject.id));
+      cursor = page.value.hasMore ? page.value.next : undefined;
+    } while (cursor);
+
+    expect(ids.length).toBeGreaterThan(200);
+    expect(new Set(ids).size).toBe(ids.length);
+    const flats = await subjects.search({ q: 'flat', limit: 100 });
+    expect(flats.ok && [flats.value.data.length, flats.value.hasMore, flats.value.next]).toEqual([100, false, '']);
+  });
+
+  it('has one flat whose posts are all gone, saying so on its row and its page alike', async () => {
+    const subjects = demoClient().subjects!;
+    const listed = await subjects.search({ limit: 100 });
+    if (!listed.ok) throw new Error('Demo subjects missing');
+    const gone = listed.value.data.filter((subject) => subject.goneAtUtc);
+    expect(gone.map((subject) => subject.subjectType)).toEqual(['listing']);
+    const page = await subjects.get(gone[0]!.id);
+    expect(page.ok && page.value.goneAtUtc).toBe(gone[0]!.goneAtUtc);
+  });
+
   it('holds a run that spans the New Year, and its posts, in both years', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     // The demo's next Tashkent Fashion Week starts two days from now and lasts three.
@@ -608,7 +650,7 @@ describe('standalone demo client', () => {
       const subjects = demoClient().subjects!;
       const found = await subjects.search({ q: 'fashion week', year: 2027 });
       if (!found.ok) throw new Error('Demo subjects missing');
-      const week = found.value[0]!;
+      const week = found.value.data[0]!;
       const timeline = await subjects.get(week.id);
       if (!timeline.ok) throw new Error('Demo subject missing');
       const runs = (year: number) => timeline.value.years.find((row) => row.year === year)!;

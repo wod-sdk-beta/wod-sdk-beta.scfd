@@ -14,8 +14,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 internal sealed record SubjectHit(Guid Id, string SubjectType, string Name, string[] Aliases, string? PrimaryDomain, SubjectStatus Status, string Cadence,
     DateTimeOffset LastSeenAt, decimal? Score);
 
-/// <summary>Represents a subject's counts across its occurrences and surviving posts.</summary>
-internal sealed record SubjectCounts(long Occurrences, DateOnly? Predicted, long Posts, long ContentSources);
+/// <summary>Represents a subject's counts across its occurrences and surviving posts, and when those went.</summary>
+internal sealed record SubjectCounts(long Occurrences, DateOnly? Predicted, long Posts, long ContentSources, DateTimeOffset? GoneAt);
 
 /// <summary>Reads what the product and the operator see of the stored subjects, and the change feed.</summary>
 internal static partial class PostgresSubjectRepository
@@ -71,23 +71,23 @@ internal static partial class PostgresSubjectRepository
         return subject is { MergedInto: null } ? subject : null;
     }
 
-    /// <summary>Finds the open subjects by name and alias similarity, best first; else newest.</summary>
+    /// <summary>Finds the open subjects by name and alias similarity, best first; else newest, after a position.</summary>
     /// <remarks>A year keeps the subjects <see cref="ReadYearsAsync"/> lists it for, before the limit cuts.</remarks>
     internal static async Task<List<SubjectHit>> SearchAsync(NpgsqlConnection connection, IReadOnlyList<string> keys, string? text,
-        int? year, string? subjectType, string? domain, int limit, CancellationToken ct)
+        int? year, string? subjectType, string? domain, int limit, DateTimeOffset? afterSeen, Guid afterSubject, CancellationToken ct)
     {
         // Under a filter many close names can still leave the page short, and the search would pay for them twice.
         if (text is not null && year is null && subjectType is null && domain is null
-            && await HitsAsync(connection, keys, text, null, null, null, limit, PostgresSubjectNameRepository.CloseFloor, ct) is var close
+            && await HitsAsync(connection, keys, text, null, null, null, limit, null, default, PostgresSubjectNameRepository.CloseFloor, ct) is var close
             && close.Count == limit)
             return close;
 
-        return await HitsAsync(connection, keys, text, year, subjectType, domain, limit, PostgresSubjectNameRepository.SearchFloor, ct);
+        return await HitsAsync(connection, keys, text, year, subjectType, domain, limit, afterSeen, afterSubject, PostgresSubjectNameRepository.SearchFloor, ct);
     }
 
     /// <summary>Reads the best subjects that score <paramref name="floor"/> or more, or the newest without a text.</summary>
     private static async Task<List<SubjectHit>> HitsAsync(NpgsqlConnection connection, IReadOnlyList<string> keys, string? text,
-        int? year, string? subjectType, string? domain, int limit, double floor, CancellationToken ct)
+        int? year, string? subjectType, string? domain, int limit, DateTimeOffset? afterSeen, Guid afterSubject, double floor, CancellationToken ct)
     {
         var hits = new List<SubjectHit>();
         await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -101,8 +101,10 @@ internal static partial class PostgresSubjectRepository
             WHERE e.merged_into IS NULL AND (CAST(@type AS text) IS NULL OR e.subject_type=@type)
               AND {string.Format(CultureInfo.InvariantCulture, DomainFilter, "e.primary_domain")}
               AND (CAST(@year AS integer) IS NULL OR e.id IN ({YearSubjectsSql}))
+              AND (CAST(@seen AS timestamptz) IS NULL OR e.last_seen_at<=@seen AND (e.last_seen_at<@seen OR e.id>@after))
             ORDER BY score DESC NULLS LAST,e.last_seen_at DESC,e.id LIMIT @limit
-            """, ("keys", keys.ToArray()), ("text", text), ("year", year), ("type", subjectType), ("domain", domain), ("limit", limit));
+            """, ("keys", keys.ToArray()), ("text", text), ("year", year), ("type", subjectType), ("domain", domain), ("seen", afterSeen),
+            ("after", afterSubject), ("limit", limit));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             hits.Add(new SubjectHit(reader.GetGuid(0), reader.GetString(1), reader.GetString(2), reader.GetFieldValue<string[]>(3),
@@ -146,6 +148,7 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Counts a subject's real occurrences, predicted start, surviving posts and their sources.</summary>
+    /// <remarks>The subject is gone while every surviving post is, from the last one found gone.</remarks>
     internal static async Task<Dictionary<Guid, SubjectCounts>> ReadCountsAsync(NpgsqlConnection connection, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         var counts = new Dictionary<Guid, SubjectCounts>();
@@ -157,15 +160,19 @@ internal static partial class PostgresSubjectRepository
             SELECT e.id,
                 (SELECT count(*) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND NOT o.is_predicted),
                 (SELECT min(o.starts) FROM scfd.subject_occurrences o WHERE o.subject_id=e.id AND o.is_predicted),
-                (SELECT count(*) FROM scfd.subject_relations r {LivePost} WHERE r.subject_id=e.id),
+                held.posts,
                 (SELECT count(DISTINCT l.content_source_id) FROM scfd.subject_relations r {LivePost}
-                    JOIN scfd.post_links l ON l.post_id=r.post_id WHERE r.subject_id=e.id)
+                    JOIN scfd.post_links l ON l.post_id=r.post_id WHERE r.subject_id=e.id),
+                held.gone_at
             FROM unnest(CAST(@ids AS uuid[])) e(id)
+            CROSS JOIN LATERAL (
+                SELECT count(*) AS posts,CASE WHEN bool_and(p.status='gone') THEN max(p.state_since) END AS gone_at
+                FROM scfd.subject_relations r {LivePost} WHERE r.subject_id=e.id) held
             """, ("ids", ids.ToArray()));
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
             counts[reader.GetGuid(0)] = new SubjectCounts(reader.GetInt64(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateOnly>(2),
-                reader.GetInt64(3), reader.GetInt64(4));
+                reader.GetInt64(3), reader.GetInt64(4), reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5));
 
         return counts;
     }

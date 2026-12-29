@@ -18,8 +18,11 @@ import type { RegistryClientOptions } from './CreateRegistryClient';
 
 /** Reads the subjects posts are about (`ISubjectsBroker`, `api/subjects`); every read needs `posts:read`. */
 export interface SubjectsClient {
-  /** Finds subjects by name or alias, best first; newest first without `q`. Request 1 to 100 results, default 20. */
-  search(query?: SubjectSearchQuery, signal?: AbortSignal): Promise<Result<readonly SubjectSummaryModel[], ApiFailure>>;
+  /** Reads one page of subjects, newest first, or with `q` the best matches alone. Request 1 to 100, default 20. */
+  search(
+    query?: SubjectSearchQuery,
+    signal?: AbortSignal,
+  ): Promise<Result<CursorPage<SubjectSummaryModel>, ApiFailure>>;
   /** Reads a subject with its occurrences by year; a merged id reads as the subject it went into. */
   get(subjectId: string, signal?: AbortSignal): Promise<Result<SubjectTimelineModel, ApiFailure>>;
   /** Reads a subject's posts from every source, newest posted first. Request 1 to 200 posts per page, default 50. */
@@ -97,9 +100,10 @@ export function createSubjectsClient(options: RegistryClientOptions = {}): Subje
           type: query.type,
           domain: query.domain,
           limit: query.limit,
+          cursor: query.cursor,
         }),
         ...signalOf(signal),
-        decode: keyedList<SubjectSummaryModel>('id'),
+        decode: cursorPage<SubjectSummaryModel>('id'),
       }),
     get: (subjectId, signal) =>
       api.get(`${root}/${encodeURIComponent(subjectId)}`, {

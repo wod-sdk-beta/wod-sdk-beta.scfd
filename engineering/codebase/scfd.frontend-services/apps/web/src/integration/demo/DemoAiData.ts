@@ -4,6 +4,7 @@ import {
   PostStatus,
   type PostType,
   type CadenceType,
+  type CursorPage,
   type SubjectCalendarEntryModel,
   type SubjectPostModel,
   type SubjectSummaryModel,
@@ -26,6 +27,7 @@ import {
   PostSubjectType,
   ProcessingPassType,
   SubjectRoleType,
+  SubjectRouteConstants,
   type PostRerunStatusModel,
 } from '@wod-sdk-beta/fe-scfd/contracts';
 import type { DemoDomain, DemoSay } from './DemoTexts';
@@ -35,6 +37,9 @@ const DefaultPageLimit = 30;
 
 /** The demo events read when the url names no limit (events). @internal */
 const DefaultEventsLimit = 50;
+
+/** How many older flats the subjects end with, so their list runs past two pages. @internal */
+const OlderFlats = 240;
 
 /** The characters of a year at the start of an ISO date. @internal */
 const YearLength = 4;
@@ -487,6 +492,8 @@ interface DemoSubject {
   readonly cadenceConfidence: number;
   readonly occurrences: readonly OccurrenceModel[];
   readonly posts: readonly SubjectPostModel[];
+  /** When the last of its posts was found gone from its source. */
+  readonly goneAtUtc?: string;
 }
 
 /** The demo's subjects, dated around today so the calendar always has a next run to show. */
@@ -707,7 +714,24 @@ export function demoSubjects(say: DemoSay, afishaId: string, posts: readonly Dem
           updates: ['price'],
         }),
       ],
+      goneAtUtc: `${day(-1)}T09:00:00Z`,
     },
+    ...Array.from({ length: OlderFlats }, (_, index): DemoSubject => {
+      const [rooms, block, seen] = [1 + (index % 4), 1 + (index % 23), day(-400 - index)];
+      const seenYear = Number(seen.slice(0, YearLength));
+      const title = `${rooms} xonali kvartira ijaraga, Chilonzor ${block}`;
+      return {
+        id: fixed(90_000 + index),
+        subjectType: 'listing',
+        name: `${rooms}-room flat, Chilonzor ${block}`,
+        aliases: [],
+        primaryDomain: 'real-estate/apartments',
+        cadence: 'unknown',
+        cadenceConfidence: 0,
+        occurrences: [],
+        posts: [post(91_000 + index, 'announcement', seenYear, title, fixed(211), 'olx.uz', seen)],
+      };
+    }),
   ];
 
   /** Every year an occurrence has a day in. */
@@ -753,16 +777,17 @@ export function demoSubjects(say: DemoSay, afishaId: string, posts: readonly Dem
           .map((row) => row.boundAtUtc)
           .sort()
           .at(-1) ?? new Date().toISOString(),
+      ...(subject.goneAtUtc ? { goneAtUtc: subject.goneAtUtc } : {}),
     };
   }
 
   return {
-    search(params: URLSearchParams): SubjectSummaryModel[] {
+    search(params: URLSearchParams): CursorPage<SubjectSummaryModel> {
       const q = params.get('q')?.trim().toLowerCase();
       const year = params.get('year');
       const type = params.get('type');
       const domain = params.get('domain');
-      return subjects
+      const hits = subjects
         .filter((subject) => !type || subject.subjectType === type)
         .filter(
           (subject) => !domain || subject.primaryDomain === domain || subject.primaryDomain.startsWith(`${domain}/`),
@@ -773,6 +798,10 @@ export function demoSubjects(say: DemoSay, afishaId: string, posts: readonly Dem
           return hit ? [summary(subject, 0.82)] : [];
         })
         .filter((hit) => !year || hit.years.some((row) => String(row.year) === year));
+      const offset = Number(params.get('cursor') || 0);
+      const end = offset + Number(params.get('limit') ?? SubjectRouteConstants.defaultSearchLimit);
+      // A search by name is one page of the best matches.
+      return { data: hits.slice(offset, end), next: q ? '' : String(end), hasMore: !q && end < hits.length };
     },
     get(subjectId: string): SubjectTimelineModel | undefined {
       const subject = subjects.find((row) => row.id === subjectId);
@@ -792,6 +821,7 @@ export function demoSubjects(say: DemoSay, afishaId: string, posts: readonly Dem
         lastSeenAtUtc: head.lastSeenAtUtc,
         posts: head.posts,
         contentSources: head.contentSources,
+        ...(head.goneAtUtc ? { goneAtUtc: head.goneAtUtc } : {}),
         years: head.years.map((row) => ({
           year: row.year,
           occurrences: subject.occurrences.filter((item) => yearsHeld(item).includes(row.year)),

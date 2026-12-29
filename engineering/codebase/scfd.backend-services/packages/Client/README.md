@@ -56,5 +56,5 @@ Every other `AddScfd…Client` call takes the settings and credential of `AddScf
 - `IContentSourceOverviewBroker` — the console's per-source overview, a source's posts and a post's revisions.
 - `IPostBroker` — post queries and operator-only ingestion and merge controls.
 - `IDeliveryBroker` — tenant-owned subscriptions and pull cursors; replaying a cursor replays its stable event IDs.
-- `ISubjectsBroker` — subjects: search with years, a subject's timeline, its posts per year,
+- `ISubjectsBroker` — subjects: the list by page and the search, a subject's timeline, its posts per year,
   the calendar and the subject change feed, whose cursor replays like a pull cursor.

@@ -51,4 +51,7 @@ public sealed record SubjectSummaryModel
 
     /// <summary>Gets when a post last bound to it.</summary>
     public required DateTimeOffset LastSeenAtUtc { get; init; }
+
+    /// <summary>Gets when its last surviving post was found gone; null while one is not gone, or with none.</summary>
+    public DateTimeOffset? GoneAtUtc { get; init; }
 }

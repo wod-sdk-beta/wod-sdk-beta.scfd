@@ -34,5 +34,11 @@ internal sealed class SubjectSearchPageValidator : AbstractValidator<SubjectSear
         RuleFor(page => page.Limit)
             .InclusiveBetween(1, SubjectRouteConstants.MaxSearchLimit)
             .WithText(RequestLimitErrorTexts.OutOfRange);
+
+        RuleFor(page => page.Cursor)
+            .Must((page, cursor) => string.IsNullOrEmpty(cursor) || SubjectQueryRules.Text(page.SearchText) is null)
+            .WithText(SubjectErrorTexts.CursorWithQuery)
+            .Must(cursor => SubjectListCursor.TryDecode(cursor, out _, out _))
+            .WithText(SubjectErrorTexts.CursorInvalid);
     }
 }

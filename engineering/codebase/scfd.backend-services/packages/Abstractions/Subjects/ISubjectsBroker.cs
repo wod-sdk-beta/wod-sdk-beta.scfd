@@ -13,11 +13,12 @@ public interface ISubjectsBroker
     /// <param name="year">The year to keep, by <see cref="SubjectSummaryModel.Years"/>; every year when null.</param>
     /// <param name="subjectType">The subject type to keep, one of <see cref="SubjectType"/>; both when null.</param>
     /// <param name="domain">The taxonomy key to match, such as <c>style-fashion</c>; its descendants match too.</param>
-    /// <param name="limit">The most subjects, 1 to <see cref="SubjectRouteConstants.MaxSearchLimit"/>.</param>
+    /// <param name="limit">The most subjects per page, 1 to <see cref="SubjectRouteConstants.MaxSearchLimit"/>.</param>
+    /// <param name="cursor">The opaque cursor a previous page returned; null with a query, which has one page.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    /// <returns>The subjects, best match first, else newest first.</returns>
-    Task<Result<IReadOnlyList<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null, string? domain = null,
-        int limit = SubjectRouteConstants.DefaultSearchLimit, CancellationToken cancellationToken = default);
+    /// <returns>One page, newest first; with a query the best matches only, and never a next page.</returns>
+    Task<Result<CursorPage<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null, string? domain = null,
+        int limit = SubjectRouteConstants.DefaultSearchLimit, string? cursor = null, CancellationToken cancellationToken = default);
 
     /// <summary>Reads a subject with its occurrences by year; a merged-away id reads as its target.</summary>
     /// <param name="subjectId">The subject.</param>
