@@ -5,10 +5,9 @@
   </PropertyGroup>
 
   <!--
-    Migration tier — the module's embedded migration set "scfd" (Migrations/NNN/*.sql): apply, idempotency, rollback,
-    re-apply, partitions and the trigram index, against a real PostgreSQL in Testcontainers (postgres:19-alpine, Docker).
-    No HTTP. MigratedRowReadTests reads migrated rows back through the module's repositories and the AI module's eval
-    broker.
+    Migration tier — the module's embedded migration set "scfd" (Migrations/NNN/*.sql): apply, idempotency, rollback and
+    re-apply over rows, lint, the schema and what it refuses, against a real PostgreSQL in Testcontainers
+    (postgres:19-alpine, Docker). No HTTP.
   -->
   <ItemGroup>
     <PackageReference Include="WoD.Sdk.Beta.Be.Testing" />
@@ -17,13 +16,10 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="AwesomeAssertions" />
-    <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Module" />
-    <PackageReference Include="WoD.Sdk.Beta.Be.Ai.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\packages\Module\WoD.Sdk.Beta.Be.Scfd.Module.csproj" />
-    <ProjectReference Include="..\..\packages\Testing\WoD.Sdk.Beta.Be.Scfd.Testing.csproj" />
     <ProjectReference Include="..\Shared\Scfd.Tests.Shared.csproj" />
   </ItemGroup>
 

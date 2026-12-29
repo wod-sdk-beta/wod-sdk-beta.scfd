@@ -6,41 +6,27 @@ using Npgsql;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke;
+using WoD.Sdk.Beta.Be.Data.Migrations.Bespoke.Parsers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 
 namespace Scfd.Tests.Migrations;
 
-/// <summary>Every migration rolled back and applied again over standing rows, the newest first.</summary>
+/// <summary>Each file over rows in every table and column: run twice, rolled back and applied again.</summary>
 public sealed class SchemaRollbackTests : IAsyncLifetime
 {
     private const string Set = ScfdModuleConstants.MigrationSetName;
 
+    /// <summary>Gets the rows that stand once a file has applied, by label; later files run over them.</summary>
+    internal static IReadOnlyDictionary<string, string> RowsAfterApply { get; } = new Dictionary<string, string>
+    {
+        ["019-resource-usage"] = File.ReadAllText(Path.Combine(ApprovedFile.Folder, "Seeds", "rows-at-019.sql")),
+    };
+
     private static IReadOnlyList<string> Names => ScfdTestMigrations.Names;
 
-    // The rows that stand once a migration has applied; a later migration runs over them.
-    private static readonly Dictionary<string, string> RowsAfterApply = new()
-    {
-        ["108-subject-name-index"] = File.ReadAllText(Path.Combine(ApprovedFile.Folder, "Seeds", "rows-at-108.sql")),
-        ["112-category-declaration"] = "UPDATE scfd.content_source_categories SET category_set_key = 'categories', route = NULL WHERE external_key = 'transport'",
-        ["113-host-pause-challenge-type"] = "UPDATE scfd.host_state SET pause_challenge_type = 'captcha'",
-    };
-
-    // The rows that stand once a migration is rolled back: its rollback makes these tables again, empty.
-    private static readonly Dictionary<string, string> RowsAfterRollback = new()
-    {
-        ["061-drop-post-embeddings"] = """
-            INSERT INTO scfd.post_embeddings(post_id,model,content_hash,embedding)
-            SELECT id,'example/embedder',decode(repeat('09',32),'hex'),'{0.5,0.25}' FROM scfd.posts ORDER BY id LIMIT 1
-            """,
-        ["043-drop-source-scopes"] = """
-            INSERT INTO scfd.source_scopes(id,source_id,host,path_prefix,created_at)
-            SELECT '23000000-0000-7000-8000-000000000001',id,'www.olx.uz','/flats','2026-11-01Z' FROM scfd.sources ORDER BY id LIMIT 1
-            """,
-    };
-
-    private readonly MigrationTests.ThroughBroker release = new(Names[0]);
-    private TestDatabase connectionString = null!;
+    private readonly ThroughBroker release = new(Names[0]);
+    private TestDatabase database = null!;
     private NpgsqlDataSource data = null!;
     private ServiceProvider services = null!;
 
@@ -48,69 +34,87 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        connectionString = (await PostgresServer.SharedAsync()).NewDatabase("rollbacks");
-        data = NpgsqlDataSource.Create(connectionString);
+        database = (await PostgresServer.SharedAsync()).NewDatabase("rollbacks");
+        data = NpgsqlDataSource.Create(database);
         var collection = new ServiceCollection().AddLogging();
         collection.AddKeyedSingleton<IDbConnectionFactory>(Set, (_, _) => new DataSourceConnectionFactory(data));
         collection.AddDatabaseBespokeMigrationSet(Set, _ => release);
         collection.Configure<MigrationOptions>(Set, options => options.AllowRollback = true);
         services = collection.BuildServiceProvider();
-        await services.GetRequiredKeyedService<IMigrationDialect>(Set).EnsureDatabaseExistsAsync(connectionString);
+        await services.GetRequiredKeyedService<IMigrationDialect>(Set).EnsureDatabaseExistsAsync(database);
     }
 
     public async Task DisposeAsync()
     {
         await services.DisposeAsync();
         await data.DisposeAsync();
-        await connectionString.DisposeAsync();
+        await database.DisposeAsync();
     }
 
     [Fact]
-    public async Task Rollback_ShouldLoseOnlyWhatIsApproved_WhenEachMigrationIsRolledBackAndAppliedAgainOverRows()
+    public async Task EachFile_ShouldRunTwiceAndRollBackToTheLevelBelow_WhenRowsStandInEveryColumn()
     {
         var forward = new List<List<SchemaLine>>();
-        var fresh = await SchemaDump.ReadAsync(connectionString);
+        var fresh = await SchemaDump.ReadAsync(database);
 
         foreach (var name in Names)
         {
             await ApplyAsync(name);
             if (RowsAfterApply.TryGetValue(name, out var rowsSql))
                 await ExecuteAsync(rowsSql);
-            forward.Add(await SchemaDump.ReadAsync(connectionString));
+            forward.Add(await SchemaDump.ReadAsync(database));
         }
+
+        var rows = await ReadRowsAsync();
+        (await UnfilledAsync(rows)).Should().BeEmpty("a rollback is tried on nothing where no row stands, so give it rows under Seeds/");
 
         var report = new Dictionary<string, List<string>>();
         var schema = forward[^1];
-        var rows = await ReadRowsAsync();
 
         for (var at = Names.Count - 1; at >= 0; at--)
         {
             string name = Names[at];
             var below = at > 0 ? forward[at - 1] : fresh;
             var added = Added(below, forward[at]);
-            // What already differed from the forward run came from a later migration's rollback and is listed there.
+            // What already differed from the forward run came from a later file's rollback and is listed there.
             var standing = SchemaDump.Differences(forward[at], schema).ToHashSet(StringComparer.Ordinal);
+            var found = report[name] = [];
+            IEnumerable<string> News(IEnumerable<SchemaLine> expected, List<SchemaLine> read, string what) =>
+                SchemaDump.Differences(expected, read).Where(line => !standing.Contains(line)).Select(line => what + " " + line);
+
+            await RunAsync(name, "Apply");
+            found.AddRange(News(forward[at], await SchemaDump.ReadAsync(database), "a second apply gives"));
+            found.AddRange(Lost(rows, await ReadRowsAsync(), []).Select(line => "after a second apply " + line));
 
             await RollbackAsync(at);
-            var lowered = await SchemaDump.ReadAsync(connectionString);
+            var lowered = await SchemaDump.ReadAsync(database);
+            found.AddRange(News(below, lowered, "the rollback leaves"));
+            await RunAsync(name, "Rollback");
+            found.AddRange(SchemaDump.Differences(lowered, await SchemaDump.ReadAsync(database)).Select(line => "a second rollback gives " + line));
+
             await ApplyAsync(name);
-            var redone = await SchemaDump.ReadAsync(connectionString);
-
-            report[name] = SchemaDump.Differences(below, lowered).Where(line => !standing.Contains(line)).Select(line => "the rollback leaves " + line)
-                .Concat(SchemaDump.Differences(forward[at], redone).Where(line => !standing.Contains(line)).Select(line => "applying again gives " + line))
-                .Concat(Untried(schema, lowered, rows))
-                .Concat(Lost(rows, await ReadRowsAsync(), added))
-                .ToList();
+            found.AddRange(News(forward[at], await SchemaDump.ReadAsync(database), "applying again gives"));
+            found.AddRange(Lost(rows, await ReadRowsAsync(), added));
 
             await RollbackAsync(at);
-            if (RowsAfterRollback.TryGetValue(name, out var rowsSql))
-                await ExecuteAsync(rowsSql);
-            schema = await SchemaDump.ReadAsync(connectionString);
+            schema = await SchemaDump.ReadAsync(database);
             rows = await ReadRowsAsync();
         }
 
         ApprovedFile.Verify("rollbacks.txt", [.. Names.Where(name => report[name].Count > 0)
             .SelectMany(name => report[name].Select(line => new SchemaLine(name, "  " + line)).Prepend(new SchemaLine(name, name)))]);
+
+        // The whole set down and up again in one run each, as an operator runs them.
+        release.Last = Names[^1];
+        (await Runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(Names);
+        (await Runner.RollbackAsync(0, CancellationToken.None)).ValueOrThrow().Should().Equal(Names.Reverse());
+        SchemaDump.Differences(schema, await SchemaDump.ReadAsync(database)).Should().BeEmpty();
+        (await Runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(Names);
+        SchemaDump.Differences(forward[^1], await SchemaDump.ReadAsync(database)).Should().BeEmpty();
+        var status = (await Runner.GetStatusAsync(CancellationToken.None)).ValueOrThrow();
+        status.Applied.Select(migration => migration.Ordinal).Should().Equal(Names.Select(name => int.Parse(name[..3], CultureInfo.InvariantCulture)));
+        status.Pending.Should().BeEmpty();
+        status.Drifted.Should().BeEmpty();
     }
 
     /// <summary>Gets what a migration added when it took nothing away, which its rollback may drop.</summary>
@@ -129,19 +133,7 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
         return before.IsSubsetOf(after) ? [.. after.Except(before)] : [];
     }
 
-    /// <summary>Lists the tables a rollback reshaped while they held no row, so it was not tried on any.</summary>
-    private static IEnumerable<string> Untried(List<SchemaLine> applied, List<SchemaLine> lowered, Dictionary<string, List<Row>> rows)
-    {
-        var after = lowered.ToLookup(line => line.Object, line => line.Line);
-
-        return applied.GroupBy(line => line.Object, line => line.Line)
-            .Where(table => table.Key.StartsWith("table ", StringComparison.Ordinal) && !table.SequenceEqual(after[table.Key]))
-            .Select(table => table.Key["table ".Length..])
-            .Where(table => rows.TryGetValue(table, out var held) && held.Count == 0)
-            .Select(table => $"{table} is reshaped with no row in it");
-    }
-
-    /// <summary>Lists, by table, the rows and values that a rollback and a second apply did not bring back.</summary>
+    /// <summary>Lists, by table, the rows and values that a rerun did not keep or bring back.</summary>
     private static IEnumerable<string> Lost(Dictionary<string, List<Row>> before, Dictionary<string, List<Row>> after, HashSet<string> added)
     {
         foreach (var (table, held) in before.Where(pair => !added.Contains(pair.Key)).OrderBy(pair => pair.Key, StringComparer.Ordinal))
@@ -160,6 +152,29 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
             if (changed.Count > 0)
                 yield return $"{table} does not get back {string.Join(", ", changed)}";
         }
+    }
+
+    /// <summary>Lists each <c>table.column</c> of the catalog that no row gives a value.</summary>
+    private async Task<List<string>> UnfilledAsync(Dictionary<string, List<Row>> rows)
+    {
+        const string Columns = """
+            SELECT n.nspname || '.' || c.relname, a.attname::text
+            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+            WHERE n.nspname = 'scfd' AND c.relkind IN ('r', 'p') AND NOT c.relispartition ORDER BY 1, 2
+            """;
+        var unfilled = new List<string>();
+        await using var command = data.CreateCommand(Columns);
+        await using var reader = await command.ExecuteReaderAsync();
+
+        while (await reader.ReadAsync())
+        {
+            var (table, column) = (reader.GetString(0), reader.GetString(1));
+            if (rows[table].All(row => row.Values[column] is null))
+                unfilled.Add($"{table}.{column}");
+        }
+
+        return unfilled;
     }
 
     /// <summary>Reads every row of every table, keyed by its primary key.</summary>
@@ -202,13 +217,23 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
     private async Task ApplyAsync(string name)
     {
         release.Last = name;
-        Unwrap(await Runner.ApplyPendingAsync("test", CancellationToken.None), name).Should().Equal(name);
+        (await Runner.ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow().Should().Equal(name);
     }
 
     private async Task RollbackAsync(int at)
     {
         var target = at == 0 ? 0 : int.Parse(Names[at - 1][..3], CultureInfo.InvariantCulture);
-        Unwrap(await Runner.RollbackAsync(target, CancellationToken.None), Names[at]).Should().Equal(Names[at]);
+        (await Runner.RollbackAsync(target, CancellationToken.None)).ValueOrThrow().Should().Equal(Names[at]);
+    }
+
+    /// <summary>Runs one of a file's scripts beside the history, as a rerun after an interrupted run does.</summary>
+    private async Task RunAsync(string name, string script)
+    {
+        using var stream = typeof(ScfdModuleAssembly).Assembly.GetManifestResourceStream($"Migrations/{name}/{script}.sql")!;
+        using var reader = new StreamReader(stream);
+
+        foreach (var statement in new SqlStatementParser().Parse(await reader.ReadToEndAsync()))
+            await FluentActions.Awaiting(() => ExecuteAsync(statement)).Should().NotThrowAsync("{0}/{1}.sql runs again", name, script);
     }
 
     private async Task ExecuteAsync(string sql)
@@ -217,13 +242,24 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
         await command.ExecuteNonQueryAsync();
     }
 
-    private static IReadOnlyList<string> Unwrap(Result<IReadOnlyList<string>> result, string migration) =>
-        result is Result<IReadOnlyList<string>>.Success success
-            ? success.Value
-            : throw new Xunit.Sdk.XunitException($"{migration}: {((Result<IReadOnlyList<string>>.Failure)result).Error.Message}");
-
     /// <summary>Represents a stored row by its primary key and its values.</summary>
     /// <param name="Key">The primary key's values, joined.</param>
     /// <param name="Values">Every column's value.</param>
     private sealed record Row(string Key, JsonObject Values);
+
+    /// <summary>Reads the embedded migrations through one name, as the release that shipped it last did.</summary>
+    /// <param name="last">The last migration the release shipped, such as <c>012-captures</c>.</param>
+    private sealed class ThroughBroker(string last) : IMigrationBroker
+    {
+        private readonly EmbeddedResourceMigrationBroker _embedded = new(typeof(ScfdModuleAssembly).Assembly);
+
+        public string Last { get; set; } = last;
+
+        public Result<IReadOnlyList<RawMigration>> Read() => _embedded.Read() switch
+        {
+            Result<IReadOnlyList<RawMigration>>.Success success => Result<IReadOnlyList<RawMigration>>.Ok(
+                success.Value.Where(migration => string.CompareOrdinal(migration.Name, Last) <= 0).ToList()),
+            var failure => failure,
+        };
+    }
 }
