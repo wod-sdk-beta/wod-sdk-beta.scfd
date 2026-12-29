@@ -60,19 +60,15 @@ public sealed class ContentPackageSyncHostsTests
         (await RowsOfAsync(connectionString, alphaPipeline, alphaSource)).Should().Be(alphaWorked, "alpha's due time, lease and status are as alpha left them");
     }
 
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
-        ? success.Value
-        : throw new InvalidOperationException(((Result<T>.Failure)result).Error.Message);
-
     private static async Task<Guid> SourceIdAsync(string connectionString, string key) =>
         await ContentStoreProbe.ScalarAsync<Guid>(connectionString, "SELECT id FROM scfd.content_sources WHERE key = @key", ("key", key));
 
     private static async Task<Guid> DeclarePipelineAsync(SyncHost host, Guid contentSourceId) =>
-        Value(await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(
-            registry => registry.DeclarePipelineAsync(new() { ContentSourceId = contentSourceId, Name = "Hosts", Schedules = [Hourly] }))).Id;
+        (await host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(
+            registry => registry.DeclarePipelineAsync(new() { ContentSourceId = contentSourceId, Name = "Hosts", Schedules = [Hourly] }))).ValueOrThrow().Id;
 
     private static async Task StartRunAsync(SyncHost host, Guid pipelineId) =>
-        Value(await host.RunAsync<IRunBroker, Result<RunModel>>(runs => runs.StartAsync(pipelineId)));
+        (await host.RunAsync<IRunBroker, Result<RunModel>>(runs => runs.StartAsync(pipelineId))).ValueOrThrow();
 
     private static Task<int> QueueDueAsync(SyncHost host) =>
         host.RunAsync<RunScheduler, int>(scheduler => scheduler.QueueDueAsync());

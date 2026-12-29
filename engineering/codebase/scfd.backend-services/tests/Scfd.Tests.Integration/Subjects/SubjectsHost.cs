@@ -43,7 +43,7 @@ internal static class SubjectsHost
         };
         host.Clock.Advance(TimeSpan.FromMinutes(1));
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, capture, envelope)).Post.Id;
+        return (await host.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, capture, envelope)).ValueOrThrow().Post.Id;
     }
 
     /// <summary>Stores done tags and extraction answers for the post's current content, as steps A and B do.</summary>

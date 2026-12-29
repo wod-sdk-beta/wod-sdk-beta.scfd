@@ -213,7 +213,7 @@ public sealed class ReprocessingTests
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
         (await Subjects(host).ProcessDueAsync()).Should().Be(1);
 
-        var before = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
+        var before = (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow();
 
         before.Base.FormatType.Should().Be("runway");
 
@@ -233,7 +233,7 @@ public sealed class ReprocessingTests
         (await host.ScalarAsync<string>("SELECT prompt_version || '|' || (domains->0->>'node') FROM scfd.post_tags WHERE post_id=@post",
             ("post", saved.Post.Id))).Should().Be("2|style-fashion/womens-fashion", "the done answer for the same content is replaced");
 
-        var retagged = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
+        var retagged = (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow();
 
         retagged.Revision.Should().BeGreaterThan(before.Revision);
         retagged.Base.Tags.Select(tag => tag.Tag).Should().Contain("domain:style-fashion/womens-fashion");
@@ -245,7 +245,7 @@ public sealed class ReprocessingTests
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
         (await host.ScalarAsync<string>("SELECT answer->>'formatType' FROM scfd.post_extractions WHERE post_id=@post", ("post", saved.Post.Id)))
             .Should().Be("festival");
-        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Base.FormatType.Should().Be("festival");
+        (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow().Base.FormatType.Should().Be("festival");
         (await WorkAsync(host, saved.Post.Id, SubjectConstants.WorkKind)).Should().Be(1);
         (await Reruns(host).GetRunAsync(runId)).ValueOrThrow().Remaining.Keys.Should().Equal(SubjectConstants.WorkKind);
 
@@ -325,7 +325,7 @@ public sealed class ReprocessingTests
         (await Reruns(host).GetStatusAsync()).Parked.Should().BeEquivalentTo(
             new Dictionary<string, long> { ["post-tags"] = 1, ["extract-event"] = 1, ["extract-listing"] = 0 });
 
-        PostHost.Value(await host.Posts.MergeAsync(edited.Post.Id, merged.Post.Id));
+        (await host.Posts.MergeAsync(edited.Post.Id, merged.Post.Id)).ValueOrThrow();
         await host.SaveAsync("fw", "2-room flat", "Ijaraga 2 xonali kvartira.");
         host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(TagsHost.Answer(subjectType: "listing", domains: [new { node = "real-estate", primary = true }]));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
@@ -340,10 +340,10 @@ public sealed class ReprocessingTests
     {
         var demand = new SwitchableDemand();
         await using var host = await StartAsync(demand);
-        var tenantContentSource = PostHost.Value(await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var tenantContentSource = (await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("other.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync("other.example") },
-        })).Id;
+        })).ValueOrThrow().Id;
         var pooled = await host.SaveAsync("a", Title, Text);
         var capture = new Capture
         {
@@ -351,7 +351,7 @@ public sealed class ReprocessingTests
             CapturedAtUtc = host.Clock.GetUtcNow(), Body = System.Text.Encoding.UTF8.GetBytes($"{Title} two\n{Text} two"),
             ContentProjection = $"{Title} two\n{Text} two", HttpStatus = 200, ContentType = "text/html",
         };
-        var tenants = PostHost.Value(await host.Posts.SaveCaptureAsync(tenantContentSource, null, capture, PostStoreTests.Envelope($"{Title} two", $"{Text} two")));
+        var tenants = (await host.Posts.SaveCaptureAsync(tenantContentSource, null, capture, PostStoreTests.Envelope($"{Title} two", $"{Text} two"))).ValueOrThrow();
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()), ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(2);
 
@@ -428,7 +428,7 @@ public sealed class ReprocessingTests
         await host.Tags.ProcessDueAsync();
         await Extraction(host).ProcessDueAsync();
         var sent = host.Caller.Requests.Last().User;
-        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
+        var post = (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow();
         var source = host.Scoped.GetServices<IEvalSubjectSource>().Single(candidate => candidate.Prefix == "scfd:post:");
 
         var resolved = await source.ResolveAsync(PostExtractionConstants.EventUseCase, $"scfd:post:{saved.Post.Id:D}@{post.Revision}");
@@ -540,7 +540,7 @@ public sealed class ReprocessingTests
         })).ValueOrThrow();
 
     private static async Task ModeAsync(TagsHost host, Guid contentSourceId, ModelProcessingModeType mode) =>
-        PostHost.Value(await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, mode: mode)).ModelProcessingModeType.Should().Be(mode);
+        (await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, mode: mode)).ValueOrThrow().ModelProcessingModeType.Should().Be(mode);
 
     private static IPostReprocessingBroker Reruns(TagsHost host) => host.Scoped.GetRequiredService<IPostReprocessingBroker>();
 

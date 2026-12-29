@@ -33,7 +33,7 @@ public sealed class ContentSourceCatalogImportTests
     public async Task Import_ShouldBeRefusedAndWriteNothing_ForAnOffSite_AndGoThroughWhenItsEntryIsOn()
     {
         await using var host = await StartAsync();
-        Value(await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven));
+        (await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven)).ValueOrThrow();
         await host.Scoped<PostgresContentSourceCatalogRepository>().SetAsync("marketplace.domtut_uz", false, "subject-1");
 
         var refused = await host.Scoped<MarketplaceListingImporter>().ImportAsync(MarketplaceProfiles.Haven, Search, Listing, default);
@@ -46,7 +46,7 @@ public sealed class ContentSourceCatalogImportTests
 
         await host.Scoped<PostgresContentSourceCatalogRepository>().SetAsync("marketplace.domtut_uz", true, "subject-1");
 
-        Value(await host.Scoped<MarketplaceListingImporter>().ImportAsync(MarketplaceProfiles.Haven, Search, Listing, default));
+        (await host.Scoped<MarketplaceListingImporter>().ImportAsync(MarketplaceProfiles.Haven, Search, Listing, default)).ValueOrThrow();
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.posts")).Should().Be(1, "with the entry on, the same import is stored");
     }
@@ -55,8 +55,8 @@ public sealed class ContentSourceCatalogImportTests
     public async Task Import_ShouldAnswerConflictAndWriteNothing_WhenAnOperatorSuspendedTheSubscription()
     {
         await using var host = await StartAsync();
-        var setup = Value(await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven));
-        Value(await host.Scoped<IDeliveryBroker>().SetStateAsync(setup.Searches.Single(search => search.Key == Search).SubscriptionId, SubscriptionStatus.Suspended));
+        var setup = (await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven)).ValueOrThrow();
+        (await host.Scoped<IDeliveryBroker>().SetStateAsync(setup.Searches.Single(search => search.Key == Search).SubscriptionId, SubscriptionStatus.Suspended)).ValueOrThrow();
 
         var refused = await host.Scoped<MarketplaceListingImporter>().ImportAsync(MarketplaceProfiles.Haven, Search, Listing, default);
 
@@ -80,9 +80,6 @@ public sealed class ContentSourceCatalogImportTests
 
         return new ImportHost(provider, provider.CreateAsyncScope(), database);
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     private sealed class ImportHost(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database) : IAsyncDisposable
     {

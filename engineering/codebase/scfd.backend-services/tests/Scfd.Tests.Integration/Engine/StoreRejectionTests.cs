@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Scfd.Tests.Integration.Posts;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Engine;
@@ -70,10 +71,10 @@ public sealed class StoreRejectionTests
     {
         await using var host = await PostHost.StartAsync();
         var capture = PostStoreTests.Capture(host, "event-1", PostText) with { ExternalKey = "event\u0000-1" };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("The fixture", PostText)));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("The fixture", PostText))).ValueOrThrow();
 
-        var post = PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId,
-            new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 }));
+        var post = (await host.Posts.ObserveLinkAsync(host.ContentSourceId,
+            new() { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 })).ValueOrThrow();
 
         post.Links.Single().CheckCount.Should().Be(1);
     }

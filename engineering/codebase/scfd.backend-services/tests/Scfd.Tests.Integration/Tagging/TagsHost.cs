@@ -83,13 +83,13 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
                 .ApplyPendingAsync("test", CancellationToken.None)).ValueOrThrow();
 
         var host = new TagsHost(provider, provider.CreateAsyncScope(), database, clock, caller);
-        host.TenantId = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).Id;
+        host.TenantId = (await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow().Id;
         host.ContentSourceId = await host.ContentSourceAsync("mstar.uz");
-        host.PipelineId = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        host.PipelineId = (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = host.ContentSourceId,
             Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
-        })).Id;
+        })).ValueOrThrow().Id;
         if (ai && register)
             await host.RegisterPromptAsync();
 
@@ -97,10 +97,10 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     }
 
     internal async Task<Guid> ContentSourceAsync(string handle) =>
-        PostHost.Value(await Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        (await Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
-        })).Id;
+        })).ValueOrThrow().Id;
 
     internal async Task RegisterPromptAsync()
     {
@@ -133,7 +133,7 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
             HttpStatus = 200, ContentType = "text/html",
         };
 
-        return PostHost.Value(await Posts.SaveCaptureAsync(contentSourceId, null, capture, envelope));
+        return (await Posts.SaveCaptureAsync(contentSourceId, null, capture, envelope)).ValueOrThrow();
     }
 
     /// <summary>Builds a schema-valid answer.</summary>

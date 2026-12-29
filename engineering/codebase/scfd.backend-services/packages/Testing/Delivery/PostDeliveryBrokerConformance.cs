@@ -54,10 +54,10 @@ public abstract class PostDeliveryBrokerConformance
     public async Task SaveCapture_ShouldRemainIdempotent_WhenRepeated()
     {
         var context = await ContextAsync();
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context))).ValueOrThrow();
         var capture = Capture("one");
-        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Original")));
-        var repeated = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Original")));
+        var first = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Original"))).ValueOrThrow();
+        var repeated = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Original"))).ValueOrThrow();
 
         repeated.Post.Id.Should().Be(first.Post.Id); repeated.Post.Revision.Should().Be(first.Post.Revision);
         repeated.IsUpdated.Should().BeFalse(); repeated.CaptureId.Should().BeNull();
@@ -72,11 +72,11 @@ public abstract class PostDeliveryBrokerConformance
     public async Task Pull_ShouldResumeStablePayloads_WhenThePostAdvances()
     {
         var context = await ContextAsync();
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context))).ValueOrThrow();
         var capture = Capture("one");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Original")));
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
-            capture with { ContentProjection = "Changed content", CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(1) }, Envelope("Changed")));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Original"))).ValueOrThrow();
+        (await Posts.SaveCaptureAsync(context.ContentSource, null,
+            capture with { ContentProjection = "Changed content", CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(1) }, Envelope("Changed"))).ValueOrThrow();
         var first = await PollAsync(subscription.Id, page => page.HasMore, limit: 1);
 
         first.Data.Should().ContainSingle(); first.HasMore.Should().BeTrue(); first.Data[0].Revision.Should().Be(1);
@@ -87,11 +87,11 @@ public abstract class PostDeliveryBrokerConformance
         second.Data[0].Revision.Should().Be(2);
         second.Data[0].Data!.Value.GetProperty("base").GetProperty("title").GetString().Should().Be("Changed");
 
-        var replay = Value(await Delivery.PullAsync(subscription.Id, limit: 1));
+        var replay = (await Delivery.PullAsync(subscription.Id, limit: 1)).ValueOrThrow();
 
         replay.Data[0].EventId.Should().Be(first.Data[0].EventId);
 
-        var empty = Value(await Delivery.PullAsync(subscription.Id, second.Next));
+        var empty = (await Delivery.PullAsync(subscription.Id, second.Next)).ValueOrThrow();
 
         empty.Data.Should().BeEmpty(); empty.Next.Should().Be(second.Next);
     }
@@ -101,14 +101,14 @@ public abstract class PostDeliveryBrokerConformance
     public async Task Pull_ShouldSendUnmatchedOnce_WhenAHeldPostStopsMatching()
     {
         var context = await ContextAsync();
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context) with { FilterKey = "tag:fashion" }));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context) with { FilterKey = "tag:fashion" })).ValueOrThrow();
         var capture = Capture("unmatched");
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture,
-            Envelope("Fashion fair") with { SourceTags = ["fashion"] }));
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture,
+            Envelope("Fashion fair") with { SourceTags = ["fashion"] })).ValueOrThrow();
         foreach (var (second, title, tagged) in new[] { (1, "Fair report", false), (2, "Fair report, corrected", false), (3, "Fashion fair, new dates", true) })
-            Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
+            (await Posts.SaveCaptureAsync(context.ContentSource, null,
                 capture with { ContentProjection = title, CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(second) },
-                Envelope(title) with { Type = tagged ? PostType.Event : PostType.News, SourceTags = tagged ? ["fashion"] : [] }));
+                Envelope(title) with { Type = tagged ? PostType.Event : PostType.News, SourceTags = tagged ? ["fashion"] : [] })).ValueOrThrow();
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 3);
 
@@ -124,8 +124,8 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var origin = "urn:event:" + Guid.NewGuid().ToString("N");
-        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("one") with { OriginKey = origin }, Envelope("One")));
-        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("two") with { OriginKey = origin }, Envelope("Two")));
+        var first = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("one") with { OriginKey = origin }, Envelope("One"))).ValueOrThrow();
+        var second = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("two") with { OriginKey = origin }, Envelope("Two"))).ValueOrThrow();
 
         second.Post.Id.Should().Be(first.Post.Id); second.Post.Links.Should().HaveCount(2);
         second.Post.FieldSources.Should().ContainKey("title");
@@ -138,8 +138,8 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var page = Capture("page");
-        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, page, Envelope("Page")));
-        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("anchored") with { Url = page.Url + "#comments" }, Envelope("Anchored")));
+        var first = (await Posts.SaveCaptureAsync(context.ContentSource, null, page, Envelope("Page"))).ValueOrThrow();
+        var second = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("anchored") with { Url = page.Url + "#comments" }, Envelope("Anchored"))).ValueOrThrow();
 
         second.Post.Id.Should().Be(first.Post.Id); second.Post.Links.Should().HaveCount(2);
     }
@@ -150,8 +150,8 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         string text = $"The autumn market returns to the old square with forty stalls, music and a workshop for children. {run}";
-        async Task<Guid> SaveAsync(string key, PostType type) => Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
-            Capture(key) with { ContentProjection = text }, Envelope(text) with { Type = type })).Post.Id;
+        async Task<Guid> SaveAsync(string key, PostType type) => (await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Capture(key) with { ContentProjection = text }, Envelope(text) with { Type = type })).ValueOrThrow().Post.Id;
 
         var announcement = await SaveAsync("announcement", PostType.Event);
         var report = await SaveAsync("report", PostType.News);
@@ -168,12 +168,12 @@ public abstract class PostDeliveryBrokerConformance
         var context = await ContextAsync();
         string text = $"The community choir rehearses in the old library hall and welcomes new voices of any age. {run}";
         async Task<Guid> SaveAsync(string key, string day = "2026-11-05", decimal price = 500, string phone = "+998901112233") =>
-            Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture(key) with { ContentProjection = text }, Envelope(text) with
+            (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture(key) with { ContentProjection = text }, Envelope(text) with
             {
                 Dates = [new() { RoleType = DateRoleType.Start, Value = day, PrecisionLevel = DatePrecisionLevel.Day }],
                 Prices = [new() { Amount = price, Currency = "UZS" }],
                 Contacts = [new() { Type = ContactType.Phone, Value = phone }],
-            })).Post.Id;
+            })).ValueOrThrow().Post.Id;
 
         var first = await SaveAsync("first");
         var otherDate = await SaveAsync("other-date", day: "2026-11-12");
@@ -194,8 +194,8 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         string text = $"The autumn market returns to the old square with forty stalls, music and a workshop for children. {run}";
-        async Task<Guid> SaveAsync(string key, LinkRoleType roleType) => Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
-            Capture(key) with { ContentProjection = text, RoleType = roleType }, Envelope(text))).Post.Id;
+        async Task<Guid> SaveAsync(string key, LinkRoleType roleType) => (await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Capture(key) with { ContentProjection = text, RoleType = roleType }, Envelope(text))).ValueOrThrow().Post.Id;
 
         var post = await SaveAsync("post", LinkRoleType.Primary);
         var other = await SaveAsync("other", role);
@@ -212,8 +212,8 @@ public abstract class PostDeliveryBrokerConformance
         var context = await ContextAsync();
         string full = $"The community garden opens its gates on Sunday with seed swaps, soup and a tour of the beds. {run}";
         string brief = $"Seed swap {run[..8]}";
-        async Task<Guid> SaveAsync(string key, string text) => Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
-            Capture(key) with { ContentProjection = $"{key}: {text}" }, Envelope(text))).Post.Id;
+        async Task<Guid> SaveAsync(string key, string text) => (await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Capture(key) with { ContentProjection = $"{key}: {text}" }, Envelope(text))).ValueOrThrow().Post.Id;
 
         (await SaveAsync("garden-board", full)).Should().Be(await SaveAsync("garden-feed", full));
         (await SaveAsync("swap-board", brief)).Should().NotBe(await SaveAsync("swap-feed", brief));
@@ -228,14 +228,14 @@ public abstract class PostDeliveryBrokerConformance
         var uzbek = $"Markaziy bog' yonida ikki xonali kvartira ijaraga beriladi, mebeli bilan, uzoq muddatga. {run}";
         var origin = "urn:ad:" + Guid.NewGuid().ToString("N");
         PostEnvelope In(string code, string text) => Envelope(text) with { Language = new PostLanguage { Code = code } };
-        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
-            Capture("in-english") with { OriginKey = origin, ContentProjection = english }, In("en", english)));
-        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
-            Later(Capture("in-uzbek") with { OriginKey = origin }, uzbek), In("uz", uzbek)));
+        var first = (await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Capture("in-english") with { OriginKey = origin, ContentProjection = english }, In("en", english))).ValueOrThrow();
+        var second = (await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Later(Capture("in-uzbek") with { OriginKey = origin }, uzbek), In("uz", uzbek))).ValueOrThrow();
         (second.Post.Id, second.Post.Base.Language!.Code).Should().Be((first.Post.Id, "uz"), "the newer reading is the post's text");
 
-        var copy = Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
-            Capture("english-copy") with { ContentProjection = "copy: " + english }, In("en", english)));
+        var copy = (await Posts.SaveCaptureAsync(context.ContentSource, null,
+            Capture("english-copy") with { ContentProjection = "copy: " + english }, In("en", english))).ValueOrThrow();
 
         copy.Post.Id.Should().Be(first.Post.Id);
     }
@@ -246,12 +246,12 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("evidence");
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Evidence")));
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Evidence"))).ValueOrThrow();
 
         foreach (var (minute, image) in new[] { (1, "first"), (2, "second") })
         {
-            var repeated = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(minute) },
-                Envelope("Evidence") with { Media = [new() { Type = MediaType.Image, Url = $"https://fixture.example/{run}/{image}.jpg" }], Flags = [$"source_warning:{image}"] }));
+            var repeated = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(minute) },
+                Envelope("Evidence") with { Media = [new() { Type = MediaType.Image, Url = $"https://fixture.example/{run}/{image}.jpg" }], Flags = [$"source_warning:{image}"] })).ValueOrThrow();
 
             repeated.IsUpdated.Should().BeFalse(); repeated.Post.Revision.Should().Be(saved.Post.Revision);
             repeated.Post.Base.Media.Should().ContainSingle().Which.Url.Should().EndWith($"/{image}.jpg");
@@ -260,7 +260,7 @@ public abstract class PostDeliveryBrokerConformance
 
         await AnswerTagsAsync(saved.Post.Id);
 
-        Value(await Posts.GetPostAsync(saved.Post.Id)).Base.Flags.Should().Equal("source_warning:second");
+        (await Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow().Base.Flags.Should().Equal("source_warning:second");
     }
 
     /// <summary>A new link does not join posts that were unmerged, though it matches one of them.</summary>
@@ -269,12 +269,12 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var kept = Capture("kept");
-        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, kept, Envelope("Kept")));
-        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("parted"), Envelope("Parted")));
-        var merge = Value(await Posts.MergeAsync(first.Post.Id, second.Post.Id));
-        Value(await Posts.UnmergeAsync(merge.Id));
+        var first = (await Posts.SaveCaptureAsync(context.ContentSource, null, kept, Envelope("Kept"))).ValueOrThrow();
+        var second = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("parted"), Envelope("Parted"))).ValueOrThrow();
+        var merge = (await Posts.MergeAsync(first.Post.Id, second.Post.Id)).ValueOrThrow();
+        (await Posts.UnmergeAsync(merge.Id)).ValueOrThrow();
 
-        var third = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("third") with { Url = kept.Url }, Envelope("Third")));
+        var third = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("third") with { Url = kept.Url }, Envelope("Third"))).ValueOrThrow();
 
         third.Post.Id.Should().NotBe(first.Post.Id).And.NotBe(second.Post.Id);
     }
@@ -285,12 +285,12 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var kept = Capture("kept-twice");
-        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, kept, Envelope("Kept twice")));
-        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("parted-twice"), Envelope("Parted twice")));
-        Value(await Posts.UnmergeAsync(Value(await Posts.MergeAsync(first.Post.Id, second.Post.Id)).Id));
-        Value(await Posts.MergeAsync(first.Post.Id, second.Post.Id));
+        var first = (await Posts.SaveCaptureAsync(context.ContentSource, null, kept, Envelope("Kept twice"))).ValueOrThrow();
+        var second = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("parted-twice"), Envelope("Parted twice"))).ValueOrThrow();
+        (await Posts.UnmergeAsync((await Posts.MergeAsync(first.Post.Id, second.Post.Id)).ValueOrThrow().Id)).ValueOrThrow();
+        (await Posts.MergeAsync(first.Post.Id, second.Post.Id)).ValueOrThrow();
 
-        var third = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("third-twice") with { Url = kept.Url }, Envelope("Third twice")));
+        var third = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("third-twice") with { Url = kept.Url }, Envelope("Third twice"))).ValueOrThrow();
 
         third.Post.Id.Should().Be(first.Post.Id);
     }
@@ -301,10 +301,10 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("checked-by-run");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Checked by run")));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Checked by run"))).ValueOrThrow();
         var check = await AddRunAsync(context.ContentSource, context.Pipeline, WorkType.Check);
 
-        var link = Value(await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture), check)).Links.Should().ContainSingle().Subject;
+        var link = (await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture), check)).ValueOrThrow().Links.Should().ContainSingle().Subject;
 
         (link.LastCheckRunId, link.LastCheckRunType).Should().Be(((Guid?)check, (WorkType?)WorkType.Check));
     }
@@ -347,11 +347,11 @@ public abstract class PostDeliveryBrokerConformance
         var context = await ContextAsync();
         var other = await ContextAsync();
         var capture = Capture("observed");
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Observed")));
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Observed"))).ValueOrThrow();
         var foreign = await AddRunAsync(other.ContentSource, other.Pipeline, WorkType.Check);
 
         Error(await Posts.ObserveLinkAsync(context.ContentSource, Missing(capture), foreign)).Type.Should().Be(AppErrorType.Validation);
-        Value(await Posts.GetPostAsync(saved.Post.Id)).Status.Should().Be(PostStatus.Live);
+        (await Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow().Status.Should().Be(PostStatus.Live);
     }
 
     /// <summary>A merge can restore its original links without destroying either post identity.</summary>
@@ -359,15 +359,15 @@ public abstract class PostDeliveryBrokerConformance
     public async Task Unmerge_ShouldRestoreLinkMembership_WhenTheMergeWasWrong()
     {
         var context = await ContextAsync();
-        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("first"), Envelope("First")));
-        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("second"), Envelope("Second")));
-        var merge = Value(await Posts.MergeAsync(first.Post.Id, second.Post.Id));
+        var first = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("first"), Envelope("First"))).ValueOrThrow();
+        var second = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("second"), Envelope("Second"))).ValueOrThrow();
+        var merge = (await Posts.MergeAsync(first.Post.Id, second.Post.Id)).ValueOrThrow();
 
-        Value(await Posts.GetPostAsync(first.Post.Id)).Links.Should().HaveCount(2);
-        Value(await Posts.UnmergeAsync(merge.Id)).IsUndone.Should().BeTrue();
-        Value(await Posts.GetPostAsync(first.Post.Id)).Links.Should().ContainSingle();
-        Value(await Posts.GetPostAsync(second.Post.Id)).Links.Should().ContainSingle();
-        Value(await Posts.UnmergeAsync(merge.Id)).IsUndone.Should().BeTrue();
+        (await Posts.GetPostAsync(first.Post.Id)).ValueOrThrow().Links.Should().HaveCount(2);
+        (await Posts.UnmergeAsync(merge.Id)).ValueOrThrow().IsUndone.Should().BeTrue();
+        (await Posts.GetPostAsync(first.Post.Id)).ValueOrThrow().Links.Should().ContainSingle();
+        (await Posts.GetPostAsync(second.Post.Id)).ValueOrThrow().Links.Should().ContainSingle();
+        (await Posts.UnmergeAsync(merge.Id)).ValueOrThrow().IsUndone.Should().BeTrue();
     }
 
     /// <summary>Direct absence needs another check, while old captured evidence cannot revive a missing post.</summary>
@@ -376,11 +376,11 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("removed");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Removed")));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Removed"))).ValueOrThrow();
         var missing = new LinkObservation { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing)).Status.Should().Be(PostStatus.Suspect);
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing)).Status.Should().Be(PostStatus.Gone);
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Removed"))).Post.Status.Should().Be(PostStatus.Gone);
+        (await Posts.ObserveLinkAsync(context.ContentSource, missing)).ValueOrThrow().Status.Should().Be(PostStatus.Suspect);
+        (await Posts.ObserveLinkAsync(context.ContentSource, missing)).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Removed"))).ValueOrThrow().Post.Status.Should().Be(PostStatus.Gone);
     }
 
     /// <summary>A gone post returns on a capture newer than its gone state; an older one keeps it gone.</summary>
@@ -388,25 +388,25 @@ public abstract class PostDeliveryBrokerConformance
     public async Task SaveCapture_ShouldRelistAGonePost_WhenANewerCaptureArrives()
     {
         var context = await ContextAsync();
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context))).ValueOrThrow();
         var capture = Capture("relisted");
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Relisted")));
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Relisted"))).ValueOrThrow();
         var missing = new LinkObservation { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 };
 
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing)).Status.Should().Be(PostStatus.Suspect);
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing)).Status.Should().Be(PostStatus.Gone);
+        (await Posts.ObserveLinkAsync(context.ContentSource, missing)).ValueOrThrow().Status.Should().Be(PostStatus.Suspect);
+        (await Posts.ObserveLinkAsync(context.ContentSource, missing)).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
 
-        var stale = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { ContentProjection = "Stale copy" }, Envelope("Stale copy")));
+        var stale = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { ContentProjection = "Stale copy" }, Envelope("Stale copy"))).ValueOrThrow();
 
         stale.IsUpdated.Should().BeFalse(); stale.Post.Status.Should().Be(PostStatus.Gone);
 
         var newer = capture with { CapturedAtUtc = Clock.UtcNow.AddMinutes(1) };
-        var relisted = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, newer, Envelope("Relisted")));
+        var relisted = (await Posts.SaveCaptureAsync(context.ContentSource, null, newer, Envelope("Relisted"))).ValueOrThrow();
 
         relisted.Post.Id.Should().Be(saved.Post.Id); relisted.IsUpdated.Should().BeFalse();
         relisted.Post.Status.Should().Be(PostStatus.Live);
         relisted.Post.Links.Should().ContainSingle().Which.Status.Should().Be(LinkStatus.Relisted);
-        Value(await Posts.GetPostAsync(saved.Post.Id)).Status.Should().Be(PostStatus.Live);
+        (await Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow().Status.Should().Be(PostStatus.Live);
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 4);
 
@@ -421,12 +421,12 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("late-present");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Late present")));
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Late present"))).ValueOrThrow();
+        (await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 10))).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
 
         var late = capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5) };
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, late, Envelope("Late present")));
-        var observed = Value(await Posts.ObserveLinkAsync(context.ContentSource, Present(late)));
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, late, Envelope("Late present"))).ValueOrThrow();
+        var observed = (await Posts.ObserveLinkAsync(context.ContentSource, Present(late))).ValueOrThrow();
 
         observed.Status.Should().Be(PostStatus.Gone);
         observed.Links.Should().ContainSingle().Which.Status.Should().Be(LinkStatus.Gone);
@@ -442,9 +442,9 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("late-gone");
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(10) }, Envelope("Late gone")));
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(10) }, Envelope("Late gone"))).ValueOrThrow();
 
-        var observed = Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 5)));
+        var observed = (await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 5))).ValueOrThrow();
 
         observed.Status.Should().Be(PostStatus.Live);
         observed.Revision.Should().Be(saved.Post.Revision);
@@ -462,10 +462,10 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("read-after");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(-20) }, Envelope("Read after")));
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: -10))).Status.Should().Be(PostStatus.Gone);
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(-20) }, Envelope("Read after"))).ValueOrThrow();
+        (await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: -10))).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
 
-        var restored = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(-5) }, Envelope("Read after")));
+        var restored = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(-5) }, Envelope("Read after"))).ValueOrThrow();
 
         restored.Post.Status.Should().Be(PostStatus.Live);
         restored.Post.Links.Should().ContainSingle().Which.Status.Should().Be(LinkStatus.Relisted);
@@ -477,13 +477,13 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("one-restore");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("One restore")));
-        var gone = Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 5)));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("One restore"))).ValueOrThrow();
+        var gone = (await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 5))).ValueOrThrow();
 
         // Ticks below a microsecond, which PostgreSQL does not keep.
         var read = capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(10).AddTicks(7) };
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, read, Envelope("One restore"))).Post.Revision.Should().Be(gone.Revision + 1);
-        var observed = Value(await Posts.ObserveLinkAsync(context.ContentSource, Present(read)));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, read, Envelope("One restore"))).ValueOrThrow().Post.Revision.Should().Be(gone.Revision + 1);
+        var observed = (await Posts.ObserveLinkAsync(context.ContentSource, Present(read))).ValueOrThrow();
 
         observed.Revision.Should().Be(gone.Revision + 1);
         var link = observed.Links.Should().ContainSingle().Subject;
@@ -491,7 +491,7 @@ public abstract class PostDeliveryBrokerConformance
         link.CheckCount.Should().Be(2, "the read is recorded as a check of the link");
         link.LastCheckOutcomeType.Should().Be(LinkSignalType.Present);
 
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, Present(read) with { ObservedAtUtc = read.CapturedAtUtc.AddMinutes(1) }))
+        (await Posts.ObserveLinkAsync(context.ContentSource, Present(read) with { ObservedAtUtc = read.CapturedAtUtc.AddMinutes(1) })).ValueOrThrow()
             .Links[0].Status.Should().Be(LinkStatus.Live, "a later sighting settles the return");
     }
 
@@ -501,12 +501,12 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("sent-twice");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Sent twice")));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Sent twice"))).ValueOrThrow();
         var missing = Gone(capture, minutes: 5) with { Reason = "direct_404", HttpStatus = 404 };
 
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing)).Status.Should().Be(PostStatus.Suspect);
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing)).Status.Should().Be(PostStatus.Suspect);
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing with { ObservedAtUtc = missing.ObservedAtUtc!.Value.AddMinutes(5) }))
+        (await Posts.ObserveLinkAsync(context.ContentSource, missing)).ValueOrThrow().Status.Should().Be(PostStatus.Suspect);
+        (await Posts.ObserveLinkAsync(context.ContentSource, missing)).ValueOrThrow().Status.Should().Be(PostStatus.Suspect);
+        (await Posts.ObserveLinkAsync(context.ContentSource, missing with { ObservedAtUtc = missing.ObservedAtUtc!.Value.AddMinutes(5) })).ValueOrThrow()
             .Status.Should().Be(PostStatus.Gone);
     }
 
@@ -516,7 +516,7 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("local-time");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Local time")));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Local time"))).ValueOrThrow();
 
         Error(await Posts.ObserveLinkAsync(context.ContentSource,
             Present(capture) with { ObservedAtUtc = capture.CapturedAtUtc.ToOffset(TimeSpan.FromHours(5)) })).Type.Should().Be(AppErrorType.Validation);
@@ -528,14 +528,14 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("ahead");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Ahead")));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Ahead"))).ValueOrThrow();
         LinkObservation Ahead(double minutes) => Gone(capture, minutes: 0) with { ObservedAtUtc = Clock.UtcNow.AddMinutes(minutes) };
 
         var refused = Error(await Posts.ObserveLinkAsync(context.ContentSource, Ahead(minutes: 6)));
 
         refused.Type.Should().Be(AppErrorType.Validation);
         refused.Message.Should().Be("ObservedAtUtc is more than 5 minutes ahead of the store's clock.");
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, Ahead(minutes: 4))).Status.Should().Be(PostStatus.Gone, "the refused one left nothing behind");
+        (await Posts.ObserveLinkAsync(context.ContentSource, Ahead(minutes: 4))).ValueOrThrow().Status.Should().Be(PostStatus.Gone, "the refused one left nothing behind");
     }
 
     /// <summary>An older read never replaces a newer one, though the newer one found nothing changed.</summary>
@@ -544,11 +544,11 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("unchanged");
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Price 500")));
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(10) }, Envelope("Price 500")));
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Price 500"))).ValueOrThrow();
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(10) }, Envelope("Price 500"))).ValueOrThrow();
 
-        var late = Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
-            capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = "interim" }, Envelope("Price 700")));
+        var late = (await Posts.SaveCaptureAsync(context.ContentSource, null,
+            capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = "interim" }, Envelope("Price 700"))).ValueOrThrow();
 
         late.IsUpdated.Should().BeFalse(); late.CaptureId.Should().BeNull();
         late.Post.Revision.Should().Be(saved.Post.Revision);
@@ -561,11 +561,11 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("checked-later");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Price 500")));
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, Present(capture) with { ObservedAtUtc = capture.CapturedAtUtc.AddMinutes(10) }));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Price 500"))).ValueOrThrow();
+        (await Posts.ObserveLinkAsync(context.ContentSource, Present(capture) with { ObservedAtUtc = capture.CapturedAtUtc.AddMinutes(10) })).ValueOrThrow();
 
-        var late = Value(await Posts.SaveCaptureAsync(context.ContentSource, null,
-            capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = "changed" }, Envelope("Price 450")));
+        var late = (await Posts.SaveCaptureAsync(context.ContentSource, null,
+            capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = "changed" }, Envelope("Price 450"))).ValueOrThrow();
 
         late.IsUpdated.Should().BeTrue();
         late.Post.Base.Title.Should().Be("Price 450");
@@ -578,19 +578,19 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("last-text");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Price 500")));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Price 500"))).ValueOrThrow();
         var missing = Gone(capture, minutes: 10) with { Reason = "direct_404", HttpStatus = 404 };
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing)).Status.Should().Be(PostStatus.Suspect);
+        (await Posts.ObserveLinkAsync(context.ContentSource, missing)).ValueOrThrow().Status.Should().Be(PostStatus.Suspect);
 
         var last = capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = "changed" };
-        var late = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, last, Envelope("Price 450")));
-        var replayed = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, last, Envelope("Price 450")));
+        var late = (await Posts.SaveCaptureAsync(context.ContentSource, null, last, Envelope("Price 450"))).ValueOrThrow();
+        var replayed = (await Posts.SaveCaptureAsync(context.ContentSource, null, last, Envelope("Price 450"))).ValueOrThrow();
 
         late.Post.Base.Title.Should().Be("Price 450");
         late.Post.Status.Should().Be(PostStatus.Suspect);
         late.Post.Links[0].LastSeenAtUtc.Should().Be(last.CapturedAtUtc.ToMicroseconds());
         replayed.IsUpdated.Should().BeFalse(); replayed.Post.Revision.Should().Be(late.Post.Revision);
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, missing with { ObservedAtUtc = missing.ObservedAtUtc!.Value.AddMinutes(5) }))
+        (await Posts.ObserveLinkAsync(context.ContentSource, missing with { ObservedAtUtc = missing.ObservedAtUtc!.Value.AddMinutes(5) })).ValueOrThrow()
             .Status.Should().Be(PostStatus.Gone, "the earlier read does not restart the count of absences");
     }
 
@@ -600,11 +600,11 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("suspect");
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Suspect")));
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 5) with { Reason = "direct_404", HttpStatus = 404 }))
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Suspect"))).ValueOrThrow();
+        (await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 5) with { Reason = "direct_404", HttpStatus = 404 })).ValueOrThrow()
             .Status.Should().Be(PostStatus.Suspect);
 
-        var seen = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(10) }, Envelope("Suspect")));
+        var seen = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(10) }, Envelope("Suspect"))).ValueOrThrow();
 
         seen.Post.Status.Should().Be(PostStatus.Live);
         seen.Post.Links.Should().ContainSingle().Which.Status.Should().Be(LinkStatus.Live);
@@ -618,12 +618,12 @@ public abstract class PostDeliveryBrokerConformance
         var former = $"Two-room flat for rent near the park, furnished, long term only, call after six in the evening. {run}";
         var current = $"Парк ёнида икки хонали квартира ижарага берилади, мебели билан, фақат узоқ муддатга. {run}";
         var capture = Capture("left-language") with { ContentProjection = former };
-        var first = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope(former) with { Language = new PostLanguage { Code = "en" } }));
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = current },
-            Envelope(current) with { Language = new PostLanguage { Code = "uz" } })).Post.Id.Should().Be(first.Post.Id);
+        var first = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope(former) with { Language = new PostLanguage { Code = "en" } })).ValueOrThrow();
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = current },
+            Envelope(current) with { Language = new PostLanguage { Code = "uz" } })).ValueOrThrow().Post.Id.Should().Be(first.Post.Id);
 
-        var second = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("new-ad") with { ContentProjection = former },
-            Envelope(former) with { Language = new PostLanguage { Code = "en" } }));
+        var second = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("new-ad") with { ContentProjection = former },
+            Envelope(former) with { Language = new PostLanguage { Code = "en" } })).ValueOrThrow();
 
         second.Post.Id.Should().NotBe(first.Post.Id);
     }
@@ -633,8 +633,8 @@ public abstract class PostDeliveryBrokerConformance
     public async Task Subscribe_ShouldBackfillLivePosts_WhenConsumerJoins()
     {
         var context = await ContextAsync();
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("existing"), Envelope("Existing")));
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("existing"), Envelope("Existing"))).ValueOrThrow();
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context))).ValueOrThrow();
         var page = await PollAsync(subscription.Id, page => page.Data.Count == 1);
 
         page.Data.Should().ContainSingle();
@@ -648,14 +648,14 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var declaration = Declaration(context) with { FilterKey = "tag:fashion", Context = new Dictionary<string, string> { ["catalog"] = "one", ["search"] = "flats" } };
-        var held = Value(await Delivery.SubscribeAsync(declaration));
+        var held = (await Delivery.SubscribeAsync(declaration)).ValueOrThrow();
 
         Error(await Delivery.SubscribeAsync(declaration)).Type.Should().Be(AppErrorType.Conflict);
         Error(await Delivery.SubscribeAsync(declaration with { BackfillModeType = BackfillModeType.None })).Type
             .Should().Be(AppErrorType.Conflict, "the backfill only sets where a log starts");
-        var neighbour = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "posts-next-" + Guid.NewGuid().ToString("N"), Name = "Posts neighbour" }));
-        Value(await Delivery.SubscribeAsync(declaration with { TenantId = neighbour.Id })).TenantId.Should().Be(neighbour.Id, "the first tenant's row is not its own");
-        Value(await Delivery.SetStateAsync(held.Id, SubscriptionStatus.Suspended));
+        var neighbour = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "posts-next-" + Guid.NewGuid().ToString("N"), Name = "Posts neighbour" })).ValueOrThrow();
+        (await Delivery.SubscribeAsync(declaration with { TenantId = neighbour.Id })).ValueOrThrow().TenantId.Should().Be(neighbour.Id, "the first tenant's row is not its own");
+        (await Delivery.SetStateAsync(held.Id, SubscriptionStatus.Suspended)).ValueOrThrow();
         Error(await Delivery.SubscribeAsync(declaration)).Type.Should().Be(AppErrorType.Conflict, "a suspended one can be turned on again");
         // Each of these receives something else, so it is a subscription of its own.
         foreach (var other in new[]
@@ -664,11 +664,11 @@ public abstract class PostDeliveryBrokerConformance
             declaration with { Schema = PostEnvelopeConstants.EventSchema },
             declaration with { Context = new Dictionary<string, string> { ["catalog"] = "one", ["search"] = "houses" } },
         })
-            Value(await Delivery.SubscribeAsync(other)).Id.Should().NotBe(held.Id);
-        Value(await Delivery.ListSubscriptionsAsync(context.Tenant)).Should().HaveCount(4);
+            (await Delivery.SubscribeAsync(other)).ValueOrThrow().Id.Should().NotBe(held.Id);
+        (await Delivery.ListSubscriptionsAsync(context.Tenant)).ValueOrThrow().Should().HaveCount(4);
 
-        Value(await Delivery.SetStateAsync(held.Id, SubscriptionStatus.Archived));
-        Value(await Delivery.SubscribeAsync(declaration)).Id.Should().NotBe(held.Id);
+        (await Delivery.SetStateAsync(held.Id, SubscriptionStatus.Archived)).ValueOrThrow();
+        (await Delivery.SubscribeAsync(declaration)).ValueOrThrow().Id.Should().NotBe(held.Id);
     }
 
     /// <summary>Opaque cursor ownership is checked by every form.</summary>
@@ -676,13 +676,13 @@ public abstract class PostDeliveryBrokerConformance
     public async Task Read_ShouldRejectAnotherSubscriptionsCursor()
     {
         var context = await ContextAsync();
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("private"), Envelope("Private")));
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture("private"), Envelope("Private"))).ValueOrThrow();
 
         Error(await Posts.GetPostAsync(Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
 
-        var first = Value(await Delivery.SubscribeAsync(Declaration(context)));
-        var second = Value(await Delivery.SubscribeAsync(Declaration(context) with { Context = new Dictionary<string, string> { ["copy"] = "second" } }));
-        var cursor = Value(await Delivery.PullAsync(first.Id)).Next;
+        var first = (await Delivery.SubscribeAsync(Declaration(context))).ValueOrThrow();
+        var second = (await Delivery.SubscribeAsync(Declaration(context) with { Context = new Dictionary<string, string> { ["copy"] = "second" } })).ValueOrThrow();
+        var cursor = (await Delivery.PullAsync(first.Id)).ValueOrThrow().Next;
 
         Error(await Delivery.PullAsync(second.Id, cursor)).Type.Should().Be(AppErrorType.Validation);
         Error(await Delivery.PullAsync(second.Id, limit: 0)).Type.Should().Be(AppErrorType.Validation);
@@ -703,12 +703,12 @@ public abstract class PostDeliveryBrokerConformance
     public async Task Pull_ShouldSendNoUpdate_WhenOnlyTagsChangedAndTheFilterIgnoresThem()
     {
         var context = await ContextAsync();
-        var quiet = Value(await Delivery.SubscribeAsync(Declaration(context) with { FilterKey = TagQuietFilter.Key }));
-        var every = Value(await Delivery.SubscribeAsync(Declaration(context)));
+        var quiet = (await Delivery.SubscribeAsync(Declaration(context) with { FilterKey = TagQuietFilter.Key })).ValueOrThrow();
+        var every = (await Delivery.SubscribeAsync(Declaration(context))).ValueOrThrow();
         var capture = Capture("tagged");
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Tagged")));
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Tagged"))).ValueOrThrow();
         await AnswerTagsAsync(saved.Post.Id);
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Later(capture, "Retitled"), Envelope("Retitled")));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, Later(capture, "Retitled"), Envelope("Retitled"))).ValueOrThrow();
 
         (await PollAsync(every.Id, page => page.Data.Count >= 3)).Data.Select(item => item.Revision).Should().Equal(1, 2, 3);
         (await PollAsync(quiet.Id, page => page.Data.Count >= 2)).Data.Select(item => (item.Type, item.Revision))
@@ -735,14 +735,14 @@ public abstract class PostDeliveryBrokerConformance
         switch (write)
         {
             case "the sibling's check run finds it gone":
-                Value(await Posts.ObserveLinkAsync(siblings.ContentSource, gone, await AddRunAsync(siblings.ContentSource, siblings.Second, WorkType.Check))).Status.Should().Be(PostStatus.Gone);
+                (await Posts.ObserveLinkAsync(siblings.ContentSource, gone, await AddRunAsync(siblings.ContentSource, siblings.Second, WorkType.Check))).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
                 break;
             case "the sibling's refresh run reads a new revision":
-                Value(await Posts.SaveCaptureAsync(siblings.ContentSource, await AddRunAsync(siblings.ContentSource, siblings.Second, WorkType.Refresh), Later(capture, "Changed"), Envelope("Changed"))).IsUpdated.Should().BeTrue();
+                (await Posts.SaveCaptureAsync(siblings.ContentSource, await AddRunAsync(siblings.ContentSource, siblings.Second, WorkType.Refresh), Later(capture, "Changed"), Envelope("Changed"))).ValueOrThrow().IsUpdated.Should().BeTrue();
                 break;
             case "a tag answer": await AnswerTagsAsync(saved.Post.Id); break;
-            case "an observation without a run": Value(await Posts.ObserveLinkAsync(siblings.ContentSource, gone)).Status.Should().Be(PostStatus.Gone); break;
-            case "a capture without a run": Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(capture, "Changed"), Envelope("Changed"))).IsUpdated.Should().BeTrue(); break;
+            case "an observation without a run": (await Posts.ObserveLinkAsync(siblings.ContentSource, gone)).ValueOrThrow().Status.Should().Be(PostStatus.Gone); break;
+            case "a capture without a run": (await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(capture, "Changed"), Envelope("Changed"))).ValueOrThrow().IsUpdated.Should().BeTrue(); break;
             default: second = await SubscribeAsync(siblings, siblings.Second, BackfillModeType.Live); break;
         }
         var mark = await FindAsync(siblings, siblings.Second, Capture("mark"), "Mark");
@@ -765,7 +765,7 @@ public abstract class PostDeliveryBrokerConformance
             (await FindAsync(siblings, siblings.Second, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(second) }, "Shared")).IsUpdated.Should().BeFalse();
         await FindAsync(siblings, siblings.Second, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddSeconds(-1) }, "Shared");
         var late = await SubscribeAsync(siblings, siblings.Second, BackfillModeType.Live);
-        Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(capture, "Changed"), Envelope("Changed")));
+        (await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(capture, "Changed"), Envelope("Changed"))).ValueOrThrow();
 
         foreach (var (subscription, reason) in new[] { (siblings.FirstSubscription, "ingest"), (siblings.SecondSubscription, "ingest"), (late, "backfill") })
         {
@@ -801,7 +801,7 @@ public abstract class PostDeliveryBrokerConformance
         var capture = Capture("back");
         var saved = await FindAsync(siblings, siblings.First, capture, "Back");
         await FindAsync(siblings, siblings.Second, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1) }, "Back");
-        Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+        (await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
         var first = await SubscribeAsync(siblings, siblings.First, BackfillModeType.Live);
         var second = await SubscribeAsync(siblings, siblings.Second, BackfillModeType.Live);
 
@@ -822,7 +822,7 @@ public abstract class PostDeliveryBrokerConformance
         string origin = "urn:ad:" + Guid.NewGuid().ToString("N");
         var capture = Capture("removed") with { OriginKey = origin };
         var saved = await FindAsync(siblings, siblings.First, capture, "One ad");
-        Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+        (await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
         var late = await SubscribeAsync(siblings, siblings.First, BackfillModeType.Live);
 
         var reposted = await FindAsync(siblings, siblings.Second, Capture("reposted") with { OriginKey = origin }, "One ad");
@@ -843,7 +843,7 @@ public abstract class PostDeliveryBrokerConformance
         var capture = Capture("returning-link") with { OriginKey = origin };
         var saved = await FindAsync(siblings, siblings.First, capture, "One ad");
         await FindAsync(siblings, siblings.First, Capture("standing-link") with { OriginKey = origin }, "One ad");
-        Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Live, "the other link stands");
+        (await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).ValueOrThrow().Status.Should().Be(PostStatus.Live, "the other link stands");
         var unseen = await SubscribeAsync(siblings, siblings.First, BackfillModeType.None);
 
         var returned = await FindAsync(siblings, siblings.First, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(20) }, "One ad");
@@ -871,7 +871,7 @@ public abstract class PostDeliveryBrokerConformance
             (Missing(capture), LinkStatus.Suspect), (SeenAgain(capture), LinkStatus.Live),
         })
         {
-            var post = Value(await Posts.ObserveLinkAsync(siblings.ContentSource, check));
+            var post = (await Posts.ObserveLinkAsync(siblings.ContentSource, check)).ValueOrThrow();
             (post.Status, post.Links.Single(item => item.Id == saved.LinkId).Status).Should().Be((PostStatus.Live, link), "the other link stands");
         }
         var mark = await FindAsync(siblings, siblings.First, Capture("mark"), "Mark");
@@ -892,15 +892,15 @@ public abstract class PostDeliveryBrokerConformance
         var siblings = await SiblingsAsync();
         var (gone, live) = (Capture("gone"), Capture("live"));
         var survivor = await FindAsync(siblings, siblings.First, gone, "Gone");
-        Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(gone, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+        (await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(gone, minutes: 10))).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
         var loser = await FindAsync(siblings, siblings.Second, live, "Live");
         if (reason is not null)
-            Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Missing(live) with { Reason = reason })).Status.Should().Be(status);
+            (await Posts.ObserveLinkAsync(siblings.ContentSource, Missing(live) with { Reason = reason })).ValueOrThrow().Status.Should().Be(status);
         var late = await SubscribeAsync(siblings, siblings.First, BackfillModeType.Live);
 
-        Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
+        (await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id)).ValueOrThrow();
 
-        Value(await Posts.GetPostAsync(survivor.Post.Id)).Status.Should().Be(status);
+        (await Posts.GetPostAsync(survivor.Post.Id)).ValueOrThrow().Status.Should().Be(status);
         (await PollAsync(late, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type)).Should().Equal((survivor.Post.Id, DeliveryEventType.PostNew));
         (await PollAsync(siblings.SecondSubscription, page => page.Data.Any(item => item.PostId == survivor.Post.Id))).Data
             .Where(item => item.PostId == survivor.Post.Id).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew);
@@ -919,13 +919,13 @@ public abstract class PostDeliveryBrokerConformance
         var capture = Capture("survivor");
         var survivor = await FindAsync(siblings, siblings.First, capture, "Survivor");
         if (survivorStatus == PostStatus.Gone)
-            Value(await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
+            (await Posts.ObserveLinkAsync(siblings.ContentSource, Gone(capture, minutes: 10))).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
         var loser = await FindAsync(siblings, siblings.Second, Capture("live"), "Live");
-        var merge = Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
+        var merge = (await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id)).ValueOrThrow();
         var first = await SubscribeAsync(siblings, siblings.First, BackfillModeType.None);
         var second = await SubscribeAsync(siblings, siblings.Second, BackfillModeType.None);
 
-        Value(await Posts.UnmergeAsync(merge.Id));
+        (await Posts.UnmergeAsync(merge.Id)).ValueOrThrow();
         var mark = await FindAsync(siblings, siblings.First, Capture("mark"), "Mark");
 
         (await PollAsync(first, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type)).Should().Equal((mark.Post.Id, DeliveryEventType.PostNew));
@@ -943,14 +943,14 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("while-gone");
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("While gone")));
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 10))).Status.Should().Be(PostStatus.Gone);
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("While gone"))).ValueOrThrow();
+        (await Posts.ObserveLinkAsync(context.ContentSource, Gone(capture, minutes: 10))).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context))).ValueOrThrow();
 
         if (write == "a tag answer") await AnswerTagsAsync(saved.Post.Id);
         else
-            Value(await Posts.SaveCaptureAsync(context.ContentSource, null, Later(capture, "Last text"), Envelope("Last text"))).Post.Status.Should().Be(PostStatus.Gone);
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture))).Status.Should().Be(PostStatus.Live);
+            (await Posts.SaveCaptureAsync(context.ContentSource, null, Later(capture, "Last text"), Envelope("Last text"))).ValueOrThrow().Post.Status.Should().Be(PostStatus.Gone);
+        (await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture))).ValueOrThrow().Status.Should().Be(PostStatus.Live);
 
         var item = (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Subject;
 
@@ -963,18 +963,18 @@ public abstract class PostDeliveryBrokerConformance
     public async Task DeclarePipeline_ShouldOwnTheLinksOfItsSource_ThatOnlyImportsBrought()
     {
         var siblings = await SiblingsAsync();
-        async Task<Guid> DeclareAsync(string name) => Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        async Task<Guid> DeclareAsync(string name) => (await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = siblings.ContentSource, Name = name, Scope = new PipelineScope { Url = $"https://{siblings.Host}/{name}" },
-        })).Id;
+        })).ValueOrThrow().Id;
         var imported = Capture("imported");
         var found = Capture("found");
-        var saved = Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, imported, Envelope("Imported")));
+        var saved = (await Posts.SaveCaptureAsync(siblings.ContentSource, null, imported, Envelope("Imported"))).ValueOrThrow();
         await FindAsync(siblings, siblings.First, found, "Found");
-        Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(found, "Found, then imported"), Envelope("Found, then imported")));
+        (await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(found, "Found, then imported"), Envelope("Found, then imported"))).ValueOrThrow();
 
         var late = await SubscribeAsync(siblings, await DeclareAsync("late"), BackfillModeType.Live);
-        Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(imported, "Imported again"), Envelope("Imported again")));
+        (await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(imported, "Imported again"), Envelope("Imported again"))).ValueOrThrow();
 
         (await PollAsync(late, page => page.Data.Count >= 2)).Data.Select(item => (item.PostId, item.Type, item.Reason))
             .Should().Equal((saved.Post.Id, DeliveryEventType.PostNew, "backfill"), (saved.Post.Id, DeliveryEventType.PostChanged, "ingest"));
@@ -984,7 +984,7 @@ public abstract class PostDeliveryBrokerConformance
         var again = await SubscribeAsync(siblings, siblings.Second, BackfillModeType.Live);
 
         (await PollAsync(again, page => page.Data.Count >= 1)).Data.Select(item => item.PostId).Should().Equal([saved.Post.Id], "a pipeline keeps the links it owned before a run found them");
-        Value(await Delivery.PullAsync(last)).Data.Should().BeEmpty("a run has found both links by now");
+        (await Delivery.PullAsync(last)).ValueOrThrow().Data.Should().BeEmpty("a run has found both links by now");
     }
 
     /// <summary>The first pipeline of a source owns the links imported before it.</summary>
@@ -993,14 +993,14 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         string host = Guid.NewGuid().ToString("N") + ".example";
-        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
-        })).Id;
-        var saved = Value(await Posts.SaveCaptureAsync(source, null, Capture("before"), Envelope("Before")));
+        })).ValueOrThrow().Id;
+        var saved = (await Posts.SaveCaptureAsync(source, null, Capture("before"), Envelope("Before"))).ValueOrThrow();
 
-        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source })).Id;
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context with { Pipeline = pipeline })));
+        var pipeline = (await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source })).ValueOrThrow().Id;
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context with { Pipeline = pipeline }))).ValueOrThrow();
 
         (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Select(item => item.PostId).Should().Equal(saved.Post.Id);
     }
@@ -1013,14 +1013,14 @@ public abstract class PostDeliveryBrokerConformance
         var first = await FindAsync(siblings, siblings.First, Capture("first"), "First");
         var second = await FindAsync(siblings, siblings.Second, Capture("second"), "Second");
 
-        var merge = Value(await Posts.MergeAsync(first.Post.Id, second.Post.Id));
+        var merge = (await Posts.MergeAsync(first.Post.Id, second.Post.Id)).ValueOrThrow();
         var merged = await PollAsync(siblings.SecondSubscription, page => page.Data.Count >= 3);
 
         merged.Data.Select(item => (item.PostId, item.Type)).Should().Equal((second.Post.Id, DeliveryEventType.PostNew), (second.Post.Id, DeliveryEventType.PostMerged), (first.Post.Id, DeliveryEventType.PostChanged));
         (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 2)).Data.Should().OnlyContain(item => item.PostId == first.Post.Id, "the first pipeline never found the merged post");
 
-        Value(await Posts.UnmergeAsync(merge.Id));
-        Value(await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(Capture("second"), "Second again"), Envelope("Second again")));
+        (await Posts.UnmergeAsync(merge.Id)).ValueOrThrow();
+        (await Posts.SaveCaptureAsync(siblings.ContentSource, null, Later(Capture("second"), "Second again"), Envelope("Second again"))).ValueOrThrow();
 
         (await PollAsync(siblings.SecondSubscription, page => page.Data.Count >= 3, merged.Next)).Data[^1].PostId.Should().Be(second.Post.Id);
         (await PollAsync(siblings.FirstSubscription, page => page.Data.Count >= 3)).Data.Should().OnlyContain(item => item.PostId == first.Post.Id);
@@ -1043,10 +1043,10 @@ public abstract class PostDeliveryBrokerConformance
     public async Task SaveCapture_ShouldStayInsideTheNewSection_WhenThePipelinesPathWasUpdated()
     {
         var siblings = await SiblingsAsync(isRestricted: true);
-        Value(await Registry.UpdatePipelineAsync(siblings.First, new PipelineUpdate
+        (await Registry.UpdatePipelineAsync(siblings.First, new PipelineUpdate
         {
             Scope = new PipelineScope { Url = $"https://{siblings.Host}/moved", IsRestrictedToPath = true }, Schedules = [],
-        }));
+        })).ValueOrThrow();
         async Task<Guid> FindUnderAsync(string section)
         {
             string url = $"https://{siblings.Host}/{section}/inside";
@@ -1084,11 +1084,11 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("suspect");
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Suspect")));
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, Missing(capture))).Status.Should().Be(PostStatus.Suspect);
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Suspect"))).ValueOrThrow();
+        (await Posts.ObserveLinkAsync(context.ContentSource, Missing(capture))).ValueOrThrow().Status.Should().Be(PostStatus.Suspect);
 
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture))).Status.Should().Be(PostStatus.Live);
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context))).ValueOrThrow();
+        (await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture))).ValueOrThrow().Status.Should().Be(PostStatus.Live);
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 2);
 
@@ -1102,13 +1102,13 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         var capture = Capture("returning");
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Returning")));
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, Missing(capture) with { Reason = "direct_410", HttpStatus = 410 })).Status.Should().Be(PostStatus.Gone);
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Returning"))).ValueOrThrow();
+        (await Posts.ObserveLinkAsync(context.ContentSource, Missing(capture) with { Reason = "direct_410", HttpStatus = 410 })).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
 
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context))).ValueOrThrow();
 
-        Value(await Delivery.PullAsync(subscription.Id)).Data.Should().BeEmpty("a gone post is not backfilled");
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture))).Status.Should().Be(PostStatus.Live);
+        (await Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data.Should().BeEmpty("a gone post is not backfilled");
+        (await Posts.ObserveLinkAsync(context.ContentSource, SeenAgain(capture))).ValueOrThrow().Status.Should().Be(PostStatus.Live);
 
         var item = (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Subject;
 
@@ -1125,7 +1125,7 @@ public abstract class PostDeliveryBrokerConformance
         foreach (string schema in new[] { "wod.event.V1", "wod.event.v2", "", "wod.listing.v1" })
             Error(await Delivery.SubscribeAsync(Declaration(context) with { Schema = schema })).Type.Should().Be(AppErrorType.Validation, "'{0}' is no schema", schema);
         foreach (string? schema in new[] { null, PostEnvelopeConstants.Schema, PostEnvelopeConstants.EventSchema })
-            Value(await Delivery.SubscribeAsync(Declaration(context) with { Schema = schema })).Schema.Should().Be(schema);
+            (await Delivery.SubscribeAsync(Declaration(context) with { Schema = schema })).ValueOrThrow().Schema.Should().Be(schema);
     }
 
     /// <summary>The event form carries the post's status and names the capture behind the revision.</summary>
@@ -1133,12 +1133,12 @@ public abstract class PostDeliveryBrokerConformance
     public async Task Pull_ShouldRenderStatusAndCapture_WhenTheSchemaIsTheEvent()
     {
         var context = await ContextAsync();
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context) with { Schema = PostEnvelopeConstants.EventSchema }));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context) with { Schema = PostEnvelopeConstants.EventSchema })).ValueOrThrow();
         var capture = Capture("event");
-        var saved = Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Event") with
+        var saved = (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope("Event") with
         {
             Extras = new Dictionary<string, JsonElement> { ["event"] = JsonSerializer.SerializeToElement(new { schema = PostEnvelopeConstants.EventSchema, title = "Event" }) },
-        }));
+        })).ValueOrThrow();
 
         var data = (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Subject.Data!.Value;
 
@@ -1152,13 +1152,13 @@ public abstract class PostDeliveryBrokerConformance
     private async Task<Siblings> SiblingsAsync(bool isRestricted = false)
     {
         var context = await ContextAsync();
-        string host = Value(await Registry.GetContentSourceAsync(context.ContentSource)).Url.Host;
+        string host = (await Registry.GetContentSourceAsync(context.ContentSource)).ValueOrThrow().Url.Host;
         var pipelines = new List<Guid>();
         foreach (string name in new[] { "first", "second" })
-            pipelines.Add(Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+            pipelines.Add((await Registry.DeclarePipelineAsync(new PipelineDeclaration
             {
                 ContentSourceId = context.ContentSource, Name = name, Scope = new PipelineScope { Url = $"https://{host}/{name}", IsRestrictedToPath = isRestricted },
-            })).Id);
+            })).ValueOrThrow().Id);
         var siblings = new Siblings(context.Tenant, context.ContentSource, host, pipelines[0], pipelines[1], Guid.Empty, Guid.Empty);
 
         return siblings with
@@ -1169,29 +1169,29 @@ public abstract class PostDeliveryBrokerConformance
     }
 
     private async Task<Guid> SubscribeAsync(Siblings siblings, Guid pipeline, BackfillModeType backfill) =>
-        Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
+        (await Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = siblings.Tenant, PipelineId = pipeline, BackfillModeType = backfill,
             Context = new Dictionary<string, string> { ["subscriber"] = Guid.NewGuid().ToString("N") },
-        })).Id;
+        })).ValueOrThrow().Id;
 
     /// <summary>Saves a capture as a capture run of the pipeline does.</summary>
     private async Task<CaptureSaveResult> FindAsync(Siblings siblings, Guid pipeline, Capture capture, string title) =>
-        Value(await Posts.SaveCaptureAsync(siblings.ContentSource, await AddRunAsync(siblings.ContentSource, pipeline, WorkType.Capture), capture, Envelope(title)));
+        (await Posts.SaveCaptureAsync(siblings.ContentSource, await AddRunAsync(siblings.ContentSource, pipeline, WorkType.Capture), capture, Envelope(title))).ValueOrThrow();
 
     private async Task<Context> ContextAsync()
     {
         var unique = Guid.NewGuid().ToString("N");
-        var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "posts-" + unique, Name = "Posts conformance" }));
-        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "posts-" + unique, Name = "Posts conformance" })).ValueOrThrow();
+        var source = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(unique + ".example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(unique + ".example") },
-        }));
-        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        })).ValueOrThrow();
+        var pipeline = (await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }, new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
-        }));
+        })).ValueOrThrow();
 
         return new Context(tenant.Id, source.Id, pipeline.Id);
     }
@@ -1202,9 +1202,10 @@ public abstract class PostDeliveryBrokerConformance
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
-            var page = Value(await Delivery.PullAsync(subscriptionId, cursor, limit));
+            var page = (await Delivery.PullAsync(subscriptionId, cursor, limit)).ValueOrThrow();
 
-            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(60)) return page;
+            if (ready(page)) return page;
+            if (elapsed.Elapsed > TimeSpan.FromSeconds(60)) throw new TimeoutException($"No awaited page within a minute; the last one held {page.Data.Count} events.");
 
             await Task.Delay(50);
         }
@@ -1236,7 +1237,6 @@ public abstract class PostDeliveryBrokerConformance
         TenantId = context.Tenant, PipelineId = context.Pipeline,
         Context = new Dictionary<string, string> { ["catalog"] = "fixture" },
     };
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
     private sealed class QuietFilter : IDeliveryPostFilter
     {

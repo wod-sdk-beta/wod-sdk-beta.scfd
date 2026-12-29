@@ -26,10 +26,10 @@ public sealed class PostTagsTests
     public async Task Write_ShouldQueueTagging_AndTheAnswerShouldBecomeARevisionThatQueuesNothing()
     {
         await using var host = await TagsHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = host.PipelineId, FilterKey = "tag:domain:style-fashion",
-        }));
+        })).ValueOrThrow();
         var saved = await host.SaveAsync("fw", "Tashkent Fashion Week", "Moda haftaligi dekabrda bo'ladi.");
 
         (await host.ScalarAsync<long>(WorkCount, ("post", saved.Post.Id))).Should().Be(1);
@@ -38,7 +38,7 @@ public sealed class PostTagsTests
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
-        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
+        var post = (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow();
 
         post.Revision.Should().Be(2);
         post.Base.Tags.Should().OnlyContain(tag => tag.TierLevel == ExtractionTierLevel.SmallModel && tag.Version == "post-tags@1");
@@ -91,7 +91,7 @@ public sealed class PostTagsTests
         }
 
         await using var host = await TagsHost.StartAsync();
-        PostHost.Value(await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, isAiAllowed: false));
+        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, isAiAllowed: false)).ValueOrThrow();
         var closed = await host.SaveAsync("closed", "A fair", "A textile fair.");
 
         (await host.ScalarAsync<long>(WorkCount, ("post", closed.Post.Id))).Should().Be(0);
@@ -136,7 +136,7 @@ public sealed class PostTagsTests
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
-        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
+        var post = (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow();
 
         post.Revision.Should().Be(1);
         post.Base.Tags.Should().BeEmpty();
@@ -152,7 +152,7 @@ public sealed class PostTagsTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await host.ScalarAsync<string>("SELECT status FROM scfd.post_tags WHERE post_id=@post", ("post", post.Id))).Should().Be("done");
-        PostHost.Value(await host.Posts.GetPostAsync(post.Id)).Revision.Should().Be(2);
+        (await host.Posts.GetPostAsync(post.Id)).ValueOrThrow().Revision.Should().Be(2);
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class PostTagsTests
             SELECT string_agg(f->>'field' || ':' || COALESCE(f->>'proposed',''), ',' ORDER BY f->>'field')
             FROM scfd.post_tags t, jsonb_array_elements(t.flags) f WHERE t.post_id=@post
             """, ("post", saved.Post.Id))).Should().Be("domains:style-fashion/textiles,topics:текстиль");
-        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Base.Tags.Select(tag => tag.Tag)
+        (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow().Base.Tags.Select(tag => tag.Tag)
             .Should().Equal("type:event", "domain:business-and-finance", "topic:textile", "timeframe:upcoming");
 
         var report = (await host.Tags.ReportAsync()).ValueOrThrow();
@@ -211,7 +211,7 @@ public sealed class PostTagsTests
         dry.IsStored.Should().BeFalse();
         dry.Answer!.Value.GetProperty("subjectType").GetString().Should().Be("event");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_tags")).Should().Be(0);
-        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Revision.Should().Be(1);
+        (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow().Revision.Should().Be(1);
 
         var run = (await host.Tags.RunAsync(saved.Post.Id)).ValueOrThrow();
 

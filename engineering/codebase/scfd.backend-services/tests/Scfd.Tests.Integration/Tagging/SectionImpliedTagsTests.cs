@@ -71,13 +71,13 @@ public sealed class SectionImpliedTagsTests
         (await host.Tags.ProcessDueAsync()).Should().Be(0);
         host.Caller.Requests.Should().BeEmpty("no model is called for the tags");
         var overview = host.Scoped.GetRequiredService<IContentSourceOverviewBroker>();
-        var listed = PostHost.Value(await overview.QueryContentSourceProcessedAsync(olx.ContentSourceId, new()));
+        var listed = (await overview.QueryContentSourceProcessedAsync(olx.ContentSourceId, new())).ValueOrThrow();
         var tagsAnswer = listed.Items.Should().ContainSingle().Which.Tags.Answer;
         tagsAnswer.Rule.Should().Be("section-implied@1");
         tagsAnswer.Provider.Should().BeNull();
         tagsAnswer.Model.Should().BeNull();
 
-        var details = PostHost.Value(await overview.GetContentSourceProcessedPostAsync(olx.ContentSourceId, post.Id));
+        var details = (await overview.GetContentSourceProcessedPostAsync(olx.ContentSourceId, post.Id)).ValueOrThrow();
 
         details.Passes.Should().ContainSingle().Which.Answer.Should().Be(tagsAnswer);
 
@@ -113,7 +113,7 @@ public sealed class SectionImpliedTagsTests
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(0);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
 
-        var run = PostHost.Value(await PostExtractionTests.Extraction(host).RunAsync(saved.Post.Id));
+        var run = (await PostExtractionTests.Extraction(host).RunAsync(saved.Post.Id)).ValueOrThrow();
 
         run.Status.Should().Be(ExtractionStatus.Done);
         run.UseCase.Should().Be("extract-listing");
@@ -215,7 +215,7 @@ public sealed class SectionImpliedTagsTests
 
         host.Caller.Requests.Should().BeEmpty("the section already says what the post is");
 
-        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
+        var post = (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow();
 
         post.Base.Tags.Select(tag => tag.Tag).Should().Equal("type:listing", "domain:real-estate/apartments", "domain:real-estate");
         post.Revision.Should().Be(2, "tags an existing post gains are a revision, as any tag write is");
@@ -239,7 +239,7 @@ public sealed class SectionImpliedTagsTests
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
-        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Revision.Should().Be(2, "a model's tags are a revision");
+        (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow().Revision.Should().Be(2, "a model's tags are a revision");
         Events(await PullAsync(host, plain, 2)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostChanged);
         Events(await PullAsync(host, quiet, 1)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew);
 
@@ -256,16 +256,16 @@ public sealed class SectionImpliedTagsTests
         await using var host = await StartAsync();
         var olx = await OlxAsync(host);
         var pipeline = await olx.PipelineAsync(ApartmentsUrl);
-        var listings = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var listings = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "haven-listings",
             Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Listing] },
-        }));
-        var events = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        })).ValueOrThrow();
+        var events = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "events-only",
             Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event] },
-        }));
+        })).ValueOrThrow();
 
         var saved = await olx.SaveAsync(pipeline, "IDslct", Title, Text);
 
@@ -304,7 +304,7 @@ public sealed class SectionImpliedTagsTests
         var olx = await OlxAsync(host);
         await olx.SaveAsync(await olx.PipelineAsync(ApartmentsUrl), "IDrprt", Title, Text);
 
-        var report = PostHost.Value(await host.Tags.ReportAsync(host.Clock.GetUtcNow().AddDays(-1)));
+        var report = (await host.Tags.ReportAsync(host.Clock.GetUtcNow().AddDays(-1))).ValueOrThrow();
 
         report.Statuses.Should().BeEmpty("a rule's tags are no model answer");
         report.SubjectTypes.Should().BeEmpty();
@@ -345,7 +345,7 @@ public sealed class SectionImpliedTagsTests
         events[1].Data!.Value.GetProperty("base").GetProperty("tags").GetArrayLength().Should().Be(3);
         Events(await PullAsync(host, late)).Should().BeEmpty("a subscription that never held the post gets no answer for it");
 
-        var stored = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
+        var stored = (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow();
 
         stored.Revision.Should().Be(1);
         stored.Base.Extras.Keys.Should().NotContain("listingAi", "the answer rides the event; the stored post never holds it");
@@ -363,8 +363,8 @@ public sealed class SectionImpliedTagsTests
         var suspended = await SubscribeAsync(host, pipeline);
         var archived = await SubscribeAsync(host, pipeline);
         await olx.SaveAsync(pipeline, "IDidle", Title, Text);
-        PostHost.Value(await host.Delivery.SetStateAsync(suspended, SubscriptionStatus.Suspended));
-        PostHost.Value(await host.Delivery.SetStateAsync(archived, SubscriptionStatus.Archived));
+        (await host.Delivery.SetStateAsync(suspended, SubscriptionStatus.Suspended)).ValueOrThrow();
+        (await host.Delivery.SetStateAsync(archived, SubscriptionStatus.Archived)).ValueOrThrow();
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
 
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(1);
@@ -386,14 +386,14 @@ public sealed class SectionImpliedTagsTests
         var extraction = PostExtractionTests.Extraction(host);
 
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()), ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
-        PostHost.Value(await extraction.RunAsync(saved.Post.Id));
-        PostHost.Value(await extraction.RunAsync(saved.Post.Id));
+        (await extraction.RunAsync(saved.Post.Id)).ValueOrThrow();
+        (await extraction.RunAsync(saved.Post.Id)).ValueOrThrow();
 
         Events(await PullAsync(host, subscription, 2)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostExtracted);
 
         host.Scoped.GetRequiredService<IOptions<PostExtractionOptions>>().Value.Models = ["anthropic/claude-sonnet-5-5"];
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(ModelAnswers.Listing()));
-        PostHost.Value(await extraction.RunAsync(saved.Post.Id));
+        (await extraction.RunAsync(saved.Post.Id)).ValueOrThrow();
 
         var events = Events(await PullAsync(host, subscription, 3));
 
@@ -418,7 +418,7 @@ public sealed class SectionImpliedTagsTests
 
         (await host.ScalarAsync<string>("SELECT status FROM scfd.post_extractions WHERE post_id=@post", ("post", saved.Post.Id))).Should().Be("failed");
         Events(await PullAsync(host, subscription, 1)).Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew);
-        PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id)).Revision.Should().Be(1);
+        (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow().Revision.Should().Be(1);
     }
 
     private static async Task<TagsHost> StartAsync(bool enabled = true, PostExtractionWant[]? wanted = null)
@@ -446,35 +446,25 @@ public sealed class SectionImpliedTagsTests
 
     internal static async Task<Olx> OlxAsync(TagsHost host, ModelProcessingModeType mode = ModelProcessingModeType.Auto)
     {
-        var source = PostHost.Value(await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("olx.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync("olx.uz") },
             ModelProcessingModeType = mode,
-        }));
+        })).ValueOrThrow();
 
         return new Olx(host, source.Id);
     }
 
     private static async Task<Guid> SubscribeAsync(TagsHost host, Guid pipeline, BackfillModeType backfill = BackfillModeType.Live, string? filterKey = null) =>
-        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill, FilterKey = filterKey,
             Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
-        })).Id;
+        })).ValueOrThrow().Id;
 
-    /// <summary>Pulls a subscription's page, waiting up to 5 s for <paramref name="expected"/> events.</summary>
-    private static async Task<CursorPage<DeliveryEvent>> PullAsync(TagsHost host, Guid subscription, int expected = 0)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            var page = PostHost.Value(await host.Delivery.PullAsync(subscription));
-
-            if (page.Data.Count >= expected || attempt == 20)
-                return page;
-
-            await Task.Delay(TimeSpan.FromMilliseconds(250));
-        }
-    }
+    /// <summary>Pulls a subscription's page once it holds <paramref name="expected"/> events.</summary>
+    private static Task<CursorPage<DeliveryEvent>> PullAsync(TagsHost host, Guid subscription, int expected = 0) =>
+        host.Delivery.PullUntilAsync(subscription, page => page.Data.Count >= expected, cursor: null, limit: 100);
 
     private static IReadOnlyList<DeliveryEvent> Events(CursorPage<DeliveryEvent> page) => page.Data;
 
@@ -549,6 +539,6 @@ public sealed class SectionImpliedTagsTests
         ];
 
         private static ContentSourceSectionDefinition Section(string key, string url, SectionImpliedTags? implied) =>
-            new(key, url, "und") { Key = key, IsRestrictedToPath = false, ShouldRegisterPassivePipeline = false, ImpliedTags = implied };
+            new(key, url, "und") { Key = key, IsRestrictedToPath = false, ImpliedTags = implied };
     }
 }

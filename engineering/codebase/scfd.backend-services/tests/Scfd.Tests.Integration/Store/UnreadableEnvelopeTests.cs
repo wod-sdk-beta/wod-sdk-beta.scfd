@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Npgsql;
 using Scfd.Tests.Integration.Posts;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
@@ -18,8 +19,8 @@ public sealed class UnreadableEnvelopeTests
     {
         await using var host = await PostHost.StartAsync();
         var capture = PostStoreTests.Capture(host, "unreadable", Text);
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture,
-            PostStoreTests.Envelope("Unreadable", Text)));
+        var saved = (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture,
+            PostStoreTests.Envelope("Unreadable", Text))).ValueOrThrow();
         // Valid JSON the envelope cannot take: its dates are a list.
         await host.ScalarAsync<Guid>("UPDATE scfd.posts SET base = base || jsonb_build_object('dates', @text) WHERE id=@id RETURNING id",
             ("text", Text), ("id", saved.Post.Id));

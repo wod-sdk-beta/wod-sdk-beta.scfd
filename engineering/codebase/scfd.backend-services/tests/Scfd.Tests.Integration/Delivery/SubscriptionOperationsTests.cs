@@ -63,8 +63,8 @@ public sealed class SubscriptionOperationsTests
             VALUES (gen_random_uuid(), @tenant, 'tag', 'pull', '["music", "theatre"]', now()) RETURNING id
             """, ("tenant", host.TenantId));
 
-        PostHost.Value(await scope.Delivery.GetSubscriptionAsync(id)).Rules.Should().Equal("music", "theatre");
-        PostHost.Value(await scope.Delivery.ListSubscriptionsAsync(host.TenantId)).Should().ContainSingle().Which.Rules.Should().Equal("music", "theatre");
+        (await scope.Delivery.GetSubscriptionAsync(id)).ValueOrThrow().Rules.Should().Equal("music", "theatre");
+        (await scope.Delivery.ListSubscriptionsAsync(host.TenantId)).ValueOrThrow().Should().ContainSingle().Which.Rules.Should().Equal("music", "theatre");
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class SubscriptionOperationsTests
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
         var second = await host.ContentSourceAsync("second.uz");
-        var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, OcharoLike(host.ContentSourceId))));
+        var subscription = (await scope.Delivery.SubscribeAsync(Declaration(host, OcharoLike(host.ContentSourceId)))).ValueOrThrow();
 
         var week = await SaveAsync(host, scope, "week", "Tashkent Fashion Week", "A fashion week.", FashionTags);
         var build = await SaveAsync(host, scope, "build", "Build & Co", "Стройматериалы, аксессуары для дома: аксессуар к каждому заказу.",
@@ -89,7 +89,7 @@ public sealed class SubscriptionOperationsTests
         await SaveAsync(host, scope, "outside", "Fashion fair elsewhere", "A fashion fair.", FashionTags, second, "second.uz");
         var failing = await SaveAsync(host, scope, "failing", "Fashion explode", "The filter throws on this one.", FashionTags);
 
-        var diff = PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey }));
+        var diff = (await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey })).ValueOrThrow();
 
         diff.Subscription.Should().Be("ocharo-events");
         diff.SelectorVersion.Should().Be(1);
@@ -124,15 +124,15 @@ public sealed class SubscriptionOperationsTests
         trade.Clauses.Should().Equal("type:event", "domain:business-and-finance/industries/apparel-industry", "topic:textile");
         diff.Items.Select(item => item.PostId).Should().NotContain(new[] { week.Post.Id, marathon.Post.Id, waiting.Post.Id, failing.Post.Id });
 
-        var counts = PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey, ShouldIncludeItems = false }));
+        var counts = (await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey, ShouldIncludeItems = false })).ValueOrThrow();
 
         counts.Items.Should().BeEmpty();
         (counts.Posts, counts.FilterOnly, counts.SelectorOnly).Should().Be((9, 2, 2));
 
-        var withPending = PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest
+        var withPending = (await scope.Operations.DiffAsync(new SelectorDiffRequest
         {
             SubscriptionId = subscription.Id, FilterKey = FilterKey, ShouldIncludePending = true, Limit = 100,
-        }));
+        })).ValueOrThrow();
 
         withPending.Items.Should().HaveCount(5);
         var pending = withPending.Items[^1];
@@ -140,16 +140,16 @@ public sealed class SubscriptionOperationsTests
         (pending.Filter, pending.SelectorVerdictType).Should().Be(("yes", SelectorVerdictType.Pending));
         pending.Clauses.Should().Equal("untagged");
 
-        PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey, Limit = 3 }))
+        (await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey, Limit = 3 })).ValueOrThrow()
             .Items.Select(item => item.PostId).Should().Equal(expected.Take(3));
 
         host.Clock.Advance(TimeSpan.FromDays(8));
-        PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey })).Posts
+        (await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey })).ValueOrThrow().Posts
             .Should().Be(0, "the default window reaches back seven days");
-        PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest
+        (await scope.Operations.DiffAsync(new SelectorDiffRequest
         {
             SubscriptionId = subscription.Id, FilterKey = FilterKey, SinceUtc = host.Clock.GetUtcNow().AddDays(-9),
-        })).Posts.Should().Be(9);
+        })).ValueOrThrow().Posts.Should().Be(9);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event WHERE subscription_id=@id", ("id", subscription.Id)))
             .Should().Be(4, "the diff wrote nothing: one post.new per post the selector passes");
     }
@@ -159,17 +159,17 @@ public sealed class SubscriptionOperationsTests
     {
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
-        var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Sports)));
+        var subscription = (await scope.Delivery.SubscribeAsync(Declaration(host, Sports))).ValueOrThrow();
         var contact = await SaveAsync(host, scope, "contact", "Fashion fair, write info@example.com or call +998 90 123 45 67 today", "A fair.", FashionTags);
         var longTitle = await SaveAsync(host, scope, "long", "Fashion " + new string('x', 300), "A fair.", FashionTags);
         var plain = await SaveAsync(host, scope, "plain", "Fashion", "A fair.", FashionTags);
 
-        var diff = PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey, Limit = 2 }));
+        var diff = (await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey, Limit = 2 })).ValueOrThrow();
 
         diff.FilterOnly.Should().Be(3);
         diff.Items.Should().HaveCount(2, "the limit caps the list, never the counts");
 
-        var all = PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey }));
+        var all = (await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = FilterKey })).ValueOrThrow();
         var byId = all.Items.ToDictionary(item => item.PostId);
         byId[contact.Post.Id].Title.Should().Be("Fashion fair, write … or call … today");
         byId[longTitle.Post.Id].Title.Should().HaveLength(140).And.StartWith("Fashion xxx");
@@ -182,11 +182,11 @@ public sealed class SubscriptionOperationsTests
     {
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
-        var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Fashion)));
-        var channel = PostHost.Value(await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await scope.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
+        var channel = (await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = host.PipelineId,
-        }));
+        })).ValueOrThrow();
         var now = host.Clock.GetUtcNow();
 
         ExpectFailure(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = "no-such-filter-v1" }), AppErrorType.Validation);
@@ -201,7 +201,7 @@ public sealed class SubscriptionOperationsTests
         ExpectFailure(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = channel.Id, FilterKey = FilterKey }), AppErrorType.Validation);
         ExpectFailure(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = Guid.NewGuid(), FilterKey = FilterKey }), AppErrorType.NotFound);
 
-        PostHost.Value(await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = "tag:concert" }))
+        (await scope.Operations.DiffAsync(new SelectorDiffRequest { SubscriptionId = subscription.Id, FilterKey = "tag:concert" })).ValueOrThrow()
             .FilterKey.Should().Be("tag:concert", "a tag filter key is a filter too");
     }
 
@@ -218,10 +218,10 @@ public sealed class SubscriptionOperationsTests
                 Include = [new SelectorContentSourceRef { ContentPublisherId = publisherId, Context = new Dictionary<string, string> { ["defaultKind"] = "exhibition" } }],
             },
         };
-        var subscription = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, selector)));
+        var subscription = (await scope.Delivery.SubscribeAsync(Declaration(host, selector))).ValueOrThrow();
         var week = await SaveAsync(host, scope, "week", "Tashkent Fashion Week", "A fashion week.", FashionTags);
 
-        var held = PostHost.Value(await scope.Operations.ExplainAsync(subscription.Id, week.Post.Id));
+        var held = (await scope.Operations.ExplainAsync(subscription.Id, week.Post.Id)).ValueOrThrow();
 
         held.PostId.Should().Be(week.Post.Id);
         held.Revision.Should().Be(1);
@@ -234,31 +234,31 @@ public sealed class SubscriptionOperationsTests
         held.Topics.Should().Equal("fashion-week");
 
         await ReviseAsync(host, scope, "week", "Tashkent Fashion Week", "Now a marathon.", SportsTags);
-        var unmatched = PostHost.Value(await scope.Operations.ExplainAsync(subscription.Id, week.Post.Id));
+        var unmatched = (await scope.Operations.ExplainAsync(subscription.Id, week.Post.Id)).ValueOrThrow();
 
         (unmatched.Revision, unmatched.HeldStatus, unmatched.VerdictType).Should().Be((2, PostHoldStatus.Unmatched, SelectorVerdictType.NoMatch));
         unmatched.Clauses.Should().Equal("no-subject");
         unmatched.Domains.Should().Equal("sports");
 
-        PostHost.Value(await scope.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended));
+        (await scope.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).ValueOrThrow();
         var late = await SaveAsync(host, scope, "late", "Late Fashion Week", "A fashion week.", FashionTags);
-        PostHost.Value(await scope.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active));
-        var none = PostHost.Value(await scope.Operations.ExplainAsync(subscription.Id, late.Post.Id));
+        (await scope.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).ValueOrThrow();
+        var none = (await scope.Operations.ExplainAsync(subscription.Id, late.Post.Id)).ValueOrThrow();
 
         (none.HeldStatus, none.VerdictType).Should().Be((PostHoldStatus.None, SelectorVerdictType.Match), "the log never saw the post, but its current revision passes");
 
         var untagged = await SaveAsync(host, scope, "untagged", "Fashion news", "Not tagged yet.");
-        var pending = PostHost.Value(await scope.Operations.ExplainAsync(subscription.Id, untagged.Post.Id));
+        var pending = (await scope.Operations.ExplainAsync(subscription.Id, untagged.Post.Id)).ValueOrThrow();
 
         (pending.HeldStatus, pending.VerdictType).Should().Be((PostHoldStatus.None, SelectorVerdictType.Pending));
         pending.Clauses.Should().Equal("untagged");
         pending.SubjectType.Should().BeNull();
         pending.Domains.Should().BeEmpty();
 
-        var channel = PostHost.Value(await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var channel = (await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = host.PipelineId,
-        }));
+        })).ValueOrThrow();
         ExpectFailure(await scope.Operations.ExplainAsync(subscription.Id, Guid.NewGuid()), AppErrorType.NotFound);
         ExpectFailure(await scope.Operations.ExplainAsync(Guid.NewGuid(), week.Post.Id), AppErrorType.NotFound);
         ExpectFailure(await scope.Operations.ExplainAsync(channel.Id, week.Post.Id), AppErrorType.Validation);
@@ -271,7 +271,7 @@ public sealed class SubscriptionOperationsTests
         await using var scope = Open(host);
         var seed = await SeedAdoptionAsync(host, scope);
 
-        var adopted = PostHost.Value(await scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Old.Id] }));
+        var adopted = (await scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Old.Id] })).ValueOrThrow();
 
         (adopted.Considered, adopted.AlreadyHeld, adopted.Unmatched, adopted.New, adopted.Pending, adopted.IsDryRun).Should().Be((5, 1, 2, 1, 1, false));
 
@@ -298,7 +298,7 @@ public sealed class SubscriptionOperationsTests
         await using var scope = Open(host);
         var seed = await SeedAdoptionAsync(host, scope);
 
-        var adopted = PostHost.Value(await scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Filtered.Id] }));
+        var adopted = (await scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Filtered.Id] })).ValueOrThrow();
 
         (adopted.Considered, adopted.AlreadyHeld, adopted.Unmatched, adopted.New, adopted.Pending).Should().Be((3, 1, 0, 1, 1),
             "the filter never delivered the marathon and unmatched the revised expo, so only the fashion week, the news and the gala are considered");
@@ -316,17 +316,17 @@ public sealed class SubscriptionOperationsTests
         var seed = await SeedAdoptionAsync(host, scope);
         var request = new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Old.Id, seed.Filtered.Id] };
 
-        var dry = PostHost.Value(await scope.Operations.AdoptAsync(request with { IsDryRun = true }));
+        var dry = (await scope.Operations.AdoptAsync(request with { IsDryRun = true })).ValueOrThrow();
 
         (dry.Considered, dry.AlreadyHeld, dry.Unmatched, dry.New, dry.Pending, dry.IsDryRun).Should().Be((5, 1, 2, 1, 1, true));
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(1, "a dry run rolls back");
 
-        var real = PostHost.Value(await scope.Operations.AdoptAsync(request));
+        var real = (await scope.Operations.AdoptAsync(request)).ValueOrThrow();
 
         (real.Considered, real.AlreadyHeld, real.Unmatched, real.New, real.Pending, real.IsDryRun).Should().Be((5, 1, 2, 1, 1, false));
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(4);
 
-        var again = PostHost.Value(await scope.Operations.AdoptAsync(request));
+        var again = (await scope.Operations.AdoptAsync(request)).ValueOrThrow();
 
         (again.Considered, again.AlreadyHeld, again.Unmatched, again.New, again.Pending).Should().Be((5, 4, 0, 0, 1));
         (await EventCountAsync(host, seed.Into.Id)).Should().Be(4, "a second run writes nothing");
@@ -338,12 +338,12 @@ public sealed class SubscriptionOperationsTests
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
         var seed = await SeedAdoptionAsync(host, scope);
-        PostHost.Value(await scope.Posts.ObserveLinkAsync(host.ContentSourceId,
-            new LinkObservation { ExternalKey = "b", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+        (await scope.Posts.ObserveLinkAsync(host.ContentSourceId,
+            new LinkObservation { ExternalKey = "b", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).ValueOrThrow();
 
         (await host.ScalarAsync<string>("SELECT status FROM scfd.posts WHERE id=@id", ("id", seed.B))).Should().Be("gone", "the old subscription's post was deleted");
 
-        var adopted = PostHost.Value(await scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Old.Id] }));
+        var adopted = (await scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = seed.Into.Id, FromSubscriptionIds = [seed.Old.Id] })).ValueOrThrow();
 
         (adopted.Considered, adopted.AlreadyHeld, adopted.Unmatched, adopted.New, adopted.Pending).Should().Be((4, 1, 1, 1, 1),
             "the deleted marathon is not considered: the old subscription already told Events it is gone");
@@ -362,12 +362,12 @@ public sealed class SubscriptionOperationsTests
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
         var seed = await SaveAsync(host, scope, "seed", "Fashion week", "A fashion week.", FashionTags);
-        var old = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Fashion) with { Name = "old-events" }));
+        var old = (await scope.Delivery.SubscribeAsync(Declaration(host, Fashion) with { Name = "old-events" })).ValueOrThrow();
         await StoredPostCloner.CloneAsync(host, seed.Post.Id, 399, old.Id);
-        var into = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Fashion) with { BackfillModeType = BackfillModeType.None }));
+        var into = (await scope.Delivery.SubscribeAsync(Declaration(host, Fashion) with { BackfillModeType = BackfillModeType.None })).ValueOrThrow();
 
         using var trips = new RoundTripCounter();
-        var adopted = PostHost.Value(await Adopt(scope, into.Id, old.Id));
+        var adopted = (await Adopt(scope, into.Id, old.Id)).ValueOrThrow();
 
         (adopted.Considered, adopted.New).Should().Be((400, 400));
         trips.Count.Should().BeInRange(1, 40, "400 posts are read and written in chunks of {0}", DeliveryEventWriter.BackfillChunkSize);
@@ -403,10 +403,10 @@ public sealed class SubscriptionOperationsTests
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
         var seed = await SeedAdoptionAsync(host, scope);
-        PostHost.Value(await scope.Posts.ObserveLinkAsync(host.ContentSourceId,
-            new LinkObservation { ExternalKey = "a", SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 })).Status.Should().Be(PostStatus.Suspect);
+        (await scope.Posts.ObserveLinkAsync(host.ContentSourceId,
+            new LinkObservation { ExternalKey = "a", SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 })).ValueOrThrow().Status.Should().Be(PostStatus.Suspect);
 
-        PostHost.Value(await Adopt(scope, seed.Into.Id, seed.Old.Id)).New.Should().Be(1);
+        (await Adopt(scope, seed.Into.Id, seed.Old.Id)).ValueOrThrow().New.Should().Be(1);
 
         var page = await scope.Delivery.PullUntilAsync(seed.Into.Id, page => page.Data.Count >= 4, null, 100);
         page.Data.Single(item => item.PostId == seed.A).Data!.Value.GetProperty("status").GetString().Should().Be("suspect");
@@ -418,13 +418,13 @@ public sealed class SubscriptionOperationsTests
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
         var seed = await SeedAdoptionAsync(host, scope);
-        var other = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" }));
-        var foreignSelector = PostHost.Value(await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var other = (await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" })).ValueOrThrow();
+        var foreignSelector = (await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = other.Id, Name = "foreign-events", Selector = Fashion,
-        }));
-        var suspended = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Sports) with { Name = "suspended-events", BackfillModeType = BackfillModeType.None }));
-        PostHost.Value(await scope.Delivery.SetStateAsync(suspended.Id, SubscriptionStatus.Suspended));
+        })).ValueOrThrow();
+        var suspended = (await scope.Delivery.SubscribeAsync(Declaration(host, Sports) with { Name = "suspended-events", BackfillModeType = BackfillModeType.None })).ValueOrThrow();
+        (await scope.Delivery.SetStateAsync(suspended.Id, SubscriptionStatus.Suspended)).ValueOrThrow();
 
         ExpectFailure(await Adopt(scope, seed.Old.Id, seed.Old.Id), AppErrorType.Validation);
         ExpectFailure(await Adopt(scope, seed.Into.Id, seed.Into.Id, seed.Old.Id), AppErrorType.Validation);
@@ -441,14 +441,14 @@ public sealed class SubscriptionOperationsTests
     /// <summary>Saves posts <c>A</c> to <c>E</c> for an adoption; the selector subscribes before <c>D</c>.</summary>
     private static async Task<Adoption> SeedAdoptionAsync(PostHost host, OperationsScope scope)
     {
-        var old = PostHost.Value(await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var old = (await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = host.PipelineId,
-        }));
-        var filtered = PostHost.Value(await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        })).ValueOrThrow();
+        var filtered = (await scope.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = host.PipelineId, FilterKey = FilterKey,
-        }));
+        })).ValueOrThrow();
         var a = await SaveAsync(host, scope, "a", "Fashion week", "A fashion week.", FashionTags);
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var b = await SaveAsync(host, scope, "b", "A marathon", "A marathon.", SportsTags);
@@ -457,7 +457,7 @@ public sealed class SubscriptionOperationsTests
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var e = await SaveAsync(host, scope, "e", "Fashion expo", "A fashion expo.", FashionTags);
         await ReviseAsync(host, scope, "e", "A marathon of the expo", "Now a marathon.", SportsTags);
-        var into = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Fashion) with { BackfillModeType = BackfillModeType.None }));
+        var into = (await scope.Delivery.SubscribeAsync(Declaration(host, Fashion) with { BackfillModeType = BackfillModeType.None })).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var d = await SaveAsync(host, scope, "d", "Fashion gala", "A fashion gala.", FashionTags);
 
@@ -486,8 +486,8 @@ public sealed class SubscriptionOperationsTests
     /// <summary>Saves a capture carrying <paramref name="tags"/> as its Layer 1 answer; none means untagged.</summary>
     private static async Task<CaptureSaveResult> SaveAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[]? tags = null,
         Guid? contentSourceId = null, string domain = "mstar.uz") =>
-        PostHost.Value(await scope.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, PostStoreTests.Capture(host, key, text, domain),
-            Tagged(title, text, tags ?? [])));
+        (await scope.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, PostStoreTests.Capture(host, key, text, domain),
+            Tagged(title, text, tags ?? []))).ValueOrThrow();
 
     private static async Task<CaptureSaveResult> ReviseAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[] tags)
     {

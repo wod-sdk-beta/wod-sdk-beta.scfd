@@ -72,10 +72,10 @@ public sealed class PoolOfOneTests
         (await host.Scoped.SyncScfdContentPackagesAsync(CancellationToken.None)).ValueOrThrow();
         var olx = await SectionImpliedTagsTests.OlxAsync(host);
         var apartments = await olx.PipelineAsync(SectionImpliedTagsTests.ApartmentsUrl);
-        var selector = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var selector = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "listings", Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Listing] },
-        }));
+        })).ValueOrThrow();
 
         // A capture whose section implies its tags, then plain captures, an observation, a merge and an unmerge.
         host.Clock.Advance(demandExpiry);
@@ -83,10 +83,10 @@ public sealed class PoolOfOneTests
         implied.Post.Base.Tags.Should().HaveCount(3);
         var first = await host.SaveAsync("first", Title, Text + " Birinchi.");
         var second = await host.SaveAsync("second", Title, Text + " Ikkinchi.");
-        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId,
-            new LinkObservation { ExternalKey = "first", SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 }));
-        var merge = PostHost.Value(await host.Posts.MergeAsync(first.Post.Id, second.Post.Id));
-        PostHost.Value(await host.Posts.UnmergeAsync(merge.Id));
+        (await host.Posts.ObserveLinkAsync(host.ContentSourceId,
+            new LinkObservation { ExternalKey = "first", SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 })).ValueOrThrow();
+        var merge = (await host.Posts.MergeAsync(first.Post.Id, second.Post.Id)).ValueOrThrow();
+        (await host.Posts.UnmergeAsync(merge.Id)).ValueOrThrow();
 
         // A tags answer and an extraction answer, each reading the demand again under the posts lock.
         host.Clock.Advance(demandExpiry);
@@ -99,14 +99,14 @@ public sealed class PoolOfOneTests
         (await PostExtractionTests.Extraction(host).ProcessDueAsync()).Should().Be(3);
 
         // A subscribe with a backfill and a selector change, both followed by the extraction hook.
-        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, PipelineId = apartments }));
-        PostHost.Value(await host.Delivery.SetSelectorAsync(selector.Id,
-            new SelectorUpdate { Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Listing, SubjectType.Event] } }));
+        (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, PipelineId = apartments })).ValueOrThrow();
+        (await host.Delivery.SetSelectorAsync(selector.Id,
+            new SelectorUpdate { Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Listing, SubjectType.Event] } })).ValueOrThrow();
         logs.Text.Should().NotContain("Selector change hook");
 
         // A manual run, a scheduler tick and a claim tick.
         var stalls = await host.ScalarAsync<Guid>("SELECT id FROM scfd.pipelines WHERE name=@name", ("name", "Market · stalls"));
-        PostHost.Value(await host.Scoped.GetRequiredService<IRunBroker>().StartAsync(stalls, WorkType.Capture));
+        (await host.Scoped.GetRequiredService<IRunBroker>().StartAsync(stalls, WorkType.Capture)).ValueOrThrow();
         // A plan's schedules arrive turned off.
         await host.ScalarAsync<long>("WITH turned_on AS (UPDATE scfd.schedules SET is_enabled=true RETURNING 1) SELECT count(*) FROM turned_on");
         host.Clock.Advance(TimeSpan.FromHours(3));

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -100,22 +99,6 @@ public sealed class ApiRegistrationBrokerTests
 
     private static AppError Error<T>(Result<T> result) where T : notnull =>
         result.Should().BeOfType<Result<T>.Failure>().Which.Error;
-
-    /// <summary>Answers every request with one canned response and remembers the request and its body.</summary>
-    private sealed class StubHandler(HttpStatusCode status, string body) : HttpMessageHandler
-    {
-        public HttpRequestMessage? LastRequest { get; private set; }
-
-        public string? LastBody { get; private set; }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            LastRequest = request;
-            LastBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-
-            return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
-        }
-    }
 
     /// <summary>Answers nothing until the request is cancelled.</summary>
     private sealed class HangingHandler : HttpMessageHandler

@@ -47,13 +47,12 @@ public sealed class CraftfairDeadlineTests
             RequestUrl = new Uri(Article), FinalUrl = new Uri(Article), StatusCode = 200, ContentType = "text/html",
             Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
         };
-        var capture = Value(await new CraftfairCaptureReader().ReadAsync(document)).Captures.Single();
+        var capture = (await new CraftfairCaptureReader().ReadAsync(document)).ValueOrThrow().Captures.Single();
 
-        return Value(await new RulesPostExtractor().ExtractAsync(capture, new ExtractionRequest()));
+        var extractor = new RulesPostExtractor(ListingFieldMaps.None, new ApplicationDeadlineMappers([new CraftfairSourceAdapter()]));
+
+        return (await extractor.ExtractAsync(capture, new ExtractionRequest())).ValueOrThrow();
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     private static string Page(string status) => $"""
         <html lang="en"><body><h1 class="h1">Craft Fair 2026</h1>

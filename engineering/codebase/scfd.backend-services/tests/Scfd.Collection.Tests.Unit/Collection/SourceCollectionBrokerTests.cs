@@ -26,7 +26,7 @@ public sealed class SourceCollectionBrokerTests
 
         for (int page = 0; page < 5; page++)
         {
-            var read = Value(await Broker.GetAllAsync(request));
+            var read = (await Broker.GetAllAsync(request)).ValueOrThrow();
             seen.AddRange(read.Items.Select(item => item.Url));
             if (read.IsComplete)
                 break;
@@ -43,7 +43,7 @@ public sealed class SourceCollectionBrokerTests
     {
         pages.Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")}\nitem https://elsewhere.uz/ad/9\nnext https://elsewhere.uz/catalog?page=2");
 
-        var page = Value(await Broker.GetAllAsync(new SourceGetAllRequest { Url = TestRegistry.Catalog }));
+        var page = (await Broker.GetAllAsync(new SourceGetAllRequest { Url = TestRegistry.Catalog })).ValueOrThrow();
 
         page.Items.Should().ContainSingle().Which.Url.Should().Be(TestRegistry.Ad("1").AbsoluteUri);
         page.Next.Should().BeNull();
@@ -79,7 +79,7 @@ public sealed class SourceCollectionBrokerTests
     {
         pages.Page(new Uri(route), $"item {TestRegistry.Ad("1")}");
 
-        var page = Value(await Broker.GetAllAsync(new TestCategoryRequest { ExternalCategory = category }));
+        var page = (await Broker.GetAllAsync(new TestCategoryRequest { ExternalCategory = category })).ValueOrThrow();
 
         page.RequestUrl.AbsoluteUri.Should().Be(route);
         page.IsComplete.Should().BeTrue();
@@ -91,8 +91,8 @@ public sealed class SourceCollectionBrokerTests
     {
         pages.Page(TestRegistry.RouteA, $"item {TestRegistry.Ad("1")}").Page(TestRegistry.RouteB, $"item {TestRegistry.Ad("2")}");
 
-        var first = Value(await Broker.GetAllAsync(new TestCategoryRequest { InternalCategory = TestInternalCategoryType.Housing }));
-        var second = Value(await Broker.GetAllAsync(new TestCategoryRequest { InternalCategory = TestInternalCategoryType.Housing, Cursor = first.Next }));
+        var first = (await Broker.GetAllAsync(new TestCategoryRequest { InternalCategory = TestInternalCategoryType.Housing })).ValueOrThrow();
+        var second = (await Broker.GetAllAsync(new TestCategoryRequest { InternalCategory = TestInternalCategoryType.Housing, Cursor = first.Next })).ValueOrThrow();
 
         first.RequestUrl.Should().Be(TestRegistry.RouteA);
         second.RequestUrl.Should().Be(TestRegistry.RouteB);
@@ -169,7 +169,7 @@ public sealed class SourceCollectionBrokerTests
     {
         pages.Page(TestRegistry.Ad("7"), "ad 7");
 
-        var item = Value(await Broker.GetByIdAsync(new SourceGetByIdRequest { Url = TestRegistry.Ad("7") }));
+        var item = (await Broker.GetByIdAsync(new SourceGetByIdRequest { Url = TestRegistry.Ad("7") })).ValueOrThrow();
 
         item.Capture.ExternalKey.Should().Be("7");
         item.Should().BeOfType<SourceCollectionItem>("a registry without categories places the ad in none");
@@ -256,12 +256,6 @@ public sealed class SourceCollectionBrokerTests
     private sealed class AnsweringFetcher(FetchResponse response) : IPageFetcher
     {
         public Task<FetchResponse> FetchAsync(FetchRequest request, CancellationToken cancellationToken = default) => Task.FromResult(response);
-    }
-
-    private static T Value<T>(Result<T> result) where T : notnull
-    {
-        result.Should().BeOfType<Result<T>.Success>(result is Result<T>.Failure failure ? failure.Error.Message : string.Empty);
-        return ((Result<T>.Success)result).Value;
     }
 
     private static AppError Error<T>(Result<T> result) where T : notnull

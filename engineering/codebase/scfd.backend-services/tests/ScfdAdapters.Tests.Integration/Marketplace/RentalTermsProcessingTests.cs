@@ -43,13 +43,13 @@ public sealed class RentalTermsProcessingTests
         await using var host = await StartAsync();
         await using var scope = host.Provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "rental-fixture", Name = "Rental fixture" }));
-        var source = Value(await registry.Declarer(host.Provider).DeclareContentSourceAsync(new ContentSourceRegistration
+        var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "rental-fixture", Name = "Rental fixture" })).ValueOrThrow();
+        var source = (await registry.Declarer(host.Provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("rentals.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("rentals.example") },
             ModelProcessingModeType = ModelProcessingModeType.Auto,
-        }));
-        var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null)));
+        })).ValueOrThrow();
+        var pipeline = (await registry.DeclarePipelineAsync(ProcessPipeline(source.Id, null))).ValueOrThrow();
 
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
         var process = (await stages.ListAsync(pipeline, source, CancellationToken.None)).Single(stage => stage.Type == WorkType.PostContentProcessing);
@@ -76,12 +76,12 @@ public sealed class RentalTermsProcessingTests
         await using var scope = host.Provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
         var provisioner = scope.ServiceProvider.GetRequiredService<MarketplaceProvisioner>();
-        var setup = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
+        var setup = (await provisioner.EnsureAsync(MarketplaceProfiles.Haven)).ValueOrThrow();
         var apartments = setup.Searches.Single(search => search.Key == "apartments-rent");
         var imports = setup.Searches.Single(search => search.Key == "domtut-apartments-rent");
-        Value(await registry.GetContentSourceAsync(apartments.ContentSourceId)).IsAiAllowed.Should().BeFalse("collected sources start closed to models");
+        (await registry.GetContentSourceAsync(apartments.ContentSourceId)).ValueOrThrow().IsAiAllowed.Should().BeFalse("collected sources start closed to models");
         const string listing = "https://www.olx.uz/d/obyavlenie/fixture-flat-ID00001.html";
-        var pipeline = Value(await registry.DeclarePipelineAsync(ProcessPipeline(apartments.ContentSourceId, listing)));
+        var pipeline = (await registry.DeclarePipelineAsync(ProcessPipeline(apartments.ContentSourceId, listing))).ValueOrThrow();
         var capture = await SaveAsync(scope.ServiceProvider, host.Clock, apartments.ContentSourceId, listing);
 
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
@@ -91,11 +91,11 @@ public sealed class RentalTermsProcessingTests
         host.Chat.Input.Should().BeNull("a source closed to models never reaches the model");
         (await StoredAsync(host.Connection, capture)).Should().BeNull();
 
-        Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven, allowAi: true));
-        Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
+        (await provisioner.EnsureAsync(MarketplaceProfiles.Haven, allowAi: true)).ValueOrThrow();
+        (await provisioner.EnsureAsync(MarketplaceProfiles.Haven)).ValueOrThrow();
 
-        Value(await registry.GetContentSourceAsync(apartments.ContentSourceId)).IsAiAllowed.Should().BeTrue("a later setup keeps the source open");
-        Value(await registry.GetContentSourceAsync(imports.ContentSourceId)).IsAiAllowed.Should().BeFalse("imports keep their consent posture");
+        (await registry.GetContentSourceAsync(apartments.ContentSourceId)).ValueOrThrow().IsAiAllowed.Should().BeTrue("a later setup keeps the source open");
+        (await registry.GetContentSourceAsync(imports.ContentSourceId)).ValueOrThrow().IsAiAllowed.Should().BeFalse("imports keep their consent posture");
         (await RunAsync(scope.ServiceProvider, pipeline.Id)).Should().Be(RunStatus.Completed);
         host.Chat.Input.Should().Be(Text);
 
@@ -115,7 +115,7 @@ public sealed class RentalTermsProcessingTests
     private static async Task<Guid> SaveAsync(IServiceProvider services, TimeProvider clock, Guid contentSourceId, string url)
     {
         var posts = services.GetRequiredService<IPostBroker>();
-        var saved = Value(await posts.SaveCaptureAsync(contentSourceId, null, new Capture
+        var saved = (await posts.SaveCaptureAsync(contentSourceId, null, new Capture
         {
             ExternalKey = "one", Url = url, RequestUrl = url, FinalUrl = url, CapturedAtUtc = clock.GetUtcNow(),
             Body = "listing fixture"u8.ToArray(), ContentProjection = "listing fixture",
@@ -123,7 +123,7 @@ public sealed class RentalTermsProcessingTests
         {
             Title = "Apartment", Text = Text, Language = new() { Code = "en" }, Type = PostType.Listing,
             Extraction = new() { NormVersion = "fixture", RulesVersion = "fixture" },
-        }));
+        })).ValueOrThrow();
 
         return saved.CaptureId ?? throw new Xunit.Sdk.XunitException("The fixture capture was not stored.");
     }
@@ -131,13 +131,13 @@ public sealed class RentalTermsProcessingTests
     private static async Task<RunStatus> RunAsync(IServiceProvider services, Guid pipelineId)
     {
         var runs = services.GetRequiredService<IRunBroker>();
-        var run = Value(await runs.StartAsync(pipelineId, WorkType.PostContentProcessing));
+        var run = (await runs.StartAsync(pipelineId, WorkType.PostContentProcessing)).ValueOrThrow();
         var engine = services.GetRequiredService<ScfdEngine>();
         while (await engine.ProcessNextAsync())
         {
         }
 
-        return Value(await runs.GetAsync(run.Id)).Status;
+        return (await runs.GetAsync(run.Id)).ValueOrThrow().Status;
     }
 
     private static async Task<string?> StoredAsync(string connection, Guid capture)
@@ -182,9 +182,6 @@ public sealed class RentalTermsProcessingTests
 
         return new(provider, connection, clock, chat);
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success { Value: var value }
-        ? value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     private sealed record Host(ServiceProvider Provider, TestDatabase Connection, FakeTimeProvider Clock, ScriptedChatClient Chat)
         : IAsyncDisposable

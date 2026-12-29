@@ -13,12 +13,12 @@ public sealed class OcharoGenericRoutesFixtureTests
         .BuildServiceProvider().GetServices<ICaptureReader>().ToList();
 
     [Fact]
-    public async Task The_feed_fixture_reads_dated_items_through_the_feed_reader()
+    public async Task ReadAsync_ShouldReadDatedItemsThroughTheFeedReader_WhenDocumentIsAFeed()
     {
         var document = Fixture("wave1-feed.xml", "https://fair.example.test/feed/", "application/rss+xml; charset=UTF-8", "UTF-8");
 
         var reader = Pick(document);
-        var read = Value(await reader.ReadAsync(document));
+        var read = (await reader.ReadAsync(document)).ValueOrThrow();
 
         reader.Key.Should().Be("feed");
         read.IsComplete.Should().BeFalse("a feed is a moving window");
@@ -32,12 +32,12 @@ public sealed class OcharoGenericRoutesFixtureTests
     }
 
     [Fact]
-    public async Task The_calendar_fixture_reads_dated_events_through_the_ics_reader()
+    public async Task ReadAsync_ShouldReadDatedEventsThroughTheIcsReader_WhenDocumentIsACalendar()
     {
         var document = Fixture("wave1-calendar.ics", "https://events.example.test/cal/c/festival.ics", "text/calendar; charset=utf-8", "utf-8");
 
         var reader = Pick(document);
-        var read = Value(await reader.ReadAsync(document));
+        var read = (await reader.ReadAsync(document)).ValueOrThrow();
 
         reader.Key.Should().Be("ics");
         read.Captures.Should().HaveCount(2);
@@ -50,12 +50,12 @@ public sealed class OcharoGenericRoutesFixtureTests
     }
 
     [Fact]
-    public async Task The_structured_fixture_reads_the_dated_events_on_a_page_through_the_json_ld_reader()
+    public async Task ReadAsync_ShouldReadDatedEventsThroughTheJsonLdReader_WhenPageHoldsEvents()
     {
         var document = Fixture("wave1-structured.html", "https://expo.example.test/calendar", "text/html; charset=utf-8", "utf-8");
 
         var reader = Pick(document);
-        var read = Value(await reader.ReadAsync(document));
+        var read = (await reader.ReadAsync(document)).ValueOrThrow();
 
         reader.Key.Should().Be("jsonld-event");
         read.Captures.Should().HaveCount(2, "the breadcrumb node is no event");
@@ -68,15 +68,15 @@ public sealed class OcharoGenericRoutesFixtureTests
     }
 
     [Fact]
-    public async Task The_site_fixtures_read_a_sitemap_into_dated_addresses_and_a_page_into_a_dated_capture()
+    public async Task ReadAsync_ShouldReadDatedAddressesAndADatedCapture_WhenDocumentsAreASitemapAndAPage()
     {
         var sitemap = Fixture("wave1-sitemap.xml", "https://expo.example.test/sitemap.xml", "application/xml", "utf-8");
         var page = Fixture("wave1-article.html", "https://expo.example.test/news/registration-opens", "text/html; charset=utf-8", "utf-8");
 
         var sitemapReader = Pick(sitemap);
         var pageReader = Pick(page);
-        var listed = Value(await sitemapReader.ReadAsync(sitemap));
-        var article = Value(await pageReader.ReadAsync(page));
+        var listed = (await sitemapReader.ReadAsync(sitemap)).ValueOrThrow();
+        var article = (await pageReader.ReadAsync(page)).ValueOrThrow();
 
         sitemapReader.Key.Should().Be("sitemap");
         listed.Captures.Should().BeEmpty("a sitemap's addresses are a frontier, never posts");
@@ -97,7 +97,7 @@ public sealed class OcharoGenericRoutesFixtureTests
     }
 
     [Fact]
-    public async Task A_sitemap_index_lists_child_sitemaps_as_listings_the_site_route_enumerates_next()
+    public async Task ReadAsync_ShouldListChildSitemapsAsListings_WhenDocumentIsASitemapIndex()
     {
         const string index = """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -108,18 +108,18 @@ public sealed class OcharoGenericRoutesFixtureTests
         var document = Document(index, "https://expo.example.test/wp-sitemap.xml", "application/xml");
 
         var reader = Pick(document);
-        var read = Value(await reader.ReadAsync(document));
+        var read = (await reader.ReadAsync(document)).ValueOrThrow();
 
         reader.Key.Should().Be("sitemap");
         read.Discovered.Should().ContainSingle().Which.IsListing.Should().BeTrue();
     }
 
     [Fact]
-    public async Task A_windows_1251_feed_keeps_its_cyrillic_text_when_the_response_names_the_charset()
+    public async Task ReadAsync_ShouldKeepCyrillicText_WhenResponseNamesWindows1251Charset()
     {
         var document = Fixture("wave1-feed-windows-1251.xml", "https://www.example.test/rss.cgi?lan=r", "text/xml; charset=windows-1251", "windows-1251");
 
-        var read = Value(await Pick(document).ReadAsync(document));
+        var read = (await Pick(document).ReadAsync(document)).ValueOrThrow();
 
         read.Captures.Should().HaveCount(2).And.OnlyContain(capture => capture.PublishedAtUtc != null);
         read.Captures[0].Structured[0].GetProperty("title").GetString().Should().Be("Неделя моды открывает показы коллекций");
@@ -139,7 +139,4 @@ public sealed class OcharoGenericRoutesFixtureTests
         RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType,
         Body = System.Text.Encoding.UTF8.GetBytes(body), FetchedAtUtc = new(2026, 11, 21, 8, 0, 0, TimeSpan.Zero),
     };
-
-    private static CaptureReadResult Value(Result<CaptureReadResult> result) => result is Result<CaptureReadResult>.Success success
-        ? success.Value : throw new Xunit.Sdk.XunitException(((Result<CaptureReadResult>.Failure)result).Error.Message);
 }

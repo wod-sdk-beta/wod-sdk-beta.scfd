@@ -24,7 +24,7 @@ public sealed class TenantRouteGuardTests
     {
         var world = await WorldAsync();
         var handler = Pipelines(world);
-        var source = Value(await world.Registry.DeclareContentSourceAsync(await ContentSource(world, "ports.example"), CancellationToken.None));
+        var source = (await world.Registry.DeclareContentSourceAsync(await ContentSource(world, "ports.example"), CancellationToken.None)).ValueOrThrow();
 
         PipelineDeclaration At(string url) => new() { ContentSourceId = source.Id, Scope = new() { Url = url } };
 
@@ -45,7 +45,7 @@ public sealed class TenantRouteGuardTests
     {
         var world = await WorldAsync();
         var handler = Pipelines(world);
-        var source = Value(await world.Registry.DeclareContentSourceAsync(await ContentSource(world, "kept.example"), CancellationToken.None));
+        var source = (await world.Registry.DeclareContentSourceAsync(await ContentSource(world, "kept.example"), CancellationToken.None)).ValueOrThrow();
         var operators = Data(await handler.HandleAsync(new DeclarePipelineCommand(
             new() { ContentSourceId = source.Id, Scope = new() { Url = "https://kept.example:8443/archive" } },
             world.Operator), CancellationToken.None));
@@ -77,7 +77,7 @@ public sealed class TenantRouteGuardTests
     private static async Task<World> WorldAsync()
     {
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
-        var tenant = Value(await registry.RegisterTenantAsync(new() { Slug = "guard", Name = "Guard" }));
+        var tenant = (await registry.RegisterTenantAsync(new() { Slug = "guard", Name = "Guard" })).ValueOrThrow();
 
         return new(registry, new Caller(IsOperator: false, tenant.Id), new Caller(IsOperator: true, TenantId: null));
     }
@@ -87,7 +87,6 @@ public sealed class TenantRouteGuardTests
         Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await world.Registry.PublisherKeyAsync(handle) },
     };
 
-    private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;
     private static T Data<T>(AppResult<T> result) where T : notnull => Assert.IsType<AppResult<T>.Success>(result).Data;
     private static AppErrorType Error<T>(AppResult<T> result) where T : notnull => Assert.IsType<AppResult<T>.Failure>(result).Error.Type;
 }

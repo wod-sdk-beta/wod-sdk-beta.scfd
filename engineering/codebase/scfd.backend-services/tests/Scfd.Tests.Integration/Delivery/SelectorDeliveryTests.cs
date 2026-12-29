@@ -48,7 +48,7 @@ public sealed class SelectorDeliveryTests
         await SaveAsync(host, "sports", "A marathon.", SportsTags);
         await SaveAsync(host, "untagged", "Not tagged yet.");
 
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
 
         subscription.Type.Should().Be(SubscriptionType.Selector);
         subscription.PipelineId.Should().BeNull();
@@ -74,8 +74,8 @@ public sealed class SelectorDeliveryTests
             WHERE subscription_id=@id AND version=1
             """, ("id", subscription.Id))).Should().Be("3,1,1");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_selectors WHERE subscription_id=@id", ("id", subscription.Id))).Should().Be(1);
-        PostHost.Value(await host.Delivery.GetSubscriptionAsync(subscription.Id)).Selector.Should().BeEquivalentTo(Fashion);
-        PostHost.Value(await host.Delivery.ListSubscriptionsAsync(host.TenantId)).Should().ContainSingle(item => item.Id == subscription.Id);
+        (await host.Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow().Selector.Should().BeEquivalentTo(Fashion);
+        (await host.Delivery.ListSubscriptionsAsync(host.TenantId)).ValueOrThrow().Should().ContainSingle(item => item.Id == subscription.Id);
     }
 
     [Fact]
@@ -86,8 +86,8 @@ public sealed class SelectorDeliveryTests
         for (int index = 0; index < count; index++)
             await SaveAsync(host, $"chunked-{index}", $"A fashion week, number {index}.", FashionTags);
 
-        var selector = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
-        var channel = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, PipelineId = host.PipelineId }));
+        var selector = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
+        var channel = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, PipelineId = host.PipelineId })).ValueOrThrow();
 
         var selectorPage = await host.PullUntilAsync(selector.Id, page => page.Data.Count >= count, limit: 500);
         var channelPage = await host.PullUntilAsync(channel.Id, page => page.Data.Count >= count, limit: 500);
@@ -112,10 +112,10 @@ public sealed class SelectorDeliveryTests
         var bound = host.Clock.GetUtcNow();
         var after = await SaveAsync(host, "after", "A fashion week after the bound.", FashionTags);
 
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion) with
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion) with
         {
             BackfillModeType = BackfillModeType.Since, BackfillSinceUtc = bound,
-        }));
+        })).ValueOrThrow();
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
 
@@ -128,8 +128,8 @@ public sealed class SelectorDeliveryTests
     public async Task Subscribe_ShouldRefuseWhatASelectorSubscriptionCannotBe_AndWriteNothing()
     {
         await using var host = await PostHost.StartAsync();
-        PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
-        var other = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" }));
+        (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
+        var other = (await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "other", Name = "Other" })).ValueOrThrow();
 
         await ExpectFailureAsync(host, Declaration(host, Fashion), AppErrorType.Conflict);
         await ExpectFailureAsync(host, Declaration(host, Fashion) with { Name = null }, AppErrorType.Validation);
@@ -153,14 +153,14 @@ public sealed class SelectorDeliveryTests
     public async Task Write_ShouldSendPostNew_WhenTheTagsAnswerArrives()
     {
         await using var host = await TagsHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "ocharo-events", Selector = Fashion,
-        }));
+        })).ValueOrThrow();
 
         var saved = await host.SaveAsync("fw", "Tashkent Fashion Week", "Moda haftaligi dekabrda bo'ladi.");
 
-        PostHost.Value(await host.Delivery.PullAsync(subscription.Id)).Data.Should().BeEmpty("the post waits for its tags: pending sends nothing");
+        (await host.Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data.Should().BeEmpty("the post waits for its tags: pending sends nothing");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/high-fashion", primary = true }])));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
@@ -179,7 +179,7 @@ public sealed class SelectorDeliveryTests
     public async Task Write_ShouldUnmatchOnce_WhenANewRevisionLeavesTheSelector()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
         var saved = await SaveAsync(host, "week", "A fashion week.", FashionTags);
         await ReviseAsync(host, "week", "Now a marathon.", SportsTags);
         await ReviseAsync(host, "week", "A longer marathon.", SportsTags);
@@ -199,13 +199,13 @@ public sealed class SelectorDeliveryTests
     public async Task Write_ShouldWithholdLifecycleEvents_OfAPostTheSelectorNeverHeld()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
         var held = await SaveAsync(host, "held", "A fashion week.", FashionTags);
         await SaveAsync(host, "never", "A marathon.", SportsTags);
 
         foreach (var key in new[] { "held", "never" })
-            PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId,
-                new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+            (await host.Posts.ObserveLinkAsync(host.ContentSourceId,
+                new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).ValueOrThrow();
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
 
@@ -229,7 +229,7 @@ public sealed class SelectorDeliveryTests
                 Exclude = [new SelectorContentSourceRef { ContentSourceId = second }],
             },
         };
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, selector)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, selector))).ValueOrThrow();
 
         var included = await SaveAsync(host, "included", "A fashion week.", FashionTags);
         await SaveAsync(host, "excluded", "A fashion week in an excluded source.", FashionTags, second, "second.uz");
@@ -250,12 +250,12 @@ public sealed class SelectorDeliveryTests
         var joining = await SaveAsync(host, "joining", "A marathon.", SportsTags);
         host.Clock.Advance(TimeSpan.FromMinutes(5));
         await SaveAsync(host, "waiting", "Not tagged yet.");
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
         var first = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
 
         first.Data.Should().ContainSingle().Which.PostId.Should().Be(leaving.Post.Id);
 
-        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = "operator" }));
+        var change = (await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = "operator" })).ValueOrThrow();
 
         change.IsUpdated.Should().BeTrue();
         change.Subscription.SelectorVersion.Should().Be(2);
@@ -286,10 +286,10 @@ public sealed class SelectorDeliveryTests
     {
         await using var host = await PostHost.StartAsync();
         var saved = await SaveAsync(host, "week", "A fashion week.", FashionTags);
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
 
-        PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports }));
-        var back = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion }));
+        (await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports })).ValueOrThrow();
+        var back = (await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion })).ValueOrThrow();
 
         (back.Subscription.SelectorVersion, back.Rematched, back.NewMatches, back.Unmatched).Should().Be((3, 1, 0, 0));
 
@@ -307,13 +307,13 @@ public sealed class SelectorDeliveryTests
     public async Task SetSelector_ShouldReachBackOnlyAsFarAsTheWindow_ForPostsTheLogNeverHeld()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
         await SaveAsync(host, "old", "An old marathon.", SportsTags);
         host.Clock.Advance(TimeSpan.FromDays(10));
         var recent = await SaveAsync(host, "recent", "A recent marathon.", SportsTags);
         var window = host.Clock.GetUtcNow().AddDays(-1);
 
-        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window }));
+        var change = (await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window })).ValueOrThrow();
 
         change.WindowSinceUtc.Should().Be(window);
         (change.Considered, change.NewMatches).Should().Be((1, 1));
@@ -328,12 +328,12 @@ public sealed class SelectorDeliveryTests
     {
         await using var host = await PostHost.StartAsync();
         await SaveAsync(host, "week", "A fashion week.", FashionTags);
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
 
-        var same = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate
+        var same = (await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate
         {
             Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event, SubjectType.Event], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }] },
-        }));
+        })).ValueOrThrow();
 
         same.IsUpdated.Should().BeFalse();
         same.WindowSinceUtc.Should().BeNull();
@@ -348,11 +348,11 @@ public sealed class SelectorDeliveryTests
     {
         await using var host = await PostHost.StartAsync();
         var seed = await SaveAsync(host, "seed", "A fashion week.", FashionTags);
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
         await StoredPostCloner.CloneAsync(host, seed.Post.Id, 399, subscription.Id);
 
         using var trips = new RoundTripCounter();
-        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports }));
+        var change = (await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports })).ValueOrThrow();
 
         (change.Considered, change.Unmatched).Should().Be((400, 400));
         trips.Count.Should().BeInRange(1, 40, "400 posts are read and written in chunks of {0}", DeliveryEventWriter.BackfillChunkSize);
@@ -364,16 +364,16 @@ public sealed class SelectorDeliveryTests
     {
         await using var host = await PostHost.StartAsync();
         var seed = await SaveAsync(host, "seed", "A fashion week.", FashionTags);
-        var holder = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
-        var newcomer = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion) with { Name = "newcomer", BackfillModeType = BackfillModeType.None }));
+        var holder = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
+        var newcomer = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion) with { Name = "newcomer", BackfillModeType = BackfillModeType.None })).ValueOrThrow();
         await StoredPostCloner.CloneAsync(host, seed.Post.Id, SelectorRules.MaxWindowPosts, holder.Id);
         var update = new SelectorUpdate { Selector = Fashion with { Topics = ["fashion-week"] }, WindowSinceUtc = host.Clock.GetUtcNow().AddDays(-1) };
 
-        var change = PostHost.Value(await host.Delivery.SetSelectorAsync(holder.Id, update));
+        var change = (await host.Delivery.SetSelectorAsync(holder.Id, update)).ValueOrThrow();
 
         (change.Considered, change.NewMatches, change.Unmatched).Should().Be((SelectorRules.MaxWindowPosts + 1, 0, 0));
         await ExpectUpdateFailureAsync(host, newcomer.Id, update, AppErrorType.Validation);
-        PostHost.Value(await host.Delivery.GetSubscriptionAsync(newcomer.Id)).SelectorVersion.Should().Be(1, "the limit still holds for posts the log does not hold");
+        (await host.Delivery.GetSubscriptionAsync(newcomer.Id)).ValueOrThrow().SelectorVersion.Should().Be(1, "the limit still holds for posts the log does not hold");
     }
 
     [Fact]
@@ -381,7 +381,7 @@ public sealed class SelectorDeliveryTests
     {
         await using var host = await PostHost.StartAsync();
         var seed = await SaveAsync(host, "seed", "A fashion week.", FashionTags);
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
         await StoredPostCloner.CloneAsync(host, seed.Post.Id, 1_999, subscription.Id);
         await using var writer = new NpgsqlConnection(host.ConnectionString);
         await writer.OpenAsync();
@@ -394,7 +394,7 @@ public sealed class SelectorDeliveryTests
         int before = trips.Count;
         await transaction.CommitAsync();
 
-        PostHost.Value(await change).Considered.Should().Be(2_000);
+        (await change).ValueOrThrow().Considered.Should().Be(2_000);
         before.Should().BeGreaterThan(10, "the ten chunks are read while captures may still write");
         (trips.Count - before).Should().BeLessThan(10, "a post that did not change is not read again under the lock");
     }
@@ -405,7 +405,7 @@ public sealed class SelectorDeliveryTests
         await using var host = await PostHost.StartAsync();
         var kept = await SaveAsync(host, "kept", "A fashion week.", FashionTags);
         var leaving = await SaveAsync(host, "leaving", "Another fashion week.", FashionTags);
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
 
         // The writer revises one post after the change judged it and before the change may write.
         await using var writer = new NpgsqlConnection(host.ConnectionString);
@@ -426,7 +426,7 @@ public sealed class SelectorDeliveryTests
         }
         await transaction.CommitAsync();
 
-        var changed = PostHost.Value(await change);
+        var changed = (await change).ValueOrThrow();
 
         (changed.Considered, changed.Unmatched).Should().Be((2, 1));
         var item = (await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 3)).Data[^1];
@@ -439,12 +439,12 @@ public sealed class SelectorDeliveryTests
     {
         await using var host = await PostHost.StartAsync();
         var saved = await SaveAsync(host, "stored", "A stored post.");
-        var second = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        var second = (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/second" },
-        })).Id;
+        })).ValueOrThrow().Id;
         await host.ScalarAsync<long>("WITH lost AS (DELETE FROM scfd.post_link_pipelines WHERE pipeline_id=@id RETURNING 1) SELECT count(*) FROM lost", ("id", second));
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
         await using var writer = new NpgsqlConnection(host.ConnectionString);
         await writer.OpenAsync();
         await using var transaction = await writer.BeginTransactionAsync();
@@ -458,7 +458,7 @@ public sealed class SelectorDeliveryTests
         await PostgresLinkPipelineRepository.AddRangeAsync(writer, transaction, [new(saved.LinkId, second)], host.Clock.GetUtcNow(), CancellationToken.None);
         await transaction.CommitAsync();
 
-        PostHost.Value(await change).NewMatches.Should().Be(1, "a find raises no revision, and still turns the verdict");
+        (await change).ValueOrThrow().NewMatches.Should().Be(1, "a find raises no revision, and still turns the verdict");
     }
 
     [Theory]
@@ -484,7 +484,7 @@ public sealed class SelectorDeliveryTests
         int before = trips.Count;
         await transaction.CommitAsync();
 
-        PostHost.Value(await subscribing).Status.Should().Be(SubscriptionStatus.Active);
+        (await subscribing).ValueOrThrow().Status.Should().Be(SubscriptionStatus.Active);
         before.Should().BeGreaterThan(20, "the ten chunks are read while captures may still write");
         (trips.Count - before).Should().BeLessThan(20, "a post that did not change is not read again under the lock");
     }
@@ -516,7 +516,7 @@ public sealed class SelectorDeliveryTests
         }
         await transaction.CommitAsync();
 
-        var subscription = PostHost.Value(await subscribing);
+        var subscription = (await subscribing).ValueOrThrow();
         (await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2)).Data.Select(item => (item.PostId, item.Revision))
             .Should().BeEquivalentTo([(kept.Post.Id, 1), (joining.Post.Id, 2)]);
     }
@@ -535,11 +535,11 @@ public sealed class SelectorDeliveryTests
         async Task SubscribeAsync(string name)
         {
             var other = await host.ContentSourceAsync($"{name}.uz");
-            var pipeline = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = other })).Id;
-            PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, new SubscriptionSelector
+            var pipeline = (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = other })).ValueOrThrow().Id;
+            (await host.Delivery.SubscribeAsync(Declaration(host, new SubscriptionSelector
             {
                 ContentSources = new SelectorContentSources { Include = [new() { PipelineId = pipeline }] },
-            }) with { Name = name }));
+            }) with { Name = name })).ValueOrThrow();
         }
         await SubscribeAsync("first");
         await CountTripsAsync("warm");
@@ -555,7 +555,7 @@ public sealed class SelectorDeliveryTests
     public async Task SetSelector_ShouldRefuseUnknownTaxonomyKeys()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
 
         await ExpectUpdateFailureAsync(host, subscription.Id, new SelectorUpdate { Selector = Sports with { Domains = [new SelectorDomain { Key = "no-such-domain" }] } }, AppErrorType.Validation);
         await ExpectUpdateFailureAsync(host, subscription.Id, new SelectorUpdate
@@ -564,7 +564,7 @@ public sealed class SelectorDeliveryTests
         }, AppErrorType.Validation);
         await ExpectUpdateFailureAsync(host, subscription.Id, new SelectorUpdate { Selector = Sports with { ExcludeDomains = ["no-such-domain"] } }, AppErrorType.Validation);
 
-        var stored = PostHost.Value(await host.Delivery.GetSubscriptionAsync(subscription.Id));
+        var stored = (await host.Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow();
 
         stored.SelectorVersion.Should().Be(1);
         stored.Selector.Should().BeEquivalentTo(Fashion);
@@ -587,10 +587,10 @@ public sealed class SelectorDeliveryTests
             ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = Guid.NewGuid() }] },
         }), AppErrorType.Validation);
         // An active node passes in each of the three places a domain key can sit.
-        PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion with
+        (await host.Delivery.SubscribeAsync(Declaration(host, Fashion with
         {
             Domains = [new SelectorDomain { Key = "style-fashion", Except = ["style-fashion/beauty"] }], ExcludeDomains = ["sports"],
-        })));
+        }))).ValueOrThrow();
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscriptions")).Should().Be(1, "only the valid declaration was written");
     }
@@ -599,27 +599,27 @@ public sealed class SelectorDeliveryTests
     public async Task SetState_ShouldStopEvents_AndKeepArchivedForGood()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
         var first = await SaveAsync(host, "first", "A fashion week.", FashionTags);
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Status.Should().Be(SubscriptionStatus.Suspended);
+        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).ValueOrThrow().Status.Should().Be(SubscriptionStatus.Suspended);
 
         await SaveAsync(host, "while-suspended", "A fashion week while suspended.", FashionTags);
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Status.Should().Be(SubscriptionStatus.Suspended);
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).Status.Should().Be(SubscriptionStatus.Active);
+        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).ValueOrThrow().Status.Should().Be(SubscriptionStatus.Suspended);
+        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).ValueOrThrow().Status.Should().Be(SubscriptionStatus.Active);
 
         var resumed = await SaveAsync(host, "resumed", "A fashion week after resuming.", FashionTags);
 
         (await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2)).Data.Select(item => item.PostId)
             .Should().Equal(first.Post.Id, resumed.Post.Id);
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).Status.Should().Be(SubscriptionStatus.Archived);
+        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).ValueOrThrow().Status.Should().Be(SubscriptionStatus.Archived);
 
         await SaveAsync(host, "after-archive", "A fashion week after archiving.", FashionTags);
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).Status.Should().Be(SubscriptionStatus.Archived);
-        PostHost.Value(await host.Delivery.PullAsync(subscription.Id)).Data.Should().HaveCount(2);
+        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).ValueOrThrow().Status.Should().Be(SubscriptionStatus.Archived);
+        (await host.Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data.Should().HaveCount(2);
         (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Conflict);
         (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
@@ -629,7 +629,7 @@ public sealed class SelectorDeliveryTests
         (await host.Delivery.SetStateAsync(subscription.Id, (SubscriptionStatus)99)).Should().BeOfType<Result<SubscriptionModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Validation);
 
-        var again = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, Sports)));
+        var again = (await host.Delivery.SubscribeAsync(Declaration(host, Sports))).ValueOrThrow();
 
         again.Name.Should().Be("ocharo-events", "an archived subscription frees its name");
     }
@@ -651,11 +651,11 @@ public sealed class SelectorDeliveryTests
                 ],
             },
         };
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host, selector) with { Schema = PostEnvelopeConstants.EventSchema }));
-        var channel = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host, selector) with { Schema = PostEnvelopeConstants.EventSchema })).ValueOrThrow();
+        var channel = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = PostEnvelopeConstants.EventSchema,
-        }));
+        })).ValueOrThrow();
         var saved = await SaveAsync(host, "week", "A fashion week.", FashionTags);
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 1);
@@ -692,15 +692,15 @@ public sealed class SelectorDeliveryTests
         var recording = new RecordingHook(host.ConnectionString);
         await using var scope = Open(host, failing, recording);
 
-        var created = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Fashion)));
+        var created = (await scope.Delivery.SubscribeAsync(Declaration(host, Fashion))).ValueOrThrow();
         var bound = host.Clock.GetUtcNow().AddDays(-3);
-        var since = PostHost.Value(await scope.Delivery.SubscribeAsync(Declaration(host, Sports) with
+        var since = (await scope.Delivery.SubscribeAsync(Declaration(host, Sports) with
         {
             Name = "since-sports", BackfillModeType = BackfillModeType.Since, BackfillSinceUtc = bound,
-        }));
+        })).ValueOrThrow();
         var window = host.Clock.GetUtcNow().AddDays(-7);
-        PostHost.Value(await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window }));
-        PostHost.Value(await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window }));
+        (await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window })).ValueOrThrow();
+        (await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = window })).ValueOrThrow();
 
         (await scope.Delivery.SetSelectorAsync(created.Id, new SelectorUpdate { Selector = Fashion, WindowSinceUtc = host.Clock.GetUtcNow().AddDays(-400) }))
             .Should().BeOfType<Result<SelectorUpdateModel>.Failure>();
@@ -728,8 +728,8 @@ public sealed class SelectorDeliveryTests
 
     /// <summary>Saves a capture carrying <paramref name="tags"/> as its Layer 1 answer; none means untagged.</summary>
     private static async Task<CaptureSaveResult> SaveAsync(PostHost host, string key, string text, string[]? tags = null, Guid? contentSourceId = null, string domain = "mstar.uz") =>
-        PostHost.Value(await host.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, PostStoreTests.Capture(host, key, text, domain),
-            Tagged($"Title of {key}", text, tags ?? [])));
+        (await host.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, PostStoreTests.Capture(host, key, text, domain),
+            Tagged($"Title of {key}", text, tags ?? []))).ValueOrThrow();
 
     /// <summary>Saves a later, different capture of the same link, which raises the post's revision.</summary>
     private static async Task<CaptureSaveResult> ReviseAsync(PostHost host, string key, string text, string[] tags)
@@ -774,7 +774,8 @@ public sealed class SelectorDeliveryTests
     {
         internal List<HookCall> Calls { get; } = [];
 
-        public Task OnUpdatingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<SelectorUpdateWrite> OnPreparingAsync(NpgsqlConnection connection, Guid? subscriptionId, SubscriptionSelector selector, DateTimeOffset? windowSinceUtc,
+            CancellationToken cancellationToken) => Task.FromResult<SelectorUpdateWrite>((_, _) => Task.CompletedTask);
 
         public async Task OnUpdatedAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
         {

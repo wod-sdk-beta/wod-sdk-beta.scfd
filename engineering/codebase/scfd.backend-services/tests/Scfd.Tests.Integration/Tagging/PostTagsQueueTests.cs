@@ -82,7 +82,7 @@ public sealed class PostTagsQueueTests
     public async Task Process_ShouldBackOffAndThenSettle_WhenARerunsPostWasEditedAndTheModelFails()
     {
         await using var host = await StartRerunsAsync();
-        PostHost.Value(await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, mode: ModelProcessingModeType.Manual));
+        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, mode: ModelProcessingModeType.Manual)).ValueOrThrow();
         var saved = await host.SaveAsync("fw", Title, First);
         var run = await RerunAsync(host.Scoped, saved.Post.Id);
         run.Queued.Should().Be(1);

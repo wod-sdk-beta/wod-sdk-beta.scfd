@@ -52,7 +52,7 @@ public abstract class SubjectsBrokerConformance
     {
         var context = await ContextAsync();
 
-        var hits = Value(await Subjects.SearchAsync("Visa Fashion Week", year: null)).Where(found => found.Id == context.Visa).ToList();
+        var hits = (await Subjects.SearchAsync("Visa Fashion Week", year: null)).ValueOrThrow().Where(found => found.Id == context.Visa).ToList();
 
         var hit = hits.Should().ContainSingle().Which;
         hit.Id.Should().Be(context.Visa);
@@ -66,12 +66,12 @@ public abstract class SubjectsBrokerConformance
         hit.Predicted.Should().Be(new DateOnly(2026, 10, 19));
         (hit.Occurrences, hit.Posts, hit.ContentSources).Should().Be((3L, 5L, 2L));
 
-        Value(await Subjects.SearchAsync("visa fashion week", year: null, domain: "style-fashion")).Where(found => found.Id == context.Visa).Select(found => found.Id)
+        (await Subjects.SearchAsync("visa fashion week", year: null, domain: "style-fashion")).ValueOrThrow().Where(found => found.Id == context.Visa).Select(found => found.Id)
             .Should().Equal(context.Visa);
-        Value(await Subjects.SearchAsync("Visa Fashion Week", year: null, domain: "hobbies-interests")).Should().BeEmpty();
-        Value(await Subjects.SearchAsync("Visa Fashion Week", year: null, SubjectType.Listing)).Should().BeEmpty();
+        (await Subjects.SearchAsync("Visa Fashion Week", year: null, domain: "hobbies-interests")).ValueOrThrow().Should().BeEmpty();
+        (await Subjects.SearchAsync("Visa Fashion Week", year: null, SubjectType.Listing)).ValueOrThrow().Should().BeEmpty();
 
-        var listed = Value(await Subjects.SearchAsync(null, year: null, domain: "hobbies-interests")).Where(found => found.Id == context.Fair).ToList().Should().ContainSingle().Which;
+        var listed = (await Subjects.SearchAsync(null, year: null, domain: "hobbies-interests")).ValueOrThrow().Where(found => found.Id == context.Fair).ToList().Should().ContainSingle().Which;
 
         listed.Id.Should().Be(context.Fair);
         listed.Score.Should().BeNull();
@@ -92,7 +92,7 @@ public abstract class SubjectsBrokerConformance
         await SeedAsync(old);
 
         async Task<IReadOnlyList<Guid>> OfYear(int year, string? domain) =>
-            [.. Value(await Subjects.SearchAsync(null, year, domain: domain, limit: SubjectRouteConstants.MaxSearchLimit)).Select(found => found.Id)];
+            [.. (await Subjects.SearchAsync(null, year, domain: domain, limit: SubjectRouteConstants.MaxSearchLimit)).ValueOrThrow().Select(found => found.Id)];
 
         // 2022 holds a post and no occurrence, 2026 the predicted run only.
         (await OfYear(2022, "style-fashion")).Should().Contain(context.Visa);
@@ -100,7 +100,7 @@ public abstract class SubjectsBrokerConformance
         (await OfYear(2021, "style-fashion")).Should().NotContain(context.Visa);
         (await OfYear(2025, "hobbies-interests")).Should().Contain(context.Fair);
         (await OfYear(2022, "hobbies-interests")).Should().NotContain(context.Fair);
-        Value(await Subjects.SearchAsync(null, 2019, limit: 1)).Select(found => found.Id).Should().Equal(old.Id);
+        (await Subjects.SearchAsync(null, 2019, limit: 1)).ValueOrThrow().Select(found => found.Id).Should().Equal(old.Id);
         Error(await Subjects.SearchAsync(null, SubjectQueryRules.MinYear - 1)).Type.Should().Be(AppErrorType.Validation);
         Error(await Subjects.SearchAsync(null, SubjectQueryRules.MaxYear + 1)).Type.Should().Be(AppErrorType.Validation);
     }
@@ -129,20 +129,20 @@ public abstract class SubjectsBrokerConformance
 
         foreach (int year in new[] { 2017, 2018 })
         {
-            Value(await Subjects.SearchAsync(null, year)).Select(found => found.Id).Should().Contain([fair.Id, unposted.Id], "each has a day in {0}", year);
-            Value(await Subjects.ListPostsAsync(fair.Id, year)).Data.Select(post => (post.PostId, post.Year)).Should().Equal((opens, 2017));
+            (await Subjects.SearchAsync(null, year)).ValueOrThrow().Select(found => found.Id).Should().Contain([fair.Id, unposted.Id], "each has a day in {0}", year);
+            (await Subjects.ListPostsAsync(fair.Id, year)).ValueOrThrow().Data.Select(post => (post.PostId, post.Year)).Should().Equal((opens, 2017));
         }
 
         foreach (int year in new[] { 2016, 2019 })
         {
-            Value(await Subjects.SearchAsync(null, year)).Select(found => found.Id).Should().NotContain([fair.Id, unposted.Id], "neither has a day in {0}", year);
-            Value(await Subjects.ListPostsAsync(fair.Id, year)).Data.Should().BeEmpty();
+            (await Subjects.SearchAsync(null, year)).ValueOrThrow().Select(found => found.Id).Should().NotContain([fair.Id, unposted.Id], "neither has a day in {0}", year);
+            (await Subjects.ListPostsAsync(fair.Id, year)).ValueOrThrow().Data.Should().BeEmpty();
         }
 
-        var summary = Value(await Subjects.SearchAsync(null, 2018)).Single(found => found.Id == fair.Id);
+        var summary = (await Subjects.SearchAsync(null, 2018)).ValueOrThrow().Single(found => found.Id == fair.Id);
         summary.Years.Select(year => (year.Year, year.Occurrences, year.IsPredicted, year.Posts)).Should().Equal((2017, 1L, false, 1L), (2018, 1L, false, 1L));
         (summary.Occurrences, summary.Posts).Should().Be((1L, 1L), "the totals count it once");
-        var timeline = Value(await Subjects.GetAsync(fair.Id));
+        var timeline = (await Subjects.GetAsync(fair.Id)).ValueOrThrow();
         timeline.Years.Select(year => (year.Year, year.Posts, year.Occurrences.Single().Id)).Should().Equal((2017, 1L, occurrence), (2018, 1L, occurrence));
     }
 
@@ -152,7 +152,7 @@ public abstract class SubjectsBrokerConformance
     {
         var context = await ContextAsync();
 
-        var timeline = Value(await Subjects.GetAsync(context.Visa));
+        var timeline = (await Subjects.GetAsync(context.Visa)).ValueOrThrow();
 
         timeline.Id.Should().Be(context.Visa);
         timeline.RequestedId.Should().BeNull();
@@ -178,8 +178,8 @@ public abstract class SubjectsBrokerConformance
     {
         var context = await ContextAsync();
 
-        var first = Value(await Subjects.ListPostsAsync(context.Visa, year: 2024, limit: 1));
-        var second = Value(await Subjects.ListPostsAsync(context.Visa, year: 2024, limit: 1, cursor: first.Next));
+        var first = (await Subjects.ListPostsAsync(context.Visa, year: 2024, limit: 1)).ValueOrThrow();
+        var second = (await Subjects.ListPostsAsync(context.Visa, year: 2024, limit: 1, cursor: first.Next)).ValueOrThrow();
 
         first.HasMore.Should().BeTrue();
         second.HasMore.Should().BeFalse();
@@ -191,21 +191,21 @@ public abstract class SubjectsBrokerConformance
         new[] { report.ContentSource, announcement.ContentSource }.Should().BeEquivalentTo(context.ContentSourceB.Url.IdnHost, context.ContentSourceA.Url.IdnHost);
         new[] { report.ContentSourceId, announcement.ContentSourceId }.Should().BeEquivalentTo([context.ContentSourceB.Id, context.ContentSourceA.Id]);
         report.Link.Should().Be($"https://{context.ContentSourceB.Url.IdnHost}/shows-2024");
-        Value(await Subjects.ListPostsAsync(context.Visa, year: 2024, cursor: second.Next)).Data.Should().BeEmpty();
+        (await Subjects.ListPostsAsync(context.Visa, year: 2024, cursor: second.Next)).ValueOrThrow().Data.Should().BeEmpty();
 
-        var all = Value(await Subjects.ListPostsAsync(context.Visa));
+        var all = (await Subjects.ListPostsAsync(context.Visa)).ValueOrThrow();
 
         all.Data.Select(post => post.PostId).Should().Equal(context.ReturnA, context.ReportB, context.AnnounceA, context.HistoryB, context.TeaserA);
         all.HasMore.Should().BeFalse();
 
-        var mentions = Value(await Subjects.ListPostsAsync(context.Visa, role: SubjectRoleType.Mention)).Data;
+        var mentions = (await Subjects.ListPostsAsync(context.Visa, role: SubjectRoleType.Mention)).ValueOrThrow().Data;
 
         mentions.Select(post => (post.PostId, post.Year, post.PostedAt, post.OccurrenceId)).Should().Equal(
             (context.HistoryB, 2023, "2023-10", context.Occurrences[2023]), (context.TeaserA, 2022, "2022-05-01", (Guid?)null));
-        Value(await Subjects.ListPostsAsync(context.Visa, year: 2022)).Data.Select(post => post.PostId).Should().Equal(context.TeaserA);
-        Value(await Subjects.ListPostsAsync(context.Visa, year: 2030)).Data.Should().BeEmpty();
+        (await Subjects.ListPostsAsync(context.Visa, year: 2022)).ValueOrThrow().Data.Select(post => post.PostId).Should().Equal(context.TeaserA);
+        (await Subjects.ListPostsAsync(context.Visa, year: 2030)).ValueOrThrow().Data.Should().BeEmpty();
 
-        var fairCursor = Value(await Subjects.ListPostsAsync(context.Fair, limit: 1)).Next;
+        var fairCursor = (await Subjects.ListPostsAsync(context.Fair, limit: 1)).ValueOrThrow().Next;
 
         Error(await Subjects.ListPostsAsync(context.Visa, cursor: fairCursor)).Type.Should().Be(AppErrorType.Validation);
         Error(await Subjects.ListPostsAsync(context.Visa, year: 1800)).Type.Should().Be(AppErrorType.Validation);
@@ -219,19 +219,19 @@ public abstract class SubjectsBrokerConformance
     {
         var context = await ContextAsync();
 
-        var next = Value(await Subjects.CalendarAsync(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31))).Where(entry => entry.SubjectId == context.Visa).ToList();
-        var year = Value(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31))).Where(entry => entry.SubjectId == context.Fair || entry.SubjectId == context.Visa).ToList();
+        var next = (await Subjects.CalendarAsync(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31))).ValueOrThrow().Where(entry => entry.SubjectId == context.Visa).ToList();
+        var year = (await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31))).ValueOrThrow().Where(entry => entry.SubjectId == context.Fair || entry.SubjectId == context.Visa).ToList();
 
         var predicted = next.Should().ContainSingle().Which;
         (predicted.SubjectId, predicted.Name, predicted.CadenceType, predicted.Occurrence.IsPredicted, predicted.Occurrence.Starts, predicted.Posts)
             .Should().Be((context.Visa, Visa, CadenceType.Annual, true, new DateOnly(2026, 10, 19), 0L));
         year.Select(entry => (entry.SubjectId, entry.Occurrence.Starts, entry.Posts))
             .Should().Equal((context.Fair, new DateOnly(2025, 5, 10), 1L), (context.Visa, new DateOnly(2025, 10, 20), 1L));
-        Value(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), domain: "style-fashion"))
+        (await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), domain: "style-fashion")).ValueOrThrow()
             .Where(entry => entry.SubjectId == context.Visa).Select(entry => entry.SubjectId).Should().Equal(context.Visa);
-        Value(await Subjects.CalendarAsync(new DateOnly(2025, 10, 23), new DateOnly(2025, 11, 30)))
+        (await Subjects.CalendarAsync(new DateOnly(2025, 10, 23), new DateOnly(2025, 11, 30))).ValueOrThrow()
             .Where(entry => entry.SubjectId == context.Visa).Select(entry => entry.Occurrence.Id).Should().Equal([context.Occurrences[2025]], "a window that starts mid-run still holds it");
-        Value(await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), subjectType: SubjectType.Listing))
+        (await Subjects.CalendarAsync(new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31), subjectType: SubjectType.Listing)).ValueOrThrow()
             .Should().BeEmpty();
 
         Error(await Subjects.CalendarAsync(new DateOnly(2025, 2, 1), new DateOnly(2025, 1, 1))).Type.Should().Be(AppErrorType.Validation);
@@ -261,11 +261,11 @@ public abstract class SubjectsBrokerConformance
         all.Data[4].Occurrence!.IsPredicted.Should().BeTrue();
         all.Data[1].Occurrence!.Place!.City.Should().Be("Tashkent");
 
-        var first = Value(await Subjects.PullEventsAsync(start, 3));
-        var second = Value(await Subjects.PullEventsAsync(first.Next, 3));
-        var third = Value(await Subjects.PullEventsAsync(second.Next, 3));
-        var end = Value(await Subjects.PullEventsAsync(third.Next, 3));
-        var replay = Value(await Subjects.PullEventsAsync(first.Next, 3));
+        var first = (await Subjects.PullEventsAsync(start, 3)).ValueOrThrow();
+        var second = (await Subjects.PullEventsAsync(first.Next, 3)).ValueOrThrow();
+        var third = (await Subjects.PullEventsAsync(second.Next, 3)).ValueOrThrow();
+        var end = (await Subjects.PullEventsAsync(third.Next, 3)).ValueOrThrow();
+        var replay = (await Subjects.PullEventsAsync(first.Next, 3)).ValueOrThrow();
 
         (first.HasMore, second.HasMore, third.HasMore, end.HasMore).Should().Be((true, true, false, false));
         first.Data.Concat(second.Data).Concat(third.Data).Select(change => change.EventId).Should().Equal(all.Data.Select(change => change.EventId));
@@ -273,8 +273,8 @@ public abstract class SubjectsBrokerConformance
         end.Next.Should().Be(third.Next, "nothing new arrived");
         replay.Data.Select(change => change.EventId).Should().Equal(second.Data.Select(change => change.EventId));
 
-        Value(await Subjects.PullEventsAsync(start, subjectType: SubjectType.Listing)).Data.Should().BeEmpty();
-        Value(await Subjects.PullEventsAsync(start, domain: "hobbies-interests")).Data.Select(change => change.SubjectId)
+        (await Subjects.PullEventsAsync(start, subjectType: SubjectType.Listing)).ValueOrThrow().Data.Should().BeEmpty();
+        (await Subjects.PullEventsAsync(start, domain: "hobbies-interests")).ValueOrThrow().Data.Select(change => change.SubjectId)
             .Should().Equal(context.Fair, context.Fair);
         Error(await Subjects.PullEventsAsync("not-a-cursor")).Type.Should().Be(AppErrorType.Validation);
         Error(await Subjects.PullEventsAsync(limit: 0)).Type.Should().Be(AppErrorType.Validation);
@@ -340,10 +340,10 @@ public abstract class SubjectsBrokerConformance
     }
 
     private async Task<ContentSourceModel> ContentSourceAsync(string handle) =>
-        Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
-        }));
+        })).ValueOrThrow();
 
     private async Task<Guid> PostAsync(ContentSourceModel source, string key, string title, string? postedAt)
     {
@@ -363,7 +363,7 @@ public abstract class SubjectsBrokerConformance
             },
         };
 
-        return Value(await Posts.SaveCaptureAsync(source.Id, null, capture, envelope)).Post.Id;
+        return (await Posts.SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow().Post.Id;
     }
 
     /// <summary>Seeds a bare marker subject and reads the change feed until its head is found.</summary>
@@ -377,7 +377,7 @@ public abstract class SubjectsBrokerConformance
         var marked = false;
         while (true)
         {
-            var page = Value(await Subjects.PullEventsAsync(cursor, SubjectRouteConstants.MaxEventsLimit));
+            var page = (await Subjects.PullEventsAsync(cursor, SubjectRouteConstants.MaxEventsLimit)).ValueOrThrow();
             cursor = page.Next ?? cursor;
             marked = marked || page.Data.Any(change => change.SubjectId == marker.Id);
 
@@ -395,10 +395,12 @@ public abstract class SubjectsBrokerConformance
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
-            var page = Value(await Subjects.PullEventsAsync(start));
+            var page = (await Subjects.PullEventsAsync(start)).ValueOrThrow();
 
-            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5))
+            if (ready(page))
                 return page;
+            if (elapsed.Elapsed > TimeSpan.FromSeconds(60))
+                throw new TimeoutException($"No awaited page within a minute; the last one held {page.Data.Count} changes.");
 
             await Task.Delay(50);
         }
@@ -412,9 +414,6 @@ public abstract class SubjectsBrokerConformance
 
     private static SubjectRelationSeed Relation(Guid postId, Guid occurrenceId, SubjectRoleType role, DateTimeOffset at) =>
         new() { PostId = postId, OccurrenceId = occurrenceId, RoleType = role, BoundAtUtc = at };
-
-    private static T Value<T>(Result<T> result) where T : notnull =>
-        result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     private static AppError Error<T>(Result<T> result) where T : notnull =>
         result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");

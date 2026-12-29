@@ -4,6 +4,7 @@ using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
 using Scfd.Tests.Integration.PostExtraction;
 using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Serialization;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -23,16 +24,16 @@ public sealed class PostEventKindTests
     public async Task Tags_ShouldWriteTheirOwnRevision_AndTheEventAnswerItsKindAndAnEstimatedStart()
     {
         await using var host = await PostExtractionTests.StartAsync(PostExtractionTests.Want("event", "style-fashion"));
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = host.PipelineId,
-        }));
+        })).ValueOrThrow();
         var saved = await host.SaveAsync("fw", Title, Text);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/womens-fashion", primary = true }])));
 
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
-        var tagged = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
+        var tagged = (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow();
 
         tagged.Revision.Should().Be(2);
         tagged.Base.FormatType.Should().BeNull("no event answer names a format yet");
@@ -51,7 +52,7 @@ public sealed class PostEventKindTests
 
         (await extraction.ProcessDueAsync()).Should().Be(1);
 
-        var estimated = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
+        var estimated = (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow();
 
         estimated.Revision.Should().Be(3);
         estimated.Base.FormatType.Should().Be("runway", "a done extract-event answer names the format");
@@ -100,7 +101,7 @@ public sealed class PostEventKindTests
 
         foreach (var id in new[] { unsure.Post.Id, unknown.Post.Id, none.Post.Id })
         {
-            var post = PostHost.Value(await host.Posts.GetPostAsync(id));
+            var post = (await host.Posts.GetPostAsync(id)).ValueOrThrow();
 
             post.Revision.Should().Be(2, "the tags still raise their own revision");
             post.Base.FormatType.Should().BeNull();
@@ -148,7 +149,7 @@ public sealed class PostEventKindTests
             Dates = start is null ? [] : [new PostDate { RoleType = DateRoleType.Start, Value = start, PrecisionLevel = DatePrecisionLevel.Day, Raw = start }],
         };
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
+        return (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).ValueOrThrow();
     }
 
     /// <summary>Lists a subscription's events in append order: event ids share the fixed clock's millisecond.</summary>

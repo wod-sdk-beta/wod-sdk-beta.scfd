@@ -17,18 +17,18 @@ public sealed class PullDeliveryTests
     public async Task Pull_ShouldSendUnmatched_WhenAMatchedPostIsReExtractedIntoAnArticle()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = "tag:fashion" }));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = "tag:fashion" })).ValueOrThrow();
         var capture = PostStoreTests.Capture(host, "fair", "Fashion fair for garment makers.");
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture,
-            PostStoreTests.Envelope("Fashion fair", capture.ContentProjection) with { SourceTags = ["fashion"] }));
+        var saved = (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture,
+            PostStoreTests.Envelope("Fashion fair", capture.ContentProjection) with { SourceTags = ["fashion"] })).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromHours(1));
         var article = capture with { CapturedAtUtc = host.Clock.GetUtcNow(), ContentProjection = "A report on last year's fair." };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, article,
-            PostStoreTests.Envelope("Fair report", article.ContentProjection) with { Type = PostType.News }));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, article,
+            PostStoreTests.Envelope("Fair report", article.ContentProjection) with { Type = PostType.News })).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromHours(1));
         var corrected = article with { CapturedAtUtc = host.Clock.GetUtcNow(), ContentProjection = "A corrected report on last year's fair." };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, corrected,
-            PostStoreTests.Envelope("Fair report", corrected.ContentProjection) with { Type = PostType.News }));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, corrected,
+            PostStoreTests.Envelope("Fair report", corrected.ContentProjection) with { Type = PostType.News })).ValueOrThrow();
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count >= 2);
 
@@ -43,7 +43,7 @@ public sealed class PullDeliveryTests
     public async Task Pull_ShouldWaitAtSnapshotHorizon_WhenAnEarlierTransactionCommitsLate()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None }));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None })).ValueOrThrow();
         await using var earlier = new NpgsqlConnection(host.ConnectionString);
         await using var later = new NpgsqlConnection(host.ConnectionString);
         await earlier.OpenAsync(); await later.OpenAsync();
@@ -55,7 +55,7 @@ public sealed class PullDeliveryTests
             await laterTransaction.CommitAsync();
         }
 
-        var waiting = PostHost.Value(await host.Delivery.PullAsync(subscription.Id));
+        var waiting = (await host.Delivery.PullAsync(subscription.Id)).ValueOrThrow();
 
         waiting.Data.Should().BeEmpty();
 
@@ -71,7 +71,7 @@ public sealed class PullDeliveryTests
     public async Task Pull_ShouldOrderTransactionIdsNumerically_WhenTheirDigitCountsDiffer(string writtenFirst, string writtenLast)
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None }));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None })).ValueOrThrow();
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         foreach (var transactionId in new[] { writtenFirst, writtenLast })
@@ -94,18 +94,18 @@ public sealed class PullDeliveryTests
         first.Data.Should().ContainSingle(); first.Data[0].Revision.Should().Be(1);
         first.Data[0].ItemId.Should().Be("transaction-9");
 
-        var second = PostHost.Value(await host.Delivery.PullAsync(subscription.Id, first.Next, limit: 1));
+        var second = (await host.Delivery.PullAsync(subscription.Id, first.Next, limit: 1)).ValueOrThrow();
 
         second.Data.Should().ContainSingle(); second.Data[0].Revision.Should().Be(2);
         second.Data[0].ItemId.Should().Be("transaction-10");
-        PostHost.Value(await host.Delivery.PullAsync(subscription.Id, second.Next)).Data.Should().BeEmpty();
+        (await host.Delivery.PullAsync(subscription.Id, second.Next)).ValueOrThrow().Data.Should().BeEmpty();
     }
 
     [Fact]
     public async Task Pull_ShouldProjectEventSchema_WhenSubscriberRequestsEvents()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { Schema = "wod.event.v1" }));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host) with { Schema = "wod.event.v1" })).ValueOrThrow();
         var capture = PostStoreTests.Capture(host, "event", "An event description.");
         var envelope = PostStoreTests.Envelope("Event", capture.ContentProjection) with
         {
@@ -118,7 +118,7 @@ public sealed class PullDeliveryTests
                 }),
             },
         };
-        var post = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
+        var post = (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).ValueOrThrow();
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
 
@@ -134,13 +134,13 @@ public sealed class PullDeliveryTests
     public async Task Pull_ShouldReturnTheSameEventIdsAndSources_WhenAnOldCursorResumesAfterThePostGainedASource()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None }));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None })).ValueOrThrow();
         const string origin = "https://organizer.example/fair/1";
         async Task SaveAsync(Guid contentSourceId, string domain, string text)
         {
             host.Clock.Advance(TimeSpan.FromHours(1));
             var capture = PostStoreTests.Capture(host, "fair", text, domain) with { OriginKey = origin };
-            PostHost.Value(await host.Posts.SaveCaptureAsync(contentSourceId, null, capture, PostStoreTests.Envelope("Fair", text)));
+            (await host.Posts.SaveCaptureAsync(contentSourceId, null, capture, PostStoreTests.Envelope("Fair", text))).ValueOrThrow();
         }
 
         await SaveAsync(host.ContentSourceId, "mstar.uz", "A fashion fair.");
@@ -168,10 +168,10 @@ public sealed class PullDeliveryTests
     public async Task Pull_ShouldProjectManuallyEnteredEvent_WhenNoStoredProjectionExists()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host) with
         {
             Schema = PostEnvelopeConstants.EventSchema,
-        }));
+        })).ValueOrThrow();
         var capture = PostStoreTests.Capture(host, "manual-event", "Fashion week, 17 November") with
         {
             Body = ReadOnlyMemory<byte>.Empty,
@@ -181,7 +181,7 @@ public sealed class PullDeliveryTests
             Type = PostType.Event, Text = null,
             Dates = [new() { RoleType = DateRoleType.Start, Value = "2026-11-17", PrecisionLevel = DatePrecisionLevel.Day }],
         };
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
+        var saved = (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).ValueOrThrow();
 
         var page = await host.PullUntilAsync(subscription.Id, page => page.Data.Count == 1);
 
@@ -202,7 +202,7 @@ public sealed class PullDeliveryTests
     public async Task Pull_ShouldNameTheCopiedFile_WhenAnImageHasAStoredCopy()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { Schema = PostEnvelopeConstants.EventSchema }));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host) with { Schema = PostEnvelopeConstants.EventSchema })).ValueOrThrow();
         var capture = PostStoreTests.Capture(host, "event-with-images", "Fashion week, 17 November");
         var copied = new PostMedia { Type = MediaType.Image, Url = "https://mstar.uz/media/poster.jpg" };
         var waiting = new PostMedia { Type = MediaType.Image, Url = "https://mstar.uz/media/second.jpg" };
@@ -211,7 +211,7 @@ public sealed class PullDeliveryTests
         {
             Type = PostType.Event, Text = null, Media = [copied, waiting, video],
         };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).ValueOrThrow();
         var file = Guid.NewGuid();
         await InsertAssetAsync(host, host.ContentSourceId, "image", copied.Url, file);
         await InsertAssetAsync(host, host.ContentSourceId, "image", waiting.Url, null);
@@ -230,14 +230,14 @@ public sealed class PullDeliveryTests
     public async Task Pull_ShouldKeepFileRefNull_WhenNoContentSourceOfThePostHoldsACopy()
     {
         await using var host = await PostHost.StartAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Declaration(host) with { Schema = PostEnvelopeConstants.EventSchema }));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host) with { Schema = PostEnvelopeConstants.EventSchema })).ValueOrThrow();
         var capture = PostStoreTests.Capture(host, "event-without-copy", "Fashion week, 17 November");
         var poster = new PostMedia { Type = MediaType.Image, Url = "https://mstar.uz/media/poster.jpg" };
         var envelope = PostStoreTests.Envelope("Fashion week", capture.ContentProjection) with
         {
             Type = PostType.Event, Text = null, Media = [poster],
         };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).ValueOrThrow();
         var other = await host.ContentSourceAsync("other.example");
         await InsertAssetAsync(host, other, "image", poster.Url, Guid.NewGuid());
 

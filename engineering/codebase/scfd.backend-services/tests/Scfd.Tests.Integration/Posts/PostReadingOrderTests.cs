@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Scfd.Tests.Integration.Engine;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Readers;
@@ -98,15 +99,15 @@ public sealed class PostReadingOrderTests
         static PostMedia[] Media(string signature) => [new() { Type = MediaType.Image, Url = "https://images.example/one.jpg?signature=" + signature }];
         var capture = PostStoreTests.Capture(host, "media", "A stable text whose image address expires.");
         var envelope = PostStoreTests.Envelope("Media", capture.ContentProjection);
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope with { Media = Media("first") }));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope with { Media = Media("first") })).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromHours(2));
-        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId, new LinkObservation
+        (await host.Posts.ObserveLinkAsync(host.ContentSourceId, new LinkObservation
         {
             ExternalKey = "media", SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200, ObservedAtUtc = host.Clock.GetUtcNow(),
-        }));
+        })).ValueOrThrow();
 
-        var refreshed = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null,
-            capture with { CapturedAtUtc = capture.CapturedAtUtc.AddHours(1) }, envelope with { Media = Media("second") }));
+        var refreshed = (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null,
+            capture with { CapturedAtUtc = capture.CapturedAtUtc.AddHours(1) }, envelope with { Media = Media("second") })).ValueOrThrow();
 
         refreshed.IsUpdated.Should().BeFalse();
         refreshed.Post.Base.Media.Should().Equal(Media("second"));
@@ -117,12 +118,12 @@ public sealed class PostReadingOrderTests
     {
         await using var host = await PostHost.StartAsync();
         var capture = PostStoreTests.Capture(host, "ad", "Still here");
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("Ad", "Still here")));
-        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId,
-            new LinkObservation { ExternalKey = "ad", SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 }));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("Ad", "Still here"))).ValueOrThrow();
+        (await host.Posts.ObserveLinkAsync(host.ContentSourceId,
+            new LinkObservation { ExternalKey = "ad", SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404 })).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromHours(1));
 
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, PostStoreTests.Envelope("Ad", "Still here")));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture with { CapturedAtUtc = host.Clock.GetUtcNow() }, PostStoreTests.Envelope("Ad", "Still here"))).ValueOrThrow();
 
         (await host.ScalarAsync<int>("SELECT relist_count FROM scfd.post_links")).Should().Be(0);
     }
@@ -132,12 +133,12 @@ public sealed class PostReadingOrderTests
     {
         await using var host = await PostHost.StartAsync();
         var capture = PostStoreTests.Capture(host, "ad", "First");
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("Ad", "First")));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("Ad", "First"))).ValueOrThrow();
         // A host of the previous version stores a changed text and knows only the capture's time.
         await host.ScalarAsync<DateTime>("UPDATE scfd.post_links SET latest_captured_at=@at RETURNING latest_captured_at", ("at", capture.CapturedAtUtc.AddMinutes(10)));
 
-        var older = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null,
-            capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = "Between" }, PostStoreTests.Envelope("Ad", "Between")));
+        var older = (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null,
+            capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(5), ContentProjection = "Between" }, PostStoreTests.Envelope("Ad", "Between"))).ValueOrThrow();
 
         older.IsUpdated.Should().BeFalse();
         older.Post.Base.Text.Should().Be("First");
@@ -149,12 +150,12 @@ public sealed class PostReadingOrderTests
         await using var host = await PostHost.StartAsync();
         var capture = PostStoreTests.Capture(host, "ad", "Read by a host five seconds ahead") with { CapturedAtUtc = host.Clock.GetUtcNow().AddSeconds(5) };
         var envelope = PostStoreTests.Envelope("Ad", capture.ContentProjection);
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).ValueOrThrow();
 
-        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId,
-            new LinkObservation { ExternalKey = "ad", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).Status.Should().Be(PostStatus.Gone);
+        (await host.Posts.ObserveLinkAsync(host.ContentSourceId,
+            new LinkObservation { ExternalKey = "ad", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
 
-        var replayed = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
+        var replayed = (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).ValueOrThrow();
         replayed.Post.Status.Should().Be(PostStatus.Gone, "the capture was there before the absence");
         replayed.Post.Links.Single().LastCheckedAtUtc.Should().Be(capture.CapturedAtUtc);
         replayed.Post.Links.Single().LastCheckHttpStatus.Should().Be(410);
@@ -167,16 +168,16 @@ public sealed class PostReadingOrderTests
         var capture = PostStoreTests.Capture(host, "ad", "Read once, stored twice");
         var envelope = PostStoreTests.Envelope("Ad", capture.ContentProjection);
         var seen = new LinkObservation { ExternalKey = "ad", SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200, ObservedAtUtc = capture.CapturedAtUtc };
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope));
-        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId, seen));
-        var gone = PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId, new LinkObservation
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).ValueOrThrow();
+        (await host.Posts.ObserveLinkAsync(host.ContentSourceId, seen)).ValueOrThrow();
+        var gone = (await host.Posts.ObserveLinkAsync(host.ContentSourceId, new LinkObservation
         {
             ExternalKey = "ad", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410, ObservedAtUtc = capture.CapturedAtUtc.AddSeconds(1),
-        }));
+        })).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
 
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).IsUpdated.Should().BeFalse();
-        var replayed = PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId, seen));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).ValueOrThrow().IsUpdated.Should().BeFalse();
+        var replayed = (await host.Posts.ObserveLinkAsync(host.ContentSourceId, seen)).ValueOrThrow();
 
         gone.Status.Should().Be(PostStatus.Gone);
         replayed.Should().BeEquivalentTo(gone);

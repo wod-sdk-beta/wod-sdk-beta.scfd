@@ -367,10 +367,10 @@ public sealed class PostFollowUpQueueTests
         (await PostTagsQueueTests.RowAsync(host, post, "extract-listing")).Should().Be("0:-:free:due");
     }
 
-    private static async Task<Guid> FollowAsync(TagsHost host) => PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+    private static async Task<Guid> FollowAsync(TagsHost host) => (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
     {
         TenantId = host.TenantId, PipelineId = host.PipelineId,
-    })).Id;
+    })).ValueOrThrow().Id;
 
     /// <summary>Saves a flat at 500 USD and tags it, so its listing extraction waits in the queue.</summary>
     private static async Task<Guid> TaggedFlatAsync(TagsHost host)
@@ -418,10 +418,10 @@ public sealed class PostFollowUpQueueTests
             ContentType = "text/html",
         };
 
-        return PostHost.Value(await posts.SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("Flat", text) with
+        return (await posts.SaveCaptureAsync(host.ContentSourceId, null, capture, PostStoreTests.Envelope("Flat", text) with
         {
             Type = PostType.Listing, Prices = [new() { Amount = price, Currency = "USD", RoleType = PriceRoleType.Listed }],
-        })).Post.Id;
+        })).ValueOrThrow().Post.Id;
     }
 
     private static async Task DrainAsync(TagsHost host)

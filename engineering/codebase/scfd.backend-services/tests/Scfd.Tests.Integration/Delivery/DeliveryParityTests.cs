@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Extraction;
@@ -31,8 +32,8 @@ public sealed class DeliveryParityTests
         await SaveAsync(host, "b", "Second fair.");
         await SaveAsync(host, "v", "Another source's new fair.", unrelated, "other.example");
         await SaveAsync(host, "u", "Another source's fair, moved.", unrelated, "other.example");
-        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId,
-            new LinkObservation { ExternalKey = "b", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+        (await host.Posts.ObserveLinkAsync(host.ContentSourceId,
+            new LinkObservation { ExternalKey = "b", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).ValueOrThrow();
 
         var followed = await ReadAsync(host, channel);
         var selected = await ReadAsync(host, selector);
@@ -60,18 +61,18 @@ public sealed class DeliveryParityTests
         };
         var capture = PostStoreTests.Capture(host, key, text, domain);
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, capture, envelope)).Post.Id;
+        return (await host.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, capture, envelope)).ValueOrThrow().Post.Id;
     }
 
     private static async Task<Guid> SubscribeChannelAsync(PostHost host, BackfillModeType backfill, DateTimeOffset? since = null) =>
-        PostHost.Value(await host.Delivery.SubscribeAsync(new()
+        (await host.Delivery.SubscribeAsync(new()
         {
             TenantId = host.TenantId, PipelineId = host.PipelineId, BackfillModeType = backfill, BackfillSinceUtc = since,
             Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
-        })).Id;
+        })).ValueOrThrow().Id;
 
     private static async Task<Guid> SubscribeSelectorAsync(PostHost host, string name, BackfillModeType backfill, DateTimeOffset? since = null) =>
-        PostHost.Value(await host.Delivery.SubscribeAsync(new()
+        (await host.Delivery.SubscribeAsync(new()
         {
             TenantId = host.TenantId, Name = name, BackfillModeType = backfill, BackfillSinceUtc = since,
             Selector = new()
@@ -79,7 +80,7 @@ public sealed class DeliveryParityTests
                 SubjectTypes = [SubjectType.Event],
                 ContentSources = new() { Include = [new SelectorContentSourceRef { ContentSourceId = host.ContentSourceId }] },
             },
-        })).Id;
+        })).ValueOrThrow().Id;
 
     private static async Task<(Guid, int, DeliveryEventType)[]> ReadAsync(PostHost host, Guid subscriptionId)
     {

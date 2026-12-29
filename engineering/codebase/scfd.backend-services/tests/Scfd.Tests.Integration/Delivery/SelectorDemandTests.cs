@@ -17,6 +17,7 @@ using WoD.Sdk.Beta.Be.Ai.Testing.Providers;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module;
+using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
@@ -78,17 +79,17 @@ public sealed class SelectorDemandTests
         demand.Invalidate();
         (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"));
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended));
+        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).ValueOrThrow();
 
         (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"), "the pairs are cached for ten seconds");
         demand.Invalidate();
         (await demand.WantedAsync()).Should().BeEmpty("a suspended selector wants nothing");
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active));
+        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).ValueOrThrow();
         demand.Invalidate();
         (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"));
 
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived));
+        (await host.Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).ValueOrThrow();
         demand.Invalidate();
         (await demand.WantedAsync()).Should().BeEmpty("an archived selector wants nothing");
     }
@@ -137,10 +138,10 @@ public sealed class SelectorDemandTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(0, "no pair is wanted before a selector names one");
 
-        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "ocharo-events", Selector = Fashion,
-        }));
+        })).ValueOrThrow();
 
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(1, "the new selector's pair queues the tagged post at once");
         (await WorkAsync(host, saved.Post.Id, "extract-listing")).Should().Be(0);
@@ -153,14 +154,14 @@ public sealed class SelectorDemandTests
         var saved = await host.SaveAsync("fw", Title, Text);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/high-fashion", primary = true }])));
         await host.Tags.ProcessDueAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "ocharo-events", Selector = Sports,
-        }));
+        })).ValueOrThrow();
 
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(0, "a sports selector wants no fashion extraction");
 
-        PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion }));
+        (await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion })).ValueOrThrow();
 
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(1);
     }
@@ -175,13 +176,13 @@ public sealed class SelectorDemandTests
         var flat = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
         await TagFlatsAsync(host, 1);
         var declaration = new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = isUpdated ? Sports : Flats };
-        var subscription = isUpdated ? PostHost.Value(await host.Delivery.SubscribeAsync(declaration)) : null;
+        var subscription = isUpdated ? (await host.Delivery.SubscribeAsync(declaration)).ValueOrThrow() : null;
         // The host's worker read the pairs just before the change, so it still holds the older ones.
         (await host.Scoped.GetRequiredService<IPostExtractionDemand>().WantedAsync()).Should().NotContain(In("listing:real-estate"));
 
         stop.Broker = Extraction(host);
-        if (subscription is null) PostHost.Value(await host.Delivery.SubscribeAsync(declaration, stop.Token));
-        else PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Flats }, stop.Token));
+        if (subscription is null) (await host.Delivery.SubscribeAsync(declaration, stop.Token)).ValueOrThrow();
+        else (await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Flats }, stop.Token)).ValueOrThrow();
 
         stop.Token.IsCancellationRequested.Should().BeTrue("the host stopped between the commit and the extraction hook");
         (await WorkAsync(host, flat, "extract-listing")).Should().Be(1, "the change stored its extractions with itself");
@@ -191,13 +192,117 @@ public sealed class SelectorDemandTests
         (await host.ScalarAsync<string>("SELECT status FROM scfd.post_extractions WHERE post_id=@post", ("post", flat))).Should().Be("done");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SelectorUpdate_ShouldQueueWhatIsWantedAtItsCommit_WhenPostsMoveAfterItReadThem(bool isUpdated)
+    {
+        var stop = new StopAfterCommit();
+        await using var host = await StartExtractingAsync(services => services.AddSingleton<ISelectorUpdateHook>(stop));
+        var declaration = new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = isUpdated ? Sports : Flats };
+        var subscription = isUpdated ? (await host.Delivery.SubscribeAsync(declaration)).ValueOrThrow() : null;
+        async Task<Guid> OldFlatAsync(string key)
+        {
+            var id = (await host.SaveAsync(key, $"{FlatTitle} {key}", FlatText)).Post.Id;
+            await TagFlatsAsync(host, 1);
+
+            return id;
+        }
+
+        Guid kept = await OldFlatAsync("kept"), merged = await OldFlatAsync("merged"), late = await OldFlatAsync("late");
+        await host.ScalarAsync<string>("UPDATE scfd.post_tags SET status='failed' WHERE post_id=@post RETURNING status", ("post", late));
+        // All of them moved long before the change; only what the case writes below moves after its first read.
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        await using var writer = new NpgsqlConnection(host.ConnectionString);
+        await writer.OpenAsync();
+        await using var write = await writer.BeginTransactionAsync();
+        async Task WriteAsync(string sql, Guid post)
+        {
+            await using var command = new NpgsqlCommand(sql, writer, write);
+            command.Parameters.AddWithValue("post", post);
+            command.Parameters.AddWithValue("now", host.Clock.GetUtcNow());
+            await command.ExecuteNonQueryAsync();
+        }
+
+        await WriteAsync("SELECT pg_advisory_xact_lock(hashtextextended('posts',0)),@post,@now", kept);
+        stop.Broker = Extraction(host);
+        Task changing = subscription is null ? host.Delivery.SubscribeAsync(declaration, stop.Token)
+            : host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Flats }, stop.Token);
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 1);
+        // Another writer finishes while the change waits for the lock: one post gets its tags, another is merged away.
+        await WriteAsync("UPDATE scfd.post_tags SET status='done',created_at=@now WHERE post_id=@post", late);
+        await WriteAsync("UPDATE scfd.posts SET merged_into=(SELECT id FROM scfd.posts WHERE id<>@post LIMIT 1),last_updated_at=@now WHERE id=@post", merged);
+        await write.CommitAsync();
+        await changing.WaitAsync(TimeSpan.FromSeconds(30));
+
+        stop.Token.IsCancellationRequested.Should().BeTrue("the host stopped before the hook that looks once more");
+        (await WorkAsync(host, kept, "extract-listing")).Should().Be(1);
+        (await WorkAsync(host, late, "extract-listing")).Should().Be(1, "its tags came before the change, which no later write looks at again");
+        (await WorkAsync(host, merged, "extract-listing")).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SelectorUpdate_ShouldQueueForAPairAnotherChangeBrings_WhileItWaitsForThePostsLock()
+    {
+        var stop = new StopAfterCommit();
+        await using var host = await StartExtractingAsync(services => services.AddSingleton<ISelectorUpdateHook>(stop));
+        var shows = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "shows", Selector = Fashion })).ValueOrThrow();
+        (await host.Delivery.SetStateAsync(shows.Id, SubscriptionStatus.Suspended)).ValueOrThrow();
+        var show = (await host.SaveAsync("fw", Title, Text)).Post.Id;
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/high-fashion", primary = true }])));
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+        (await WorkAsync(host, show, "extract-event")).Should().Be(0, "a suspended selector wants nothing");
+        host.Clock.Advance(TimeSpan.FromHours(1));
+        await using var writer = new NpgsqlConnection(host.ConnectionString);
+        await writer.OpenAsync();
+        await using var write = await writer.BeginTransactionAsync();
+        await using (var hold = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtextextended('posts',0))", writer, write))
+            await hold.ExecuteNonQueryAsync();
+
+        stop.Broker = Extraction(host);
+        var changing = host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = Flats }, stop.Token);
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 1);
+        await using (var resume = new NpgsqlCommand("UPDATE scfd.subscriptions SET status='active' WHERE id=@id", writer, write))
+        {
+            resume.Parameters.AddWithValue("id", shows.Id);
+            (await resume.ExecuteNonQueryAsync()).Should().Be(1);
+        }
+        await write.CommitAsync();
+        (await changing.WaitAsync(TimeSpan.FromSeconds(30))).ValueOrThrow();
+
+        (await WorkAsync(host, show, "extract-event")).Should().Be(1, "the pairs are those of the commit, not of the read before the lock");
+    }
+
+    [Fact]
+    public async Task SelectorUpdate_ShouldReadOnlyTheFoundAndTheMovedPostsUnderThePostsLock()
+    {
+        await using var host = await StartExtractingAsync();
+        var saved = await host.SaveAsync("fw", Title, Text);
+        host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/high-fashion", primary = true }])));
+        (await host.Tags.ProcessDueAsync()).Should().Be(1);
+        await CloneTaggedAsync(host, saved.Post.Id, 5_000);
+        await using var connection = new NpgsqlConnection(host.ConnectionString);
+        await connection.OpenAsync();
+        await using (var analyze = new NpgsqlCommand("ANALYZE scfd.posts; ANALYZE scfd.post_tags; ANALYZE scfd.post_links", connection))
+            await analyze.ExecuteNonQueryAsync();
+        var now = host.Clock.GetUtcNow();
+
+        Task<long> PagesAsync(bool hasCandidates) => QueryPlan.PagesAsync(connection, PostgresSelectorRepository.QueueExtractionsSql(hasCandidates),
+            ("found", new[] { saved.Post.Id }), ("moved", now.AddMinutes(1)), ("types", new[] { "event" }), ("domains", new[] { "sports" }),
+            ("since", null), ("limit", 1_000), ("now", now), ("due", now));
+
+        long every = await PagesAsync(hasCandidates: false), some = await PagesAsync(hasCandidates: true);
+
+        some.Should().BeLessThan(100).And.BeLessThan(every / 10, "every post write waits while the change reads under the lock");
+    }
+
     [Fact]
     public async Task SelectorUpdate_ShouldHoldItsExtractionsBack_WhileAnotherHostMayStillUseTheOlderPairs()
     {
         await using var host = await StartExtractingAsync();
         var flat = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
         await TagFlatsAsync(host, 1);
-        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = Flats }));
+        (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = Flats })).ValueOrThrow();
 
         (await Extraction(host).ProcessDueAsync()).Should().Be(0, "a worker with cached pairs would remove the row unasked");
         (await WorkAsync(host, flat, "extract-listing")).Should().Be(1);
@@ -225,24 +330,24 @@ public sealed class SelectorDemandTests
     public async Task Process_ShouldExtractARowItHolds_WhenASelectorAsksForItAgain()
     {
         await using var host = await StartExtractingAsync(new PostExtractionWant { SubjectType = "event", Domain = "style-fashion" });
-        var first = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = Flats }));
+        var first = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = Flats })).ValueOrThrow();
         await host.SaveAsync("fw", Title, Text);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer()));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         var flat = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
         await TagFlatsAsync(host, 1);
-        PostHost.Value(await host.Delivery.SetStateAsync(first.Id, SubscriptionStatus.Archived));
+        (await host.Delivery.SetStateAsync(first.Id, SubscriptionStatus.Archived)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromSeconds(11));
         await using var other = host.Scoped.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
         // The worker holds both rows and asks about the show; meanwhile the tenant subscribes to flats again.
         host.Caller.Respond = _ =>
         {
             host.Caller.Respond = _ => ScriptedAiModelCaller.Answer(ModelAnswers.Listing());
-            PostHost.Value(other.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
+            other.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
             {
                 TenantId = host.TenantId, Name = "flats-again", Selector = Flats,
-            }).GetAwaiter().GetResult());
+            }).GetAwaiter().GetResult().ValueOrThrow();
 
             return ScriptedAiModelCaller.Answer(PostExtractionTests.EventAnswer());
         };
@@ -255,11 +360,47 @@ public sealed class SelectorDemandTests
     }
 
     [Fact]
+    public async Task Process_ShouldLeaveTheRowQueued_WhenASelectorAsksForItWhileItIsRemovedAsUnwanted()
+    {
+        const long gate = 4711;
+        await using var host = await StartExtractingAsync();
+        var first = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = Flats })).ValueOrThrow();
+        var flat = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
+        await TagFlatsAsync(host, 1);
+        (await host.Delivery.SetStateAsync(first.Id, SubscriptionStatus.Archived)).ValueOrThrow();
+        host.Clock.Advance(TimeSpan.FromSeconds(11));
+        // The worker's removal stops at its start: after it read the pairs, before it takes a row it does not hold yet.
+        await using var holder = new NpgsqlConnection(host.ConnectionString);
+        await holder.OpenAsync();
+        await using (var hold = new NpgsqlCommand($"""
+            CREATE FUNCTION wait_at_gate() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_advisory_xact_lock({gate}); RETURN NULL; END';
+            CREATE TRIGGER wait_at_gate BEFORE DELETE ON scfd.post_work FOR EACH STATEMENT EXECUTE FUNCTION wait_at_gate();
+            SELECT pg_advisory_lock({gate})
+            """, holder))
+            await hold.ExecuteNonQueryAsync();
+        await using var other = host.Scoped.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+
+        var processing = Extraction(host).ProcessDueAsync();
+        await PostsLock.WaitForWaitersAsync(host.ConnectionString, 1);
+        var subscribing = other.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new SubscriptionDeclaration
+        {
+            TenantId = host.TenantId, Name = "flats-again", Selector = Flats,
+        });
+        await Task.WhenAny(subscribing, PostsLock.WaitForWaitersAsync(host.ConnectionString, 2));
+        await using (var release = new NpgsqlCommand($"SELECT pg_advisory_unlock({gate})", holder))
+            await release.ExecuteNonQueryAsync();
+        await processing.WaitAsync(TimeSpan.FromSeconds(30));
+        (await subscribing.WaitAsync(TimeSpan.FromSeconds(30))).ValueOrThrow();
+
+        (await WorkAsync(host, flat, "extract-listing")).Should().Be(1, "nothing looks again for a post whose row is gone");
+    }
+
+    [Fact]
     public async Task SelectorUpdate_ShouldLeaveItsTriesToARowThatFails()
     {
         await using var host = await StartExtractingAsync();
         var a = await TenantAsync(host, "tenant-a");
-        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = a.TenantId, Name = "a-flats", Selector = Flats }));
+        (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = a.TenantId, Name = "a-flats", Selector = Flats })).ValueOrThrow();
         var givenUp = await SaveFlatAsync(host, a);
         await TagFlatsAsync(host, 1);
         host.Caller.Respond = _ => ScriptedAiModelCaller.Error(AiErrorKind.BadRequest);
@@ -272,7 +413,7 @@ public sealed class SelectorDemandTests
         await TagFlatsAsync(host, 1);
         await Extraction(host).ProcessDueAsync();
 
-        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "b-flats", Selector = Flats }));
+        (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "b-flats", Selector = Flats })).ValueOrThrow();
 
         Task<string> RowAsync(Guid post) => host.ScalarAsync<string>("""
             SELECT attempts || ':' || COALESCE(last_error,'-') || ':' || CASE WHEN not_before='infinity' THEN 'parked' WHEN not_before>@due THEN 'later' ELSE 'soon' END
@@ -286,15 +427,19 @@ public sealed class SelectorDemandTests
     public async Task Hook_ShouldKeepTheNewerText_WhenAPostChangesWhileItQueues()
     {
         await using var host = await StartExtractingAsync();
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = Flats }));
+        var subscription = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = host.TenantId, Name = "flats", Selector = Flats })).ValueOrThrow();
         var flat = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
         await TagFlatsAsync(host, 1);
         var hook = host.Scoped.GetServices<ISelectorUpdateHook>().OfType<SelectorExtractionHook>().Single();
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
+        await connection.LockPostsAsync(transaction, CancellationToken.None);
         // A write whose new text already has its tags queues that text; it has not committed when the hook reads the posts.
-        await using (var write = new NpgsqlCommand("UPDATE scfd.post_work SET content_hash=sha256('newer') WHERE post_id=@post AND kind='extract-listing'", connection, transaction))
+        await using (var write = new NpgsqlCommand("""
+            WITH moved AS (UPDATE scfd.posts SET revision=revision+1,base=jsonb_set(base,'{text}','"A newer text."') WHERE id=@post)
+            UPDATE scfd.post_work SET content_hash=sha256('newer') WHERE post_id=@post AND kind='extract-listing'
+            """, connection, transaction))
         {
             write.Parameters.AddWithValue("post", flat);
             (await write.ExecuteNonQueryAsync()).Should().Be(1);
@@ -315,10 +460,10 @@ public sealed class SelectorDemandTests
         await using var host = await StartExtractingAsync();
         var a = await TenantAsync(host, "tenant-a");
         var b = await TenantAsync(host, "tenant-b");
-        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = a.TenantId, Name = "a-flats", Selector = Flats,
-        }));
+        })).ValueOrThrow();
         var first = await SaveFlatAsync(host, a);
         var second = await SaveFlatAsync(host, b);
         var third = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
@@ -335,10 +480,10 @@ public sealed class SelectorDemandTests
         await using var host = await StartExtractingAsync(new PostExtractionWant { SubjectType = "listing", Domain = "real-estate" });
         var a = await TenantAsync(host, "tenant-a");
         var b = await TenantAsync(host, "tenant-b");
-        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = a.TenantId, Name = "a-events", Selector = Fashion,
-        }));
+        })).ValueOrThrow();
         var first = await SaveFlatAsync(host, a);
         var second = await SaveFlatAsync(host, b);
         var third = (await host.SaveAsync("flat", FlatTitle, FlatText)).Post.Id;
@@ -365,10 +510,10 @@ public sealed class SelectorDemandTests
         foreach (var post in new[] { first, second, third })
             (await WorkAsync(host, post, "extract-listing")).Should().Be(0);
 
-        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = a.TenantId, Name = "a-flats", Selector = Flats,
-        }));
+        })).ValueOrThrow();
 
         foreach (var post in new[] { first, second, third })
             (await WorkAsync(host, post, "extract-listing")).Should().Be(1, "the new selector backfills every stored flat of the pool");
@@ -383,18 +528,18 @@ public sealed class SelectorDemandTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/high-fashion", primary = true }])));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
         var tenant = await TenantAsync(host, "tenant-a");
-        PostHost.Value(await host.Delivery.SubscribeAsync(Wanting(tenant, "within-the-limit")));
+        (await host.Delivery.SubscribeAsync(Wanting(tenant, "within-the-limit"))).ValueOrThrow();
 
         warnings.Messages.Should().BeEmpty("one post matches and it is queued");
 
         await CloneTaggedAsync(host, saved.Post.Id, 1_299);
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Wanting(tenant, "past-the-limit")));
+        var subscription = (await host.Delivery.SubscribeAsync(Wanting(tenant, "past-the-limit"))).ValueOrThrow();
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE kind='extract-event'")).Should().Be(1_000, "the limit stays");
         warnings.Messages.Should().ContainSingle().Which.Should().Be(
             $"Selector subscription {subscription.Id} left 300 matching posts without an extraction; queue them with extract backfill --limit 1300");
 
-        PostHost.Value(await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion with { Topics = ["fashion-week"] }, WindowSinceUtc = host.Clock.GetUtcNow().AddDays(-1) }));
+        (await host.Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion with { Topics = ["fashion-week"] }, WindowSinceUtc = host.Clock.GetUtcNow().AddDays(-1) })).ValueOrThrow();
 
         warnings.Messages.Should().HaveCount(2).And.Subject.Last().Should().EndWith("extract backfill --since 2026-11-18T09:00:00Z --limit 1300");
     }
@@ -407,7 +552,7 @@ public sealed class SelectorDemandTests
         var saved = await host.SaveAsync("fw", Title, Text);
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(domains: [new { node = "style-fashion/high-fashion", primary = true }])));
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(Wanting(await TenantAsync(host, "tenant-a"), "events")));
+        var subscription = (await host.Delivery.SubscribeAsync(Wanting(await TenantAsync(host, "tenant-a"), "events"))).ValueOrThrow();
         var hook = host.Scoped.GetServices<ISelectorUpdateHook>().OfType<SelectorExtractionHook>().Single();
         async Task<int> TripsAsync()
         {
@@ -468,21 +613,21 @@ public sealed class SelectorDemandTests
         await using var host = await StartExtractingAsync();
         var a = await TenantAsync(host, "tenant-a");
         var b = await TenantAsync(host, "tenant-b");
-        var mine = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var mine = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = a.TenantId, Name = "a-flats", Selector = Flats,
-        }));
-        var theirs = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        })).ValueOrThrow();
+        var theirs = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = b.TenantId, Name = "b-flats", Selector = Flats,
-        }));
+        })).ValueOrThrow();
         var demand = (SelectorPostExtractionDemand)host.Scoped.GetRequiredService<IPostExtractionDemand>();
         (await demand.WantedAsync()).Should().Equal(In("listing:real-estate"), "two selectors want one pair, listed once");
         var first = await SaveFlatAsync(host, a);
         await TagFlatsAsync(host, 1);
         (await WorkAsync(host, first, "extract-listing")).Should().Be(1);
 
-        PostHost.Value(await host.Delivery.SetStateAsync(mine.Id, SubscriptionStatus.Archived));
+        (await host.Delivery.SetStateAsync(mine.Id, SubscriptionStatus.Archived)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromSeconds(11));
 
         (await demand.WantedAsync()).Should().Equal(In("listing:real-estate"), "the other tenant's selector still wants the pair");
@@ -490,7 +635,7 @@ public sealed class SelectorDemandTests
         await TagFlatsAsync(host, 1);
         (await WorkAsync(host, second, "extract-listing")).Should().Be(1, "B's selector still wants its flat");
 
-        PostHost.Value(await host.Delivery.SetStateAsync(theirs.Id, SubscriptionStatus.Archived));
+        (await host.Delivery.SetStateAsync(theirs.Id, SubscriptionStatus.Archived)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromSeconds(11));
 
         (await demand.WantedAsync()).Should().BeEmpty("no active selector wants the pair any more");
@@ -515,24 +660,24 @@ public sealed class SelectorDemandTests
         await using var scope = provider.CreateAsyncScope();
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
 
-        var subscription = PostHost.Value(await delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "ocharo-events", Selector = Fashion,
-        }));
+        })).ValueOrThrow();
         var demand = provider.GetRequiredService<IPostExtractionDemand>();
         (await demand.WantedAsync()).Should().Equal(In("event:style-fashion"));
 
-        PostHost.Value(await delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports }));
+        (await delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports })).ValueOrThrow();
 
         (await demand.WantedAsync()).Should().Equal(In("event:sports"),
             "the hook refreshed the cached demand at once, and found no extraction broker to queue with");
     }
 
     private static async Task<SubscriptionModel> SubscribeAsync(PostHost host, string name, SubscriptionSelector selector) =>
-        PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = name, Selector = selector, BackfillModeType = BackfillModeType.None,
-        }));
+        })).ValueOrThrow();
 
     /// <summary>Subscribes through a second host over the same database, with its own cached pairs.</summary>
     private static async Task SubscribeElsewhereAsync(TagsHost host, SubscriptionDeclaration declaration)
@@ -543,7 +688,7 @@ public sealed class SelectorDemandTests
         services.AddScfdPosts().AddScfdDelivery().AddScfdSelectorDemand();
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await using var scope = provider.CreateAsyncScope();
-        PostHost.Value(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(declaration));
+        (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(declaration)).ValueOrThrow();
     }
 
     /// <summary>Pairs a selector or the configured list wants.</summary>
@@ -553,11 +698,11 @@ public sealed class SelectorDemandTests
     /// <summary>Registers a tenant and a source of its own.</summary>
     private static async Task<TenantSpace> TenantAsync(TagsHost host, string slug)
     {
-        var tenant = PostHost.Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).Id;
-        var source = PostHost.Value(await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var tenant = (await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = slug, Name = slug })).ValueOrThrow().Id;
+        var source = (await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web($"{slug}.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync($"{slug}.uz") },
-        })).Id;
+        })).ValueOrThrow().Id;
 
         return new TenantSpace(tenant, source, $"{slug}.uz");
     }
@@ -574,8 +719,8 @@ public sealed class SelectorDemandTests
             ContentType = "text/html",
         };
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(tenant.ContentSource, null, capture,
-            PostStoreTests.Envelope(title, text))).Post.Id;
+        return (await host.Posts.SaveCaptureAsync(tenant.ContentSource, null, capture,
+            PostStoreTests.Envelope(title, text))).ValueOrThrow().Post.Id;
     }
 
     /// <summary>Tags the waiting posts as real-estate listings.</summary>
@@ -641,7 +786,8 @@ public sealed class SelectorDemandTests
         internal IPostExtractionBroker? Broker { get; set; }
         internal CancellationToken Token => stopping.Token;
 
-        public Task OnUpdatingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<SelectorUpdateWrite> OnPreparingAsync(NpgsqlConnection connection, Guid? subscriptionId, SubscriptionSelector selector, DateTimeOffset? windowSinceUtc,
+            CancellationToken cancellationToken) => Task.FromResult<SelectorUpdateWrite>((_, _) => Task.CompletedTask);
 
         public async Task OnUpdatedAsync(Guid subscriptionId, DateTimeOffset? windowSinceUtc, CancellationToken cancellationToken)
         {

@@ -754,7 +754,7 @@ public sealed class SubjectCorrectionTests
         await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
         var (update, _) = await host.EventAsync("news", Event(Fair, null, [Run("2026-12-01", "2026-12-03")], role: "update", changes: ["dates"]));
         host.Clock.Advance(TimeSpan.FromDays(15));
-        PostHost.Value(await host.Posts.MergeAsync(await host.PostAsync("survivor", "About nothing."), update));
+        (await host.Posts.MergeAsync(await host.PostAsync("survivor", "About nothing."), update)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromDays(15));
 
         (await RollAsync(host)).Should().Be(1);
@@ -770,7 +770,7 @@ public sealed class SubjectCorrectionTests
         await using var host = await StartAsync();
         await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
         var (copy, _) = await host.EventAsync("copy", Event(Fair, null, [Run("2026-12-20")]));
-        PostHost.Value(await host.Posts.MergeAsync(await host.PostAsync("survivor", "About nothing."), copy));
+        (await host.Posts.MergeAsync(await host.PostAsync("survivor", "About nothing."), copy)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromHours(1));
         (await StaleAsync(host)).Should().ContainSingle();
 
@@ -786,7 +786,7 @@ public sealed class SubjectCorrectionTests
         var (_, fair) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
         var (gone, _) = await host.EventAsync("news", Event(Fair, null, [Run("2027-01-10")]));
         var (_, other) = await host.EventAsync("expo", Event("Samarkand Silk Expo", null, [Run("2026-12-20")]));
-        PostHost.Value(await host.Posts.MergeAsync(await host.PostAsync("survivor", "About nothing."), gone));
+        (await host.Posts.MergeAsync(await host.PostAsync("survivor", "About nothing."), gone)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromHours(1));
 
         (await host.Subjects().MergeAsync(other.SubjectId!.Value, fair.SubjectId!.Value)).ValueOrThrow();
@@ -906,13 +906,13 @@ public sealed class SubjectCorrectionTests
         var (fair, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-10-11")], venue: "New Hall"));
         (await RunsAsync(host)).Should().StartWith("2026-12-21 postponed New Hall [").And.NotContain(", ");
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        var merge = PostHost.Value(await host.Posts.MergeAsync(fair, moved));
+        var merge = (await host.Posts.MergeAsync(fair, moved)).ValueOrThrow();
         (await host.Subjects().ResolveAsync(fair)).ValueOrThrow();
         await RollAsync(host);
         (await RunsAsync(host)).Should().StartWith("2026-10-11 ");
 
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        PostHost.Value(await host.Posts.UnmergeAsync(merge.Id));
+        (await host.Posts.UnmergeAsync(merge.Id)).ValueOrThrow();
         foreach (var post in isSurvivorFirst ? new[] { fair, moved } : [moved, fair])
             (await host.Subjects().ResolveAsync(post)).ValueOrThrow();
         while (await host.Subjects().ProcessDueAsync() > 0) { }
@@ -994,7 +994,7 @@ public sealed class SubjectCorrectionTests
         runs.Should().StartWith("2026-12-27 postponed Old Hall [");
 
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        var merge = PostHost.Value(await host.Posts.MergeAsync(fair, news));
+        var merge = (await host.Posts.MergeAsync(fair, news)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         if (isAnsweredWhileMerged)
         {
@@ -1023,7 +1023,7 @@ public sealed class SubjectCorrectionTests
         if (isMerged)
         {
             await host.ExtractAsync(other, "extract-event", corrected, "style-fashion/womens-fashion");
-            PostHost.Value(await host.Posts.MergeAsync(post, other));
+            (await host.Posts.MergeAsync(post, other)).ValueOrThrow();
         }
         else
         {
@@ -1055,7 +1055,7 @@ public sealed class SubjectCorrectionTests
         await host.EventAsync("moved-again", Postponed("2026-12-30"));
 
         host.Clock.Advance(TimeSpan.FromHours(1));
-        PostHost.Value(await host.Posts.MergeAsync(survivor, moved));
+        (await host.Posts.MergeAsync(survivor, moved)).ValueOrThrow();
         await AnswerAsync(host, survivor, Postponed("2026-12-27"));
         while (await host.Subjects().ProcessDueAsync() > 0) { }
 
@@ -1075,7 +1075,7 @@ public sealed class SubjectCorrectionTests
         string runs = await RunsAsync(host);
 
         host.Clock.Advance(TimeSpan.FromHours(1));
-        PostHost.Value(await host.Posts.MergeAsync(isIntoAnnouncement ? fair : moved, isIntoAnnouncement ? moved : fair));
+        (await host.Posts.MergeAsync(isIntoAnnouncement ? fair : moved, isIntoAnnouncement ? moved : fair)).ValueOrThrow();
         if (isIntoAnnouncement)
             await AnswerAsync(host, fair, Postponed("2026-12-27"));
         else
@@ -1098,7 +1098,7 @@ public sealed class SubjectCorrectionTests
         await AnswerAsync(host, older, first);
         var newer = await CaptureAsync(host, "newer", "Day twenty-one", 50_000, null);
         await AnswerAsync(host, newer, Event(Fair, null, [Run("2026-12-21")], venue: "Old Hall"));
-        PostHost.Value(await host.Posts.MergeAsync(newer, older));
+        (await host.Posts.MergeAsync(newer, older)).ValueOrThrow();
         (await host.Subjects().ResolveAsync(newer)).ValueOrThrow();
         await host.EventAsync("moved", Postponed("2026-12-27"));
         host.Clock.Advance(TimeSpan.FromHours(6));
@@ -1122,7 +1122,7 @@ public sealed class SubjectCorrectionTests
         // A second page of the same announcement, joined by an operator, that states the corrected day.
         string corrected = Event(Fair, null, [Run("2026-12-21")], venue: "Old Hall");
         var (copy, _) = await host.EventAsync("copy", corrected);
-        PostHost.Value(await host.Posts.MergeAsync(fair, copy));
+        (await host.Posts.MergeAsync(fair, copy)).ValueOrThrow();
         await AnswerAsync(host, fair, corrected);
         await host.EventAsync("moved", Postponed("2026-12-27"));
 
@@ -1141,13 +1141,13 @@ public sealed class SubjectCorrectionTests
         await using var host = await StartAsync(options => options.Enabled = true);
         var (post, _) = await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")]));
         var (other, _) = await host.EventAsync("copy", Event(Fair, null, [Run("2027-01-10")]));
-        var merge = PostHost.Value(await host.Posts.MergeAsync(other, post));
+        var merge = (await host.Posts.MergeAsync(other, post)).ValueOrThrow();
         await host.ExecuteAsync("""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,lease_owner,lease_until,attempts)
             SELECT r.post_id,'subject-resolve',r.content_hash,@now,@now,'worker',@now + interval '2 minutes',1 FROM scfd.subject_relations r WHERE r.post_id=@post
             """, ("now", host.Clock.GetUtcNow()), ("post", post));
 
-        PostHost.Value(await host.Posts.UnmergeAsync(merge.Id));
+        (await host.Posts.UnmergeAsync(merge.Id)).ValueOrThrow();
 
         (await host.ScalarAsync<string>("SELECT string_agg(attempts || ':' || COALESCE(lease_owner,'free') || ':' || (queued_at>@now),',' ORDER BY lease_owner) FROM scfd.post_work",
             ("now", host.Clock.GetUtcNow()))).Should().Be("0:worker:true,0:free:false", "the worker may have read the post while it was merged");
@@ -1164,14 +1164,14 @@ public sealed class SubjectCorrectionTests
         var away = (await host.SaveAsync("away", "Fair", "Another notice of the fair, long enough to be a post of its own.")).Post.Id;
         if (kind != PostTagsConstants.WorkKind)
             await host.Tags.ProcessDueAsync();
-        var merge = PostHost.Value(await host.Posts.MergeAsync(keep, away));
+        var merge = (await host.Posts.MergeAsync(keep, away)).ValueOrThrow();
         var store = host.Scoped.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);
         var claim = (await PostgresPostWorkRepository.ClaimAsync(store, [kind], "worker", host.Clock.GetUtcNow(), TimeSpan.FromMinutes(5), 10,
             CancellationToken.None)).Single(row => row.PostId == away);
 
         // The worker has read the post as merged away and drops its row; the unmerge commits in between.
         host.Clock.Advance(TimeSpan.FromSeconds(1));
-        PostHost.Value(await host.Posts.UnmergeAsync(merge.Id));
+        (await host.Posts.UnmergeAsync(merge.Id)).ValueOrThrow();
         await PostgresPostWorkRepository.SettleAsync(store, claim, null, null, CancellationToken.None);
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ("post", away), ("kind", kind)))
@@ -1362,15 +1362,15 @@ public sealed class SubjectCorrectionTests
         };
         var envelope = PostStoreTests.Envelope("Fair", text) with { Prices = [new() { Amount = price, Currency = "UZS" }] };
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).Post.Id;
+        return (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, envelope)).ValueOrThrow().Post.Id;
     }
 
     /// <summary>Finds the page of <paramref name="key"/> gone, as a link check the source declares does.</summary>
     private static async Task GoneAsync(TagsHost host, string key)
     {
         await host.ExecuteAsync("UPDATE scfd.post_links SET check_capability='full'");
-        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId,
-            new() { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+        (await host.Posts.ObserveLinkAsync(host.ContentSourceId,
+            new() { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).ValueOrThrow();
     }
 
     /// <summary>Gives a saved post its answer a quarter of an hour later, as after a failed one, and resolves it.</summary>
@@ -1389,7 +1389,7 @@ public sealed class SubjectCorrectionTests
     private static async Task<Guid> MergeAwayAsync(TagsHost host, Guid post)
     {
         var survivor = await host.PostAsync($"survivor-{post:N}", $"About nothing {post:N}");
-        var merge = PostHost.Value(await host.Posts.MergeAsync(survivor, post));
+        var merge = (await host.Posts.MergeAsync(survivor, post)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         await RollAsync(host);
 
@@ -1400,7 +1400,7 @@ public sealed class SubjectCorrectionTests
     private static async Task UnmergeAsync(TagsHost host, Guid merge)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        PostHost.Value(await host.Posts.UnmergeAsync(merge));
+        (await host.Posts.UnmergeAsync(merge)).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         while (await host.Subjects().ProcessDueAsync() > 0) { }
     }

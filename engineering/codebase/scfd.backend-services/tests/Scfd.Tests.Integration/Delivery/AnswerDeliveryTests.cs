@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Scfd.Tests.Integration.Posts;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
@@ -63,10 +64,10 @@ public sealed class AnswerDeliveryTests
     {
         await using var host = await PostHost.StartAsync();
         await SaveAsync(host, "wanted");
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = host.PipelineId, FilterKey = "tag:type:wanted", BackfillModeType = BackfillModeType.Live,
-        })).Id;
+        })).ValueOrThrow().Id;
         await SaveAsync(host, "other");
         var post = await SaveWhileSuspendedAsync(host, subscription, "wanted");
 
@@ -79,10 +80,10 @@ public sealed class AnswerDeliveryTests
     public async Task Answer_ShouldSendItsPlainUnmatched_WhenTheLogAlreadyHeldOneAtThatRevision()
     {
         await using var host = await PostHost.StartAsync();
-        async Task<Guid> DeclareAsync(string name) => PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        async Task<Guid> DeclareAsync(string name) => (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/" + name },
-        })).Id;
+        })).ValueOrThrow().Id;
         var wanted = host.PipelineId;
         var excluded = await DeclareAsync("excluded");
         var other = await DeclareAsync("other");
@@ -90,7 +91,7 @@ public sealed class AnswerDeliveryTests
         var second = PostStoreTests.Capture(host, "second", "second") with { OriginKey = "urn:ad:two" };
         await LateFinderDeliveryTests.FindAsync(host, wanted, first);
         await LateFinderDeliveryTests.FindAsync(host, other, second);
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "wanted", Selector = new SubscriptionSelector
             {
@@ -99,12 +100,12 @@ public sealed class AnswerDeliveryTests
                     Include = [new SelectorContentSourceRef { PipelineId = wanted }], Exclude = [new SelectorContentSourceRef { PipelineId = excluded }],
                 },
             },
-        })).Id;
+        })).ValueOrThrow().Id;
         await LateFinderDeliveryTests.FindAsync(host, excluded, first with { ContentProjection = "changed", CapturedAtUtc = first.CapturedAtUtc.AddMinutes(1) });
         await LateFinderDeliveryTests.FindAsync(host, wanted, second);
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Suspended));
+        (await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Suspended)).ValueOrThrow();
         var post = await LateFinderDeliveryTests.FindAsync(host, excluded, second);
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Active));
+        (await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Active)).ValueOrThrow();
 
         await LateFinderDeliveryTests.AnswerAsync(host, post, "done");
 
@@ -115,17 +116,17 @@ public sealed class AnswerDeliveryTests
     public async Task RepeatedAnswer_ShouldSendItsPlainUnmatchedAgain_WhenThePostCameBackInBetween()
     {
         await using var host = await PostHost.StartAsync();
-        async Task<Guid> DeclareAsync(string name) => PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        async Task<Guid> DeclareAsync(string name) => (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/" + name },
-        })).Id;
+        })).ValueOrThrow().Id;
         var excluded = await DeclareAsync("excluded");
         var other = await DeclareAsync("other");
         var first = PostStoreTests.Capture(host, "first", "first") with { OriginKey = "urn:ad:two" };
         var second = PostStoreTests.Capture(host, "second", "second") with { OriginKey = "urn:ad:two" };
         await LateFinderDeliveryTests.FindAsync(host, host.PipelineId, first);
         var post = await LateFinderDeliveryTests.FindAsync(host, other, second);
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "wanted", Selector = new SubscriptionSelector
             {
@@ -134,12 +135,12 @@ public sealed class AnswerDeliveryTests
                     Include = [new SelectorContentSourceRef { PipelineId = host.PipelineId }], Exclude = [new SelectorContentSourceRef { PipelineId = excluded }],
                 },
             },
-        })).Id;
+        })).ValueOrThrow().Id;
         async Task ExcludeUnseenAsync(Capture capture)
         {
-            PostHost.Value(await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Suspended));
+            (await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Suspended)).ValueOrThrow();
             await LateFinderDeliveryTests.FindAsync(host, excluded, capture);
-            PostHost.Value(await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Active));
+            (await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Active)).ValueOrThrow();
             host.Clock.Advance(TimeSpan.FromMinutes(1));
             await LateFinderDeliveryTests.AnswerAsync(host, post, "done");
         }
@@ -154,9 +155,9 @@ public sealed class AnswerDeliveryTests
     /// <summary>Saves the next text of the one post while the subscription is suspended, so its log misses it.</summary>
     private static async Task<PostModel> SaveWhileSuspendedAsync(PostHost host, Guid subscription, string type)
     {
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Suspended));
+        (await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Suspended)).ValueOrThrow();
         var post = await SaveAsync(host, type);
-        PostHost.Value(await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Active));
+        (await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Active)).ValueOrThrow();
 
         return post;
     }
@@ -166,12 +167,12 @@ public sealed class AnswerDeliveryTests
         host.Clock.Advance(TimeSpan.FromHours(1));
         string text = $"An advertisement of the {kind} kind, read at {host.Clock.GetUtcNow():HH}.";
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, PostStoreTests.Capture(host, "ad", text),
-            PostStoreTests.Envelope("An advertisement", text) with { Tags = [new() { Tag = $"type:{kind}", TierLevel = ExtractionTierLevel.SmallModel }, new() { Tag = $"topic:{kind}", TierLevel = ExtractionTierLevel.SmallModel }] })).Post;
+        return (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, PostStoreTests.Capture(host, "ad", text),
+            PostStoreTests.Envelope("An advertisement", text) with { Tags = [new() { Tag = $"type:{kind}", TierLevel = ExtractionTierLevel.SmallModel }, new() { Tag = $"topic:{kind}", TierLevel = ExtractionTierLevel.SmallModel }] })).ValueOrThrow().Post;
     }
 
-    private static async Task<Guid> SelectAsync(PostHost host, BackfillModeType backfill) => PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+    private static async Task<Guid> SelectAsync(PostHost host, BackfillModeType backfill) => (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
     {
         TenantId = host.TenantId, Name = "wanted", Selector = new SubscriptionSelector { Topics = ["wanted"] }, BackfillModeType = backfill,
-    })).Id;
+    })).ValueOrThrow().Id;
 }

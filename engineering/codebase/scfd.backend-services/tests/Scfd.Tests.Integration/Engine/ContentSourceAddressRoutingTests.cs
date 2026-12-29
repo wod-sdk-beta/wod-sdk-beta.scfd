@@ -30,7 +30,7 @@ namespace Scfd.Tests.Integration.Engine;
 public sealed class ContentSourceAddressRoutingTests
 {
     [Fact]
-    public async Task Provider_request_uses_its_frozen_step_floor_without_an_operator_override()
+    public async Task ProviderRequest_ShouldUseTheFrozenStepFloor_WhenThereIsNoOperatorOverride()
     {
         await using var fixture = await Fixture.StartAsync();
         fixture.Adapter.MinimumDelay = TimeSpan.FromSeconds(5);
@@ -45,7 +45,7 @@ public sealed class ContentSourceAddressRoutingTests
     }
 
     [Fact]
-    public async Task Publisher_sources_keep_their_identity_but_share_the_host_pace_and_health()
+    public async Task PublisherSources_ShouldShareHostPaceAndHealth_WhenTheyKeepSeparateIdentities()
     {
         await using var fixture = await Fixture.StartAsync();
         var festival = await fixture.RegisterAsync("teplofest");
@@ -83,7 +83,7 @@ public sealed class ContentSourceAddressRoutingTests
     }
 
     [Fact]
-    public async Task Frozen_origin_routes_continuations_and_rejects_other_hosts_after_adapter_changes()
+    public async Task FrozenOrigin_ShouldRouteContinuationsAndRejectOtherHosts_WhenTheAdapterChangesAfterQueueing()
     {
         await using var fixture = await Fixture.StartAsync();
         fixture.Adapter.CanContinue = true;
@@ -108,7 +108,7 @@ public sealed class ContentSourceAddressRoutingTests
     [InlineData("https://evil.example/teplofest/")]
     [InlineData("http://www.instagram.com/teplofest/")]
     [InlineData("https://www.instagram.com:8443/teplofest/")]
-    public async Task Admission_rejects_an_untrusted_origin_even_if_the_pipeline_names_it(string target)
+    public async Task StartRun_ShouldBeRefused_WhenThePipelineNamesAnUntrustedOrigin(string target)
     {
         await using var fixture = await Fixture.StartAsync();
         var pipeline = await fixture.RegisterAsync("teplofest", url: target);
@@ -117,23 +117,6 @@ public sealed class ContentSourceAddressRoutingTests
 
         (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item")).Should().Be(0);
         fixture.Adapter.Calls.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Passive_sections_use_the_declared_profile_origin_without_starting_work()
-    {
-        await using var fixture = await Fixture.StartAsync(isPassive: true);
-        var festival = await fixture.RegisterAsync("teplofest");
-        var store = await fixture.RegisterAsync("teplostore_2022");
-
-        var pipelines = Data(await fixture.Registry.ListPipelinesAsync());
-
-        pipelines.Should().HaveCount(2);
-        pipelines.Select(row => row.Scope.Url).Should().BeEquivalentTo(new[]
-            { "https://www.instagram.com/teplofest/", "https://www.instagram.com/teplostore_2022/" });
-        pipelines.Should().OnlyContain(row => row.Schedules.Count == 0);
-        festival.ContentSourceId.Should().NotBe(store.ContentSourceId);
-        (await fixture.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item")).Should().Be(0);
     }
 
     private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock,
@@ -145,14 +128,14 @@ public sealed class ContentSourceAddressRoutingTests
         internal IRunBroker Runs => scope.ServiceProvider.GetRequiredService<IRunBroker>();
         internal IContentSourceOverviewBroker Overview => scope.ServiceProvider.GetRequiredService<IContentSourceOverviewBroker>();
 
-        internal static async Task<Fixture> StartAsync(bool isPassive = false)
+        internal static async Task<Fixture> StartAsync()
         {
             var database = await ScfdTestDatabase.CreateMigratedAsync("source-address");
             var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 17, 0, 0, 0, TimeSpan.Zero));
-            var adapter = new PublisherAdapter { IsPassive = isPassive };
+            var adapter = new PublisherAdapter();
             var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock)
                 .AddSingleton<IPageFetcher>(new FixtureFetcher(clock))
-                .AddSingleton<IFetchClientFactory, NoNetworkClients>().AddSingleton<IChallengeDetector, NoChallenges>();
+                .AddSingleton<IFetchClientFactory, EngineHost.NoNetworkClients>().AddSingleton<IChallengeDetector, NoChallenges>();
             services.AddScfd().Configure(options => options.ConnectionString = database);
             services.AddFakeFiles();
             services.AddScfdFetching();
@@ -172,9 +155,6 @@ public sealed class ContentSourceAddressRoutingTests
             {
                 Spec = ContentSourceSpecs.Instagram(handle) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(handle) },
             }));
-
-            if (Adapter.IsPassive)
-                return Data(await Registry.ListPipelinesAsync()).Single(row => row.ContentSourceId == source.Id);
 
             return Data(await Registry.DeclarePipelineAsync(new()
             {
@@ -206,10 +186,9 @@ public sealed class ContentSourceAddressRoutingTests
         }
     }
 
-    private sealed class PublisherAdapter : ISourceAdapter, IStepBroker, IContentSourceSectionCatalog
+    private sealed class PublisherAdapter : ISourceAdapter, IStepBroker
     {
         internal string Host { get; set; } = "www.instagram.com";
-        internal bool IsPassive { get; init; }
         internal bool CanContinue { get; set; }
         internal TimeSpan? MinimumDelay { get; set; }
         internal List<(string Handle, string Target, string HostKey)> Calls { get; } = [];
@@ -225,8 +204,6 @@ public sealed class ContentSourceAddressRoutingTests
             Steps = [new() { Key = StepKey, RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = MinimumDelay } }],
             Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = [StepKey] },
         };
-        public IReadOnlyList<ContentSourceSectionDefinition> Sections(ContentSourceModel source) => IsPassive
-            ? [new("Profile", Describe(source).SourceUrl!, "en") { IsRestrictedToPath = false }] : [];
         public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
         {
             await using var lease = await context.AcquireRequestAsync(cancellationToken);
@@ -251,15 +228,6 @@ public sealed class ContentSourceAddressRoutingTests
         }
     }
 
-    private sealed class NoNetworkClients : IFetchClientFactory
-    {
-        public HttpClient CreateClient(CookieContainer? cookies = null) => new(new NoNetworkHandler());
-    }
-    private sealed class NoNetworkHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            throw new InvalidOperationException("The source-address fixture must not send network requests.");
-    }
     private sealed class NoChallenges : IChallengeDetector
     {
         public string Key => "fixture";

@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Npgsql;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
@@ -19,13 +20,13 @@ public sealed class ContentSourceScanCostTests
     public async Task Scans_ShouldOpenEachDocumentOnce_ForASourceOfTwentyThousandPosts()
     {
         await using var host = await ContentSourceHost.StartAsync(new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero));
-        var source = ContentSourceHost.Value(await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(Handle, ContentSourceReadMethod.Sitemap) with
             {
                 ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(Handle),
             },
-        })).Id;
+        })).ValueOrThrow().Id;
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
         await BulkPosts.InsertAsync(connection);
@@ -47,11 +48,11 @@ public sealed class ContentSourceScanCostTests
         posts.Should().BeLessThan(documents * 3 / 2, "a second look at the documents would double them");
         processed.Should().BeLessThan(documents * 5 / 2, "the tags are looked up per post, the documents and the captures are not read again");
 
-        var page = ContentSourceHost.Value(await host.Overview.QueryContentSourcePostsAsync(source, new ContentSourcePostQuery { Search = "post" }));
+        var page = (await host.Overview.QueryContentSourcePostsAsync(source, new ContentSourcePostQuery { Search = "post" })).ValueOrThrow();
         (page.Total, page.Matched, page.Items.Count).Should().Be((BulkPosts.Count, BulkPosts.Count, ContentSourcePostQuery.DefaultLimit));
         page.Facets.Single(facet => facet.Key == ContentSourcePostFilterKeys.Language).Options.Select(option => (option.Value, option.Count))
             .Should().Equal(("ru", BulkPosts.Count * 3 / 4), ("uz", BulkPosts.Count / 4));
-        var tagged = ContentSourceHost.Value(await host.Overview.QueryContentSourceProcessedAsync(source, new ContentSourceProcessedQuery()));
+        var tagged = (await host.Overview.QueryContentSourceProcessedAsync(source, new ContentSourceProcessedQuery())).ValueOrThrow();
         tagged.Items.Select(post => post.Title).Should().Equal(Enumerable.Range(1, ContentSourceProcessedQuery.DefaultLimit).Select(n => $"Post {n}"));
     }
 }

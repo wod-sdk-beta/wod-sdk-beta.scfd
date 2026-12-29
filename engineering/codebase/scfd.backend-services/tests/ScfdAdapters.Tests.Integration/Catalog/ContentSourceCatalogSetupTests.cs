@@ -33,7 +33,7 @@ public sealed class ContentSourceCatalogSetupTests
     public async Task OcharoSetup_ShouldStampEveryContentSourceAndTurnOnEveryEntry_AndARepeatChangesNoRecord()
     {
         await using var host = await StartAsync();
-        var setup = Value(await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync());
+        var setup = (await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync()).ValueOrThrow();
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%' AND catalog_key IS NULL")).Should().Be(0);
         (await host.ScalarAsync<string>("SELECT catalog_key FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%'")).Should().Be("ocharo.afisha");
@@ -45,7 +45,7 @@ public sealed class ContentSourceCatalogSetupTests
 
         var records = await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources");
 
-        Value(await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync());
+        (await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync()).ValueOrThrow();
 
         (await host.ScalarAsync<string>("SELECT string_agg(key || updated_at::text, ',' ORDER BY key) FROM scfd.catalog_sources")).Should().Be(records);
     }
@@ -55,19 +55,19 @@ public sealed class ContentSourceCatalogSetupTests
     {
         await using var host = await StartAsync();
         await host.Scoped<PostgresContentSourceCatalogRepository>().SetAsync("ocharo.afisha", false, "subject-1");
-        var planned = Value(await host.Scoped<IRegistrationBroker>().ListPipelinesAsync());
+        var planned = (await host.Scoped<IRegistrationBroker>().ListPipelinesAsync()).ValueOrThrow();
 
-        var bulk = Value(await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync());
+        var bulk = (await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync()).ValueOrThrow();
 
         bulk.Skipped.Should().Equal("ocharo.afisha");
         bulk.ContentSources.Should().NotContain(row => row.ContentPublisherId == "afisha");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings JOIN scfd.content_sources ON content_sources.id = content_source_settings.content_source_id WHERE url LIKE 'https://www.afisha.uz/%' AND catalog_key IS NOT NULL"))
             .Should().Be(0, "the sync stored the source, and a bulk setup that skips its entry stamps nothing");
-        Value(await host.Scoped<IRegistrationBroker>().ListPipelinesAsync()).Should().BeEquivalentTo(planned, "a skipped entry's setup touches no pipeline");
+        (await host.Scoped<IRegistrationBroker>().ListPipelinesAsync()).ValueOrThrow().Should().BeEquivalentTo(planned, "a skipped entry's setup touches no pipeline");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscriptions")).Should().Be(0, "a skipped entry gets no subscription");
         (await host.ScalarAsync<bool>("SELECT is_turned_on FROM scfd.catalog_sources WHERE key='ocharo.afisha'")).Should().BeFalse("a bulk setup never turns it back on");
 
-        var named = Value(await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync(contentPublisherIds: ["afisha"]));
+        var named = (await host.Scoped<OcharoContentSourceProvisioner>().EnsureAsync(contentPublisherIds: ["afisha"])).ValueOrThrow();
 
         named.Skipped.Should().BeEmpty();
         named.ContentSources.Should().NotBeEmpty();
@@ -84,7 +84,7 @@ public sealed class ContentSourceCatalogSetupTests
             scope.ServiceProvider.GetRequiredService<EligibleContentSources>(), scope.ServiceProvider.GetRequiredService<IContentSourceModeService>(),
             scope.ServiceProvider.GetRequiredService<IPipelineScheduleService>(), scope.ServiceProvider.GetRequiredService<IDeliveryBroker>(),
             scope.ServiceProvider.GetServices<PipelinePlanDeclaration>());
-        Value(await before.EnsureAsync());
+        (await before.EnsureAsync()).ValueOrThrow();
 
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_source_settings WHERE catalog_key IS NOT NULL")).Should().Be(0, "a source set up before the catalog carries no key");
 
@@ -126,12 +126,12 @@ public sealed class ContentSourceCatalogSetupTests
         (await broker.ListAsync()).Select(entry => entry.Key).Should().Equal("ocharo.afisha", "marketplace.olx_uz");
         (await broker.ListAsync()).Should().OnlyContain(entry => entry.Status == CatalogStatus.New, "a fresh instance starts with every entry new");
 
-        var on = Value(await broker.SwitchAsync("ocharo.afisha", true, "subject-1"));
+        var on = (await broker.SwitchAsync("ocharo.afisha", true, "subject-1")).ValueOrThrow();
 
         on.Status.Should().Be(CatalogStatus.On);
         (on.UpdatedBy, on.ContentSources.Count).Should().Be(("subject-1", 1));
         var registry = host.Scoped<IRegistrationBroker>();
-        var sources = Value(await registry.ListContentSourcesAsync());
+        var sources = (await registry.ListContentSourcesAsync()).ValueOrThrow();
 
         var stamped = sources.Where(source => source.CatalogKey is not null).ToArray();
 
@@ -140,7 +140,7 @@ public sealed class ContentSourceCatalogSetupTests
             && source.ModelProcessingModeType == ModelProcessingModeType.Off);
         sources.Single(source => source.Url.AbsoluteUri == "https://www.olx.uz/").CatalogKey.Should().BeNull("the sync stored the OLX source, and this entry leaves it alone");
 
-        var pipelines = Value(await registry.ListPipelinesAsync());
+        var pipelines = (await registry.ListPipelinesAsync()).ValueOrThrow();
 
         pipelines.Should().NotBeEmpty();
         pipelines.SelectMany(pipeline => pipeline.Schedules).Should().OnlyContain(schedule => !schedule.IsEnabled, "the source reads Manual until its schedules are switched on");
@@ -153,7 +153,7 @@ public sealed class ContentSourceCatalogSetupTests
         await using var host = await StartAsync();
         var broker = host.Scoped<ContentSourceCatalogBroker>();
 
-        var on = Value(await broker.SwitchAsync("marketplace.olx_uz", true, "subject-2"));
+        var on = (await broker.SwitchAsync("marketplace.olx_uz", true, "subject-2")).ValueOrThrow();
 
         on.Status.Should().Be(CatalogStatus.On);
         on.ContentSources.Should().ContainSingle("OLX is listed by the Haven and the Listings profiles, and one pool holds one OLX source");
@@ -161,11 +161,11 @@ public sealed class ContentSourceCatalogSetupTests
         var pipelineCounts = new List<int>();
         foreach (var created in on.ContentSources)
         {
-            var source = Value(await registry.GetContentSourceAsync(created.ContentSourceId));
+            var source = (await registry.GetContentSourceAsync(created.ContentSourceId)).ValueOrThrow();
 
             (source.Url.IdnHost, source.CatalogKey, source.ModelProcessingModeType).Should().Be(("www.olx.uz", "marketplace.olx_uz", ModelProcessingModeType.Off));
 
-            var pipelines = Value(await registry.ListPipelinesAsync());
+            var pipelines = (await registry.ListPipelinesAsync()).ValueOrThrow();
 
             pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.All(schedule => !schedule.IsEnabled));
             pipelines.Where(pipeline => pipeline.ContentSourceId != source.Id).Should()
@@ -182,7 +182,7 @@ public sealed class ContentSourceCatalogSetupTests
     {
         await using var host = await StartAsync();
 
-        var setup = Value(await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven));
+        var setup = (await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven)).ValueOrThrow();
 
         setup.Searches.Select(search => search.Key).Should().Equal("apartments-rent", "houses-rent", "daily-rent");
         (await host.ScalarAsync<string>("SELECT string_agg(catalog_key, ',' ORDER BY catalog_key) FROM scfd.content_source_settings")).Should().Be("marketplace.olx_uz");
@@ -196,7 +196,7 @@ public sealed class ContentSourceCatalogSetupTests
         await using var host = await StartAsync(everyMarketplaceSite: true);
         await host.Scoped<PostgresContentSourceCatalogRepository>().SetAsync("marketplace.olx_uz", false, "subject-1");
 
-        var setup = Value(await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven));
+        var setup = (await host.Scoped<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven)).ValueOrThrow();
 
         setup.Skipped.Should().Equal("marketplace.olx_uz");
         setup.Searches.Should().NotContain(search => search.Key.EndsWith("-rent", StringComparison.Ordinal) && search.Url.Contains("olx.uz", StringComparison.Ordinal));
@@ -227,9 +227,6 @@ public sealed class ContentSourceCatalogSetupTests
 
         return new CatalogHost(provider, provider.CreateAsyncScope(), database);
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     private sealed class CatalogHost(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database) : IAsyncDisposable
     {

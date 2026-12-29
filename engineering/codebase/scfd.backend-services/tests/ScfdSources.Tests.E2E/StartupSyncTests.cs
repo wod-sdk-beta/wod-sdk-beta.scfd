@@ -21,7 +21,7 @@ public sealed class StartupSyncTests
     private const string AbsentKey = "test.absent_only";
 
     [Fact]
-    public async Task Startup_ShouldStopOnAFailedSync_BeforeTheCatalogSectionAndStageSteps()
+    public async Task Startup_ShouldStopOnAFailedSync_BeforeTheCatalogAndStageSteps()
     {
         await using var world = await WorldAsync();
         var sync = new FakeContentPackageSync { FailureText = RawText };
@@ -35,7 +35,7 @@ public sealed class StartupSyncTests
     }
 
     [Fact]
-    public async Task Startup_ShouldStopOnAThrownSync_BeforeTheCatalogSectionAndStageSteps()
+    public async Task Startup_ShouldStopOnAThrownSync_BeforeTheCatalogAndStageSteps()
     {
         await using var world = await WorldAsync();
         var sync = new FakeContentPackageSync { Thrown = new TimeoutException(RawText), Accepted = [world.Live.Id] };
@@ -58,7 +58,7 @@ public sealed class StartupSyncTests
         await host.ConfigureAsync();
 
         sync.Calls.Should().Be(1);
-        (await world.StateAsync()).Should().Be(world.Before, "an empty accepted set skips all three steps");
+        (await world.StateAsync()).Should().Be(world.Before, "an empty accepted set skips both steps");
     }
 
     [Fact]
@@ -73,8 +73,8 @@ public sealed class StartupSyncTests
         (await world.Switches()).Should().Be($"{LiveKey}:true:existing", "the accepted source's key is recorded and the absent source's key gets none");
         (await world.Scalar<string>("SELECT catalog_key FROM scfd.content_source_settings WHERE content_source_id=@id", ("id", world.Live.Id))).Should().Be(LiveKey);
         (await world.Scalar<string>("SELECT catalog_key FROM scfd.content_source_settings WHERE content_source_id=@id", ("id", world.Absent.Id))).Should().Be(AbsentKey);
-        (await world.Pipelines(world.Live.Id)).Should().Be(2, "the accepted source gets its passive section");
-        (await world.Pipelines(world.Absent.Id)).Should().Be(1, "the absent source gets no passive section");
+        (await world.Pipelines(world.Live.Id)).Should().Be(1, "startup gives an accepted source no pipeline of its own");
+        (await world.Pipelines(world.Absent.Id)).Should().Be(1);
         (await world.Stages(world.LivePipeline)).Should().Be(1, "a seed by pipeline id reaches an accepted source");
         (await world.Stages(world.AbsentPipeline)).Should().Be(0, "a seed for an absent source is skipped");
         (await world.Scalar<long>("SELECT count(*) FROM scfd.runs")).Should().Be(0);
@@ -115,15 +115,15 @@ public sealed class StartupSyncTests
     private static async Task<World> WorldAsync()
     {
         var database = await ContentSourcePostgres.NewDatabaseAsync();
-        var adapter = new SectionAdapter();
+        var adapter = new ProfileAdapter();
         await using var prepared = await SyncGateHost.BuildAsync(new FakeContentPackageSync(), database, "internal", null, null);
         var declarer = new HostSourceDeclarer(prepared.Services);
         var live = await declarer.DeclareAsync(ContentSourceSpecs.Instagram("live_one"), "live_one");
         var absent = await declarer.DeclareAsync(ContentSourceSpecs.Instagram("absent_one"), "absent_one");
         using var scope = prepared.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var livePipeline = Value(await registry.DeclarePipelineAsync(new() { ContentSourceId = live.Id, Name = "Live", Scope = new() { Url = "https://www.instagram.com/live_one/extra/" } }));
-        var absentPipeline = Value(await registry.DeclarePipelineAsync(new() { ContentSourceId = absent.Id, Name = "Absent", Scope = new() { Url = "https://www.instagram.com/absent_one/extra/" } }));
+        var livePipeline = (await registry.DeclarePipelineAsync(new() { ContentSourceId = live.Id, Name = "Live", Scope = new() { Url = "https://www.instagram.com/live_one/extra/" } })).ValueOrThrow();
+        var absentPipeline = (await registry.DeclarePipelineAsync(new() { ContentSourceId = absent.Id, Name = "Absent", Scope = new() { Url = "https://www.instagram.com/absent_one/extra/" } })).ValueOrThrow();
         var world = new World(database, live, absent, livePipeline.Id, absentPipeline.Id, adapter);
         await world.Execute("UPDATE scfd.content_source_settings SET catalog_key=@key WHERE content_source_id=@id", ("key", AbsentKey), ("id", absent.Id));
         world.Before = await world.StateAsync();
@@ -142,8 +142,6 @@ public sealed class StartupSyncTests
             seeds[$"Scfd:PipelineStages:{index}:Schedules:0:Every"] = "01:00:00";
             seeds[$"Scfd:PipelineStages:{index}:Schedules:0:Stage:BatchSize"] = "50";
         }
-        world.Adapter.IsDeclaring = true;
-
         return await SyncGateHost.BuildAsync(sync, world.Database, "internal", seeds, services =>
         {
             services.AddSharedReader(world.Adapter);
@@ -151,19 +149,16 @@ public sealed class StartupSyncTests
         });
     }
 
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new InvalidOperationException(((Result<T>.Failure)result).Error.Message);
-
     /// <summary>The stored data of a host that ran before: two Instagram sources, one of them stamped and absent.</summary>
     private sealed class World(TestDatabase database, ContentSourceModel live, ContentSourceModel absent, Guid livePipeline,
-        Guid absentPipeline, SectionAdapter adapter) : IAsyncDisposable
+        Guid absentPipeline, ProfileAdapter adapter) : IAsyncDisposable
     {
         internal string Database => database.ConnectionString;
         internal ContentSourceModel Live { get; } = live;
         internal ContentSourceModel Absent { get; } = absent;
         internal Guid LivePipeline { get; } = livePipeline;
         internal Guid AbsentPipeline { get; } = absentPipeline;
-        internal SectionAdapter Adapter { get; } = adapter;
+        internal ProfileAdapter Adapter { get; } = adapter;
         internal string Before { get; set; } = "";
 
         internal async Task<string> StateAsync() => await Scalar<string>("""
@@ -224,12 +219,10 @@ public sealed class StartupSyncTests
             Task.FromResult<IReadOnlyList<CatalogContentSourceLink>>([new(LiveKey, live), new(LiveKey, absent)]);
     }
 
-    /// <summary>An Instagram adapter that declares one passive section per source.</summary>
-    internal sealed class SectionAdapter : ISourceAdapter, IContentSourceSectionCatalog
+    /// <summary>An Instagram adapter that reads a profile.</summary>
+    internal sealed class ProfileAdapter : ISourceAdapter
     {
-        internal bool IsDeclaring { get; set; }
-
-        public string Key => "startup-section-fixture";
+        public string Key => "startup-profile-fixture";
 
         public bool CanServe(ContentSourceModel source) => source.PlatformInstanceType == PlatformInstanceType.Instagram;
 
@@ -239,8 +232,5 @@ public sealed class StartupSyncTests
             Steps = [new() { Key = "profile", RoleType = StepRoleType.Enumerate }],
             Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = ["profile"] },
         };
-
-        IReadOnlyList<ContentSourceSectionDefinition> IContentSourceSectionCatalog.Sections(ContentSourceModel source) => IsDeclaring
-            ? [new("Profile", Describe(source).SourceUrl!, "en") { IsRestrictedToPath = false }] : [];
     }
 }

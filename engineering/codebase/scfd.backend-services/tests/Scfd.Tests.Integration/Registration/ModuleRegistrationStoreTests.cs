@@ -60,14 +60,14 @@ public sealed class ModuleRegistrationStoreTests
         await using var host = await ModuleHost.StartAsync();
         var declarations = ModuleSourceDeclarer.From(host.Services.CreateScope().ServiceProvider);
         var spec = new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey("example"), Name = "Example", Description = "The first description." };
-        Value(await declarations.DeclareContentPublisherAsync(spec));
+        (await declarations.DeclareContentPublisherAsync(spec)).ValueOrThrow();
 
         var refused = Error(await declarations.DeclareContentPublisherAsync(spec with { Key = new OrganizationKey("example_uz"), Name = "EXAMPLE" }));
 
         refused.Type.Should().Be(AppErrorType.Conflict);
         refused.Message.Should().Contain("'EXAMPLE'").And.Contain("'example'").And.Contain("'example_uz'");
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.content_publishers")).Should().Be(1);
-        Value(await declarations.DeclareContentPublisherAsync(spec)).Key.Should().Be("example");
+        (await declarations.DeclareContentPublisherAsync(spec)).ValueOrThrow().Key.Should().Be("example");
     }
 
     [Fact]
@@ -76,22 +76,22 @@ public sealed class ModuleRegistrationStoreTests
         await using var host = await ModuleHost.StartAsync();
         var declarer = Broker(host).Declarer();
         var spec = ContentSourceSpecs.Web("held.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await declarer.PublisherKeyAsync("held.uz") };
-        var source = Value(await declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec }));
+        var source = (await declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec })).ValueOrThrow();
         var intruder = await declarer.PublisherKeyAsync("intruder.uz");
-        var before = Value(await Broker(host).GetContentSourceAsync(source.Id));
+        var before = (await Broker(host).GetContentSourceAsync(source.Id)).ValueOrThrow();
 
         var refused = Error(await declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { ContentPublisherKey = intruder } }));
 
         refused.Type.Should().Be(AppErrorType.Conflict);
         refused.Message.Should().Contain("held_uz_source");
-        var after = Value(await Broker(host).GetContentSourceAsync(source.Id));
+        var after = (await Broker(host).GetContentSourceAsync(source.Id)).ValueOrThrow();
         after.Status.Should().Be(ContentSourceStatus.Active).And.Be(before.Status);
         after.ContentPublisherId.Should().Be(before.ContentPublisherId).And.Be(source.ContentPublisherId);
         after.ModelProcessingModeType.Should().Be(before.ModelProcessingModeType);
         after.CatalogKey.Should().Be(before.CatalogKey);
         after.IsTurnedOn.Should().Be(before.IsTurnedOn);
         after.Should().BeEquivalentTo(before, "the refused declaration changed nothing on the source");
-        Value(await declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { Name = "Renamed" } }))
+        (await declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { Name = "Renamed" } })).ValueOrThrow()
             .Should().Match<ContentSourceModel>(model => model.Name == "Renamed" && model.Status == ContentSourceStatus.Active);
     }
 
@@ -101,11 +101,11 @@ public sealed class ModuleRegistrationStoreTests
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
 
-        var source = Value(await broker.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await broker.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = (ContentSourceSpecs.Web("@WoWTwo") with { PlatformInstanceType = PlatformInstanceType.YouTube, Url = new Uri("https://www.youtube.com/@wowtwo") }) with { ContentPublisherKey = await broker.Declarer().PublisherKeyAsync("@WoWTwo") },
             CapabilityPolicy = new CapabilityPolicy { MonthUsd = 30m },
-        }));
+        })).ValueOrThrow();
 
         (await host.ScalarAsync<string>($"SELECT platform_instance_type::text || '|' || key || '|' || url FROM scfd.content_sources WHERE id = '{source.Id}'"))
             .Should().Be("you_tube|wowtwo_source|https://www.youtube.com/@wowtwo");
@@ -116,10 +116,10 @@ public sealed class ModuleRegistrationStoreTests
     public async Task UpdatedAt_ShouldBeSet_WhenARowIsUpdatedThroughEfOrSql()
     {
         await using var host = await ModuleHost.StartAsync();
-        var source = Value(await Broker(host).Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await Broker(host).Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("afisha.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Broker(host).Declarer().PublisherKeyAsync("afisha.uz") },
-        }));
+        })).ValueOrThrow();
         var sourceTime = $"SELECT updated_at FROM scfd.content_source_settings WHERE content_source_id = '{source.Id}'";
         var sourceCreationTime = $"SELECT created_at FROM scfd.content_source_settings WHERE content_source_id = '{source.Id}'";
         var publisherTime = $"SELECT updated_at FROM scfd.content_publishers WHERE id = '{source.ContentPublisherId}'";
@@ -164,18 +164,18 @@ public sealed class ModuleRegistrationStoreTests
     {
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
-        var tenant = Value(await broker.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
-        var source = Value(await broker.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var tenant = (await broker.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
+        var source = (await broker.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("afisha.uz", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await broker.Declarer().PublisherKeyAsync("afisha.uz") },
-        }));
+        })).ValueOrThrow();
 
-        var pipeline = Value(await broker.DeclarePipelineAsync(new PipelineDeclaration
+        var pipeline = (await broker.DeclarePipelineAsync(new PipelineDeclaration
         {
             
             ContentSourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }],
-        }));
+        })).ValueOrThrow();
 
         (await host.ScalarAsync<string>($"SELECT status || '|' || scope_key || '|' || ai_mode_type FROM scfd.pipelines WHERE id = '{pipeline.Id}'"))
             .Should().Be("active|*|off");
@@ -188,8 +188,8 @@ public sealed class ModuleRegistrationStoreTests
     {
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
-        var tenant = Value(await broker.RegisterTenantAsync(new TenantRegistration { Slug = "haven", Name = "Haven" }));
-        var issued = Value(await broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue { Name = "supply", Scopes = [ScfdScopeConstants.EventsRead] }));
+        var tenant = (await broker.RegisterTenantAsync(new TenantRegistration { Slug = "haven", Name = "Haven" })).ValueOrThrow();
+        var issued = (await broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue { Name = "supply", Scopes = [ScfdScopeConstants.EventsRead] })).ValueOrThrow();
 
         await using (var scope = host.Services.CreateAsyncScope())
         {
@@ -202,9 +202,9 @@ public sealed class ModuleRegistrationStoreTests
             await scope.ServiceProvider.GetRequiredService<IApiKeyRepository>().TouchAsync(record.Id, host.Clock.GetUtcNow(), CancellationToken.None);
         }
 
-        Value(await broker.GetApiKeyAsync(issued.Key.Id)).LastUsedAtUtc.Should().Be(host.Clock.GetUtcNow());
+        (await broker.GetApiKeyAsync(issued.Key.Id)).ValueOrThrow().LastUsedAtUtc.Should().Be(host.Clock.GetUtcNow());
 
-        Value(await broker.RevokeApiKeyAsync(tenant.Id, issued.Key.Id));
+        (await broker.RevokeApiKeyAsync(tenant.Id, issued.Key.Id)).ValueOrThrow();
 
         await using var after = host.Services.CreateAsyncScope();
         (await after.ServiceProvider.GetRequiredService<IApiKeyRepository>()
@@ -216,13 +216,13 @@ public sealed class ModuleRegistrationStoreTests
     {
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
-        var tenant = Value(await broker.RegisterTenantAsync(new TenantRegistration { Slug = "sift", Name = "Sift" }));
-        var issued = Value(await broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue
+        var tenant = (await broker.RegisterTenantAsync(new TenantRegistration { Slug = "sift", Name = "Sift" })).ValueOrThrow();
+        var issued = (await broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue
         {
             Name = "short",
             Scopes = [ScfdScopeConstants.PostsRead],
             ExpiresAtUtc = host.Clock.GetUtcNow().AddHours(1),
-        }));
+        })).ValueOrThrow();
 
         host.Clock.Advance(TimeSpan.FromHours(2));
 
@@ -257,9 +257,9 @@ public sealed class ModuleRegistrationStoreTests
 
         new[] { unknown, wrong }.Should().OnlyContain(error => error.Type == AppErrorType.Conflict
             && error.Message.Contains("olx_uz_source") && error.Message.Contains("publisher olx_uz,"));
-        Value(await Broker(host).ListContentSourcesAsync()).Should().BeEmpty();
+        (await Broker(host).ListContentSourcesAsync()).ValueOrThrow().Should().BeEmpty();
 
-        var filed = Value(await declarer.DeclareContentSourceAsync(declaration with { Spec = declaration.Spec with { ContentPublisherKey = await declarer.PublisherKeyAsync("olx.uz") } }));
+        var filed = (await declarer.DeclareContentSourceAsync(declaration with { Spec = declaration.Spec with { ContentPublisherKey = await declarer.PublisherKeyAsync("olx.uz") } })).ValueOrThrow();
         filed.ContentPublisherId.Should().Be(await declarer.PublisherIdAsync("olx.uz"));
     }
 
@@ -277,9 +277,9 @@ public sealed class ModuleRegistrationStoreTests
             """);
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-        Value(await runs.StartAsync(finder, WorkType.Capture));
+        (await runs.StartAsync(finder, WorkType.Capture)).ValueOrThrow();
         await host.DrainAsync();
-        Value(await runs.StartAsync(edited, WorkType.Capture));
+        (await runs.StartAsync(edited, WorkType.Capture)).ValueOrThrow();
         await using var rival = new NpgsqlConnection(host.ConnectionString);
         await rival.OpenAsync();
         await using var held = await rival.BeginTransactionAsync();
@@ -296,7 +296,7 @@ public sealed class ModuleRegistrationStoreTests
         await held.CommitAsync();
 
         await Task.WhenAll(updating, completing).WaitAsync(TimeSpan.FromSeconds(30));
-        Value(await updating).Schedules.Should().ContainSingle().Which.Type.Should().Be(WorkType.Check);
+        (await updating).ValueOrThrow().Schedules.Should().ContainSingle().Which.Type.Should().Be(WorkType.Check);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.work_item WHERE state='running'")).Should().Be(0);
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_link_pipelines")).Should().Be(2, "the listing recorded the ad it found");
     }
@@ -307,25 +307,25 @@ public sealed class ModuleRegistrationStoreTests
         const string address = "https://events.uz/concerts";
         await using var host = await ModuleHost.StartAsync();
         var broker = Broker(host);
-        var source = Value(await broker.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await broker.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("events.uz", ContentSourceReadMethod.Sitemap) with
             {
                 ContentPublisherKey = await broker.Declarer().PublisherKeyAsync("events.uz"),
             },
-        }));
-        var declared = Value(await broker.DeclarePipelineAsync(new()
+        })).ValueOrThrow();
+        var declared = (await broker.DeclarePipelineAsync(new()
         {
             ContentSourceId = source.Id, Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Manual, IsEnabled = true }],
-        }));
+        })).ValueOrThrow();
         // A row written before the name was refused.
         await host.ScalarAsync<Guid>($$$"""
             UPDATE scfd.pipelines SET scope = '{"parameters":{"url":"{{{address}}}"}}', scope_key = 'url={{{Uri.EscapeDataString(address)}}}'
             WHERE id = '{{{declared.Id}}}' RETURNING id
             """);
-        var stored = Value(await Broker(host).GetPipelineAsync(declared.Id));
+        var stored = (await Broker(host).GetPipelineAsync(declared.Id)).ValueOrThrow();
 
-        var edited = Value(await Broker(host).UpdatePipelineAsync(declared.Id, new() { Name = "Turned off", Scope = stored.Scope, Schedules = [] }));
+        var edited = (await Broker(host).UpdatePipelineAsync(declared.Id, new() { Name = "Turned off", Scope = stored.Scope, Schedules = [] })).ValueOrThrow();
         var moved = Error(await Broker(host).UpdatePipelineAsync(declared.Id, new()
         {
             Scope = stored.Scope with { IsRestrictedToPath = false, Parameters = new Dictionary<string, string> { ["url"] = address + "/more" } },
@@ -342,9 +342,4 @@ public sealed class ModuleRegistrationStoreTests
 
     private static AppError Error<T>(Result<T> result) where T : notnull =>
         result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected a failure.");
-
-    private static T Value<T>(Result<T> result) where T : notnull =>
-        result is Result<T>.Success success
-            ? success.Value
-            : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 }

@@ -59,13 +59,13 @@ public sealed class MarketplaceSetupRulesTests
     public async Task Setup_ShouldWriteNoPublisherSourceOrCategoryRow_WhenItRunsTwiceWithTheClockMovedOn()
     {
         await using var host = await SetupHost.StartAsync(SetupHost.NewClock(), Loaded);
-        var first = Value(await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven)));
+        var first = (await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven))).ValueOrThrow();
         var before = await SchemaSnapshot.TakeAsync(host.ConnectionString, Declared);
         before["content_sources"].Should().NotStartWith("0:", "the sync stored sources, so the comparison reads rows");
         before["content_source_categories"].Should().NotStartWith("0:", "the OLX package binds a category enum, so the comparison reads category rows");
 
         host.Clock.Advance(TimeSpan.FromHours(6));
-        var second = Value(await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven)));
+        var second = (await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven))).ValueOrThrow();
 
         second.Should().BeEquivalentTo(first, "the second setup finds what the first made");
         (await SchemaSnapshot.TakeAsync(host.ConnectionString, Declared)).Should().Equal(before, "no row of the three tables was written, whatever its columns say");
@@ -91,9 +91,9 @@ public sealed class MarketplaceSetupRulesTests
         {
             var rows = await SchemaSnapshot.TakeAsync(host.ConnectionString, "content_publishers", "content_sources");
 
-            Value(await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven)));
+            (await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven))).ValueOrThrow();
             host.Clock.Advance(TimeSpan.FromHours(6));
-            Value(await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven, allowAi: true, siteKey: "olx_uz")));
+            (await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven, allowAi: true, siteKey: "olx_uz"))).ValueOrThrow();
 
             (await SchemaSnapshot.TakeAsync(host.ConnectionString, "content_publishers", "content_sources"))
                 .Should().Equal(rows, "setup writes neither the row it provisions nor another stored one");
@@ -111,14 +111,14 @@ public sealed class MarketplaceSetupRulesTests
     public async Task Setup_ShouldChangeOnlyTheModelProcessingModeAndUpdatedAtOfThatSourcesSettings_WhenAModeIsGiven()
     {
         await using var host = await SetupHost.StartAsync(SetupHost.NewClock(), Loaded);
-        Value(await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven)));
+        (await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven))).ValueOrThrow();
         var settings = await host.SettingsOfAsync(Key);
         var rest = await RestOfSettingsAsync(host);
         var rows = await SchemaSnapshot.TakeAsync(host.ConnectionString, "content_publishers", "content_sources");
         host.Clock.Advance(TimeSpan.FromHours(6));
 
-        var result = Value(await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(
-            setup => setup.EnsureAsync(MarketplaceProfiles.Haven, modelProcessing: ModelProcessingModeType.Manual)));
+        var result = (await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(
+            setup => setup.EnsureAsync(MarketplaceProfiles.Haven, modelProcessing: ModelProcessingModeType.Manual))).ValueOrThrow();
 
         var changed = await host.SettingsOfAsync(Key);
         SchemaSnapshot.ChangedColumns(settings, changed).Should().Equal("model_processing_mode_type", "updated_at");
@@ -126,12 +126,12 @@ public sealed class MarketplaceSetupRulesTests
         DateTimeOffset.Parse(changed["updated_at"]!.GetValue<string>()).Should().Be(host.Clock.GetUtcNow(), "the change is stamped with the moved-on clock");
         (await RestOfSettingsAsync(host)).Should().Be(rest, "no other source's settings row was written");
         (await SchemaSnapshot.TakeAsync(host.ConnectionString, "content_publishers", "content_sources")).Should().Equal(rows, "the source and publisher rows stay as they were");
-        Value(await host.RunAsync<IRegistrationBroker, Result<ContentSourceModel>>(registry => registry.GetContentSourceAsync(result.Searches[0].ContentSourceId)))
+        (await host.RunAsync<IRegistrationBroker, Result<ContentSourceModel>>(registry => registry.GetContentSourceAsync(result.Searches[0].ContentSourceId))).ValueOrThrow()
             .ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
 
         host.Clock.Advance(TimeSpan.FromHours(6));
-        Value(await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(
-            setup => setup.EnsureAsync(MarketplaceProfiles.Haven, modelProcessing: ModelProcessingModeType.Manual)));
+        (await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(
+            setup => setup.EnsureAsync(MarketplaceProfiles.Haven, modelProcessing: ModelProcessingModeType.Manual))).ValueOrThrow();
 
         SchemaSnapshot.ChangedColumns(changed, await host.SettingsOfAsync(Key)).Should().BeEmpty("a mode the source already has is not written again");
     }
@@ -147,7 +147,7 @@ public sealed class MarketplaceSetupRulesTests
 
         var result = await host.RunAsync<MarketplaceProvisioner, Result<MarketplaceSetup>>(setup => setup.EnsureAsync(MarketplaceProfiles.Haven));
 
-        Value(result).Searches.Should().Contain(search => search.IsImportOnly);
+        result.ValueOrThrow().Searches.Should().Contain(search => search.IsImportOnly);
         (await host.ScalarAsync<string>("""
             SELECT string_agg(DISTINCT (s.url LIKE '%/import')::text || ':' || t.model_processing_mode_type, ',')
             FROM scfd.content_source_settings t JOIN scfd.content_sources s ON s.id = t.content_source_id
@@ -183,7 +183,4 @@ public sealed class MarketplaceSetupRulesTests
         failure.Error.Type.Should().Be(AppErrorType.Conflict);
         failure.Error.Message.Should().Contain($"'{Key}'").And.Contain("not loaded");
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 }

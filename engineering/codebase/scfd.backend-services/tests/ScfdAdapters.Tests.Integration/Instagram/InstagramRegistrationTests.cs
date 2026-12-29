@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module;
-using WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
@@ -20,7 +19,7 @@ public sealed class InstagramRegistrationTests
     [Theory]
     [InlineData("instagram.com")]
     [InlineData("www.instagram.com")]
-    public async Task Profiles_and_limits_are_explicit_registry_rows_independent_of_connection_settings(string host)
+    public async Task DeclarePipeline_ShouldKeepExplicitProfilesAndLimits_WhenConnectionSettingsAreAbsent(string host)
     {
         var providerCalls = new NoCollectionBroker();
         var services = new ServiceCollection().AddLogging();
@@ -33,21 +32,21 @@ public sealed class InstagramRegistrationTests
         await provider.MigrateScfdOnStartupAsync("instagram-registration-fixture");
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "registry-consumer", Name = "Registry consumer" }));
-        var source = Value(await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "registry-consumer", Name = "Registry consumer" })).ValueOrThrow();
+        var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Instagram(host) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(host) },
             ModelProcessingModeType = ModelProcessingModeType.Off,
-        }));
+        })).ValueOrThrow();
 
-        Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
+        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().BeEmpty();
 
-        var first = Value(await registry.DeclarePipelineAsync(new()
+        var first = (await registry.DeclarePipelineAsync(new()
         {
             ContentSourceId = source.Id, Name = "Saved publisher",
             Scope = new() { Url = $"https://{host}/custom_publisher/" },
             Limits = new() { PageSize = 5, MaxPages = 3 },
-        }));
+        })).ValueOrThrow();
 
         first.Status.Should().Be(PipelineStatus.Active);
         first.Scope.IsRestrictedToPath.Should().BeFalse();
@@ -55,25 +54,23 @@ public sealed class InstagramRegistrationTests
         first.AiModeType.Should().Be(AiModeType.Off);
         first.IsPinned.Should().BeFalse();
 
-        Value(await registry.UpdatePipelineAsync(first.Id, new()
+        (await registry.UpdatePipelineAsync(first.Id, new()
         {
             Name = "My saved publisher", Scope = first.Scope,
             Limits = new() { PageSize = 7, MaxPages = 2 },
             Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(12), IsEnabled = false }],
-        }));
-        await provider.ReconcileScfdContentSourceSectionsAsync([source.Id], CancellationToken.None);
-        await provider.ReconcileScfdContentSourceSectionsAsync([source.Id], CancellationToken.None);
+        })).ValueOrThrow();
 
-        Value(await registry.ListPipelinesAsync()).Should().ContainSingle();
+        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().ContainSingle();
 
-        Value(await registry.DeclarePipelineAsync(new()
+        (await registry.DeclarePipelineAsync(new()
         {
             ContentSourceId = source.Id,
             Scope = new() { Url = $"https://{host}/another.publisher/" },
             Limits = new() { PageSize = 11, MaxPages = 4 },
-        }));
+        })).ValueOrThrow();
 
-        var saved = Value(await registry.GetPipelineAsync(first.Id));
+        var saved = (await registry.GetPipelineAsync(first.Id)).ValueOrThrow();
 
         saved.Name.Should().Be("My saved publisher");
         saved.Scope.Url.Should().Be($"https://{host}/custom_publisher/");
@@ -81,7 +78,7 @@ public sealed class InstagramRegistrationTests
         saved.Limits.MaxPages.Should().Be(2);
         saved.Schedules.Should().ContainSingle().Which.Every.Should().Be(TimeSpan.FromHours(12));
         saved.Schedules.Should().OnlyContain(schedule => !schedule.IsEnabled);
-        Value(await registry.ListPipelinesAsync()).Should().HaveCount(2);
+        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().HaveCount(2);
 
         (await registry.DeclarePipelineAsync(new()
         {
@@ -96,14 +93,11 @@ public sealed class InstagramRegistrationTests
         {
             Scope = first.Scope, Schedules = [], Limits = new() { PageSize = 51 },
         })).IsSuccess.Should().BeFalse();
-        Value(await registry.GetPipelineAsync(first.Id)).Should().BeEquivalentTo(saved);
-        Value(await registry.ListPipelinesAsync()).Should().HaveCount(2);
-        Value(await registry.ListTenantsAsync()).Should().ContainSingle().Which.Id.Should().Be(tenant.Id);
+        (await registry.GetPipelineAsync(first.Id)).ValueOrThrow().Should().BeEquivalentTo(saved);
+        (await registry.ListPipelinesAsync()).ValueOrThrow().Should().HaveCount(2);
+        (await registry.ListTenantsAsync()).ValueOrThrow().Should().ContainSingle().Which.Id.Should().Be(tenant.Id);
         providerCalls.Calls.Should().Be(0);
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     private sealed class NoCollectionBroker : IInstagramMediaBroker
     {

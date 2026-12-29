@@ -28,35 +28,35 @@ public sealed class FakeDeliveryFilterTests
     public async Task Capture_ShouldWithholdNonmatchingDeliveryAndKeepPosts_WhenAFilterIsSelected()
     {
         var host = await CreateAsync(new TitleFilter());
-        var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host)));
-        var concert = Value(await SaveAsync(host, "concert", "Concert"));
-        var fashion = Value(await SaveAsync(host, "fashion", "Fashion market"));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host))).ValueOrThrow();
+        var concert = (await SaveAsync(host, "concert", "Concert")).ValueOrThrow();
+        var fashion = (await SaveAsync(host, "fashion", "Fashion market")).ValueOrThrow();
 
-        var page = Value(await host.Delivery.PullAsync(subscription.Id));
+        var page = (await host.Delivery.PullAsync(subscription.Id)).ValueOrThrow();
 
         page.Data.Should().ContainSingle(); page.Data[0].PostId.Should().Be(fashion.Post.Id);
         page.Data[0].Context["catalog"].Should().Be("opaque-routing-data");
-        Value(await host.Posts.GetPostAsync(concert.Post.Id)).Base.Title.Should().Be("Concert");
-        Value(await host.Delivery.GetSubscriptionAsync(subscription.Id)).FilterKey.Should().Be(FilterKey);
+        (await host.Posts.GetPostAsync(concert.Post.Id)).ValueOrThrow().Base.Title.Should().Be("Concert");
+        (await host.Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow().FilterKey.Should().Be(FilterKey);
     }
 
     [Fact]
     public async Task Subscribe_ShouldFilterBackfillAndReplayStableEvents_WhenPostsAlreadyExist()
     {
         var host = await CreateAsync(new TitleFilter());
-        Value(await SaveAsync(host, "concert", "Concert"));
+        (await SaveAsync(host, "concert", "Concert")).ValueOrThrow();
         var capture = Capture(host, "fashion", "Fashion market");
-        var saved = Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market")));
-        var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host)));
-        var repeated = Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market")));
+        var saved = (await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market"))).ValueOrThrow();
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host))).ValueOrThrow();
+        var repeated = (await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market"))).ValueOrThrow();
 
-        var page = Value(await host.Delivery.PullAsync(subscription.Id));
+        var page = (await host.Delivery.PullAsync(subscription.Id)).ValueOrThrow();
 
         repeated.IsUpdated.Should().BeFalse();
         page.Data.Should().ContainSingle(); page.Data[0].PostId.Should().Be(saved.Post.Id); page.Data[0].Reason.Should().Be("backfill");
-        Value(await host.Delivery.PullAsync(subscription.Id)).Data[0].EventId.Should().Be(page.Data[0].EventId);
+        (await host.Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data[0].EventId.Should().Be(page.Data[0].EventId);
 
-        var empty = Value(await host.Delivery.PullAsync(subscription.Id, page.Next));
+        var empty = (await host.Delivery.PullAsync(subscription.Id, page.Next)).ValueOrThrow();
 
         empty.Data.Should().BeEmpty(); empty.Next.Should().Be(page.Next);
     }
@@ -69,31 +69,31 @@ public sealed class FakeDeliveryFilterTests
         (await host.Delivery.SubscribeAsync(Declaration(host))).Should().BeOfType<Result<SubscriptionModel>.Failure>()
             .Which.Error.Type.Should().Be(AppErrorType.Validation);
 
-        var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = null }));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = null })).ValueOrThrow();
 
-        var saved = Value(await SaveAsync(host, "concert", "Concert"));
+        var saved = (await SaveAsync(host, "concert", "Concert")).ValueOrThrow();
 
-        Value(await host.Delivery.PullAsync(subscription.Id)).Data.Should().ContainSingle().Which.PostId.Should().Be(saved.Post.Id);
+        (await host.Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data.Should().ContainSingle().Which.PostId.Should().Be(saved.Post.Id);
     }
 
     [Fact]
     public async Task Capture_ShouldSendUnmatchedThenOnlyLifecycle_WhenAKnownPostStopsMatching()
     {
         var host = await CreateAsync(new TitleFilter());
-        var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host))).ValueOrThrow();
         var capture = Capture(host, "known", "Fashion market");
-        var known = Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market")));
+        var known = (await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market"))).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromHours(1));
         var changed = capture with { ContentProjection = "Concert instead", CapturedAtUtc = host.Clock.GetUtcNow() };
-        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, changed, Envelope("Concert")));
-        Value(await host.Posts.ObserveLinkAsync(host.ContentSource,
-            new LinkObservation { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 }));
+        (await host.Posts.SaveCaptureAsync(host.ContentSource, null, changed, Envelope("Concert"))).ValueOrThrow();
+        (await host.Posts.ObserveLinkAsync(host.ContentSource,
+            new LinkObservation { ExternalKey = capture.ExternalKey, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).ValueOrThrow();
         host.Clock.Advance(TimeSpan.FromHours(1));
-        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, changed with { CapturedAtUtc = host.Clock.GetUtcNow() }, Envelope("Concert")));
-        var survivor = Value(await SaveAsync(host, "survivor", "Another concert"));
-        Value(await host.Posts.MergeAsync(survivor.Post.Id, known.Post.Id));
+        (await host.Posts.SaveCaptureAsync(host.ContentSource, null, changed with { CapturedAtUtc = host.Clock.GetUtcNow() }, Envelope("Concert"))).ValueOrThrow();
+        var survivor = (await SaveAsync(host, "survivor", "Another concert")).ValueOrThrow();
+        (await host.Posts.MergeAsync(survivor.Post.Id, known.Post.Id)).ValueOrThrow();
 
-        var page = Value(await host.Delivery.PullAsync(subscription.Id));
+        var page = (await host.Delivery.PullAsync(subscription.Id)).ValueOrThrow();
 
         // The restore from gone is a failing revision of an unmatched post, so it waits for a revision that passes.
         page.Data.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched,
@@ -108,19 +108,19 @@ public sealed class FakeDeliveryFilterTests
     public async Task Capture_ShouldKeepPostAndWithholdDelivery_WhenTheFilterThrows()
     {
         var host = await CreateAsync(new ThrowingFilter());
-        var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host))).ValueOrThrow();
 
-        var saved = Value(await SaveAsync(host, "fashion", "Fashion market"));
+        var saved = (await SaveAsync(host, "fashion", "Fashion market")).ValueOrThrow();
 
-        Value(await host.Delivery.PullAsync(subscription.Id)).Data.Should().BeEmpty();
-        Value(await host.Posts.GetPostAsync(saved.Post.Id)).Base.Title.Should().Be("Fashion market");
+        (await host.Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data.Should().BeEmpty();
+        (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow().Base.Title.Should().Be("Fashion market");
     }
 
     [Fact]
     public async Task Pull_ShouldPreserveMappedContentLinks_WhenProjectingTheEventSchema()
     {
         var host = await CreateAsync();
-        var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = null, Schema = "wod.event.v1" }));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host) with { FilterKey = null, Schema = "wod.event.v1" })).ValueOrThrow();
         var capture = Capture(host, "event", "Event description");
         var envelope = Envelope("Event") with
         {
@@ -133,9 +133,9 @@ public sealed class FakeDeliveryFilterTests
                 }),
             },
         };
-        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, envelope));
+        (await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, envelope)).ValueOrThrow();
 
-        var payload = Value(await host.Delivery.PullAsync(subscription.Id)).Data.Single().Data!.Value;
+        var payload = (await host.Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data.Single().Data!.Value;
 
         payload.GetProperty("links")[0].GetProperty("url").GetString().Should().Be(capture.Url);
         payload.GetProperty("contentLinks")[0].GetProperty("url").GetString().Should().Be("https://organizer.example/register");
@@ -146,15 +146,15 @@ public sealed class FakeDeliveryFilterTests
     public async Task Capture_ShouldNotDeliverANewTag_WhenTheFilterIgnoresTagOnlyUpdates()
     {
         var host = await CreateAsync(new TitleFilter { ShouldIgnoreTagOnlyUpdate = true });
-        var subscription = Value(await host.Delivery.SubscribeAsync(Declaration(host)));
+        var subscription = (await host.Delivery.SubscribeAsync(Declaration(host))).ValueOrThrow();
         var capture = Capture(host, "fashion", "Fashion market");
-        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market")));
+        (await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture, Envelope("Fashion market"))).ValueOrThrow();
         var tagged = Envelope("Fashion market") with { Tags = [new PostTag { Tag = "type:event", TierLevel = ExtractionTierLevel.SmallModel }] };
 
-        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture with { ContentProjection = "tagged" }, tagged)).Post.Revision.Should().Be(2);
-        Value(await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture with { ContentProjection = "retitled" }, tagged with { Title = "Fashion market, new dates" }));
+        (await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture with { ContentProjection = "tagged" }, tagged)).ValueOrThrow().Post.Revision.Should().Be(2);
+        (await host.Posts.SaveCaptureAsync(host.ContentSource, null, capture with { ContentProjection = "retitled" }, tagged with { Title = "Fashion market, new dates" })).ValueOrThrow();
 
-        Value(await host.Delivery.PullAsync(subscription.Id)).Data.Select(item => (item.Type, item.Revision))
+        (await host.Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data.Select(item => (item.Type, item.Revision))
             .Should().Equal((DeliveryEventType.PostNew, 1), (DeliveryEventType.PostChanged, 3));
     }
 
@@ -163,16 +163,16 @@ public sealed class FakeDeliveryFilterTests
         var clock = new Clock();
         var utc = new UtcClock(clock);
         var registry = new FakeRegistrationBroker(utc);
-        var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" }));
-        var source = Value(await registry.DeclareContentSourceAsync(new ContentSourceRegistration
+        var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "events", Name = "Events" })).ValueOrThrow();
+        var source = (await registry.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("fixture.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.PublisherKeyAsync("fixture.example") },
-        }));
-        var pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
+        })).ValueOrThrow();
+        var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }, new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
-        }));
+        })).ValueOrThrow();
         var posts = new FakePostBroker(registry, utc);
         return new Context(tenant.Id, source.Id, pipeline.Id, clock, posts, new FakeDeliveryBroker(posts, registry, utc, filters));
     }
@@ -194,8 +194,6 @@ public sealed class FakeDeliveryFilterTests
         TenantId = host.Tenant, PipelineId = host.Pipeline, FilterKey = FilterKey,
         Context = new Dictionary<string, string> { ["catalog"] = "opaque-routing-data" },
     };
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private sealed record Context(Guid Tenant, Guid ContentSource, Guid Pipeline, Clock Clock, FakePostBroker Posts, FakeDeliveryBroker Delivery);
     private sealed class Clock : TimeProvider
     {

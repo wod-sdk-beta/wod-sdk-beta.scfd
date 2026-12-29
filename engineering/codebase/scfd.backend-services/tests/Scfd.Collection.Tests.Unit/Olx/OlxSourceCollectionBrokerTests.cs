@@ -29,7 +29,7 @@ public sealed class OlxSourceCollectionBrokerTests
     [InlineData(null, "https://www.olx.uz/nedvizhimost/kvartiry/prodazha/")]
     public async Task GetAll_ShouldReadTheCategorysPlainAddress(string? region, string route)
     {
-        var page = Value(await broker.GetAllAsync(new OlxGetAllRequest { ExternalCategory = OlxExternalCategoryType.RealEstateApartmentsSale, Region = region }));
+        var page = (await broker.GetAllAsync(new OlxGetAllRequest { ExternalCategory = OlxExternalCategoryType.RealEstateApartmentsSale, Region = region })).ValueOrThrow();
 
         page.RequestUrl.AbsoluteUri.Should().Be(route);
         page.Items.Select(item => item.ExternalKey).Should().Equal("Ab12", "Cd34");
@@ -44,7 +44,7 @@ public sealed class OlxSourceCollectionBrokerTests
         var url = new Uri("https://olx.uz/oz/nedvizhimost/kvartiry/?q=studio");
         pages.Page(url, OlxPages.Catalog);
 
-        var page = Value(await broker.GetAllAsync(new OlxGetAllRequest { Url = url }));
+        var page = (await broker.GetAllAsync(new OlxGetAllRequest { Url = url })).ValueOrThrow();
 
         page.Items.Should().HaveCount(2);
         pages.Requests.Should().ContainSingle().Which.Uri.Should().Be(url);
@@ -117,7 +117,7 @@ public sealed class OlxSourceCollectionBrokerTests
         string? cursor = null;
         do
         {
-            var page = Value(await broker.GetAllAsync(request with { Cursor = cursor }));
+            var page = (await broker.GetAllAsync(request with { Cursor = cursor })).ValueOrThrow();
             read.Add(page.RequestUrl);
             cursor = page.Next;
         }
@@ -130,10 +130,10 @@ public sealed class OlxSourceCollectionBrokerTests
     [Fact]
     public async Task GetAll_ShouldAddTheRegionToTheRoutesOfAnInternalCategory()
     {
-        var page = Value(await broker.GetAllAsync(new OlxGetAllRequest
+        var page = (await broker.GetAllAsync(new OlxGetAllRequest
         {
             InternalCategory = OlxInternalCategoryType.RealEstateApartmentsSale, Region = "tashkent",
-        }));
+        })).ValueOrThrow();
 
         page.RequestUrl.Should().Be(OlxPages.SaleInTashkent);
     }
@@ -192,7 +192,7 @@ public sealed class OlxSourceCollectionBrokerTests
     {
         pages.Page(OlxPages.Ad, OlxPages.AdPage(published));
 
-        var item = Value(await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad }));
+        var item = (await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad })).ValueOrThrow();
 
         item.Capture.ExternalKey.Should().Be("Ab12");
         var placed = item.Should().BeOfType<SourceCollectionItem<OlxExternalCategoryType, OlxInternalCategoryType>>().Which;
@@ -205,7 +205,7 @@ public sealed class OlxSourceCollectionBrokerTests
     {
         pages.Page(OlxPages.Ad, OlxPages.AdPage("/elektronika/telefony/"));
 
-        var item = Value(await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad }));
+        var item = (await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad })).ValueOrThrow();
 
         var placed = item.Should().BeOfType<SourceCollectionItem<OlxExternalCategoryType, OlxInternalCategoryType>>().Which;
         placed.ExternalCategory.Should().BeNull();
@@ -236,7 +236,7 @@ public sealed class OlxSourceCollectionBrokerTests
     {
         pages.Page(OlxPages.Ad, OlxPages.AdPage(published, photo: false, price: false));
 
-        var item = Value(await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad }));
+        var item = (await broker.GetByIdAsync(new SourceGetByIdRequest { Url = OlxPages.Ad })).ValueOrThrow();
 
         item.Capture.Warnings.Should().Contain(["photos_not_extracted", "price_not_extracted"]);
     }
@@ -291,6 +291,4 @@ public sealed class OlxSourceCollectionBrokerTests
         pages.Requests.Should().BeEmpty("a refused request sends nothing");
         return error;
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => result.Should().BeOfType<Result<T>.Success>().Which.Value;
 }

@@ -46,7 +46,7 @@ internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceSc
         var provider = registration.BuildServiceProvider(validateScopes: true);
         await provider.MigrateScfdOnStartupAsync("test");
         var host = new ContentSourceHost(provider, provider.CreateAsyncScope(), database, clock);
-        host.TenantId = Value(await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).Id;
+        host.TenantId = (await host.Registry.RegisterTenantAsync(new TenantRegistration { Slug = "ocharo", Name = "Ocharo" })).ValueOrThrow().Id;
 
         return host;
     }
@@ -82,9 +82,6 @@ internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceSc
         Type = PostType.Event, Title = title, Text = text, Language = new PostLanguage { Code = "ru" },
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
-
-    internal static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     public async ValueTask DisposeAsync()
     {

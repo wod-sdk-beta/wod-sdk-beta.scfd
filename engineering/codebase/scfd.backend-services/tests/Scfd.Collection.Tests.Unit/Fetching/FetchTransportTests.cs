@@ -5,6 +5,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
+using WoD.Sdk.Beta.Be.Testing.Http;
 
 using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 using WoD.Sdk.Beta.Be.Scfd.Collection.DependencyInjection;
@@ -345,7 +346,7 @@ public sealed class FetchTransportTests
     [Fact]
     public async Task DirectRoute_ShouldRestrictOriginsAndAllowOnlyDefaultPortHttpsUpgrade()
     {
-        var factory = new DirectFetchTransportFactory(new NamedClients(new FetchTestHost.ScriptedTransport()));
+        var factory = new DirectFetchTransportFactory(new SingleClientHttpClientFactory(new FetchTestHost.ScriptedTransport()));
         await using var secure = await factory.AcquireAsync(new Uri("https://example.com/event"));
 
         secure.IsAllowed(new Uri("https://example.com/final")).Should().BeTrue();
@@ -624,10 +625,5 @@ public sealed class FetchTransportTests
         public bool IsAllowed(Uri destination) => allows?.Invoke(destination)
             ?? destination.GetLeftPart(UriPartial.Authority).Equals(origin.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
         public ValueTask DisposeAsync() { IsDisposed = true; Client.Dispose(); return ValueTask.CompletedTask; }
-    }
-
-    private sealed class NamedClients(HttpMessageHandler handler) : IHttpClientFactory
-    {
-        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
     }
 }

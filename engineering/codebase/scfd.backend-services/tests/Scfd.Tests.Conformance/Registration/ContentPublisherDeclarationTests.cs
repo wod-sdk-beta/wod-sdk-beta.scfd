@@ -27,11 +27,11 @@ public abstract class ContentPublisherDeclarationRules
     public async Task DeclareContentPublisher_ShouldRefuseANewKey_WhenTheNameRepeatsInAnyCase()
     {
         var unique = Unique();
-        var publisher = Value(await DeclareAsync(new ContentPublisherSpec
+        var publisher = (await DeclareAsync(new ContentPublisherSpec
         {
             Logo = ContentPublisherTestLogo.Svg,
             Key = new OrganizationKey($"afisha_{unique}"), Name = $"Afisha {unique}", Description = "Tashkent's listings",
-        }));
+        })).ValueOrThrow();
         var refused = Error(await DeclareAsync(new ContentPublisherSpec
         {
             Logo = ContentPublisherTestLogo.Svg,
@@ -43,8 +43,8 @@ public abstract class ContentPublisherDeclarationRules
             && value.Description == "Tashkent's listings" && value.UpdatedAt == value.CreatedAt);
         refused.Type.Should().Be(AppErrorType.Conflict);
         refused.Message.Should().Contain($"'AFISHA {unique}'".ToUpperInvariant()).And.Contain($"'afisha_{unique}'").And.Contain($"'other_{unique}'");
-        Value(await Broker.ListContentPublishersAsync()).Should().ContainSingle(item => item.Id == publisher.Id).Which.Should().BeEquivalentTo(publisher);
-        Value(await Broker.ListContentPublishersAsync()).Should().NotContain(item => item.Key == $"other_{unique}");
+        (await Broker.ListContentPublishersAsync()).ValueOrThrow().Should().ContainSingle(item => item.Id == publisher.Id).Which.Should().BeEquivalentTo(publisher);
+        (await Broker.ListContentPublishersAsync()).ValueOrThrow().Should().NotContain(item => item.Key == $"other_{unique}");
     }
 
     /// <summary>A stated key identifies the publisher: declared again it takes the new words, but no other's name.</summary>
@@ -53,16 +53,16 @@ public abstract class ContentPublisherDeclarationRules
     {
         var unique = Unique();
         var spec = new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey($"keyed_{unique}"), Name = $"Keyed {unique}x", Description = "A test publisher." };
-        var publisher = Value(await DeclareAsync(spec));
-        var other = Value(await DeclareAsync(spec with { Key = new OrganizationKey($"other_{unique}"), Name = $"Other {unique}" }));
+        var publisher = (await DeclareAsync(spec)).ValueOrThrow();
+        var other = (await DeclareAsync(spec with { Key = new OrganizationKey($"other_{unique}"), Name = $"Other {unique}" })).ValueOrThrow();
 
-        var renamed = Value(await DeclareAsync(spec with { Name = $"Renamed {unique}", Description = "A revised description." }));
+        var renamed = (await DeclareAsync(spec with { Name = $"Renamed {unique}", Description = "A revised description." })).ValueOrThrow();
         var refused = Error(await DeclareAsync(spec with { Name = other.Name.ToUpperInvariant() }));
 
         renamed.Should().Match<ContentPublisherDto>(value => value.Id == publisher.Id && value.Name == $"Renamed {unique}"
             && value.Description == "A revised description.");
         refused.Type.Should().Be(AppErrorType.Conflict);
-        Value(await Broker.ListContentPublishersAsync()).Should().ContainSingle(item => item.Key == publisher.Key).Which.Should().BeEquivalentTo(renamed);
+        (await Broker.ListContentPublishersAsync()).ValueOrThrow().Should().ContainSingle(item => item.Key == publisher.Key).Which.Should().BeEquivalentTo(renamed);
     }
 
     /// <summary>A publisher's strings take a value as long as their column and read back as declared.</summary>
@@ -73,14 +73,12 @@ public abstract class ContentPublisherDeclarationRules
         var description = new string('d', ContentPublisherConstants.MaxDescriptionLength);
         var key = Unique().PadRight(OrganizationKey.MaxLength, 'k');
 
-        var publisher = Value(await DeclareAsync(new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey(key), Name = name, Description = description }));
+        var publisher = (await DeclareAsync(new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = new OrganizationKey(key), Name = name, Description = description })).ValueOrThrow();
 
         (publisher.Key, publisher.Name, publisher.Description).Should().Be((key, name, description));
     }
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
-
-    private static T Value<T>(Result<T> result) where T : notnull => result.ValueOrThrow();
 
     private static AppError Error<T>(Result<T> result) where T : notnull => result.Should().BeOfType<Result<T>.Failure>().Which.Error;
 }

@@ -54,11 +54,11 @@ public sealed class RandomWriteDeliveryTests
         await using var host = await PostHost.StartAsync();
         host.Clock.AutoAdvanceAmount = TimeSpan.FromSeconds(1);
         var other = await host.ContentSourceAsync("other.uz");
-        var second = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        var second = (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/second" },
-        })).Id;
-        async Task<Guid> SubscribeAsync(IDeliveryBroker delivery, SubscriptionDeclaration declaration) => PostHost.Value(await delivery.SubscribeAsync(declaration)).Id;
+        })).ValueOrThrow().Id;
+        async Task<Guid> SubscribeAsync(IDeliveryBroker delivery, SubscriptionDeclaration declaration) => (await delivery.SubscribeAsync(declaration)).ValueOrThrow().Id;
         SubscriptionDeclaration Channel(Guid pipeline, string? filter) => new()
         {
             TenantId = host.TenantId, PipelineId = pipeline, FilterKey = filter, Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },

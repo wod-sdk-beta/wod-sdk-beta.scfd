@@ -381,7 +381,7 @@ public sealed class PostExtractionQueueTests
     }
 
     private static async Task SetModeAsync(TagsHost host, ModelProcessingModeType mode) =>
-        PostHost.Value(await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, mode: mode));
+        (await ContentSourceRunControls.SetAsync(host.Scoped, host.ContentSourceId, mode: mode)).ValueOrThrow();
 
     /// <summary>Counts the extraction calls; the tagging calls use the other system prompt.</summary>
     private static int Asked(TagsHost host) => host.Caller.Requests.Count(request => request.System == "Extract.");

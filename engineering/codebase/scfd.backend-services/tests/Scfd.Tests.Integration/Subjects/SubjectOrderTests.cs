@@ -25,20 +25,20 @@ public sealed class SubjectOrderTests
     private const string Fair = "Navoi Book Fair";
 
     /// <summary>Holds the orders to run with no day passing.</summary>
-    private static readonly int[] Seeds = [33, 70, 96, 106, 137, 209, 304, 368, 545, 557];
+    private static readonly int[] Seeds = [33, 70, 96, 106, 137, 209, 304, 368, 545, 557, 3200549];
 
     /// <summary>Holds the orders to run with days passing, answers that come late and posts that become listings.</summary>
     private static readonly int[] TimedSeeds =
     [
         13, 36, 54, 138, 256, 391, 858, 1055, 1707, 23093, 76307, 500011, 500088, 500219, 500573, 501090, 501193, 501402, 501674, 502652, 800075,
-        800469, 800701, 800795,
+        800469, 800701, 800795, 4000819,
     ];
 
     /// <summary>Holds the sets of posts to answer in the order they were posted and in another.</summary>
-    private static readonly int[] ShuffledSeeds = [0, 2, 6, 9, 11, 12, 13, 14, 16, 19, 600175, 600227, 600804, 601070];
+    private static readonly int[] ShuffledSeeds = [0, 2, 6, 9, 11, 12, 13, 14, 16, 19, 600175, 600227, 600804, 601070, 2101448, 3100757];
 
     /// <summary>Holds the merges to make and undo, with and without a merged page that goes and comes back.</summary>
-    private static readonly int[] UndoneSeeds = [1, 2, 3, 4, 6, 11, 23, 29, 38, 58, 1430, 2152];
+    private static readonly int[] UndoneSeeds = [1, 2, 3, 4, 6, 11, 23, 29, 38, 58, 1430, 2152, 2302476];
 
     /// <summary>The day the dates below are counted from.</summary>
     private static readonly DateOnly FirstDay = new(2026, 11, 19);
@@ -69,8 +69,8 @@ public sealed class SubjectOrderTests
     public async Task Event_ShouldShowTheRunsItHad_OnceEveryMergeIsUndone(bool isChecked) =>
         (await BrokenAsync(UndoneSeeds, (host, seed) => UndoAsync(host, seed, isChecked))).Should().BeEmpty();
 
-    /// <summary>Plays each seed on one of three hosts; returns what broke.</summary>
-    private static async Task<IReadOnlyCollection<string>> BrokenAsync(int[] seeds, Func<TagsHost, int, Task<string?>> play)
+    /// <summary>Plays each seed on one of three hosts; returns everything that broke, in one text.</summary>
+    private static async Task<string> BrokenAsync(int[] seeds, Func<TagsHost, int, Task<string?>> play)
     {
         if (Environment.GetEnvironmentVariable("SCFD_SUBJECT_SEEDS")?.Split(':') is [var first, var count])
             seeds = [.. Enumerable.Range(int.Parse(first, CultureInfo.InvariantCulture), int.Parse(count, CultureInfo.InvariantCulture))];
@@ -90,7 +90,7 @@ public sealed class SubjectOrderTests
             }
         }));
 
-        return broken;
+        return string.Join(Environment.NewLine, broken);
     }
 
     /// <summary>Answers posts as they were posted, then in another order; returns how the runs differ, or null.</summary>
@@ -164,7 +164,7 @@ public sealed class SubjectOrderTests
             if (step < steps && free.Count > 1 && (open.Count == 0 || random.Next(2) == 0))
             {
                 int into = free[random.Next(free.Count)], from = free.Where(at => at != into).ElementAt(random.Next(free.Count - 1));
-                open.Add((PostHost.Value(await host.Posts.MergeAsync(posts[into].Id, posts[from].Id)).Id, into, from));
+                open.Add(((await host.Posts.MergeAsync(posts[into].Id, posts[from].Id)).ValueOrThrow().Id, into, from));
                 log.AppendLine($"  {posts[from].Key} is merged into {posts[into].Key}");
             }
             else
@@ -175,8 +175,8 @@ public sealed class SubjectOrderTests
                 {
                     foreach (var (signal, reason) in new[] { (LinkSignalType.StrongNegative, "direct_410"), (LinkSignalType.Present, "seen_again") })
                     {
-                        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId,
-                            new() { ExternalKey = key, SignalType = signal, Reason = reason }));
+                        (await host.Posts.ObserveLinkAsync(host.ContentSourceId,
+                            new() { ExternalKey = key, SignalType = signal, Reason = reason })).ValueOrThrow();
                         await AnswerAsync();
                         host.Clock.Advance(TimeSpan.FromMinutes(1));
                     }
@@ -184,7 +184,7 @@ public sealed class SubjectOrderTests
                     log.AppendLine($"  the page of {key} goes and comes back");
                 }
 
-                PostHost.Value(await host.Posts.UnmergeAsync(one.MergeId));
+                (await host.Posts.UnmergeAsync(one.MergeId)).ValueOrThrow();
                 open.Remove(one);
                 log.AppendLine($"  {key} is back");
             }
@@ -268,7 +268,7 @@ public sealed class SubjectOrderTests
             else if (away.Count > 0 && change < 3)
             {
                 var post = away[random.Next(away.Count)];
-                PostHost.Value(await host.Posts.UnmergeAsync(post.MergeId!.Value));
+                (await host.Posts.UnmergeAsync(post.MergeId!.Value)).ValueOrThrow();
                 (post.MergeId, told, isRetold) = (null, post.Said, true);
                 log.AppendLine($"  {post.Key} is back");
             }
@@ -377,6 +377,10 @@ public sealed class SubjectOrderTests
         // A post told again may state the days the run was on before.
         if (isRetold)
             touched.RemoveAll(run => runs.Any(now => now.Id == run.Id && now.Earlier.Concat(run.Earlier).Any(was => told!.Dates.Any(was.IsOn))));
+        // Told again, a postponement may have moved it to the date that post names.
+        if (isRetold)
+            touched.RemoveAll(run => runs.Any(now => now.Earlier.Any(run.Is)
+                && live.Any(post => post.Said is { Role: "update", Status: "postponed" } one && one.Dates.Any(now.Is))));
         // A postponement to a new date, with no run ahead, moves the one that passed last.
         if (touched.Count > (told is { Role: "update", Status: "postponed", Dates.Length: > 0 } && before.All(run => run.Last < today) ? 1 : 0))
             return $"a post that does not state {touched[0]} changed it";

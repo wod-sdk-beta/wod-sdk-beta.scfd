@@ -20,8 +20,8 @@ public sealed class OlxSellerPhonesTests
     {
         string html = Page("+998 90 123 45 67", "<p>Этаж: 3</p><p>Общая площадь: 65</p><p>Контакт: 93 765 43 21</p><p>Цена: 450 000 000</p>",
             "<p>Full description. <a href='tel:+998901234567'>Call</a></p>");
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
+        Capture capture = (await new OlxCaptureReader().ReadAsync(Document(html))).ValueOrThrow().Captures.Single();
+        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new())).ValueOrThrow();
 
         post.Contacts.Select(contact => contact.Value).Should().BeEquivalentTo(["+998901234567", "+998937654321"],
             "the tel: link and the seller name give one number, and the attribute gives the other");
@@ -36,8 +36,8 @@ public sealed class OlxSellerPhonesTests
     public async Task Read_ShouldFindNoContact_WhenTheSellerNameAndTheAttributesHoldNoPhone()
     {
         string html = Page("Rustam", "<p>Этаж: 3</p><p>Общая площадь: 65</p><p>Цена: 450 000 000</p>", "<p>Full description.</p>");
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
+        Capture capture = (await new OlxCaptureReader().ReadAsync(Document(html))).ValueOrThrow().Captures.Single();
+        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new())).ValueOrThrow();
 
         post.Contacts.Should().BeEmpty();
         post.FieldSources.Should().NotContainKey("contacts");
@@ -50,9 +50,9 @@ public sealed class OlxSellerPhonesTests
         const string sellerPanel = """
             <div data-testid="phones-container"><button data-testid="show-phone">Показать</button></div>
             """;
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(
-            Document(Page("Rustam", "", "A listing with a gated phone.", sellerPanel)))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
+        Capture capture = (await new OlxCaptureReader().ReadAsync(
+            Document(Page("Rustam", "", "A listing with a gated phone.", sellerPanel)))).ValueOrThrow().Captures.Single();
+        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new())).ValueOrThrow();
 
         post.Title.Should().Be("Oak desk");
         post.Contacts.Should().BeEmpty();
@@ -66,9 +66,9 @@ public sealed class OlxSellerPhonesTests
             <div data-testid="phones-container"><a href="tel:+998901234567">Call</a></div>
             <footer><a href="tel:+998937654321">Support</a></footer>
             """;
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(
-            Document(Page("Rustam", "", "A listing with a public phone.", sellerPanel)))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
+        Capture capture = (await new OlxCaptureReader().ReadAsync(
+            Document(Page("Rustam", "", "A listing with a public phone.", sellerPanel)))).ValueOrThrow().Captures.Single();
+        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new())).ValueOrThrow();
 
         post.Contacts.Should().ContainSingle().Which.Value.Should().Be("+998901234567");
         capture.Warnings.Should().NotContain("phone_reveal_required");
@@ -80,8 +80,8 @@ public sealed class OlxSellerPhonesTests
     public async Task Read_ShouldChangeTheContentProjection_WhenThePublishedPhoneLinkChanges(string newContact)
     {
         var reader = new OlxCaptureReader();
-        Capture original = Value(await reader.ReadAsync(Document(Page("Rustam", "", "<a href='tel:+998901234567'>Call</a>")))).Captures.Single();
-        Capture updated = Value(await reader.ReadAsync(Document(Page("Rustam", "", newContact)))).Captures.Single();
+        Capture original = (await reader.ReadAsync(Document(Page("Rustam", "", "<a href='tel:+998901234567'>Call</a>")))).ValueOrThrow().Captures.Single();
+        Capture updated = (await reader.ReadAsync(Document(Page("Rustam", "", newContact)))).ValueOrThrow().Captures.Single();
 
         updated.ContentProjection.Should().NotBe(original.ContentProjection);
     }
@@ -97,7 +97,4 @@ public sealed class OlxSellerPhonesTests
         RequestUrl = new Uri(Ad), FinalUrl = new Uri(Ad), StatusCode = 200, ContentType = "text/html",
         Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = DateTimeOffset.UtcNow,
     };
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 }

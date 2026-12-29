@@ -2,6 +2,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Npgsql;
 using Scfd.Tests.Integration.Posts;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
@@ -50,7 +51,7 @@ public sealed class LateFinderDeliveryTests
         var late = await LatePipelineAsync(host);
 
         await FindAsync(host, late.Pipeline, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1), ContentProjection = "600 USD" }, price: 600);
-        var moved = PostHost.Value(await host.Posts.GetPostAsync(post.Id));
+        var moved = (await host.Posts.GetPostAsync(post.Id)).ValueOrThrow();
         moved.Revision.Should().Be(2);
         await AnswerAsync(host, moved, "second");
 
@@ -78,16 +79,16 @@ public sealed class LateFinderDeliveryTests
         await using var host = await PostHost.StartAsync();
         var (_, post) = await SaveFoundAsync(host);
         await AnswerAsync(host, post, "first");
-        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId, new LinkObservation
+        (await host.Posts.ObserveLinkAsync(host.ContentSourceId, new LinkObservation
         {
             ExternalKey = "ad", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410,
-        })).Status.Should().Be(PostStatus.Gone);
+        })).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
         var late = await SubscribeAsync(host, host.PipelineId);
 
-        PostHost.Value(await host.Posts.ObserveLinkAsync(host.ContentSourceId, new LinkObservation
+        (await host.Posts.ObserveLinkAsync(host.ContentSourceId, new LinkObservation
         {
             ExternalKey = "ad", SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200,
-        })).Status.Should().Be(PostStatus.Live);
+        })).ValueOrThrow().Status.Should().Be(PostStatus.Live);
 
         (await TypesAsync(host, late, atLeast: 2)).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostExtracted);
     }
@@ -116,7 +117,7 @@ public sealed class LateFinderDeliveryTests
         // As a pipeline stored without the link.
         await host.ScalarAsync<Guid>("DELETE FROM scfd.post_link_pipelines WHERE pipeline_id=@pipeline RETURNING pipeline_id", ("pipeline", late.Pipeline));
 
-        PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, Envelope("ad", Text, 500)));
+        (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, Envelope("ad", Text, 500))).ValueOrThrow();
 
         (await host.PullUntilAsync(late.Subscription, page => page.Data.Count >= 1)).Data.Select(item => (item.PostId, item.Type))
             .Should().Equal((post.Id, DeliveryEventType.PostNew));
@@ -167,7 +168,7 @@ public sealed class LateFinderDeliveryTests
 
         var late = await LatePipelineAsync(host, BackfillModeType.Live);
 
-        PostHost.Value(await host.Delivery.PullAsync(late.Subscription)).Data.Should().BeEmpty();
+        (await host.Delivery.PullAsync(late.Subscription)).ValueOrThrow().Data.Should().BeEmpty();
     }
 
     [Fact]
@@ -183,7 +184,7 @@ public sealed class LateFinderDeliveryTests
         await PostsLock.WaitForWaiterAsync(host);
         await transaction.CommitAsync();
 
-        PostHost.Value(await declaring).ContentSourceId.Should().Be(host.ContentSourceId);
+        (await declaring).ValueOrThrow().ContentSourceId.Should().Be(host.ContentSourceId);
     }
 
     [Fact]
@@ -228,7 +229,7 @@ public sealed class LateFinderDeliveryTests
     private static async Task<(Capture Capture, PostModel Post)> ImportAsync(PostHost host, string key = "ad")
     {
         var capture = PostStoreTests.Capture(host, key, $"500 USD {key}") with { CapturedAtUtc = host.Clock.GetUtcNow().AddMinutes(-30) };
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, Envelope(key, Text, 500)));
+        var saved = (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, capture, Envelope(key, Text, 500))).ValueOrThrow();
 
         return (capture, saved.Post);
     }
@@ -249,7 +250,7 @@ public sealed class LateFinderDeliveryTests
             VALUES(gen_random_uuid(),@pipeline,'capture','manual',now(),now(),'completed','{}') RETURNING id
             """, ("pipeline", pipeline));
 
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, run, capture, Envelope(capture.ExternalKey, text, price))).Post;
+        return (await host.Posts.SaveCaptureAsync(host.ContentSourceId, run, capture, Envelope(capture.ExternalKey, text, price))).ValueOrThrow().Post;
     }
 
     /// <summary>Stores a done listing answer about a post's present title and text, as the extraction pass does.</summary>
@@ -264,20 +265,20 @@ public sealed class LateFinderDeliveryTests
     /// <summary>Declares a second pipeline of the source, which owns no link a run found, and follows it.</summary>
     private static async Task<(Guid Pipeline, Guid Subscription)> LatePipelineAsync(PostHost host, BackfillModeType backfill = BackfillModeType.None)
     {
-        var pipeline = PostHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        var pipeline = (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = host.ContentSourceId, Scope = new PipelineScope { Url = "https://mstar.uz/late" },
-        })).Id;
+        })).ValueOrThrow().Id;
 
         return (pipeline, await SubscribeAsync(host, pipeline, backfill));
     }
 
-    private static async Task<Guid> SubscribeAsync(PostHost host, Guid pipeline, BackfillModeType backfill = BackfillModeType.Live) => PostHost.Value(
+    private static async Task<Guid> SubscribeAsync(PostHost host, Guid pipeline, BackfillModeType backfill = BackfillModeType.Live) => (
         await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill,
             Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
-        })).Id;
+        })).ValueOrThrow().Id;
 
     private static async Task<IEnumerable<DeliveryEventType>> TypesAsync(PostHost host, Guid subscription, int atLeast) =>
         (await host.PullUntilAsync(subscription, page => page.Data.Count >= atLeast)).Data.Select(item => item.Type);

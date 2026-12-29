@@ -47,20 +47,20 @@ public sealed class AfishaSectionCrawlTests
         await using var provider = services.BuildServiceProvider(validateScopes: true);
         await provider.MigrateAndSyncAsync("afisha-section-replay");
         await using var scope = provider.CreateAsyncScope();
-        OcharoSetup setup = Value(await scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>().EnsureAsync());
+        OcharoSetup setup = (await scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>().EnsureAsync()).ValueOrThrow();
         OcharoContentSourceRegistration route = setup.ContentSources.First(item => item.ContentSourceKey == "afisha-uz");
         route.Seed.Should().Be(Listing);
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        Value(await registry.GetPipelineAsync(route.PipelineId)).Limits.MaxPages.Should().Be(5);
+        (await registry.GetPipelineAsync(route.PipelineId)).ValueOrThrow().Limits.MaxPages.Should().Be(5);
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
 
-        RunModel queued = Value(await runs.StartAsync(route.PipelineId));
+        RunModel queued = (await runs.StartAsync(route.PipelineId)).ValueOrThrow();
         int iterations = 0;
         while (await engine.ProcessNextAsync())
             if (++iterations > 20) throw new InvalidOperationException("The replayed frontier did not drain.");
 
-        RunModel run = Value(await runs.GetAsync(queued.Id));
+        RunModel run = (await runs.GetAsync(queued.Id)).ValueOrThrow();
 
         run.Pages.Should().Be(5);
         run.Status.Should().Be(RunStatus.Partial);
@@ -73,7 +73,7 @@ public sealed class AfishaSectionCrawlTests
             "https://www.afisha.uz/ru/fashion/2026/11/12/textile-open-call",
             "https://www.afisha.uz/ru/fashion/2026/11/11/student-collections");
 
-        var posts = Value(await scope.ServiceProvider.GetRequiredService<IPostBroker>().ListPostsAsync());
+        var posts = (await scope.ServiceProvider.GetRequiredService<IPostBroker>().ListPostsAsync()).ValueOrThrow();
 
         posts.Should().HaveCount(4).And.OnlyContain(post => post.Base.Title != null
             && post.Base.Title.StartsWith("Fixture ", StringComparison.Ordinal));
@@ -95,7 +95,7 @@ public sealed class AfishaSectionCrawlTests
         ShouldReadTheListingAndOnly(first, "11/14/runway-week-closing", "11/13/designer-market", "11/12/textile-open-call",
             "11/11/student-collections");
         ShouldReadTheListingAndOnly(second, "11/10/atlas-workshop", "11/08/vintage-fair", "11/06/accessories-talk", "11/04/ikat-showcase");
-        var posts = Value(await scope.ServiceProvider.GetRequiredService<IPostBroker>().ListPostsAsync());
+        var posts = (await scope.ServiceProvider.GetRequiredService<IPostBroker>().ListPostsAsync()).ValueOrThrow();
 
         posts.Should().HaveCount(8, "the second run reached the items the first run's four slots never did");
     }
@@ -189,7 +189,7 @@ public sealed class AfishaSectionCrawlTests
 
     private static async Task<(OcharoSetup Setup, OcharoContentSourceRegistration Route)> ProvisionAsync(AsyncServiceScope scope)
     {
-        OcharoSetup setup = Value(await scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>().EnsureAsync());
+        OcharoSetup setup = (await scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>().EnsureAsync()).ValueOrThrow();
 
         return (setup, setup.ContentSources.First(item => item.ContentSourceKey == "afisha-uz"));
     }
@@ -200,17 +200,14 @@ public sealed class AfishaSectionCrawlTests
         int before = fetcher.Calls.Count;
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
-        RunModel queued = Value(await runs.StartAsync(route.PipelineId));
+        RunModel queued = (await runs.StartAsync(route.PipelineId)).ValueOrThrow();
         int iterations = 0;
         while (await engine.ProcessNextAsync())
             if (++iterations > 20) throw new InvalidOperationException("The replayed frontier did not drain.");
-        Value(await runs.GetAsync(queued.Id)).Pages.Should().Be(5);
+        (await runs.GetAsync(queued.Id)).ValueOrThrow().Pages.Should().Be(5);
 
         return [.. fetcher.Calls.Skip(before)];
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
-        ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     /// <summary>Serves the recorded listing and a synthetic event page per fashion article; other URLs fail.</summary>
     private sealed class ReplayFetcher(string listing, TimeProvider? clock = null) : IPageFetcher

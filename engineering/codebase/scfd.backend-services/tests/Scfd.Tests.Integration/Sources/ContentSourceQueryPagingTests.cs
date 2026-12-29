@@ -1,3 +1,4 @@
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Testing.Registration;
 using Scfd.Tests.Shared;
 using AwesomeAssertions;
@@ -41,13 +42,13 @@ public sealed class ContentSourceQueryPagingTests
         var untagged = await SaveAsync(host, source, "i-untagged", "2026-11-02");
         var failed = await SaveAsync(host, source, "j-failed", "2026-11-02");
         var foreign = await SaveAsync(host, other, "k-foreign", "2026-11-02", handle: "other.example");
-        ContentSourceHost.Value(await host.Posts.MergeAsync(g, h));
+        (await host.Posts.MergeAsync(g, h)).ValueOrThrow();
         for (var check = 0; check < 2; check++)
         {
-            ContentSourceHost.Value(await host.Posts.ObserveLinkAsync(source, new LinkObservation
+            (await host.Posts.ObserveLinkAsync(source, new LinkObservation
             {
                 ExternalKey = "e-gone", SignalType = LinkSignalType.StrongNegative, Reason = "direct_404", HttpStatus = 404,
-            }));
+            })).ValueOrThrow();
             host.Clock.Advance(TimeSpan.FromHours(6));
         }
 
@@ -66,9 +67,9 @@ public sealed class ContentSourceQueryPagingTests
         await TagAsync(host, foreign, "event", at);
         await host.ExecuteAsync("UPDATE scfd.post_links SET locale=CASE external_key WHEN 'c-news' THEN 'en' ELSE 'ru' END");
 
-        var first = ContentSourceHost.Value(await host.Overview.QueryContentSourceProcessedAsync(source, new() { Limit = 3 }));
-        var second = ContentSourceHost.Value(await host.Overview.QueryContentSourceProcessedAsync(source, new() { Limit = 3, Cursor = first.NextCursor }));
-        var third = ContentSourceHost.Value(await host.Overview.QueryContentSourceProcessedAsync(source, new() { Limit = 3, Cursor = second.NextCursor }));
+        var first = (await host.Overview.QueryContentSourceProcessedAsync(source, new() { Limit = 3 })).ValueOrThrow();
+        var second = (await host.Overview.QueryContentSourceProcessedAsync(source, new() { Limit = 3, Cursor = first.NextCursor })).ValueOrThrow();
+        var third = (await host.Overview.QueryContentSourceProcessedAsync(source, new() { Limit = 3, Cursor = second.NextCursor })).ValueOrThrow();
         ContentSourceProcessedPage[] pages = [first, second, third];
         var shown = pages.SelectMany(page => page.Items).ToList();
 
@@ -89,7 +90,7 @@ public sealed class ContentSourceQueryPagingTests
         Counts(first.Facets, ContentSourcePostFilterKeys.Availability).Should().Equal(("live", 6), ("gone", 1));
 
         foreach (var post in shown)
-            post.Should().BeEquivalentTo(ContentSourceHost.Value(await host.Overview.GetContentSourceProcessedPostAsync(source, post.PostId)).Post,
+            post.Should().BeEquivalentTo((await host.Overview.GetContentSourceProcessedPostAsync(source, post.PostId)).ValueOrThrow().Post,
                 "a list item is the post the one-post read returns");
         shown.Single(post => post.PostId == f).Tags.Should().Match<ProcessedTagsModel>(tags => tags.SubjectType == PostSubjectType.Listing && tags.IsCurrent);
         shown.Single(post => post.PostId == g).Url.Should().Be($"https://{Handle}/g-kept", "a merged post shows its first link");
@@ -97,20 +98,20 @@ public sealed class ContentSourceQueryPagingTests
         shown.Single(post => post.PostId == a).Tags.Domains.Should().Equal(
             new ProcessedDomainModel("style-fashion/womens-fashion", "Women's Fashion", true), new ProcessedDomainModel("zz-unknown", "zz-unknown", false));
         shown.Select(post => post.PostId).Should().NotContain([h, untagged, failed, foreign]);
-        var uzbek = ContentSourceHost.Value(await host.Overview.QueryContentSourcePostsAsync(source, new()
+        var uzbek = (await host.Overview.QueryContentSourcePostsAsync(source, new()
         {
             Filters = new Dictionary<string, IReadOnlyList<string>> { [ContentSourcePostFilterKeys.Language] = ["uz"] },
-        }));
+        })).ValueOrThrow();
         uzbek.Items.Select(post => (post.PostId, post.Language)).Should().Equal((b, "uz"));
 
-        var listings = ContentSourceHost.Value(await host.Overview.QueryContentSourceProcessedAsync(source, new()
+        var listings = (await host.Overview.QueryContentSourceProcessedAsync(source, new()
         {
             Filters = new Dictionary<string, IReadOnlyList<string>> { [ContentSourcePostFilterKeys.Type] = ["listing"] },
-        }));
+        })).ValueOrThrow();
         listings.Items.Select(post => post.PostId).Should().Equal(b, f);
         listings.Matched.Should().Be(2);
         listings.Total.Should().Be(7);
-        var velvet = ContentSourceHost.Value(await host.Overview.QueryContentSourceProcessedAsync(source, new() { Search = "VELVET" }));
+        var velvet = (await host.Overview.QueryContentSourceProcessedAsync(source, new() { Search = "VELVET" })).ValueOrThrow();
         velvet.Items.Select(post => post.PostId).Should().Equal(d);
         velvet.Matched.Should().Be(1);
 
@@ -118,7 +119,7 @@ public sealed class ContentSourceQueryPagingTests
         string? cursor = null;
         do
         {
-            var page = ContentSourceHost.Value(await host.Overview.QueryContentSourcePostsAsync(source, new ContentSourcePostQuery { Limit = 4, Cursor = cursor }));
+            var page = (await host.Overview.QueryContentSourcePostsAsync(source, new ContentSourcePostQuery { Limit = 4, Cursor = cursor })).ValueOrThrow();
             page.Total.Should().Be(9, "every surviving post of the source counts once, the merged one with two links too");
             posts.AddRange(page.Items);
             cursor = page.NextCursor;
@@ -159,8 +160,8 @@ public sealed class ContentSourceQueryPagingTests
         string? cursor = null;
         do
         {
-            var page = ContentSourceHost.Value(await host.Overview.QueryContentSourcePostsAsync(source,
-                new ContentSourcePostQuery { SortType = ContentSourcePostSortType.Collected, Limit = 3, Cursor = cursor }));
+            var page = (await host.Overview.QueryContentSourcePostsAsync(source,
+                new ContentSourcePostQuery { SortType = ContentSourcePostSortType.Collected, Limit = 3, Cursor = cursor })).ValueOrThrow();
             shown.AddRange(page.Items);
             cursor = page.NextCursor;
         }
@@ -169,22 +170,22 @@ public sealed class ContentSourceQueryPagingTests
         shown.Select(post => (post.Title, post.EventTimingType)).Should().BeEquivalentTo(posts.Select(post => (post.Name, post.Timing)));
         shown.Single(post => post.Title == "range").Should().Match<ContentSourcePostModel>(post => post.StartsAt == "2026-11-08" && post.EndsAt == "2026-11-11");
         shown.Single(post => post.Title == "ongoing").EndsAt.Should().Be("2026-11-12");
-        var exact = ContentSourceHost.Value(await host.Overview.QueryContentSourcePostsAsync(source,
-            new ContentSourcePostQuery { PostId = shown.Single(post => post.Title == "open").PostId, Limit = 1 }));
+        var exact = (await host.Overview.QueryContentSourcePostsAsync(source,
+            new ContentSourcePostQuery { PostId = shown.Single(post => post.Title == "open").PostId, Limit = 1 })).ValueOrThrow();
         exact.Items.Should().ContainSingle().Which.EventTimingType.Should().Be(EventTimingType.EndUnknown);
     }
 
     private static async Task<Guid> RegisterAsync(ContentSourceHost host, string handle)
     {
-        var source = ContentSourceHost.Value(await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(handle) },
-        })).Id;
-        ContentSourceHost.Value(await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
+        })).ValueOrThrow().Id;
+        (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = source,
             Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
-        }));
+        })).ValueOrThrow();
 
         return source;
     }
@@ -198,8 +199,8 @@ public sealed class ContentSourceQueryPagingTests
         {
             PostedAt = posted is null ? null : new PostTimestamp { Value = posted, PrecisionLevel = DatePrecisionLevel.Day },
         };
-        return ContentSourceHost.Value(await host.Posts.SaveCaptureAsync(source, null, host.Capture(handle, name, name),
-            shape is null ? envelope : shape(envelope))).Post.Id;
+        return (await host.Posts.SaveCaptureAsync(source, null, host.Capture(handle, name, name),
+            shape is null ? envelope : shape(envelope))).ValueOrThrow().Post.Id;
     }
 
     /// <summary>Writes a tags answer as the pass leaves it, about the post's current text or earlier text.</summary>

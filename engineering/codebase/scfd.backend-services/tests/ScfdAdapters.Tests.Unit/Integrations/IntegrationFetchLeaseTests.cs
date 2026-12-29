@@ -28,7 +28,9 @@ public sealed class IntegrationFetchLeaseTests
             },
         };
         OutboundProxyLease proxy = await broker.AcquireAsync(profile, destination, "test");
-        var lease = new IntegrationFetchLease(new HttpClient(new FailingDisposalHandler()), destination,
+        var failing = new CallbackHandler((_, _) => throw new NotSupportedException(),
+            () => throw new InvalidOperationException("Synthetic disposal failure."));
+        var lease = new IntegrationFetchLease(new HttpClient(failing), destination,
             cookies, true, "test", account, proxy, SystemUtcClock.Instance);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => lease.DisposeAsync().AsTask());
@@ -39,13 +41,5 @@ public sealed class IntegrationFetchLeaseTests
 
         accounts.Should().Be(1);
         host.Http.Calls.Should().HaveCount(2);
-    }
-
-    private sealed class FailingDisposalHandler : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
-        protected override void Dispose(bool disposing) => throw new InvalidOperationException("Synthetic disposal failure.");
     }
 }

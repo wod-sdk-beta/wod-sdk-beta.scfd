@@ -15,7 +15,7 @@ public sealed class PipelinePageSizeTests
     [InlineData(1)]
     [InlineData(25)]
     [InlineData(1000)]
-    public void Generic_page_size_accepts_optional_bounded_requests(int? pageSize)
+    public void ValidateLimits_ShouldAccept_WhenPageSizeIsAbsentOrInRange(int? pageSize)
     {
         RegistrationRules.ValidateLimits(new PipelineLimits { PageSize = pageSize }).Should().BeNull();
     }
@@ -24,10 +24,10 @@ public sealed class PipelinePageSizeTests
     [InlineData(-1)]
     [InlineData(0)]
     [InlineData(1001)]
-    public void Invalid_page_size_is_rejected_when_declared_or_updated(int pageSize)
+    public void PageSizeRules_ShouldRejectAndKeepStoredLimits_WhenPageSizeIsOutOfRange(int pageSize)
     {
         var stored = new PipelineLimits { PageSize = 25, MaxPages = 3, MaxItems = 100 };
-        RegistrationRules.ValidateLimits(new PipelineLimits { PageSize = pageSize })?.Message
+        (RegistrationRules.ValidateLimits(new PipelineLimits { PageSize = pageSize })?.Message)
             .Should().Be("PageSize must be 1–1000.");
 
         var update = RegistrationRules.MergeLimits(stored, new PipelineLimits { PageSize = pageSize });
@@ -37,7 +37,7 @@ public sealed class PipelinePageSizeTests
     }
 
     [Fact]
-    public void Page_size_update_keeps_other_limits_and_omitting_it_keeps_the_saved_value()
+    public void MergeLimits_ShouldKeepOtherLimitsAndOmittedValues_WhenOneLimitIsUpdated()
     {
         var stored = new PipelineLimits { PageSize = 25, MaxPages = 3, MaxItems = 100 };
 
@@ -51,14 +51,14 @@ public sealed class PipelinePageSizeTests
     }
 
     [Fact]
-    public async Task Fake_registry_matches_page_size_persistence_merge_and_refusal()
+    public async Task FakeRegistry_ShouldPersistMergeAndRefusePageSize_WhenDeclaringAndUpdatingAPipeline()
     {
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
-        var tenant = Value(await registry.RegisterTenantAsync(new() { Slug = "page-size", Name = "Page size" }));
-        var source = Value(await registry.DeclareContentSourceAsync(new()
+        var tenant = (await registry.RegisterTenantAsync(new() { Slug = "page-size", Name = "Page size" })).ValueOrThrow();
+        var source = (await registry.DeclareContentSourceAsync(new()
         {
             Spec = ContentSourceSpecs.Web("example.test", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await registry.PublisherKeyAsync("example.test") },
-        }));
+        })).ValueOrThrow();
         var declaration = new PipelineDeclaration
         {
             ContentSourceId = source.Id, Scope = new() { Url = "https://example.test/catalog" },
@@ -67,15 +67,13 @@ public sealed class PipelinePageSizeTests
         (await registry.DeclarePipelineAsync(declaration with { Limits = new() { PageSize = 1001 } }))
             .Should().BeOfType<Result<PipelineModel>.Failure>();
 
-        var pipeline = Value(await registry.DeclarePipelineAsync(declaration));
+        var pipeline = (await registry.DeclarePipelineAsync(declaration)).ValueOrThrow();
         var update = new PipelineUpdate { Scope = pipeline.Scope, Schedules = [], Limits = new() { PageSize = 10 } };
-        Value(await registry.UpdatePipelineAsync(pipeline.Id, update)).Limits.Should().Be(new PipelineLimits { PageSize = 10, MaxPages = 3 });
-        Value(await registry.UpdatePipelineAsync(pipeline.Id, update with { Limits = new() { MaxPages = 2 } }))
+        (await registry.UpdatePipelineAsync(pipeline.Id, update)).ValueOrThrow().Limits.Should().Be(new PipelineLimits { PageSize = 10, MaxPages = 3 });
+        (await registry.UpdatePipelineAsync(pipeline.Id, update with { Limits = new() { MaxPages = 2 } })).ValueOrThrow()
             .Limits.Should().Be(new PipelineLimits { PageSize = 10, MaxPages = 2 });
         (await registry.UpdatePipelineAsync(pipeline.Id, update with { Limits = new() { PageSize = 0 } }))
             .Should().BeOfType<Result<PipelineModel>.Failure>();
-        Value(await registry.GetPipelineAsync(pipeline.Id)).Limits.PageSize.Should().Be(10);
+        (await registry.GetPipelineAsync(pipeline.Id)).ValueOrThrow().Limits.PageSize.Should().Be(10);
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => Assert.IsType<Result<T>.Success>(result).Value;
 }

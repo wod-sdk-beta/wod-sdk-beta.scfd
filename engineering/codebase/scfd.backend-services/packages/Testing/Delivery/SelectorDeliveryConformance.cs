@@ -80,7 +80,7 @@ public abstract class SelectorDeliveryConformance
         await SaveAsync(context, "listing", ListingTags);
         await SaveAsync(context, "untagged");
 
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
         var after = await SaveAsync(context, "after", FashionTags);
 
         subscription.Type.Should().Be(SubscriptionType.Selector);
@@ -89,8 +89,8 @@ public abstract class SelectorDeliveryConformance
         subscription.SelectorVersion.Should().Be(1);
         subscription.Selector.Should().BeEquivalentTo(Fashion);
         subscription.Status.Should().Be(SubscriptionStatus.Active);
-        Value(await Delivery.GetSubscriptionAsync(subscription.Id)).Selector.Should().BeEquivalentTo(Fashion);
-        Value(await Delivery.ListSubscriptionsAsync(context.Tenant)).Should().ContainSingle(item => item.Id == subscription.Id);
+        (await Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow().Selector.Should().BeEquivalentTo(Fashion);
+        (await Delivery.ListSubscriptionsAsync(context.Tenant)).ValueOrThrow().Should().ContainSingle(item => item.Id == subscription.Id);
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 2);
 
@@ -109,10 +109,10 @@ public abstract class SelectorDeliveryConformance
     public async Task Subscribe_ShouldHoldUntaggedPosts_UntilTaggedRevisionArrivesAsPostNew()
     {
         var context = await ContextAsync();
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
         var waiting = await SaveAsync(context, "waiting");
 
-        Value(await Delivery.PullAsync(subscription.Id)).Data.Should().BeEmpty("a post without tags is pending, and pending sends nothing");
+        (await Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data.Should().BeEmpty("a post without tags is pending, and pending sends nothing");
 
         var tagged = await SaveAsync(context, "waiting", FashionTags, revision: 1);
 
@@ -136,7 +136,7 @@ public abstract class SelectorDeliveryConformance
     {
         var context = await ContextAsync();
         var selector = Fashion with { Domains = [new SelectorDomain { Key = "style-fashion", Except = [Beauty] }], Topics = ["fashion-show"] };
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, selector)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, selector))).ValueOrThrow();
 
         await SaveAsync(context, "beauty-expo", BeautyTags);
         var show = await SaveAsync(context, "beauty-show", BeautyShowTags);
@@ -170,8 +170,8 @@ public abstract class SelectorDeliveryConformance
     {
         var context = await ContextAsync();
         // The first source's site publisher takes the second too, so one publisher ref names both.
-        var publisherId = Value(await Registry.GetContentSourceAsync(context.ContentSource)).ContentPublisherId;
-        var publisherKey = Value(await Registry.ListContentPublishersAsync()).Single(publisher => publisher.Id == publisherId).Key;
+        var publisherId = (await Registry.GetContentSourceAsync(context.ContentSource)).ValueOrThrow().ContentPublisherId;
+        var publisherKey = (await Registry.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == publisherId).Key;
         var second = await ContentSourceAsync(context, "second", new OrganizationKey(publisherKey));
         var third = await ContentSourceAsync(context, "third");
         var selector = Fashion with
@@ -187,7 +187,7 @@ public abstract class SelectorDeliveryConformance
                 Exclude = [new SelectorContentSourceRef { ContentSourceId = second }],
             },
         };
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, selector)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, selector))).ValueOrThrow();
 
         var included = await SaveAsync(context, "included", FashionTags);
         await SaveAsync(context, "excluded", FashionTags, source: second);
@@ -220,12 +220,12 @@ public abstract class SelectorDeliveryConformance
         var leaving = await SaveAsync(context, "leaving", FashionTags);
         var joining = await SaveAsync(context, "joining", SportsTags);
         await SaveAsync(context, "waiting");
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
         var first = await PollAsync(subscription.Id, page => page.Data.Count >= 1);
 
         first.Data.Should().ContainSingle().Which.PostId.Should().Be(leaving.Post.Id);
 
-        var change = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = "conformance" }));
+        var change = (await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = "conformance" })).ValueOrThrow();
 
         change.IsUpdated.Should().BeTrue();
         change.Subscription.SelectorVersion.Should().Be(2);
@@ -258,10 +258,10 @@ public abstract class SelectorDeliveryConformance
     {
         var context = await ContextAsync();
         var saved = await SaveAsync(context, "week", FashionTags);
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
 
-        Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports }));
-        var back = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion }));
+        (await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports })).ValueOrThrow();
+        var back = (await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Fashion })).ValueOrThrow();
 
         (back.Subscription.SelectorVersion, back.Rematched, back.NewMatches, back.Unmatched).Should().Be((3, 1, 0, 0));
 
@@ -281,21 +281,21 @@ public abstract class SelectorDeliveryConformance
     {
         var context = await ContextAsync();
         await SaveAsync(context, "week", FashionTags);
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
         var first = await PollAsync(subscription.Id, page => page.Data.Count >= 1);
 
-        var same = Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate
+        var same = (await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate
         {
             Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event, SubjectType.Event], Domains = [new SelectorDomain { Key = "STYLE-FASHION" }], ContentSources = Fashion.ContentSources },
-        }));
+        })).ValueOrThrow();
 
         same.IsUpdated.Should().BeFalse();
         same.WindowSinceUtc.Should().BeNull();
         (same.Considered, same.NewMatches, same.Unmatched, same.Rematched, same.Pending).Should().Be((0, 0, 0, 0, 0));
         same.Subscription.SelectorVersion.Should().Be(1);
-        Value(await Delivery.GetSubscriptionAsync(subscription.Id)).SelectorVersion.Should().Be(1);
-        Value(await Delivery.PullAsync(subscription.Id, first.Next)).Data.Should().BeEmpty();
-        Value(await Delivery.PullAsync(subscription.Id)).Data.Should().ContainSingle();
+        (await Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow().SelectorVersion.Should().Be(1);
+        (await Delivery.PullAsync(subscription.Id, first.Next)).ValueOrThrow().Data.Should().BeEmpty();
+        (await Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data.Should().ContainSingle();
     }
 
     /// <summary>A selector subscription refuses what it cannot be and writes nothing.</summary>
@@ -303,7 +303,7 @@ public abstract class SelectorDeliveryConformance
     public async Task Subscribe_ShouldRefuseInvalidSelectors()
     {
         var context = await ContextAsync();
-        var valid = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var valid = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
 
         await RefusedAsync(Declaration(context, Fashion), AppErrorType.Conflict);
         await RefusedAsync(Declaration(context, Fashion, name: null), AppErrorType.Validation);
@@ -332,7 +332,7 @@ public abstract class SelectorDeliveryConformance
             AppErrorType.Validation);
         await RefusedAsync(new SubscriptionDeclaration { TenantId = context.Tenant}, AppErrorType.Validation);
 
-        Value(await Delivery.ListSubscriptionsAsync(context.Tenant)).Should().ContainSingle().Which.Id.Should().Be(valid.Id);
+        (await Delivery.ListSubscriptionsAsync(context.Tenant)).ValueOrThrow().Should().ContainSingle().Which.Id.Should().Be(valid.Id);
     }
 
     /// <summary>A selector change refuses a bad window, rule, reference or subscription and writes nothing.</summary>
@@ -340,8 +340,8 @@ public abstract class SelectorDeliveryConformance
     public async Task SetSelector_ShouldRefuseInvalidUpdates()
     {
         var context = await ContextAsync();
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
-        var channel = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline }));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
+        var channel = (await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline })).ValueOrThrow();
         var now = Clock.UtcNow;
 
         await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, WindowSinceUtc = now.AddDays(-SelectorRules.MaxWindowDays - 1) }, AppErrorType.Validation);
@@ -350,11 +350,11 @@ public abstract class SelectorDeliveryConformance
         await UpdateRefusedAsync(Guid.NewGuid(), new SelectorUpdate { Selector = Sports }, AppErrorType.NotFound);
         await UpdateRefusedAsync(channel.Id, new SelectorUpdate { Selector = Sports }, AppErrorType.Validation);
 
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived));
+        (await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).ValueOrThrow();
 
         await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports }, AppErrorType.Conflict);
 
-        var stored = Value(await Delivery.GetSubscriptionAsync(subscription.Id));
+        var stored = (await Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow();
 
         stored.SelectorVersion.Should().Be(1);
         stored.Selector.Should().BeEquivalentTo(Fashion);
@@ -367,12 +367,12 @@ public abstract class SelectorDeliveryConformance
         if (!IsKeepingTheGivenUpdatedBy) return;
 
         var context = await ContextAsync();
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
 
         await UpdateRefusedAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = new string('x', 201) }, AppErrorType.Validation);
 
-        Value(await Delivery.GetSubscriptionAsync(subscription.Id)).SelectorVersion.Should().Be(1);
-        Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = new string('x', 200) }))
+        (await Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow().SelectorVersion.Should().Be(1);
+        (await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports, UpdatedBy = new string('x', 200) })).ValueOrThrow()
             .Subscription.SelectorVersion.Should().Be(2);
     }
 
@@ -381,38 +381,38 @@ public abstract class SelectorDeliveryConformance
     public async Task SetState_ShouldStopDelivery_WhenArchived_AndRefuseReactivation()
     {
         var context = await ContextAsync();
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
         var first = await SaveAsync(context, "first", FashionTags);
 
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Status.Should().Be(SubscriptionStatus.Suspended);
+        (await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).ValueOrThrow().Status.Should().Be(SubscriptionStatus.Suspended);
 
         await SaveAsync(context, "while-suspended", FashionTags);
 
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Status.Should().Be(SubscriptionStatus.Suspended);
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).Status.Should().Be(SubscriptionStatus.Active);
+        (await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).ValueOrThrow().Status.Should().Be(SubscriptionStatus.Suspended);
+        (await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).ValueOrThrow().Status.Should().Be(SubscriptionStatus.Active);
 
         var resumed = await SaveAsync(context, "resumed", FashionTags);
 
         (await PollAsync(subscription.Id, page => page.Data.Count >= 2)).Data.Select(item => item.PostId).Should().Equal(first.Post.Id, resumed.Post.Id);
 
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).Status.Should().Be(SubscriptionStatus.Archived);
+        (await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).ValueOrThrow().Status.Should().Be(SubscriptionStatus.Archived);
 
         await SaveAsync(context, "after-archive", FashionTags);
 
-        Value(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).Status.Should().Be(SubscriptionStatus.Archived);
-        Value(await Delivery.PullAsync(subscription.Id)).Data.Should().HaveCount(2);
+        (await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Archived)).ValueOrThrow().Status.Should().Be(SubscriptionStatus.Archived);
+        (await Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data.Should().HaveCount(2);
         Error(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Active)).Type.Should().Be(AppErrorType.Conflict);
         Error(await Delivery.SetStateAsync(subscription.Id, SubscriptionStatus.Suspended)).Type.Should().Be(AppErrorType.Conflict);
         Error(await Delivery.SetStateAsync(Guid.NewGuid(), SubscriptionStatus.Active)).Type.Should().Be(AppErrorType.NotFound);
         Error(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports })).Type.Should().Be(AppErrorType.Conflict);
         Error(await Delivery.SetSelectorAsync(Guid.NewGuid(), new SelectorUpdate { Selector = Sports })).Type.Should().Be(AppErrorType.NotFound);
-        Value(await Delivery.GetSubscriptionAsync(subscription.Id)).SelectorVersion.Should().Be(1);
+        (await Delivery.GetSubscriptionAsync(subscription.Id)).ValueOrThrow().SelectorVersion.Should().Be(1);
 
-        var channel = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline }));
+        var channel = (await Delivery.SubscribeAsync(new SubscriptionDeclaration { TenantId = context.Tenant, PipelineId = context.Pipeline })).ValueOrThrow();
 
         Error(await Delivery.SetSelectorAsync(channel.Id, new SelectorUpdate { Selector = Sports })).Type.Should().Be(AppErrorType.Validation);
 
-        var again = Value(await Delivery.SubscribeAsync(Declaration(context, Sports)));
+        var again = (await Delivery.SubscribeAsync(Declaration(context, Sports))).ValueOrThrow();
 
         again.Name.Should().Be(SubscriptionName, "an archived subscription frees its name");
     }
@@ -425,7 +425,7 @@ public abstract class SelectorDeliveryConformance
         var saved = await SaveAsync(context, "suspect", FashionTags);
         await ObserveAsync(context, "suspect", LinkSignalType.StrongNegative, "direct_404", PostStatus.Suspect);
 
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
         await ObserveAsync(context, "suspect", LinkSignalType.Present, "seen_again", PostStatus.Live);
 
         var page = await PollAsync(subscription.Id, page => page.Data.Count >= 2);
@@ -444,9 +444,9 @@ public abstract class SelectorDeliveryConformance
         await SaveAsync(context, "gone", SportsTags);
         await ObserveAsync(context, "suspect", LinkSignalType.StrongNegative, "direct_404", PostStatus.Suspect);
         await ObserveAsync(context, "gone", LinkSignalType.StrongNegative, "direct_410", PostStatus.Gone);
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
 
-        Value(await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports })).NewMatches.Should().Be(1);
+        (await Delivery.SetSelectorAsync(subscription.Id, new SelectorUpdate { Selector = Sports })).ValueOrThrow().NewMatches.Should().Be(1);
 
         (await PollAsync(subscription.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle().Which.PostId.Should().Be(suspect.Post.Id);
     }
@@ -460,9 +460,9 @@ public abstract class SelectorDeliveryConformance
         await SaveAsync(context, "other", SportsTags);
         foreach (string key in new[] { "returning", "other" })
             await ObserveAsync(context, key, LinkSignalType.StrongNegative, "direct_410", PostStatus.Gone);
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
 
-        Value(await Delivery.PullAsync(subscription.Id)).Data.Should().BeEmpty("a gone post is not backfilled");
+        (await Delivery.PullAsync(subscription.Id)).ValueOrThrow().Data.Should().BeEmpty("a gone post is not backfilled");
 
         foreach (string key in new[] { "other", "returning" })
             await ObserveAsync(context, key, LinkSignalType.Present, "seen_again", PostStatus.Live);
@@ -482,7 +482,7 @@ public abstract class SelectorDeliveryConformance
         string origin = "urn:ad:" + context.Unique;
         var saved = await SaveAsync(context, "checked", FashionTags, origin: origin);
         (await SaveAsync(context, "standing", FashionTags, origin: origin)).Post.Id.Should().Be(saved.Post.Id);
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion) with { BackfillModeType = BackfillModeType.None }));
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion) with { BackfillModeType = BackfillModeType.None })).ValueOrThrow();
 
         foreach (var (signal, reason) in new[]
         {
@@ -502,10 +502,10 @@ public abstract class SelectorDeliveryConformance
         var context = await ContextAsync();
         var survivor = await SaveAsync(context, "survivor", FashionTags);
         var loser = await SaveAsync(context, "loser", FashionTags);
-        var merge = Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion) with { BackfillModeType = BackfillModeType.None }));
+        var merge = (await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id)).ValueOrThrow();
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion) with { BackfillModeType = BackfillModeType.None })).ValueOrThrow();
 
-        Value(await Posts.UnmergeAsync(merge.Id));
+        (await Posts.UnmergeAsync(merge.Id)).ValueOrThrow();
         var mark = await SaveAsync(context, "mark", FashionTags);
 
         (await PollAsync(subscription.Id, page => page.Data.Count >= 2)).Data.Select(item => (item.PostId, item.Type))
@@ -518,11 +518,11 @@ public abstract class SelectorDeliveryConformance
     {
         var context = await ContextAsync();
         var saved = await SaveAsync(context, "gone-text", SportsTags);
-        var subscription = Value(await Delivery.SubscribeAsync(Declaration(context, Fashion)));
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, new LinkObservation
+        var subscription = (await Delivery.SubscribeAsync(Declaration(context, Fashion))).ValueOrThrow();
+        (await Posts.ObserveLinkAsync(context.ContentSource, new LinkObservation
         {
             ExternalKey = "gone-text", SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", ObservedAtUtc = Clock.UtcNow.AddMinutes(1),
-        })).Status.Should().Be(PostStatus.Gone);
+        })).ValueOrThrow().Status.Should().Be(PostStatus.Gone);
 
         (await SaveAsync(context, "gone-text", FashionTags, revision: 1)).Post.Status.Should().Be(PostStatus.Gone, "its last text was read before the absence");
         await ObserveAsync(context, "gone-text", LinkSignalType.Present, "seen_again", PostStatus.Live);
@@ -534,21 +534,21 @@ public abstract class SelectorDeliveryConformance
     }
 
     private async Task ObserveAsync(Context context, string key, LinkSignalType signal, string reason, PostStatus expected) =>
-        Value(await Posts.ObserveLinkAsync(context.ContentSource, new LinkObservation { ExternalKey = key, SignalType = signal, Reason = reason })).Status.Should().Be(expected);
+        (await Posts.ObserveLinkAsync(context.ContentSource, new LinkObservation { ExternalKey = key, SignalType = signal, Reason = reason })).ValueOrThrow().Status.Should().Be(expected);
 
     private async Task<Context> ContextAsync()
     {
         var unique = Guid.NewGuid().ToString("N");
-        var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "selector-" + unique, Name = "Selector conformance" }));
-        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "selector-" + unique, Name = "Selector conformance" })).ValueOrThrow();
+        var source = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(unique + ".example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(unique + ".example") },
-        }));
-        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        })).ValueOrThrow();
+        var pipeline = (await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = source.Id,
             Schedules = [new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) }, new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
-        }));
+        })).ValueOrThrow();
 
         ownContentSources.Add(source.Id);
 
@@ -557,10 +557,10 @@ public abstract class SelectorDeliveryConformance
 
     private async Task<Guid> ContentSourceAsync(Context context, string name, OrganizationKey? publisherKey = null)
     {
-        var id = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        var id = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web($"{name}.{context.Unique}.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = publisherKey ?? await Declarer.PublisherKeyAsync($"{name}.{context.Unique}.example") },
-        })).Id;
+        })).ValueOrThrow().Id;
         ownContentSources.Add(id);
 
         return id;
@@ -577,12 +577,12 @@ public abstract class SelectorDeliveryConformance
             ContentType = "text/html", HttpStatus = 200, OriginKey = origin,
         };
 
-        return Value(await Posts.SaveCaptureAsync(source ?? context.ContentSource, null, capture, new PostEnvelope
+        return (await Posts.SaveCaptureAsync(source ?? context.ContentSource, null, capture, new PostEnvelope
         {
             Type = PostType.Event, Title = $"Title of {key} {context.Unique}", Text = projection,
             Tags = [.. (tags ?? []).Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
             Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
-        }));
+        })).ValueOrThrow();
     }
 
     private async Task<CursorPage<DeliveryEvent>> PollAsync(Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready, string? cursor = null, int limit = 100)
@@ -590,9 +590,10 @@ public abstract class SelectorDeliveryConformance
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
-            var page = Value(await Delivery.PullAsync(subscriptionId, cursor, limit));
+            var page = (await Delivery.PullAsync(subscriptionId, cursor, limit)).ValueOrThrow();
 
-            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(5)) return page;
+            if (ready(page)) return page;
+            if (elapsed.Elapsed > TimeSpan.FromSeconds(60)) throw new TimeoutException($"No awaited page within a minute; the last one held {page.Data.Count} events.");
 
             await Task.Delay(50);
         }
@@ -613,7 +614,6 @@ public abstract class SelectorDeliveryConformance
     private static string Item(Guid postId, int revision, DeliveryEventType type, string suffix = "") =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
 
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
     private sealed record Context(string Unique, Guid Tenant, Guid ContentSource, Guid Pipeline);
 }

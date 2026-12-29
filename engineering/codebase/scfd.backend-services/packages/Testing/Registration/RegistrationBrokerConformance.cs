@@ -47,15 +47,15 @@ public abstract class RegistrationBrokerConformance
     {
         var unique = Unique();
 
-        var tenant = Value(await Broker.RegisterTenantAsync(new TenantRegistration { Slug = $"  Events-{unique.ToUpperInvariant()} ", Name = " Events " }));
+        var tenant = (await Broker.RegisterTenantAsync(new TenantRegistration { Slug = $"  Events-{unique.ToUpperInvariant()} ", Name = " Events " })).ValueOrThrow();
 
         tenant.Slug.Should().Be($"events-{unique}");
         tenant.Name.Should().Be("Events");
         tenant.Status.Should().Be(TenantStatus.Active);
         tenant.IsPlatformCredentialsAllowed.Should().BeFalse();
         tenant.CreatedAtUtc.Should().BeCloseTo(Clock.UtcNow, TimeSpan.FromMinutes(1));
-        Value(await Broker.GetTenantAsync(tenant.Id)).Should().BeEquivalentTo(tenant);
-        Value(await Broker.ListTenantsAsync()).Should().ContainEquivalentOf(tenant);
+        (await Broker.GetTenantAsync(tenant.Id)).ValueOrThrow().Should().BeEquivalentTo(tenant);
+        (await Broker.ListTenantsAsync()).ValueOrThrow().Should().ContainEquivalentOf(tenant);
     }
 
     /// <summary>A taken slug conflicts.</summary>
@@ -97,12 +97,12 @@ public abstract class RegistrationBrokerConformance
         var tenant = await TenantAsync();
         var expires = Clock.UtcNow.AddDays(30);
 
-        var issued = Value(await Broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue
+        var issued = (await Broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue
         {
             Name = " events-service ",
             Scopes = [ScfdScopeConstants.PipelinesManage, ScfdScopeConstants.EventsRead],
             ExpiresAtUtc = expires,
-        }));
+        })).ValueOrThrow();
 
         // Identity's factory may append check characters after the random part, so the shape is checked, not a length.
         issued.Secret.Should().StartWith(ApiKeyConstants.Marker).And.MatchRegex($"^{ApiKeyConstants.Marker}[A-Za-z0-9]{{{ApiKeyConstants.RandomLength},}}$");
@@ -111,8 +111,8 @@ public abstract class RegistrationBrokerConformance
             && key.Status == ApiKeyStatus.Active && key.RevokedAtUtc == null);
         issued.Key.Scopes.Should().BeEquivalentTo([ApiKeyScopeType.PipelinesManage, ApiKeyScopeType.EventsRead]);
         issued.Key.ExpiresAtUtc.Should().BeCloseTo(expires, TimeSpan.FromMilliseconds(1));
-        Value(await Broker.GetApiKeyAsync(issued.Key.Id)).Should().BeEquivalentTo(issued.Key);
-        Value(await Broker.ListApiKeysAsync(tenant.Id)).Should().ContainSingle().Which.Should().BeEquivalentTo(issued.Key);
+        (await Broker.GetApiKeyAsync(issued.Key.Id)).ValueOrThrow().Should().BeEquivalentTo(issued.Key);
+        (await Broker.ListApiKeysAsync(tenant.Id)).ValueOrThrow().Should().ContainSingle().Which.Should().BeEquivalentTo(issued.Key);
     }
 
     /// <summary>A key grants tenant scopes only: no operator scope, no unknown scope, at least one.</summary>
@@ -164,15 +164,15 @@ public abstract class RegistrationBrokerConformance
     public async Task RevokeApiKey_ShouldRevokeOnce_WhenTheTenantHoldsTheKey()
     {
         var tenant = await TenantAsync();
-        var issued = Value(await Broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue { Name = "key", Scopes = [ScfdScopeConstants.PostsRead] }));
+        var issued = (await Broker.IssueApiKeyAsync(tenant.Id, new ApiKeyIssue { Name = "key", Scopes = [ScfdScopeConstants.PostsRead] })).ValueOrThrow();
 
-        var revoked = Value(await Broker.RevokeApiKeyAsync(tenant.Id, issued.Key.Id));
-        var again = Value(await Broker.RevokeApiKeyAsync(tenant.Id, issued.Key.Id));
+        var revoked = (await Broker.RevokeApiKeyAsync(tenant.Id, issued.Key.Id)).ValueOrThrow();
+        var again = (await Broker.RevokeApiKeyAsync(tenant.Id, issued.Key.Id)).ValueOrThrow();
 
         revoked.Status.Should().Be(ApiKeyStatus.Revoked);
         revoked.RevokedAtUtc.Should().NotBeNull();
         again.RevokedAtUtc.Should().Be(revoked.RevokedAtUtc);
-        Value(await Broker.GetApiKeyAsync(issued.Key.Id)).Status.Should().Be(ApiKeyStatus.Revoked);
+        (await Broker.GetApiKeyAsync(issued.Key.Id)).ValueOrThrow().Status.Should().Be(ApiKeyStatus.Revoked);
     }
 
     /// <summary>A key revoked through another tenant, or no key at all, is not found.</summary>
@@ -181,7 +181,7 @@ public abstract class RegistrationBrokerConformance
     {
         var owner = await TenantAsync();
         var other = await TenantAsync();
-        var issued = Value(await Broker.IssueApiKeyAsync(owner.Id, new ApiKeyIssue { Name = "key", Scopes = [ScfdScopeConstants.PostsRead] }));
+        var issued = (await Broker.IssueApiKeyAsync(owner.Id, new ApiKeyIssue { Name = "key", Scopes = [ScfdScopeConstants.PostsRead] })).ValueOrThrow();
 
         Error(await Broker.RevokeApiKeyAsync(other.Id, issued.Key.Id)).Type.Should().Be(AppErrorType.NotFound);
         Error(await Broker.RevokeApiKeyAsync(owner.Id, Guid.NewGuid())).Type.Should().Be(AppErrorType.NotFound);
@@ -192,16 +192,16 @@ public abstract class RegistrationBrokerConformance
     [Fact]
     public async Task DeclareContentSource_ShouldStoreTheUrlAsGiven_WhenTheSpecStatesNothingElse()
     {
-        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("https://www.mstar.uz/events?page=2") with { ContentPublisherKey = await Declarer.PublisherKeyAsync("mstar_uz") },
-        }));
+        })).ValueOrThrow();
 
         source.Should().Match<ContentSourceModel>(model => model.Url.OriginalString == "https://www.mstar.uz/events?page=2"
             && model.RobotsPolicyType == RobotsPolicyType.Obey
             && model.RetentionClass == RegistrationConstants.StandardRetentionClass && model.Status == ContentSourceStatus.Active);
-        Value(await Broker.GetContentSourceAsync(source.Id)).Should().BeEquivalentTo(source);
-        Value(await Broker.ListContentSourcesAsync()).Should().ContainSingle(item => item.Id == source.Id);
+        (await Broker.GetContentSourceAsync(source.Id)).ValueOrThrow().Should().BeEquivalentTo(source);
+        (await Broker.ListContentSourcesAsync()).ValueOrThrow().Should().ContainSingle(item => item.Id == source.Id);
     }
 
     /// <summary>A Telegram source is stored at <c>https://t.me/{username}</c>; a second one there conflicts.</summary>
@@ -209,7 +209,7 @@ public abstract class RegistrationBrokerConformance
     public async Task DeclareContentSource_ShouldConflict_WhenTheAddressExists()
     {
 
-        var first = Value(await Declarer.DeclareContentSourceAsync(await ContentSource(ContentSourceSpecs.Telegram("@afishauz"), "@afishauz")));
+        var first = (await Declarer.DeclareContentSourceAsync(await ContentSource(ContentSourceSpecs.Telegram("@afishauz"), "@afishauz"))).ValueOrThrow();
         var second = await Declarer.DeclareContentSourceAsync(await ContentSource(ContentSourceSpecs.Telegram("https://t.me/afishauz"), "https://t.me/afishauz"));
 
         first.Url.OriginalString.Should().Be("https://t.me/afishauz");
@@ -235,23 +235,23 @@ public abstract class RegistrationBrokerConformance
             MonthUsd = 30m,
         };
         var declaration = await ContentSource($"closed-{Unique()}.example", ContentSourceReadMethod.Sitemap);
-        var closed = Value(await Declarer.DeclareContentSourceAsync(declaration with
+        var closed = (await Declarer.DeclareContentSourceAsync(declaration with
         {
             Spec = declaration.Spec with { Name = "Closed" },
             ModelProcessingModeType = ModelProcessingModeType.Off,
             RetentionClass = "telegram",
             CapabilityPolicy = policy,
-        }));
-        var manual = Value(await Declarer.DeclareContentSourceAsync(
-            await ContentSource($"manual-{Unique()}.example") with { ModelProcessingModeType = ModelProcessingModeType.Manual }));
+        })).ValueOrThrow();
+        var manual = (await Declarer.DeclareContentSourceAsync(
+            await ContentSource($"manual-{Unique()}.example") with { ModelProcessingModeType = ModelProcessingModeType.Manual })).ValueOrThrow();
 
-        var stored = Value(await Broker.GetContentSourceAsync(closed.Id));
+        var stored = (await Broker.GetContentSourceAsync(closed.Id)).ValueOrThrow();
 
         stored.Should().Match<ContentSourceModel>(model => model.Name == "Closed" && model.Status == ContentSourceStatus.Active
             && model.ModelProcessingModeType == ModelProcessingModeType.Off && !model.IsAiAllowed
             && model.RobotsPolicyType == RobotsPolicyType.Obey && model.RetentionClass == "telegram");
         stored.CapabilityPolicy.Should().BeEquivalentTo(policy);
-        Value(await Broker.GetContentSourceAsync(manual.Id)).Should().Match<ContentSourceModel>(
+        (await Broker.GetContentSourceAsync(manual.Id)).ValueOrThrow().Should().Match<ContentSourceModel>(
             model => model.ModelProcessingModeType == ModelProcessingModeType.Manual && model.IsAiAllowed,
             "a manual content source may still reach a model on an operator run");
     }
@@ -285,7 +285,7 @@ public abstract class RegistrationBrokerConformance
             IsPinned = true,
         };
 
-        var pipeline = Value(await Broker.DeclarePipelineAsync(declaration));
+        var pipeline = (await Broker.DeclarePipelineAsync(declaration)).ValueOrThrow();
 
         pipeline.Should().Match<PipelineModel>(model => model.ScopeKey == PipelineConstants.WholeScopeKey && model.Status == PipelineStatus.Active
             && model.PauseReasonType == null && model.Name == "mstar sweep" && model.IsPinned && model.AiModeType == AiModeType.Gaps);
@@ -297,8 +297,8 @@ public abstract class RegistrationBrokerConformance
         pipeline.Schedules.Should().OnlyContain(schedule => schedule.NextDueAtUtc == null);
         pipeline.Steps.Should().BeEquivalentTo(declaration.Steps);
         pipeline.Limits.Should().BeEquivalentTo(declaration.Limits);
-        Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
-        Value(await Broker.ListPipelinesAsync()).Should().ContainSingle(item => item.Id == pipeline.Id);
+        (await Broker.GetPipelineAsync(pipeline.Id)).ValueOrThrow().Should().BeEquivalentTo(pipeline);
+        (await Broker.ListPipelinesAsync()).ValueOrThrow().Should().ContainSingle(item => item.Id == pipeline.Id);
     }
 
     /// <summary>The scope key is canonical, so the same filter in another order is the same pipeline.</summary>
@@ -312,7 +312,7 @@ public abstract class RegistrationBrokerConformance
             Parameters = new Dictionary<string, string> { ["region"] = "tashkent", ["category"] = "rent" },
         };
 
-        var first = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = scope }));
+        var first = (await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = scope })).ValueOrThrow();
         var second = await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Scope = new PipelineScope
@@ -325,10 +325,10 @@ public abstract class RegistrationBrokerConformance
         first.ScopeKey.Should().NotBe(PipelineConstants.WholeScopeKey).And.StartWith("url=https%3A%2F%2Folx.uz%2F");
         first.ScopeKey.Should().EndWith("&category=rent&region=tashkent");
         Error(second).Type.Should().Be(AppErrorType.Conflict);
-        Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
+        (await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Scope = new PipelineScope { Parameters = new Dictionary<string, string> { ["region"] = "samarkand" } },
-        })).ScopeKey.Should().Be("region=samarkand");
+        })).ValueOrThrow().ScopeKey.Should().Be("region=samarkand");
     }
 
     /// <summary>Parameters are stored trimmed, and none may take the name url.</summary>
@@ -342,21 +342,21 @@ public abstract class RegistrationBrokerConformance
 
         Error(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = asParameter })).Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = repeated })).Type.Should().Be(AppErrorType.Validation);
-        var plain = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = address } }));
+        var plain = (await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = address } })).ValueOrThrow();
         // The same key as the stored scope, so only the scope itself tells the two apart.
         Error(await Broker.UpdatePipelineAsync(plain.Id, new() { Scope = asParameter, Schedules = [] })).Type.Should().Be(AppErrorType.Validation);
-        Value(await Broker.GetPipelineAsync(plain.Id)).Should().BeEquivalentTo(plain);
+        (await Broker.GetPipelineAsync(plain.Id)).ValueOrThrow().Should().BeEquivalentTo(plain);
 
         var trimmed = new Dictionary<string, string> { ["region"] = "tashkent" };
-        var filtered = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
+        var filtered = (await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Scope = new() { Parameters = new Dictionary<string, string> { [" region "] = " tashkent " } },
-        }));
+        })).ValueOrThrow();
         filtered.Scope.Parameters.Should().Equal(trimmed);
-        var updated = Value(await Broker.UpdatePipelineAsync(plain.Id, new()
+        var updated = (await Broker.UpdatePipelineAsync(plain.Id, new()
         {
             Scope = new() { Url = address, Parameters = new Dictionary<string, string> { [" region "] = " tashkent " } }, Schedules = [],
-        }));
+        })).ValueOrThrow();
         updated.Scope.Parameters.Should().Equal(trimmed);
     }
 
@@ -366,7 +366,7 @@ public abstract class RegistrationBrokerConformance
     {
         var source = await ContentSourceAsync();
 
-        Value(await Broker.DeclarePipelineAsync(Pipeline(source))).Status.Should().Be(PipelineStatus.Active);
+        (await Broker.DeclarePipelineAsync(Pipeline(source))).ValueOrThrow().Status.Should().Be(PipelineStatus.Active);
     }
 
     /// <summary>An unknown source or pipeline is not found.</summary>
@@ -444,10 +444,10 @@ public abstract class RegistrationBrokerConformance
             (error.Type, error.Message).Should().Be((AppErrorType.Validation, problem));
         }
 
-        Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
+        (await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Schedules = [capture, Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 4, IsDisabled = true })],
-        })).Schedules.Should().HaveCount(2, "a stage that is turned off runs beside capture");
+        })).ValueOrThrow().Schedules.Should().HaveCount(2, "a stage that is turned off runs beside capture");
     }
 
     /// <summary>A stage stays turned off until an update states the switch, and then capture may not join it.</summary>
@@ -456,20 +456,20 @@ public abstract class RegistrationBrokerConformance
     {
         var source = await ContentSourceAsync();
         var capture = Scheduled(WorkType.Capture, null);
-        var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
+        var declared = (await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Schedules = [capture, Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 4, IsDisabled = true })],
-        }));
+        })).ValueOrThrow();
 
         Task<Result<PipelineModel>> SaveAsync(params ScheduleDeclaration[] schedules) =>
             Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate { Scope = declared.Scope, Schedules = schedules });
         PipelineStageOptions? Stage(PipelineModel pipeline) => pipeline.Schedules.Single(row => row.Type == WorkType.PostPreviewCapture).Stage;
 
-        Stage(Value(await SaveAsync(capture, Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 5 }))))
+        Stage((await SaveAsync(capture, Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 5 }))).ValueOrThrow())
             .Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 5, IsDisabled = true });
         var turnedOn = Scheduled(WorkType.PostPreviewCapture, new() { BatchSize = 5, IsDisabled = false });
         Error(await SaveAsync(capture, turnedOn)).Type.Should().Be(AppErrorType.Validation);
-        Stage(Value(await SaveAsync(turnedOn))).Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 5, IsDisabled = false });
+        Stage((await SaveAsync(turnedOn)).ValueOrThrow()).Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 5, IsDisabled = false });
     }
 
     /// <summary>Capture schedule rows read back as saved; a too short interval is refused.</summary>
@@ -490,7 +490,7 @@ public abstract class RegistrationBrokerConformance
             Stage = new() { BatchSize = 1, WalkType = DiscoveryWalkType.New, GapMs = 100 },
         };
 
-        var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = [postPreviewCapture, PostFollowUpCapture(TimeSpan.FromSeconds(15))] }));
+        var declared = (await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = [postPreviewCapture, PostFollowUpCapture(TimeSpan.FromSeconds(15))] })).ValueOrThrow();
 
         var postFollowUpCapture = declared.Schedules.Single(row => row.Type == WorkType.PostFollowUpCapture);
         postFollowUpCapture.Every.Should().Be(TimeSpan.FromSeconds(15));
@@ -498,7 +498,7 @@ public abstract class RegistrationBrokerConformance
         declared.Schedules.Single(row => row.Type == WorkType.PostPreviewCapture).Stage
             .Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 1, WalkType = DiscoveryWalkType.New, GapMs = 100 });
         // A live scheduler may queue the 15-second row between reads, so its next due time is not compared.
-        Value(await Broker.GetPipelineAsync(declared.Id)).Schedules
+        (await Broker.GetPipelineAsync(declared.Id)).ValueOrThrow().Schedules
             .Should().BeEquivalentTo(declared.Schedules, options => options.Excluding(schedule => schedule.NextDueAtUtc));
 
         var elsewhere = Pipeline(source) with { Scope = new() { Url = $"https://{source.Url.IdnHost}/other" } };
@@ -510,16 +510,16 @@ public abstract class RegistrationBrokerConformance
         {
             Scope = declared.Scope, Schedules = [PostFollowUpCapture(TimeSpan.FromSeconds(14))],
         })).Type.Should().Be(AppErrorType.Validation);
-        Value(await Broker.GetPipelineAsync(declared.Id)).Schedules
+        (await Broker.GetPipelineAsync(declared.Id)).ValueOrThrow().Schedules
             .Should().BeEquivalentTo(declared.Schedules, options => options.Excluding(schedule => schedule.NextDueAtUtc));
 
-        var updated = Value(await Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate
+        var updated = (await Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate
         {
             Scope = declared.Scope, Schedules = [PostFollowUpCapture(TimeSpan.FromSeconds(30))],
-        }));
+        })).ValueOrThrow();
 
         updated.Schedules.Single(row => row.Type == WorkType.PostFollowUpCapture).Every.Should().Be(TimeSpan.FromSeconds(30));
-        Value(await Broker.GetPipelineAsync(declared.Id)).Schedules.Single(row => row.Type == WorkType.PostFollowUpCapture).Stage
+        (await Broker.GetPipelineAsync(declared.Id)).ValueOrThrow().Schedules.Single(row => row.Type == WorkType.PostFollowUpCapture).Stage
             .Should().BeEquivalentTo(new PipelineStageOptions { BatchSize = 500, GapMs = 250, Parallel = 4 });
     }
 
@@ -528,7 +528,7 @@ public abstract class RegistrationBrokerConformance
     public async Task UpdatePipeline_ShouldKeepIdentityAndDisableOmittedKinds()
     {
         var source = await ContentSourceAsync();
-        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
+        var original = (await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             IsPinned = true,
             Schedules =
@@ -536,17 +536,17 @@ public abstract class RegistrationBrokerConformance
                 new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) },
                 new() { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) },
             ],
-        }));
+        })).ValueOrThrow();
         var scope = new PipelineScope
         {
             Url = $"https://{source.Url.IdnHost}/search?q=fashion",
             Parameters = new Dictionary<string, string> { ["city"] = "Samarqand" },
         };
-        var updated = Value(await Broker.UpdatePipelineAsync(original.Id, new PipelineUpdate
+        var updated = (await Broker.UpdatePipelineAsync(original.Id, new PipelineUpdate
         {
             Name = " Saved filter ", Scope = scope,
             Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Cron, Cron = "0 9 * * *", TimeZone = "Asia/Tashkent", IsEnabled = false }],
-        }));
+        })).ValueOrThrow();
 
         updated.Id.Should().Be(original.Id);
         updated.IsPinned.Should().BeTrue();
@@ -556,7 +556,7 @@ public abstract class RegistrationBrokerConformance
         updated.Schedules.Select(row => row.Id).Should().BeEquivalentTo(original.Schedules.Select(row => row.Id));
         updated.Schedules.Should().OnlyContain(row => !row.IsEnabled);
         updated.Schedules.Single(row => row.Type == WorkType.Capture).Cron.Should().Be("0 9 * * *");
-        Value(await Broker.GetPipelineAsync(original.Id)).Should().BeEquivalentTo(updated);
+        (await Broker.GetPipelineAsync(original.Id)).ValueOrThrow().Should().BeEquivalentTo(updated);
     }
 
     /// <summary>An update keeps a row's next due time unless it changes when the row runs.</summary>
@@ -565,12 +565,12 @@ public abstract class RegistrationBrokerConformance
     {
         var source = await ContentSourceAsync();
         var row = new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) };
-        var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = [row] }));
+        var declared = (await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = [row] })).ValueOrThrow();
         var due = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
         await SetNextDueAsync(declared.Id, WorkType.Capture, due);
 
-        async Task<DateTimeOffset?> SaveAsync(ScheduleDeclaration schedule) => Value(await Broker.UpdatePipelineAsync(declared.Id,
-            new PipelineUpdate { Name = "Renamed", Scope = declared.Scope, Schedules = [schedule] })).Schedules.Single().NextDueAtUtc;
+        async Task<DateTimeOffset?> SaveAsync(ScheduleDeclaration schedule) => (await Broker.UpdatePipelineAsync(declared.Id,
+            new PipelineUpdate { Name = "Renamed", Scope = declared.Scope, Schedules = [schedule] })).ValueOrThrow().Schedules.Single().NextDueAtUtc;
 
         (await SaveAsync(row)).Should().Be(due, "a rename does not move the cadence");
         (await SaveAsync(row with { Every = TimeSpan.FromHours(12) })).Should().BeNull("a new cadence is due afresh");
@@ -583,12 +583,12 @@ public abstract class RegistrationBrokerConformance
         var source = await ContentSourceAsync();
         var capture = new ScheduleDeclaration { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1) };
         var check = new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) };
-        var declared = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = [capture, check with { IsEnabled = false }] }));
+        var declared = (await Broker.DeclarePipelineAsync(Pipeline(source) with { Schedules = [capture, check with { IsEnabled = false }] })).ValueOrThrow();
         declared.Schedules.Should().OnlyContain(row => row.TurnedOffAtUtc == null, "no operator turned a new row off");
 
         async Task<ScheduleModel[]> SaveAsync(params ScheduleDeclaration[] schedules) =>
         [
-            .. Value(await Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate { Scope = declared.Scope, Schedules = schedules }))
+            .. (await Broker.UpdatePipelineAsync(declared.Id, new PipelineUpdate { Scope = declared.Scope, Schedules = schedules })).ValueOrThrow()
                 .Schedules.OrderBy(row => row.Type),
         ];
         var off = await SaveAsync(capture with { IsEnabled = false }, check with { IsEnabled = false });
@@ -607,14 +607,14 @@ public abstract class RegistrationBrokerConformance
     public async Task UpdatePipeline_ShouldRejectDuplicateScopesAndLeaveOriginalUnchanged()
     {
         var source = await ContentSourceAsync();
-        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source)));
-        Value(await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = $"https://{source.Url.IdnHost}/search?a=1&b=2" } }));
+        var original = (await Broker.DeclarePipelineAsync(Pipeline(source))).ValueOrThrow();
+        (await Broker.DeclarePipelineAsync(Pipeline(source) with { Scope = new() { Url = $"https://{source.Url.IdnHost}/search?a=1&b=2" } })).ValueOrThrow();
 
         Error(await Broker.UpdatePipelineAsync(original.Id, new PipelineUpdate
         {
             Scope = new() { Url = $"https://{source.Url.IdnHost}/search?b=2&a=1" }, Schedules = [],
         })).Type.Should().Be(AppErrorType.Conflict);
-        Value(await Broker.GetPipelineAsync(original.Id)).Should().BeEquivalentTo(original);
+        (await Broker.GetPipelineAsync(original.Id)).ValueOrThrow().Should().BeEquivalentTo(original);
     }
 
     /// <summary>Invalid cadence cannot partially save a URL edit.</summary>
@@ -622,14 +622,14 @@ public abstract class RegistrationBrokerConformance
     public async Task UpdatePipeline_ShouldRejectInvalidCadenceAndUnknownIdentifiers()
     {
         var source = await ContentSourceAsync();
-        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source)));
+        var original = (await Broker.DeclarePipelineAsync(Pipeline(source))).ValueOrThrow();
         var update = new PipelineUpdate
         {
             Scope = new() { Url = $"https://{source.Url.IdnHost}/filtered" },
             Schedules = [new() { Type = WorkType.Capture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromMinutes(1) }],
         };
         Error(await Broker.UpdatePipelineAsync(original.Id, update)).Type.Should().Be(AppErrorType.Validation);
-        Value(await Broker.GetPipelineAsync(original.Id)).Should().BeEquivalentTo(original);
+        (await Broker.GetPipelineAsync(original.Id)).ValueOrThrow().Should().BeEquivalentTo(original);
         Error(await Broker.UpdatePipelineAsync(Guid.NewGuid(), update)).Type.Should().Be(AppErrorType.NotFound);
     }
 
@@ -638,22 +638,22 @@ public abstract class RegistrationBrokerConformance
     public async Task UpdatePipeline_ShouldSetMaxPagesAndKeepOtherLimits_WhenLimitsAreStated()
     {
         var source = await ContentSourceAsync();
-        var original = Value(await Broker.DeclarePipelineAsync(Pipeline(source) with
+        var original = (await Broker.DeclarePipelineAsync(Pipeline(source) with
         {
             Limits = new PipelineLimits { MaxPages = 3, MaxItems = 100 },
-        }));
+        })).ValueOrThrow();
 
         PipelineUpdate Update(PipelineLimits? limits) => new() { Scope = original.Scope, Schedules = [], Limits = limits };
 
-        var updated = Value(await Broker.UpdatePipelineAsync(original.Id, Update(new PipelineLimits { MaxPages = PipelineConstants.MaxPagesOnUpdate })));
+        var updated = (await Broker.UpdatePipelineAsync(original.Id, Update(new PipelineLimits { MaxPages = PipelineConstants.MaxPagesOnUpdate }))).ValueOrThrow();
 
         updated.Limits.MaxPages.Should().Be(PipelineConstants.MaxPagesOnUpdate);
         updated.Limits.MaxItems.Should().Be(100);
-        Value(await Broker.UpdatePipelineAsync(original.Id, Update(null))).Limits.Should().BeEquivalentTo(updated.Limits);
+        (await Broker.UpdatePipelineAsync(original.Id, Update(null))).ValueOrThrow().Limits.Should().BeEquivalentTo(updated.Limits);
         Error(await Broker.UpdatePipelineAsync(original.Id, Update(new PipelineLimits { MaxPages = PipelineConstants.MaxPagesOnUpdate + 1 })))
             .Type.Should().Be(AppErrorType.Validation);
         Error(await Broker.UpdatePipelineAsync(original.Id, Update(new PipelineLimits { MaxPages = 0 }))).Type.Should().Be(AppErrorType.Validation);
-        Value(await Broker.GetPipelineAsync(original.Id)).Limits.MaxPages.Should().Be(PipelineConstants.MaxPagesOnUpdate);
+        (await Broker.GetPipelineAsync(original.Id)).ValueOrThrow().Limits.MaxPages.Should().Be(PipelineConstants.MaxPagesOnUpdate);
     }
 
     /// <summary>A declared address as long as its column reads back as declared.</summary>
@@ -663,7 +663,7 @@ public abstract class RegistrationBrokerConformance
         var host = $"bound-{Unique()}.example";
         var atLimit = new Uri($"https://{host}/".PadRight(ContentSourceConstants.MaxUrlLength, 'p'));
         var spec = ContentSourceSpecs.Web(host) with { Url = atLimit, ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
-        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec }));
+        var source = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec })).ValueOrThrow();
         source.Url.Should().Be(atLimit);
     }
 
@@ -673,22 +673,22 @@ public abstract class RegistrationBrokerConformance
     {
         var key = ContentSourceKeys.PublisherKey($"logo-{Unique()}");
         var spec = new ContentPublisherSpec { Logo = ContentPublisherTestLogo.Svg, Key = key, Name = key.Value, Description = "A publisher with a logo." };
-        var declared = Value(await Declarer.DeclareContentPublisherAsync(spec));
+        var declared = (await Declarer.DeclareContentPublisherAsync(spec)).ValueOrThrow();
         declared.LogoFileId.Should().NotBeEmpty("a declared publisher always has its logo's file");
 
-        var same = Value(await Declarer.DeclareContentPublisherAsync(spec));
+        var same = (await Declarer.DeclareContentPublisherAsync(spec)).ValueOrThrow();
         var otherLogo = new FileContentSpec
         {
             ContentType = ContentPublisherConstants.LogoContentType,
             Content = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4"/></svg>"""u8.ToArray(),
         };
-        var changed = Value(await Declarer.DeclareContentPublisherAsync(
-            spec with { Name = $"Renamed {key.Value}", Description = "A new description.", Logo = otherLogo }));
+        var changed = (await Declarer.DeclareContentPublisherAsync(
+            spec with { Name = $"Renamed {key.Value}", Description = "A new description.", Logo = otherLogo })).ValueOrThrow();
 
         (same.Id, same.LogoFileId).Should().Be((declared.Id, declared.LogoFileId), "an unchanged logo keeps its file");
         changed.Should().Match<ContentPublisherDto>(publisher => publisher.Id == declared.Id && publisher.LogoFileId != declared.LogoFileId
             && publisher.Name == $"Renamed {key.Value}" && publisher.Description == "A new description.");
-        Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Id == declared.Id).Should().BeEquivalentTo(changed);
+        (await Broker.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == declared.Id).Should().BeEquivalentTo(changed);
     }
 
     /// <summary>A content source files under the publisher its specification's key names, whatever its handle.</summary>
@@ -696,21 +696,21 @@ public abstract class RegistrationBrokerConformance
     public async Task DeclareContentSource_ShouldFileItUnderThePublisherItsKeyNames()
     {
         var host = $"bare-{Guid.NewGuid():N}.example";
-        var site = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        var site = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
-        }));
-        Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Id == site.ContentPublisherId)
+        })).ValueOrThrow();
+        (await Broker.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == site.ContentPublisherId)
             .Should().Match<ContentPublisherDto>(publisher => publisher.Name == host.Replace('.', '_').Replace('-', '_'));
 
-        var siteKey = new OrganizationKey(Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Id == site.ContentPublisherId).Key);
+        var siteKey = new OrganizationKey((await Broker.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Id == site.ContentPublisherId).Key);
         var channel = "t" + Guid.NewGuid().ToString("N")[..12];
-        var telegram = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        var telegram = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Telegram(channel) with { ContentPublisherKey = siteKey },
-        }));
+        })).ValueOrThrow();
         telegram.ContentPublisherId.Should().Be(site.ContentPublisherId, "the publisher a declaration names holds every content source filed under it");
-        Value(await Broker.GetContentSourceAsync(telegram.Id)).ContentPublisherId.Should().Be(site.ContentPublisherId);
+        (await Broker.GetContentSourceAsync(telegram.Id)).ValueOrThrow().ContentPublisherId.Should().Be(site.ContentPublisherId);
 
         var unknownKey = ContentSourceKeys.PublisherKey($"unknown-{Unique()}");
         var unknown = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
@@ -719,7 +719,7 @@ public abstract class RegistrationBrokerConformance
         }));
         unknown.Type.Should().Be(AppErrorType.Conflict);
         unknown.Message.Should().Contain(unknownKey.Value, "the refusal names the key no publisher holds");
-        Value(await Broker.ListContentSourcesAsync()).Where(source => source.Url.IdnHost == host).Select(source => source.Id).Should().Equal(site.Id);
+        (await Broker.ListContentSourcesAsync()).ValueOrThrow().Where(source => source.Url.IdnHost == host).Select(source => source.Id).Should().Equal(site.Id);
     }
 
     /// <summary>The publisher is resolved by the key alone: a key no declared publisher holds is refused.</summary>
@@ -735,13 +735,13 @@ public abstract class RegistrationBrokerConformance
         var undeclared = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = ContentSourceSpecs.Web(host) }));
         undeclared.Type.Should().Be(AppErrorType.Conflict);
         undeclared.Message.Should().Contain(ContentSourceKeys.PublisherKey(host).Value, "the refusal names the key the specification carries");
-        Value(await Broker.ListContentSourcesAsync()).Should().NotContain(source => source.Key == ContentSourceKeys.SourceKey(host).Value);
+        (await Broker.ListContentSourcesAsync()).ValueOrThrow().Should().NotContain(source => source.Key == ContentSourceKeys.SourceKey(host).Value);
 
-        var filed = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        var filed = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(host) with { ContentPublisherKey = secondKey },
-        }));
-        filed.ContentPublisherId.Should().NotBe(firstId).And.Be(Value(await Broker.ListContentPublishersAsync()).Single(publisher => publisher.Key == secondKey.Value).Id);
+        })).ValueOrThrow();
+        filed.ContentPublisherId.Should().NotBe(firstId).And.Be((await Broker.ListContentPublishersAsync()).ValueOrThrow().Single(publisher => publisher.Key == secondKey.Value).Id);
     }
 
     /// <summary>A source key belongs to the publisher that filed it: another publisher's declaration is refused.</summary>
@@ -750,14 +750,14 @@ public abstract class RegistrationBrokerConformance
     {
         var host = $"owned-{Unique()}.example";
         var spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
-        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec }));
+        var source = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec })).ValueOrThrow();
         var intruder = await Declarer.PublisherKeyAsync($"intruder-{Unique()}.example");
-        var before = Value(await Broker.GetContentSourceAsync(source.Id));
+        var before = (await Broker.GetContentSourceAsync(source.Id)).ValueOrThrow();
 
         var refused = Error(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { ContentPublisherKey = intruder } }));
 
         refused.Type.Should().Be(AppErrorType.Conflict);
-        var after = Value(await Broker.GetContentSourceAsync(source.Id));
+        var after = (await Broker.GetContentSourceAsync(source.Id)).ValueOrThrow();
         after.Status.Should().Be(ContentSourceStatus.Active).And.Be(before.Status);
         after.ContentPublisherId.Should().Be(before.ContentPublisherId);
         after.ModelProcessingModeType.Should().Be(before.ModelProcessingModeType);
@@ -772,25 +772,25 @@ public abstract class RegistrationBrokerConformance
     {
         var host = $"held-{Unique()}.example";
         var spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) };
-        var held = Value(await Declarer.DeclareContentSourceAsync(
-            new ContentSourceRegistration { Spec = spec, ModelProcessingModeType = ModelProcessingModeType.Manual }));
-        var pipeline = Value(await Broker.DeclarePipelineAsync(new PipelineDeclaration
+        var held = (await Declarer.DeclareContentSourceAsync(
+            new ContentSourceRegistration { Spec = spec, ModelProcessingModeType = ModelProcessingModeType.Manual })).ValueOrThrow();
+        var pipeline = (await Broker.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = held.Id,
             Schedules = [new() { Type = WorkType.PostFollowUpCapture, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(1), Stage = new() { BatchSize = 50 } }],
-        }));
+        })).ValueOrThrow();
 
-        var again = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        var again = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = spec with { Name = "Renamed", ReadMethod = ContentSourceReadMethod.Page },
-        }));
+        })).ValueOrThrow();
         var moved = await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration { Spec = spec with { Url = new Uri($"https://{host}/moved") } });
 
         again.Should().BeEquivalentTo(held with { Name = "Renamed", ReadMethod = ContentSourceReadMethod.Page });
         Error(moved).Type.Should().Be(AppErrorType.Conflict);
-        Value(await Broker.GetContentSourceAsync(held.Id)).Should().BeEquivalentTo(again);
-        Value(await Broker.ListContentSourcesAsync()).Count(source => source.Key == held.Key).Should().Be(1);
-        Value(await Broker.GetPipelineAsync(pipeline.Id)).Should().BeEquivalentTo(pipeline);
+        (await Broker.GetContentSourceAsync(held.Id)).ValueOrThrow().Should().BeEquivalentTo(again);
+        (await Broker.ListContentSourcesAsync()).ValueOrThrow().Count(source => source.Key == held.Key).Should().Be(1);
+        (await Broker.GetPipelineAsync(pipeline.Id)).ValueOrThrow().Should().BeEquivalentTo(pipeline);
     }
 
     /// <summary>Returns twelve lowercase hex characters, unique per call.</summary>
@@ -798,7 +798,7 @@ public abstract class RegistrationBrokerConformance
 
     /// <summary>Registers a fresh tenant.</summary>
     protected async Task<TenantModel> TenantAsync() =>
-        Value(await Broker.RegisterTenantAsync(new TenantRegistration { Slug = $"tenant-{Unique()}", Name = "Tenant" }));
+        (await Broker.RegisterTenantAsync(new TenantRegistration { Slug = $"tenant-{Unique()}", Name = "Tenant" })).ValueOrThrow();
 
     /// <summary>Builds a minimal web source declaration under a publisher the host names.</summary>
     /// <param name="host">The site's host name.</param>
@@ -816,7 +816,7 @@ public abstract class RegistrationBrokerConformance
 
     /// <summary>Declares a fresh web source.</summary>
     protected async Task<ContentSourceModel> ContentSourceAsync() =>
-        Value(await Declarer.DeclareContentSourceAsync(await ContentSource($"site-{Unique()}.example", ContentSourceReadMethod.Sitemap)));
+        (await Declarer.DeclareContentSourceAsync(await ContentSource($"site-{Unique()}.example", ContentSourceReadMethod.Sitemap))).ValueOrThrow();
 
     /// <summary>Builds a minimal pipeline declaration over a source.</summary>
     /// <param name="source">The source the pipeline is declared over.</param>
@@ -825,14 +825,6 @@ public abstract class RegistrationBrokerConformance
 
     private static ScheduleDeclaration Scheduled(WorkType type, PipelineStageOptions? stage) =>
         new() { Type = type, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6), Stage = stage };
-
-    /// <summary>Returns the success value, failing the test with the broker's own error otherwise.</summary>
-    /// <typeparam name="T">The value's type.</typeparam>
-    /// <param name="result">The broker's result.</param>
-    protected static T Value<T>(Result<T> result) where T : notnull =>
-        result is Result<T>.Success success
-            ? success.Value
-            : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     /// <summary>Returns the failure, failing the test when the broker succeeded.</summary>
     /// <typeparam name="T">The value's type.</typeparam>

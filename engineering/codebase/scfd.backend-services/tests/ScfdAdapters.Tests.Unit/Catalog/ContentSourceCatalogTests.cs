@@ -54,13 +54,13 @@ public sealed class ContentSourceCatalogTests
         var records = new FakeRecords { Off = { "ocharo.afisha" } };
         var provisioner = await ProvisionerAsync(records);
 
-        var bulk = Value(await provisioner.EnsureAsync());
+        var bulk = (await provisioner.EnsureAsync()).ValueOrThrow();
 
         bulk.Skipped.Should().Equal("ocharo.afisha");
         bulk.ContentSources.Should().BeEmpty("Afisha is the one registered publisher and the instance turned it off");
         records.SetUps.Should().BeEmpty();
 
-        var named = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
+        var named = (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"])).ValueOrThrow();
 
         named.Skipped.Should().BeEmpty();
         named.ContentSources.Should().OnlyContain(row => row.ContentPublisherId == "afisha");
@@ -74,7 +74,7 @@ public sealed class ContentSourceCatalogTests
         var records = new FakeRecords();
         var provisioner = await ProvisionerAsync(records);
 
-        var bulk = Value(await provisioner.EnsureAsync(includeInstagram: true));
+        var bulk = (await provisioner.EnsureAsync(includeInstagram: true)).ValueOrThrow();
 
         bulk.Skipped.Should().BeEmpty();
         bulk.ContentSources.Should().NotBeEmpty().And.OnlyContain(row => row.ContentPublisherId == "afisha" && row.ContentSourceKey == "afisha-uz");
@@ -93,7 +93,7 @@ public sealed class ContentSourceCatalogTests
     {
         var records = new FakeRecords { Off = { "ocharo.afisha" } };
 
-        var setup = Value(await (await ProvisionerAsync(records)).EnsureAsync(contentPublisherIds: ["afisha"], recordCatalog: false));
+        var setup = (await (await ProvisionerAsync(records)).EnsureAsync(contentPublisherIds: ["afisha"], recordCatalog: false)).ValueOrThrow();
 
         records.SetUps.Should().BeEmpty("the catalog's own set-up stamps and records after every step succeeded");
         setup.ContentSources.Should().NotBeEmpty();
@@ -105,13 +105,13 @@ public sealed class ContentSourceCatalogTests
         var records = new FakeRecords { Off = { "marketplace.olx_uz" } };
         var provisioner = await MarketplaceProvisionerAsync(records);
 
-        var bulk = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
+        var bulk = (await provisioner.EnsureAsync(MarketplaceProfiles.Haven)).ValueOrThrow();
 
         bulk.Skipped.Should().Equal("marketplace.olx_uz");
         bulk.Searches.Should().BeEmpty("OLX is the one registered site and the instance turned it off");
         records.SetUps.Should().BeEmpty();
 
-        var site = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven, siteKey: "olx_uz"));
+        var site = (await provisioner.EnsureAsync(MarketplaceProfiles.Haven, siteKey: "olx_uz")).ValueOrThrow();
 
         site.Skipped.Should().BeEmpty();
         site.Searches.Select(search => search.Key).Should().Equal("apartments-rent", "houses-rent", "daily-rent");
@@ -125,7 +125,7 @@ public sealed class ContentSourceCatalogTests
         var records = new FakeRecords();
         var provisioner = await MarketplaceProvisionerAsync(records);
 
-        var bulk = Value(await provisioner.EnsureAsync(MarketplaceProfiles.Haven));
+        var bulk = (await provisioner.EnsureAsync(MarketplaceProfiles.Haven)).ValueOrThrow();
 
         bulk.Searches.Select(search => search.Key).Should().Equal("apartments-rent", "houses-rent", "daily-rent");
         records.SetUps.Select(call => call.Key).Should().Equal("marketplace.olx_uz");
@@ -141,7 +141,7 @@ public sealed class ContentSourceCatalogTests
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
 
-        var setup = Value(await (await SyncedSources.OcharoAsync(registry, delivery)).EnsureAsync());
+        var setup = (await (await SyncedSources.OcharoAsync(registry, delivery)).EnsureAsync()).ValueOrThrow();
 
         setup.Skipped.Should().BeEmpty();
         setup.ContentSources.Should().HaveCount(2).And.OnlyContain(row => row.ContentPublisherId == "afisha");
@@ -176,9 +176,6 @@ public sealed class ContentSourceCatalogTests
 
     private static FakeDeliveryBroker MarketplaceDelivery(FakeRegistrationBroker registry) =>
         new(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new MarketplaceListingFilter()]);
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     private sealed class FakeRecords : IContentSourceCatalogRecords
     {

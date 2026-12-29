@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Scfd.Tests.Shared;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Module;
 using WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources;
@@ -22,21 +23,21 @@ public sealed class ContentSourcePostCaptureReadTests
     public async Task ListPosts_ShouldReadTheCapturesOnce_ForAWholePageOfPosts()
     {
         await using var host = await ContentSourceHost.StartAsync(new DateTimeOffset(2026, 11, 9, 8, 0, 0, TimeSpan.Zero));
-        var id = ContentSourceHost.Value(await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
+        var id = (await host.Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(Handle, ContentSourceReadMethod.Sitemap) with
             {
                 ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(Handle),
             },
-        })).Id;
+        })).ValueOrThrow().Id;
         foreach (var name in new[] { "one", "two", "three", "four", "five" })
         {
             host.Clock.Advance(TimeSpan.FromMinutes(1));
-            ContentSourceHost.Value(await host.Posts.SaveCaptureAsync(id, null, host.Capture(Handle, name, name),
-                ContentSourceHost.Envelope(name, name)));
+            (await host.Posts.SaveCaptureAsync(id, null, host.Capture(Handle, name, name),
+                ContentSourceHost.Envelope(name, name))).ValueOrThrow();
         }
 
-        var source = ContentSourceHost.Value(await host.Registry.GetContentSourceAsync(id));
+        var source = (await host.Registry.GetContentSourceAsync(id)).ValueOrThrow();
         await using var connection = await host.Services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey)
             .OpenConnectionAsync();
         var plans = new List<string>();

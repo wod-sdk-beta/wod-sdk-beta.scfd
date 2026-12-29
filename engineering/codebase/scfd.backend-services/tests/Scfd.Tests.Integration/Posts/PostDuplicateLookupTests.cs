@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using AwesomeAssertions;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Readers;
 using WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 
@@ -136,8 +137,8 @@ public sealed class PostDuplicateLookupTests
         async Task<Guid> SaveAsync(string key, string? origin, string language, string text)
         {
             host.Clock.Advance(TimeSpan.FromMinutes(1));
-            return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, PostStoreTests.Capture(host, key, key + text) with { OriginKey = origin },
-                PostStoreTests.Envelope("Ad", text) with { Language = new() { Code = language } })).Post.Id;
+            return (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, PostStoreTests.Capture(host, key, key + text) with { OriginKey = origin },
+                PostStoreTests.Envelope("Ad", text) with { Language = new() { Code = language } })).ValueOrThrow().Post.Id;
         }
         var post = await SaveAsync("ru", "urn:ad:1", "ru", russian);
         (await SaveAsync("uz", "urn:ad:1", "uz", uzbek)).Should().Be(post);
@@ -150,8 +151,8 @@ public sealed class PostDuplicateLookupTests
     private static async Task<Guid> SaveAsync(PostHost host, string key, string text)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        return PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null,
-            PostStoreTests.Capture(host, key, text) with { OriginKey = "https://example.com/" + key }, PostStoreTests.Envelope("Ad", text))).LinkId;
+        return (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null,
+            PostStoreTests.Capture(host, key, text) with { OriginKey = "https://example.com/" + key }, PostStoreTests.Envelope("Ad", text))).ValueOrThrow().LinkId;
     }
 
     /// <summary>Writes a text of 120 different words, the ones at the given places replaced.</summary>

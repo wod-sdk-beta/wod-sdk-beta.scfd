@@ -46,9 +46,9 @@ public sealed class RentalTermsReuseTests
         await using var scope = host.Provider.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var registry = services.GetRequiredService<IRegistrationBroker>();
-        var setup = Value(await services.GetRequiredService<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven, allowAi: true));
+        var setup = (await services.GetRequiredService<MarketplaceProvisioner>().EnsureAsync(MarketplaceProfiles.Haven, allowAi: true)).ValueOrThrow();
         var apartments = setup.Searches.Single(search => search.Key == "apartments-rent");
-        var pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
+        var pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = apartments.ContentSourceId, Name = "Fixture rental terms v2", Scope = new() { Url = Listing },
             Schedules = [new()
@@ -56,7 +56,7 @@ public sealed class RentalTermsReuseTests
                 Type = WorkType.PostContentProcessing, ModeType = ScheduleModeType.Manual,
                 Stage = new() { BatchSize = 1, Processor = RentalTermsDefinition.ProcessorKey, Model = Route, PromptVersion = PromptVersion },
             }],
-        }));
+        })).ValueOrThrow();
 
         var first = await SaveAsync(services, host.Clock, apartments.ContentSourceId, "projection one", Description);
         (await RunAsync(services, pipeline.Id)).Should().Be(RunStatus.Completed);
@@ -79,7 +79,7 @@ public sealed class RentalTermsReuseTests
         reused.RootElement.GetProperty("fields").GetRawText().Should().Be(answered.RootElement.GetProperty("fields").GetRawText());
         reused.RootElement.GetProperty("inferences")[0].GetProperty("id").GetGuid().Should().Be(host.Runner.InferenceId);
 
-        var processed = Value(await services.GetRequiredService<IPostProcessingBroker>().ListAsync(second.PostId));
+        var processed = (await services.GetRequiredService<IPostProcessingBroker>().ListAsync(second.PostId)).ValueOrThrow();
         var current = processed.Single(result => result.CaptureId == second.CaptureId);
         current.IsCurrent.Should().BeTrue();
         current.Processor.Should().Be(ResultKey);
@@ -101,7 +101,7 @@ public sealed class RentalTermsReuseTests
 
     private static async Task<(Guid CaptureId, Guid PostId)> SaveAsync(IServiceProvider services, TimeProvider clock, Guid contentSourceId, string projection, string text)
     {
-        var saved = Value(await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(contentSourceId, null, new Capture
+        var saved = (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(contentSourceId, null, new Capture
         {
             ExternalKey = "ID00002", Url = Listing, RequestUrl = Listing, FinalUrl = Listing, CapturedAtUtc = clock.GetUtcNow(),
             Body = Encoding.UTF8.GetBytes(projection), ContentProjection = projection,
@@ -109,7 +109,7 @@ public sealed class RentalTermsReuseTests
         {
             Title = "Apartment", Text = text, Language = new() { Code = "uz" }, Type = PostType.Listing,
             Extraction = new() { NormVersion = "fixture", RulesVersion = "fixture" },
-        }));
+        })).ValueOrThrow();
 
         return (saved.CaptureId ?? throw new Xunit.Sdk.XunitException("The fixture capture was not stored."), saved.Post.Id);
     }
@@ -117,13 +117,13 @@ public sealed class RentalTermsReuseTests
     private static async Task<RunStatus> RunAsync(IServiceProvider services, Guid pipelineId)
     {
         var runs = services.GetRequiredService<IRunBroker>();
-        var run = Value(await runs.StartAsync(pipelineId, WorkType.PostContentProcessing));
+        var run = (await runs.StartAsync(pipelineId, WorkType.PostContentProcessing)).ValueOrThrow();
         var engine = services.GetRequiredService<ScfdEngine>();
         while (await engine.ProcessNextAsync())
         {
         }
 
-        return Value(await runs.GetAsync(run.Id)).Status;
+        return (await runs.GetAsync(run.Id)).ValueOrThrow().Status;
     }
 
     private static async Task<string?> StoredAsync(string connection, Guid capture)
@@ -164,9 +164,6 @@ public sealed class RentalTermsReuseTests
 
         return new(provider, connection, clock, runner);
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success { Value: var value }
-        ? value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     private sealed record Host(ServiceProvider Provider, TestDatabase Connection, FakeTimeProvider Clock, ScriptedRunner Runner)
         : IAsyncDisposable

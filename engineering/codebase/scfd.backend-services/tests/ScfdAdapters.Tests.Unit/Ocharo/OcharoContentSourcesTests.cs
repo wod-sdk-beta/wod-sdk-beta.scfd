@@ -34,13 +34,13 @@ public sealed class OcharoContentSourcesTests
     [InlineData("Concert", "Live music", false)]
     [InlineData("Weekly restaurant market", "Food and drinks", false)]
     [InlineData("New designer collection", "New clothes in the shop", false)]
-    public void Filter_requires_subject_and_opportunity(string title, string text, bool expected)
+    public void IsMatch_ShouldPassOnlyTextWithBothASubjectAndAnOpportunity(string title, string text, bool expected)
     {
         new OcharoFashionFilter().IsMatch(Envelope(title, text)).Should().Be(expected);
     }
 
     [Fact]
-    public void Editorial_fashion_reports_do_not_become_event_candidates()
+    public void IsMatch_ShouldReturnFalse_WhenPostIsAnEditorialReportOrNews()
     {
         var envelope = Envelope("Fashion Week report", "Fashion show") with
         {
@@ -54,30 +54,30 @@ public sealed class OcharoContentSourcesTests
     }
 
     [Fact]
-    public async Task Setup_is_repeatable_private_filtered_and_manual_by_default()
+    public async Task EnsureAsync_ShouldBeRepeatablePrivateFilteredAndManual_WhenOptionsAreDefault()
     {
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var posts = new FakePostBroker(registry, SystemUtcClock.Instance);
         var delivery = new FakeDeliveryBroker(posts, registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
         var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo);
-        OcharoSetup first = Value(await provisioner.EnsureAsync());
-        OcharoSetup second = Value(await provisioner.EnsureAsync());
+        OcharoSetup first = (await provisioner.EnsureAsync()).ValueOrThrow();
+        OcharoSetup second = (await provisioner.EnsureAsync()).ValueOrThrow();
 
         second.Should().BeEquivalentTo(first);
         first.ContentSources.Should().HaveCount(61, "the five default named channels, the 25 Wave 1 generic channels, the 10 Wave 2 Telegram channels and the 21 Wave 5 channels");
         first.ContentSources.Select(item => item.ContentSourceId).Distinct().Should().HaveCount(60, "Afisha's two channels share a source");
         first.ContentSources[0].ContentSourceKey.Should().Be("afisha-uz");
 
-        var sources = Value(await registry.ListContentSourcesAsync());
+        var sources = (await registry.ListContentSourcesAsync()).ValueOrThrow();
 
         sources.Should().OnlyContain(source => !source.IsAiAllowed
             && source.RobotsPolicyType == RobotsPolicyType.Obey);
 
-        var pipelines = Value(await registry.ListPipelinesAsync());
+        var pipelines = (await registry.ListPipelinesAsync()).ValueOrThrow();
 
         pipelines.Should().OnlyContain(pipeline => pipeline.AiModeType == AiModeType.Off && pipeline.Schedules.All(schedule => !schedule.IsEnabled));
 
-        var subscriptions = Value(await delivery.ListSubscriptionsAsync(first.TenantId));
+        var subscriptions = (await delivery.ListSubscriptionsAsync(first.TenantId)).ValueOrThrow();
 
         subscriptions.Should().HaveCount(61).And.OnlyContain(item => item.FilterKey == OcharoFashionFilter.FilterKey
             && !item.Context.ContainsKey("review"));
@@ -85,29 +85,29 @@ public sealed class OcharoContentSourcesTests
     }
 
     [Fact]
-    public async Task Setup_can_explicitly_enable_new_schedules()
+    public async Task EnsureAsync_ShouldEnableNewSchedules_WhenSchedulesAreRequested()
     {
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
-        OcharoSetup setup = Value(await (await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo)).EnsureAsync(enableSchedules: true));
-        var pipelines = Value(await registry.ListPipelinesAsync());
+        OcharoSetup setup = (await (await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo)).EnsureAsync(enableSchedules: true)).ValueOrThrow();
+        var pipelines = (await registry.ListPipelinesAsync()).ValueOrThrow();
 
         pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.All(schedule => schedule.IsEnabled));
     }
 
     [Fact]
-    public async Task Setup_declares_the_capture_on_the_profiles_cron_and_the_check_on_a_day()
+    public async Task EnsureAsync_ShouldDeclareCaptureOnProfileCronAndCheckDaily_WhenSourcesAreSetUp()
     {
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
         var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo, publisherIds: ["afisha", "teplo"], includeInstagram: true);
 
-        OcharoSetup manual = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
-        OcharoSetup scheduled = Value(await provisioner.EnsureAsync(enableSchedules: true, includeInstagram: true, contentPublisherIds: ["afisha", "teplo"]));
+        OcharoSetup manual = (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"])).ValueOrThrow();
+        OcharoSetup scheduled = (await provisioner.EnsureAsync(enableSchedules: true, includeInstagram: true, contentPublisherIds: ["afisha", "teplo"])).ValueOrThrow();
 
         foreach (var route in manual.ContentSources)
         {
-            var pipeline = Value(await registry.GetPipelineAsync(route.PipelineId));
+            var pipeline = (await registry.GetPipelineAsync(route.PipelineId)).ValueOrThrow();
             var capture = pipeline.Schedules.Single(row => row.Type == WorkType.Capture);
             (capture.ModeType, capture.Cron, capture.Every, capture.TimeZone, capture.IsEnabled)
                 .Should().Be((ScheduleModeType.Cron, "0 1,7,13,19 * * *", (TimeSpan?)null, "Asia/Tashkent", true), "the request switched the declared row on");
@@ -117,7 +117,7 @@ public sealed class OcharoContentSourcesTests
         }
         foreach (var route in scheduled.ContentSources.Where(route => route.ContentPublisherId == "teplo"))
         {
-            var capture = Value(await registry.GetPipelineAsync(route.PipelineId)).Schedules.Should().ContainSingle().Subject;
+            var capture = (await registry.GetPipelineAsync(route.PipelineId)).ValueOrThrow().Schedules.Should().ContainSingle().Subject;
 
             (capture.Type, capture.ModeType, capture.Cron, capture.IsEnabled)
                 .Should().Be((WorkType.Capture, ScheduleModeType.Cron, "0 1,7,13,19 * * *", false), "Instagram capture stays disabled");
@@ -125,12 +125,12 @@ public sealed class OcharoContentSourcesTests
     }
 
     [Fact]
-    public async Task Setup_with_schedules_keeps_the_fixed_six_hours_an_earlier_setup_declared_and_adds_the_cron_where_there_is_no_capture()
+    public async Task EnsureAsync_ShouldKeepSixHourCaptureAndAddMissingCron_WhenSchedulesAreEnabled()
     {
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
         var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo);
-        OcharoSetup earlier = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
+        OcharoSetup earlier = (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"])).ValueOrThrow();
         var (sixHours, bare) = (earlier.ContentSources[0].PipelineId, earlier.ContentSources[1].PipelineId);
         foreach (var (id, schedules) in new (Guid, List<ScheduleDeclaration>)[]
         {
@@ -138,30 +138,30 @@ public sealed class OcharoContentSourcesTests
             (bare, []),
         })
         {
-            var pipeline = Value(await registry.GetPipelineAsync(id));
-            Value(await registry.UpdatePipelineAsync(id, new() { Name = pipeline.Name, Scope = pipeline.Scope, Schedules = schedules }));
+            var pipeline = (await registry.GetPipelineAsync(id)).ValueOrThrow();
+            (await registry.UpdatePipelineAsync(id, new() { Name = pipeline.Name, Scope = pipeline.Scope, Schedules = schedules })).ValueOrThrow();
         }
 
-        Value(await provisioner.EnsureAsync(enableSchedules: true, contentPublisherIds: ["afisha"])).Should().BeEquivalentTo(earlier);
+        (await provisioner.EnsureAsync(enableSchedules: true, contentPublisherIds: ["afisha"])).ValueOrThrow().Should().BeEquivalentTo(earlier);
 
-        var kept = Value(await registry.GetPipelineAsync(sixHours)).Schedules.Single(row => row.Type == WorkType.Capture);
+        var kept = (await registry.GetPipelineAsync(sixHours)).ValueOrThrow().Schedules.Single(row => row.Type == WorkType.Capture);
 
         (kept.ModeType, kept.Every, kept.IsEnabled).Should().Be((ScheduleModeType.Interval, (TimeSpan?)TimeSpan.FromHours(6), true));
 
-        var added = Value(await registry.GetPipelineAsync(bare)).Schedules.Single(row => row.Type == WorkType.Capture);
+        var added = (await registry.GetPipelineAsync(bare)).ValueOrThrow().Schedules.Single(row => row.Type == WorkType.Capture);
 
         (added.ModeType, added.Cron, added.IsEnabled).Should().Be((ScheduleModeType.Cron, "0 1,7,13,19 * * *", true));
     }
 
     [Fact]
-    public async Task Setup_with_schedules_switches_on_existing_pipelines_and_keeps_a_tuned_cadence()
+    public async Task EnsureAsync_ShouldSwitchOnExistingSchedulesAndKeepTunedCadence_WhenSchedulesAreRequested()
     {
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
         var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo);
-        OcharoSetup manual = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
-        PipelineModel tuned = Value(await registry.GetPipelineAsync(manual.ContentSources[0].PipelineId));
-        Value(await registry.UpdatePipelineAsync(tuned.Id, new()
+        OcharoSetup manual = (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"])).ValueOrThrow();
+        PipelineModel tuned = (await registry.GetPipelineAsync(manual.ContentSources[0].PipelineId)).ValueOrThrow();
+        (await registry.UpdatePipelineAsync(tuned.Id, new()
         {
             Name = tuned.Name, Scope = tuned.Scope,
             Schedules = tuned.Schedules.Select(row => new ScheduleDeclaration
@@ -170,54 +170,54 @@ public sealed class OcharoContentSourcesTests
                 Every = row.Type == WorkType.Capture ? TimeSpan.FromHours(12) : row.Every,
                 TimeZone = row.TimeZone, IsEnabled = false,
             }).ToList(),
-        }));
+        })).ValueOrThrow();
 
-        OcharoSetup scheduled = Value(await provisioner.EnsureAsync(enableSchedules: true, contentPublisherIds: ["afisha"]));
+        OcharoSetup scheduled = (await provisioner.EnsureAsync(enableSchedules: true, contentPublisherIds: ["afisha"])).ValueOrThrow();
 
         scheduled.Should().BeEquivalentTo(manual);
 
-        var pipelines = Value(await registry.ListPipelinesAsync());
+        var pipelines = (await registry.ListPipelinesAsync()).ValueOrThrow();
 
         pipelines.Should().OnlyContain(pipeline => pipeline.Schedules.Count > 0 && pipeline.Schedules.All(schedule => schedule.IsEnabled));
-        Value(await registry.GetPipelineAsync(tuned.Id)).Schedules.Single(row => row.Type == WorkType.Capture).Every
+        (await registry.GetPipelineAsync(tuned.Id)).ValueOrThrow().Schedules.Single(row => row.Type == WorkType.Capture).Every
             .Should().Be(TimeSpan.FromHours(12));
-        Value(await provisioner.EnsureAsync(enableSchedules: true, contentPublisherIds: ["afisha"])).Should().BeEquivalentTo(manual);
+        (await provisioner.EnsureAsync(enableSchedules: true, contentPublisherIds: ["afisha"])).ValueOrThrow().Should().BeEquivalentTo(manual);
     }
 
     [Fact]
-    public async Task Setup_keeps_each_source_name_and_its_publisher_as_the_sync_stored_them()
+    public async Task EnsureAsync_ShouldKeepSourceAndPublisherNames_WhenSetupRunsAgain()
     {
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
         var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo, publisherIds: ["afisha"]);
-        OcharoSetup setup = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
+        OcharoSetup setup = (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"])).ValueOrThrow();
 
-        var source = Value(await registry.GetContentSourceAsync(setup.ContentSources[0].ContentSourceId));
-        var publishers = Value(await registry.ListContentPublishersAsync());
+        var source = (await registry.GetContentSourceAsync(setup.ContentSources[0].ContentSourceId)).ValueOrThrow();
+        var publishers = (await registry.ListContentPublishersAsync()).ValueOrThrow();
 
         publishers.Should().ContainSingle().Which.Name.Should().Be(OcharoContentSourceRegistry.Current.ContentPublishers.Single(publisher => publisher.Id == "afisha").Name);
         source.ContentPublisherId.Should().Be(publishers[0].Id);
         source.Name.Should().Be("Afisha");
 
-        Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"]));
+        (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"])).ValueOrThrow();
 
-        Value(await registry.GetContentSourceAsync(source.Id)).Name.Should().Be("Afisha");
-        Value(await registry.ListContentPublishersAsync()).Should().ContainSingle();
+        (await registry.GetContentSourceAsync(source.Id)).ValueOrThrow().Name.Should().Be("Afisha");
+        (await registry.ListContentPublishersAsync()).ValueOrThrow().Should().ContainSingle();
     }
 
     [Fact]
-    public async Task Setup_leaves_the_synced_source_and_publisher_names_as_reviewed()
+    public async Task EnsureAsync_ShouldLeaveReviewedSourceAndPublisherNames_WhenSeveralPublishersAreSetUp()
     {
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
         string[] ids = ["afisha", "anons", "caex", "uzexpocentre"];
         var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo, publisherIds: ids);
 
-        OcharoSetup setup = Value(await provisioner.EnsureAsync(contentPublisherIds: ids));
+        OcharoSetup setup = (await provisioner.EnsureAsync(contentPublisherIds: ids)).ValueOrThrow();
 
-        Value(await registry.ListContentPublishersAsync()).Select(publisher => publisher.Name).Should().Equal(
+        (await registry.ListContentPublishersAsync()).ValueOrThrow().Select(publisher => publisher.Name).Should().Equal(
             "Afisha Uzbekistan", "ANONS Uzbekistan", "CAEx Uzbekistan", "Uzexpocentre");
-        Value(await registry.ListContentSourcesAsync()).Select(source => (source.Url.IdnHost, source.Name)).Should().BeEquivalentTo(
+        (await registry.ListContentSourcesAsync()).ValueOrThrow().Select(source => (source.Url.IdnHost, source.Name)).Should().BeEquivalentTo(
         [
             ("www.afisha.uz", "Afisha"), ("anons.uz", "ANONS"), ("caexuzbekistan.com", "CAEx Calendar"),
             ("caex-barakafriday.com", "CAEx Baraka Friday"), ("www.uzexpocentre.uz", "Uzexpocentre"),
@@ -225,24 +225,24 @@ public sealed class OcharoContentSourcesTests
     }
 
     [Fact]
-    public async Task Setup_takes_the_requested_model_processing_for_new_and_existing_sources_and_otherwise_keeps_it()
+    public async Task EnsureAsync_ShouldApplyRequestedModelProcessingAndOtherwiseKeepIt()
     {
         var registry = new FakeRegistrationBroker(SystemUtcClock.Instance);
         var delivery = new FakeDeliveryBroker(new FakePostBroker(registry, SystemUtcClock.Instance), registry, SystemUtcClock.Instance, [new OcharoFashionFilter()]);
         var provisioner = await SyncedSources.OcharoAsync(registry, delivery, registered: EverySource.Ocharo, publisherIds: ["afisha"]);
 
-        OcharoSetup manual = Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Manual));
+        OcharoSetup manual = (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Manual)).ValueOrThrow();
 
-        Value(await registry.ListContentSourcesAsync()).Should().ContainSingle().Which.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
+        (await registry.ListContentSourcesAsync()).ValueOrThrow().Should().ContainSingle().Which.ModelProcessingModeType.Should().Be(ModelProcessingModeType.Manual);
 
-        Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Auto)).Should().BeEquivalentTo(manual);
-        Value(await registry.ListContentSourcesAsync()).Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
+        (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Auto)).ValueOrThrow().Should().BeEquivalentTo(manual);
+        (await registry.ListContentSourcesAsync()).ValueOrThrow().Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
 
-        Value(await provisioner.EnsureAsync(enableSchedules: true, contentPublisherIds: ["afisha"])).Should().BeEquivalentTo(manual);
-        Value(await registry.ListContentSourcesAsync()).Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
+        (await provisioner.EnsureAsync(enableSchedules: true, contentPublisherIds: ["afisha"])).ValueOrThrow().Should().BeEquivalentTo(manual);
+        (await registry.ListContentSourcesAsync()).ValueOrThrow().Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Auto);
 
-        Value(await provisioner.EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Off)).Should().BeEquivalentTo(manual);
-        Value(await registry.ListContentSourcesAsync()).Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
+        (await provisioner.EnsureAsync(contentPublisherIds: ["afisha"], modelProcessing: ModelProcessingModeType.Off)).ValueOrThrow().Should().BeEquivalentTo(manual);
+        (await registry.ListContentSourcesAsync()).ValueOrThrow().Single().ModelProcessingModeType.Should().Be(ModelProcessingModeType.Off);
     }
 
     private static PostEnvelope Envelope(string title, string text) => new()
@@ -250,6 +250,4 @@ public sealed class OcharoContentSourcesTests
         Type = PostType.Event, Title = title, Text = text,
         Extraction = new() { NormVersion = "test@1", RulesVersion = "test@1" },
     };
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
-        ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 }

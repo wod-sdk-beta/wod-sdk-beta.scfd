@@ -5,6 +5,7 @@ using Scfd.Tests.Integration.Posts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Scfd.Delivery;
 using WoD.Sdk.Beta.Be.Scfd.Delivery.Enums;
@@ -29,10 +30,10 @@ public sealed class ContentSourceCatalogExtractedAndAdoptTests
     public async Task Extracted_ShouldWriteNoEventForAnOffContentSource_ToAChannelOrASelectorSubscription_AndWriteAgainWhenItsEntryIsOn()
     {
         await using var host = await PostHost.StartAsync();
-        var channel = PostHost.Value(await host.Delivery.SubscribeAsync(Channel(host)));
-        var selector = PostHost.Value(await host.Delivery.SubscribeAsync(Selector(host, "ocharo-events")));
-        var saved = PostHost.Value(await host.Posts.SaveCaptureAsync(host.ContentSourceId, null,
-            PostStoreTests.Capture(host, "fw", "A fashion week."), Tagged("Fashion week", "A fashion week.", FashionTags)));
+        var channel = (await host.Delivery.SubscribeAsync(Channel(host))).ValueOrThrow();
+        var selector = (await host.Delivery.SubscribeAsync(Selector(host, "ocharo-events"))).ValueOrThrow();
+        var saved = (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null,
+            PostStoreTests.Capture(host, "fw", "A fashion week."), Tagged("Fashion week", "A fashion week.", FashionTags))).ValueOrThrow();
 
         (await host.PullUntilAsync(channel.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle();
         (await host.PullUntilAsync(selector.Id, page => page.Data.Count >= 1)).Data.Should().ContainSingle();
@@ -41,8 +42,8 @@ public sealed class ContentSourceCatalogExtractedAndAdoptTests
 
         await ExtractedAsync(host, saved.Post.Id, ":x1");
 
-        PostHost.Value(await host.Delivery.PullAsync(channel.Id)).Data.Should().ContainSingle("an answer for an off source's post writes no event to a channel");
-        PostHost.Value(await host.Delivery.PullAsync(selector.Id)).Data.Should().ContainSingle("nor to a selector subscription");
+        (await host.Delivery.PullAsync(channel.Id)).ValueOrThrow().Data.Should().ContainSingle("an answer for an off source's post writes no event to a channel");
+        (await host.Delivery.PullAsync(selector.Id)).ValueOrThrow().Data.Should().ContainSingle("nor to a selector subscription");
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
         await ExtractedAsync(host, saved.Post.Id, ":x2");
@@ -60,25 +61,25 @@ public sealed class ContentSourceCatalogExtractedAndAdoptTests
     {
         await using var host = await PostHost.StartAsync();
         await using var scope = Open(host);
-        var old = PostHost.Value(await scope.Delivery.SubscribeAsync(Channel(host)));
-        PostHost.Value(await scope.Posts.SaveCaptureAsync(host.ContentSourceId, null,
-            PostStoreTests.Capture(host, "fw", "A fashion week."), Tagged("Fashion week", "A fashion week.", FashionTags)));
-        PostHost.Value(await scope.Posts.SaveCaptureAsync(host.ContentSourceId, null,
-            PostStoreTests.Capture(host, "run", "A marathon."), Tagged("A marathon", "A marathon.", SportsTags)));
-        var into = PostHost.Value(await scope.Delivery.SubscribeAsync(Selector(host, "adopting") with { BackfillModeType = BackfillModeType.None }));
+        var old = (await scope.Delivery.SubscribeAsync(Channel(host))).ValueOrThrow();
+        (await scope.Posts.SaveCaptureAsync(host.ContentSourceId, null,
+            PostStoreTests.Capture(host, "fw", "A fashion week."), Tagged("Fashion week", "A fashion week.", FashionTags))).ValueOrThrow();
+        (await scope.Posts.SaveCaptureAsync(host.ContentSourceId, null,
+            PostStoreTests.Capture(host, "run", "A marathon."), Tagged("A marathon", "A marathon.", SportsTags))).ValueOrThrow();
+        var into = (await scope.Delivery.SubscribeAsync(Selector(host, "adopting") with { BackfillModeType = BackfillModeType.None })).ValueOrThrow();
 
         (await host.PullUntilAsync(old.Id, page => page.Data.Count >= 2)).Data.Should().HaveCount(2, "the channel holds both posts");
 
         await CatalogSql.TurnOffAsync(host.ConnectionString, host.ContentSourceId);
         var request = new SelectorAdoptRequest { IntoSubscriptionId = into.Id, FromSubscriptionIds = [old.Id] };
 
-        var off = PostHost.Value(await scope.Operations.AdoptAsync(request));
+        var off = (await scope.Operations.AdoptAsync(request)).ValueOrThrow();
 
         (off.Considered, off.New, off.Unmatched).Should().Be((2, 0, 0), "adopting writes neither a new nor an unmatch for an off source's post");
         (await Events(host, into.Id)).Should().Be(0);
 
         await CatalogSql.SetAsync(host.ConnectionString, CatalogSql.Key, true);
-        var on = PostHost.Value(await scope.Operations.AdoptAsync(request));
+        var on = (await scope.Operations.AdoptAsync(request)).ValueOrThrow();
 
         (on.New, on.Unmatched).Should().Be((1, 1), "with the entry on, the fashion week is adopted and the marathon is unmatched as before");
         (await Events(host, into.Id)).Should().Be(2);
@@ -87,7 +88,7 @@ public sealed class ContentSourceCatalogExtractedAndAdoptTests
     /// <summary>Appends an extraction answer in its own transaction, as the extraction lane does.</summary>
     internal static async Task ExtractedAsync(PostHost host, Guid postId, string suffix)
     {
-        var post = PostHost.Value(await host.Posts.GetPostAsync(postId));
+        var post = (await host.Posts.GetPostAsync(postId)).ValueOrThrow();
         using var extras = JsonDocument.Parse("""{"price":"50 000"}""");
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();

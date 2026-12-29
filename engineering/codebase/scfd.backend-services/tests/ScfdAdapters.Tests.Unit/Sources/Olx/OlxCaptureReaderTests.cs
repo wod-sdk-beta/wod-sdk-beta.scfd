@@ -43,10 +43,10 @@ public sealed class OlxCaptureReaderTests
         reader.IsPrefixAllowed(new Uri(Ad)).Should().BeFalse();
         reader.ShouldStopReading(new Uri(Search), body, body.Length - 3).Should().BeTrue("the wrapper close can span reads");
 
-        var prefix = Value(await reader.ReadAsync(Document(CatalogPrefix, Search)));
-        var full = Value(await reader.ReadAsync(Document(CatalogPrefix + """
+        var prefix = (await reader.ReadAsync(Document(CatalogPrefix, Search))).ValueOrThrow();
+        var full = (await reader.ReadAsync(Document(CatalogPrefix + """
             </section></form><script>window.__PRERENDERED_STATE__ = {"other":"hydration"};</script>
-            """, Search)));
+            """, Search))).ValueOrThrow();
 
         prefix.Discovered.Should().Equal(full.Discovered);
         prefix.Discovered.Where(item => !item.IsListing).Should().HaveCount(2);
@@ -98,7 +98,7 @@ public sealed class OlxCaptureReaderTests
             <a rel="next" href="?page=2">Next</a>
             """;
 
-        CaptureReadResult read = Value(await new OlxCaptureReader().ReadAsync(Document(html, Search)));
+        CaptureReadResult read = (await new OlxCaptureReader().ReadAsync(Document(html, Search))).ValueOrThrow();
 
         read.Discovered.Should().HaveCount(2);
         read.Discovered.Single(item => !item.IsListing).Url.Should().Be("https://www.olx.uz/d/obyavlenie/desk-IDAb12.html");
@@ -120,7 +120,7 @@ public sealed class OlxCaptureReaderTests
     {
         string html = $"<div data-testid='listing-grid'><a href='{Ad}'>Desk</a></div><a rel='next' href='{next}'>Next</a>";
 
-        CaptureReadResult read = Value(await new OlxCaptureReader().ReadAsync(Document(html, Search)));
+        CaptureReadResult read = (await new OlxCaptureReader().ReadAsync(Document(html, Search))).ValueOrThrow();
 
         read.Discovered.Should().ContainSingle().Which.IsListing.Should().BeFalse();
     }
@@ -132,7 +132,7 @@ public sealed class OlxCaptureReaderTests
 
         (await reader.ReadAsync(Document("<h1>Site updated</h1>", Search))).IsSuccess.Should().BeFalse();
 
-        CaptureReadResult empty = Value(await reader.ReadAsync(Document("<div data-testid='no-results'>No results</div><div data-testid='listing-grid'><a href='" + Ad + "'>Recommended ad outside the search</a></div>", Search)));
+        CaptureReadResult empty = (await reader.ReadAsync(Document("<div data-testid='no-results'>No results</div><div data-testid='listing-grid'><a href='" + Ad + "'>Recommended ad outside the search</a></div>", Search))).ValueOrThrow();
 
         empty.Discovered.Should().BeEmpty();
         empty.IsComplete.Should().BeFalse();
@@ -146,7 +146,7 @@ public sealed class OlxCaptureReaderTests
     public async Task Read_ShouldUseTheAdIdAcrossLocaleAndSlugChanges(string path)
     {
         string url = "https://www.olx.uz" + path;
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(Visible(), url))).Captures.Single();
+        Capture capture = (await new OlxCaptureReader().ReadAsync(Document(Visible(), url))).ValueOrThrow().Captures.Single();
 
         capture.ExternalKey.Should().Be("Ab12");
         capture.OriginKey.Should().Be("olx.uz:ad:Ab12");
@@ -158,8 +158,8 @@ public sealed class OlxCaptureReaderTests
     {
         string html = Visible() + Product() + Native("2026-10-08T21:26:22+05:00", "2026-10-26T05:01:46+05:00");
         var reader = new OlxCaptureReader();
-        Capture capture = Value(await reader.ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
+        Capture capture = (await reader.ReadAsync(Document(html))).ValueOrThrow().Captures.Single();
+        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new())).ValueOrThrow();
 
         capture.PublishedAtUtc.Should().Be(new DateTimeOffset(2026, 10, 8, 16, 26, 22, TimeSpan.Zero));
         post.Type.Should().Be(PostType.Listing);
@@ -186,7 +186,7 @@ public sealed class OlxCaptureReaderTests
             <img data-testid="swiper-image" src="https://evil.test/photo.jpg">
             """;
 
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
+        Capture capture = (await new OlxCaptureReader().ReadAsync(Document(html))).ValueOrThrow().Captures.Single();
 
         capture.Media.Should().ContainSingle().Which.Url.Should().Be("https://frankfurt.apollo.olxcdn.com/v1/files/desk-UZ/image");
     }
@@ -204,8 +204,8 @@ public sealed class OlxCaptureReaderTests
         string html = Visible() + $"<img data-testid='swiper-image' src='{cover}'>"
             + "<script>window.__PRERENDERED_STATE__=" + JsonSerializer.Serialize(state) + ";</script>";
 
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
+        Capture capture = (await new OlxCaptureReader().ReadAsync(Document(html))).ValueOrThrow().Captures.Single();
+        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new())).ValueOrThrow();
 
         capture.Media.Select(photo => photo.Url).Should().Equal(cover, second, third);
         capture.Media.Select(photo => photo.Position).Should().Equal(0, 1, 2);
@@ -222,7 +222,7 @@ public sealed class OlxCaptureReaderTests
         string html = Visible() + $"<img data-testid='swiper-image' src='{cover}'>"
             + "<script>window.__PRERENDERED_STATE__=" + JsonSerializer.Serialize(state) + ";</script>";
 
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
+        Capture capture = (await new OlxCaptureReader().ReadAsync(Document(html))).ValueOrThrow().Captures.Single();
 
         capture.Media.Should().ContainSingle().Which.Url.Should().Be(cover);
         capture.Warnings.Should().NotContain("photos_incomplete");
@@ -231,7 +231,7 @@ public sealed class OlxCaptureReaderTests
     [Fact]
     public async Task Read_ShouldPreservePartialDataAndLeaveRelativePublicationTimeUnknown()
     {
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document("<div data-testid='offer_title'><h4>Desk</h4></div><span data-testid='ad-posted-at'>Today 10:00</span>"))).Captures.Single();
+        Capture capture = (await new OlxCaptureReader().ReadAsync(Document("<div data-testid='offer_title'><h4>Desk</h4></div><span data-testid='ad-posted-at'>Today 10:00</span>"))).ValueOrThrow().Captures.Single();
 
         capture.PublishedAtUtc.Should().BeNull();
         capture.Warnings.Should().Contain("publication_time_unresolved").And.Contain("price_not_extracted");
@@ -243,8 +243,8 @@ public sealed class OlxCaptureReaderTests
     {
         string html = Visible().Replace("700 USD", "Цена договорная", StringComparison.Ordinal)
             + Product().Replace("\"price\":700", "\"price\":0", StringComparison.Ordinal);
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
+        Capture capture = (await new OlxCaptureReader().ReadAsync(Document(html))).ValueOrThrow().Captures.Single();
+        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new())).ValueOrThrow();
 
         post.Prices.Should().BeEmpty();
         capture.Warnings.Should().Contain("price_not_extracted");
@@ -257,8 +257,8 @@ public sealed class OlxCaptureReaderTests
         var reader = new OlxCaptureReader();
         string firstHtml = Visible() + Product("2026-10-26") + Native("2026-10-08T21:26:22+05:00", "2026-10-26T05:01:46+05:00");
         string secondHtml = Visible() + Product("2026-10-27") + Native("2026-10-08T21:26:22+05:00", "2026-10-27T05:01:46+05:00");
-        Capture first = Value(await reader.ReadAsync(Document(firstHtml))).Captures.Single();
-        Capture second = Value(await reader.ReadAsync(Document(secondHtml))).Captures.Single();
+        Capture first = (await reader.ReadAsync(Document(firstHtml))).ValueOrThrow().Captures.Single();
+        Capture second = (await reader.ReadAsync(Document(secondHtml))).ValueOrThrow().Captures.Single();
 
         second.ContentProjection.Should().Be(first.ContentProjection);
         second.Structured[0].GetProperty("offers").GetProperty("priceValidUntil").GetString().Should().Be("2026-10-27");
@@ -280,7 +280,7 @@ public sealed class OlxCaptureReaderTests
 
         async Task<Capture> Read(int floor, int viewCount)
         {
-            return Value(await reader.ReadAsync(Document(markup + NativeWithPropertyFacts(floor, viewCount)))).Captures.Single();
+            return (await reader.ReadAsync(Document(markup + NativeWithPropertyFacts(floor, viewCount)))).ValueOrThrow().Captures.Single();
         }
 
         Capture original = await Read(3, 10);
@@ -326,7 +326,7 @@ public sealed class OlxCaptureReaderTests
             + (photo ? "<img data-testid='swiper-image' src='https://frankfurt.apollo.olxcdn.com/v1/files/a/image'>" : "")
             + (price ? "<div data-testid='ad-price-container'><h3>700 USD</h3></div>" : "");
 
-        Capture capture = Value(await reader.ReadAsync(Document(markup))).Captures.Single();
+        Capture capture = (await reader.ReadAsync(Document(markup))).ValueOrThrow().Captures.Single();
 
         string.Join(',', reader.MissingFields(capture)).Should().Be(expected);
     }
@@ -342,7 +342,7 @@ public sealed class OlxCaptureReaderTests
         string markup = "<div data-testid='offer_title'><h4>Room</h4></div><div data-testid='ad_description'><div>One room</div></div>"
             + $"<nav data-testid='breadcrumbs'><a href='{first}'>First</a><a href='{second}'>Second</a></nav>";
 
-        Capture capture = Value(await reader.ReadAsync(Document(markup))).Captures.Single();
+        Capture capture = (await reader.ReadAsync(Document(markup))).ValueOrThrow().Captures.Single();
 
         capture.Structured[1].GetProperty("sourceFields").GetProperty("fields").GetProperty("categoryPath").GetString()
             .Should().Be("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda");
@@ -477,7 +477,7 @@ public sealed class OlxCaptureReaderTests
     public async Task Read_ShouldReadTheShownPriceCurrency_ConventionalUnitsIncluded(string shown, string currency)
     {
         string html = Visible().Replace("700 USD", shown, StringComparison.Ordinal);
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
+        Capture capture = (await new OlxCaptureReader().ReadAsync(Document(html))).ValueOrThrow().Captures.Single();
         JsonElement offer = capture.Structured[0].GetProperty("offers");
 
         offer.GetProperty("price").GetString().Should().Be("350");
@@ -510,7 +510,7 @@ public sealed class OlxCaptureReaderTests
     {
         string html = Visible().Replace("700 USD", shown, StringComparison.Ordinal);
 
-        Capture capture = Value(await new OlxCaptureReader().ReadAsync(Document(html))).Captures.Single();
+        Capture capture = (await new OlxCaptureReader().ReadAsync(Document(html))).ValueOrThrow().Captures.Single();
         JsonElement offer = capture.Structured[0].GetProperty("offers");
 
         (offer.TryGetProperty("price", out JsonElement amount) ? amount.GetString() : null).Should().Be(price);
@@ -561,11 +561,5 @@ public sealed class OlxCaptureReaderTests
     private static FetchedDocument Document(string html, string url = Ad)
     {
         return new() { RequestUrl = new Uri(url), FinalUrl = new Uri(url), StatusCode = 200, ContentType = "text/html", Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = DateTimeOffset.UtcNow };
-    }
-
-    private static T Value<T>(Result<T> result) where T : notnull
-    {
-        return result is Result<T>.Success success ? success.Value
-            : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     }
 }

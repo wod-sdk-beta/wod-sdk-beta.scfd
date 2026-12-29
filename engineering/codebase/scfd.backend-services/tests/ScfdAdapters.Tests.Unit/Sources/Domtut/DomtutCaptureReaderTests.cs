@@ -53,7 +53,7 @@ public sealed class DomtutCaptureReaderTests
     [Fact]
     public async Task Discover_ShouldReadOnlyCatalogCards_AndFollowTheNextPage()
     {
-        CaptureReadResult read = Value(await new DomtutCaptureReader().ReadAsync(Document(DomtutPages.Catalog, Catalog)));
+        CaptureReadResult read = (await new DomtutCaptureReader().ReadAsync(Document(DomtutPages.Catalog, Catalog))).ValueOrThrow();
 
         read.Discovered.Where(item => !item.IsListing).Select(item => item.Url).Should().Equal(
             "https://domtut.uz/nedvizhimost/zhiloj-komleks-yunusabad-plaza", Detail);
@@ -69,7 +69,7 @@ public sealed class DomtutCaptureReaderTests
             + "<li class='page-prev'><a href='/catalog-nedvijimosty/rassrochka?city=Tashkent&amp;p=1'>«</a></li>"
             + "<li class='page-next'><a href='/catalog-nedvijimosty/rassrochka?city=Tashkent&amp;p=3&amp;utm_source=tg'>»</a></li></ul>";
 
-        CaptureReadResult read = Value(await new DomtutCaptureReader().ReadAsync(Document(html, page)));
+        CaptureReadResult read = (await new DomtutCaptureReader().ReadAsync(Document(html, page))).ValueOrThrow();
 
         read.Discovered.Single(item => item.IsListing).Url.Should().Be("https://domtut.uz/catalog-nedvijimosty/rassrochka?city=Tashkent&p=3");
     }
@@ -87,7 +87,7 @@ public sealed class DomtutCaptureReaderTests
     {
         string html = $"<div class='property-list'>{DomtutPages.Cards}</div><ul class='pagination'><li class='page-next'><a href='{next}'>»</a></li></ul>";
 
-        CaptureReadResult read = Value(await new DomtutCaptureReader().ReadAsync(Document(html, Catalog + "?p=2")));
+        CaptureReadResult read = (await new DomtutCaptureReader().ReadAsync(Document(html, Catalog + "?p=2"))).ValueOrThrow();
 
         read.Discovered.Should().HaveCount(2).And.OnlyContain(item => !item.IsListing);
     }
@@ -100,8 +100,8 @@ public sealed class DomtutCaptureReaderTests
         (await reader.ReadAsync(Document("<h1>Site updated</h1>", Catalog))).IsSuccess.Should().BeFalse();
         (await reader.ReadAsync(Document("<main class='filter-page new-filter'><filters :mode=\"'plans'\"></filters></main>", Catalog))).IsSuccess.Should().BeFalse();
 
-        CaptureReadResult empty = Value(await reader.ReadAsync(Document(
-            "<div class='catalog-list'><div class='no-results'>Ничего не найдено</div></div><div class='property-list'>" + DomtutPages.Cards + "</div>", Catalog)));
+        CaptureReadResult empty = (await reader.ReadAsync(Document(
+            "<div class='catalog-list'><div class='no-results'>Ничего не найдено</div></div><div class='property-list'>" + DomtutPages.Cards + "</div>", Catalog))).ValueOrThrow();
 
         empty.Discovered.Should().BeEmpty();
         empty.IsComplete.Should().BeFalse();
@@ -110,8 +110,8 @@ public sealed class DomtutCaptureReaderTests
     [Fact]
     public async Task Read_ShouldMapTheComplexIntoAListingPost_AndRetainItsSourceFields()
     {
-        Capture capture = Value(await new DomtutCaptureReader().ReadAsync(Document(DomtutPages.Detail))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
+        Capture capture = (await new DomtutCaptureReader().ReadAsync(Document(DomtutPages.Detail))).ValueOrThrow().Captures.Single();
+        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new())).ValueOrThrow();
 
         capture.ExternalKey.Should().Be("7");
         capture.OriginKey.Should().Be("domtut.uz:ad:7");
@@ -158,7 +158,7 @@ public sealed class DomtutCaptureReaderTests
     [Fact]
     public async Task Read_ShouldKeepOneFullPhotoPerFile_AndExcludeVideosPlansAndOtherListings()
     {
-        Capture capture = Value(await new DomtutCaptureReader().ReadAsync(Document(DomtutPages.Detail))).Captures.Single();
+        Capture capture = (await new DomtutCaptureReader().ReadAsync(Document(DomtutPages.Detail))).ValueOrThrow().Captures.Single();
 
         capture.Media.Select(item => item.Url).Should().Equal(
             "https://domtut.uz/resources/uploads/property/zhiloj-kompleks-assalom-sohil/main_0.jpg",
@@ -170,7 +170,7 @@ public sealed class DomtutCaptureReaderTests
     [InlineData("https://www.domtut.uz/nedvizhimost/assalom-sohil-renamed")]
     public async Task Read_ShouldKeyThePostByItsNumericIdAcrossLocaleAndSlugChanges(string url)
     {
-        Capture capture = Value(await new DomtutCaptureReader().ReadAsync(Document(DomtutPages.Detail, url))).Captures.Single();
+        Capture capture = (await new DomtutCaptureReader().ReadAsync(Document(DomtutPages.Detail, url))).ValueOrThrow().Captures.Single();
 
         capture.ExternalKey.Should().Be("7");
         capture.OriginKey.Should().Be("domtut.uz:ad:7");
@@ -180,8 +180,8 @@ public sealed class DomtutCaptureReaderTests
     public async Task Read_ShouldTreatPriceOnRequestAsNoPrice()
     {
         string html = DomtutPages.Detail.Replace("<div class=\"price-block \"", "<div class=\"price-block price-negotiate\"", StringComparison.Ordinal);
-        Capture capture = Value(await new DomtutCaptureReader().ReadAsync(Document(html))).Captures.Single();
-        PostEnvelope post = Value(await new RulesPostExtractor().ExtractAsync(capture, new()));
+        Capture capture = (await new DomtutCaptureReader().ReadAsync(Document(html))).ValueOrThrow().Captures.Single();
+        PostEnvelope post = (await new RulesPostExtractor().ExtractAsync(capture, new())).ValueOrThrow();
 
         post.Prices.Should().BeEmpty();
         capture.Warnings.Should().Contain("price_not_extracted");
@@ -195,8 +195,8 @@ public sealed class DomtutCaptureReaderTests
         var reader = new DomtutCaptureReader();
         string later = DomtutPages.Detail.Replace("Обновлено 12.11.2026", "Обновлено 13.11.2026", StringComparison.Ordinal)
             .Replace("2026-11-13", "2026-11-14", StringComparison.Ordinal);
-        Capture first = Value(await reader.ReadAsync(Document(DomtutPages.Detail))).Captures.Single();
-        Capture second = Value(await reader.ReadAsync(Document(later))).Captures.Single();
+        Capture first = (await reader.ReadAsync(Document(DomtutPages.Detail))).ValueOrThrow().Captures.Single();
+        Capture second = (await reader.ReadAsync(Document(later))).ValueOrThrow().Captures.Single();
 
         second.ContentProjection.Should().Be(first.ContentProjection);
     }
@@ -308,7 +308,7 @@ public sealed class DomtutCaptureReaderTests
     {
         string html = DomtutPages.Detail.Replace("<span class=\"price_postfix\">сум</span> <span class=\"warning-actual-price",
             $"<span class=\"price_postfix\">{postfix}</span> <span class=\"warning-actual-price", StringComparison.Ordinal);
-        Capture capture = Value(await new DomtutCaptureReader().ReadAsync(Document(html))).Captures.Single();
+        Capture capture = (await new DomtutCaptureReader().ReadAsync(Document(html))).ValueOrThrow().Captures.Single();
 
         capture.Structured[0].GetProperty("offers").GetProperty("priceCurrency").GetString().Should().Be(currency);
     }
@@ -326,11 +326,5 @@ public sealed class DomtutCaptureReaderTests
     private static FetchedDocument Document(string html, string url = Detail)
     {
         return new() { RequestUrl = new Uri(url), FinalUrl = new Uri(url), StatusCode = 200, ContentType = "text/html", Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = DateTimeOffset.UtcNow };
-    }
-
-    private static T Value<T>(Result<T> result) where T : notnull
-    {
-        return result is Result<T>.Success success ? success.Value
-            : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     }
 }

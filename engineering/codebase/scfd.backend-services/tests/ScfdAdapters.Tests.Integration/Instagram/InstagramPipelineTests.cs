@@ -42,7 +42,7 @@ public sealed class InstagramPipelineTests
     private const string CursorB = "opaqueFixtureCursorB";
 
     [Fact]
-    public async Task Real_provider_client_collects_cursor_only_pages_and_updates_generic_posts_without_duplicate_revisions()
+    public async Task InstagramRun_ShouldPageByCursorAndUpdatePostsWithoutDuplicateRevisions_WhenUsingTheRealClient()
     {
         await using var fixture = await Fixture.CreateAsync();
 
@@ -66,7 +66,7 @@ public sealed class InstagramPipelineTests
         initial.Should().HaveCount(2).And.OnlyContain(post => post.Status == PostStatus.Live);
         initial.SelectMany(post => post.Links).Select(link => link.ExternalKey).Should().BeEquivalentTo("instagram:111", "instagram:222");
 
-        var delivery = Value(await fixture.Services.GetRequiredService<IDeliveryBroker>().PullAsync(fixture.SubscriptionId));
+        var delivery = (await fixture.Services.GetRequiredService<IDeliveryBroker>().PullAsync(fixture.SubscriptionId)).ValueOrThrow();
 
         delivery.Data.Should().HaveCount(2).And.OnlyContain(item => item.Type == DeliveryEventType.PostNew);
 
@@ -96,14 +96,14 @@ public sealed class InstagramPipelineTests
         changed.Single(post => post.Links.Single().ExternalKey == "instagram:222").Revision
             .Should().Be(initial.Single(post => post.Links.Single().ExternalKey == "instagram:222").Revision);
         fixture.Http.Calls.Should().HaveCount(9);
-        Value(await fixture.Services.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(fixture.PipelineId))
+        (await fixture.Services.GetRequiredService<IRegistrationBroker>().GetPipelineAsync(fixture.PipelineId)).ValueOrThrow()
             .Schedules.Should().BeEmpty();
 
         await fixture.AssertSanitizedAsync();
     }
 
     [Fact]
-    public async Task Login_refusal_keeps_existing_posts_and_ends_the_run()
+    public async Task InstagramRun_ShouldFailAndKeepExistingPosts_WhenLoginIsRefused()
     {
         await using var fixture = await Fixture.CreateAsync();
 
@@ -129,7 +129,7 @@ public sealed class InstagramPipelineTests
         after.Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.All(link => link.Status == LinkStatus.Live));
         after.Select(post => (post.Id, post.Revision)).Should().BeEquivalentTo(before.Select(post => (post.Id, post.Revision)));
 
-        var health = Value(await fixture.Services.GetRequiredService<IRunBroker>().HostsAsync());
+        var health = (await fixture.Services.GetRequiredService<IRunBroker>().HostsAsync()).ValueOrThrow();
 
         health.Should().ContainSingle().Which.PausedUntilUtc.Should().BeAfter(refused.FinishedAtUtc!.Value);
         await using var connection = new NpgsqlConnection(fixture.Database);
@@ -142,7 +142,7 @@ public sealed class InstagramPipelineTests
     }
 
     [Fact]
-    public async Task Rate_limited_page_resumes_its_saved_cursor_after_cooldown()
+    public async Task InstagramRun_ShouldResumeItsSavedCursorAfterCooldown_WhenRateLimited()
     {
         await using var fixture = await Fixture.CreateAsync();
         await fixture.UpdateLimitsAsync(new() { MaxDuration = TimeSpan.FromMinutes(2) });
@@ -198,15 +198,15 @@ public sealed class InstagramPipelineTests
     [InlineData(null, 30, false)]
     [InlineData("""{"call_count":1,"total_cputime":80,"total_time":2}""", 300, false)]
     [InlineData(null, 30, true)]
-    public async Task Publisher_pages_share_the_hourly_budget_and_quota_cooldown(string? appUsage, int waitSeconds, bool olderQueuedPlan)
+    public async Task InstagramRun_ShouldShareTheHourlyBudgetAndCooldown_WhenPipelinesHaveDifferentPublishers(string? appUsage, int waitSeconds, bool olderQueuedPlan)
     {
         await using var fixture = await Fixture.CreateAsync();
         var other = await fixture.DeclarePublisherAsync("secondpublisher");
         var engine = fixture.Services.GetRequiredService<ScfdEngine>();
         var runs = fixture.Services.GetRequiredService<IRunBroker>();
-        Guid first = Value(await runs.StartAsync(fixture.PipelineId)).Id;
+        Guid first = (await runs.StartAsync(fixture.PipelineId)).ValueOrThrow().Id;
         fixture.Clock.Advance(TimeSpan.FromSeconds(1));
-        Guid second = Value(await runs.StartAsync(other)).Id;
+        Guid second = (await runs.StartAsync(other)).ValueOrThrow().Id;
         if (olderQueuedPlan)
         {
             await using var connection = new NpgsqlConnection(fixture.Database);
@@ -236,7 +236,7 @@ public sealed class InstagramPipelineTests
         var nextEngine = nextWorker.ServiceProvider.GetRequiredService<ScfdEngine>();
         (await nextEngine.ProcessNextAsync()).Should().Be(olderQueuedPlan);
 
-        var waiting = Value(await runs.GetAsync(second));
+        var waiting = (await runs.GetAsync(second)).ValueOrThrow();
 
         waiting.Status.Should().Be(olderQueuedPlan ? RunStatus.Paused : RunStatus.Queued);
         waiting.Requests.Should().Be(0);
@@ -257,7 +257,7 @@ public sealed class InstagramPipelineTests
     [Theory]
     [InlineData(2, 0, RunReasonType.RequestLimit)]
     [InlineData(null, 3, RunReasonType.SourceOutcome)]
-    public async Task Rate_limit_resumes_stop_at_the_request_or_retry_budget(int? maximumRequests, int resumptions, RunReasonType reason)
+    public async Task InstagramRun_ShouldEndPartial_WhenRateLimitResumesExhaustTheRequestOrRetryBudget(int? maximumRequests, int resumptions, RunReasonType reason)
     {
         await using var fixture = await Fixture.CreateAsync();
         await fixture.UpdateLimitsAsync(new() { MaxRequests = maximumRequests });
@@ -283,13 +283,13 @@ public sealed class InstagramPipelineTests
     }
 
     [Fact]
-    public async Task Catalog_discovery_is_not_exposed_for_explicit_profile_pipelines()
+    public async Task StartRun_ShouldFailAsCapabilityUnavailable_WhenPostPreviewCaptureTargetsAProfilePipeline()
     {
         await using var fixture = await Fixture.CreateAsync();
 
         var runs = fixture.Services.GetRequiredService<IRunBroker>();
-        var started = Value(await runs.StartAsync(fixture.PipelineId, WorkType.PostPreviewCapture));
-        var refused = Value(await runs.GetAsync(started.Id));
+        var started = (await runs.StartAsync(fixture.PipelineId, WorkType.PostPreviewCapture)).ValueOrThrow();
+        var refused = (await runs.GetAsync(started.Id)).ValueOrThrow();
 
         refused.Status.Should().Be(RunStatus.Failed);
         refused.CompletionReasonType.Should().Be(RunReasonType.SourceOutcome);
@@ -300,17 +300,17 @@ public sealed class InstagramPipelineTests
     }
 
     [Fact]
-    public async Task Queued_run_keeps_its_profile_and_resolved_post_policy_when_the_saved_pipeline_changes()
+    public async Task QueuedRun_ShouldKeepItsProfileAndPostPolicy_WhenTheSavedPipelineChanges()
     {
         await using var fixture = await Fixture.CreateAsync();
         Guid queued = await fixture.QueueAsync();
         var registry = fixture.Services.GetRequiredService<IRegistrationBroker>();
-        Value(await registry.UpdatePipelineAsync(fixture.PipelineId, new()
+        (await registry.UpdatePipelineAsync(fixture.PipelineId, new()
         {
             Name = "Changed after queueing",
             Scope = new() { Url = "https://www.instagram.com/another.publisher/" },
             Limits = new() { MaxItems = 1 }, Schedules = [],
-        }));
+        })).ValueOrThrow();
 
         RunModel completed = await fixture.DrainAsync(queued);
 
@@ -323,7 +323,7 @@ public sealed class InstagramPipelineTests
         Uri.UnescapeDataString(fixture.Http.Calls[1].Uri.Query).Should().Contain("media.limit(3)");
         Uri.UnescapeDataString(fixture.Http.Calls[2].Uri.Query).Should().Contain("media.limit(2)");
 
-        PipelineModel saved = Value(await registry.GetPipelineAsync(fixture.PipelineId));
+        PipelineModel saved = (await registry.GetPipelineAsync(fixture.PipelineId)).ValueOrThrow();
 
         saved.Scope.Url.Should().Be("https://www.instagram.com/another.publisher/");
         saved.Limits.MaxItems.Should().Be(1);
@@ -332,15 +332,15 @@ public sealed class InstagramPipelineTests
     }
 
     [Fact]
-    public async Task Legacy_page_budget_becomes_a_post_budget_without_a_host_config_change()
+    public async Task InstagramRun_ShouldTreatTheLegacyPageBudgetAsAPostBudget_WhenNoPostBudgetIsSet()
     {
         await using var fixture = await Fixture.CreateAsync();
         var registry = fixture.Services.GetRequiredService<IRegistrationBroker>();
-        PipelineModel pipeline = Value(await registry.GetPipelineAsync(fixture.PipelineId));
-        Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
+        PipelineModel pipeline = (await registry.GetPipelineAsync(fixture.PipelineId)).ValueOrThrow();
+        (await registry.UpdatePipelineAsync(pipeline.Id, new()
         {
             Scope = pipeline.Scope, Schedules = [], Limits = new() { PageSize = 1, MaxPages = 1 },
-        }));
+        })).ValueOrThrow();
 
         RunModel run = await fixture.CaptureAsync();
 
@@ -358,18 +358,18 @@ public sealed class InstagramPipelineTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Explicit_post_budget_overrides_legacy_pages_and_stops_after_examining_unchanged_or_malformed_records(bool malformed)
+    public async Task InstagramRun_ShouldStopAtThePostBudget_WhenItOverridesLegacyPageLimits(bool malformed)
     {
         await using var fixture = await Fixture.CreateAsync();
         fixture.Http.ShouldIncludeMalformedFirstRecord = malformed;
         fixture.Http.ShouldRepeatFirstRecord = !malformed;
         int maximum = malformed ? 3 : 2;
         var registry = fixture.Services.GetRequiredService<IRegistrationBroker>();
-        var pipeline = Value(await registry.GetPipelineAsync(fixture.PipelineId));
-        Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
+        var pipeline = (await registry.GetPipelineAsync(fixture.PipelineId)).ValueOrThrow();
+        (await registry.UpdatePipelineAsync(pipeline.Id, new()
         {
             Scope = pipeline.Scope, Schedules = [], Limits = new() { MaxItems = maximum, PageSize = 1, MaxPages = 1 },
-        }));
+        })).ValueOrThrow();
 
         var run = await fixture.CaptureAsync();
 
@@ -384,7 +384,7 @@ public sealed class InstagramPipelineTests
         (await fixture.Services.GetRequiredService<ScfdEngine>().ProcessNextAsync()).Should().BeFalse();
         (await fixture.PostsAsync()).Should().HaveCount(malformed ? 2 : 1);
 
-        var saved = Value(await registry.GetPipelineAsync(pipeline.Id));
+        var saved = (await registry.GetPipelineAsync(pipeline.Id)).ValueOrThrow();
 
         saved.Limits.MaxPages.Should().Be(1);
         saved.Limits.MaxItems.Should().Be(maximum);
@@ -393,16 +393,16 @@ public sealed class InstagramPipelineTests
     }
 
     [Fact]
-    public async Task An_examined_malformed_record_reports_the_post_limit_without_saving_a_post_or_fetching_again()
+    public async Task InstagramRun_ShouldHitThePostLimitWithoutSavingAPost_WhenTheExaminedRecordIsMalformed()
     {
         await using var fixture = await Fixture.CreateAsync();
         fixture.Http.HasOnlyMalformedFirstPage = true;
         var registry = fixture.Services.GetRequiredService<IRegistrationBroker>();
-        var pipeline = Value(await registry.GetPipelineAsync(fixture.PipelineId));
-        Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
+        var pipeline = (await registry.GetPipelineAsync(fixture.PipelineId)).ValueOrThrow();
+        (await registry.UpdatePipelineAsync(pipeline.Id, new()
         {
             Scope = pipeline.Scope, Schedules = [], Limits = new() { MaxItems = 1 },
-        }));
+        })).ValueOrThrow();
 
         var run = await fixture.CaptureAsync();
 
@@ -418,17 +418,17 @@ public sealed class InstagramPipelineTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Malformed_page_continues_but_an_entirely_unrecognized_stream_does_not_report_success(bool hasEmptySecondPage)
+    public async Task InstagramRun_ShouldContinueAndNotReportSuccess_WhenThePageIsEntirelyMalformed(bool hasEmptySecondPage)
     {
         await using var fixture = await Fixture.CreateAsync();
         fixture.Http.HasOnlyMalformedFirstPage = true;
         fixture.Http.HasEmptySecondPage = hasEmptySecondPage;
         var registry = fixture.Services.GetRequiredService<IRegistrationBroker>();
-        var pipeline = Value(await registry.GetPipelineAsync(fixture.PipelineId));
-        Value(await registry.UpdatePipelineAsync(pipeline.Id, new()
+        var pipeline = (await registry.GetPipelineAsync(fixture.PipelineId)).ValueOrThrow();
+        (await registry.UpdatePipelineAsync(pipeline.Id, new()
         {
             Scope = pipeline.Scope, Schedules = [], Limits = new() { MaxItems = 2 },
-        }));
+        })).ValueOrThrow();
 
         var run = await fixture.CaptureAsync();
 
@@ -439,9 +439,6 @@ public sealed class InstagramPipelineTests
         fixture.Http.Calls.Should().HaveCount(2);
         Uri.UnescapeDataString(fixture.Http.Calls[1].Uri.Query).Should().Contain("media.limit(1)");
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock,
         ProviderHandler http, FakeLoggerProvider logs, Guid pipelineId, Guid subscriptionId) : IAsyncDisposable
@@ -480,28 +477,28 @@ public sealed class InstagramPipelineTests
             await provider.MigrateScfdOnStartupAsync("instagram-provider-fixture");
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-            var tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "generic-instagram", Name = "Generic Instagram consumer" }));
-            var source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
+            var tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "generic-instagram", Name = "Generic Instagram consumer" })).ValueOrThrow();
+            var source = (await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
             {
                 Spec = ContentSourceSpecs.Instagram("www.instagram.com") with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.instagram.com") },
                 ModelProcessingModeType = ModelProcessingModeType.Off,
-            }));
+            })).ValueOrThrow();
 
-            Value(await registry.ListPipelinesAsync()).Should().BeEmpty();
+            (await registry.ListPipelinesAsync()).ValueOrThrow().Should().BeEmpty();
 
-            var pipeline = Value(await registry.DeclarePipelineAsync(new()
+            var pipeline = (await registry.DeclarePipelineAsync(new()
             {
                 ContentSourceId = source.Id, Name = "Generic publisher",
                 Scope = new() { Url = "https://www.instagram.com/genericpublisher/" },
                 Limits = new() { PageSize = 1, MaxPages = 4 },
-            }));
+            })).ValueOrThrow();
 
             pipeline.Schedules.Should().BeEmpty();
 
-            var subscription = Value(await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new()
+            var subscription = (await scope.ServiceProvider.GetRequiredService<IDeliveryBroker>().SubscribeAsync(new()
             {
                 TenantId = tenant.Id, PipelineId = pipeline.Id,
-            }));
+            })).ValueOrThrow();
 
             http.Calls.Should().BeEmpty();
             return new(provider, scope, database, clock, http, logs, pipeline.Id, subscription.Id);
@@ -513,11 +510,11 @@ public sealed class InstagramPipelineTests
         public async Task UpdateLimitsAsync(PipelineLimits limits)
         {
             var registry = Services.GetRequiredService<IRegistrationBroker>();
-            var pipeline = Value(await registry.GetPipelineAsync(PipelineId));
-            Value(await registry.UpdatePipelineAsync(PipelineId, new()
+            var pipeline = (await registry.GetPipelineAsync(PipelineId)).ValueOrThrow();
+            (await registry.UpdatePipelineAsync(PipelineId, new()
             {
                 Scope = pipeline.Scope, Schedules = [], Limits = limits,
-            }));
+            })).ValueOrThrow();
         }
 
         public async Task<Guid> QueueAsync()
@@ -525,23 +522,23 @@ public sealed class InstagramPipelineTests
             clock.Advance(TimeSpan.FromHours(1));
             var runs = Services.GetRequiredService<IRunBroker>();
 
-            return Value(await runs.StartAsync(pipelineId)).Id;
+            return (await runs.StartAsync(pipelineId)).ValueOrThrow().Id;
         }
 
         public async Task<Guid> DeclarePublisherAsync(string username)
         {
             var registry = Services.GetRequiredService<IRegistrationBroker>();
-            var source = Value(await registry.Declarer(Services).DeclareContentSourceAsync(new()
+            var source = (await registry.Declarer(Services).DeclareContentSourceAsync(new()
             {
                 Spec = ContentSourceSpecs.Instagram(username) with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync(username) },
                 ModelProcessingModeType = ModelProcessingModeType.Off,
-            }));
+            })).ValueOrThrow();
 
-            return Value(await registry.DeclarePipelineAsync(new()
+            return (await registry.DeclarePipelineAsync(new()
             {
                 ContentSourceId = source.Id, Name = username,
                 Scope = new() { Url = $"https://www.instagram.com/{username}/" }, Limits = new() { MaxItems = 1 },
-            })).Id;
+            })).ValueOrThrow().Id;
         }
 
         public async Task<RunModel> DrainAsync(Guid run)
@@ -554,11 +551,11 @@ public sealed class InstagramPipelineTests
                     break;
             }
 
-            return Value(await Services.GetRequiredService<IRunBroker>().GetAsync(run));
+            return (await Services.GetRequiredService<IRunBroker>().GetAsync(run)).ValueOrThrow();
         }
 
         public async Task<IReadOnlyList<PostModel>> PostsAsync() =>
-            Value(await Services.GetRequiredService<IPostBroker>().ListPostsAsync());
+            (await Services.GetRequiredService<IPostBroker>().ListPostsAsync()).ValueOrThrow();
 
         public async Task AssertSanitizedAsync()
         {

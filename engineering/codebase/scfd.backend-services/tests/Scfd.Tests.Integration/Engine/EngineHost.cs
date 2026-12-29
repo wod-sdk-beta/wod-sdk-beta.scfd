@@ -214,7 +214,7 @@ internal sealed class EngineHost : IAsyncDisposable
         }
     }
 
-    private sealed class NoNetworkClients : IFetchClientFactory
+    internal sealed class NoNetworkClients : IFetchClientFactory
     {
         public HttpClient CreateClient(CookieContainer? cookies = null) => new(new NoNetworkHandler());
     }

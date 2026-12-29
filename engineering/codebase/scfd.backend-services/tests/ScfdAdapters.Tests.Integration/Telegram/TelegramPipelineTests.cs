@@ -34,7 +34,7 @@ public sealed class TelegramPipelineTests
     private const string Newest = "https://t.me/s/demo_channel";
 
     [Fact]
-    public async Task A_run_reads_the_newest_page_then_the_pages_before_it_and_never_more_than_three()
+    public async Task TelegramRun_ShouldReadAtMostThreePagesNewestFirst_WhenOlderPagesExist()
     {
         await using var fixture = await Fixture.StartAsync();
         fixture.Fetcher.Pages[Newest] = Page([18, 19, 20]);
@@ -52,7 +52,7 @@ public sealed class TelegramPipelineTests
         run.Pages.Should().Be(3);
         run.CompletionReasonType.Should().Be(RunReasonType.PageLimit, "older posts exist beyond the third page");
 
-        var posts = Value(await fixture.Posts.ListPostsAsync(100));
+        var posts = (await fixture.Posts.ListPostsAsync(100)).ValueOrThrow();
 
         posts.Should().HaveCount(9);
         posts.SelectMany(post => post.Links).Select(link => link.Url).Should().BeEquivalentTo(
@@ -63,7 +63,7 @@ public sealed class TelegramPipelineTests
     }
 
     [Fact]
-    public async Task An_empty_page_ends_the_run_after_one_request()
+    public async Task TelegramRun_ShouldCompleteAfterOneRequest_WhenThePageIsEmpty()
     {
         await using var fixture = await Fixture.StartAsync();
         fixture.Fetcher.Pages[Newest] = Page([]);
@@ -73,17 +73,17 @@ public sealed class TelegramPipelineTests
         run.Status.Should().Be(RunStatus.Completed);
         fixture.Fetcher.Requests.Should().ContainSingle();
         (run.Captured, run.Unchanged, run.Pages).Should().Be((0, 0, 1));
-        Value(await fixture.Posts.ListPostsAsync(100)).Should().BeEmpty();
+        (await fixture.Posts.ListPostsAsync(100)).ValueOrThrow().Should().BeEmpty();
     }
 
     [Fact]
-    public async Task A_second_run_keeps_unchanged_messages_as_they_were_and_an_edit_is_the_only_new_revision()
+    public async Task TelegramRun_ShouldReviseOnlyTheEditedMessage_WhenRunAgain()
     {
         await using var fixture = await Fixture.StartAsync();
         fixture.Fetcher.Pages[Newest] = Page([1, 2, 3]);
         fixture.Fetcher.Pages[Newest + "?before=1"] = Page([]);
         await fixture.RunAsync();
-        var first = Value(await fixture.Posts.ListPostsAsync(100));
+        var first = (await fixture.Posts.ListPostsAsync(100)).ValueOrThrow();
 
         first.Should().OnlyContain(post => post.Revision == 1);
 
@@ -93,7 +93,7 @@ public sealed class TelegramPipelineTests
 
         (second.NewPosts, second.Captured, second.Unchanged).Should().Be((0, 1, 2), "counters make no revision, the edit makes one");
 
-        var posts = Value(await fixture.Posts.ListPostsAsync(100)).ToDictionary(post => post.Links.Single().Url);
+        var posts = (await fixture.Posts.ListPostsAsync(100)).ValueOrThrow().ToDictionary(post => post.Links.Single().Url);
 
         posts["https://t.me/demo_channel/1"].Revision.Should().Be(1);
         posts["https://t.me/demo_channel/3"].Revision.Should().Be(1);
@@ -102,7 +102,7 @@ public sealed class TelegramPipelineTests
     }
 
     [Fact]
-    public async Task A_challenge_pauses_the_run_and_is_not_read_as_a_preview()
+    public async Task TelegramRun_ShouldPauseWithoutReadingAPreview_WhenChallenged()
     {
         await using var fixture = await Fixture.StartAsync();
         fixture.Fetcher.IsChallenge = true;
@@ -113,7 +113,7 @@ public sealed class TelegramPipelineTests
         run.Captured.Should().Be(0);
         run.FetchOutcomeType.Should().Be(FetchOutcomeType.Challenge);
         run.Status.Should().NotBe(RunStatus.Completed);
-        Value(await fixture.Posts.ListPostsAsync(100)).Should().BeEmpty();
+        (await fixture.Posts.ListPostsAsync(100)).ValueOrThrow().Should().BeEmpty();
     }
 
     private static string Page(long[] ids, int views = 10, long edited = 0)
@@ -139,9 +139,6 @@ public sealed class TelegramPipelineTests
         return $"""<html><body><main class="tgme_main"><div class="tgme_container"><section class="tgme_channel_history js-message_history">{messages}</section></div></main></body></html>""";
     }
 
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
-        ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
-
     private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database, PreviewFetcher fetcher,
         Guid pipelineId) : IAsyncDisposable
     {
@@ -164,21 +161,21 @@ public sealed class TelegramPipelineTests
             await provider.MigrateScfdOnStartupAsync("telegram-fixture");
             var scope = provider.CreateAsyncScope();
             var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-            Value(await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", IsPlatformCredentialsAllowed = false }));
-            var source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new()
+            (await registry.RegisterTenantAsync(new() { Slug = "telegram-fixture", Name = "Telegram fixture", IsPlatformCredentialsAllowed = false })).ValueOrThrow();
+            var source = (await registry.Declarer(provider).DeclareContentSourceAsync(new()
             {
                 Spec = ContentSourceSpecs.Telegram("demo_channel") with { ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("demo_channel") },
                 ModelProcessingModeType = ModelProcessingModeType.Off,
                 RobotsPolicyType = RobotsPolicyType.Obey,
-            }));
+            })).ValueOrThrow();
 
             source.Url.AbsoluteUri.Should().Be("https://t.me/demo_channel");
 
-            var pipeline = Value(await registry.DeclarePipelineAsync(new()
+            var pipeline = (await registry.DeclarePipelineAsync(new()
             {
                 ContentSourceId = source.Id, Scope = new() { Url = Newest }, Name = "Telegram · @demo_channel · Fixture",
                 Limits = new() { MaxPages = 3, MaxItems = 150, MaxRequests = 180, MaxBytes = 30_000_000, MaxDuration = TimeSpan.FromMinutes(10) },
-            }));
+            })).ValueOrThrow();
 
             return new(provider, scope, database, fetcher, pipeline.Id);
         }
@@ -186,21 +183,21 @@ public sealed class TelegramPipelineTests
         internal async Task<RunModel> RunAsync()
         {
             var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
-            var run = Value(await runs.StartAsync(pipelineId));
+            var run = (await runs.StartAsync(pipelineId)).ValueOrThrow();
             var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
             int iterations = 0;
             while (await engine.ProcessNextAsync())
                 if (++iterations > 12)
                     throw new InvalidOperationException("The fixture frontier did not drain.");
 
-            return Value(await runs.GetAsync(run.Id));
+            return (await runs.GetAsync(run.Id)).ValueOrThrow();
         }
 
         internal async Task<IReadOnlyList<string>> HostKeys()
         {
             var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
 
-            return [.. Value(await runs.HostsAsync()).Select(host => host.HostKey).Distinct()];
+            return [.. (await runs.HostsAsync()).ValueOrThrow().Select(host => host.HostKey).Distinct()];
         }
 
         public async ValueTask DisposeAsync()

@@ -30,7 +30,7 @@ public sealed class ContentSourceProcessedTests
         var untagged = await host.SaveAsync("later", "A later post", "Queued, not tagged yet.");
 
         var overview = host.Scoped.GetRequiredService<IContentSourceOverviewBroker>();
-        var page = PostHost.Value(await overview.QueryContentSourceProcessedAsync(host.ContentSourceId, new ContentSourceProcessedQuery()));
+        var page = (await overview.QueryContentSourceProcessedAsync(host.ContentSourceId, new ContentSourceProcessedQuery())).ValueOrThrow();
 
         page.Items.Select(post => post.PostId).Should().Contain(saved.Post.Id).And.NotContain(untagged.Post.Id);
         var tags = page.Items.Single(post => post.PostId == saved.Post.Id).Tags;
@@ -58,15 +58,15 @@ public sealed class ContentSourceProcessedTests
             .Should().Be("failed");
 
         await host.SaveAsync("later", "A later post", "Queued, not tagged yet.");
-        PostHost.Value(await host.Posts.MergeAsync(saved.Post.Id, duplicate.Post.Id));
+        (await host.Posts.MergeAsync(saved.Post.Id, duplicate.Post.Id)).ValueOrThrow();
 
         var overview = host.Scoped.GetRequiredService<IContentSourceOverviewBroker>();
-        var page = PostHost.Value(await overview.QueryContentSourceProcessedAsync(host.ContentSourceId, new ContentSourceProcessedQuery()));
+        var page = (await overview.QueryContentSourceProcessedAsync(host.ContentSourceId, new ContentSourceProcessedQuery())).ValueOrThrow();
 
         page.Items.Should().ContainSingle().Which.Should().Match<ContentSourceProcessedPostModel>(post => post.PostId == saved.Post.Id
             && post.Type == PostType.Event && post.Status == PostStatus.Live && post.Language == "en" && post.PipelineId == null);
 
-        var source = PostHost.Value(await overview.ListOverviewAsync()).Single(row => row.ContentSourceId == host.ContentSourceId);
+        var source = (await overview.ListOverviewAsync()).ValueOrThrow().Single(row => row.ContentSourceId == host.ContentSourceId);
 
         source.ProcessedCount.Should().Be(page.Total).And.Be(1);
         source.PostCount.Should().Be(3);
@@ -86,7 +86,7 @@ public sealed class ContentSourceProcessedTests
         var untagged = await host.SaveAsync("later", "A later post", "Queued, not tagged yet.");
 
         var overview = host.Scoped.GetRequiredService<IContentSourceOverviewBroker>();
-        var details = PostHost.Value(await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id));
+        var details = (await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id)).ValueOrThrow();
 
         details.Post.PostId.Should().Be(saved.Post.Id);
         details.Evidence.Should().BeEmpty("no extraction ran");
@@ -110,7 +110,7 @@ public sealed class ContentSourceProcessedTests
         (await host.Tags.ProcessDueAsync()).Should().Be(1);
 
         var overview = host.Scoped.GetRequiredService<IContentSourceOverviewBroker>();
-        var pass = PostHost.Value(await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id)).Passes.Single();
+        var pass = (await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id)).ValueOrThrow().Passes.Single();
 
         pass.Attempts.Select(attempt => attempt.Outcome).Should().Equal(AiOutcome.Failed, AiOutcome.Succeeded);
         pass.Attempts[0].ErrorKind.Should().Be(AiErrorKind.RateLimited);
@@ -137,7 +137,7 @@ public sealed class ContentSourceProcessedTests
                 host.Clock.Advance(TimeSpan.FromDays(1.1));
             }
 
-            return PostHost.Value(await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id));
+            return (await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id)).ValueOrThrow();
         }
 
         var eleventh = await FailAsync(11);
@@ -149,7 +149,7 @@ public sealed class ContentSourceProcessedTests
             && pass.ErrorType == AiFailureReasonType.BadRequest);
         twelfth.Post.Extraction.Should().Match<ProcessedExtractionModel>(extraction => extraction.IsParked && extraction.FailureCount == 12);
         twelfth.Passes[0].Should().Match<ProcessedPassModel>(pass => !pass.IsParked && pass.FailureCount == 0);
-        var listed = PostHost.Value(await overview.QueryContentSourceProcessedAsync(host.ContentSourceId, new ContentSourceProcessedQuery()));
+        var listed = (await overview.QueryContentSourceProcessedAsync(host.ContentSourceId, new ContentSourceProcessedQuery())).ValueOrThrow();
         listed.Items.Should().ContainSingle().Which.Extraction!.IsParked.Should().BeTrue();
 
         // A new text is tagged again; while that keeps failing, the old answer stays and says its pass was given up.
@@ -160,7 +160,7 @@ public sealed class ContentSourceProcessedTests
             host.Clock.Advance(TimeSpan.FromDays(1.1));
         }
 
-        var stale = PostHost.Value(await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id)).Post.Tags;
+        var stale = (await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id)).ValueOrThrow().Post.Tags;
         stale.Should().Match<ProcessedTagsModel>(tags => tags.Status == ExtractionStatus.Done && !tags.IsCurrent
             && tags.IsParked && tags.FailureCount == 12);
     }

@@ -117,7 +117,7 @@ public abstract class DeliveryVerdictConformance
         var first = FoundBy(context.First);
         var losing = await SelectAsync(context, first with { ContentSources = first.ContentSources with { Exclude = [new SelectorContentSourceRef { PipelineId = context.Second }] } }, "losing");
         var regaining = await SelectAsync(context, first, "regaining");
-        Value(await Delivery.SetSelectorAsync(regaining, new SelectorUpdate { Selector = FoundBy(context.Second) })).Unmatched.Should().Be(1);
+        (await Delivery.SetSelectorAsync(regaining, new SelectorUpdate { Selector = FoundBy(context.Second) })).ValueOrThrow().Unmatched.Should().Be(1);
 
         foreach (int minutes in new[] { 1, 2 })
             await FindAsync(context, context.Second, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(minutes) });
@@ -140,7 +140,7 @@ public abstract class DeliveryVerdictConformance
         var second = await FollowAsync(context, context.Second);
         var run = await AddRunAsync(context.ContentSource, context.Second, WorkType.Refresh);
 
-        var brought = Value(await Posts.SaveCaptureAsync(context.ContentSource, run, Capture("second/another-key"), Envelope("Another key", Fashion)));
+        var brought = (await Posts.SaveCaptureAsync(context.ContentSource, run, Capture("second/another-key"), Envelope("Another key", Fashion))).ValueOrThrow();
         var mark = await FindAsync(context, context.First, Capture("mark"));
 
         (await PollAsync(second, page => page.Data.Count >= 1)).Select(item => (item.PostId, item.Type)).Should().Equal((brought.Post.Id, DeliveryEventType.PostNew));
@@ -156,10 +156,10 @@ public abstract class DeliveryVerdictConformance
         await FindAsync(context, context.First, Capture("found") with { OriginKey = origin });
         var saved = await ImportAsync(context, Capture("imported") with { OriginKey = origin }, Fashion);
         saved.Post.Links.Should().HaveCount(2);
-        var late = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        var late = (await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = context.ContentSource, Name = "late", Scope = new PipelineScope { Url = Address("late") },
-        })).Id;
+        })).ValueOrThrow().Id;
         var found = FoundBy(context.First);
 
         var subscription = await SelectAsync(context,
@@ -177,11 +177,11 @@ public abstract class DeliveryVerdictConformance
         var capture = Capture("excluded") with { OriginKey = origin };
         await FindAsync(context, context.First, Capture("kept") with { OriginKey = origin });
         (await FindAsync(context, context.First, capture)).Post.Links.Should().HaveCount(2);
-        var subscription = Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = context.Tenant, Name = "excluding", BackfillModeType = BackfillModeType.None,
             Selector = new SubscriptionSelector { ContentSources = new SelectorContentSources { Exclude = [new SelectorContentSourceRef { PipelineId = context.Second }] } },
-        })).Id;
+        })).ValueOrThrow().Id;
 
         (await FindAsync(context, context.Second, capture with { CapturedAtUtc = capture.CapturedAtUtc.AddMinutes(1) })).IsUpdated.Should().BeFalse();
         var mark = await FindAsync(context, context.First, Capture("mark"));
@@ -198,7 +198,7 @@ public abstract class DeliveryVerdictConformance
         var first = await FollowAsync(context, context.First);
         var capture = Capture("second/brought");
         var run = await AddRunAsync(context.ContentSource, context.Second, WorkType.Refresh);
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, run, capture, Envelope(capture.ContentProjection, Fashion)));
+        (await Posts.SaveCaptureAsync(context.ContentSource, run, capture, Envelope(capture.ContentProjection, Fashion))).ValueOrThrow();
 
         await ImportAsync(context, capture, Fashion);
         var mark = await FindAsync(context, context.First, Capture("mark"));
@@ -242,8 +242,8 @@ public abstract class DeliveryVerdictConformance
         var loser = await ImportAsync(context, Later(Capture("loser"), minutes: 1), Fashion);
         var subscription = await FollowAsync(context, context.First, "tag:" + Sports);
 
-        var merge = Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
-        Value(await Posts.UnmergeAsync(merge.Id));
+        var merge = (await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id)).ValueOrThrow();
+        (await Posts.UnmergeAsync(merge.Id)).ValueOrThrow();
 
         (await PollAsync(subscription, page => page.Data.Count >= 4)).Select(item => (item.PostId, item.Type, item.Revision)).Should().Equal(
             (survivor.Post.Id, DeliveryEventType.PostNew, 1), (survivor.Post.Id, DeliveryEventType.PostUnmatched, 2),
@@ -258,11 +258,11 @@ public abstract class DeliveryVerdictConformance
         var survivor = await ImportAsync(context, Capture("survivor"), Fashion);
         var loser = await ImportAsync(context, Capture("loser"), Fashion);
         var subscription = await SelectAsync(context, Tagged("style-fashion"));
-        Value(await Delivery.SetSelectorAsync(subscription, new SelectorUpdate { Selector = FoundBy(context.First) with { Topics = ["marathon"] } })).Unmatched.Should().Be(2);
-        var merge = Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
-        Value(await Delivery.SetSelectorAsync(subscription, new SelectorUpdate { Selector = FoundBy(context.First) })).Rematched.Should().Be(1, "a merged post is not judged");
+        (await Delivery.SetSelectorAsync(subscription, new SelectorUpdate { Selector = FoundBy(context.First) with { Topics = ["marathon"] } })).ValueOrThrow().Unmatched.Should().Be(2);
+        var merge = (await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id)).ValueOrThrow();
+        (await Delivery.SetSelectorAsync(subscription, new SelectorUpdate { Selector = FoundBy(context.First) })).ValueOrThrow().Rematched.Should().Be(1, "a merged post is not judged");
 
-        Value(await Posts.UnmergeAsync(merge.Id));
+        (await Posts.UnmergeAsync(merge.Id)).ValueOrThrow();
 
         var events = (await PollAsync(subscription, page => page.Data.Count(item => item.PostId == loser.Post.Id) >= 5)).Where(item => item.PostId == loser.Post.Id).ToList();
         events.Select(item => item.Type).Should().Equal(DeliveryEventType.PostNew, DeliveryEventType.PostUnmatched, DeliveryEventType.PostMerged,
@@ -279,7 +279,7 @@ public abstract class DeliveryVerdictConformance
         var loser = await ImportAsync(context, Capture("loser"), Fashion);
         var survivor = await ImportAsync(context, Later(Capture("survivor"), minutes: 1), Fashion);
 
-        Value(await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id));
+        (await Posts.MergeAsync(survivor.Post.Id, loser.Post.Id)).ValueOrThrow();
         var mark = await ImportAsync(context, Capture("mark"));
 
         var events = (await PollAsync(quiet, page => page.Data.Any(item => item.PostId == mark.Post.Id))).Where(item => item.PostId == survivor.Post.Id).ToList();
@@ -294,7 +294,7 @@ public abstract class DeliveryVerdictConformance
     {
         var context = await ContextAsync();
         var lister = await SourceAsync();
-        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = lister })).Id;
+        var pipeline = (await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = lister })).ValueOrThrow().Id;
         var subscription = await FollowAsync(context, pipeline);
         string origin = "urn:ad:" + Guid.NewGuid().ToString("N");
         var saved = await ImportAsync(context, Capture("checked") with { OriginKey = origin });
@@ -310,13 +310,13 @@ public abstract class DeliveryVerdictConformance
     /// <summary>Declares a checked source with two pipelines, the second limited to the <c>second/</c> path.</summary>
     private async Task<Context> ContextAsync()
     {
-        var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "verdicts-" + unique, Name = "Verdict conformance" })).Id;
+        var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "verdicts-" + unique, Name = "Verdict conformance" })).ValueOrThrow().Id;
         var source = await SourceAsync();
-        async Task<Guid> DeclareAsync(string name, bool isRestricted) => Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        async Task<Guid> DeclareAsync(string name, bool isRestricted) => (await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = source, Name = name, Scope = new PipelineScope { Url = Address(name), IsRestrictedToPath = isRestricted },
             Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) }],
-        })).Id;
+        })).ValueOrThrow().Id;
 
         return new Context(tenant, source, await DeclareAsync("first", isRestricted: false), await DeclareAsync("second", isRestricted: true));
     }
@@ -325,22 +325,22 @@ public abstract class DeliveryVerdictConformance
     {
         string host = Guid.NewGuid().ToString("N") + ".example";
 
-        return Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        return (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
-        })).Id;
+        })).ValueOrThrow().Id;
     }
 
-    private async Task<Guid> FollowAsync(Context context, Guid pipeline, string? filter = null) => Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
+    private async Task<Guid> FollowAsync(Context context, Guid pipeline, string? filter = null) => (await Delivery.SubscribeAsync(new SubscriptionDeclaration
     {
         TenantId = context.Tenant, PipelineId = pipeline, FilterKey = filter,
-    })).Id;
+    })).ValueOrThrow().Id;
 
-    private async Task<Guid> SelectAsync(Context context, SubscriptionSelector selector, string name = "selected") => Value(await Delivery.SubscribeAsync(new SubscriptionDeclaration
+    private async Task<Guid> SelectAsync(Context context, SubscriptionSelector selector, string name = "selected") => (await Delivery.SubscribeAsync(new SubscriptionDeclaration
     {
         TenantId = context.Tenant, Name = name, Selector = selector.ContentSources.Include.Count > 0 ? selector
             : selector with { ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = context.ContentSource }] } },
-    })).Id;
+    })).ValueOrThrow().Id;
 
     private static SubscriptionSelector FoundBy(Guid pipeline) =>
         new() { ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { PipelineId = pipeline }] } };
@@ -348,15 +348,15 @@ public abstract class DeliveryVerdictConformance
     private static SubscriptionSelector Tagged(string domain) => new() { Domains = [new SelectorDomain { Key = domain }] };
 
     /// <summary>Saves a capture as a capture run of the pipeline does.</summary>
-    private async Task<CaptureSaveResult> FindAsync(Context context, Guid pipeline, Capture capture) => Value(await Posts.SaveCaptureAsync(context.ContentSource,
-        await AddRunAsync(context.ContentSource, pipeline, WorkType.Capture), capture, Envelope(capture.ContentProjection, Fashion)));
+    private async Task<CaptureSaveResult> FindAsync(Context context, Guid pipeline, Capture capture) => (await Posts.SaveCaptureAsync(context.ContentSource,
+        await AddRunAsync(context.ContentSource, pipeline, WorkType.Capture), capture, Envelope(capture.ContentProjection, Fashion))).ValueOrThrow();
 
     /// <summary>Saves a capture as an import does: without a run.</summary>
     private async Task<CaptureSaveResult> ImportAsync(Context context, Capture capture, params string[] tags) =>
-        Value(await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope(capture.ContentProjection, tags)));
+        (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope(capture.ContentProjection, tags))).ValueOrThrow();
 
-    private async Task RemoveAsync(Context context, string key, PostStatus expected) => Value(await Posts.ObserveLinkAsync(context.ContentSource,
-        new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).Status.Should().Be(expected);
+    private async Task RemoveAsync(Context context, string key, PostStatus expected) => (await Posts.ObserveLinkAsync(context.ContentSource,
+        new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).ValueOrThrow().Status.Should().Be(expected);
 
     // A long transaction anywhere on the server holds new events back, so a busy machine needs longer than the events do.
     private async Task<IReadOnlyList<DeliveryEvent>> PollAsync(Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready)
@@ -364,9 +364,10 @@ public abstract class DeliveryVerdictConformance
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
-            var page = Value(await Delivery.PullAsync(subscriptionId));
+            var page = (await Delivery.PullAsync(subscriptionId)).ValueOrThrow();
 
-            if (ready(page) || elapsed.Elapsed > TimeSpan.FromSeconds(60)) return page.Data;
+            if (ready(page)) return page.Data;
+            if (elapsed.Elapsed > TimeSpan.FromSeconds(60)) throw new TimeoutException($"No awaited page within a minute; the last one held {page.Data.Count} events.");
 
             await Task.Delay(50);
         }
@@ -395,6 +396,5 @@ public abstract class DeliveryVerdictConformance
     private static string Item(Guid postId, int revision, string typeAndSuffix) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{typeAndSuffix}"))).ToLowerInvariant();
 
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private sealed record Context(Guid Tenant, Guid ContentSource, Guid First, Guid Second);
 }

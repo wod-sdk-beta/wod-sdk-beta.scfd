@@ -55,75 +55,75 @@ public sealed class OlxPipelineTests
         await provider.MigrateScfdOnStartupAsync("olx-fixture");
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        Guid tenant = Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).Id;
-        Guid source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
+        Guid tenant = (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).ValueOrThrow().Id;
+        Guid source = (await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { Key = new(OlxConstants.SourceKey), ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             // OLX's robots.txt disallows the filter this test follows across pages.
             ModelProcessingModeType = ModelProcessingModeType.Off, RobotsPolicyType = RobotsPolicyType.Ignore,
-        })).Id;
-        Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
+        })).ValueOrThrow().Id;
+        Guid pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = source, Name = "OLX fixture",
             Scope = new() { Url = "https://www.olx.uz/oz/elektronika/?q=desk&search%5Bfilter_float_price%3Ato%5D=10000000" },
             Limits = new() { MaxPages = 10, MaxItems = 10, MaxRequests = 20 },
             Schedules = [new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Manual }],
-        })).Id;
+        })).ValueOrThrow().Id;
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
-        Guid subscription = Value(await delivery.SubscribeAsync(new SubscriptionDeclaration
+        Guid subscription = (await delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = tenant, PipelineId = pipeline,
-        })).Id;
+        })).ValueOrThrow().Id;
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
-        Guid firstRun = Value(await runs.StartAsync(pipeline)).Id;
+        Guid firstRun = (await runs.StartAsync(pipeline)).ValueOrThrow().Id;
         await Drain(engine, clock);
 
-        Value(await runs.GetAsync(firstRun)).Status.Should().Be(RunStatus.Completed);
+        (await runs.GetAsync(firstRun)).ValueOrThrow().Status.Should().Be(RunStatus.Completed);
         fetcher.Calls.Where(uri => !uri.AbsolutePath.Contains("/d/", StringComparison.Ordinal)).Should().HaveCount(2);
         Uri.UnescapeDataString(fetcher.Calls.Single(uri => uri.Query.Contains("page=2", StringComparison.Ordinal)).Query)
             .Should().Contain("q=desk").And.Contain("search[filter_float_price:to]=10000000");
 
-        IReadOnlyList<PostModel> captured = Value(await posts.ListPostsAsync());
+        IReadOnlyList<PostModel> captured = (await posts.ListPostsAsync()).ValueOrThrow();
 
         captured.Should().HaveCount(2);
         captured.Should().OnlyContain(post => post.Base.Type == PostType.Listing);
         captured.SelectMany(post => post.Links).Select(link => link.ExternalKey).Should().BeEquivalentTo("Ab12", "Cd34");
 
-        var delivered = Value(await delivery.PullAsync(subscription));
+        var delivered = (await delivery.PullAsync(subscription)).ValueOrThrow();
 
         delivered.Data.Should().HaveCount(2);
         delivered.Data.Should().OnlyContain(item => item.Type == DeliveryEventType.PostNew);
 
         clock.Advance(TimeSpan.FromHours(7));
         fetcher.State = "unknown";
-        Guid unknown = Value(await runs.StartAsync(pipeline, WorkType.Check)).Id;
+        Guid unknown = (await runs.StartAsync(pipeline, WorkType.Check)).ValueOrThrow().Id;
         await Drain(engine, clock);
 
-        Value(await runs.GetAsync(unknown)).Failed.Should().Be(2);
-        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.Single().CheckCount == 1);
+        (await runs.GetAsync(unknown)).ValueOrThrow().Failed.Should().Be(2);
+        (await posts.ListPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.Single().CheckCount == 1);
 
         clock.Advance(TimeSpan.FromHours(7));
         fetcher.State = "inactive";
-        Guid firstMissing = Value(await runs.StartAsync(pipeline, WorkType.Check)).Id;
+        Guid firstMissing = (await runs.StartAsync(pipeline, WorkType.Check)).ValueOrThrow().Id;
         await Drain(engine, clock);
 
-        Value(await runs.GetAsync(firstMissing)).Status.Should().Be(RunStatus.Completed);
-        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.Status == PostStatus.Suspect);
+        (await runs.GetAsync(firstMissing)).ValueOrThrow().Status.Should().Be(RunStatus.Completed);
+        (await posts.ListPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Suspect);
 
         clock.Advance(TimeSpan.FromHours(7));
-        Value(await runs.StartAsync(pipeline, WorkType.Check));
+        (await runs.StartAsync(pipeline, WorkType.Check)).ValueOrThrow();
         await Drain(engine, clock);
 
-        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.Status == PostStatus.Gone);
+        (await posts.ListPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Gone);
 
         clock.Advance(TimeSpan.FromHours(7));
         fetcher.State = "active";
-        Value(await runs.StartAsync(pipeline, WorkType.Check));
+        (await runs.StartAsync(pipeline, WorkType.Check)).ValueOrThrow();
         await Drain(engine, clock);
 
-        Value(await posts.ListPostsAsync()).Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.Single().Status == LinkStatus.Relisted);
+        (await posts.ListPostsAsync()).ValueOrThrow().Should().OnlyContain(post => post.Status == PostStatus.Live && post.Links.Single().Status == LinkStatus.Relisted);
     }
 
     [Theory]
@@ -152,19 +152,19 @@ public sealed class OlxPipelineTests
         await provider.MigrateScfdOnStartupAsync("olx-fixture");
         await using var scope = provider.CreateAsyncScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        Value(await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" }));
-        Guid source = Value(await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
+        (await registry.RegisterTenantAsync(new TenantRegistration { Slug = "olx-test", Name = "OLX test" })).ValueOrThrow();
+        Guid source = (await registry.Declarer(provider).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web("www.olx.uz", ContentSourceReadMethod.Sitemap) with { Key = new(OlxConstants.SourceKey), ContentPublisherKey = await registry.Declarer().PublisherKeyAsync("www.olx.uz") },
             ModelProcessingModeType = ModelProcessingModeType.Off,
-        })).Id;
-        Guid pipeline = Value(await registry.DeclarePipelineAsync(new PipelineDeclaration
+        })).ValueOrThrow().Id;
+        Guid pipeline = (await registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = source, Name = "OLX rent fixture",
             Scope = new() { Url = "https://www.olx.uz/oz/elektronika/?q=flat" },
             Limits = new() { MaxPages = 10, MaxItems = 10, MaxRequests = 20 },
-        })).Id;
-        Value(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline));
+        })).ValueOrThrow().Id;
+        (await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline)).ValueOrThrow();
 
         await Drain(scope.ServiceProvider.GetRequiredService<ScfdEngine>(), clock);
 
@@ -187,12 +187,6 @@ public sealed class OlxPipelineTests
 
             if (!await engine.ProcessNextAsync()) break;
         }
-    }
-
-    private static T Value<T>(Result<T> result) where T : notnull
-    {
-        return result is Result<T>.Success success ? success.Value
-            : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     }
 
     private sealed class FixtureFetcher(FakeTimeProvider clock) : IPageFetcher

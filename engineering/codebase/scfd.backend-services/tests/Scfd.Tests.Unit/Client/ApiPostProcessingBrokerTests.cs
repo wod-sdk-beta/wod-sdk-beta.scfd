@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -18,7 +17,7 @@ public sealed class ApiPostProcessingBrokerTests
     {
         var post = Guid.NewGuid();
         var source = Guid.NewGuid();
-        var handler = new StubHandler($$"""
+        var handler = new StubHandler(HttpStatusCode.OK, $$"""
             {"data":[{"captureId":"{{Guid.NewGuid()}}","contentSourceId":"{{source}}","linkId":"{{Guid.NewGuid()}}",
               "runId":"{{Guid.NewGuid()}}","processor":"event@1","isCurrent":true,"runStatus":"completed","output":{"title":"Fair"}
             }]}
@@ -44,17 +43,5 @@ public sealed class ApiPostProcessingBrokerTests
         await broker.ListAsync(post, 5, source);
 
         handler.Paths[^1].Should().Be($"/api/posts/{post}/processing?limit=5&contentSourceId={source}");
-    }
-
-    /// <summary>Answers every request with one canned body and remembers each path.</summary>
-    private sealed class StubHandler(string body) : HttpMessageHandler
-    {
-        public List<string> Paths { get; } = [];
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Paths.Add(request.RequestUri!.PathAndQuery);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
-        }
     }
 }

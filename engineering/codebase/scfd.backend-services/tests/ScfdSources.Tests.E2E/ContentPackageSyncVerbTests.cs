@@ -76,8 +76,8 @@ public sealed class ContentPackageSyncVerbTests
         var absent = await declarer.DeclareSiteAsync("absent.example");
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
-        var acceptedPipeline = Value(await registry.DeclarePipelineAsync(new() { ContentSourceId = accepted.Id, Name = "Accepted" }));
-        var absentPipeline = Value(await registry.DeclarePipelineAsync(new() { ContentSourceId = absent.Id, Name = "Absent" }));
+        var acceptedPipeline = (await registry.DeclarePipelineAsync(new() { ContentSourceId = accepted.Id, Name = "Accepted" })).ValueOrThrow();
+        var absentPipeline = (await registry.DeclarePipelineAsync(new() { ContentSourceId = absent.Id, Name = "Absent" })).ValueOrThrow();
         host.Services.GetRequiredService<EligibleContentSources>().Publish([]);
         sync.Accepted = [accepted.Id];
 
@@ -313,8 +313,8 @@ public sealed class ContentPackageSyncVerbTests
         await using var host = await SyncGateHost.BuildAsync(sync, null, "internal", null, null);
         var accepted = await new HostSourceDeclarer(host.Services).DeclareSiteAsync("accepted.example");
         using var scope = host.Services.CreateScope();
-        var pipeline = Value(await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>()
-            .DeclarePipelineAsync(new() { ContentSourceId = accepted.Id, Name = "Accepted" }));
+        var pipeline = (await scope.ServiceProvider.GetRequiredService<IRegistrationBroker>()
+            .DeclarePipelineAsync(new() { ContentSourceId = accepted.Id, Name = "Accepted" })).ValueOrThrow();
         sync.Accepted = [accepted.Id];
         sync.Thrown = new InvalidOperationException(RawText);
 
@@ -365,19 +365,14 @@ public sealed class ContentPackageSyncVerbTests
         return text;
     }
 
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new InvalidOperationException(((Result<T>.Failure)result).Error.Message);
-
-    private static async Task<(int Exit, string Output, string Error)> RunAsync(
+    private static Task<(int Exit, string Output, string Error)> RunAsync(
         Func<IServiceProvider, IReadOnlyList<string>, TextWriter, TextWriter, CancellationToken, Task<int>> verb,
         WebApplication host, string commandLine)
     {
-        using var output = new StringWriter();
-        using var error = new StringWriter();
         string[] arguments = commandLine.Split(' ');
         // A command line that names the verb first stands for the process arguments; the verb receives what follows.
-        int exit = await verb(host.Services, arguments[0] is "ocharo" or "marketplace" or "pipelines" ? arguments[1..] : arguments, output, error, CancellationToken.None);
+        string[] received = arguments[0] is "ocharo" or "marketplace" or "pipelines" ? arguments[1..] : arguments;
 
-        return (exit, output.ToString(), error.ToString());
+        return VerbOutput.CaptureAsync((output, error) => verb(host.Services, received, output, error, CancellationToken.None));
     }
 }

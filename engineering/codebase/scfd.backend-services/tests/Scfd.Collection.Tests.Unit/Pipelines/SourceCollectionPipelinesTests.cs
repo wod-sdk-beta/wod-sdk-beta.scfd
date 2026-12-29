@@ -56,8 +56,8 @@ public sealed class SourceCollectionPipelinesTests
         await using var provider = Provider();
         var pipelines = provider.GetRequiredService<ISourceCollectionPipelines>();
 
-        var first = Value(await pipelines.RunAsync(Name));
-        var second = Value(await pipelines.RunAsync(Name));
+        var first = (await pipelines.RunAsync(Name)).ValueOrThrow();
+        var second = (await pipelines.RunAsync(Name)).ValueOrThrow();
 
         first.Should().BeEquivalentTo(new { Pages = 2, Items = 3, Handled = 3, Skipped = 0, Failed = 0, IsComplete = true });
         log.Items.Select(item => item.Detail!.Capture.ExternalKey).Should().Equal("1", "2", "3");
@@ -74,7 +74,7 @@ public sealed class SourceCollectionPipelinesTests
         await pipelines.RunAsync(Name);
 
         pages.Page(TestRegistry.Catalog, $"item {TestRegistry.Ad("1")} One-cheaper\nitem {TestRegistry.Ad("2")} Two");
-        var run = Value(await pipelines.RunAsync(Name));
+        var run = (await pipelines.RunAsync(Name)).ValueOrThrow();
 
         run.Handled.Should().Be(1);
         log.Items.Last().Summary.Title.Should().Be("One-cheaper");
@@ -88,7 +88,7 @@ public sealed class SourceCollectionPipelinesTests
             [$"Sources:Pipelines:{Name}:MaxPages"] = "1", [$"Sources:Pipelines:{Name}:Details"] = "false",
         });
 
-        var run = Value(await provider.GetRequiredService<ISourceCollectionPipelines>().RunAsync(Name));
+        var run = (await provider.GetRequiredService<ISourceCollectionPipelines>().RunAsync(Name)).ValueOrThrow();
 
         run.Should().BeEquivalentTo(new { Pages = 1, Handled = 2, IsComplete = false });
         log.Items.Should().OnlyContain(item => item.Detail == null);
@@ -102,9 +102,9 @@ public sealed class SourceCollectionPipelinesTests
         await using var provider = Provider();
         var pipelines = provider.GetRequiredService<ISourceCollectionPipelines>();
 
-        var first = Value(await pipelines.RunAsync(Name));
+        var first = (await pipelines.RunAsync(Name)).ValueOrThrow();
         pages.Page(TestRegistry.Ad("2"), "ad 2");
-        var second = Value(await pipelines.RunAsync(Name));
+        var second = (await pipelines.RunAsync(Name)).ValueOrThrow();
 
         first.Failed.Should().Be(1);
         first.Handled.Should().Be(2);
@@ -120,7 +120,7 @@ public sealed class SourceCollectionPipelinesTests
         fetcher = new PacedPages(pages, TimeSpan.FromSeconds(45));
         await using var provider = Provider();
 
-        var run = Value(await provider.GetRequiredService<ISourceCollectionPipelines>().RunAsync(Name));
+        var run = (await provider.GetRequiredService<ISourceCollectionPipelines>().RunAsync(Name)).ValueOrThrow();
 
         run.Should().BeEquivalentTo(new { Pages = 2, Items = 3, Handled = 3, Failed = 0, IsComplete = true });
         (waits.Now - started).Should().Be(TimeSpan.FromSeconds(5 * 45), "each of the two catalog pages and three ads waited for its start once");
@@ -237,12 +237,6 @@ public sealed class SourceCollectionPipelinesTests
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
         provider.GetRequiredKeyedService<ISourceCollectionBroker>(TestRegistry.Key).ModeType.Should().Be(SourceCollectionModeType.BrowserRendered);
         provider.GetServices<ISourceCollectionBroker>().Should().ContainSingle();
-    }
-
-    private static T Value<T>(Result<T> result) where T : notnull
-    {
-        result.Should().BeOfType<Result<T>.Success>(result is Result<T>.Failure failure ? failure.Error.Message : string.Empty);
-        return ((Result<T>.Success)result).Value;
     }
 
     private static AppError Error<T>(Result<T> result) where T : notnull

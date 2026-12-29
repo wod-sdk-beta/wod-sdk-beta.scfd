@@ -111,30 +111,27 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
 
     /// <summary>Makes every stored source eligible, as a committed sync does.</summary>
     internal async Task AcceptAsync() =>
-        Eligible.Publish(Value(await registry.ListContentSourcesAsync()).Select(source => source.Id));
+        Eligible.Publish((await registry.ListContentSourcesAsync()).ValueOrThrow().Select(source => source.Id));
 
     /// <summary>Applies a source's pipeline plan when this host loads the source.</summary>
     private async Task PlanAsync(PipelinePlanDeclaration plan)
     {
-        if (Value(await registry.ListContentSourcesAsync()).Any(source => source.Key == plan.ContentSourceKey.Value))
+        if ((await registry.ListContentSourcesAsync()).ValueOrThrow().Any(source => source.Key == plan.ContentSourceKey.Value))
             registry.ApplyPlan(plan);
     }
 
     private async Task StoreAsync(string publisherKey, string publisherName, string description, ContentSourceSpec spec)
     {
-        Value(await registry.DeclareContentPublisherAsync(new ContentPublisherSpec
+        (await registry.DeclareContentPublisherAsync(new ContentPublisherSpec
         {
             Key = new OrganizationKey(publisherKey), Name = publisherName, Description = description, Logo = ContentPublisherTestLogo.Svg,
-        }));
-        Value(await registry.DeclareContentSourceAsync(new ContentSourceRegistration
+        })).ValueOrThrow();
+        (await registry.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = spec with { ContentPublisherKey = new OrganizationKey(publisherKey) },
             ModelProcessingModeType = ModelProcessingModeType.Off,
-        }));
+        })).ValueOrThrow();
     }
-
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success
-        ? success.Value : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
 
     /// <summary>Turns the rows the store's rule allows on in the fake registry and keeps every other value.</summary>
     private sealed class FakeSchedules(FakeRegistrationBroker registry) : IPipelineScheduleService

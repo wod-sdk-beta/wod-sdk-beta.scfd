@@ -34,12 +34,12 @@ public sealed class PostExtractionTests
     public async Task EventSelector_ShouldDeliverAnUnknownKindCapture_AfterAConfirmedEventExtraction()
     {
         await using var host = await StartAsync(Want("event", "style-fashion"));
-        var subscription = PostHost.Value(await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
+        var subscription = (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, Name = "fashion-events",
             Schema = PostEnvelopeConstants.EventSchema,
             Selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event], Topics = ["textile"] },
-        }));
+        })).ValueOrThrow();
         var capture = PostStoreTests.Envelope(Title, Text) with { Type = null };
         var saved = await host.SaveAsync("fw", host.ContentSourceId, "mstar.uz", capture, $"{Title}\n{Text}");
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(topics: ["textile"])));
@@ -51,7 +51,7 @@ public sealed class PostExtractionTests
         host.Caller.Enqueue(ScriptedAiModelCaller.Answer(EventAnswer()));
         (await Extraction(host).ProcessDueAsync()).Should().Be(1);
 
-        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
+        var post = (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow();
 
         post.Base.Type.Should().Be(PostType.Event);
         (await host.ScalarAsync<long>("""
@@ -102,7 +102,7 @@ public sealed class PostExtractionTests
         }
 
         var overview = host.Scoped.GetRequiredService<IContentSourceOverviewBroker>();
-        var details = PostHost.Value(await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id));
+        var details = (await overview.GetContentSourceProcessedPostAsync(host.ContentSourceId, saved.Post.Id)).ValueOrThrow();
 
         details.Post.Language.Should().Be("en");
         details.Post.Extraction!.Event!.Languages.Should().Equal("uz", "ru");
@@ -110,7 +110,7 @@ public sealed class PostExtractionTests
         (await WorkAsync(host, saved.Post.Id, "extract-event")).Should().Be(0);
         (await Extraction(host).ProcessDueAsync()).Should().Be(0);
 
-        var post = PostHost.Value(await host.Posts.GetPostAsync(saved.Post.Id));
+        var post = (await host.Posts.GetPostAsync(saved.Post.Id)).ValueOrThrow();
 
         post.Revision.Should().Be(3, "the tags raised one revision; the answer's kind and estimated dates the next");
         post.Base.FormatType.Should().Be("runway");

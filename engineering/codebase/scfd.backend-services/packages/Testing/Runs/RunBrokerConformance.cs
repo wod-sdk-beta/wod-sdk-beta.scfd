@@ -4,6 +4,7 @@ using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Scfd.Pipelines;
 using WoD.Sdk.Beta.Be.Scfd.Registration;
 using WoD.Sdk.Beta.Be.Scfd.Runs;
+using WoD.Sdk.Beta.Be.Scfd.Runs.Enums;
 using WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 using WoD.Sdk.Beta.Be.Scfd.Sources;
 using WoD.Sdk.Beta.Be.Scfd.Tenants;
@@ -38,6 +39,12 @@ public abstract class RunBrokerConformance
     /// <param name="isLoaded">Whether the host loads its package.</param>
     protected abstract void SetLoaded(Guid contentSourceId, bool isLoaded);
 
+    /// <summary>Pauses a whole host as a refused fetch leaves it, a challenge as its reason and no lane paused.</summary>
+    /// <param name="hostKey">The host.</param>
+    /// <param name="until">When the pause ends.</param>
+    /// <returns>A task that completes when the pause is readable.</returns>
+    protected abstract Task SeedHostPauseAsync(string hostKey, DateTimeOffset until);
+
     /// <summary>A source's runs page newest first across its pipelines; equal queue times follow the run id.</summary>
     [Fact]
     public async Task ListByContentSource_ShouldPageNewestFirstAcrossPipelines_WithoutSkippingOrRepeatingTiedRuns()
@@ -54,7 +61,7 @@ public abstract class RunBrokerConformance
         string? token = null;
         do
         {
-            var page = Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageToken = token, PageSize = 5 }));
+            var page = (await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageToken = token, PageSize = 5 })).ValueOrThrow();
             page.PageSize.Should().Be(5);
             page.TotalCount.Should().Be(12);
             read.AddRange(page.Items.Select(run => run.Id));
@@ -87,8 +94,8 @@ public abstract class RunBrokerConformance
         await SeedRunsAsync(seeds);
         await SeedRunsAsync([Seed(other, other.Pipelines[0], SeedStart, RunStatus.Failed, RunReasonType.ExecutionFailed)]);
 
-        async Task<ContentSourceRunPage> ReadAsync(Guid? pipeline = null, bool? attention = null) => Value(await Runs.ListByContentSourceAsync(
-            context.ContentSource, new ContentSourceRunQuery { PipelineId = pipeline, IsAttentionNeeded = attention, PageSize = ContentSourceRunQuery.MaxPageSize }));
+        async Task<ContentSourceRunPage> ReadAsync(Guid? pipeline = null, bool? attention = null) => (await Runs.ListByContentSourceAsync(
+            context.ContentSource, new ContentSourceRunQuery { PipelineId = pipeline, IsAttentionNeeded = attention, PageSize = ContentSourceRunQuery.MaxPageSize })).ValueOrThrow();
         Guid[] Newest(Func<RunModel, bool> keep) =>
             [.. seeds.Where(keep).OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id)];
 
@@ -152,8 +159,8 @@ public abstract class RunBrokerConformance
             string? token = null;
             do
             {
-                var page = Value(await Runs.ListByContentSourceAsync(context.ContentSource,
-                    new ContentSourceRunQuery { IsAttentionNeeded = attention, PageToken = token, PageSize = ContentSourceRunQuery.MaxPageSize }));
+                var page = (await Runs.ListByContentSourceAsync(context.ContentSource,
+                    new ContentSourceRunQuery { IsAttentionNeeded = attention, PageToken = token, PageSize = ContentSourceRunQuery.MaxPageSize })).ValueOrThrow();
                 ids.AddRange(page.Items.Select(run => run.Id));
                 token = page.NextPageToken;
             }
@@ -166,7 +173,7 @@ public abstract class RunBrokerConformance
 
         (await ReadAllAsync(true)).Should().BeEquivalentTo(matches);
         (await ReadAllAsync(false)).Should().BeEquivalentTo(seeds.Select(run => run.Id).Except(matches));
-        var counts = Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery())).Counts;
+        var counts = (await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery())).ValueOrThrow().Counts;
         counts.All.Should().Be(seeds.Length);
         counts.NeedsAttention.Should().Be(matches.Length);
     }
@@ -180,7 +187,7 @@ public abstract class RunBrokerConformance
             Seed(context, context.Pipelines[0], SeedStart.AddMinutes(index), RunStatus.Completed, RunReasonType.Exhausted))]);
 
         async Task<ContentSourceRunPage> ReadAsync(int? size, string? token = null) =>
-            Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageSize = size, PageToken = token }));
+            (await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageSize = size, PageToken = token })).ValueOrThrow();
 
         var first = await ReadAsync(null);
         first.PageSize.Should().Be(ContentSourceRunQuery.DefaultPageSize);
@@ -204,12 +211,12 @@ public abstract class RunBrokerConformance
         var context = await ContentSourceContextAsync(1);
         await SeedRunsAsync([Seed(context, context.Pipelines[0], SeedStart, RunStatus.Completed, RunReasonType.Exhausted),
             Seed(context, context.Pipelines[0], SeedStart.AddMinutes(1), RunStatus.Completed, RunReasonType.Exhausted)]);
-        var token = Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageSize = 1 })).NextPageToken!;
+        var token = (await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageSize = 1 })).ValueOrThrow().NextPageToken!;
 
         Error(await Runs.ListByContentSourceAsync(Guid.NewGuid(), new ContentSourceRunQuery())).Type.Should().Be(AppErrorType.NotFound);
         foreach (var bad in new[] { "not a token!", token[..^4], PageTokenMapper.Encode(["yesterday", 7]), PageTokenMapper.Encode([SeedStart]) })
             Error(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageToken = bad })).Type.Should().Be(AppErrorType.Validation, bad);
-        Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageToken = token })).Items.Should().ContainSingle()
+        (await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery { PageToken = token })).ValueOrThrow().Items.Should().ContainSingle()
             .Which.QueuedAtUtc.Should().Be(SeedStart);
     }
 
@@ -232,11 +239,11 @@ public abstract class RunBrokerConformance
         await SeedRunsAsync(seeds);
 
         async Task<ContentSourceRunPage> ReadAsync(DateTimeOffset? start, DateTimeOffset? end, bool? attention = null, Guid? pipeline = null,
-            string? pageToken = null, int? size = null) => Value(await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery
+            string? pageToken = null, int? size = null) => (await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery
             {
                 From = start, To = end, IsAttentionNeeded = attention, PipelineId = pipeline, PageToken = pageToken,
                 PageSize = size ?? ContentSourceRunQuery.MaxPageSize,
-            }));
+            })).ValueOrThrow();
         static Guid[] Newest(params RunModel[] runs) =>
             [.. runs.OrderByDescending(run => run.QueuedAtUtc).ThenByDescending(run => run.Id).Select(run => run.Id)];
 
@@ -279,16 +286,16 @@ public abstract class RunBrokerConformance
     public async Task Start_ShouldJoinAnActiveRun_WithoutExecutingIt()
     {
         var context = await ContextAsync();
-        var first = Value(await Runs.StartAsync(context.Pipeline));
-        var joined = Value(await Runs.StartAsync(context.Pipeline));
+        var first = (await Runs.StartAsync(context.Pipeline)).ValueOrThrow();
+        var joined = (await Runs.StartAsync(context.Pipeline)).ValueOrThrow();
 
         joined.Id.Should().Be(first.Id);
         joined.Status.Should().Be(RunStatus.Queued);
         joined.Type.Should().Be(WorkType.Capture);
         joined.TriggerType.Should().Be(RunTriggerType.Manual, "a started run was asked for by hand");
         joined.Requests.Should().Be(0);
-        Value(await Runs.GetAsync(first.Id)).Id.Should().Be(first.Id);
-        var listed = Value(await ListAsync(context.Pipeline)).Should().ContainSingle().Subject;
+        (await Runs.GetAsync(first.Id)).ValueOrThrow().Id.Should().Be(first.Id);
+        var listed = (await ListAsync(context.Pipeline)).ValueOrThrow().Should().ContainSingle().Subject;
         listed.Id.Should().Be(first.Id);
         listed.Sections.Should().BeNull("only a read of one run carries its sections");
     }
@@ -298,15 +305,15 @@ public abstract class RunBrokerConformance
     public async Task Cancel_ShouldRemainIdempotent_AndKeepHistory()
     {
         var context = await ContextAsync();
-        var queued = Value(await Runs.StartAsync(context.Pipeline));
-        var first = Value(await Runs.CancelAsync(queued.Id));
-        var second = Value(await Runs.CancelAsync(queued.Id));
+        var queued = (await Runs.StartAsync(context.Pipeline)).ValueOrThrow();
+        var first = (await Runs.CancelAsync(queued.Id)).ValueOrThrow();
+        var second = (await Runs.CancelAsync(queued.Id)).ValueOrThrow();
 
         first.Status.Should().Be(RunStatus.Cancelled);
         first.CompletionReasonType.Should().Be(RunReasonType.Cancelled);
         first.FinishedAtUtc.Should().NotBeNull();
         second.FinishedAtUtc.Should().Be(first.FinishedAtUtc);
-        Value(await ListAsync(context.Pipeline)).Should().ContainSingle().Which.Status.Should().Be(RunStatus.Cancelled);
+        (await ListAsync(context.Pipeline)).ValueOrThrow().Should().ContainSingle().Which.Status.Should().Be(RunStatus.Cancelled);
     }
 
     /// <summary>A paused pipeline refuses a new execution until the operator resumes it.</summary>
@@ -315,12 +322,12 @@ public abstract class RunBrokerConformance
     {
         var context = await ContextAsync();
 
-        Value(await Runs.SetPausedAsync(context.Pipeline, true)).Status.Should().Be(PipelineStatus.Paused);
-        Value(await Registry.GetPipelineAsync(context.Pipeline)).PauseReasonType.Should().Be(PipelinePauseReasonType.Operator);
+        (await Runs.SetPausedAsync(context.Pipeline, true)).ValueOrThrow().Status.Should().Be(PipelineStatus.Paused);
+        (await Registry.GetPipelineAsync(context.Pipeline)).ValueOrThrow().PauseReasonType.Should().Be(PipelinePauseReasonType.Operator);
         Error(await Runs.StartAsync(context.Pipeline)).Type.Should().Be(AppErrorType.Conflict);
-        Value(await Runs.SetPausedAsync(context.Pipeline, false)).Status.Should().Be(PipelineStatus.Active);
-        Value(await Registry.GetPipelineAsync(context.Pipeline)).PauseReasonType.Should().BeNull();
-        Value(await Runs.StartAsync(context.Pipeline)).Status.Should().Be(RunStatus.Queued);
+        (await Runs.SetPausedAsync(context.Pipeline, false)).ValueOrThrow().Status.Should().Be(PipelineStatus.Active);
+        (await Registry.GetPipelineAsync(context.Pipeline)).ValueOrThrow().PauseReasonType.Should().BeNull();
+        (await Runs.StartAsync(context.Pipeline)).ValueOrThrow().Status.Should().Be(RunStatus.Queued);
     }
 
     /// <summary>A host that has not loaded a source's package starts no run of it and joins none.</summary>
@@ -328,14 +335,14 @@ public abstract class RunBrokerConformance
     public async Task Start_ShouldAnswerConflict_WhenTheHostHasNotLoadedTheSource()
     {
         var context = await ContextAsync();
-        var queued = Value(await Runs.StartAsync(context.Pipeline));
+        var queued = (await Runs.StartAsync(context.Pipeline)).ValueOrThrow();
 
         SetLoaded(context.ContentSource, false);
 
         Error(await Runs.StartAsync(context.Pipeline)).Type.Should().Be(AppErrorType.Conflict);
-        Value(await ListAsync(context.Pipeline)).Should().ContainSingle("the history stays readable").Which.Id.Should().Be(queued.Id);
+        (await ListAsync(context.Pipeline)).ValueOrThrow().Should().ContainSingle("the history stays readable").Which.Id.Should().Be(queued.Id);
         SetLoaded(context.ContentSource, true);
-        Value(await Runs.StartAsync(context.Pipeline)).Id.Should().Be(queued.Id);
+        (await Runs.StartAsync(context.Pipeline)).ValueOrThrow().Id.Should().Be(queued.Id);
     }
 
     /// <summary>An import source takes submitted listings, so no run has an address of it to read.</summary>
@@ -343,19 +350,19 @@ public abstract class RunBrokerConformance
     public async Task Start_ShouldAnswerForbidden_WhenTheContentSourceIsAnImport()
     {
         string host = $"import-{Guid.NewGuid():N}.example";
-        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with
             {
                 ContentPublisherKey = await Declarer.PublisherKeyAsync(host), Url = new Uri($"https://{host}/import"),
             },
-        }));
-        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source.Id }));
+        })).ValueOrThrow();
+        var pipeline = (await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source.Id })).ValueOrThrow();
 
         var refused = Error(await Runs.StartAsync(pipeline.Id));
 
         (refused.Type, refused.Message).Should().Be((AppErrorType.Forbidden, "An import source takes submitted listings and has nothing to read."));
-        Value(await ListAsync(pipeline.Id)).Should().BeEmpty();
+        (await ListAsync(pipeline.Id)).ValueOrThrow().Should().BeEmpty();
     }
 
     /// <summary>A stage that is turned off starts no run; the pipeline's other work still starts.</summary>
@@ -363,17 +370,17 @@ public abstract class RunBrokerConformance
     public async Task Start_ShouldAnswerConflict_WhenTheStageIsTurnedOff()
     {
         var context = await ContextAsync();
-        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+        var pipeline = (await Registry.DeclarePipelineAsync(new PipelineDeclaration
         {
             ContentSourceId = context.ContentSource, Scope = new PipelineScope { Url = $"https://{context.Host}/turned-off" },
             Schedules = [new() { Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 4, IsDisabled = true } }],
-        })).Id;
+        })).ValueOrThrow().Id;
 
         var refused = Error(await Runs.StartAsync(pipeline, WorkType.PostPreviewCapture));
 
         (refused.Type, refused.Message).Should().Be((AppErrorType.Conflict, "This stage is disabled."));
-        Value(await ListAsync(pipeline)).Should().BeEmpty();
-        Value(await Runs.StartAsync(pipeline)).Status.Should().Be(RunStatus.Queued);
+        (await ListAsync(pipeline)).ValueOrThrow().Should().BeEmpty();
+        (await Runs.StartAsync(pipeline)).ValueOrThrow().Status.Should().Be(RunStatus.Queued);
     }
 
     /// <summary>List limits apply to the requested pipeline without mixing another pipeline's runs.</summary>
@@ -382,13 +389,13 @@ public abstract class RunBrokerConformance
     {
         var first = await ContextAsync();
         var second = await ContextAsync();
-        Value(await Runs.StartAsync(first.Pipeline));
-        Value(await Runs.StartAsync(first.Pipeline, WorkType.PostPreviewCapture));
-        var foreign = Value(await Runs.StartAsync(second.Pipeline));
+        (await Runs.StartAsync(first.Pipeline)).ValueOrThrow();
+        (await Runs.StartAsync(first.Pipeline, WorkType.PostPreviewCapture)).ValueOrThrow();
+        var foreign = (await Runs.StartAsync(second.Pipeline)).ValueOrThrow();
 
-        Value(await ListAsync(first.Pipeline)).Should().HaveCount(2).And.OnlyContain(run => run.PipelineId == first.Pipeline);
+        (await ListAsync(first.Pipeline)).ValueOrThrow().Should().HaveCount(2).And.OnlyContain(run => run.PipelineId == first.Pipeline);
 
-        var newest = Value(await ListAsync(first.Pipeline, 1)).Should().ContainSingle().Subject;
+        var newest = (await ListAsync(first.Pipeline, 1)).ValueOrThrow().Should().ContainSingle().Subject;
 
         newest.PipelineId.Should().Be(first.Pipeline);
         newest.Id.Should().NotBe(foreign.Id);
@@ -402,17 +409,35 @@ public abstract class RunBrokerConformance
     {
         var first = await ContextAsync();
         var second = await ContextAsync();
-        var run = Value(await Runs.StartAsync(first.Pipeline));
+        var run = (await Runs.StartAsync(first.Pipeline)).ValueOrThrow();
 
-        Value(await Runs.HostsAsync()).Where(host => host.HostKey == second.Host).Should().BeEmpty();
+        (await Runs.HostsAsync()).ValueOrThrow().Where(host => host.HostKey == second.Host).Should().BeEmpty();
 
-        var hosts = Value(await Runs.HostsAsync());
+        var hosts = (await Runs.HostsAsync()).ValueOrThrow();
 
         hosts.Single(host => host.HostKey == first.Host).Queued.Should().Be(1);
 
-        Value(await Runs.CancelAsync(run.Id));
+        (await Runs.CancelAsync(run.Id)).ValueOrThrow();
 
-        Value(await Runs.HostsAsync()).Where(host => host.HostKey == first.Host).Sum(host => host.Queued).Should().Be(0);
+        (await Runs.HostsAsync()).ValueOrThrow().Where(host => host.HostKey == first.Host).Sum(host => host.Queued).Should().Be(0);
+    }
+
+    /// <summary>A pause of the whole host shows on its lanes, though no lane is paused itself.</summary>
+    [Fact]
+    public async Task Hosts_ShouldShowTheHostsPause_WhenNoLaneIsPaused()
+    {
+        var context = await ContextAsync();
+        (await Runs.StartAsync(context.Pipeline)).ValueOrThrow();
+        var until = new DateTimeOffset(2100, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        (await Runs.HostsAsync()).ValueOrThrow().Single(host => host.HostKey == context.Host).PausedUntilUtc.Should().BeNull();
+
+        await SeedHostPauseAsync(context.Host, until);
+
+        var held = (await Runs.HostsAsync()).ValueOrThrow().Single(host => host.HostKey == context.Host);
+        (held.PausedUntilUtc, held.PauseScopeType, held.PauseReasonType, held.PauseChallengeType)
+            .Should().Be((until, HostPauseScopeType.Host, FetchOutcomeType.Challenge, null));
+        var health = (await Runs.SetReadingPaceAsync(context.ContentSource, 5000)).ValueOrThrow();
+        (health.PausedUntil, health.PauseReasonType).Should().Be((until, FetchOutcomeType.Challenge));
     }
 
     /// <summary>Unknown run identifiers are failures rather than empty or invented runs.</summary>
@@ -445,14 +470,14 @@ public abstract class RunBrokerConformance
         Guid busy = history.Context.Pipelines[0], tied = history.Context.Pipelines[1];
         Guid quiet = history.Context.Pipelines[2], idle = history.Context.Pipelines[3];
 
-        var read = Value(await Runs.ListAsync([quiet, busy, idle, tied], 2));
+        var read = (await Runs.ListAsync([quiet, busy, idle, tied], 2)).ValueOrThrow();
 
         read.Select(run => run.Id).Should().Equal(history.Newest(2, busy, tied, quiet),
             "two of each pipeline, newest queued first over all, then the run id, both descending");
         read.Should().ContainSingle(run => run.PipelineId == quiet, "a quiet pipeline keeps its old run beside a busy one");
-        Value(await Runs.ListAsync([busy, quiet], 3)).Select(run => run.Id).Should().Equal(history.Newest(3, busy, quiet));
-        Value(await Runs.ListAsync([busy, busy], 2)).Select(run => run.Id).Should().Equal(history.Newest(2, busy));
-        Value(await Runs.ListAsync([idle], 2)).Should().BeEmpty("a pipeline without runs is empty, not missing");
+        (await Runs.ListAsync([busy, quiet], 3)).ValueOrThrow().Select(run => run.Id).Should().Equal(history.Newest(3, busy, quiet));
+        (await Runs.ListAsync([busy, busy], 2)).ValueOrThrow().Select(run => run.Id).Should().Equal(history.Newest(2, busy));
+        (await Runs.ListAsync([idle], 2)).ValueOrThrow().Should().BeEmpty("a pipeline without runs is empty, not missing");
     }
 
     /// <summary>Naming no pipeline reads every pipeline, each to the same limit.</summary>
@@ -462,7 +487,7 @@ public abstract class RunBrokerConformance
         var history = await HistoryAsync();
         var others = history.Context.Pipelines.Append(history.Other).ToArray();
 
-        var read = Value(await Runs.ListAsync([], 2));
+        var read = (await Runs.ListAsync([], 2)).ValueOrThrow();
 
         read.Where(run => others.Contains(run.PipelineId)).Select(run => run.Id).Should().Equal(history.Newest(2, others));
         read.GroupBy(run => run.PipelineId).Should().OnlyContain(pipeline => pipeline.Count() <= 2);
@@ -479,7 +504,7 @@ public abstract class RunBrokerConformance
 
         Error(await Runs.ListAsync(Unknown(RunListConstants.MaxNamedPipelines + 1), 1)).Type.Should().Be(AppErrorType.Validation);
         Error(await Runs.ListAsync(Unknown(RunListConstants.MaxNamedPipelines), 1)).Type.Should().Be(AppErrorType.NotFound, "100 are read");
-        Value(await Runs.ListAsync([.. Enumerable.Repeat(context.Pipeline, RunListConstants.MaxNamedPipelines + 1)], 1)).Should().BeEmpty();
+        (await Runs.ListAsync([.. Enumerable.Repeat(context.Pipeline, RunListConstants.MaxNamedPipelines + 1)], 1)).ValueOrThrow().Should().BeEmpty();
         Error(await Runs.ListAsync([], 0)).Type.Should().Be(AppErrorType.Validation);
         Error(await Runs.ListAsync([], RunListConstants.MaxLimit + 1)).Type.Should().Be(AppErrorType.Validation);
     }
@@ -498,7 +523,7 @@ public abstract class RunBrokerConformance
         var context = await ContextAsync();
 
         Error(await Runs.StartAsync(context.Pipeline, (WorkType)999)).Type.Should().Be(AppErrorType.Validation);
-        Value(await ListAsync(context.Pipeline)).Should().BeEmpty();
+        (await ListAsync(context.Pipeline)).ValueOrThrow().Should().BeEmpty();
     }
 
     /// <summary>The reading pace is set on the source's host within its range and reads back as its health.</summary>
@@ -507,12 +532,12 @@ public abstract class RunBrokerConformance
     {
         var context = await ContextAsync();
 
-        var health = Value(await Runs.SetReadingPaceAsync(context.ContentSource, 5000));
+        var health = (await Runs.SetReadingPaceAsync(context.ContentSource, 5000)).ValueOrThrow();
 
         health.HostKey.Should().Be(context.Host);
         health.MinDelayMs.Should().Be(5000);
         health.PausedUntil.Should().BeNull();
-        Value(await Runs.SetReadingPaceAsync(context.ContentSource, ReadingPaceConstants.MaxDelayMs)).MinDelayMs.Should().Be(ReadingPaceConstants.MaxDelayMs);
+        (await Runs.SetReadingPaceAsync(context.ContentSource, ReadingPaceConstants.MaxDelayMs)).ValueOrThrow().MinDelayMs.Should().Be(ReadingPaceConstants.MaxDelayMs);
         Error(await Runs.SetReadingPaceAsync(context.ContentSource, ReadingPaceConstants.MinDelayMs - 1)).Type.Should().Be(AppErrorType.Validation);
         Error(await Runs.SetReadingPaceAsync(context.ContentSource, ReadingPaceConstants.MaxDelayMs + 1)).Type.Should().Be(AppErrorType.Validation);
         Error(await Runs.SetReadingPaceAsync(Guid.NewGuid(), 5000)).Type.Should().Be(AppErrorType.NotFound);
@@ -542,13 +567,13 @@ public abstract class RunBrokerConformance
     private async Task<Context> ContextAsync()
     {
         string unique = Guid.NewGuid().ToString("N");
-        var tenant = Value(await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "runs-" + unique, Name = "Run conformance" }));
+        var tenant = (await Registry.RegisterTenantAsync(new TenantRegistration { Slug = "runs-" + unique, Name = "Run conformance" })).ValueOrThrow();
         string host = unique + ".example";
-        var source = Value(await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
+        var source = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(host, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(host) },
-        }));
-        var pipeline = Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source.Id }));
+        })).ValueOrThrow();
+        var pipeline = (await Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source.Id })).ValueOrThrow();
 
         return new Context(pipeline.Id, host, source.Id);
     }
@@ -559,11 +584,11 @@ public abstract class RunBrokerConformance
         var context = await ContextAsync();
         var sections = new List<Guid> { context.Pipeline };
         for (int index = 1; index < pipelines; index++)
-            sections.Add(Value(await Registry.DeclarePipelineAsync(new PipelineDeclaration
+            sections.Add((await Registry.DeclarePipelineAsync(new PipelineDeclaration
             {
                 ContentSourceId = context.ContentSource,
                 Scope = new PipelineScope { Url = $"https://{context.Host}/section-{index}" },
-            })).Id);
+            })).ValueOrThrow().Id);
 
         return new ContentSourceContext(context.ContentSource, sections);
     }
@@ -582,8 +607,6 @@ public abstract class RunBrokerConformance
         };
     }
 
-    private static T Value<T>(Result<T> result) where T : notnull => result is Result<T>.Success success ? success.Value
-        : throw new Xunit.Sdk.XunitException(((Result<T>.Failure)result).Error.Message);
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error
         : throw new Xunit.Sdk.XunitException("Expected a failed result.");
     private sealed record Context(Guid Pipeline, string Host, Guid ContentSource);

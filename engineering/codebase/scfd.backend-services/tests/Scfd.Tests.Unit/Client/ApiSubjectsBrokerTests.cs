@@ -1,6 +1,5 @@
 using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 using System.Net;
-using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
@@ -67,17 +66,5 @@ public sealed class ApiSubjectsBrokerTests
         services.AddScfdSubjectClient();
         services.ConfigureHttpClientDefaults(builder => builder.ConfigurePrimaryHttpMessageHandler(() => handler));
         return (services.BuildServiceProvider().GetRequiredService<ISubjectsBroker>(), handler);
-    }
-
-    /// <summary>Answers every request with one canned response and remembers each path.</summary>
-    private sealed class StubHandler(HttpStatusCode status, string body) : HttpMessageHandler
-    {
-        public List<string> Paths { get; } = [];
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Paths.Add(request.RequestUri!.PathAndQuery);
-            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
-        }
     }
 }
