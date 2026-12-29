@@ -52,8 +52,9 @@ consumers reach the store through the contract's brokers. Lanes that need other 
 - Two small folders beside it:
   - `Store/`: the boot self-test (`StoreSelfTest`, `StoreProbe`), run by `ScfdStoreStartupExtensions`. Before
     migrating it reads the server version, the database encoding, whether `pg_trgm` is available and that the
-    `search_path` reaches an installed one; after, it checks that trigrams see Cyrillic. A failure, such as a server
-    older than PostgreSQL 19, stops boot.
+    `search_path` reaches an installed one; after, it checks that trigrams see Cyrillic and that no event feed stores a
+    transaction number from `pg_snapshot_xmax` up, as a restored dump does. It reads one index entry of
+    `subject_events` and one per subscription. A failure, such as a server older than PostgreSQL 19, stops boot.
   - `ApiKeys/`: `ModuleApiKeyRepository` answers core's API key scheme from `scfd.api_keys` (joined to
     `scfd.tenants`) and the configured operator key, and stamps a key's `last_used_at`.
 

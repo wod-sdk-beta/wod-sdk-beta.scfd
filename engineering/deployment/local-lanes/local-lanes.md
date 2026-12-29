@@ -84,7 +84,7 @@ refuses is left as it is. Posts are read with the operator key from the env file
 The Haven lane starts from a SNAPSHOT of the `harvest-haven-olx` database, so the listing console has real posts and
 AI answers; it is not live. Its worker stays off: the snapshot carries live schedules for OLX, Joymee and BirBir, and
 a running worker would collect from this machine's IP. Seed it once, before the lane's `scfd` container first
-starts (the container applies the migrations the snapshot lacks):
+starts, with the image built (`lanes.sh build`):
 
 1. `docker compose -p scfd-lane-haven -f local-lanes/compose.yml --env-file local-lanes/haven/.env up -d --wait database`
 2. Compare the snapshot's `public.harvest_migration_history` (`ordinal`, `name`) with the folders under
@@ -92,7 +92,11 @@ starts (the container applies the migrations the snapshot lacks):
    the tree lacks.
 3. Stream `pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-acl` from `harvest-haven-olx-database-1` (read
    only) into `psql -v ON_ERROR_STOP=1` in `scfd-lane-haven-database-1`, with no file in between.
-4. `lanes.sh up`.
+4. Apply the migrations the snapshot lacks, without serving:
+   `docker compose -p scfd-lane-haven -f local-lanes/compose.yml --env-file local-lanes/haven/.env run --rm scfd migrate`.
+5. Run the [restored-store SQL](../deployment.md#local-compose) with `psql` in `scfd-lane-haven-database-1`. The new
+   cluster's transaction counter starts below the numbers the snapshot's events hold, and the host refuses such a store.
+6. `lanes.sh up`.
 
 Keys, settings and AI configuration of the source stack are not copied; the lane's operator key is its own. To take a
 fresh snapshot, remove the lane's volume by hand (a deliberate step; no script does it) and repeat the steps.

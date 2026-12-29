@@ -9,4 +9,10 @@ internal sealed record StoreProbe(int ServerVersion, string Encoding, bool IsTri
 {
     /// <summary>Gets the schema holding <c>pg_trgm</c> when the search path misses it; null otherwise.</summary>
     public string? TrigramSchemaOffPath { get; init; }
+
+    /// <summary>Gets how many transaction ids the server lacks to pass <c>scfd.subject_events</c>; 0 when none.</summary>
+    public long SubjectEventsAhead { get; init; }
+
+    /// <summary>Gets how many transaction ids the server lacks to pass <c>scfd.subscription_event</c>; 0 when none.</summary>
+    public long SubscriptionEventsAhead { get; init; }
 }
