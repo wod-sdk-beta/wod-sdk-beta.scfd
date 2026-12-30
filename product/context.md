@@ -101,6 +101,8 @@ requires durable data-protection keys. The image serves the console at `/` besid
   (developer).
 - 2026-12-11 — package publishing is paused; the publish workflow runs only by hand until extraction (developer).
 - 2026-12-14 — SCFD holds no permission for a source (developer).
+- 2026-12-31 — the reset rule of 2026-12-08 is extended with no end date set: any change may still drop the production
+  database and reset its data (developer).
 
 ## Acceptance
 
