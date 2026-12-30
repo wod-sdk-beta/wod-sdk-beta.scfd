@@ -9,7 +9,9 @@ internal static class ScheduleProvisioning
     /// <param name="pipeline">The planned pipeline.</param>
     /// <param name="contentSourceKey">The key of the pipeline's source.</param>
     /// <param name="plans">The host's pipeline plans.</param>
-    internal static List<ScheduleDeclaration> Planned(PipelineModel pipeline, string contentSourceKey,
+    internal static List<ScheduleDeclaration> Planned(
+        PipelineModel pipeline,
+        string contentSourceKey,
         IEnumerable<PipelinePlanDeclaration> plans)
     {
         var declared = plans.Where(plan => plan.ContentSourceKey.Value == contentSourceKey).SelectMany(plan => plan.Targets)

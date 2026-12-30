@@ -71,7 +71,10 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
             : Result<CaptureReadResult>.Ok(new() { Discovered = [.. found.Values], IsComplete = false });
     }
 
-    private Result<CaptureReadResult> ReadListing(IDocument html, FetchedDocument document, string id)
+    private Result<CaptureReadResult> ReadListing(
+        IDocument html,
+        FetchedDocument document,
+        string id)
     {
         var product = Product(html, document.FinalUrl, id);
         var offer = SourceJson.Property(product, "offers");
@@ -170,7 +173,10 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
         return Result<CaptureReadResult>.Ok(new() { Captures = [capture], IsComplete = false });
     }
 
-    private static JsonElement Product(IDocument html, Uri basis, string id)
+    private static JsonElement Product(
+        IDocument html,
+        Uri basis,
+        string id)
     {
         foreach (var tag in html.QuerySelectorAll("script[type='application/ld+json']"))
         {
@@ -215,7 +221,10 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
         return attributes;
     }
 
-    private static string? Feature(SortedDictionary<string, string> attributes, string russian, string uzbek) =>
+    private static string? Feature(
+        SortedDictionary<string, string> attributes,
+        string russian,
+        string uzbek) =>
         attributes.FirstOrDefault(pair => pair.Key.Equals(russian, StringComparison.OrdinalIgnoreCase)
             || pair.Key.Equals(uzbek, StringComparison.OrdinalIgnoreCase)).Value;
 
@@ -227,7 +236,10 @@ public sealed partial class BirBirCaptureReader : ICaptureReader, IFetchDestinat
             .Where(BirBirListingUrls.IsImage).Distinct(StringComparer.Ordinal).ToArray();
     }
 
-    private static string? ElementText(IDocument document, string id, string? child = null)
+    private static string? ElementText(
+        IDocument document,
+        string id,
+        string? child = null)
     {
         string selector = $"main [data-testid='{id}']";
         string? text = document.QuerySelector(child is null ? selector : $"{selector} {child}")?.TextContent.Trim();

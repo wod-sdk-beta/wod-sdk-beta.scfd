@@ -12,7 +12,11 @@ public sealed class RegistrationErrorTextsTests
     [Theory]
     [InlineData(PlatformInstanceType.Other, "Other", "сайт", "sayt")]
     [InlineData(PlatformInstanceType.Telegram, "Telegram", "Telegram", "Telegram")]
-    public void ContentSourceAddressTaken_ShouldNameThePlatformInTheReadersLanguage(PlatformInstanceType platform, string english, string russian, string uzbek)
+    public void ContentSourceAddressTaken_ShouldNameThePlatformInTheReadersLanguage(
+        PlatformInstanceType platform,
+        string english,
+        string russian,
+        string uzbek)
     {
         var error = RegistrationErrors.ContentSourceAddressTaken(platform, "https://example.uz/");
 

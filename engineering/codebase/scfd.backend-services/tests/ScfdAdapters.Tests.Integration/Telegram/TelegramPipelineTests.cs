@@ -116,7 +116,10 @@ public sealed class TelegramPipelineTests
         (await fixture.Posts.ListPostsAsync(100)).ValueOrThrow().Should().BeEmpty();
     }
 
-    private static string Page(long[] ids, int views = 10, long edited = 0)
+    private static string Page(
+        long[] ids,
+        int views = 10,
+        long edited = 0)
     {
         var messages = new StringBuilder();
         foreach (long id in ids)
@@ -139,7 +142,11 @@ public sealed class TelegramPipelineTests
         return $"""<html><body><main class="tgme_main"><div class="tgme_container"><section class="tgme_channel_history js-message_history">{messages}</section></div></main></body></html>""";
     }
 
-    private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database, PreviewFetcher fetcher,
+    private sealed class Fixture(
+        ServiceProvider provider,
+        AsyncServiceScope scope,
+        TestDatabase database,
+        PreviewFetcher fetcher,
         Guid pipelineId) : IAsyncDisposable
     {
         internal PreviewFetcher Fetcher { get; } = fetcher;

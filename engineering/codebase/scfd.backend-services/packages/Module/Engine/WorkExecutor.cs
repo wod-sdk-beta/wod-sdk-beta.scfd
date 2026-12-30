@@ -148,7 +148,11 @@ internal sealed partial class WorkExecutor(
             await autoOff.AfterFailedRunAsync(claim.Item.PipelineId, cancellationToken);
     }
 
-    private async Task ProcessSavedCaptureAsync(WorkClaim claim, StepTrace trace, CancellationToken stepToken, CancellationToken ct)
+    private async Task ProcessSavedCaptureAsync(
+        WorkClaim claim,
+        StepTrace trace,
+        CancellationToken stepToken,
+        CancellationToken ct)
     {
         CaptureProcessResult processed;
 
@@ -180,9 +184,16 @@ internal sealed partial class WorkExecutor(
     }
 
     /// <returns>True only when this call wrote the run's terminal status and the run's verdict is failed.</returns>
-    private async Task<bool> CompleteTracedAsync(WorkClaim claim, StepResult result,
-        IReadOnlyList<(Capture Capture, PostEnvelope Envelope)> readings, JsonElement? processingOutput, int? httpStatus,
-        StepTrace trace, CancellationToken ct, bool retryProcessing = true, bool resumableCapture = false)
+    private async Task<bool> CompleteTracedAsync(
+        WorkClaim claim,
+        StepResult result,
+        IReadOnlyList<(Capture Capture, PostEnvelope Envelope)> readings,
+        JsonElement? processingOutput,
+        int? httpStatus,
+        StepTrace trace,
+        CancellationToken ct,
+        bool retryProcessing = true,
+        bool resumableCapture = false)
     {
         string? operation = result.OutcomeType is FetchOutcomeType.Ok or FetchOutcomeType.Gone ? claim.Frozen.Type switch
         {
@@ -226,13 +237,23 @@ internal sealed partial class WorkExecutor(
 
     [LoggerMessage(EventId = 1014, Level = LogLevel.Error,
         Message = "SCFD step {StepKey} failed in run {RunId} ({ExceptionType})\n{StackTrace}")]
-    private partial void LogStepFailed(string stepKey, Guid runId, string exceptionType, string stackTrace);
+    private partial void LogStepFailed(
+        string stepKey,
+        Guid runId,
+        string exceptionType,
+        string stackTrace);
 
     [LoggerMessage(EventId = 1015, Level = LogLevel.Error,
         Message = "Saved capture processing failed for work item {WorkItemId} in run {RunId} ({ExceptionType})")]
-    private partial void LogSavedCaptureFailed(Guid workItemId, Guid runId, string exceptionType);
+    private partial void LogSavedCaptureFailed(
+        Guid workItemId,
+        Guid runId,
+        string exceptionType);
 
     [LoggerMessage(EventId = 1016, Level = LogLevel.Warning,
         Message = "The store refused a result of work item {WorkItemId} in run {RunId} ({ExceptionType})")]
-    private partial void LogResultRefused(Guid workItemId, Guid runId, string exceptionType);
+    private partial void LogResultRefused(
+        Guid workItemId,
+        Guid runId,
+        string exceptionType);
 }

@@ -860,7 +860,10 @@ public sealed partial class ContentSourceAssetsTests
         (await fixture.ClaimAssetAsync()).Should().NotBeNull();
     }
 
-    private static FetchResponse Answer(FetchRequest request, string contentType, byte[] body) => new()
+    private static FetchResponse Answer(
+        FetchRequest request,
+        string contentType,
+        byte[] body) => new()
     {
         OutcomeType = FetchOutcomeType.Ok,
         Document = new FetchedDocument
@@ -871,7 +874,11 @@ public sealed partial class ContentSourceAssetsTests
 
     private sealed record Lane(string Tenant, string ContentSource);
 
-    private sealed class Fixture(WebApplication host, string database, FixtureFetcher fetcher, FixtureFiles files) : IAsyncDisposable
+    private sealed class Fixture(
+        WebApplication host,
+        string database,
+        FixtureFetcher fetcher,
+        FixtureFiles files) : IAsyncDisposable
     {
         public WebApplication Host { get; } = host;
         public string Database => database;
@@ -886,7 +893,10 @@ public sealed partial class ContentSourceAssetsTests
         public static Task<Fixture> CreateAsync(bool useStartupPackages, params ISourceAdapter[] adapters) =>
             CreateAsync(useStartupPackages, TimeProvider.System, adapters);
 
-        public static async Task<Fixture> CreateAsync(bool useStartupPackages, TimeProvider time, params ISourceAdapter[] adapters)
+        public static async Task<Fixture> CreateAsync(
+            bool useStartupPackages,
+            TimeProvider time,
+            params ISourceAdapter[] adapters)
         {
             var database = await ContentSourcePostgres.NewDatabaseAsync();
             var builder = TestHostBuilder.Compose(new()
@@ -954,7 +964,10 @@ public sealed partial class ContentSourceAssetsTests
                 Host.Services.GetRequiredService<ContentSourceMediaRules>(),
                 Host.Services.GetServices<SignedMediaHosts>(), Eligible, Fetcher, Files, new UtcClock(Clock), Clock, new ContentSourceAssetWorkerOptions(), logger);
 
-        public async Task<Lane> ContentSourceAsync(string family, string handle, string posture)
+        public async Task<Lane> ContentSourceAsync(
+            string family,
+            string handle,
+            string posture)
         {
             var tenant = await DataAsync(await Client.PostAsJsonAsync("/api/tenants", new { slug = "assets-" + Guid.NewGuid().ToString("N"), name = "Assets" }));
             string tenantId = tenant.GetProperty("id").GetString()!;
@@ -963,7 +976,10 @@ public sealed partial class ContentSourceAssetsTests
         }
 
         /// <summary>Declares a source in code, under a publisher named after its handle, and returns its id.</summary>
-        public async Task<string> DeclareContentSourceAsync(string family, string handle, string posture)
+        public async Task<string> DeclareContentSourceAsync(
+            string family,
+            string handle,
+            string posture)
         {
             var spec = family.ToLowerInvariant() switch
             {
@@ -1099,7 +1115,10 @@ public sealed partial class ContentSourceAssetsTests
         public List<string> RequestedPresets { get; } = [];
         public bool IsDeclining { get; set; }
         private readonly Dictionary<FileId, byte[]> content = [];
-        public async Task<Result<FileModel>> UploadAsync(Stream stream, UploadSpec spec, CancellationToken cancellationToken = default)
+        public async Task<Result<FileModel>> UploadAsync(
+            Stream stream,
+            UploadSpec spec,
+            CancellationToken cancellationToken = default)
         {
             if (IsDeclining)
                 return Result<FileModel>.Fail(AppErrorFactory.Validation("The Files fixture declined the upload."));
@@ -1119,16 +1138,25 @@ public sealed partial class ContentSourceAssetsTests
                 State = FileState.Ready, CreatedAtUtc = DateTimeOffset.UtcNow,
             });
         }
-        public Task<Result<FileContent>> OpenReadAsync(FileId id, ByteRange? range = null, CancellationToken cancellationToken = default) =>
+        public Task<Result<FileContent>> OpenReadAsync(
+            FileId id,
+            ByteRange? range = null,
+            CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<FileContent>.Ok(new FileContent(new MemoryStream(content[id]), "image/png", content[id].Length, content[id].Length, null)));
-        public Task<Result<FileContent>> OpenImageAsync(FileId id, string preset, CancellationToken cancellationToken = default)
+        public Task<Result<FileContent>> OpenImageAsync(
+            FileId id,
+            string preset,
+            CancellationToken cancellationToken = default)
         {
             RequestedPresets.Add(preset);
             return OpenReadAsync(id, cancellationToken: cancellationToken);
         }
         public Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<Result<FileModel>> UpdateAsync(FileId id, FilePatch patch, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<Result<FileModel>> UpdateAsync(
+            FileId id,
+            FilePatch patch,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<Result<FileModel>> DeleteAsync(FileId id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<Result<FileModel>> RestoreAsync(FileId id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }

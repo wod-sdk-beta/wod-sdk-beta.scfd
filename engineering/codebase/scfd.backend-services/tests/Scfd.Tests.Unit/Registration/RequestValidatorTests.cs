@@ -32,7 +32,10 @@ public sealed class RequestValidatorTests
 
     [Theory]
     [MemberData(nameof(Tenants))]
-    public void TenantRegistration_ShouldNameTheFieldAndTheCode_AtEachEdge(string slug, string name, string? expected)
+    public void TenantRegistration_ShouldNameTheFieldAndTheCode_AtEachEdge(
+        string slug,
+        string name,
+        string? expected)
     {
         Codes(RequestValidators.Tenant.Check(new TenantRegistration { Slug = slug, Name = name })).Should().Equal(Expect(expected));
     }

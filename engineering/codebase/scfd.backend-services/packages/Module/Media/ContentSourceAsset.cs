@@ -4,4 +4,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
 /// <summary>Represents a source asset queued for archival.</summary>
 internal sealed record ContentSourceAsset(
-    Guid Id, Guid ContentSourceId, bool IsFavicon, string Url, string Host, PlatformInstanceType PlatformInstanceType);
+    Guid Id,
+    Guid ContentSourceId,
+    bool IsFavicon,
+    string Url,
+    string Host,
+    PlatformInstanceType PlatformInstanceType);

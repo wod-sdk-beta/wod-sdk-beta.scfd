@@ -35,7 +35,10 @@ public interface IRegistrationBroker
     /// <param name="issue">The key's name, scopes and expiry.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The key with its secret, or <c>NotFound</c> or <c>Validation</c>.</returns>
-    Task<Result<IssuedApiKeyModel>> IssueApiKeyAsync(Guid tenantId, ApiKeyIssue issue, CancellationToken cancellationToken = default);
+    Task<Result<IssuedApiKeyModel>> IssueApiKeyAsync(
+        Guid tenantId,
+        ApiKeyIssue issue,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Reads an API key's metadata.</summary>
     /// <param name="keyId">The key's identifier.</param>
@@ -54,7 +57,10 @@ public interface IRegistrationBroker
     /// <param name="keyId">The key's identifier.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The revoked key; <c>NotFound</c> when the tenant holds no key with the identifier.</returns>
-    Task<Result<ApiKeyModel>> RevokeApiKeyAsync(Guid tenantId, Guid keyId, CancellationToken cancellationToken = default);
+    Task<Result<ApiKeyModel>> RevokeApiKeyAsync(
+        Guid tenantId,
+        Guid keyId,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Reads a source.</summary>
     /// <param name="contentSourceId">The source's identifier.</param>
@@ -85,7 +91,10 @@ public interface IRegistrationBroker
     /// <param name="update">The complete name, scope and cadence configuration, and any limits to set.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The pipeline; failures follow declaration, and <c>NotFound</c> for an unknown pipeline.</returns>
-    Task<Result<PipelineModel>> UpdatePipelineAsync(Guid pipelineId, PipelineUpdate update, CancellationToken cancellationToken = default);
+    Task<Result<PipelineModel>> UpdatePipelineAsync(
+        Guid pipelineId,
+        PipelineUpdate update,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Reads a pipeline with its schedule rows.</summary>
     /// <param name="pipelineId">The pipeline's identifier.</param>

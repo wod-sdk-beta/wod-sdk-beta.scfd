@@ -31,7 +31,10 @@ internal sealed partial class SourceCollectionPipelineService(
             : Task.WhenAll(scheduled.Select(pipeline => RunEveryAsync(pipeline.Name, pipeline.Interval!.Value, stoppingToken)));
     }
 
-    private async Task RunEveryAsync(string name, TimeSpan interval, CancellationToken stoppingToken)
+    private async Task RunEveryAsync(
+        string name,
+        TimeSpan interval,
+        CancellationToken stoppingToken)
     {
         var failures = new FailureStreak(clock);
         long delayMs = (long)interval.TotalMilliseconds;
@@ -63,13 +66,25 @@ internal sealed partial class SourceCollectionPipelineService(
 
     [LoggerMessage(EventId = 5001, Level = LogLevel.Warning, Message = "Source collection pipeline {PipelineName} failed ({ErrorType}), "
         + "{FailureCount} so far; the next run is in {DelayMs}ms")]
-    private partial void LogRunFailed(string pipelineName, AppErrorType errorType, int failureCount, long delayMs);
+    private partial void LogRunFailed(
+        string pipelineName,
+        AppErrorType errorType,
+        int failureCount,
+        long delayMs);
 
     [LoggerMessage(EventId = 5002, Level = LogLevel.Error, Message = "Source collection pipeline {PipelineName} crashed ({ExceptionType}), "
         + "{FailureCount} so far; the next run is in {DelayMs}ms")]
-    private partial void LogRunCrashed(string pipelineName, string exceptionType, int failureCount, long delayMs);
+    private partial void LogRunCrashed(
+        string pipelineName,
+        string exceptionType,
+        int failureCount,
+        long delayMs);
 
     [LoggerMessage(EventId = 5003, Level = LogLevel.Information, Message = "Source collection pipeline {PipelineName} recovered after "
         + "{FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
-    private partial void LogRunRecovered(string pipelineName, int failureCount, int suppressedCount, long elapsedMs);
+    private partial void LogRunRecovered(
+        string pipelineName,
+        int failureCount,
+        int suppressedCount,
+        long elapsedMs);
 }

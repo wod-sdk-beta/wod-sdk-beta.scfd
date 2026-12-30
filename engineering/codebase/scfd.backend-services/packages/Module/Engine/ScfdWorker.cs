@@ -109,7 +109,10 @@ internal sealed partial class ScfdWorker(
     }
 
     /// <summary>Waits for the poll interval or for a running claim to end, whichever comes first.</summary>
-    private async Task WaitAsync(Task? shared, List<Task> parallel, CancellationToken stoppingToken)
+    private async Task WaitAsync(
+        Task? shared,
+        List<Task> parallel,
+        CancellationToken stoppingToken)
     {
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         Task poll = Task.Delay(options.Value.PollInterval, timeProvider, cancel.Token);
@@ -155,19 +158,31 @@ internal sealed partial class ScfdWorker(
 
     [LoggerMessage(EventId = 1003, Level = LogLevel.Error,
         Message = "SCFD scheduler tick failed ({ExceptionType}), {FailureCount} so far; queued work still runs\n{StackTrace}")]
-    private partial void LogSchedulerTickFailed(string exceptionType, int failureCount, string stackTrace);
+    private partial void LogSchedulerTickFailed(
+        string exceptionType,
+        int failureCount,
+        string stackTrace);
 
     [LoggerMessage(EventId = 1004, Level = LogLevel.Information,
         Message = "SCFD scheduler tick recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
-    private partial void LogSchedulerTickRecovered(int failureCount, int suppressedCount, long elapsedMs);
+    private partial void LogSchedulerTickRecovered(
+        int failureCount,
+        int suppressedCount,
+        long elapsedMs);
 
     [LoggerMessage(EventId = 1005, Level = LogLevel.Error,
         Message = "SCFD claim tick failed ({ExceptionType}), {FailureCount} so far; expired work remains recoverable\n{StackTrace}")]
-    private partial void LogClaimTickFailed(string exceptionType, int failureCount, string stackTrace);
+    private partial void LogClaimTickFailed(
+        string exceptionType,
+        int failureCount,
+        string stackTrace);
 
     [LoggerMessage(EventId = 1006, Level = LogLevel.Information,
         Message = "SCFD claim tick recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
-    private partial void LogClaimTickRecovered(int failureCount, int suppressedCount, long elapsedMs);
+    private partial void LogClaimTickRecovered(
+        int failureCount,
+        int suppressedCount,
+        long elapsedMs);
 
     [LoggerMessage(EventId = 1007, Level = LogLevel.Error,
         Message = "SCFD queue tick failed ({ExceptionType}); expired work remains recoverable\n{StackTrace}")]

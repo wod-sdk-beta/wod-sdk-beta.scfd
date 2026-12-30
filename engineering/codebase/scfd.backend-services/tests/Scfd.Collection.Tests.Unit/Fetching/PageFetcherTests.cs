@@ -94,7 +94,10 @@ public sealed class PageFetcherTests
     private sealed class MarkerPrefixPolicy : IFetchHtmlPrefixPolicy
     {
         public bool IsPrefixAllowed(Uri destination) => destination.AbsolutePath == "/catalog";
-        public bool ShouldStopReading(Uri destination, ReadOnlySpan<byte> prefix, int previousLength) =>
+        public bool ShouldStopReading(
+            Uri destination,
+            ReadOnlySpan<byte> prefix,
+            int previousLength) =>
             prefix.IndexOf("catalog-end"u8) >= 0;
     }
 
@@ -345,7 +348,10 @@ public sealed class PageFetcherTests
     [InlineData(2, false, "/robots.txt", "/event")]
     [InlineData(3, false, "/robots.txt", "/event", "/moved")]
     [InlineData(3, true, "/robots.txt", "/event", "/moved")]
-    public async Task FetchAsync_ShouldStopBeforeTheRequestItMayNotSend_AndBlameNobody(int budget, bool paced, params string[] sent)
+    public async Task FetchAsync_ShouldStopBeforeTheRequestItMayNotSend_AndBlameNobody(
+        int budget,
+        bool paced,
+        params string[] sent)
     {
         static HttpResponseMessage Redirect(string location) => new(HttpStatusCode.Redirect) { Headers = { Location = new Uri(location, UriKind.Relative) } };
         var host = new FetchTestHost();

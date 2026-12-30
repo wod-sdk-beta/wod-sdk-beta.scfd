@@ -108,7 +108,10 @@ internal static partial class ExtractionRules
     }
 
     // A script's words split between its two languages as their known words do; with none known they are names.
-    private static double Share(int words, int known, int others) =>
+    private static double Share(
+        int words,
+        int known,
+        int others) =>
         known == 0 ? 0 : Math.Min((double)words * known / (known + others), known * WordsPerKnownWord);
 
     // ў қ ғ ҳ and the Latin o' g' are Uzbek letters; an English 's after o or g is not one of them.

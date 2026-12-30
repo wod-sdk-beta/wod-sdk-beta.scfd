@@ -20,7 +20,9 @@ internal sealed class FetchHostGate(
     RouteRobotsCache robotsByRoute) : IFetchHostGate
 {
     /// <inheritdoc />
-    public async Task<FetchResponse> ReadAsync(FetchRequest request, Func<Uri, CancellationToken, Task<FetchedDocument>> read,
+    public async Task<FetchResponse> ReadAsync(
+        FetchRequest request,
+        Func<Uri, CancellationToken, Task<FetchedDocument>> read,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -39,11 +41,16 @@ internal sealed class FetchHostGate(
         return response with { Document = document with { FinalUrl = answered.FinalUrl } };
     }
 
-    private sealed class ReadRoutes(IFetchTransportFactory transports, Uri target, Func<Uri, CancellationToken, Task<FetchedDocument>> read)
+    private sealed class ReadRoutes(
+        IFetchTransportFactory transports,
+        Uri target,
+        Func<Uri, CancellationToken, Task<FetchedDocument>> read)
         : IFetchTransportFactory
     {
         /// <inheritdoc />
-        public async ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null,
+        public async ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
             CancellationToken cancellationToken = default)
         {
             var route = await transports.AcquireAsync(destination, null, cancellationToken);
@@ -80,7 +87,10 @@ internal sealed class FetchHostGate(
     }
 
     /// <summary>Answers the gated page with the caller's read; sends a robots request over the real route.</summary>
-    private sealed class ReadHandler(HttpClient route, Uri target, Func<Uri, CancellationToken, Task<FetchedDocument>> read) : HttpMessageHandler
+    private sealed class ReadHandler(
+        HttpClient route,
+        Uri target,
+        Func<Uri, CancellationToken, Task<FetchedDocument>> read) : HttpMessageHandler
     {
         private static readonly HashSet<string> Dropped = new(StringComparer.OrdinalIgnoreCase)
         {

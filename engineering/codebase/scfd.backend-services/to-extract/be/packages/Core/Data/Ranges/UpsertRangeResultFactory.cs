@@ -121,7 +121,11 @@ public static class UpsertRangeResultFactory
             throw new ArgumentOutOfRangeException(nameof(options), "The range has an undefined policy.");
     }
 
-    private static void CheckIndex(int inputIndex, int inputCount, ref int previous, string paramName)
+    private static void CheckIndex(
+        int inputIndex,
+        int inputCount,
+        ref int previous,
+        string paramName)
     {
         if ((uint)inputIndex >= (uint)inputCount)
             throw new ArgumentOutOfRangeException(

@@ -107,7 +107,10 @@ internal static partial class AfishaEventProjector
         };
     }
 
-    private static string? ScheduleDate(JsonElement schedule, string property, string exactProperty)
+    private static string? ScheduleDate(
+        JsonElement schedule,
+        string property,
+        string exactProperty)
     {
         string? value = ValidDate(AfishaEmbeddedData.String(schedule, property));
 

@@ -28,8 +28,12 @@ public sealed class ContentSourcePostQuerySelection
     /// <param name="pipelines">The source's registered Post FollowUp Capture sections.</param>
     /// <param name="provider">The selected adapter's optional section catalog and publisher categories.</param>
     /// <returns>A selection ready to count and page summaries, or the refusal of the cursor.</returns>
-    public static Result<ContentSourcePostQuerySelection> Start(ContentSourceModel source, ContentSourcePostQuery query, DateTimeOffset now,
-        IReadOnlyList<PipelineModel> pipelines, IContentSourceConfigurationProvider? provider = null)
+    public static Result<ContentSourcePostQuerySelection> Start(
+        ContentSourceModel source,
+        ContentSourcePostQuery query,
+        DateTimeOffset now,
+        IReadOnlyList<PipelineModel> pipelines,
+        IContentSourceConfigurationProvider? provider = null)
     {
         ArgumentNullException.ThrowIfNull(query);
 
@@ -77,8 +81,12 @@ public sealed class ContentSourceProcessedQuerySelection
     /// <param name="pipelines">The source's registered Post FollowUp Capture sections.</param>
     /// <param name="provider">The selected adapter's optional section catalog and publisher categories.</param>
     /// <returns>A selection ready to count and page processed posts, or the refusal of the cursor.</returns>
-    public static Result<ContentSourceProcessedQuerySelection> Start(ContentSourceModel source, ContentSourceProcessedQuery query, DateTimeOffset now,
-        IReadOnlyList<PipelineModel> pipelines, IContentSourceConfigurationProvider? provider = null)
+    public static Result<ContentSourceProcessedQuerySelection> Start(
+        ContentSourceModel source,
+        ContentSourceProcessedQuery query,
+        DateTimeOffset now,
+        IReadOnlyList<PipelineModel> pipelines,
+        IContentSourceConfigurationProvider? provider = null)
     {
         ArgumentNullException.ThrowIfNull(query);
 
@@ -125,8 +133,17 @@ public sealed class ContentSourceProcessedQuerySelection
 /// <param name="IsGone">Whether the post is gone at the source.</param>
 /// <param name="IsSearchHit">Whether the search matches the post.</param>
 /// <param name="Url">The post's address, which an adapter's own facet reads; needed only where the source has one.</param>
-internal readonly record struct ContentSourceQueryFacts(Guid PostId, DateTimeOffset FirstSeenAt, string? PostedAt, DateTimeOffset? GoneAt,
-    string? Type, string? Language, Guid? PipelineId, bool IsGone, bool IsSearchHit, string? Url);
+internal readonly record struct ContentSourceQueryFacts(
+    Guid PostId,
+    DateTimeOffset FirstSeenAt,
+    string? PostedAt,
+    DateTimeOffset? GoneAt,
+    string? Type,
+    string? Language,
+    Guid? PipelineId,
+    bool IsGone,
+    bool IsSearchHit,
+    string? Url);
 
 /// <summary>Resolves a source's sections, or the adapter's publisher categories where it declares them.</summary>
 internal sealed class ContentSourceQuerySections
@@ -142,7 +159,10 @@ internal sealed class ContentSourceQuerySections
     /// <summary>Whether the adapter reads the section from a post's address, instead of the post's pipeline.</summary>
     internal bool IsAddressRead => categories is not null;
 
-    internal ContentSourceQuerySections(ContentSourceModel source, IReadOnlyList<PipelineModel> pipelines, IContentSourceConfigurationProvider? provider)
+    internal ContentSourceQuerySections(
+        ContentSourceModel source,
+        IReadOnlyList<PipelineModel> pipelines,
+        IContentSourceConfigurationProvider? provider)
     {
         this.provider = provider;
         catalog = [.. (provider as IContentSourceSectionCatalog)?.Sections(source) ?? []];
@@ -191,8 +211,13 @@ internal sealed class ContentSourceQuerySections
 }
 
 /// <summary>Represents the posts of a page, each with the language its filter counted, and the counts.</summary>
-internal sealed record ContentSourceQueryResult(IReadOnlyList<(Guid PostId, string? Language)> Shown, string? NextCursor, int Matched, int Total,
-    IReadOnlyList<string> Ignored, IReadOnlyList<ContentSourcePostFacet> Facets);
+internal sealed record ContentSourceQueryResult(
+    IReadOnlyList<(Guid PostId, string? Language)> Shown,
+    string? NextCursor,
+    int Matched,
+    int Total,
+    IReadOnlyList<string> Ignored,
+    IReadOnlyList<ContentSourcePostFacet> Facets);
 
 /// <summary>The general filter engine both tabs share: search, filters, facet counts, orders and a cursor.</summary>
 internal sealed class ContentSourceQuerySelection
@@ -213,8 +238,14 @@ internal sealed class ContentSourceQuerySelection
     private int matched;
     private int total;
 
-    private ContentSourceQuerySelection(string scope, ContentSourceModel source, ContentSourcePostQuery query, DateTimeOffset now,
-        IReadOnlyList<ContentSourcePostFilterDefinition> definitions, ContentSourceQuerySections sections, TimeZoneInfo? timeZone)
+    private ContentSourceQuerySelection(
+        string scope,
+        ContentSourceModel source,
+        ContentSourcePostQuery query,
+        DateTimeOffset now,
+        IReadOnlyList<ContentSourcePostFilterDefinition> definitions,
+        ContentSourceQuerySections sections,
+        TimeZoneInfo? timeZone)
     {
         (this.sections, this.timeZone) = (sections, timeZone);
         search = query.Search?.Trim() ?? "";
@@ -245,8 +276,14 @@ internal sealed class ContentSourceQuerySelection
     /// <inheritdoc cref="ContentSourceQuerySections.IsAddressRead" />
     internal bool IsAddressRead => sections.IsAddressRead;
 
-    internal static Result<ContentSourceQuerySelection> Start(string scope, ContentSourceModel source, ContentSourcePostQuery query, DateTimeOffset now,
-        IEnumerable<string> types, IReadOnlyList<PipelineModel> pipelines, IContentSourceConfigurationProvider? provider)
+    internal static Result<ContentSourceQuerySelection> Start(
+        string scope,
+        ContentSourceModel source,
+        ContentSourcePostQuery query,
+        DateTimeOffset now,
+        IEnumerable<string> types,
+        IReadOnlyList<PipelineModel> pipelines,
+        IContentSourceConfigurationProvider? provider)
     {
         var sections = new ContentSourceQuerySections(source, pipelines, provider);
         var definitions = sections.Definitions(types);
@@ -351,9 +388,19 @@ internal sealed class ContentSourceQuerySelection
     private string EncodeNext(SortKey key) =>
         Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new Cursor(signature, AsOf, key.At, key.PostId, key.Group, key.Date)));
 
-    private sealed record Cursor(string Signature, DateTimeOffset AsOf, DateTimeOffset At, Guid PostId, int Group = 0, long Date = 0);
+    private sealed record Cursor(
+        string Signature,
+        DateTimeOffset AsOf,
+        DateTimeOffset At,
+        Guid PostId,
+        int Group = 0,
+        long Date = 0);
 
-    private readonly record struct SortKey(int Group, long Date, DateTimeOffset At, Guid PostId) : IComparable<SortKey>
+    private readonly record struct SortKey(
+        int Group,
+        long Date,
+        DateTimeOffset At,
+        Guid PostId) : IComparable<SortKey>
     {
         /// <inheritdoc />
         public int CompareTo(SortKey other)

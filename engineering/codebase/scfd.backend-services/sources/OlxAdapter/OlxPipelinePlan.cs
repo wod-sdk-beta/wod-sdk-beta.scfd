@@ -53,7 +53,11 @@ public static class OlxPipelinePlan
         ],
     };
 
-    private static PipelineTargetSpec Target(string key, string name, OlxExternalCategoryType category, string url) => new()
+    private static PipelineTargetSpec Target(
+        string key,
+        string name,
+        OlxExternalCategoryType category,
+        string url) => new()
     {
         Key = key,
         Name = name,

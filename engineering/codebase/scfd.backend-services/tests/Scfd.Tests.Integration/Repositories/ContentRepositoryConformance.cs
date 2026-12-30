@@ -8,7 +8,9 @@ namespace Scfd.Tests.Integration.Repositories;
 internal static class ContentRepositoryConformance
 {
     internal static async Task RejectInvalidRangeAsync<TRepository, TEntity>(
-        TRepository repository, TEntity valid, TEntity invalid)
+        TRepository repository,
+        TEntity valid,
+        TEntity invalid)
         where TRepository : class, IReadRepository<TEntity, Guid>, IUpsertRangeRepository<TEntity, Guid>
         where TEntity : class, IEntityWithId<Guid>
     {
@@ -29,7 +31,9 @@ internal static class ContentRepositoryConformance
     }
 
     internal static async Task CheckDetachedReadsAsync<TRepository, TEntity>(
-        TRepository repository, TEntity valid, TEntity _)
+        TRepository repository,
+        TEntity valid,
+        TEntity _)
         where TRepository : class, IReadRepository<TEntity, Guid>, IUpsertRangeRepository<TEntity, Guid>
         where TEntity : class, IEntityWithId<Guid>
     {

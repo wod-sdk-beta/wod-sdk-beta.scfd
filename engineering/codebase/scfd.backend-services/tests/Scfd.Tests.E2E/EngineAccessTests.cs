@@ -114,7 +114,12 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         var lane = await LaneAsync(operatorClient);
         using var tenant = fixture.CreateClient(await KeyAsync(operatorClient, lane.TenantId, "pipelines:read", "pipelines:manage"));
 
-        object Stage(string kind, int batch, int? gapMs = null, int? parallel = null, string? walk = null) => new
+        object Stage(
+            string kind,
+            int batch,
+            int? gapMs = null,
+            int? parallel = null,
+            string? walk = null) => new
         {
             type = kind, modeType = "manual", timeZone = "Asia/Tashkent", stage = new { batchSize = batch, gapMs, parallel, walkType = walk },
         };
@@ -446,14 +451,20 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         return new(tenantId, contentSourceId, pipeline.GetProperty("id").GetString()!, host);
     }
 
-    private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes)
+    private static async Task<string> KeyAsync(
+        HttpClient client,
+        string tenant,
+        params string[] scopes)
     {
         var issued = await DataAsync(await PostAsync(client, $"/api/tenants/{tenant}/api-keys", new { name = "access-fixture", scopes }));
 
         return issued.GetProperty("secret").GetString()!;
     }
 
-    private static async Task<string> CaptureAsync(HttpClient client, Lane lane, string title)
+    private static async Task<string> CaptureAsync(
+        HttpClient client,
+        Lane lane,
+        string title)
     {
         var url = "https://" + lane.Host + "/event";
         var result = await DataAsync(await PostAsync(client, "/api/posts/captures", new
@@ -514,7 +525,10 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     private static object Subscription(Lane lane) => new
     { tenantId = lane.TenantId, pipelineId = lane.PipelineId, backfillModeType = "none" };
 
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object body) =>
+    private static async Task<HttpResponseMessage> PostAsync(
+        HttpClient client,
+        string path,
+        object body) =>
         await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
 
     private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)
@@ -525,5 +539,9 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
     }
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
-    private sealed record Lane(string TenantId, string ContentSourceId, string PipelineId, string Host);
+    private sealed record Lane(
+        string TenantId,
+        string ContentSourceId,
+        string PipelineId,
+        string Host);
 }

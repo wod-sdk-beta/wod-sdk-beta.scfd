@@ -8,7 +8,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Judges the stored posts a pipeline found by a channel declaration and prepares the passing ones.</summary>
 /// <remarks>Judge before the posts lock and again under it: only a post that moved meanwhile is judged twice.</remarks>
-internal sealed class ChannelJudge(NpgsqlConnection connection, ListingFieldMaps listingMaps, DeliveryPostFilters filters, SubscriptionDeclaration declaration)
+internal sealed class ChannelJudge(
+    NpgsqlConnection connection,
+    ListingFieldMaps listingMaps,
+    DeliveryPostFilters filters,
+    SubscriptionDeclaration declaration)
 {
     private readonly Dictionary<Guid, (int Revision, bool IsPassing)> judged = [];
     private (string? Url, bool IsRestrictedToPath) judgedSection;

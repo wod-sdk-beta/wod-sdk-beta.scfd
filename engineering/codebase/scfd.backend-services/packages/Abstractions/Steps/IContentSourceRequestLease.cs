@@ -15,5 +15,8 @@ public interface IContentSourceRequestLease : IAsyncDisposable
     Task CompleteAsync(FetchOutcomeType outcome, CancellationToken cancellationToken = default);
 
     /// <summary>Records a provider response and a requested cooldown shared by every request to the host.</summary>
-    Task CompleteAsync(FetchOutcomeType outcome, TimeSpan? cooldown, CancellationToken cancellationToken);
+    Task CompleteAsync(
+        FetchOutcomeType outcome,
+        TimeSpan? cooldown,
+        CancellationToken cancellationToken);
 }

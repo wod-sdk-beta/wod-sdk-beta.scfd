@@ -20,7 +20,10 @@ internal sealed class HostTurnService(
 
     /// <summary>Waits for the request's turn under the model's rules, reading <c>robots.txt</c> first when it is due.</summary>
     /// <returns>The turn, with the host's lock still held, or the refusal that ends the fetch.</returns>
-    internal async Task<HostTurn> TakeAsync(RunningFetch fetch, Uri uri, CancellationToken cancellationToken)
+    internal async Task<HostTurn> TakeAsync(
+        RunningFetch fetch,
+        Uri uri,
+        CancellationToken cancellationToken)
     {
         var (request, policy, counters) = (fetch.Request, fetch.Policy, fetch.Counters);
         string origin = uri.GetLeftPart(UriPartial.Authority);

@@ -198,7 +198,10 @@ public sealed class InstagramPipelineTests
     [InlineData(null, 30, false)]
     [InlineData("""{"call_count":1,"total_cputime":80,"total_time":2}""", 300, false)]
     [InlineData(null, 30, true)]
-    public async Task InstagramRun_ShouldShareTheHourlyBudgetAndCooldown_WhenPipelinesHaveDifferentPublishers(string? appUsage, int waitSeconds, bool olderQueuedPlan)
+    public async Task InstagramRun_ShouldShareTheHourlyBudgetAndCooldown_WhenPipelinesHaveDifferentPublishers(
+        string? appUsage,
+        int waitSeconds,
+        bool olderQueuedPlan)
     {
         await using var fixture = await Fixture.CreateAsync();
         var other = await fixture.DeclarePublisherAsync("secondpublisher");
@@ -257,7 +260,10 @@ public sealed class InstagramPipelineTests
     [Theory]
     [InlineData(2, 0, RunReasonType.RequestLimit)]
     [InlineData(null, 3, RunReasonType.SourceOutcome)]
-    public async Task InstagramRun_ShouldEndPartial_WhenRateLimitResumesExhaustTheRequestOrRetryBudget(int? maximumRequests, int resumptions, RunReasonType reason)
+    public async Task InstagramRun_ShouldEndPartial_WhenRateLimitResumesExhaustTheRequestOrRetryBudget(
+        int? maximumRequests,
+        int resumptions,
+        RunReasonType reason)
     {
         await using var fixture = await Fixture.CreateAsync();
         await fixture.UpdateLimitsAsync(new() { MaxRequests = maximumRequests });
@@ -440,8 +446,15 @@ public sealed class InstagramPipelineTests
         Uri.UnescapeDataString(fixture.Http.Calls[1].Uri.Query).Should().Contain("media.limit(1)");
     }
 
-    private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock,
-        ProviderHandler http, FakeLoggerProvider logs, Guid pipelineId, Guid subscriptionId) : IAsyncDisposable
+    private sealed class Fixture(
+        ServiceProvider provider,
+        AsyncServiceScope scope,
+        TestDatabase database,
+        FakeTimeProvider clock,
+        ProviderHandler http,
+        FakeLoggerProvider logs,
+        Guid pipelineId,
+        Guid subscriptionId) : IAsyncDisposable
     {
         public IServiceProvider Services => scope.ServiceProvider;
         public string Database => database;

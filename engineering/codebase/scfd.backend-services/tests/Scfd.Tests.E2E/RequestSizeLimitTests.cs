@@ -59,7 +59,10 @@ public sealed class RequestSizeLimitTests(KestrelApiFixture fixture) : IClassFix
     [InlineData("/api/content-sources/" + ContentSource + "/posts/query", QueryLimit, HttpStatusCode.NotFound)]
     [InlineData("/api/content-sources/" + ContentSource + "/processed/query", QueryLimit, HttpStatusCode.NotFound)]
     [InlineData("/api/marketplace/olx/searches/rentals/listings", ListingLimit, HttpStatusCode.BadRequest)]
-    public async Task Post_ShouldReachTheAction_WhenTheBodyIsExactlyAtTheLimit(string path, int limit, HttpStatusCode usual)
+    public async Task Post_ShouldReachTheAction_WhenTheBodyIsExactlyAtTheLimit(
+        string path,
+        int limit,
+        HttpStatusCode usual)
     {
         using var client = Client();
 

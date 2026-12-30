@@ -127,7 +127,10 @@ public sealed record RealtingSourceFields
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
 
-    private sealed record NativeEnvelope(string Schema, string ParserVersion, RealtingSourceFields Fields);
+    private sealed record NativeEnvelope(
+        string Schema,
+        string ParserVersion,
+        RealtingSourceFields Fields);
 
     /// <summary>Gets the envelope schema from the same JSON contract used to serialize captures.</summary>
     public static JsonElement JsonSchema { get; } = BuildSchema();

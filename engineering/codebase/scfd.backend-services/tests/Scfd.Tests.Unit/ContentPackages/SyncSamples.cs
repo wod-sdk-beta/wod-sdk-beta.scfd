@@ -26,7 +26,11 @@ internal static class SyncSamples
         Logo = new FileContentSpec { ContentType = "image/svg+xml", Content = Encoding.UTF8.GetBytes($"<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"{key}\"/>") },
     };
 
-    public static ContentSourceSpec Source(string key, string publisher, string url = "https://market.example/", string name = "Market website") => new()
+    public static ContentSourceSpec Source(
+        string key,
+        string publisher,
+        string url = "https://market.example/",
+        string name = "Market website") => new()
     {
         Key = new ContentSourceKey(key),
         ContentPublisherKey = new OrganizationKey(publisher),
@@ -41,7 +45,9 @@ internal static class SyncSamples
         Key = key, OrganizationKey = new OrganizationKey(key), Name = "Market", Description = description, Logo = Publisher(key).Logo,
     };
 
-    public static ContentPackageDeclaration Package(IReadOnlyList<ContentPublisherSpec> publishers, IReadOnlyList<ContentSourceSpec> sources,
+    public static ContentPackageDeclaration Package(
+        IReadOnlyList<ContentPublisherSpec> publishers,
+        IReadOnlyList<ContentSourceSpec> sources,
         IReadOnlyList<ContentSourceCategoryBinding>? bindings = null) => new()
     {
         Organizations = [],

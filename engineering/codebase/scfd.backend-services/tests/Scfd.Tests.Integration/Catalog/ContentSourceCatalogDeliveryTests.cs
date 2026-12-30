@@ -105,7 +105,10 @@ public sealed class ContentSourceCatalogDeliveryTests
             "a post another source still supplies is not a post whose every link is off");
     }
 
-    private static async Task IngestAsync(PostHost host, Guid postId, DeliveryEventType type)
+    private static async Task IngestAsync(
+        PostHost host,
+        Guid postId,
+        DeliveryEventType type)
     {
         var post = (await host.Posts.GetPostAsync(postId)).ValueOrThrow();
         await using var connection = new NpgsqlConnection(host.ConnectionString);
@@ -121,12 +124,18 @@ public sealed class ContentSourceCatalogDeliveryTests
         TenantId = host.TenantId, PipelineId = host.PipelineId, Schema = "wod.event.v1", BackfillModeType = backfill,
     };
 
-    private static SubscriptionDeclaration Selector(PostHost host, string name, SubscriptionSelector selector) => new()
+    private static SubscriptionDeclaration Selector(
+        PostHost host,
+        string name,
+        SubscriptionSelector selector) => new()
     {
         TenantId = host.TenantId, Name = name, Selector = selector,
     };
 
-    private static PostEnvelope Tagged(string title, string text, string[] tags) => PostStoreTests.Envelope(title, text) with
+    private static PostEnvelope Tagged(
+        string title,
+        string text,
+        string[] tags) => PostStoreTests.Envelope(title, text) with
     {
         Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
     };

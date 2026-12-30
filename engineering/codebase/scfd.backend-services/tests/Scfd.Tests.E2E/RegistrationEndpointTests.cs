@@ -298,7 +298,10 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
          "schedules":[{"type":"postPreviewCapture","modeType":"interval","every":"PT1H"}]}
         """;
 
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string json) =>
+    private static async Task<HttpResponseMessage> PostAsync(
+        HttpClient client,
+        string path,
+        string json) =>
         await client.PostAsync(path, new StringContent(json, Encoding.UTF8, "application/json"));
 
     private static async Task<string> TenantAsync(HttpClient client)
@@ -310,7 +313,10 @@ public sealed class RegistrationEndpointTests(ScfdApiFixture fixture)
 
     private Task<string> ContentSourceAsync() => fixture.DeclareContentSourceAsync($"site-{Unique()}.example");
 
-    private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes)
+    private static async Task<string> KeyAsync(
+        HttpClient client,
+        string tenant,
+        params string[] scopes)
     {
         using var response = await PostAsync(client, $"/api/tenants/{tenant}/api-keys",
             JsonSerializer.Serialize(new { name = "program", scopes }));

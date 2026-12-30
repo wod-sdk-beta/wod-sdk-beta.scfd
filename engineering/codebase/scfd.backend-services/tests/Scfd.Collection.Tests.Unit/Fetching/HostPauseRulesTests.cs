@@ -25,7 +25,11 @@ public sealed class HostPauseRulesTests
     [InlineData(FetchOutcomeType.UnexpectedContent, 200, null, false)]
     [InlineData(FetchOutcomeType.Gone, 404, null, false)]
     [InlineData(FetchOutcomeType.Ok, 200, null, false)]
-    public void ShouldPauseHost_ShouldTellTheHostsAnswersFromOnePages(FetchOutcomeType outcome, int? status, int? wait, bool expected) =>
+    public void ShouldPauseHost_ShouldTellTheHostsAnswersFromOnePages(
+        FetchOutcomeType outcome,
+        int? status,
+        int? wait,
+        bool expected) =>
         HostPauseRules.ShouldPauseHost(outcome, status, wait is { } seconds ? TimeSpan.FromSeconds(seconds) : null).Should().Be(expected);
 
     [Theory]
@@ -36,7 +40,10 @@ public sealed class HostPauseRulesTests
     [InlineData(1000, null, 60)]
     [InlineData(0, 3, 5)]
     [InlineData(4, 90, 90)]
-    public void PauseFor_ShouldDoubleUpToItsMaximum_AndNeverEndBeforeTheWaitTheAnswerNames(int failures, int? asked, int minutes) =>
+    public void PauseFor_ShouldDoubleUpToItsMaximum_AndNeverEndBeforeTheWaitTheAnswerNames(
+        int failures,
+        int? asked,
+        int minutes) =>
         HostPauseRules.PauseFor(failures, TimeSpan.FromMinutes(5), HostPauseRules.MaximumPause, asked is { } wait ? TimeSpan.FromMinutes(wait) : null)
             .Should().Be(TimeSpan.FromMinutes(minutes));
 }

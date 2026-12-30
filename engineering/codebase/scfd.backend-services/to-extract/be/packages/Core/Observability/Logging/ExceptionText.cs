@@ -78,7 +78,11 @@ internal static class ExceptionText
         return text.ToString();
     }
 
-    private static void Append(StringBuilder text, Exception error, Func<Exception, string?> reasonOf, int depth)
+    private static void Append(
+        StringBuilder text,
+        Exception error,
+        Func<Exception, string?> reasonOf,
+        int depth)
     {
         text.Append(ExceptionNames.NameOf(error));
         if (reasonOf(error) is { } reason)

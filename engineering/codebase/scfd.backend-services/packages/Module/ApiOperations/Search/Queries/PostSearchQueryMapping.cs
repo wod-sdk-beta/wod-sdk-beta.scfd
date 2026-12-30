@@ -6,8 +6,14 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Search.Queries;
 /// <summary>Projects SCFD broker inputs into the application search requests.</summary>
 internal static class PostSearchQueryMapping
 {
-    internal static bool HasInitialSearchInputs(string? searchText, PostSearchModeType? mode, PostSearchType? kind,
-        string? tag, PostSearchDateFilter? dateFilter, bool includeAnswer, PostSearchSourceFilter contentSourceFilter) =>
+    internal static bool HasInitialSearchInputs(
+        string? searchText,
+        PostSearchModeType? mode,
+        PostSearchType? kind,
+        string? tag,
+        PostSearchDateFilter? dateFilter,
+        bool includeAnswer,
+        PostSearchSourceFilter contentSourceFilter) =>
         searchText is not null || mode.HasValue || kind.HasValue || tag is not null || dateFilter is not null || includeAnswer
         || contentSourceFilter is not
         {

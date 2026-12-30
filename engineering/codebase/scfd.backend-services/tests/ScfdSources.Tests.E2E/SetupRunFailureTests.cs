@@ -98,18 +98,25 @@ public sealed class SetupRunFailureTests
         private int calls;
 
         /// <inheritdoc />
-        Task<Result<RunModel>> IRunBroker.StartAsync(Guid pipelineId, WorkType kind, CancellationToken cancellationToken) =>
+        Task<Result<RunModel>> IRunBroker.StartAsync(
+            Guid pipelineId,
+            WorkType kind,
+            CancellationToken cancellationToken) =>
             Task.FromResult(start(++calls));
 
         /// <inheritdoc />
         Task<Result<RunModel>> IRunBroker.GetAsync(Guid runId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         /// <inheritdoc />
-        Task<Result<IReadOnlyList<RunModel>>> IRunBroker.ListAsync(IReadOnlyCollection<Guid> pipelineIds, int limit,
+        Task<Result<IReadOnlyList<RunModel>>> IRunBroker.ListAsync(
+            IReadOnlyCollection<Guid> pipelineIds,
+            int limit,
             CancellationToken cancellationToken) => throw new NotSupportedException();
 
         /// <inheritdoc />
-        Task<Result<ContentSourceRunPage>> IRunBroker.ListByContentSourceAsync(Guid contentSourceId, ContentSourceRunQuery query,
+        Task<Result<ContentSourceRunPage>> IRunBroker.ListByContentSourceAsync(
+            Guid contentSourceId,
+            ContentSourceRunQuery query,
             CancellationToken cancellationToken) => throw new NotSupportedException();
 
         /// <inheritdoc />
@@ -120,7 +127,10 @@ public sealed class SetupRunFailureTests
         Task<Result<RunModel>> IRunBroker.CancelAsync(Guid runId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         /// <inheritdoc />
-        Task<Result<PipelineModel>> IRunBroker.SetPausedAsync(Guid pipelineId, bool isPaused, CancellationToken cancellationToken) =>
+        Task<Result<PipelineModel>> IRunBroker.SetPausedAsync(
+            Guid pipelineId,
+            bool isPaused,
+            CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         /// <inheritdoc />
@@ -128,7 +138,9 @@ public sealed class SetupRunFailureTests
             throw new NotSupportedException();
 
         /// <inheritdoc />
-        Task<Result<ContentSourceHealthModel>> IRunBroker.SetReadingPaceAsync(Guid contentSourceId, int minDelayMs,
+        Task<Result<ContentSourceHealthModel>> IRunBroker.SetReadingPaceAsync(
+            Guid contentSourceId,
+            int minDelayMs,
             CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

@@ -29,8 +29,12 @@ internal static class ContentSourceOverviewRules
     /// <param name="lastPostFollowUpCapture">The source's newest collection or processing run.</param>
     /// <param name="sections">The source's sections.</param>
     /// <param name="stages">The source's available section stages (<see cref="ContentSourceSummaryRules.Stage"/>).</param>
-    internal static ContentSourceCollectionStatus State(bool runActive, ContentSourceHealthModel health, ContentSourcePostFollowUpCaptureModel? lastPostFollowUpCapture,
-        IEnumerable<ContentSourceSectionModel> sections, IEnumerable<ContentSourceStageSummaryModel> stages)
+    internal static ContentSourceCollectionStatus State(
+        bool runActive,
+        ContentSourceHealthModel health,
+        ContentSourcePostFollowUpCaptureModel? lastPostFollowUpCapture,
+        IEnumerable<ContentSourceSectionModel> sections,
+        IEnumerable<ContentSourceStageSummaryModel> stages)
     {
         if (health.PausedUntil is not null)
             return ContentSourceCollectionStatus.NeedsAttention;
@@ -78,7 +82,11 @@ internal static class ContentSourceOverviewRules
     /// <param name="host">The host's stored state, or null when it has none yet.</param>
     /// <param name="refusal">The source's newest refused run.</param>
     /// <param name="now">The clock's time.</param>
-    internal static ContentSourceHealthModel Health(string hostKey, HostState? host, ContentSourceRefusalModel? refusal, DateTimeOffset now)
+    internal static ContentSourceHealthModel Health(
+        string hostKey,
+        HostState? host,
+        ContentSourceRefusalModel? refusal,
+        DateTimeOffset now)
     {
         var (pausedUntil, reason, _) = Pause(host?.PausedUntil, host?.PauseReason, host?.LanePausedUntil, host?.LaneReason, now);
 
@@ -100,7 +108,11 @@ internal static class ContentSourceOverviewRules
     /// <param name="laneChallenge">The challenge the lane stored.</param>
     /// <param name="now">The time a pause is judged against.</param>
     internal static (DateTimeOffset? Until, FetchOutcomeType? ReasonType, HostPauseScopeType? ScopeType) Pause(
-        DateTimeOffset? hostUntil, string? hostReason, DateTimeOffset? laneUntil, string? laneChallenge, DateTimeOffset now)
+        DateTimeOffset? hostUntil,
+        string? hostReason,
+        DateTimeOffset? laneUntil,
+        string? laneChallenge,
+        DateTimeOffset now)
     {
         if (hostUntil > now && !(laneUntil > hostUntil))
             return (hostUntil, HostOutcome(hostReason) ?? LaneOutcome(laneChallenge), HostPauseScopeType.Host);
@@ -130,6 +142,12 @@ internal static class ContentSourceOverviewRules
     /// <param name="LanePausedUntil">The latest lane pause.</param>
     /// <param name="LaneReason">The challenge that paused that lane.</param>
     /// <param name="LaneFailures">The most failures in a row of any lane.</param>
-    internal sealed record HostState(int MinDelayMs, DateTimeOffset? PausedUntil, string? PauseReason, int Failures,
-        DateTimeOffset? LanePausedUntil, string? LaneReason, int LaneFailures);
+    internal sealed record HostState(
+        int MinDelayMs,
+        DateTimeOffset? PausedUntil,
+        string? PauseReason,
+        int Failures,
+        DateTimeOffset? LanePausedUntil,
+        string? LaneReason,
+        int LaneFailures);
 }

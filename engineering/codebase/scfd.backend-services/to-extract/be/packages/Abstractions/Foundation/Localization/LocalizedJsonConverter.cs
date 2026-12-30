@@ -15,10 +15,16 @@ public sealed class LocalizedJsonConverter(Func<CultureInfo?> culture) : JsonCon
     }
 
     /// <inheritdoc />
-    public override LocalizedJson Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => JsonElement.ParseValue(ref reader);
+    public override LocalizedJson Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options) => JsonElement.ParseValue(ref reader);
 
     /// <inheritdoc />
-    public override void Write(Utf8JsonWriter writer, LocalizedJson value, JsonSerializerOptions options)
+    public override void Write(
+        Utf8JsonWriter writer,
+        LocalizedJson value,
+        JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);

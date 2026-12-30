@@ -36,7 +36,10 @@ internal static class PostgresHostRepository
         """;
 
     /// <summary>Reads each host lane's pause in force and failures with the work queued and running on it.</summary>
-    internal static async Task<List<HostHealthModel>> ReadLanesAsync(NpgsqlConnection connection, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<List<HostHealthModel>> ReadLanesAsync(
+        NpgsqlConnection connection,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var rows = new List<(HostHealthModel Health, DateTimeOffset? LaneUntil, DateTimeOffset? HostUntil, string? Reason, string? Challenge)>();
         await using (NpgsqlCommand command = connection.Command(null, LanesSql))
@@ -84,8 +87,12 @@ internal static class PostgresHostRepository
     /// <param name="hostKeys">The hosts to read.</param>
     /// <param name="now">The time a running item's lease is judged against.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    internal static async Task<Dictionary<(string Host, string Lane), bool>> ReadHeldLanesAsync(NpgsqlConnection connection,
-        NpgsqlTransaction? transaction, string[] hostKeys, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<Dictionary<(string Host, string Lane), bool>> ReadHeldLanesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        string[] hostKeys,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var held = new Dictionary<(string Host, string Lane), bool>();
         await using NpgsqlCommand command = connection.Command(transaction, HeldLanesSql, ("hosts", hostKeys), ("now", now));
@@ -97,7 +104,11 @@ internal static class PostgresHostRepository
     }
 
     /// <summary>Sets the minimum delay between reads of a host, shared by every source on it.</summary>
-    internal static async Task SetMinDelayAsync(NpgsqlConnection connection, string hostKey, int minDelayMs, DateTimeOffset now,
+    internal static async Task SetMinDelayAsync(
+        NpgsqlConnection connection,
+        string hostKey,
+        int minDelayMs,
+        DateTimeOffset now,
         CancellationToken ct) =>
         await connection.ExecuteAsync(null,
             """
@@ -107,8 +118,16 @@ internal static class PostgresHostRepository
 
     /// <summary>Reads until when the host and lane hold a rate-limited item; null past its resume limit.</summary>
     /// <remarks>A gated item asked for nothing, so the limit does not hold it.</remarks>
-    internal static async Task<DateTimeOffset?> ReadResumeAtAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        string hostKey, string lane, Guid itemId, DateTimeOffset? retryAt, int limit, bool isGated, CancellationToken ct)
+    internal static async Task<DateTimeOffset?> ReadResumeAtAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string hostKey,
+        string lane,
+        Guid itemId,
+        DateTimeOffset? retryAt,
+        int limit,
+        bool isGated,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
             SELECT GREATEST(h.paused_until,h.retry_after_until,l.paused_until,@retry::timestamptz)
@@ -127,16 +146,29 @@ internal static class PostgresHostRepository
     }
 
     /// <summary>Locks a lane's row and reads its refusals in a row; zero without the row.</summary>
-    internal static async Task<int> LockLaneFailuresAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string hostKey,
-        string lane, CancellationToken ct) =>
+    internal static async Task<int> LockLaneFailuresAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string hostKey,
+        string lane,
+        CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             "SELECT consecutive_failures FROM scfd.host_lane WHERE host_key=@host AND lane=@lane FOR NO KEY UPDATE", ct,
             ("host", hostKey), ("lane", lane)) is int failures ? failures : 0;
 
     /// <summary>Pauses a lane, never shortening its pause, and stores its failures and last challenge.</summary>
     /// <remarks>A replay keeps the stored challenge when it names none.</remarks>
-    internal static async Task PauseLaneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string hostKey, string lane,
-        int failures, bool isReplay, ChallengeType? challenge, TimeSpan pause, DateTimeOffset now, CancellationToken ct) =>
+    internal static async Task PauseLaneAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string hostKey,
+        string lane,
+        int failures,
+        bool isReplay,
+        ChallengeType? challenge,
+        TimeSpan pause,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.host_lane SET consecutive_failures=@failures,
@@ -147,8 +179,14 @@ internal static class PostgresHostRepository
             ("failures", failures), ("replay", isReplay), ("challenge", challenge?.ToString()));
 
     /// <summary>Ends an open lane's refusal streak once a network step on it succeeds; a read detail marks recovery.</summary>
-    internal static Task<int> ClearBackoffAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string hostKey, string lane,
-        bool hasReadDetail, DateTimeOffset now, CancellationToken ct)
+    internal static Task<int> ClearBackoffAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string hostKey,
+        string lane,
+        bool hasReadDetail,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         // A refusal or a lifted pause moves updated_at past recovered_at, so only the first detail read after one writes.
         // A page that arrives while the lane is paused was asked for before the refusal, by another run on the lane.
@@ -164,7 +202,10 @@ internal static class PostgresHostRepository
 
     /// <summary>Locks a host's row and reads its pause, Retry-After and reason; null without the row.</summary>
     internal static async Task<(DateTimeOffset? PausedUntil, DateTimeOffset? RetryAfterUntil, string? Reason)?> LockPauseAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, string hostKey, CancellationToken ct)
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string hostKey,
+        CancellationToken ct)
     {
         await using NpgsqlCommand read = connection.Command(transaction,
             "SELECT paused_until,retry_after_until,pause_reason FROM scfd.host_state WHERE host_key=@host FOR NO KEY UPDATE", ("host", hostKey));
@@ -178,8 +219,12 @@ internal static class PostgresHostRepository
     }
 
     /// <summary>Locks a host's lanes, or the one named, and reads their pause state, ordered by lane.</summary>
-    internal static async Task<List<HostLaneUnpause>> LockLanesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        string hostKey, string? lane, CancellationToken ct)
+    internal static async Task<List<HostLaneUnpause>> LockLanesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string hostKey,
+        string? lane,
+        CancellationToken ct)
     {
         var lanes = new List<HostLaneUnpause>();
         await using NpgsqlCommand read = connection.Command(transaction,
@@ -196,7 +241,10 @@ internal static class PostgresHostRepository
     }
 
     /// <summary>Reads whether the host has any lane.</summary>
-    internal static async Task<bool> HasLanesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string hostKey,
+    internal static async Task<bool> HasLanesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string hostKey,
         CancellationToken ct)
     {
         await using NpgsqlCommand command = connection.Command(transaction,
@@ -206,8 +254,13 @@ internal static class PostgresHostRepository
     }
 
     /// <summary>Clears the pause of the host and of its lanes, or of the one lane named.</summary>
-    internal static async Task LiftPauseAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string hostKey, string? lane,
-        DateTimeOffset now, CancellationToken ct) =>
+    internal static async Task LiftPauseAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string hostKey,
+        string? lane,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.host_lane SET paused_until=NULL,consecutive_failures=0,updated_at=@now

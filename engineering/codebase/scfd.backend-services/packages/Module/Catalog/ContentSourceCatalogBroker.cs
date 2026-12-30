@@ -32,7 +32,11 @@ public sealed class ContentSourceCatalogBroker(IEnumerable<IContentSourceCatalog
     /// <param name="updatedBy">The caller's subject, or <c>operator-key</c>.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The entry now; <c>NotFound</c> for an unknown key, <c>Conflict</c> for a failed set-up.</returns>
-    public async Task<Result<CatalogContentSourceModel>> SwitchAsync(string key, bool isTurnedOn, string updatedBy, CancellationToken cancellationToken = default)
+    public async Task<Result<CatalogContentSourceModel>> SwitchAsync(
+        string key,
+        bool isTurnedOn,
+        string updatedBy,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(updatedBy);
 
@@ -60,7 +64,9 @@ public sealed class ContentSourceCatalogBroker(IEnumerable<IContentSourceCatalog
         return Result<CatalogContentSourceModel>.Ok((await ListAsync(cancellationToken)).Single(model => model.Key == key));
     }
 
-    private static CatalogContentSourceModel Model(CatalogEntry entry, IReadOnlyDictionary<string, CatalogRecord> records,
+    private static CatalogContentSourceModel Model(
+        CatalogEntry entry,
+        IReadOnlyDictionary<string, CatalogRecord> records,
         IReadOnlyDictionary<string, IReadOnlyList<CatalogContentSourceRef>> stamped)
     {
         records.TryGetValue(entry.Key, out var record);

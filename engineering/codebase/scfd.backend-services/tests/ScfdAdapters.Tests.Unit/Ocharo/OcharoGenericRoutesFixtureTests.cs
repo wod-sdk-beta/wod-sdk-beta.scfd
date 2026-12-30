@@ -127,14 +127,21 @@ public sealed class OcharoGenericRoutesFixtureTests
 
     private static ICaptureReader Pick(FetchedDocument document) => Registered.First(reader => reader.CanRead(document));
 
-    private static FetchedDocument Fixture(string name, string url, string contentType, string charset) => new()
+    private static FetchedDocument Fixture(
+        string name,
+        string url,
+        string contentType,
+        string charset) => new()
     {
         RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType, Charset = charset,
         Body = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Ocharo", "Fixtures", name)),
         FetchedAtUtc = new(2026, 11, 21, 8, 0, 0, TimeSpan.Zero),
     };
 
-    private static FetchedDocument Document(string body, string url, string contentType) => new()
+    private static FetchedDocument Document(
+        string body,
+        string url,
+        string contentType) => new()
     {
         RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType,
         Body = System.Text.Encoding.UTF8.GetBytes(body), FetchedAtUtc = new(2026, 11, 21, 8, 0, 0, TimeSpan.Zero),

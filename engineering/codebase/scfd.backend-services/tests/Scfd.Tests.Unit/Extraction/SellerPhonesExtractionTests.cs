@@ -183,7 +183,12 @@ public sealed class SellerPhonesExtractionTests
         (await new RulesPostExtractor().ExtractAsync(capture, new())).Data();
 
     /// <summary>Builds an OLX ad's capture: a product with the seller, a metadata node with the attributes.</summary>
-    private static Capture Olx(string seller, object? attributes = null, string[]? contacts = null, string url = OlxAd, string text = "Full description.") =>
+    private static Capture Olx(
+        string seller,
+        object? attributes = null,
+        string[]? contacts = null,
+        string url = OlxAd,
+        string text = "Full description.") =>
         CaptureOf(url, [Product(seller, text), Metadata(seller, attributes ?? new Dictionary<string, string> { ["Состояние"] = "Б/у" }, contacts ?? [], "olx.ad.v1", text)]);
 
     private static JsonElement Product(string? seller, string description) => JsonSerializer.SerializeToElement(new Dictionary<string, object?>
@@ -193,7 +198,12 @@ public sealed class SellerPhonesExtractionTests
             : (object)new { price = "700", priceCurrency = "USD", seller = new { name = seller } },
     });
 
-    private static JsonElement Metadata(string? author, object? attributes, string[]? contacts, string? schema, string text) => JsonSerializer.SerializeToElement(new
+    private static JsonElement Metadata(
+        string? author,
+        object? attributes,
+        string[]? contacts,
+        string? schema,
+        string text) => JsonSerializer.SerializeToElement(new
     {
         reader = "page", source = "olx_uz_website", title = "Oak desk", text, author, contacts = contacts ?? [],
         sourceFields = new { schema = schema ?? "olx.ad.v1", parserVersion = "olx-html@2", fields = new { attributes } },

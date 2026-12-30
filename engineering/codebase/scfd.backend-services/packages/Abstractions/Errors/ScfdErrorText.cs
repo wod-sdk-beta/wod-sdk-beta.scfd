@@ -14,7 +14,11 @@ public static class ScfdErrorText
     /// <param name="en">The English text, which logs, verbs and stored rows keep.</param>
     /// <param name="ru">The Russian text.</param>
     /// <param name="uz">The Uzbek text, in Latin script.</param>
-    public static ErrorText Of(string key, string en, string ru, string uz) => new(key, en,
+    public static ErrorText Of(
+        string key,
+        string en,
+        string ru,
+        string uz) => new(key, en,
         new Dictionary<string, string>(ScfdLanguageConstants.Translated.Count, StringComparer.OrdinalIgnoreCase)
         {
             [ScfdLanguageConstants.Russian] = ru,

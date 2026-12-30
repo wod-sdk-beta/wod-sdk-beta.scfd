@@ -21,8 +21,12 @@ internal static class SyncGateHost
     /// <param name="audience">The <c>Scfd:Sources:Audience</c> value.</param>
     /// <param name="settings">Further configuration, or none.</param>
     /// <param name="configure">Further services, or none.</param>
-    internal static async Task<WebApplication> BuildAsync(FakeContentPackageSync sync, string? database, string audience,
-        IReadOnlyDictionary<string, string?>? settings, Action<IServiceCollection>? configure)
+    internal static async Task<WebApplication> BuildAsync(
+        FakeContentPackageSync sync,
+        string? database,
+        string audience,
+        IReadOnlyDictionary<string, string?>? settings,
+        Action<IServiceCollection>? configure)
     {
         var owned = database is null ? await ContentSourcePostgres.NewDatabaseAsync() : null;
         database ??= owned!.ConnectionString;
@@ -40,14 +44,20 @@ internal static class SyncGateHost
     /// <param name="host">The host.</param>
     /// <param name="sql">The query.</param>
     /// <param name="parameters">The query's parameters.</param>
-    internal static Task<T> ScalarAsync<T>(WebApplication host, string sql, params (string Name, object Value)[] parameters) =>
+    internal static Task<T> ScalarAsync<T>(
+        WebApplication host,
+        string sql,
+        params (string Name, object Value)[] parameters) =>
         ScalarAsync<T>(host.Configuration["DatabaseSettings:ConnectionString"]!, sql, parameters);
 
     /// <summary>Reads one value from a database.</summary>
     /// <param name="connectionString">The database.</param>
     /// <param name="sql">The query.</param>
     /// <param name="parameters">The query's parameters.</param>
-    internal static async Task<T> ScalarAsync<T>(string connectionString, string sql, params (string Name, object Value)[] parameters)
+    internal static async Task<T> ScalarAsync<T>(
+        string connectionString,
+        string sql,
+        params (string Name, object Value)[] parameters)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();

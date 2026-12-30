@@ -113,7 +113,10 @@ public sealed class SourceFetchHandlerTests
     [Theory]
     [InlineData(20, 20, null)]
     [InlineData(600, 0, 600)]
-    public async Task Fetch_ShouldHoldTheHostBackForTheNamedWait_WhenAPageIsOnlyAGate(int asked, int next, int? retry)
+    public async Task Fetch_ShouldHoldTheHostBackForTheNamedWait_WhenAPageIsOnlyAGate(
+        int asked,
+        int next,
+        int? retry)
     {
         var host = new FetchTestHost();
         var gate = FetchTestHost.Response(body: "<p>Confirm your age.</p><button>Yes</button>");
@@ -260,7 +263,10 @@ public sealed class SourceFetchHandlerTests
     /// <summary>Gives each fetch a shared route to every address over the scripted transport.</summary>
     private sealed class OpenRoutes(HttpMessageHandler transport) : IFetchTransportFactory
     {
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
+            CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(transport, disposeHandler: false)));
 
         private sealed class Lease(HttpClient client) : IFetchTransportLease

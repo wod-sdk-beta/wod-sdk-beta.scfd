@@ -475,7 +475,11 @@ public sealed class PostExtractionQueueTests
     private static Task<string> AnswerAsync(TagsHost host, Guid postId) =>
         host.ScalarAsync<string>("SELECT status || ':' || error FROM scfd.post_extractions WHERE post_id=@post", ("post", postId));
 
-    private static Task<CaptureSaveResult> SaveAsync(TagsHost host, string key, string text, params PostPrice[] prices)
+    private static Task<CaptureSaveResult> SaveAsync(
+        TagsHost host,
+        string key,
+        string text,
+        params PostPrice[] prices)
     {
         string title = $"Tashkent Fashion Week {key}", keyed = $"{text} {key}";
 

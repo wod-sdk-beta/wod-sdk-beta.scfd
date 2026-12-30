@@ -23,7 +23,10 @@ internal sealed class ScriptedFileUploads(IFileUploadsBroker inner) : IFileUploa
     internal bool IsSilent { get; set; }
 
     /// <inheritdoc />
-    public async Task<Result<FileModel>> UploadAsync(Stream content, UploadSpec spec, CancellationToken cancellationToken = default)
+    public async Task<Result<FileModel>> UploadAsync(
+        Stream content,
+        UploadSpec spec,
+        CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref uploads);
         Called?.Invoke();

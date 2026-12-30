@@ -230,7 +230,10 @@ public sealed class RulesPostExtractorTests
     [InlineData("The show with music", "en", "Latn")]
     [InlineData("Концерт в Ташкенте", "ru", "Cyrl")]
     [InlineData("Кўргазма учун чипта", "uz", "Cyrl")]
-    public async Task Extract_ShouldIdentifyLanguageByRules(string text, string language, string script)
+    public async Task Extract_ShouldIdentifyLanguageByRules(
+        string text,
+        string language,
+        string script)
     {
         var capture = CaptureReaderTests.Document("<main>" + text + "</main>");
         var read = await new PageCaptureReader().ReadAsync(capture);

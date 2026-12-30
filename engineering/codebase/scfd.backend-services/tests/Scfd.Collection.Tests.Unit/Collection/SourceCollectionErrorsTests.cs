@@ -23,7 +23,10 @@ public sealed class SourceCollectionErrorsTests
     [InlineData(FetchOutcomeType.Unrecognized, AppErrorType.ExternalUnavailable, "unrecognized")]
     [InlineData(FetchOutcomeType.DecodeError, AppErrorType.ExternalUnavailable, "decode_error")]
     [InlineData(FetchOutcomeType.FetchTimeout, AppErrorType.ExternalUnavailable, "fetch_timeout")]
-    public void FromOutcome_ShouldMapTheOutcomeTable(FetchOutcomeType outcome, AppErrorType type, string code)
+    public void FromOutcome_ShouldMapTheOutcomeTable(
+        FetchOutcomeType outcome,
+        AppErrorType type,
+        string code)
     {
         var error = SourceCollectionErrors.FromOutcome(outcome, TimeSpan.FromMinutes(1));
 

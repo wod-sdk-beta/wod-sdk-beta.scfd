@@ -68,7 +68,11 @@ public sealed class ProcessingSlotTests
     private static Task<long> ProcessingRunsAsync(EngineHost host, Guid pipelineId) =>
         host.ScalarAsync<long>("SELECT count(*) FROM scfd.runs WHERE pipeline_id=@p AND type='post_content_processing'", ("p", pipelineId));
 
-    private static async Task ScheduleAsync(IServiceProvider services, PipelineModel pipeline, ContentSourceModel source, string processor,
+    private static async Task ScheduleAsync(
+        IServiceProvider services,
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        string processor,
         TimeSpan every)
     {
         var stage = new ScheduleDeclaration
@@ -80,7 +84,10 @@ public sealed class ProcessingSlotTests
             .ValueOrThrow().Should().BeTrue();
     }
 
-    private static async Task<CaptureSaveResult> SaveReadingAsync(IServiceProvider services, PipelineModel pipeline, ContentSourceModel source,
+    private static async Task<CaptureSaveResult> SaveReadingAsync(
+        IServiceProvider services,
+        PipelineModel pipeline,
+        ContentSourceModel source,
         DateTimeOffset capturedAt)
     {
         var url = $"https://{source.Url.IdnHost}/listing";

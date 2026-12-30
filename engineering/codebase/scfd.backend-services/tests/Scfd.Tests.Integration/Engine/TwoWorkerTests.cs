@@ -191,7 +191,10 @@ public sealed class TwoWorkerTests
 
     /// <summary>Queues a follow-up run over a section's listings, each still to be read.</summary>
     /// <returns>The pipeline and its run.</returns>
-    private static async Task<(Guid PipelineId, Guid RunId)> QueueListingsAsync(EngineHost host, int items, int parallel)
+    private static async Task<(Guid PipelineId, Guid RunId)> QueueListingsAsync(
+        EngineHost host,
+        int items,
+        int parallel)
     {
         var pipeline = (await host.RegisterAsync(Site, schedules:
         [
@@ -206,18 +209,28 @@ public sealed class TwoWorkerTests
         return (pipeline, await StartAsync(host, pipeline, WorkType.PostFollowUpCapture));
     }
 
-    private static async Task<Guid> StartAsync(EngineHost host, Guid pipeline, WorkType kind)
+    private static async Task<Guid> StartAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType kind)
     {
         using var scope = host.Services.CreateScope();
 
         return EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline, kind)).Id;
     }
 
-    private static void PublishCatalog(EngineHost host, string site, int items) => host.Fetcher.Set(Catalog(site),
+    private static void PublishCatalog(
+        EngineHost host,
+        string site,
+        int items) => host.Fetcher.Set(Catalog(site),
         "<urlset>" + string.Concat(Enumerable.Range(1, items).Select(index => $"<url><loc>{Listing(site, index)}</loc></url>")) + "</urlset>", "application/xml");
 
     /// <summary>Publishes an event page that takes a moment to answer, counted by the gauge meanwhile.</summary>
-    private static void PublishEvent(EngineHost host, string site, int index, Gauge gauge) => host.Fetcher.Set(Listing(site, index), async (_, token) =>
+    private static void PublishEvent(
+        EngineHost host,
+        string site,
+        int index,
+        Gauge gauge) => host.Fetcher.Set(Listing(site, index), async (_, token) =>
     {
         await gauge.HoldAsync(TimeSpan.FromMilliseconds(30), token);
 

@@ -4,4 +4,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Subjects;
 /// <param name="Type">The subject type by name, or blank.</param>
 /// <param name="Domain">The taxonomy key, or blank.</param>
 /// <param name="Limit">The page size.</param>
-internal sealed record SubjectFeedPage(string? Type, string? Domain, int Limit);
+internal sealed record SubjectFeedPage(
+    string? Type,
+    string? Domain,
+    int Limit);

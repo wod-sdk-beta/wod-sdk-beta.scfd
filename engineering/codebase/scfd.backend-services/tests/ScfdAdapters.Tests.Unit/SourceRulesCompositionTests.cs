@@ -19,7 +19,10 @@ public sealed class SourceRulesCompositionTests
     [InlineData("craftfair", """{"applicationDeadline":"2026-10-26","applicationStatusRaw":"Applications are closed"}""", CallStatus.Closed)]
     [InlineData("uzexpocentre", """{"applicationDeadline":"2026-10-26"}""", CallStatus.Unknown)]
     [InlineData("afisha", """{"applicationDeadlineEvidence":{"date":"2026-10-26","raw":"2026-10-26"}}""", CallStatus.Unknown)]
-    public async Task EventComposition_ShouldTypeTheDeadline_ThatEachSourcesReaderRecords(string reader, string evidence, CallStatus status)
+    public async Task EventComposition_ShouldTypeTheDeadline_ThatEachSourcesReaderRecords(
+        string reader,
+        string evidence,
+        CallStatus status)
     {
         using var provider = new ServiceCollection().AddLogging().AddScfdExtraction().AddOcharoEventContentSources().BuildServiceProvider();
         var node = JsonSerializer.SerializeToElement(new Dictionary<string, object?>

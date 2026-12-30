@@ -11,8 +11,10 @@ internal sealed class EventReplay(EventRuns runs)
 {
     /// <summary>Brings the event to what its posts tell once this one is among them.</summary>
     /// <returns>The post's run and updates, and the run of every post that was told again.</returns>
-    internal (OccurrenceEntity? Target, List<string> Updates, IReadOnlyDictionary<Guid, Guid?> Bound) Tell(SubjectEntity subject,
-        List<OccurrenceEntity> rows, EventStatements said)
+    internal (OccurrenceEntity? Target, List<string> Updates, IReadOnlyDictionary<Guid, Guid?> Bound) Tell(
+        SubjectEntity subject,
+        List<OccurrenceEntity> rows,
+        EventStatements said)
     {
         if (said.IsOutOfOrder)
             return TellAgain(subject, rows, said);
@@ -24,8 +26,10 @@ internal sealed class EventReplay(EventRuns runs)
     }
 
     /// <summary>Tells the event's posts again in the order they were told, each on its own day.</summary>
-    private (OccurrenceEntity? Target, List<string> Updates, IReadOnlyDictionary<Guid, Guid?> Bound) TellAgain(SubjectEntity subject,
-        List<OccurrenceEntity> rows, EventStatements said)
+    private (OccurrenceEntity? Target, List<string> Updates, IReadOnlyDictionary<Guid, Guid?> Bound) TellAgain(
+        SubjectEntity subject,
+        List<OccurrenceEntity> rows,
+        EventStatements said)
     {
         var changes = new OccurrenceChanges();
         var stored = runs.Changes.Live(rows).ToList();
@@ -64,7 +68,11 @@ internal sealed class EventReplay(EventRuns runs)
     }
 
     /// <summary>Gives the stored runs the values of the retold ones, adds those that are new and removes the rest.</summary>
-    private void Adopt(List<OccurrenceEntity> rows, List<OccurrenceEntity> stored, List<OccurrenceEntity> retold, EventStatements said)
+    private void Adopt(
+        List<OccurrenceEntity> rows,
+        List<OccurrenceEntity> stored,
+        List<OccurrenceEntity> retold,
+        EventStatements said)
     {
         bool CanRemove(OccurrenceEntity row) => !row.IsPredicted && runs.IsAhead(row) && !said.Others.Any(by => by.Answer is null && by.OccurrenceId == row.Id);
         bool IsToldNow(OccurrenceEntity row) => said.ToldNow.Any(by => IsTellingOf(by, row));
@@ -105,14 +113,20 @@ internal sealed class EventReplay(EventRuns runs)
     }
 
     /// <summary>Whether a postponement moved a retold run clear of the days a stored run is on.</summary>
-    private bool IsPostponedOff(OccurrenceEntity run, OccurrenceEntity row, EventStatements said) => !EventSpans.IsOverlapping(run, EventSpans.Of(row))
+    private bool IsPostponedOff(
+        OccurrenceEntity run,
+        OccurrenceEntity row,
+        EventStatements said) => !EventSpans.IsOverlapping(run, EventSpans.Of(row))
         && runs.WasOn(run, EventSpans.Of(row)) && said.All.Any(by => by.Status == OccurrenceStatus.Postponed && EventRuns.IsMover(by, run));
 
     /// <summary>Whether a post states the days a run is on, or was moved off.</summary>
     private bool IsTellingOf(EventStatement by, OccurrenceEntity row) => by.Spans.Any(span => runs.IsOn(row, span) || runs.WasOn(row, span));
 
     /// <summary>Makes a retold run the next state of a stored one: its id, and its history with what changes now.</summary>
-    private void Replace(OccurrenceEntity row, OccurrenceEntity run, Guid postId)
+    private void Replace(
+        OccurrenceEntity row,
+        OccurrenceEntity run,
+        Guid postId)
     {
         var moves = run.History.Where(entry => SubjectJson.Text(entry, "field") == "dates"
             && EventSpans.Of(entry!["from"]) is { } was && !EventSpans.EarlierDates(row).Contains(was)).ToList();

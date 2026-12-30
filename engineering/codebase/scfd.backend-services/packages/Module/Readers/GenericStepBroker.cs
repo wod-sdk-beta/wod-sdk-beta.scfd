@@ -22,7 +22,11 @@ public sealed class GenericStepBroker : IStepBroker
     /// <param name="stepKey">The enumerate, detail or check step.</param>
     /// <param name="fetcher">The direct, paced and policy-aware fetcher.</param>
     /// <param name="readers">The generic parsers, in precedence order.</param>
-    public GenericStepBroker(string adapterKey, string stepKey, IPageFetcher fetcher, IEnumerable<ICaptureReader> readers)
+    public GenericStepBroker(
+        string adapterKey,
+        string stepKey,
+        IPageFetcher fetcher,
+        IEnumerable<ICaptureReader> readers)
     {
         AdapterKey = adapterKey;
         StepKey = stepKey;
@@ -45,7 +49,10 @@ public sealed class GenericStepBroker : IStepBroker
     };
 
     /// <inheritdoc />
-    public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
+    public async Task<StepResult> ExecuteAsync(
+        StepItem item,
+        IStepContext context,
+        CancellationToken cancellationToken = default)
     {
         if (!Uri.TryCreate(item.Target, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             return new() { OutcomeType = FetchOutcomeType.UnexpectedContent, Message = PageTexts.AddressNotAbsolute.ToText() };
@@ -203,8 +210,12 @@ public sealed class GenericStepBroker : IStepBroker
         };
     }
 
-    private static Task<LinkObservation?> InspectLinkAsync(ILinkAvailabilityReader availability, FetchedDocument document,
-        string externalKey, IStepContext context, CancellationToken ct)
+    private static Task<LinkObservation?> InspectLinkAsync(
+        ILinkAvailabilityReader availability,
+        FetchedDocument document,
+        string externalKey,
+        IStepContext context,
+        CancellationToken ct)
         => context.RunOperationAsync("inspect-link", async () => await availability.ReadAvailabilityAsync(document, externalKey, ct) is { } observation
                 ? observation with { ObservedAtUtc = document.FetchedAtUtc } : null,
             evidence => new(evidence is null ? StepOperationStatus.Failed : StepOperationStatus.Completed,

@@ -207,7 +207,10 @@ public sealed partial class ContentSourceAssetsTests
         $"SELECT concat_ws('|', COALESCE(outcome,'-'), COALESCE(bytes::text,'-'), (file_id IS NOT NULL)::text, (finished_at IS NOT NULL)::text) FROM scfd.source_assets WHERE {where}");
 
     /// <summary>Queues one image job by hand, for an attempt the claim query would not hand out.</summary>
-    private static async Task<ContentSourceAsset> JobAsync(Fixture fixture, Lane lane, string url)
+    private static async Task<ContentSourceAsset> JobAsync(
+        Fixture fixture,
+        Lane lane,
+        string url)
     {
         Guid id = Guid.NewGuid();
         await fixture.ExecuteAsync($"INSERT INTO scfd.source_assets(id,content_source_id,kind,origin_url) VALUES('{id}','{lane.ContentSource}','image','{url}')");
@@ -217,7 +220,11 @@ public sealed partial class ContentSourceAssetsTests
 
     /// <summary>Runs one attempt against a fetch and a Files that the arguments configure.</summary>
     /// <returns>The job's record as <c>outcome|bytes|copied|minutes until the next attempt</c>.</returns>
-    private static async Task<string> AttemptAsync(Fixture fixture, ContentSourceAsset asset, Action<FixtureFetcher>? configure = null, bool isDeclining = false)
+    private static async Task<string> AttemptAsync(
+        Fixture fixture,
+        ContentSourceAsset asset,
+        Action<FixtureFetcher>? configure = null,
+        bool isDeclining = false)
     {
         fixture.Fetcher.OutcomeType = FetchOutcomeType.Ok;
         fixture.Fetcher.ContentType = "image/png";
@@ -235,7 +242,13 @@ public sealed partial class ContentSourceAssetsTests
 
     /// <summary>Seeds one job as a finished copy leaves it: a file, with the copier's bytes and outcome.</summary>
     /// <returns>The file id given to the copy, so the caller can check it is not printed.</returns>
-    private static async Task<string> SeedCopyAsync(Fixture fixture, Lane lane, string kind, string url, long? bytes, string? outcome)
+    private static async Task<string> SeedCopyAsync(
+        Fixture fixture,
+        Lane lane,
+        string kind,
+        string url,
+        long? bytes,
+        string? outcome)
     {
         Guid file = Guid.NewGuid();
         string size = bytes?.ToString() ?? "NULL", recorded = outcome is null ? "NULL" : $"'{outcome}'", finished = outcome is null ? "NULL" : "now()";
@@ -248,7 +261,13 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     /// <summary>Seeds one job that is not copied: its last outcome, if it was tried, and when it retries.</summary>
-    private static async Task SeedQueuedAsync(Fixture fixture, Lane lane, string kind, string url, string? outcome, TimeSpan retryIn)
+    private static async Task SeedQueuedAsync(
+        Fixture fixture,
+        Lane lane,
+        string kind,
+        string url,
+        string? outcome,
+        TimeSpan retryIn)
     {
         string recorded = outcome is null ? "NULL" : $"'{outcome}'", finished = outcome is null ? "NULL" : "now()";
         await fixture.ExecuteAsync($"""
@@ -258,7 +277,10 @@ public sealed partial class ContentSourceAssetsTests
     }
 
     /// <summary>Captures one post with the given contacts, as <c>(kind, value)</c> pairs, and returns its id.</summary>
-    private static async Task<Guid> PostAsync(Fixture fixture, Lane lane, params (string Kind, string Value)[] contacts)
+    private static async Task<Guid> PostAsync(
+        Fixture fixture,
+        Lane lane,
+        params (string Kind, string Value)[] contacts)
     {
         string url = "https://www.instagram.com/p/" + Guid.NewGuid().ToString("N") + "/";
         await DataAsync(await fixture.Client.PostAsJsonAsync("/api/posts/captures", new

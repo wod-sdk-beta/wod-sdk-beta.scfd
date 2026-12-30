@@ -160,7 +160,8 @@ internal sealed class ScheduleDeclarationValidator : AbstractValidator<ScheduleD
 
     /// <summary>Starts the rule of a setting that only some work kinds take.</summary>
     private IRuleBuilderOptions<ScheduleDeclaration, TSetting> RuleForSetting<TSetting>(
-        Expression<Func<ScheduleDeclaration, TSetting>> setting, params WorkType[] types) =>
+        Expression<Func<ScheduleDeclaration, TSetting>> setting,
+        params WorkType[] types) =>
         RuleFor(setting)
             .Must((row, value) => value is null || types.Contains(row.Type))
             .WithText(ScheduleErrorTexts.StageSettingForeign);
@@ -171,7 +172,10 @@ internal sealed class ScheduleDeclarationValidator : AbstractValidator<ScheduleD
     private static bool IsZone(string? zone) => zone is not null && TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _);
 
     /// <summary>Whether an interval keeps its kind's floor, which the rule's text names.</summary>
-    private static bool IsAtOrAboveFloor(ScheduleDeclaration row, TimeSpan? every, ValidationContext<ScheduleDeclaration> context)
+    private static bool IsAtOrAboveFloor(
+        ScheduleDeclaration row,
+        TimeSpan? every,
+        ValidationContext<ScheduleDeclaration> context)
     {
         var floor = PipelineConstants.MinIntervalFor(row.Type);
         context.MessageFormatter.AppendArgument("MinMinutes", (int)floor.TotalMinutes).AppendArgument("MinSeconds", (int)floor.TotalSeconds);
@@ -179,7 +183,10 @@ internal sealed class ScheduleDeclarationValidator : AbstractValidator<ScheduleD
     }
 
     /// <summary>Whether the row falls due; a row another rule refuses passes.</summary>
-    private static bool HasSlot(ScheduleDeclaration row, ValidationContext<ScheduleDeclaration> context, IPipelineCapabilities capabilities)
+    private static bool HasSlot(
+        ScheduleDeclaration row,
+        ValidationContext<ScheduleDeclaration> context,
+        IPipelineCapabilities capabilities)
     {
         NameRow(row, context);
         return !IsZone(row.TimeZone) || row.Window is { } window && window.Start == window.End || capabilities.HasSlot(row);

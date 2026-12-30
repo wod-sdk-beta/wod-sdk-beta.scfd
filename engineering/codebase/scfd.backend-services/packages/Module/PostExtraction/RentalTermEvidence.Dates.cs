@@ -24,7 +24,10 @@ internal static partial class RentalTermEvidence
     private const string YearWordPattern = @"\s?-?\s?(?:yil\p{L}*|йил\p{L}*|г(?:\.|ода?|оду)?)(?!\p{L})";
 
     /// <summary>Whether <paramref name="quote"/> states the date <paramref name="value"/> at its precision.</summary>
-    internal static bool HasStatedDate(string quote, string value, DatePrecisionLevel precision)
+    internal static bool HasStatedDate(
+        string quote,
+        string value,
+        DatePrecisionLevel precision)
     {
         if (value.Length < 4 || !int.TryParse(value.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out int year))
             return false;
@@ -92,7 +95,10 @@ internal static partial class RentalTermEvidence
         return dates;
     }
 
-    private static bool IsJoined(string text, StatedDate first, StatedDate second) =>
+    private static bool IsJoined(
+        string text,
+        StatedDate first,
+        StatedDate second) =>
         first.End <= second.Index && DateJoin().IsMatch(text[first.End..second.Index]);
 
     private static StatedDate? NumericDateOf(Match date)
@@ -134,7 +140,11 @@ internal static partial class RentalTermEvidence
     }
 
     /// <summary>Reads the days after a month name ("Dec 5", "dekabrning 5-kuni"), unless they count something.</summary>
-    private static (int[] Days, int End) DaysAfter(Match name, string rest, int offset, bool isLast)
+    private static (int[] Days, int End) DaysAfter(
+        Match name,
+        string rest,
+        int offset,
+        bool isLast)
     {
         Match list = AfterMonth().Match(rest);
 
@@ -174,7 +184,12 @@ internal static partial class RentalTermEvidence
     private static int NumberOf(string digits) => int.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture);
 
     /// <summary>Represents one month a quote names, with the days and the year beside it.</summary>
-    private readonly record struct StatedDate(int Month, int[] Days, int? Year, int Index, int End);
+    private readonly record struct StatedDate(
+        int Month,
+        int[] Days,
+        int? Year,
+        int Index,
+        int End);
 
     [GeneratedRegex("(?<![0-9])[0-9]{1,4}(?![0-9])", PatternOptions)]
     private static partial Regex QuoteNumber();

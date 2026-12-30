@@ -15,7 +15,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Records the operations of a single claim as it works.</summary>
 internal sealed partial class StepTrace(
-    NpgsqlDataSource database, StepItem item, string leaseOwner, IUtcClock clock, ILogger logger, CancellationToken workerToken)
+    NpgsqlDataSource database,
+    StepItem item,
+    string leaseOwner,
+    IUtcClock clock,
+    ILogger logger,
+    CancellationToken workerToken)
     : ICaptureProcessTrace
 {
     /// <summary>Holds how many refused captures a trace names, and how much of each address it keeps.</summary>
@@ -58,7 +63,10 @@ internal sealed partial class StepTrace(
         => operations[index] = operations[index] with { FinishedAtUtc = clock.UtcNow, Result = result };
 
     /// <inheritdoc />
-    async Task<T> ICaptureProcessTrace.RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe)
+    async Task<T> ICaptureProcessTrace.RunOperationAsync<T>(
+        string key,
+        Func<Task<T>> execute,
+        Func<T, StepOperationResult>? describe)
     {
         T value = await RunAsync(key, execute, describe);
         // A processor may wait between its operations, so an end never waits for the next one here.
@@ -68,7 +76,10 @@ internal sealed partial class StepTrace(
     }
 
     /// <summary>Runs an operation; the begin of the next one publishes its end, or <see cref="PublishEndAsync"/>.</summary>
-    internal async Task<T> RunAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null)
+    internal async Task<T> RunAsync<T>(
+        string key,
+        Func<Task<T>> execute,
+        Func<T, StepOperationResult>? describe = null)
     {
         int index = await BeginAsync(key);
         T value;

@@ -100,7 +100,10 @@ internal sealed class RobotsRules
             readings.SelectMany(reading => reading).Select(item => item.Delay).Max());
     }
 
-    private static Group[] Matching(IReadOnlyList<Group> groups, string product, Func<string, string> name)
+    private static Group[] Matching(
+        IReadOnlyList<Group> groups,
+        string product,
+        Func<string, string> name)
     {
         var matches = groups.Select(item => (Group: item, Specificity: item.Agents.Select(name)
             .Select(agent => agent == "*" ? 0 : product.Contains(agent, StringComparison.OrdinalIgnoreCase) && agent.Length > 0 ? agent.Length : -1)

@@ -127,7 +127,10 @@ public sealed class StoreRejectionTests
     [InlineData("23514", "The store rejected the data (PostgresException 23514).", "PostgresException 23514")]
     // A limit of the store that is not the key's: this key is short.
     [InlineData("54000", "The store rejected the data (PostgresException 54000).", "PostgresException 54000")]
-    public async Task Page_ShouldKeepItsOtherCaptures_WhenTheStoreRefusesTheMiddleOne(string? state, string message, string kind)
+    public async Task Page_ShouldKeepItsOtherCaptures_WhenTheStoreRefusesTheMiddleOne(
+        string? state,
+        string message,
+        string kind)
     {
         await using var host = await EngineHost.StartAsync(services =>
             services.ReplaceStepBrokers(_ => new ThreeEvents(isMiddleUnnamed: state is null)));
@@ -289,7 +292,10 @@ public sealed class StoreRejectionTests
           jsonb_array_elements(a.operations) o WHERE w.target=@url AND o->>'key'='save-capture'
         """, ("url", url));
 
-    private static async Task DiscoverAsync(EngineHost host, Guid pipeline, params string[] urls)
+    private static async Task DiscoverAsync(
+        EngineHost host,
+        Guid pipeline,
+        params string[] urls)
     {
         host.Fetcher.Set(Entry, Listing(urls), "application/xml");
         for (int index = 0; index < urls.Length; index++)
@@ -306,7 +312,10 @@ public sealed class StoreRejectionTests
         "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
         """;
 
-    private static async Task<RunModel> RunAsync(EngineHost host, Guid pipeline, WorkType kind)
+    private static async Task<RunModel> RunAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType kind)
     {
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
@@ -336,7 +345,10 @@ public sealed class StoreRejectionTests
 
         public string StepKey => "enumerate";
 
-        public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
+        public Task<StepResult> ExecuteAsync(
+            StepItem item,
+            IStepContext context,
+            CancellationToken cancellationToken = default)
         {
             if (item.Target != Entry)
                 return Task.FromResult(new StepResult { OutcomeType = FetchOutcomeType.Ok });
@@ -368,7 +380,10 @@ public sealed class StoreRejectionTests
 
         public string StepKey => "enumerate";
 
-        public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default) =>
+        public Task<StepResult> ExecuteAsync(
+            StepItem item,
+            IStepContext context,
+            CancellationToken cancellationToken = default) =>
             Task.FromResult(item.Payload is not null
                 ? new StepResult { OutcomeType = FetchOutcomeType.Ok, Message = "The last\u0000 page." }
                 : new StepResult
@@ -409,7 +424,12 @@ public sealed class StoreRejectionTests
 
             public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
 
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter)
             {
                 if (IsEnabled(logLevel))
                     lines.Enqueue(formatter(state, exception) + exception);

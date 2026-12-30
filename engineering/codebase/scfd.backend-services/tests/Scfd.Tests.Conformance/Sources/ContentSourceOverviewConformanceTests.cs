@@ -48,15 +48,27 @@ public sealed class ModuleContentSourceOverviewConformanceTests : ContentSourceO
         ContentSourceRunControls.SetAsync(fixture.Services, source.Id, status);
     protected override Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until) =>
         HostPause.WriteAsync(fixture.ConnectionString, source.Url.IdnHost, until);
-    protected override Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) =>
+    protected override Task<bool> FinishRunAsync(
+        RunModel run,
+        RunStatus status,
+        DateTimeOffset at) =>
         RunFinish.WriteAsync(fixture.ConnectionString, run.Id, status, at);
-    protected override Task<bool> RefuseRunAsync(RunModel run, FetchOutcomeType outcome, DateTimeOffset at) =>
+    protected override Task<bool> RefuseRunAsync(
+        RunModel run,
+        FetchOutcomeType outcome,
+        DateTimeOffset at) =>
         RunFinish.RefuseAsync(fixture.ConnectionString, run.Id, outcome, at);
     protected override Task<bool> FailHostAsync(ContentSourceModel source, int failures) =>
         HostPause.FailAsync(fixture.ConnectionString, source.Url.IdnHost, failures);
-    protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkType kind, DateTimeOffset due) =>
+    protected override Task<bool> SetNextDueAsync(
+        PipelineModel pipeline,
+        WorkType kind,
+        DateTimeOffset due) =>
         ScheduleDue.WriteAsync(fixture.ConnectionString, pipeline.Id, kind, due);
-    protected override Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed) =>
+    protected override Task<bool> SeedDetailsBacklogAsync(
+        PipelineModel pipeline,
+        int pending,
+        int failed) =>
         DetailsBacklog.WriteAsync(fixture.ConnectionString, pipeline, pending, failed);
     public void Dispose() => scope.Dispose();
 }
@@ -78,15 +90,27 @@ public sealed class ClientContentSourceOverviewConformanceTests(ContentSourceCli
         ContentSourceRunControls.SetAsync(fixture.HostServices, source.Id, status);
     protected override Task<bool> PauseHostAsync(ContentSourceModel source, DateTimeOffset until) =>
         HostPause.WriteAsync(fixture.ConnectionString, source.Url.IdnHost, until);
-    protected override Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) =>
+    protected override Task<bool> FinishRunAsync(
+        RunModel run,
+        RunStatus status,
+        DateTimeOffset at) =>
         RunFinish.WriteAsync(fixture.ConnectionString, run.Id, status, at);
-    protected override Task<bool> RefuseRunAsync(RunModel run, FetchOutcomeType outcome, DateTimeOffset at) =>
+    protected override Task<bool> RefuseRunAsync(
+        RunModel run,
+        FetchOutcomeType outcome,
+        DateTimeOffset at) =>
         RunFinish.RefuseAsync(fixture.ConnectionString, run.Id, outcome, at);
     protected override Task<bool> FailHostAsync(ContentSourceModel source, int failures) =>
         HostPause.FailAsync(fixture.ConnectionString, source.Url.IdnHost, failures);
-    protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkType kind, DateTimeOffset due) =>
+    protected override Task<bool> SetNextDueAsync(
+        PipelineModel pipeline,
+        WorkType kind,
+        DateTimeOffset due) =>
         ScheduleDue.WriteAsync(fixture.ConnectionString, pipeline.Id, kind, due);
-    protected override Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed) =>
+    protected override Task<bool> SeedDetailsBacklogAsync(
+        PipelineModel pipeline,
+        int pending,
+        int failed) =>
         DetailsBacklog.WriteAsync(fixture.ConnectionString, pipeline, pending, failed);
 }
 
@@ -144,13 +168,19 @@ public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOve
         return Task.FromResult(true);
     }
 
-    protected override Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at)
+    protected override Task<bool> FinishRunAsync(
+        RunModel run,
+        RunStatus status,
+        DateTimeOffset at)
     {
         runs.SeedRuns([run with { Status = status, QueuedAtUtc = at, FinishedAtUtc = at }]);
         return Task.FromResult(true);
     }
 
-    protected override Task<bool> RefuseRunAsync(RunModel run, FetchOutcomeType outcome, DateTimeOffset at)
+    protected override Task<bool> RefuseRunAsync(
+        RunModel run,
+        FetchOutcomeType outcome,
+        DateTimeOffset at)
     {
         runs.SeedRuns([run with { Status = RunStatus.Failed, FetchOutcomeType = outcome, QueuedAtUtc = at, FinishedAtUtc = at }]);
         return Task.FromResult(true);
@@ -162,10 +192,16 @@ public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOve
         return Task.FromResult(true);
     }
 
-    protected override Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkType kind, DateTimeOffset due) =>
+    protected override Task<bool> SetNextDueAsync(
+        PipelineModel pipeline,
+        WorkType kind,
+        DateTimeOffset due) =>
         Task.FromResult(registry.SetNextDue(pipeline.Id, kind, due) is Result<PipelineModel>.Success);
 
-    protected override Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed)
+    protected override Task<bool> SeedDetailsBacklogAsync(
+        PipelineModel pipeline,
+        int pending,
+        int failed)
     {
         overview.SeedPending(pipeline.Id, pending, failed);
         return Task.FromResult(true);
@@ -175,7 +211,10 @@ public sealed class FakeContentSourceOverviewConformanceTests : ContentSourceOve
 /// <summary>Loads or unloads a source's package on a module host, as its package sync would.</summary>
 internal static class HostPackage
 {
-    internal static Task SetAsync(IServiceProvider host, Guid contentSourceId, bool isAvailable)
+    internal static Task SetAsync(
+        IServiceProvider host,
+        Guid contentSourceId,
+        bool isAvailable)
     {
         if (isAvailable)
         {
@@ -194,7 +233,11 @@ internal static class HostPackage
 /// <summary>Seeds a section's discoveries into a PostgreSQL store as the captures leave them.</summary>
 internal static class DetailsBacklog
 {
-    internal static async Task<bool> WriteAsync(string connectionString, PipelineModel pipeline, int pending, int failed)
+    internal static async Task<bool> WriteAsync(
+        string connectionString,
+        PipelineModel pipeline,
+        int pending,
+        int failed)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
@@ -222,7 +265,10 @@ internal static class DetailsBacklog
 /// <summary>Pauses a host in a PostgreSQL store as a refusal leaves it: a failed lane, paused until a moment.</summary>
 internal static class HostPause
 {
-    internal static async Task<bool> WriteAsync(string connectionString, string hostKey, DateTimeOffset until)
+    internal static async Task<bool> WriteAsync(
+        string connectionString,
+        string hostKey,
+        DateTimeOffset until)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
@@ -240,7 +286,10 @@ internal static class HostPause
     }
 
     /// <summary>Pauses a whole host as a refused fetch does, a challenge as its reason and no lane paused.</summary>
-    internal static async Task WriteWholeHostAsync(string connectionString, string hostKey, DateTimeOffset until)
+    internal static async Task WriteWholeHostAsync(
+        string connectionString,
+        string hostKey,
+        DateTimeOffset until)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
@@ -254,7 +303,10 @@ internal static class HostPause
     }
 
     /// <summary>Records a host's failures in a row, as failed requests leave them.</summary>
-    internal static async Task<bool> FailAsync(string connectionString, string hostKey, int failures)
+    internal static async Task<bool> FailAsync(
+        string connectionString,
+        string hostKey,
+        int failures)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
@@ -273,7 +325,11 @@ internal static class HostPause
 /// <summary>Stamps a schedule row's next due time in a PostgreSQL store, as the scheduler leaves it.</summary>
 internal static class ScheduleDue
 {
-    internal static async Task<bool> WriteAsync(string connectionString, Guid pipelineId, WorkType kind, DateTimeOffset due)
+    internal static async Task<bool> WriteAsync(
+        string connectionString,
+        Guid pipelineId,
+        WorkType kind,
+        DateTimeOffset due)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
@@ -290,7 +346,11 @@ internal static class ScheduleDue
 /// <summary>Ends a run in a PostgreSQL store as a worker leaves it, with status and times at one moment.</summary>
 internal static class RunFinish
 {
-    internal static async Task<bool> WriteAsync(string connectionString, Guid runId, RunStatus status, DateTimeOffset at)
+    internal static async Task<bool> WriteAsync(
+        string connectionString,
+        Guid runId,
+        RunStatus status,
+        DateTimeOffset at)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
@@ -306,7 +366,11 @@ internal static class RunFinish
     }
 
     /// <summary>Ends a run as a refusal leaves it: failed, with the host's answer as its fetch outcome.</summary>
-    internal static async Task<bool> RefuseAsync(string connectionString, Guid runId, FetchOutcomeType outcome, DateTimeOffset at)
+    internal static async Task<bool> RefuseAsync(
+        string connectionString,
+        Guid runId,
+        FetchOutcomeType outcome,
+        DateTimeOffset at)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();

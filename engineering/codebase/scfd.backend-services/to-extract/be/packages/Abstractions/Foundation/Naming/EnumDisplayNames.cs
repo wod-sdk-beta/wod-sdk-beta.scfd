@@ -83,7 +83,10 @@ public static class EnumDisplayNames<TEnum> where TEnum : struct, Enum
     }
 
     // A capital starts a word after a lower-case letter or a digit, and at the last capital of a run that a lower-case letter follows (PCGames: PC, Games).
-    private static bool IsWordStart(string name, int index, int wordStart)
+    private static bool IsWordStart(
+        string name,
+        int index,
+        int wordStart)
     {
         if (index <= wordStart || !char.IsUpper(name[index]))
             return false;

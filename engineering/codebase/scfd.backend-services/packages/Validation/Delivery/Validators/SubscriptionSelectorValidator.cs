@@ -51,8 +51,13 @@ internal sealed class SubscriptionSelectorValidator : AbstractValidator<Subscrip
             .SetValidator(new SelectorContentSourcesValidator());
     }
 
-    private void RuleForTerms(Expression<Func<SubscriptionSelector, IEnumerable<string>>> terms, ErrorText tooMany, int maxCount,
-        string argument, Func<string, bool> isWellFormed, ErrorText malformed) => RuleFor(terms)
+    private void RuleForTerms(
+        Expression<Func<SubscriptionSelector, IEnumerable<string>>> terms,
+        ErrorText tooMany,
+        int maxCount,
+        string argument,
+        Func<string, bool> isWellFormed,
+        ErrorText malformed) => RuleFor(terms)
         .Must((_, values, context) => IsWithin(context, SelectorRules.Clean(values).Count, maxCount))
         .WithText(tooMany)
         .DependentRules(() => RuleForEach(terms)
@@ -80,13 +85,19 @@ internal sealed class SubscriptionSelectorValidator : AbstractValidator<Subscrip
         (domains ?? []).Index().Where(entry => entry.Item is not null)
             .DistinctBy(entry => SelectorRules.CleanOne(entry.Item.Key), StringComparer.Ordinal);
 
-    private static bool IsWithin<T>(ValidationContext<T> context, int count, int maxCount)
+    private static bool IsWithin<T>(
+        ValidationContext<T> context,
+        int count,
+        int maxCount)
     {
         context.MessageFormatter.AppendArgument("MaxCount", maxCount);
         return count <= maxCount;
     }
 
-    private static bool IsNamed<TEnum>(ValidationContext<SubscriptionSelector> context, string argument, TEnum value)
+    private static bool IsNamed<TEnum>(
+        ValidationContext<SubscriptionSelector> context,
+        string argument,
+        TEnum value)
         where TEnum : struct, Enum
     {
         context.MessageFormatter.AppendArgument(argument, value.ToString()).AppendArgument("Allowed",

@@ -47,7 +47,11 @@ public sealed class ReaderLanguageTests
     [InlineData("de", 200, "application/json", "en")]
     [InlineData(null, 404, "application/problem+json", "en")]
     [InlineData("ru", 304, null, "ru")]
-    public async Task Answer_ShouldNameItsLanguageAndVary_WhenItIsJsonOrNotModified(string? acceptLanguage, int status, string? contentType, string expected)
+    public async Task Answer_ShouldNameItsLanguageAndVary_WhenItIsJsonOrNotModified(
+        string? acceptLanguage,
+        int status,
+        string? contentType,
+        string expected)
     {
         var headers = await AnswerAsync(acceptLanguage, status, contentType);
 
@@ -80,7 +84,11 @@ public sealed class ReaderLanguageTests
         headers.Vary.ToArray().Should().Equal("Origin", "Accept-Language");
     }
 
-    private static async Task<IHeaderDictionary> AnswerAsync(string? acceptLanguage, int status, string? contentType, bool isEnabled = true,
+    private static async Task<IHeaderDictionary> AnswerAsync(
+        string? acceptLanguage,
+        int status,
+        string? contentType,
+        bool isEnabled = true,
         Action<HttpResponse>? before = null)
     {
         await using var services = Services(isEnabled);

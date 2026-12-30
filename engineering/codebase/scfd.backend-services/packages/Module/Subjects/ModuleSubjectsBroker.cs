@@ -13,13 +13,22 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Reads subjects, years, posts, the calendar and the change feed over PostgreSQL.</summary>
-internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    IValidator<SubjectSearchPage> searchValidator, IValidator<SubjectPostsPage> postsValidator,
-    IValidator<SubjectCalendarWindow> calendarValidator, IValidator<SubjectFeedPage> feedValidator) : ISubjectsBroker
+internal sealed class ModuleSubjectsBroker(
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
+    IValidator<SubjectSearchPage> searchValidator,
+    IValidator<SubjectPostsPage> postsValidator,
+    IValidator<SubjectCalendarWindow> calendarValidator,
+    IValidator<SubjectFeedPage> feedValidator) : ISubjectsBroker
 {
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null,
-        string? domain = null, int limit = SubjectRouteConstants.DefaultSearchLimit, string? cursor = null, CancellationToken cancellationToken = default)
+    public async Task<Result<CursorPage<SubjectSummaryModel>>> SearchAsync(
+        string? query,
+        int? year,
+        SubjectType? subjectType = null,
+        string? domain = null,
+        int limit = SubjectRouteConstants.DefaultSearchLimit,
+        string? cursor = null,
+        CancellationToken cancellationToken = default)
     {
         string? text = SubjectQueryRules.Text(query), type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
@@ -89,8 +98,13 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid subjectId, int? year = null, SubjectRoleType? role = null,
-        int limit = SubjectRouteConstants.DefaultPostsLimit, string? cursor = null, CancellationToken cancellationToken = default)
+    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(
+        Guid subjectId,
+        int? year = null,
+        SubjectRoleType? role = null,
+        int limit = SubjectRouteConstants.DefaultPostsLimit,
+        string? cursor = null,
+        CancellationToken cancellationToken = default)
     {
         string? kept = role?.ToString().ToLowerInvariant();
 
@@ -116,8 +130,12 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(DateOnly from, DateOnly to, string? domain = null,
-        SubjectType? subjectType = null, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(
+        DateOnly from,
+        DateOnly to,
+        string? domain = null,
+        SubjectType? subjectType = null,
+        CancellationToken cancellationToken = default)
     {
         string? type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
@@ -131,8 +149,12 @@ internal sealed class ModuleSubjectsBroker([FromKeyedServices(ScfdModuleConstant
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(string? cursor = null,
-        int limit = SubjectRouteConstants.DefaultEventsLimit, SubjectType? subjectType = null, string? domain = null, CancellationToken cancellationToken = default)
+    public async Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(
+        string? cursor = null,
+        int limit = SubjectRouteConstants.DefaultEventsLimit,
+        SubjectType? subjectType = null,
+        string? domain = null,
+        CancellationToken cancellationToken = default)
     {
         string? type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 

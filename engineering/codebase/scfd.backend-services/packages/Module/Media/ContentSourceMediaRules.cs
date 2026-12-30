@@ -10,7 +10,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 
 /// <summary>Resolves the image hosts each active web source's adapter declares.</summary>
 /// <remarks>Described in <c>engineering/deployment/deployment.md</c> § Private source media.</remarks>
-internal sealed class ContentSourceMediaRules(IServiceScopeFactory scopes, SourceReaders readers, IUtcClock clock)
+internal sealed class ContentSourceMediaRules(
+    IServiceScopeFactory scopes,
+    SourceReaders readers,
+    IUtcClock clock)
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
     private readonly SemaphoreSlim gate = new(1, 1);

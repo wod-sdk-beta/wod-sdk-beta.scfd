@@ -11,7 +11,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 /// <param name="today">The day a run counts as ahead or passed on.</param>
 /// <param name="changes">The runs added, changed and removed so far.</param>
 /// <remarks>Described in <c>engineering/development/subjects.md</c>.</remarks>
-internal sealed class EventRuns(SubjectOptions options, DateTimeOffset now, DateOnly today, OccurrenceChanges changes)
+internal sealed class EventRuns(
+    SubjectOptions options,
+    DateTimeOffset now,
+    DateOnly today,
+    OccurrenceChanges changes)
 {
     /// <summary>Gets the runs added, changed and removed.</summary>
     internal OccurrenceChanges Changes { get; } = changes;
@@ -20,7 +24,10 @@ internal sealed class EventRuns(SubjectOptions options, DateTimeOffset now, Date
     internal EventRuns On(DateOnly day, OccurrenceChanges ownChanges) => new(options, now, day, ownChanges);
 
     /// <summary>Matches an overlapping occurrence first; disjoint stated spans stay separate occurrences.</summary>
-    internal OccurrenceEntity? Match(IEnumerable<OccurrenceEntity> rows, EventSpan span, int? editionYear)
+    internal OccurrenceEntity? Match(
+        IEnumerable<OccurrenceEntity> rows,
+        EventSpan span,
+        int? editionYear)
     {
         var live = Changes.Live(rows).ToList();
         var exact = Closest(live.Where(row => SubjectDates.HasOverlap(row.Starts, SubjectEntityRules.Last(row), span.Starts, span.Last, 0)), span);
@@ -33,7 +40,11 @@ internal sealed class EventRuns(SubjectOptions options, DateTimeOffset now, Date
     }
 
     /// <summary>Finds the run a span is about: the one on its days, else the one an update moved off them.</summary>
-    internal OccurrenceEntity? Find(IReadOnlyCollection<OccurrenceEntity> rows, EventSpan span, EventStatement by, EventStatements said)
+    internal OccurrenceEntity? Find(
+        IReadOnlyCollection<OccurrenceEntity> rows,
+        EventSpan span,
+        EventStatement by,
+        EventStatements said)
     {
         // A date that only shares its edition's year with a run that passed is not that run's, and for an update it is no
         // predicted run's either: an update names a prediction by its days.
@@ -51,7 +62,10 @@ internal sealed class EventRuns(SubjectOptions options, DateTimeOffset now, Date
     }
 
     /// <summary>Whether another date of the post holds a run that a guessed day apart from it never joins.</summary>
-    private static bool IsTaken(OccurrenceEntity row, EventSpan span, EventStatement by) =>
+    private static bool IsTaken(
+        OccurrenceEntity row,
+        EventSpan span,
+        EventStatement by) =>
         (row.Certainty != "stated" || !span.IsStated) && !EventSpans.IsOverlapping(row, span) && by.Spans.Any(other => EventSpans.IsSame(row, other));
 
     /// <summary>Returns the run nearest a span, a real one first.</summary>
@@ -86,7 +100,10 @@ internal sealed class EventRuns(SubjectOptions options, DateTimeOffset now, Date
     private static int Year(OccurrenceEntity row) => SubjectNames.Year(row.Label) ?? row.Starts.Year;
 
     /// <summary>Returns the ids of the runs a statement is about, by its post's binding and by its dates.</summary>
-    internal HashSet<Guid> RunsOf(EventStatement by, IReadOnlyCollection<OccurrenceEntity> rows, EventStatements said) =>
+    internal HashSet<Guid> RunsOf(
+        EventStatement by,
+        IReadOnlyCollection<OccurrenceEntity> rows,
+        EventStatements said) =>
         [.. by.Spans.Select(span => Find(rows, span, by, said)?.Id).Append(by.OccurrenceId).OfType<Guid>()];
 
     /// <summary>Whether a run ends today or later; one before that is history.</summary>
@@ -120,19 +137,29 @@ internal sealed class EventRuns(SubjectOptions options, DateTimeOffset now, Date
     internal static bool IsMover(EventStatement by, OccurrenceEntity row) => by.IsMoving && by.Spans.Any(span => EventSpans.IsSame(row, span));
 
     /// <summary>Whether a statement keeps a run: it states its days, or changed the run it is bound to.</summary>
-    internal static bool IsUpholding(EventStatement by, OccurrenceEntity row, Func<EventSpan, bool> isFree) =>
+    internal static bool IsUpholding(
+        EventStatement by,
+        OccurrenceEntity row,
+        Func<EventSpan, bool> isFree) =>
         by.Spans.Any(span => EventSpans.IsStating(span, row) && isFree(span))
         || by.OccurrenceId == row.Id && (by.Answer is null || by.Role is "update" or "report" && by.Status is not null);
 
     /// <summary>Whether an announcement's days are those of the run on other days: they share a day and end later.</summary>
     /// <remarks>Days a moving update states hold, and so does another run that lasts as long.</remarks>
-    internal static bool IsLengthening(EventSpan span, EventSpan days, IEnumerable<OccurrenceEntity> others, EventStatements said) =>
+    internal static bool IsLengthening(
+        EventSpan span,
+        EventSpan days,
+        IEnumerable<OccurrenceEntity> others,
+        EventStatements said) =>
         EventSpans.HasDays(span) && EventSpans.HasDays(days) && EventSpans.HasOverlap(span, days) && span.Last > days.Last
         && !said.All.Any(by => by.IsMoving && by.Spans.Contains(days))
         && !others.Any(other => !other.IsPredicted && EventSpans.IsOverlapping(other, span) && SubjectEntityRules.Last(other) >= span.Last);
 
     /// <summary>Returns the days of the run these days belong to: those of the announcement that ends last.</summary>
-    internal static EventSpan Lengthened(EventSpan days, IReadOnlyCollection<OccurrenceEntity> others, EventStatements said)
+    internal static EventSpan Lengthened(
+        EventSpan days,
+        IReadOnlyCollection<OccurrenceEntity> others,
+        EventStatements said)
     {
         while (said.All.Where(by => by.Role == "announcement").SelectMany(by => by.Spans).Where(span => IsLengthening(span, days, others, said))
                    .MaxBy(span => span.Last) is { } longer)
@@ -142,7 +169,10 @@ internal sealed class EventRuns(SubjectOptions options, DateTimeOffset now, Date
     }
 
     /// <summary>Makes a run of the days a post states, with that post's label, status and place.</summary>
-    internal OccurrenceEntity NewOccurrence(SubjectEntity subject, EventSpan span, EventStatement by)
+    internal OccurrenceEntity NewOccurrence(
+        SubjectEntity subject,
+        EventSpan span,
+        EventStatement by)
     {
         var occurrence = new OccurrenceEntity
         {
@@ -157,7 +187,11 @@ internal sealed class EventRuns(SubjectOptions options, DateTimeOffset now, Date
     }
 
     /// <summary>Turns a predicted occurrence real with the post's dates and place.</summary>
-    internal void Confirm(OccurrenceEntity row, EventSpan? span, JsonObject? place, Guid postId)
+    internal void Confirm(
+        OccurrenceEntity row,
+        EventSpan? span,
+        JsonObject? place,
+        Guid postId)
     {
         Record(row, "predicted", SubjectEntityRules.Dates(row), span is null ? null : EventSpans.Dates(span), postId);
         row.IsPredicted = false;
@@ -167,7 +201,10 @@ internal sealed class EventRuns(SubjectOptions options, DateTimeOffset now, Date
     }
 
     /// <summary>Moves a run to other days and records the ones it was on.</summary>
-    internal void MoveDates(OccurrenceEntity row, EventSpan span, Guid? postId)
+    internal void MoveDates(
+        OccurrenceEntity row,
+        EventSpan span,
+        Guid? postId)
     {
         Record(row, "dates", SubjectEntityRules.Dates(row), EventSpans.Dates(span), postId);
         SetDates(row, span);
@@ -185,7 +222,12 @@ internal sealed class EventRuns(SubjectOptions options, DateTimeOffset now, Date
     }
 
     /// <summary>Records a change in a run's history with its post, then marks the run changed.</summary>
-    internal void Record(OccurrenceEntity row, string field, JsonNode? from, JsonNode? to, Guid? postId) =>
+    internal void Record(
+        OccurrenceEntity row,
+        string field,
+        JsonNode? from,
+        JsonNode? to,
+        Guid? postId) =>
         SubjectEntityRules.Record(row, Changes, field, from, to, postId, now);
 
     /// <summary>Infers the event's cadence and keeps one predicted occurrence, on or after today.</summary>

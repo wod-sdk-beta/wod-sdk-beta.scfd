@@ -43,7 +43,11 @@ public sealed class PostSearchRequestHashTests
             Convert.ToHexString(hash).Should().NotBe(unchanged, $"the {part} is part of the request");
     }
 
-    private static byte[] Hash(PostSearchCriteria criteria, Guid? tenantId, int pageSize, AiRankingConfiguration? configuration) =>
+    private static byte[] Hash(
+        PostSearchCriteria criteria,
+        Guid? tenantId,
+        int pageSize,
+        AiRankingConfiguration? configuration) =>
         PostSearchRequestHash.Create(criteria, tenantId, pageSize, configuration);
 
     private static PostSearchCriteria Criteria() => new() { SearchText = "ceramics", ModeType = PostSearchModeType.Ai };

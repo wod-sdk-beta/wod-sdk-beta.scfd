@@ -76,7 +76,10 @@ internal static class PostgresRunRepository
         """;
 
     /// <summary>Reads one run, or null when none has the id.</summary>
-    internal static async Task<RunModel?> ReadAsync(NpgsqlConnection connection, Guid runId, CancellationToken ct)
+    internal static async Task<RunModel?> ReadAsync(
+        NpgsqlConnection connection,
+        Guid runId,
+        CancellationToken ct)
     {
         await using NpgsqlCommand command = connection.Command(null,
             $"SELECT {RunSqlConstants.Columns} FROM scfd.runs WHERE id=@id", ("id", runId));
@@ -86,8 +89,11 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Reads each pipeline's newest runs, newest first over all, and the ids of the pipelines read.</summary>
-    internal static async Task<(List<RunModel> Runs, HashSet<Guid> PipelineIds)> ListAsync(NpgsqlConnection connection, Guid[] pipelineIds,
-        int limit, CancellationToken ct)
+    internal static async Task<(List<RunModel> Runs, HashSet<Guid> PipelineIds)> ListAsync(
+        NpgsqlConnection connection,
+        Guid[] pipelineIds,
+        int limit,
+        CancellationToken ct)
     {
         await using NpgsqlCommand command = connection.Command(null, PipelineRunsSql, ("pipelines", pipelineIds), ("limit", limit));
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
@@ -104,15 +110,25 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Reads the source's runs counted per pipeline over the whole history.</summary>
-    internal static async Task<List<ContentSourceRunPipelineCount>> ReadContentSourceCountsAsync(NpgsqlConnection connection, Guid contentSourceId,
+    internal static async Task<List<ContentSourceRunPipelineCount>> ReadContentSourceCountsAsync(
+        NpgsqlConnection connection,
+        Guid contentSourceId,
         CancellationToken ct)
     {
         return await connection.ListAsync(null, ContentSourceRunCountsSql, reader => new ContentSourceRunPipelineCount(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt32(2)), ct, ("source", contentSourceId));
     }
 
     /// <summary>Reads one keyset page of a source's runs, optionally those finished in <c>[from, to)</c>.</summary>
-    internal static async Task<List<RunModel>> ReadContentSourcePageAsync(NpgsqlConnection connection, Guid contentSourceId, ContentSourceRunQuery query,
-        bool ranged, (DateTimeOffset QueuedAt, Guid Id)? after, int take, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
+    internal static async Task<List<RunModel>> ReadContentSourcePageAsync(
+        NpgsqlConnection connection,
+        Guid contentSourceId,
+        ContentSourceRunQuery query,
+        bool ranged,
+        (DateTimeOffset QueuedAt, Guid Id)? after,
+        int take,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        CancellationToken ct)
     {
         var runs = new List<RunModel>(take);
         await using NpgsqlCommand command = connection.Command(null, ranged ? ContentSourceRunRangePageSql : ContentSourceRunPageSql,
@@ -126,8 +142,13 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Counts a source's runs finished in <c>[from, to)</c> under the query's filters.</summary>
-    internal static async Task<int> CountContentSourceRangeAsync(NpgsqlConnection connection, Guid contentSourceId, ContentSourceRunQuery query,
-        DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
+    internal static async Task<int> CountContentSourceRangeAsync(
+        NpgsqlConnection connection,
+        Guid contentSourceId,
+        ContentSourceRunQuery query,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        CancellationToken ct)
     {
         await using NpgsqlCommand command = connection.Command(null, ContentSourceRunRangeCountSql, ("source", contentSourceId),
             ("pipeline", query.PipelineId), ("attention", query.IsAttentionNeeded), ("from", from), ("to", to));
@@ -137,7 +158,9 @@ internal static class PostgresRunRepository
 
     /// <summary>Reads the listings a run's items were queued for and what became of each; null when none is recorded.</summary>
     /// <remarks>The run's category describes its own listing alone; another listing keeps its address.</remarks>
-    internal static async Task<IReadOnlyList<RunSectionModel>?> ReadSectionsAsync(NpgsqlConnection connection, Guid runId,
+    internal static async Task<IReadOnlyList<RunSectionModel>?> ReadSectionsAsync(
+        NpgsqlConnection connection,
+        Guid runId,
         CancellationToken ct)
     {
         List<RunSectionModel> sections = await connection.ListAsync(null, $"""
@@ -192,11 +215,18 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Takes the scheduler's advisory lock until the transaction ends.</summary>
-    internal static async Task LockSchedulerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
+    internal static async Task LockSchedulerAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction, AdvisoryLocks.LockScheduler, ct);
 
     /// <summary>Reads whether the run belongs to a pipeline of the source.</summary>
-    internal static async Task<bool> IsRunOfContentSourceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, Guid contentSourceId,
+    internal static async Task<bool> IsRunOfContentSourceAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        Guid contentSourceId,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.runs r JOIN scfd.pipelines p ON p.id=r.pipeline_id WHERE r.id=@run AND p.content_source_id=@source", ct,
@@ -204,7 +234,11 @@ internal static class PostgresRunRepository
 
     /// <summary>Finishes a run that has no work left; returns its auto-off verdict, or null while work is left.</summary>
     /// <remarks>The one place that tells failed from partial, whether the work ran out or something ended the run.</remarks>
-    internal static async Task<string?> FinishAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, DateTimeOffset now,
+    internal static async Task<string?> FinishAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        DateTimeOffset now,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             $"""
@@ -218,7 +252,11 @@ internal static class PostgresRunRepository
             ("detailFailures", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.DetailFailures))) as string;
 
     /// <summary>Cancels an unfinished run, blocks its queued and running work and closes its open attempts.</summary>
-    internal static async Task CancelAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, DateTimeOffset now,
+    internal static async Task CancelAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        DateTimeOffset now,
         CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
@@ -231,8 +269,12 @@ internal static class PostgresRunRepository
             """, ct, ("id", runId), ("now", now), ("message", RunStepTexts.RunCancelled.Text), ("key", RunStepTexts.RunCancelled.Key));
 
     /// <summary>Reads the id of the pipeline's unfinished run of a kind, or null.</summary>
-    internal static async Task<Guid?> FindActiveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid pipelineId,
-        WorkType kind, CancellationToken ct)
+    internal static async Task<Guid?> FindActiveAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid pipelineId,
+        WorkType kind,
+        CancellationToken ct)
     {
         await using NpgsqlCommand active = connection.Command(transaction,
             "SELECT id FROM scfd.runs WHERE pipeline_id = @pipeline AND type = @kind AND status IN ('queued','running','paused')",
@@ -243,8 +285,16 @@ internal static class PostgresRunRepository
 
     /// <summary>Creates a run for a slot unless the slot has one; returns the rows added.</summary>
     /// <remarks>With a refusal the run is stored as failed, its message the refusal.</remarks>
-    internal static async Task<int> CreateIfSlotFreeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
-        FrozenRun frozen, Guid? scheduleId, DateTimeOffset slot, IReadOnlyList<string> steps, LocalizableText? refusal, DateTimeOffset now,
+    internal static async Task<int> CreateIfSlotFreeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        FrozenRun frozen,
+        Guid? scheduleId,
+        DateTimeOffset slot,
+        IReadOnlyList<string> steps,
+        LocalizableText? refusal,
+        DateTimeOffset now,
         CancellationToken ct)
     {
         bool available = refusal is null;
@@ -267,8 +317,13 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Reads the id of the pipeline's run of a kind that holds a slot.</summary>
-    internal static async Task<Guid> GetIdBySlotAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid pipelineId,
-        WorkType kind, DateTimeOffset slot, CancellationToken ct)
+    internal static async Task<Guid> GetIdBySlotAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid pipelineId,
+        WorkType kind,
+        DateTimeOffset slot,
+        CancellationToken ct)
     {
         await using NpgsqlCommand taken = connection.Command(transaction,
             "SELECT id FROM scfd.runs WHERE pipeline_id=@pipeline AND type=@kind AND scheduled_for=@slot",
@@ -278,8 +333,12 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Completes a run that has no work item at all, with the reason that it had no items.</summary>
-    internal static async Task CompleteIfWithoutItemsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
-        DateTimeOffset now, CancellationToken ct) =>
+    internal static async Task CompleteIfWithoutItemsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.runs SET status='completed',completion_reason_type=@reason,finished_at=@now
@@ -287,7 +346,10 @@ internal static class PostgresRunRepository
             """, ct, ("id", runId), ("now", now), ("reason", SnakeCaseEnum<RunReasonType>.ToText(RunReasonType.NoItems)));
 
     /// <summary>Reads the pipeline's newest five runs of each stage, newest first over all.</summary>
-    internal static async Task<List<RunModel>> ReadRecentStageRunsAsync(NpgsqlConnection connection, Guid pipelineId, CancellationToken ct)
+    internal static async Task<List<RunModel>> ReadRecentStageRunsAsync(
+        NpgsqlConnection connection,
+        Guid pipelineId,
+        CancellationToken ct)
     {
         var recent = new List<RunModel>();
         await using var command = connection.Command(null, $"""
@@ -305,7 +367,10 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Locks a run; true while a result may still be written to it, neither ended nor cancelled.</summary>
-    internal static async Task<bool> LockForResultAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
+    internal static async Task<bool> LockForResultAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
         CancellationToken ct)
     {
         await using NpgsqlCommand fence = connection.Command(transaction,
@@ -318,22 +383,35 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Sets the run's completion reason over any it had.</summary>
-    internal static async Task SetCompletionReasonAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
-        RunReasonType reason, CancellationToken ct) =>
+    internal static async Task SetCompletionReasonAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        RunReasonType reason,
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             "UPDATE scfd.runs SET completion_reason_type=@reason WHERE id=@id", ct,
             ("id", runId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(reason)));
 
     /// <summary>Sets the run's completion reason unless it has one.</summary>
-    internal static async Task SetCompletionReasonIfNoneAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
-        RunReasonType reason, CancellationToken ct) =>
+    internal static async Task SetCompletionReasonIfNoneAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        RunReasonType reason,
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             "UPDATE scfd.runs SET completion_reason_type=COALESCE(completion_reason_type,@reason) WHERE id=@id",
             ct, ("id", runId), ("reason", SnakeCaseEnum<RunReasonType>.ToText(reason)));
 
     /// <summary>Reads what a run saved and spent, and how long its claims worked, at most a lease each.</summary>
-    internal static async Task<(int Saved, int Requests, long Bytes, TimeSpan Worked)> ReadSpendAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, Guid runId, DateTimeOffset now, TimeSpan lease, CancellationToken ct)
+    internal static async Task<(int Saved, int Requests, long Bytes, TimeSpan Worked)> ReadSpendAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        DateTimeOffset now,
+        TimeSpan lease,
+        CancellationToken ct)
     {
         await using NpgsqlCommand command = connection.Command(transaction,
             """
@@ -351,8 +429,14 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Records one resource a claim used, as an estimate.</summary>
-    internal static async Task AddResourceUsageAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
-        string resource, long units, DateTimeOffset now, CancellationToken ct) =>
+    internal static async Task AddResourceUsageAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkClaim claim,
+        string resource,
+        long units,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
             INSERT INTO scfd.resource_usage(id,at,run_id,work_item_id,pipeline_id,tenant_id,host_key,lane,resource,units,source)
@@ -363,8 +447,13 @@ internal static class PostgresRunRepository
 
     /// <summary>Adds what a late result cost to its run, once, and writes nothing else.</summary>
     /// <remarks>The claim names its rows, so a second delivery finds them; a result that was kept ended its attempt.</remarks>
-    internal static Task<int> AddLateCostAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
-        FetchResourceUsage usage, DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> AddLateCostAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkClaim claim,
+        FetchResourceUsage usage,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction,
             """
             WITH counted AS (
@@ -384,8 +473,14 @@ internal static class PostgresRunRepository
     internal static int RequestsOf(FetchResourceUsage usage) => checked((int)Math.Min(usage.Requests, int.MaxValue));
 
     /// <summary>Blocks a run's queued and running work, closes its open attempts and sets why it ended.</summary>
-    internal static async Task EndOpenWorkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, string message,
-        RunReasonType reason, DateTimeOffset now, CancellationToken ct) =>
+    internal static async Task EndOpenWorkAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        string message,
+        RunReasonType reason,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.work_item SET state='blocked',finished_at=@now,last_error=@message,lease_owner=NULL,lease_until=NULL
@@ -397,7 +492,10 @@ internal static class PostgresRunRepository
             ("endedKey", RunStepTexts.RunEnded.Key), ("reason", SnakeCaseEnum<RunReasonType>.ToText(reason)));
 
     /// <summary>Pauses a run until its provider's cooldown ends.</summary>
-    internal static async Task PauseForCooldownAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
+    internal static async Task PauseForCooldownAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
         CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
@@ -406,8 +504,13 @@ internal static class PostgresRunRepository
 
     /// <summary>Reads a pipeline's newest verdicts; null when one of the newest <c>count</c> is not failed.</summary>
     /// <returns>How many failed, the newest one's id and its fetch outcome.</returns>
-    internal static async Task<(int Failed, Guid NewestId, string? NewestOutcome)?> ReadFailedStreakAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, Guid pipelineId, DateTimeOffset? since, int count, CancellationToken ct)
+    internal static async Task<(int Failed, Guid NewestId, string? NewestOutcome)?> ReadFailedStreakAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid pipelineId,
+        DateTimeOffset? since,
+        int count,
+        CancellationToken ct)
     {
         Guid newest = Guid.Empty;
         string? reason = null;
@@ -436,7 +539,10 @@ internal static class PostgresRunRepository
     }
 
     /// <summary>Counts a pipeline's failed runs in a row, newest first, up to the highest threshold.</summary>
-    internal static async Task<int> CountFailedInARowAsync(NpgsqlConnection connection, Guid pipelineId, DateTimeOffset? since,
+    internal static async Task<int> CountFailedInARowAsync(
+        NpgsqlConnection connection,
+        Guid pipelineId,
+        DateTimeOffset? since,
         CancellationToken ct)
     {
         int failures = 0;

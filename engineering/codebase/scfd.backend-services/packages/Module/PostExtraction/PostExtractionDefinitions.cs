@@ -185,7 +185,12 @@ internal sealed record ExtractEventAnswer(
 }
 
 /// <summary>Represents the source quotes for an event's summary.</summary>
-internal sealed record EventFieldEvidence(string? Name, string? Place, string? FormatType, string? AccessType, string? Status);
+internal sealed record EventFieldEvidence(
+    string? Name,
+    string? Place,
+    string? FormatType,
+    string? AccessType,
+    string? Status);
 
 /// <summary>Represents a stated language of the event itself.</summary>
 internal sealed record EventLanguage(string Code, string Evidence);
@@ -194,10 +199,18 @@ internal sealed record EventLanguage(string Code, string Evidence);
 internal sealed record EventName(string En, string? Original);
 
 /// <summary>Represents an event occurrence with the precision, certainty and evidence of its dates.</summary>
-internal sealed record EventOccurrence(string Starts, string? Ends, DatePrecisionLevel PrecisionLevel, DateCertaintyType CertaintyType, string Evidence);
+internal sealed record EventOccurrence(
+    string Starts,
+    string? Ends,
+    DatePrecisionLevel PrecisionLevel,
+    DateCertaintyType CertaintyType,
+    string Evidence);
 
 /// <summary>Represents where the event takes place.</summary>
-internal sealed record EventPlace(string? Venue, string? City, string? Country);
+internal sealed record EventPlace(
+    string? Venue,
+    string? City,
+    string? Country);
 
 /// <summary>Refers to what kind of event it is.</summary>
 internal enum EventFormatType
@@ -220,13 +233,23 @@ internal enum EventFormatType
 internal enum EventAccessType { Free, Ticketed, Application, Unknown }
 
 /// <summary>Represents a stated price: amount (none when stated without one), currency, label and its quote.</summary>
-internal sealed record EventPrice(decimal? Amount, string? Currency, string? Label, string Evidence);
+internal sealed record EventPrice(
+    decimal? Amount,
+    string? Currency,
+    string? Label,
+    string Evidence);
 
 /// <summary>Represents registration: when it opens, its deadline and where to apply.</summary>
-internal sealed record EventRegistration(EvidencedDate? Opens, EvidencedDate? Deadline, string? Link);
+internal sealed record EventRegistration(
+    EvidencedDate? Opens,
+    EvidencedDate? Deadline,
+    string? Link);
 
 /// <summary>Represents a proposed date with its precision and source evidence.</summary>
-internal sealed record EvidencedDate(string Value, DatePrecisionLevel PrecisionLevel, string Evidence);
+internal sealed record EvidencedDate(
+    string Value,
+    DatePrecisionLevel PrecisionLevel,
+    string Evidence);
 
 /// <summary>Refers to who can take part.</summary>
 internal enum EventParticipationType { Exhibitor, Visitor, Contestant, Speaker, Unsure }
@@ -235,7 +258,9 @@ internal enum EventParticipationType { Exhibitor, Visitor, Contestant, Speaker, 
 internal enum EventStatus { Scheduled, Cancelled, Postponed, Held, Unsure }
 
 /// <summary>Represents a post's relation to its subject and the updates it reports.</summary>
-internal sealed record SubjectRelation(SubjectRoleType RoleType, [property: JsonPropertyName("changes")] IReadOnlyList<SubjectPostUpdateType> Updates,
+internal sealed record SubjectRelation(
+    SubjectRoleType RoleType,
+    [property: JsonPropertyName("changes")] IReadOnlyList<SubjectPostUpdateType> Updates,
     RelationStatus? Status);
 
 /// <summary>Refers to the new status an update announces.</summary>

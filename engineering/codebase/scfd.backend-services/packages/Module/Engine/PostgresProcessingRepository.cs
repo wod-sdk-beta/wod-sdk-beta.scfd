@@ -40,8 +40,14 @@ internal static class PostgresProcessingRepository
         """;
 
     /// <summary>Reads whether <see cref="SeedAsync"/> would find at least one reading to process now.</summary>
-    internal static async Task<bool> HasAnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
-        ContentSourceModel source, PipelineStageOptions stage, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<bool> HasAnyDueAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        PipelineStageOptions stage,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, $"SELECT 1 {DueReadings} LIMIT 1",
             DueParameters(pipeline, source, stage, now));
@@ -49,7 +55,10 @@ internal static class PostgresProcessingRepository
         return await command.ExecuteScalarAsync(ct) is not null;
     }
 
-    private static (string Name, object? Value)[] DueParameters(PipelineModel pipeline, ContentSourceModel source, PipelineStageOptions stage,
+    private static (string Name, object? Value)[] DueParameters(
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        PipelineStageOptions stage,
         DateTimeOffset now) =>
     [
         ("processor", CaptureProcessors.ResultKey(stage)), ("source", source.Id),
@@ -58,8 +67,13 @@ internal static class PostgresProcessingRepository
         ("since", stage.PublishedSinceUtc?.ToUniversalTime()), ("now", now),
     ];
 
-    internal static async Task SeedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
-        Guid run, DateTimeOffset now, CancellationToken ct)
+    internal static async Task SeedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        FrozenRun frozen,
+        Guid run,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var stage = frozen.Stage!;
         var inputs = new List<(Guid Capture, Guid Link, string Url)>();
@@ -87,7 +101,10 @@ internal static class PostgresProcessingRepository
             ("processor", processor), ("run", run), ("now", now));
     }
 
-    internal static async Task<bool> IsScheduledAsync(NpgsqlDataSource database, Guid runId, CancellationToken ct)
+    internal static async Task<bool> IsScheduledAsync(
+        NpgsqlDataSource database,
+        Guid runId,
+        CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = connection.Command(null, "SELECT trigger_type='schedule' FROM scfd.runs WHERE id=@run", ("run", runId));
@@ -95,8 +112,13 @@ internal static class PostgresProcessingRepository
         return await command.ExecuteScalarAsync(ct) is true;
     }
 
-    internal static async Task<(Guid PostId, string Fields)?> LoadReadingAsync(NpgsqlDataSource database, FrozenRun frozen,
-        StepItem item, Guid capture, Guid link, CancellationToken ct)
+    internal static async Task<(Guid PostId, string Fields)?> LoadReadingAsync(
+        NpgsqlDataSource database,
+        FrozenRun frozen,
+        StepItem item,
+        Guid capture,
+        Guid link,
+        CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = connection.Command(null, """
@@ -115,8 +137,12 @@ internal static class PostgresProcessingRepository
 
     /// <summary>Reads a done result of the same link, key and <c>descriptionHash</c>; none without the store.</summary>
     /// <remarks>A processor returns it instead of a model call; the engine saves it under the new capture.</remarks>
-    internal static async Task<JsonElement?> FindReusableAsync(IServiceProvider services, CaptureProcessInput input, string processor,
-        string descriptionHash, CancellationToken ct)
+    internal static async Task<JsonElement?> FindReusableAsync(
+        IServiceProvider services,
+        CaptureProcessInput input,
+        string processor,
+        string descriptionHash,
+        CancellationToken ct)
     {
         if (services.GetKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey) is not { } database)
             return null;
@@ -140,8 +166,15 @@ internal static class PostgresProcessingRepository
         return await reader.ReadAsync(ct) ? StoreJson.Deserialize<JsonElement>(reader, 0, JsonSerializerOptions.Default) : null;
     }
 
-    internal static async Task<int> CompleteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
-        StepItem item, JsonElement? output, DateTimeOffset now, CancellationToken ct, bool canRetry)
+    internal static async Task<int> CompleteAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        FrozenRun frozen,
+        StepItem item,
+        JsonElement? output,
+        DateTimeOffset now,
+        CancellationToken ct,
+        bool canRetry)
     {
         var (capture, link) = InputIds(item);
         // Recheck after the model returns; a purge or retired link must not regain derived text.

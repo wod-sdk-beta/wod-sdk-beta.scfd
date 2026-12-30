@@ -41,7 +41,10 @@ internal sealed partial class PipelineStepValidator : AbstractValidator<KeyValue
     }
 
     /// <summary>Whether a value has the form of a key; the rule's text names the step and the form.</summary>
-    private static bool IsKey(string value, string step, ValidationContext<KeyValuePair<string, StepOverride>> context)
+    private static bool IsKey(
+        string value,
+        string step,
+        ValidationContext<KeyValuePair<string, StepOverride>> context)
     {
         context.MessageFormatter.AppendArgument("Step", step).AppendArgument("Pattern", StepConstants.KeyPattern);
         return KeyRegex().IsMatch(value);

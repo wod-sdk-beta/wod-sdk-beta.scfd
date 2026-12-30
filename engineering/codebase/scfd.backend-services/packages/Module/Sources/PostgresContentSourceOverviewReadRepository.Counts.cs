@@ -8,7 +8,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 internal static partial class PostgresContentSourceOverviewReadRepository
 {
     /// <summary>Counts each source's links first seen per UTC day of the overview's window.</summary>
-    internal static async Task<Dictionary<Guid, Dictionary<DateOnly, int>>> DailyAsync(NpgsqlConnection connection, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, Dictionary<DateOnly, int>>> DailyAsync(
+        NpgsqlConnection connection,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var start = ContentSourceOverviewRules.SeriesStart(now);
         var counts = new Dictionary<Guid, Dictionary<DateOnly, int>>();
@@ -112,8 +115,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Reads each section's Post FollowUp Capture backlog and its active subscriptions.</summary>
-    internal static async Task<Dictionary<Guid, (long Pending, long Failed, int Subscribers)>> SectionCountsAsync(NpgsqlConnection connection,
-        Guid[] pipelines, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, (long Pending, long Failed, int Subscribers)>> SectionCountsAsync(
+        NpgsqlConnection connection,
+        Guid[] pipelines,
+        CancellationToken ct)
     {
         var counts = new Dictionary<Guid, (long, long, int)>();
         await using var command = connection.Command(null, $"""

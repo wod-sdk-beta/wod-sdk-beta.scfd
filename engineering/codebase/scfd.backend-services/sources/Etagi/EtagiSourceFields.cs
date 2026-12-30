@@ -204,7 +204,10 @@ public sealed record EtagiSourceFields
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
 
-    private sealed record NativeEnvelope(string Schema, string ParserVersion, EtagiSourceFields Fields);
+    private sealed record NativeEnvelope(
+        string Schema,
+        string ParserVersion,
+        EtagiSourceFields Fields);
 
     /// <summary>Gets the envelope's JSON Schema, built from the same contract that serializes captures.</summary>
     public static JsonElement JsonSchema { get; } = BuildSchema();

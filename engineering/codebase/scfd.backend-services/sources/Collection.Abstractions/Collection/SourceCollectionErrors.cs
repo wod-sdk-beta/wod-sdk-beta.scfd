@@ -29,8 +29,12 @@ public static class SourceCollectionErrors
     /// <param name="evidence">What the read saw; empty by default.</param>
     /// <returns>The error, with its code and <see cref="SourceFailure"/> in <see cref="AppError.Metadata"/>.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The outcome is <c>Ok</c> or undefined.</exception>
-    public static AppError FromOutcome(FetchOutcomeType outcome, TimeSpan? retryAfter = null, string? message = null,
-        ChallengeType? challenge = null, SourceFailureEvidence? evidence = null)
+    public static AppError FromOutcome(
+        FetchOutcomeType outcome,
+        TimeSpan? retryAfter = null,
+        string? message = null,
+        ChallengeType? challenge = null,
+        SourceFailureEvidence? evidence = null)
     {
         if (outcome == FetchOutcomeType.Ok)
             throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "A successful read is not an error.");

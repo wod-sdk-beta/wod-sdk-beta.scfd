@@ -121,7 +121,12 @@ public sealed class SubjectNameLookupTests
     [InlineData("Unrelated Title", "2026-11-17", "Teplo Store", null, false)]
     [InlineData("Unrelated Title", null, null, "https://teplo.example/poetry", true)]
     [InlineData("Unrelated Title", null, null, "https://teplo.example/other", false)]
-    public async Task Find_ShouldReturnTheEvent_ByItsNameItsRunOrItsRegistration(string name, string? starts, string? venue, string? registration, bool isFound)
+    public async Task Find_ShouldReturnTheEvent_ByItsNameItsRunOrItsRegistration(
+        string name,
+        string? starts,
+        string? venue,
+        string? registration,
+        bool isFound)
     {
         await using var host = await StartAsync();
         var answer = Event("Poetry Evening", null, [Run("2026-11-13", "2026-11-15")], venue: "Teplo Store")
@@ -155,7 +160,10 @@ public sealed class SubjectNameLookupTests
     }
 
     /// <summary>Reads the resolver's candidates for the keys, best first.</summary>
-    private static async Task<List<(Guid Id, double Score)>> CandidatesAsync(NpgsqlConnection connection, string[] keys, double floor)
+    private static async Task<List<(Guid Id, double Score)>> CandidatesAsync(
+        NpgsqlConnection connection,
+        string[] keys,
+        double floor)
     {
         await using var transaction = await connection.BeginTransactionAsync();
         var rows = await PostgresSubjectRepository.ReadEventCandidatesAsync(connection, transaction, keys, floor, CancellationToken.None);
@@ -164,8 +172,13 @@ public sealed class SubjectNameLookupTests
     }
 
     /// <summary>Scores every open subject from its own row, with no index; a text also scores as a search does.</summary>
-    private static async Task<List<(Guid Id, double Score)>> ScoredAsync(NpgsqlConnection connection, string condition, int limit, string[] keys,
-        string? text, object floor)
+    private static async Task<List<(Guid Id, double Score)>> ScoredAsync(
+        NpgsqlConnection connection,
+        string condition,
+        int limit,
+        string[] keys,
+        string? text,
+        object floor)
     {
         var rows = new List<(Guid, double)>();
         await using var command = connection.Command(null, $"""
@@ -186,7 +199,10 @@ public sealed class SubjectNameLookupTests
     }
 
     /// <summary>Writes subjects in three languages; a few share one name and one time, and a few are merged.</summary>
-    private static async Task SeedAsync(NpgsqlConnection connection, Random random, int count)
+    private static async Task SeedAsync(
+        NpgsqlConnection connection,
+        Random random,
+        int count)
     {
         await using var transaction = await connection.BeginTransactionAsync();
         var now = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);

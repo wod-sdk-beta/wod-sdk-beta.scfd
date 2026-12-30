@@ -195,7 +195,10 @@ public sealed class AfishaSectionCrawlTests
     }
 
     /// <summary>Starts one capture run of the section, drains it and returns the URLs it fetched, in order.</summary>
-    private static async Task<string[]> CaptureAsync(AsyncServiceScope scope, OcharoContentSourceRegistration route, ReplayFetcher fetcher)
+    private static async Task<string[]> CaptureAsync(
+        AsyncServiceScope scope,
+        OcharoContentSourceRegistration route,
+        ReplayFetcher fetcher)
     {
         int before = fetcher.Calls.Count;
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();

@@ -321,7 +321,10 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
     [InlineData("post_links", $"content_source_id = '{PosterSource}'", true)]
     [InlineData("post_links", "first_seen_at = first_seen_at - interval '1 day'", true)]
     [InlineData("post_links", "retired_at = now(), retired_reason = 'moved'", true)]
-    public async Task ImageStamp_ShouldNameTheWritingTransaction_OnlyWhenWhatTheImageQueueReadsChanges(string table, string set, bool isStamped)
+    public async Task ImageStamp_ShouldNameTheWritingTransaction_OnlyWhenWhatTheImageQueueReadsChanges(
+        string table,
+        string set,
+        bool isStamped)
     {
         // The seeded rows carry the stamp of the transaction that seeded them.
         var id = table == "posts" ? HousePost : "11000000-0000-7000-8000-000000000001";
@@ -350,7 +353,10 @@ public sealed class SchemaBehaviourTests(SchemaBehaviourTests.SeededDatabase see
     [InlineData("2026-02-03T10:00", true, "2026-02-03")]
     [InlineData("2026-02-30", false, "")]
     [InlineData("soon", false, "")]
-    public async Task SearchDate_ShouldSpanTheWholeStatedPeriod_AndBeNothingWhenNoDate(string value, bool isUpperBound, string day) =>
+    public async Task SearchDate_ShouldSpanTheWholeStatedPeriod_AndBeNothingWhenNoDate(
+        string value,
+        bool isUpperBound,
+        string day) =>
         (await ScalarAsync<string>($"SELECT concat_ws('|', scfd.search_date_boundary('{value}', {isUpperBound}))")).Should().Be(day);
 
     [Theory]

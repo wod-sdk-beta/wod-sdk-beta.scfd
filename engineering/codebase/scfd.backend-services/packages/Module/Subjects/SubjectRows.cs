@@ -27,18 +27,36 @@ internal sealed record SubjectPost(
     string? AuthorKey);
 
 /// <summary>Represents one done extraction answer resolution reads.</summary>
-internal sealed record SubjectAnswer(string UseCase, string Role, string Json, DateTimeOffset UpdatedAt);
+internal sealed record SubjectAnswer(
+    string UseCase,
+    string Role,
+    string Json,
+    DateTimeOffset UpdatedAt);
 
 /// <summary>Represents when a post's text was told, and the event answer of the text it had before, if any.</summary>
 /// <remarks>Its dates are the first shower's; <c>EditedAt</c> is set when the text replaced an answered one.</remarks>
-internal sealed record SubjectTelling(DateTimeOffset FirstSeenAt, string? PostedAt, DateTimeOffset? EditedAt, string? EarlierRole, string? EarlierJson);
+internal sealed record SubjectTelling(
+    DateTimeOffset FirstSeenAt,
+    string? PostedAt,
+    DateTimeOffset? EditedAt,
+    string? EarlierRole,
+    string? EarlierJson);
 
 /// <summary>Represents a post's existing binding for one use case.</summary>
 /// <remarks><c>WasAway</c> tells that a merge took the post away since it was bound, and was undone.</remarks>
-internal sealed record SubjectBinding(Guid SubjectId, Guid? OccurrenceId, byte[] ContentHash, DateTimeOffset UpdatedAt, bool WasAway);
+internal sealed record SubjectBinding(
+    Guid SubjectId,
+    Guid? OccurrenceId,
+    byte[] ContentHash,
+    DateTimeOffset UpdatedAt,
+    bool WasAway);
 
 /// <summary>Represents one run an answer states: its first and last day, precision and certainty.</summary>
-internal sealed record EventSpan(DateOnly Starts, DateOnly? Ends, string Precision, string Certainty)
+internal sealed record EventSpan(
+    DateOnly Starts,
+    DateOnly? Ends,
+    string Precision,
+    string Certainty)
 {
     /// <summary>Gets the last day the span covers.</summary>
     internal DateOnly Last => Ends ?? SubjectDates.Cover(Starts, Precision);
@@ -79,7 +97,12 @@ internal static class SubjectDates
     internal static string Format(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>Whether two spans overlap once the first is widened by <paramref name="windowDays"/>.</summary>
-    internal static bool HasOverlap(DateOnly starts, DateOnly last, DateOnly otherStarts, DateOnly otherLast, int windowDays) =>
+    internal static bool HasOverlap(
+        DateOnly starts,
+        DateOnly last,
+        DateOnly otherStarts,
+        DateOnly otherLast,
+        int windowDays) =>
         starts.AddDays(-windowDays) <= otherLast && otherStarts <= last.AddDays(windowDays);
 }
 

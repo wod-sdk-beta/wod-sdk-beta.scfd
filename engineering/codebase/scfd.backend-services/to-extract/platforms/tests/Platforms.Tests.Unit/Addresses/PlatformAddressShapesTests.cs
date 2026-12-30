@@ -27,7 +27,10 @@ public sealed class PlatformAddressShapesTests
     [InlineData(PlatformInstanceType.YouTube, "https://www.youtube.com/@some-channel", "https://www.youtube.com/some-channel")]
     [InlineData(PlatformInstanceType.Threads, "https://www.threads.com/@some.account", "https://www.threads.net/@some.account")]
     [InlineData(PlatformInstanceType.TikTok, "https://www.tiktok.com/@some.account", "https://www.tiktok.com/@a")]
-    public void ByInstanceType_ShouldMatchOnlyAddressesOfThePlatformsShape(PlatformInstanceType platform, string valid, string invalid)
+    public void ByInstanceType_ShouldMatchOnlyAddressesOfThePlatformsShape(
+        PlatformInstanceType platform,
+        string valid,
+        string invalid)
     {
         var shape = PlatformAddressShapes.ByInstanceType[platform];
 

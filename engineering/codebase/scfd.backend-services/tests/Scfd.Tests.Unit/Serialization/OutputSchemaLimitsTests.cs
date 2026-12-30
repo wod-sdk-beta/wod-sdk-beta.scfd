@@ -44,7 +44,10 @@ public sealed class OutputSchemaLimitsTests(ITestOutputHelper output)
         _ => throw new ArgumentOutOfRangeException(nameof(useCase)),
     };
 
-    private static void Walk(JsonNode? node, string path, SchemaCount count)
+    private static void Walk(
+        JsonNode? node,
+        string path,
+        SchemaCount count)
     {
         if (node is not JsonObject schema)
             return;

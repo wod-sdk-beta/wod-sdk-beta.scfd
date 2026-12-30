@@ -15,10 +15,16 @@ using WoD.Sdk.Beta.Be.Scfd.Steps;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 
 /// <summary>Provides the narrow writes of a stored pipeline's schedules, under the scheduler's lock.</summary>
-internal sealed class PipelineScheduleService(ScfdDbContext db, SourceReaders readers, IUtcClock clock) : IPipelineScheduleService
+internal sealed class PipelineScheduleService(
+    ScfdDbContext db,
+    SourceReaders readers,
+    IUtcClock clock) : IPipelineScheduleService
 {
     /// <inheritdoc />
-    public async Task<Result> TurnOnAsync(Guid pipelineId, IReadOnlyList<ScheduleDeclaration> schedules, CancellationToken cancellationToken = default)
+    public async Task<Result> TurnOnAsync(
+        Guid pipelineId,
+        IReadOnlyList<ScheduleDeclaration> schedules,
+        CancellationToken cancellationToken = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         if (await LockAsync(pipelineId, schedules.Any(row => row.Type == WorkType.Check), cancellationToken) is not { } pipeline)
@@ -46,7 +52,10 @@ internal sealed class PipelineScheduleService(ScfdDbContext db, SourceReaders re
     }
 
     /// <inheritdoc />
-    public async Task<Result> ChangeAsync(Guid pipelineId, WorkType type, Func<ScheduleDeclaration, ScheduleDeclaration> change,
+    public async Task<Result> ChangeAsync(
+        Guid pipelineId,
+        WorkType type,
+        Func<ScheduleDeclaration, ScheduleDeclaration> change,
         CancellationToken cancellationToken = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -95,7 +104,10 @@ internal sealed class PipelineScheduleService(ScfdDbContext db, SourceReaders re
     }
 
     /// <summary>Takes the scheduler's lock and the pipeline's row, then reads both as stored; null without the row.</summary>
-    private async Task<PipelineModel?> LockAsync(Guid pipelineId, bool isCheckWritten, CancellationToken cancellationToken)
+    private async Task<PipelineModel?> LockAsync(
+        Guid pipelineId,
+        bool isCheckWritten,
+        CancellationToken cancellationToken)
     {
         await db.Database.ExecuteSqlRawAsync(AdvisoryLocks.LockScheduler, cancellationToken);
         // A check turned on writes links, and the posts lock comes before any pipeline row.
@@ -107,7 +119,11 @@ internal sealed class PipelineScheduleService(ScfdDbContext db, SourceReaders re
     }
 
     /// <summary>Starts the pipeline's failed-run count again and clears its automatic turn-off.</summary>
-    private static Task ResumeAsync(IDbContextTransaction transaction, Guid pipelineId, DateTimeOffset now, CancellationToken cancellationToken)
+    private static Task ResumeAsync(
+        IDbContextTransaction transaction,
+        Guid pipelineId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         var command = (NpgsqlTransaction)transaction.GetDbTransaction();
 
@@ -125,7 +141,10 @@ internal sealed class PipelineScheduleService(ScfdDbContext db, SourceReaders re
     private static bool IsLive(ScheduleDeclaration schedule) => schedule.IsEnabled && schedule.ModeType != ScheduleModeType.Manual;
 
     /// <summary>Builds a row the pipeline lacks; one added off is marked as turned off.</summary>
-    private static ScheduleEntity NewRow(Guid pipelineId, ScheduleDeclaration schedule, DateTimeOffset now) => new()
+    private static ScheduleEntity NewRow(
+        Guid pipelineId,
+        ScheduleDeclaration schedule,
+        DateTimeOffset now) => new()
     {
         Id = Guid.CreateVersion7(now),
         PipelineId = pipelineId,

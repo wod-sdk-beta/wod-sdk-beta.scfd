@@ -518,7 +518,9 @@ public sealed class OcharoSetupVerbTests
     }
 
     /// <summary>Starts a host over a database that loads the deployed packages and those of the given sources.</summary>
-    private static async Task<WebApplication> StartAsync(string database, IEnumerable<ContentSourceSpec> packages,
+    private static async Task<WebApplication> StartAsync(
+        string database,
+        IEnumerable<ContentSourceSpec> packages,
         TestDatabase? owned)
     {
         var builder = TestHostBuilder.Compose(new() { ["DatabaseSettings:ConnectionString"] = database });

@@ -19,7 +19,8 @@ internal interface IContentSourceSettingsRepository : IReadRepository<ContentSou
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The identifiers without settings; empty when every source has a row.</returns>
     Task<IReadOnlyList<Guid>> ListContentSourceIdsWithoutSettingsAsync(
-        IReadOnlyCollection<Guid> contentSourceIds, CancellationToken cancellationToken = default);
+        IReadOnlyCollection<Guid> contentSourceIds,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Creates the settings of several content sources, or none of them when one row is refused.</summary>
     /// <param name="entities">The detached rows to store.</param>
@@ -33,6 +34,9 @@ internal interface IContentSourceSettingsRepository : IReadRepository<ContentSou
     /// <param name="updatedAt">The update time to store (UTC).</param>
     /// <param name="cancellationToken">The token that cancels the write.</param>
     /// <returns>Success; <c>NotFound</c> without a settings row; a validation failure for an undefined mode.</returns>
-    Task<Result> UpdateModelProcessingModeAsync(Guid contentSourceId, ModelProcessingModeType modelProcessingModeType,
-        DateTimeOffset updatedAt, CancellationToken cancellationToken = default);
+    Task<Result> UpdateModelProcessingModeAsync(
+        Guid contentSourceId,
+        ModelProcessingModeType modelProcessingModeType,
+        DateTimeOffset updatedAt,
+        CancellationToken cancellationToken = default);
 }

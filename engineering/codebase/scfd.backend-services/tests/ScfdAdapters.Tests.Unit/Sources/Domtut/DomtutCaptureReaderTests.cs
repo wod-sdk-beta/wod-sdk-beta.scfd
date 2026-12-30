@@ -273,7 +273,10 @@ public sealed class DomtutCaptureReaderTests
         result.HttpStatus.Should().Be(status);
     }
 
-    private static ChallengeProbe Probe(string html, string url = Detail, string contentType = "text/html") => new()
+    private static ChallengeProbe Probe(
+        string html,
+        string url = Detail,
+        string contentType = "text/html") => new()
     {
         RequestUri = new Uri(url), FinalUri = new Uri(url), StatusCode = 200, ContentType = contentType, Body = html,
     };

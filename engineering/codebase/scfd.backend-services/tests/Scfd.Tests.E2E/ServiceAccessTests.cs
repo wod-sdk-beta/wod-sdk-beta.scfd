@@ -103,8 +103,13 @@ public sealed class ServiceAccessTests
         SetToken("haven", "harvest.events-read", browserSession: true);
         await ExpectAsync(apiClient, havenFeed, HttpStatusCode.Forbidden);
 
-        void SetToken(string clientId, string scope, string audience = Audience, string issuer = Issuer,
-            bool expired = false, bool browserSession = false)
+        void SetToken(
+            string clientId,
+            string scope,
+            string audience = Audience,
+            string issuer = Issuer,
+            bool expired = false,
+            bool browserSession = false)
         {
             var now = DateTime.UtcNow;
             var claims = new Dictionary<string, object> { ["sub"] = clientId, ["client_id"] = clientId, ["scope"] = scope };
@@ -124,7 +129,10 @@ public sealed class ServiceAccessTests
         }
     }
 
-    private static async Task<(string Tenant, string Subscription)> SubscriptionAsync(HttpClient client, IServiceProvider services, string slug)
+    private static async Task<(string Tenant, string Subscription)> SubscriptionAsync(
+        HttpClient client,
+        IServiceProvider services,
+        string slug)
     {
         string tenantId = await RegisterAsync("/api/tenants", new { slug, name = slug });
         string contentSourceId = (await new HostSourceDeclarer(services).DeclareSiteAsync(slug + ".example.test")).Id.ToString();
@@ -144,7 +152,10 @@ public sealed class ServiceAccessTests
         }
     }
 
-    private static async Task ExpectAsync(HttpClient client, string path, HttpStatusCode status)
+    private static async Task ExpectAsync(
+        HttpClient client,
+        string path,
+        HttpStatusCode status)
     {
         using var response = await client.GetAsync(path);
 

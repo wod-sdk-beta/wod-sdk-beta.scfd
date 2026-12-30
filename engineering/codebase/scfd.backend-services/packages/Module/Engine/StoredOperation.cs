@@ -12,7 +12,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 /// <param name="StartedAtUtc">When the operation began.</param>
 /// <param name="FinishedAtUtc">When the operation ended, if it has.</param>
 /// <param name="Result">The measured outcome, if the operation has ended.</param>
-internal sealed record StoredOperation(string Key, DateTimeOffset StartedAtUtc, DateTimeOffset? FinishedAtUtc, StoredOperation.Outcome? Result)
+internal sealed record StoredOperation(
+    string Key,
+    DateTimeOffset StartedAtUtc,
+    DateTimeOffset? FinishedAtUtc,
+    StoredOperation.Outcome? Result)
 {
     /// <summary>Writes the operations as the column's JSON.</summary>
     internal static string Write(IEnumerable<RunOperationModel> operations) => StoreJson.Write(operations.Select(operation =>
@@ -24,7 +28,13 @@ internal sealed record StoredOperation(string Key, DateTimeOffset StartedAtUtc, 
             new RunOperationModel(stored.Key, stored.StartedAtUtc, stored.FinishedAtUtc, stored.Result?.ToResult()))];
 
     /// <summary>Represents an ended operation's outcome, its sentence with the key and the arguments beside it.</summary>
-    internal sealed record Outcome(StepOperationStatus Status, int? Input, int? Output, string? Message, int? HttpStatus, string? MessageKey,
+    internal sealed record Outcome(
+        StepOperationStatus Status,
+        int? Input,
+        int? Output,
+        string? Message,
+        int? HttpStatus,
+        string? MessageKey,
         JsonElement? MessageArgs)
     {
         /// <summary>Returns the stored form of a result, or null while the operation runs.</summary>

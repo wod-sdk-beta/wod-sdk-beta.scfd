@@ -198,8 +198,13 @@ public sealed class ContentSourceQueryPagingTests
     }
 
     /// <summary>Saves a post a minute after the previous one, so each is first seen at its own time.</summary>
-    private static async Task<Guid> SaveAsync(ContentSourceHost host, Guid source, string name, string? posted,
-        Func<PostEnvelope, PostEnvelope>? shape = null, string handle = Handle)
+    private static async Task<Guid> SaveAsync(
+        ContentSourceHost host,
+        Guid source,
+        string name,
+        string? posted,
+        Func<PostEnvelope, PostEnvelope>? shape = null,
+        string handle = Handle)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var envelope = ContentSourceHost.Envelope(name, name) with
@@ -211,8 +216,14 @@ public sealed class ContentSourceQueryPagingTests
     }
 
     /// <summary>Writes a tags answer as the pass leaves it, about the post's current text or earlier text.</summary>
-    private static Task<int> TagAsync(ContentSourceHost host, Guid post, string? type, DateTimeOffset at, string status = "done",
-        bool current = true, string domains = "[]") =>
+    private static Task<int> TagAsync(
+        ContentSourceHost host,
+        Guid post,
+        string? type,
+        DateTimeOffset at,
+        string status = "done",
+        bool current = true,
+        string domains = "[]") =>
         host.ExecuteAsync($"""
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_version,model,subject_type,domains,timeframe_type,
                 status,error,created_at)

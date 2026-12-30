@@ -14,18 +14,29 @@ using WoD.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
-internal sealed record SearchMatch(Guid PostId, Guid LinkId, int Revision, Guid DuplicateGroup, double Closeness, DateTimeOffset? SortDate);
+internal sealed record SearchMatch(
+    Guid PostId,
+    Guid LinkId,
+    int Revision,
+    Guid DuplicateGroup,
+    double Closeness,
+    DateTimeOffset? SortDate);
 
 /// <summary>Represents a search text as PostgreSQL reads it.</summary>
 /// <param name="Words">Each word, as a full-text query of its own.</param>
 /// <param name="Phrase">The query that finds the words side by side.</param>
 /// <param name="AnyTerm">The query that finds any of the words.</param>
-internal sealed record SearchTerms(string[] Words, string Phrase, string AnyTerm);
+internal sealed record SearchTerms(
+    string[] Words,
+    string Phrase,
+    string AnyTerm);
 
 internal sealed record SearchEvidence(int Position, PostSearchHit? Hit);
 
-internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
-    ListingFieldMaps listingMaps, ILogger<PostgresPostSearchRepository> logger)
+internal sealed partial class PostgresPostSearchRepository(
+    [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource dataSource,
+    ListingFieldMaps listingMaps,
+    ILogger<PostgresPostSearchRepository> logger)
 {
     /// <summary>Holds how many matches are read and ranked first, about twice what a search saves.</summary>
     private const int PoolSize = 10_000;
@@ -167,7 +178,11 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
 
     /// <summary>Selects the posts to rank: the first of the search's order, or every one when the pool has no size.</summary>
     /// <remarks>Described in <c>search.md</c> § Query shape.</remarks>
-    private static string PoolSql(PostSearchSortType sort, bool realEstate, int wordCount, bool hasSourceFilter)
+    private static string PoolSql(
+        PostSearchSortType sort,
+        bool realEstate,
+        int wordCount,
+        bool hasSourceFilter)
     {
         bool hasPostDate = sort is PostSearchSortType.PostDate or PostSearchSortType.CollectedDate;
         string dateOrder = hasPostDate ? $"{SortDate(sort)} DESC NULLS LAST, " : "";
@@ -184,7 +199,11 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
             """;
     }
 
-    private static string MatchSql(PostSearchSortType sort, bool realEstate, int wordCount, bool hasSourceFilter) => $"""
+    private static string MatchSql(
+        PostSearchSortType sort,
+        bool realEstate,
+        int wordCount,
+        bool hasSourceFilter) => $"""
         WITH pool AS MATERIALIZED (
             {PoolSql(sort, realEstate, wordCount, hasSourceFilter)}
         ), ranked AS (
@@ -200,8 +219,12 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         {RankedMatches(sort)}
         """;
 
-    internal async Task<IReadOnlyList<SearchMatch>> SearchKeywordsAsync(PostSearchCriteria query,
-        bool modelOnly, bool allowManual, int? limit, CancellationToken ct)
+    internal async Task<IReadOnlyList<SearchMatch>> SearchKeywordsAsync(
+        PostSearchCriteria query,
+        bool modelOnly,
+        bool allowManual,
+        int? limit,
+        CancellationToken ct)
     {
         var sort = PostSearchDates.SortBy(query);
         bool isBrowse = query.SearchText.Length == 0 && query.RealEstate is not null;
@@ -318,7 +341,12 @@ internal sealed partial class PostgresPostSearchRepository([FromKeyedServices(Sc
         }
     }
 
-    private NpgsqlCommand CreateCommand(string sql, PostSearchCriteria query, bool modelOnly, bool allowManual, int? limit)
+    private NpgsqlCommand CreateCommand(
+        string sql,
+        PostSearchCriteria query,
+        bool modelOnly,
+        bool allowManual,
+        int? limit)
     {
         var command = dataSource.CreateCommand(sql);
         command.Parameters.AddWithValue("modelOnly", modelOnly);

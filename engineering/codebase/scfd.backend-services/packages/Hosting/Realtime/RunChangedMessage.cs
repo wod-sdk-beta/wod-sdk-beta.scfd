@@ -7,4 +7,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Hosting.Realtime;
 /// <param name="PipelineId">The pipeline the run executes.</param>
 /// <param name="ContentSourceId">The content source the pipeline reads.</param>
 /// <param name="Status">The run's latest status within the coalescing window.</param>
-public sealed record RunChangedMessage(Guid RunId, Guid PipelineId, Guid ContentSourceId, RunStatus Status);
+public sealed record RunChangedMessage(
+    Guid RunId,
+    Guid PipelineId,
+    Guid ContentSourceId,
+    RunStatus Status);

@@ -185,7 +185,12 @@ public abstract class SourceAdapterConformance
     }
 
     /// <summary>Holds the fields of a step the engine re-reads, so two descriptions compare field by field.</summary>
-    private sealed record StepShape(string Key, StepRoleType RoleType, bool IsOptional, string Lane, StepRequirements Requires)
+    private sealed record StepShape(
+        string Key,
+        StepRoleType RoleType,
+        bool IsOptional,
+        string Lane,
+        StepRequirements Requires)
     {
         internal static StepShape Of(StepDescriptor step) => new(step.Key, step.RoleType, step.IsOptional, step.Lane, step.Requires);
     }

@@ -14,7 +14,10 @@ internal static class SubjectListCursor
     /// <param name="cursor">The cursor as sent.</param>
     /// <param name="lastSeenAt">When a post last bound to the subject the page starts after; null at the start.</param>
     /// <param name="subjectId">The subject the page starts after.</param>
-    internal static bool TryDecode(string? cursor, out DateTimeOffset? lastSeenAt, out Guid subjectId)
+    internal static bool TryDecode(
+        string? cursor,
+        out DateTimeOffset? lastSeenAt,
+        out Guid subjectId)
     {
         lastSeenAt = null;
         subjectId = Guid.Empty;

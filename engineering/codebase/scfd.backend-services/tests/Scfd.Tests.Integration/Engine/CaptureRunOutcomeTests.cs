@@ -139,7 +139,10 @@ public sealed class CaptureRunOutcomeTests
             .Single(source => source.Sections.Any(section => section.PipelineId == pipeline));
     }
 
-    private static async Task<RunModel> RunAsync(EngineHost host, Guid pipeline, WorkType type)
+    private static async Task<RunModel> RunAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType type)
     {
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();

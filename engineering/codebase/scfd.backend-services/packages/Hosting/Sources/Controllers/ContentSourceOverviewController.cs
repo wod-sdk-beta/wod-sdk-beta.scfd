@@ -58,7 +58,9 @@ public sealed class ContentSourceOverviewController(ISender sender, CallerResolv
     [HttpGet("/" + RegistrationRouteConstants.ContentSources + "/{contentSourceId:guid}/" + ContentSourceRouteConstants.Posts)]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<ContentSourcePostModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Posts(Guid contentSourceId, [FromQuery(Name = ContentSourceRouteConstants.LimitParameter)] int limit = PostQueryConstants.DefaultPostsLimit,
+    public async Task<IActionResult> Posts(
+        Guid contentSourceId,
+        [FromQuery(Name = ContentSourceRouteConstants.LimitParameter)] int limit = PostQueryConstants.DefaultPostsLimit,
         CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -77,7 +79,10 @@ public sealed class ContentSourceOverviewController(ISender sender, CallerResolv
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [RequestSizeLimit(16_384)]
     [ProducesResponseType<ApiResponse<ContentSourcePostPage>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> QueryPosts(Guid contentSourceId, [FromBody] ContentSourcePostQuery query, CancellationToken ct)
+    public async Task<IActionResult> QueryPosts(
+        Guid contentSourceId,
+        [FromBody] ContentSourcePostQuery query,
+        CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new SearchContentSourcePostsQuery(contentSourceId, query, resolvedCaller), ct);
@@ -95,7 +100,10 @@ public sealed class ContentSourceOverviewController(ISender sender, CallerResolv
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [RequestSizeLimit(16_384)]
     [ProducesResponseType<ApiResponse<ContentSourceProcessedPage>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Processed(Guid contentSourceId, [FromBody] ContentSourceProcessedQuery query, CancellationToken ct)
+    public async Task<IActionResult> Processed(
+        Guid contentSourceId,
+        [FromBody] ContentSourceProcessedQuery query,
+        CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ListProcessedContentSourcePostsQuery(contentSourceId, query, resolvedCaller), ct);
@@ -112,7 +120,10 @@ public sealed class ContentSourceOverviewController(ISender sender, CallerResolv
     [HttpGet("/" + RegistrationRouteConstants.ContentSources + "/{contentSourceId:guid}/" + ContentSourceRouteConstants.Processed + "/{postId:guid}")]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<ContentSourceProcessedPostDetailsModel>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ProcessedPost(Guid contentSourceId, Guid postId, CancellationToken ct)
+    public async Task<IActionResult> ProcessedPost(
+        Guid contentSourceId,
+        Guid postId,
+        CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new GetProcessedContentSourcePostQuery(contentSourceId, postId, resolvedCaller), ct);

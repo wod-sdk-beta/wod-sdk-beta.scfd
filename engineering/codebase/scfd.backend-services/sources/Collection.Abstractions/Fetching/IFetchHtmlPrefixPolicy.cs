@@ -11,5 +11,8 @@ public interface IFetchHtmlPrefixPolicy
     /// <param name="prefix">The decoded response bytes available so far.</param>
     /// <param name="previousLength">How many bytes were available before the latest read.</param>
     /// <returns>True when the remaining bytes can be abandoned.</returns>
-    bool ShouldStopReading(Uri destination, ReadOnlySpan<byte> prefix, int previousLength);
+    bool ShouldStopReading(
+        Uri destination,
+        ReadOnlySpan<byte> prefix,
+        int previousLength);
 }

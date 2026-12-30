@@ -132,7 +132,8 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
 
     /// <summary>Counts the posts per source and per section at once: each count reads every link.</summary>
     private async Task<(Dictionary<Guid, (int Posts, int Processed)> ContentSources, Dictionary<Guid, int> Sections)> CountPostsAsync(
-        NpgsqlConnection connection, CancellationToken cancellationToken)
+        NpgsqlConnection connection,
+        CancellationToken cancellationToken)
     {
         await using var second = await dataSource.OpenConnectionAsync(cancellationToken);
         var contentSources = PostgresContentSourceOverviewReadRepository.PostCountsAsync(connection, cancellationToken);
@@ -143,7 +144,10 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ContentSourcePostModel>>> ListContentSourcePostsAsync(Guid contentSourceId, int limit = PostQueryConstants.DefaultPostsLimit, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<ContentSourcePostModel>>> ListContentSourcePostsAsync(
+        Guid contentSourceId,
+        int limit = PostQueryConstants.DefaultPostsLimit,
+        CancellationToken cancellationToken = default)
     {
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
             return Result<IReadOnlyList<ContentSourcePostModel>>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
@@ -157,7 +161,10 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourcePostPage>> QueryContentSourcePostsAsync(Guid contentSourceId, ContentSourcePostQuery query, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourcePostPage>> QueryContentSourcePostsAsync(
+        Guid contentSourceId,
+        ContentSourcePostQuery query,
+        CancellationToken cancellationToken = default)
     {
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source }
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
@@ -193,8 +200,13 @@ internal sealed partial class ModuleContentSourceOverviewBroker(
         return Result<IReadOnlyList<PostRevisionModel>>.Ok(revisions);
     }
 
-    private static ContentSourceSectionModel Section(PipelineModel pipeline, ContentSourceModel source, IReadOnlyList<ContentSourceSectionDefinition> declared,
-        IReadOnlyDictionary<Guid, ContentSourceSectionRunModel> lastRuns, IReadOnlyDictionary<Guid, int> posts, IReadOnlyDictionary<Guid, int> subscribers)
+    private static ContentSourceSectionModel Section(
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        IReadOnlyList<ContentSourceSectionDefinition> declared,
+        IReadOnlyDictionary<Guid, ContentSourceSectionRunModel> lastRuns,
+        IReadOnlyDictionary<Guid, int> posts,
+        IReadOnlyDictionary<Guid, int> subscribers)
     {
         var section = declared.FirstOrDefault(item => ContentSourceQuerySections.IsSameSection(item.Url, pipeline.Scope.Url));
         var readable = ContentSourceCollectionSelection.CanRead(source);

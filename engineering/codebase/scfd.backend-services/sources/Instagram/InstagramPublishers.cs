@@ -22,7 +22,10 @@ public static class InstagramPublishers
     public static bool IsLegacyDomain(string handle) => handle is InstagramConstants.Host or InstagramConstants.ApexHost;
 
     /// <summary>Resolves a source's username and public entry URL, independent of the provider transport.</summary>
-    public static bool TryReadContentSourceProfile(string handle, out string username, out string profile)
+    public static bool TryReadContentSourceProfile(
+        string handle,
+        out string username,
+        out string profile)
     {
         username = profile = string.Empty;
 
@@ -60,7 +63,10 @@ public static class InstagramPublishers
     }
 
     /// <summary>Reads one public profile URL, without query overrides, post paths or credentials.</summary>
-    public static bool TryReadProfile(string? value, out string username, out string profile)
+    public static bool TryReadProfile(
+        string? value,
+        out string username,
+        out string profile)
     {
         username = profile = string.Empty;
 

@@ -77,7 +77,11 @@ public sealed class RealtingSourceAdapter : ISourceAdapter, IContentSourceConfig
         };
     }
 
-    private static ContentSourceSectionDefinition Section(string key, LocalizedText name, string url, string domain) =>
+    private static ContentSourceSectionDefinition Section(
+        string key,
+        LocalizedText name,
+        string url,
+        string domain) =>
         new(name, url, "ru")
         {
             Key = key, IsRestrictedToPath = false, ImpliedTags = new SectionImpliedTags("listing", domain),

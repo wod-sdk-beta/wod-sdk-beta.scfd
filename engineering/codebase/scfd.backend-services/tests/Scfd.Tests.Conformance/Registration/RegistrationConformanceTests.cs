@@ -31,7 +31,10 @@ public sealed class ModuleRegistrationConformanceTests : RegistrationBrokerConfo
 
     public void Dispose() => scope.Dispose();
 
-    protected override async Task SetNextDueAsync(Guid pipelineId, WorkType kind, DateTimeOffset due) =>
+    protected override async Task SetNextDueAsync(
+        Guid pipelineId,
+        WorkType kind,
+        DateTimeOffset due) =>
         (await ScheduleDue.WriteAsync(fixture.ConnectionString, pipelineId, kind, due)).Should().BeTrue();
 }
 
@@ -44,7 +47,10 @@ public sealed class ClientRegistrationConformanceTests(ServiceFixture fixture)
 
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
 
-    protected override async Task SetNextDueAsync(Guid pipelineId, WorkType kind, DateTimeOffset due) =>
+    protected override async Task SetNextDueAsync(
+        Guid pipelineId,
+        WorkType kind,
+        DateTimeOffset due) =>
         (await ScheduleDue.WriteAsync(fixture.ConnectionString, pipelineId, kind, due)).Should().BeTrue();
 }
 
@@ -61,7 +67,10 @@ public sealed class FakeRegistrationConformanceTests : RegistrationBrokerConform
 
     protected override IUtcClock Clock => SystemUtcClock.Instance;
 
-    protected override Task SetNextDueAsync(Guid pipelineId, WorkType kind, DateTimeOffset due)
+    protected override Task SetNextDueAsync(
+        Guid pipelineId,
+        WorkType kind,
+        DateTimeOffset due)
     {
         Shared.SetNextDue(pipelineId, kind, due).Should().BeOfType<Result<PipelineModel>.Success>();
         return Task.CompletedTask;

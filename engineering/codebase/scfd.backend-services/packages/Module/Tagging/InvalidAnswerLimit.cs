@@ -26,8 +26,16 @@ internal static class InvalidAnswerLimit
     /// <param name="isValid">Whether the pass can read an answer.</param>
     /// <param name="ct">The token that cancels the reads.</param>
     /// <returns>The routes in their order; null once the text is given up.</returns>
-    internal static async Task<IReadOnlyList<string>?> ListOpenRoutesAsync(NpgsqlDataSource dataSource, IServiceProvider services, PostWorkClaim claim,
-        int revision, IReadOnlyList<string> models, int? promptVersion, int max, Func<string, bool> isValid, CancellationToken ct)
+    internal static async Task<IReadOnlyList<string>?> ListOpenRoutesAsync(
+        NpgsqlDataSource dataSource,
+        IServiceProvider services,
+        PostWorkClaim claim,
+        int revision,
+        IReadOnlyList<string> models,
+        int? promptVersion,
+        int max,
+        Func<string, bool> isValid,
+        CancellationToken ct)
     {
         if (services.GetService<IInferencesBroker>() is not { } inferences || services.GetService<IPromptsBroker>() is not { } prompts)
             return models;

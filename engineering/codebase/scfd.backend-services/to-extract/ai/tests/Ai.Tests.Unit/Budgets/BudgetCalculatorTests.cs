@@ -20,7 +20,11 @@ public sealed class BudgetCalculatorTests
     [InlineData(10_000_000, 10_000_000, 8_000_000, BudgetStatus.Hard)]
     [InlineData(12_000_000, 10_000_000, 8_000_000, BudgetStatus.Hard)]
     [InlineData(10_000_000, 10_000_000, 10_000_000, BudgetStatus.Hard)]
-    public void Classify_ShouldTurnSoftAtTheSoftThreshold_AndHardAtTheLimit(int spent, int? limit, int? soft, BudgetStatus expected)
+    public void Classify_ShouldTurnSoftAtTheSoftThreshold_AndHardAtTheLimit(
+        int spent,
+        int? limit,
+        int? soft,
+        BudgetStatus expected)
     {
         BudgetCalculator.Classify(spent, limit, soft).Should().Be(expected);
     }
@@ -57,7 +61,10 @@ public sealed class BudgetCalculatorTests
     [InlineData("2026-11-25T00:00:00Z", "2026-11-25T00:00:00Z", "2026-12-25T00:00:00Z")]
     [InlineData("2026-11-26T08:30:00Z", "2026-11-25T00:00:00Z", "2026-12-25T00:00:00Z")]
     [InlineData("2027-01-10T12:00:00Z", "2026-12-25T00:00:00Z", "2027-01-25T00:00:00Z")]
-    public void Window_ShouldStartOnTheLatestCycleDay_AtMidnightUtc(string now, string start, string end)
+    public void Window_ShouldStartOnTheLatestCycleDay_AtMidnightUtc(
+        string now,
+        string start,
+        string end)
     {
         var window = BudgetCalculator.Window(new ProcessingBudgetOptions { CycleStartDay = 25 }, DateTimeOffset.Parse(now));
 

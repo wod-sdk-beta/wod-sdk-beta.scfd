@@ -16,7 +16,12 @@ public static class ScheduleSlots
     /// <param name="after">The instant to look from.</param>
     /// <param name="inclusive">Whether <paramref name="after"/> itself may be the slot.</param>
     /// <returns>The slot, at offset zero; null when the expression has none.</returns>
-    public static DateTimeOffset? Next(CronExpression cron, TimeZoneInfo zone, DailyWindow? window, DateTimeOffset after, bool inclusive)
+    public static DateTimeOffset? Next(
+        CronExpression cron,
+        TimeZoneInfo zone,
+        DailyWindow? window,
+        DateTimeOffset after,
+        bool inclusive)
     {
         ArgumentNullException.ThrowIfNull(cron);
         ArgumentNullException.ThrowIfNull(zone);
@@ -32,14 +37,22 @@ public static class ScheduleSlots
     /// <param name="after">The instant to count from.</param>
     /// <param name="inclusive">Whether <paramref name="after"/> itself may be the slot.</param>
     /// <returns>The slot, at offset zero: the interval's end, or the window's next start when it is closed then.</returns>
-    public static DateTimeOffset? Next(TimeSpan every, TimeZoneInfo zone, DailyWindow? window, DateTimeOffset after, bool inclusive)
+    public static DateTimeOffset? Next(
+        TimeSpan every,
+        TimeZoneInfo zone,
+        DailyWindow? window,
+        DateTimeOffset after,
+        bool inclusive)
     {
         ArgumentNullException.ThrowIfNull(zone);
 
         return FitWindow(inclusive ? after : after + every, zone, window, opensAt => opensAt);
     }
 
-    private static DateTimeOffset? FitWindow(DateTimeOffset? due, TimeZoneInfo zone, DailyWindow? window,
+    private static DateTimeOffset? FitWindow(
+        DateTimeOffset? due,
+        TimeZoneInfo zone,
+        DailyWindow? window,
         Func<DateTimeOffset, DateTimeOffset?> firstFrom)
     {
         if (window is not { } daily)
@@ -57,7 +70,11 @@ public static class ScheduleSlots
         return null;
     }
 
-    private static DateTimeOffset NextStart(DateTimeOffset slot, DateTime local, TimeOnly start, TimeZoneInfo zone)
+    private static DateTimeOffset NextStart(
+        DateTimeOffset slot,
+        DateTime local,
+        TimeOnly start,
+        TimeZoneInfo zone)
     {
         DateTime next = local.Date.Add(start.ToTimeSpan());
         if (next <= local)

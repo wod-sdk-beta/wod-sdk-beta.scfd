@@ -140,7 +140,10 @@ public sealed partial class UzexpocentreCaptureReader : ICaptureReader, IFetchDe
     private static bool IsHeading(IElement?[] row) => row[0] is { } cell && row.All(other => ReferenceEquals(other, cell));
 
     /// <summary>Reads the organizer's name and site from the cell, leaving out the contact lines.</summary>
-    private static (string Name, string? Url) Organizer(IElement? cell, string raw, Uri basis)
+    private static (string Name, string? Url) Organizer(
+        IElement? cell,
+        string raw,
+        Uri basis)
     {
         // The cell prints one value per paragraph; joining them keeps a name apart from the phone that follows it.
         string text = cell?.QuerySelectorAll("p") is { Length: > 0 } lines

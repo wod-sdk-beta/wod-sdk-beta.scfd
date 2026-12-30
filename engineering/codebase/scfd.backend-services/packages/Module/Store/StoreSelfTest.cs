@@ -37,7 +37,10 @@ internal static class StoreSelfTest
     }
 
     /// <summary>Adds what only a migrated store answers: the Cyrillic trigrams and the event feeds' numbers.</summary>
-    public static async Task<StoreProbe> ProbeAfterMigrationAsync(DbConnection connection, StoreProbe before, CancellationToken cancellationToken)
+    public static async Task<StoreProbe> ProbeAfterMigrationAsync(
+        DbConnection connection,
+        StoreProbe before,
+        CancellationToken cancellationToken)
     {
         var count = await ScalarAsync<int>(connection,
             $"SELECT coalesce(array_length(show_trgm('{CyrillicProbe}'), 1), 0)", cancellationToken);
@@ -82,7 +85,10 @@ internal static class StoreSelfTest
     public static string Describe(IReadOnlyList<string> failures) =>
         "SCFD refuses to start on this database: " + string.Join("; ", failures) + ".";
 
-    private static async Task<T?> ScalarAsync<T>(DbConnection connection, string sql, CancellationToken cancellationToken)
+    private static async Task<T?> ScalarAsync<T>(
+        DbConnection connection,
+        string sql,
+        CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = sql;

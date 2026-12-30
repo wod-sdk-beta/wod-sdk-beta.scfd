@@ -168,7 +168,10 @@ public sealed class ScfdWebBrokerFallbackTests
             throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
         public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("The broker must use its policy-aware fetcher.");
-        public Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null) => execute();
+        public Task<T> RunOperationAsync<T>(
+            string key,
+            Func<Task<T>> execute,
+            Func<T, StepOperationResult>? describe = null) => execute();
         public void Observe(StepSignal signal) { }
     }
 }

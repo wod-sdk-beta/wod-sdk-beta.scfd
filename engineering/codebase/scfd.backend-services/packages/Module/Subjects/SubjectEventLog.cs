@@ -14,7 +14,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 /// <param name="Cadence">The event's cadence.</param>
 /// <param name="Price">The price spread and the event's prices, compared by value since jsonb reorders keys.</param>
 /// <param name="Occurrences">Each occurrence's state, by id.</param>
-internal sealed record SubjectSnapshot(SubjectStatus Status, string Cadence, JsonObject Price, IReadOnlyDictionary<Guid, OccurrenceModel> Occurrences);
+internal sealed record SubjectSnapshot(
+    SubjectStatus Status,
+    string Cadence,
+    JsonObject Price,
+    IReadOnlyDictionary<Guid, OccurrenceModel> Occurrences);
 
 /// <summary>Turns resolution and operator corrections into change feed rows in their transaction.</summary>
 /// <remarks>Described in <c>packages/Module/Subjects/subjects.md</c>.</remarks>
@@ -31,8 +35,13 @@ internal static class SubjectEventLog
     /// <param name="postId">The post whose resolution made the change.</param>
     /// <param name="at">When.</param>
     /// <param name="changes">The occurrences the change added, changed and removed.</param>
-    internal static List<SubjectEventEntity> Diff(SubjectSnapshot? before, SubjectEntity subject, IEnumerable<OccurrenceEntity> rows, Guid? postId,
-        DateTimeOffset at, OccurrenceChanges changes)
+    internal static List<SubjectEventEntity> Diff(
+        SubjectSnapshot? before,
+        SubjectEntity subject,
+        IEnumerable<OccurrenceEntity> rows,
+        Guid? postId,
+        DateTimeOffset at,
+        OccurrenceChanges changes)
     {
         var events = new List<SubjectEventEntity>();
         if (before is null)
@@ -83,15 +92,24 @@ internal static class SubjectEventLog
     }
 
     /// <summary>Builds the event of a subject merged into another.</summary>
-    internal static SubjectEventEntity Merged(SubjectEntity from, Guid into, DateTimeOffset at) =>
+    internal static SubjectEventEntity Merged(
+        SubjectEntity from,
+        Guid into,
+        DateTimeOffset at) =>
         Event(SubjectEventType.SubjectMerged, from, null, at, related: into);
 
     /// <summary>Builds the event of a subject an operator keeps apart from another.</summary>
-    internal static SubjectEventEntity Split(SubjectEntity subject, Guid other, DateTimeOffset at) =>
+    internal static SubjectEventEntity Split(
+        SubjectEntity subject,
+        Guid other,
+        DateTimeOffset at) =>
         Event(SubjectEventType.SubjectSplit, subject, null, at, related: other);
 
     /// <summary>Appends events inside the changing transaction.</summary>
-    internal static async Task AppendAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IEnumerable<SubjectEventEntity> events,
+    internal static async Task AppendAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IEnumerable<SubjectEventEntity> events,
         CancellationToken ct)
     {
         foreach (var row in events)
@@ -142,8 +160,16 @@ internal static class SubjectEventLog
         ["priceSpread"] = subject.Facts["priceSpread"]?.DeepClone(), ["prices"] = subject.Facts["prices"]?.DeepClone(),
     };
 
-    private static SubjectEventEntity Event(SubjectEventType type, SubjectEntity subject, Guid? postId, DateTimeOffset at, OccurrenceModel? occurrence = null,
-        OccurrenceModel? previous = null, IReadOnlyList<SubjectEventUpdateType>? changes = null, Guid? related = null, Guid? replaces = null)
+    private static SubjectEventEntity Event(
+        SubjectEventType type,
+        SubjectEntity subject,
+        Guid? postId,
+        DateTimeOffset at,
+        OccurrenceModel? occurrence = null,
+        OccurrenceModel? previous = null,
+        IReadOnlyList<SubjectEventUpdateType>? changes = null,
+        Guid? related = null,
+        Guid? replaces = null)
     {
         var payload = new JsonObject { ["name"] = subject.Name, ["status"] = SubjectJson.Wire(subject.Status), ["cadenceType"] = subject.Cadence };
         if (occurrence is not null)

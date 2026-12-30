@@ -427,7 +427,11 @@ public sealed class StoreBootTests
         new SubscriptionDeclaration { TenantId = host.TenantId, PipelineId = host.PipelineId, BackfillModeType = BackfillModeType.None })).ValueOrThrow().Id;
 
     /// <summary>Stores one row in each event feed, numbered <paramref name="ahead"/> past the writing transaction.</summary>
-    private static Task SeedEventsAsync(string connectionString, Guid subscriptionId, string item, int ahead)
+    private static Task SeedEventsAsync(
+        string connectionString,
+        Guid subscriptionId,
+        string item,
+        int ahead)
     {
         var number = $"(pg_current_xact_id()::text::numeric + {ahead})::text::xid8";
 

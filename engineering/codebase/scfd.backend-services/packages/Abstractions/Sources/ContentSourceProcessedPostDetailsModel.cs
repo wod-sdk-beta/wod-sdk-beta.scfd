@@ -24,7 +24,11 @@ public sealed record ContentSourceProcessedPostDetailsModel
 /// <param name="Value">The value in short words, for a field the summary does not carry; none otherwise.</param>
 /// <param name="CertaintyType">How the answer knows it, for an occurrence or a rental term; none otherwise.</param>
 /// <param name="Quotes">The quotes copied from the post, one per claim.</param>
-public sealed record ProcessedEvidenceModel(string Field, string? Value, string? CertaintyType, IReadOnlyList<string> Quotes);
+public sealed record ProcessedEvidenceModel(
+    string Field,
+    string? Value,
+    string? CertaintyType,
+    IReadOnlyList<string> Quotes);
 
 /// <summary>Represents one AI pass over a post: which pass, how it ended, who answered and its inference.</summary>
 public sealed record ProcessedPassModel

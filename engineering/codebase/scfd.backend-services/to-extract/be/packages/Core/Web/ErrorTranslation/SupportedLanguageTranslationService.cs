@@ -22,7 +22,11 @@ internal sealed class SupportedLanguageTranslationService(IErrorTranslationServi
     }
 
     /// <inheritdoc />
-    public bool TryTranslate(HttpContext context, string key, IReadOnlyDictionary<string, object?>? arguments, [NotNullWhen(true)] out string? message)
+    public bool TryTranslate(
+        HttpContext context,
+        string key,
+        IReadOnlyDictionary<string, object?>? arguments,
+        [NotNullWhen(true)] out string? message)
     {
         Settle(context);
         return inner.TryTranslate(context, key, arguments, out message);

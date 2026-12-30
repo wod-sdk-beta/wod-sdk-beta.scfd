@@ -356,7 +356,10 @@ public sealed class RegistrationRulesTests
     [InlineData("legacy-model", null, "Select a registered capture processor.")]
     [InlineData("fixture-processor@1", "fixture-model", null)]
     [InlineData("saved-reading@1", null, null)]
-    public void ValidateSchedules_ShouldRunAModelOnlyThroughARegisteredModelProcessor(string? processor, string? model, string? expected)
+    public void ValidateSchedules_ShouldRunAModelOnlyThroughARegisteredModelProcessor(
+        string? processor,
+        string? model,
+        string? expected)
     {
         var schedule = new ScheduleDeclaration
         {

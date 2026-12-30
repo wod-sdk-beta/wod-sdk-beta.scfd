@@ -58,19 +58,28 @@ public sealed record ContentSourcePostFilterOption(string Value, LocalizedText L
 /// <param name="Key">The stable facet identifier.</param>
 /// <param name="Label">The name shown to the operator.</param>
 /// <param name="Options">Known choices, including choices whose current count is zero.</param>
-public sealed record ContentSourcePostFilterDefinition(string Key, LocalizedText Label, IReadOnlyList<ContentSourcePostFilterOption> Options);
+public sealed record ContentSourcePostFilterDefinition(
+    string Key,
+    LocalizedText Label,
+    IReadOnlyList<ContentSourcePostFilterOption> Options);
 
 /// <summary>Represents the available choices and counts for one facet.</summary>
 /// <param name="Key">The stable facet identifier.</param>
 /// <param name="Label">The name shown to the operator.</param>
 /// <param name="Options">Choices counted under the search and every other selected facet, in a fixed order.</param>
-public sealed record ContentSourcePostFacet(string Key, LocalizedText Label, IReadOnlyList<ContentSourcePostFacetOption> Options);
+public sealed record ContentSourcePostFacet(
+    string Key,
+    LocalizedText Label,
+    IReadOnlyList<ContentSourcePostFacetOption> Options);
 
 /// <summary>Represents a facet choice and its count of matching posts.</summary>
 /// <param name="Value">The value to send when selected.</param>
 /// <param name="Label">The name shown to the operator.</param>
 /// <param name="Count">The number of matching posts before pagination.</param>
-public sealed record ContentSourcePostFacetOption(string Value, LocalizedText Label, int Count);
+public sealed record ContentSourcePostFacetOption(
+    string Value,
+    LocalizedText Label,
+    int Count);
 
 /// <summary>Represents a page of a source's matching posts and search counts.</summary>
 /// <param name="Items">The matching posts, in the selected order.</param>
@@ -79,8 +88,13 @@ public sealed record ContentSourcePostFacetOption(string Value, LocalizedText La
 /// <param name="Total">The number of the source's posts with no search and no filter.</param>
 /// <param name="Ignored">The filter keys the query did not know, ignored.</param>
 /// <param name="Facets">The facet choices counted across all pages.</param>
-public sealed record ContentSourcePostPage(IReadOnlyList<ContentSourcePostModel> Items, string? NextCursor, int Matched, int Total,
-    IReadOnlyList<string> Ignored, IReadOnlyList<ContentSourcePostFacet> Facets)
+public sealed record ContentSourcePostPage(
+    IReadOnlyList<ContentSourcePostModel> Items,
+    string? NextCursor,
+    int Matched,
+    int Total,
+    IReadOnlyList<string> Ignored,
+    IReadOnlyList<ContentSourcePostFacet> Facets)
 {
     /// <summary>Gets the page size to use for a first or slow continuation read.</summary>
     public int DefaultPageSize => ContentSourcePostQuery.DefaultLimit;

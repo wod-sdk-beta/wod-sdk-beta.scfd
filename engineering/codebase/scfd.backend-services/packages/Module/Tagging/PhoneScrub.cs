@@ -53,7 +53,11 @@ internal static partial class PhoneScrub
         return IsPhone(core, input, match.Index, match.Index + core.Length) ? Placeholder + tail : value;
     }
 
-    private static bool IsPhone(string run, string input, int index, int end)
+    private static bool IsPhone(
+        string run,
+        string input,
+        int index,
+        int end)
     {
         int digits = Digits(run);
 

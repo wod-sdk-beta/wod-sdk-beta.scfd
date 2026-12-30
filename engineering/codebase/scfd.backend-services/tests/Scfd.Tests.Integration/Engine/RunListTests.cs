@@ -72,7 +72,8 @@ public sealed class RunListTests(ITestOutputHelper output)
 
     /// <summary>Runs the module's statement and returns every plan node, its rows per loop and the execution time.</summary>
     private static async Task<(IReadOnlyList<(string Type, string? Relation, string? Index, double Rows)> Nodes, double Milliseconds)> PlanAsync(
-        string connectionString, Guid[] pipelineIds)
+        string connectionString,
+        Guid[] pipelineIds)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();

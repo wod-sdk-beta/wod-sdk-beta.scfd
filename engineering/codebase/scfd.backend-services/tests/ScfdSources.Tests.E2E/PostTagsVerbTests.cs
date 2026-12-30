@@ -231,7 +231,9 @@ public sealed class PostTagsVerbTests
         return builder.Build();
     }
 
-    private static Task<(int Exit, string Output, string Error)> RunAsync(IServiceProvider services, string[] args,
+    private static Task<(int Exit, string Output, string Error)> RunAsync(
+        IServiceProvider services,
+        string[] args,
         Stream? input = null) =>
         VerbOutput.CaptureAsync((output, error) => PostTagsVerb.RunAsync(services, args, input ?? Stream.Null, output, error, CancellationToken.None));
 }

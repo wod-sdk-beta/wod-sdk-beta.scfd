@@ -102,10 +102,18 @@ internal sealed partial class InstagramQuotaHandler(InstagramQuotaState state, I
 
     [LoggerMessage(EventId = 5102, Level = LogLevel.Warning, Message = "Meta app quota reached {UsagePercent}% on HTTP {HttpStatus} "
         + "(calls {CallCountPercent}, CPU {CpuTimePercent}, total time {TotalTimePercent}); requests pause")]
-    private static partial void LogQuotaReached(ILogger logger, int usagePercent, int httpStatus, int? callCountPercent,
-        int? cpuTimePercent, int? totalTimePercent);
+    private static partial void LogQuotaReached(
+        ILogger logger,
+        int usagePercent,
+        int httpStatus,
+        int? callCountPercent,
+        int? cpuTimePercent,
+        int? totalTimePercent);
 
     [LoggerMessage(EventId = 5103, Level = LogLevel.Information,
         Message = "Meta app quota is back to {UsagePercent}% on HTTP {HttpStatus}")]
-    private static partial void LogQuotaRecovered(ILogger logger, int usagePercent, int httpStatus);
+    private static partial void LogQuotaRecovered(
+        ILogger logger,
+        int usagePercent,
+        int httpStatus);
 }

@@ -9,7 +9,10 @@ public sealed record AdvisoryLockKey
     private readonly string? _space;
     private readonly string _name;
 
-    private AdvisoryLockKey(int? keyClass, string? space, string name)
+    private AdvisoryLockKey(
+        int? keyClass,
+        string? space,
+        string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         (_keyClass, _space, _name) = (keyClass, space, name);
@@ -50,7 +53,10 @@ public sealed record AdvisoryLockKey
         : $"hashtextextended({Literal(_name)},0)";
 
     /// <summary>Creates the call of one PostgreSQL lock function on this key, the key sent as parameters.</summary>
-    internal NpgsqlCommand Command(NpgsqlConnection connection, NpgsqlTransaction? transaction, string function)
+    internal NpgsqlCommand Command(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        string function)
     {
         ArgumentNullException.ThrowIfNull(connection);
 

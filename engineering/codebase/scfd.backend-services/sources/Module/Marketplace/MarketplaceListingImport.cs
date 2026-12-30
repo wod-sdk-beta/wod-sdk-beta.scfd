@@ -15,13 +15,25 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 
 /// <summary>Represents a rental listing submitted for import.</summary>
 public sealed record MarketplaceListingImport(
-    string ExternalId, string Url, string Title, string? Description = null, string? PriceText = null,
-    string? City = null, string? District = null, string? SellerName = null, DateTimeOffset? PublishedAt = null,
-    IReadOnlyDictionary<string, string>? Attributes = null, IReadOnlyList<string>? ImageUrls = null);
+    string ExternalId,
+    string Url,
+    string Title,
+    string? Description = null,
+    string? PriceText = null,
+    string? City = null,
+    string? District = null,
+    string? SellerName = null,
+    DateTimeOffset? PublishedAt = null,
+    IReadOnlyDictionary<string, string>? Attributes = null,
+    IReadOnlyList<string>? ImageUrls = null);
 
 /// <summary>Saves a submitted listing in a provisioned marketplace subscription without fetching its URL.</summary>
 public sealed class MarketplaceListingImporter(
-    MarketplaceProvisioner provisioner, IRegistrationBroker registry, IPostBroker posts, ListingFieldMaps listingMaps, IUtcClock clock,
+    MarketplaceProvisioner provisioner,
+    IRegistrationBroker registry,
+    IPostBroker posts,
+    ListingFieldMaps listingMaps,
+    IUtcClock clock,
     IValidator<MarketplaceListingImport> validator)
 {
     /// <summary>Validates and stores a rental under its original marketplace identity.</summary>
@@ -30,8 +42,11 @@ public sealed class MarketplaceListingImporter(
     /// <param name="item">The listing supplied by the operator.</param>
     /// <param name="cancellationToken">The token that cancels the import.</param>
     /// <returns>The capture result, or the reason it was rejected.</returns>
-    public async Task<Result<CaptureSaveResult>> ImportAsync(MarketplaceProfile profile, string searchKey,
-        MarketplaceListingImport item, CancellationToken cancellationToken)
+    public async Task<Result<CaptureSaveResult>> ImportAsync(
+        MarketplaceProfile profile,
+        string searchKey,
+        MarketplaceListingImport item,
+        CancellationToken cancellationToken)
     {
         var search = profile.Searches.SingleOrDefault(search => search.Key == searchKey && search.Site.IsImportOnly);
 

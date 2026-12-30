@@ -34,8 +34,10 @@ public static class ContentSourceCatalogStartupExtensions
     /// <param name="services">The built host's services.</param>
     /// <param name="acceptedContentSourceIds">The ids of the sources the sync accepted.</param>
     /// <param name="ct">The token that cancels the reconcile.</param>
-    public static async Task ReconcileScfdContentSourceCatalogAsync(this IServiceProvider services,
-        IReadOnlyList<Guid> acceptedContentSourceIds, CancellationToken ct)
+    public static async Task ReconcileScfdContentSourceCatalogAsync(
+        this IServiceProvider services,
+        IReadOnlyList<Guid> acceptedContentSourceIds,
+        CancellationToken ct)
     {
         if (acceptedContentSourceIds.Count == 0)
             return;

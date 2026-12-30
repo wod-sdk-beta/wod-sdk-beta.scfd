@@ -31,7 +31,10 @@ internal static class ContentSourceCategoryErrors
     /// <param name="storedSetKey">The set the source's rows belong to.</param>
     /// <param name="declaredSetKey">The set the write declares.</param>
     /// <returns>The error.</returns>
-    public static AppError CategorySetChanged(string contentSourceKey, string storedSetKey, string declaredSetKey) =>
+    public static AppError CategorySetChanged(
+        string contentSourceKey,
+        string storedSetKey,
+        string declaredSetKey) =>
         ValidationError.From(
         [
             new FieldError

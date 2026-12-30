@@ -23,7 +23,9 @@ public sealed class PipelineStages(
     [FromKeyedServices(ScfdModuleConstants.ServiceKey)] NpgsqlDataSource database,
     SourceReaders readers,
     IEnumerable<IStepBroker> brokers,
-    IUtcClock clock, IServiceProvider services, IServiceProviderIsKeyedService keyedServices)
+    IUtcClock clock,
+    IServiceProvider services,
+    IServiceProviderIsKeyedService keyedServices)
 {
     private static readonly WorkType[] Types = [.. PipelineStageKinds.All];
 
@@ -33,8 +35,12 @@ public sealed class PipelineStages(
     /// <param name="descriptor">The serving adapter's descriptor, empty without one.</param>
     /// <param name="catalog">The section's discovery catalog (<see cref="RunPlanner.DiscoverySection"/>).</param>
     /// <param name="kind">The stage.</param>
-    internal static bool IsAvailable(PipelineModel pipeline, ContentSourceModel source, AdapterDescriptor descriptor,
-        ContentSourceSectionDefinition? catalog, WorkType kind) =>
+    internal static bool IsAvailable(
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        AdapterDescriptor descriptor,
+        ContentSourceSectionDefinition? catalog,
+        WorkType kind) =>
         pipeline.Status == PipelineStatus.Active && ContentSourceCollectionSelection.CanRead(source)
         && RunPlanner.StageSteps(descriptor, kind).Count > 0 && (kind != WorkType.PostPreviewCapture || catalog is not null);
 
@@ -45,7 +51,10 @@ public sealed class PipelineStages(
         ?? new AdapterDescriptor { Steps = [], Plans = new Dictionary<WorkType, IReadOnlyList<string>>() };
 
     /// <summary>Resolves one registered section by its source key and section url.</summary>
-    public async Task<Guid?> FindSectionAsync(string? source, string? sectionUrl, CancellationToken ct)
+    public async Task<Guid?> FindSectionAsync(
+        string? source,
+        string? sectionUrl,
+        CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(source))
             return null;
@@ -57,7 +66,10 @@ public sealed class PipelineStages(
 
     /// <summary>Reads the three stages for an already authorized source section.</summary>
     /// <remarks>A source this host did not load has no available stage and no next due time.</remarks>
-    public async Task<IReadOnlyList<PipelineStageModel>> ListAsync(PipelineModel pipeline, ContentSourceModel source, CancellationToken ct)
+    public async Task<IReadOnlyList<PipelineStageModel>> ListAsync(
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        CancellationToken ct)
     {
         var adapter = readers.Of(source);
         var descriptor = Describe(adapter, source);
@@ -100,7 +112,11 @@ public sealed class PipelineStages(
         }).ToArray();
     }
 
-    private IReadOnlyList<string> PlanOf(WorkType kind, IReadOnlyList<string> steps, string? adapterKey, ICaptureProcessor? processor)
+    private IReadOnlyList<string> PlanOf(
+        WorkType kind,
+        IReadOnlyList<string> steps,
+        string? adapterKey,
+        ICaptureProcessor? processor)
     {
         if (kind == WorkType.PostContentProcessing)
             return CaptureProcessingService.OperationKeys(processor);
@@ -125,8 +141,12 @@ public sealed class PipelineStages(
 
     /// <summary>Saves one stage without replacing any other schedule on its section.</summary>
     /// <remarks>A saved "off" is marked as the operator's; a startup seed leaves a marked row as it is.</remarks>
-    public async Task<Result<bool>> SaveAsync(PipelineModel pipeline, ContentSourceModel source, ScheduleDeclaration schedule,
-        bool seedOnly, CancellationToken ct)
+    public async Task<Result<bool>> SaveAsync(
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        ScheduleDeclaration schedule,
+        bool seedOnly,
+        CancellationToken ct)
     {
         if (!Types.Contains(schedule.Type) || schedule.Stage is null)
             return Result<bool>.Fail(EngineErrorTexts.StageMissing.ToError(AppErrorType.Validation)
@@ -192,8 +212,12 @@ public sealed class PipelineStages(
     /// <param name="limit">The page size.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>The page, or a validation failure for a malformed cursor or one of another section's list.</returns>
-    public async Task<Result<CursorPage<PipelineDiscoveryModel>>> DiscoveriesAsync(Guid pipelineId, string? state, string? cursor,
-        int limit, CancellationToken ct)
+    public async Task<Result<CursorPage<PipelineDiscoveryModel>>> DiscoveriesAsync(
+        Guid pipelineId,
+        string? state,
+        string? cursor,
+        int limit,
+        CancellationToken ct)
     {
         DateTimeOffset? seenBefore = null;
         Guid? afterId = null;
@@ -218,7 +242,11 @@ public sealed class PipelineStages(
     }
 
     /// <summary>Lists the claims of an authorized run, with the operations inside each attempt.</summary>
-    public async Task<IReadOnlyList<RunAttemptModel>> AuditAsync(Guid runId, int offset, int limit, CancellationToken ct,
+    public async Task<IReadOnlyList<RunAttemptModel>> AuditAsync(
+        Guid runId,
+        int offset,
+        int limit,
+        CancellationToken ct,
         bool isNewestFirst = false)
     {
         await using var connection = await database.OpenConnectionAsync(ct);

@@ -11,8 +11,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 internal sealed class EventRoles(EventRuns runs)
 {
     /// <summary>Applies the post in its role; returns its run, its updates and every run it tells about.</summary>
-    internal (OccurrenceEntity? Target, List<string> Updates, List<OccurrenceEntity> About) Apply(SubjectEntity subject,
-        List<OccurrenceEntity> rows, EventStatements said)
+    internal (OccurrenceEntity? Target, List<string> Updates, List<OccurrenceEntity> About) Apply(
+        SubjectEntity subject,
+        List<OccurrenceEntity> rows,
+        EventStatements said)
     {
         var (postId, answer) = (said.Current.PostId, said.Current.Answer!);
         var facts = EventAnswerMapper.Facts(answer);
@@ -106,7 +108,10 @@ internal sealed class EventRoles(EventRuns runs)
     /// <param name="rows">The event's occurrences.</param>
     /// <param name="said">What the event's live posts state.</param>
     /// <param name="isStrict">Whether a stated date that no run has is a run of its own.</param>
-    private OccurrenceEntity? Target(List<OccurrenceEntity> rows, EventStatements said, bool isStrict)
+    private OccurrenceEntity? Target(
+        List<OccurrenceEntity> rows,
+        EventStatements said,
+        bool isStrict)
     {
         bool isReport = said.Current.Role == "report";
         var (spans, editionYear) = (said.Current.Spans, said.Current.EditionYear);
@@ -143,7 +148,10 @@ internal sealed class EventRoles(EventRuns runs)
     }
 
     /// <summary>Makes a predicted run whose days an update states a real one, on the closest of them.</summary>
-    private void ConfirmNamed(List<OccurrenceEntity> rows, EventStatements said, Guid postId)
+    private void ConfirmNamed(
+        List<OccurrenceEntity> rows,
+        EventStatements said,
+        Guid postId)
     {
         if (said.IsRepeat)
             return;
@@ -171,7 +179,11 @@ internal sealed class EventRoles(EventRuns runs)
     }
 
     /// <summary>Moves runs to the dates an update states; returns those it moved or added.</summary>
-    private List<OccurrenceEntity> MoveRuns(SubjectEntity subject, List<OccurrenceEntity> rows, EventStatements said, Guid postId)
+    private List<OccurrenceEntity> MoveRuns(
+        SubjectEntity subject,
+        List<OccurrenceEntity> rows,
+        EventStatements said,
+        Guid postId)
     {
         var moved = new List<OccurrenceEntity>();
         var named = said.Current.Spans.Select(span => (Span: span, Run: runs.Find(rows, span, said.Current, said))).ToList();
@@ -210,7 +222,11 @@ internal sealed class EventRoles(EventRuns runs)
         said.Current.Status == OccurrenceStatus.Postponed && !said.IsRepeat && !rows.Any(row => !row.IsPredicted && runs.IsAhead(row));
 
     /// <summary>Whether the post's dates replace a run's: as news, as later days, or when no live post states them.</summary>
-    private bool CanRestate(OccurrenceEntity row, EventSpan span, IReadOnlyCollection<OccurrenceEntity> rows, EventStatements said)
+    private bool CanRestate(
+        OccurrenceEntity row,
+        EventSpan span,
+        IReadOnlyCollection<OccurrenceEntity> rows,
+        EventStatements said)
     {
         // A post that tells nothing new changes nothing.
         if (said.IsRepeat || EventSpans.IsSame(row, span))
@@ -235,8 +251,14 @@ internal sealed class EventRoles(EventRuns runs)
             : said.Current.Role == "update";
     }
 
-    private void Overwrite(JsonObject facts, JsonObject incoming, string key, List<OccurrenceEntity> rows, OccurrenceEntity? target,
-        EventStatements said, Guid postId)
+    private void Overwrite(
+        JsonObject facts,
+        JsonObject incoming,
+        string key,
+        List<OccurrenceEntity> rows,
+        OccurrenceEntity? target,
+        EventStatements said,
+        Guid postId)
     {
         if (!incoming.TryGetPropertyValue(key, out var value) || value is null or JsonArray { Count: 0 })
             return;

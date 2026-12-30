@@ -18,7 +18,10 @@ public sealed partial class OlxCaptureReader
     public bool IsPrefixAllowed(Uri destination) => OlxUrls.IsPublic(destination) && OlxUrls.AdKey(destination) is null;
 
     /// <inheritdoc />
-    public bool ShouldStopReading(Uri destination, ReadOnlySpan<byte> prefix, int previousLength)
+    public bool ShouldStopReading(
+        Uri destination,
+        ReadOnlySpan<byte> prefix,
+        int previousLength)
     {
         // OLX closes the pagination list and its wrapper together. Parse only when a new possible boundary arrives.
         ReadOnlySpan<byte> closingTags = "</ul></div>"u8;

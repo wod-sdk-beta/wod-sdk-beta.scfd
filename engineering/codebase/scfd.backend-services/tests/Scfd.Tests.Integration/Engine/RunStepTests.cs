@@ -181,7 +181,13 @@ public sealed class RunStepTests
 
     private static RunOperationModel Open(string key, int from) => new(key, At(from));
 
-    private static RunOperationModel Ended(string key, int from, int to, StepOperationStatus status, int? input, int? output) =>
+    private static RunOperationModel Ended(
+        string key,
+        int from,
+        int to,
+        StepOperationStatus status,
+        int? input,
+        int? output) =>
         new(key, At(from), At(to), new(status, input, output));
 
     /// <summary>Queues a run, whose one work item the seeded attempts try.</summary>
@@ -189,7 +195,12 @@ public sealed class RunStepTests
         EngineHost.Data(await runs.StartAsync((await host.RegisterAsync()).PipelineId, WorkType.PostPreviewCapture)).Id;
 
     /// <summary>Writes an attempt as a claim leaves it, its operations in the form the engine stores.</summary>
-    private static Task SeedAsync(EngineHost host, Guid runId, int attempt, int? endedSecond, params RunOperationModel[] operations) =>
+    private static Task SeedAsync(
+        EngineHost host,
+        Guid runId,
+        int attempt,
+        int? endedSecond,
+        params RunOperationModel[] operations) =>
         host.ExecuteAsync("""
             INSERT INTO scfd.step_attempts(run_id,work_item_id,attempt,started_at,finished_at,operations)
             SELECT run_id,id,@attempt,@started,@finished::timestamptz,@operations::jsonb FROM scfd.work_item WHERE run_id=@run

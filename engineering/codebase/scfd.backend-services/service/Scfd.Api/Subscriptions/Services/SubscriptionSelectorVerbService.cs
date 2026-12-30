@@ -7,11 +7,18 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 namespace Scfd.Api.Subscriptions.Services;
 
 /// <summary>Answers the <c>subscriptions</c> commands on a selector and its log: selector and adopt.</summary>
-internal sealed class SubscriptionSelectorVerbService(IServiceProvider services, IDeliveryBroker delivery, TextWriter error, CancellationToken ct)
+internal sealed class SubscriptionSelectorVerbService(
+    IServiceProvider services,
+    IDeliveryBroker delivery,
+    TextWriter error,
+    CancellationToken ct)
 {
     private const string DefaultBy = "operator";
 
-    internal async Task<object> SelectorAsync(SubscriptionModel subscription, SubscriptionSelector stored, SubscriptionsRequest request)
+    internal async Task<object> SelectorAsync(
+        SubscriptionModel subscription,
+        SubscriptionSelector stored,
+        SubscriptionsRequest request)
     {
         string label = SubscriptionTextFormatter.Label(subscription);
 

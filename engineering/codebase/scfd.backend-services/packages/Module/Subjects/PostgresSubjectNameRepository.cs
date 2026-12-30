@@ -38,7 +38,11 @@ internal static class PostgresSubjectNameRepository
     /// <param name="transaction">The transaction the statements run in.</param>
     /// <param name="floor">The lowest similarity that counts as a match.</param>
     /// <param name="ct">The token that cancels the statement.</param>
-    internal static Task<int> SetFloorAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, double floor, CancellationToken ct) =>
+    internal static Task<int> SetFloorAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        double floor,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             SELECT set_config('pg_trgm.similarity_threshold',CAST(CAST(@floor AS float8) AS text),true),
                    set_config('pg_trgm.word_similarity_threshold',CAST(CAST(@floor AS float8) AS text),true)

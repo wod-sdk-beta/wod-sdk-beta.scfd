@@ -53,7 +53,12 @@ public sealed class DeliveryParityTests
         sinceSelected.Should().BeEquivalentTo(since);
     }
 
-    private static async Task<Guid> SaveAsync(PostHost host, string key, string text, Guid? contentSourceId = null, string domain = "mstar.uz")
+    private static async Task<Guid> SaveAsync(
+        PostHost host,
+        string key,
+        string text,
+        Guid? contentSourceId = null,
+        string domain = "mstar.uz")
     {
         var envelope = PostStoreTests.Envelope($"Fair {key}", text) with
         {
@@ -64,14 +69,21 @@ public sealed class DeliveryParityTests
         return (await host.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, capture, envelope)).ValueOrThrow().Post.Id;
     }
 
-    private static async Task<Guid> SubscribeChannelAsync(PostHost host, BackfillModeType backfill, DateTimeOffset? since = null) =>
+    private static async Task<Guid> SubscribeChannelAsync(
+        PostHost host,
+        BackfillModeType backfill,
+        DateTimeOffset? since = null) =>
         (await host.Delivery.SubscribeAsync(new()
         {
             TenantId = host.TenantId, PipelineId = host.PipelineId, BackfillModeType = backfill, BackfillSinceUtc = since,
             Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
         })).ValueOrThrow().Id;
 
-    private static async Task<Guid> SubscribeSelectorAsync(PostHost host, string name, BackfillModeType backfill, DateTimeOffset? since = null) =>
+    private static async Task<Guid> SubscribeSelectorAsync(
+        PostHost host,
+        string name,
+        BackfillModeType backfill,
+        DateTimeOffset? since = null) =>
         (await host.Delivery.SubscribeAsync(new()
         {
             TenantId = host.TenantId, Name = name, BackfillModeType = backfill, BackfillSinceUtc = since,

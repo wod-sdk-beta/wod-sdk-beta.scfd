@@ -105,7 +105,10 @@ public sealed class LongTargetTests
         "name":"The fixture","description":"An event with music.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
         """;
 
-    private static async Task<RunModel> RunAsync(EngineHost host, Guid pipeline, WorkType type)
+    private static async Task<RunModel> RunAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType type)
     {
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();

@@ -12,7 +12,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 /// <param name="Answer">The post's answer; none when it cannot be read.</param>
 /// <param name="ToldAt">When the post told this, whenever it was answered.</param>
 /// <param name="Previous">What the post told before it was edited, if it was.</param>
-internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Role, ExtractEventAnswer? Answer, DateTimeOffset ToldAt,
+internal sealed record EventStatement(
+    Guid PostId,
+    Guid? OccurrenceId,
+    string Role,
+    ExtractEventAnswer? Answer,
+    DateTimeOffset ToldAt,
     EventStatement? Previous)
 {
     /// <summary>Gets the dates the post states.</summary>
@@ -57,7 +62,11 @@ internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Ro
 
     /// <summary>Returns when a post told its text: at its edit, else on its post date or when it was first seen.</summary>
     /// <remarks>Of posts dated the same day, an announcement comes first.</remarks>
-    internal static DateTimeOffset TellingTime(string role, DateTimeOffset firstSeenAt, string? postedAt, DateTimeOffset? editedAt)
+    internal static DateTimeOffset TellingTime(
+        string role,
+        DateTimeOffset firstSeenAt,
+        string? postedAt,
+        DateTimeOffset? editedAt)
     {
         var posted = ContentSourcePostDates.Boundary(postedAt, null, end: role != "announcement");
 
@@ -65,11 +74,21 @@ internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Ro
     }
 
     /// <summary>Returns what a post tells with its present text.</summary>
-    internal static EventStatement Told(Guid postId, Guid? occurrenceId, string role, ExtractEventAnswer? answer, SubjectTelling telling) =>
+    internal static EventStatement Told(
+        Guid postId,
+        Guid? occurrenceId,
+        string role,
+        ExtractEventAnswer? answer,
+        SubjectTelling telling) =>
         new(postId, occurrenceId, role, answer, TellingTime(role, telling.FirstSeenAt, telling.PostedAt, telling.EditedAt), null);
 
     /// <summary>Returns what a post told with the text it had before, on the post's own date; none without one.</summary>
-    internal static EventStatement? ToldEarlier(Guid postId, Guid? occurrenceId, SubjectTelling telling, DateTimeOffset firstSeenAt, string? postedAt) =>
+    internal static EventStatement? ToldEarlier(
+        Guid postId,
+        Guid? occurrenceId,
+        SubjectTelling telling,
+        DateTimeOffset firstSeenAt,
+        string? postedAt) =>
         telling is { EarlierRole: { } role, EarlierJson: { } json }
             ? new(postId, occurrenceId, role, PostExtractionDefinitions.Parse<ExtractEventAnswer>(json), TellingTime(role, firstSeenAt, postedAt, null), null)
             : null;
@@ -84,7 +103,11 @@ internal sealed record EventStatement(Guid PostId, Guid? OccurrenceId, string Ro
 /// <param name="IsBound">Whether the post was already bound to the event.</param>
 /// <param name="IsRepeat">Whether the event was already resolved with this very answer.</param>
 /// <param name="Others">The other live posts' statements.</param>
-internal sealed record EventStatements(EventStatement Current, bool IsBound, bool IsRepeat, IReadOnlyList<EventStatement> Others)
+internal sealed record EventStatements(
+    EventStatement Current,
+    bool IsBound,
+    bool IsRepeat,
+    IReadOnlyList<EventStatement> Others)
 {
     /// <summary>Whether a post told later was answered first, this post's text got another answer, or a post is back.</summary>
     internal bool IsOutOfOrder => All.Any(by => by.WasAway)

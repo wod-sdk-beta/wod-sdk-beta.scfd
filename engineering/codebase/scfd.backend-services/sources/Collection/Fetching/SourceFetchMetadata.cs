@@ -4,7 +4,11 @@ using WoD.Sdk.Beta.Be.Scfd.Collection.Challenges;
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Represents the classified outcome and diagnostics of a source fetch.</summary>
-internal sealed record SourceFetchMetadata(FetchOutcomeType OutcomeType, ChallengeType? ChallengeType = null, TimeSpan? RetryAfter = null, LocalizableText? Message = null,
+internal sealed record SourceFetchMetadata(
+    FetchOutcomeType OutcomeType,
+    ChallengeType? ChallengeType = null,
+    TimeSpan? RetryAfter = null,
+    LocalizableText? Message = null,
     bool IsDeferred = false)
 {
     internal static readonly HttpRequestOptionsKey<FetchRequest> RequestKey = new("Sources.FetchRequest");

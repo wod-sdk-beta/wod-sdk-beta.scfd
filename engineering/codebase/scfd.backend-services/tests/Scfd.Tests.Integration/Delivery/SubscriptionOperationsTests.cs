@@ -464,9 +464,20 @@ public sealed class SubscriptionOperationsTests
         return new Adoption(old, filtered, into, a.Post.Id, b.Post.Id, c.Post.Id, d.Post.Id, e.Post.Id);
     }
 
-    private sealed record Adoption(SubscriptionModel Old, SubscriptionModel Filtered, SubscriptionModel Into, Guid A, Guid B, Guid C, Guid D, Guid E);
+    private sealed record Adoption(
+        SubscriptionModel Old,
+        SubscriptionModel Filtered,
+        SubscriptionModel Into,
+        Guid A,
+        Guid B,
+        Guid C,
+        Guid D,
+        Guid E);
 
-    private static Task<Result<SelectorAdoptModel>> Adopt(OperationsScope scope, Guid into, params Guid[] from) =>
+    private static Task<Result<SelectorAdoptModel>> Adopt(
+        OperationsScope scope,
+        Guid into,
+        params Guid[] from) =>
         scope.Operations.AdoptAsync(new SelectorAdoptRequest { IntoSubscriptionId = into, FromSubscriptionIds = from });
 
     private static Task<long> EventCountAsync(PostHost host, Guid subscriptionId) =>
@@ -478,18 +489,34 @@ public sealed class SubscriptionOperationsTests
         Context = new Dictionary<string, string> { ["catalog"] = "ocharo-fashion" },
     };
 
-    private static PostEnvelope Tagged(string title, string text, string[] tags) => PostStoreTests.Envelope(title, text) with
+    private static PostEnvelope Tagged(
+        string title,
+        string text,
+        string[] tags) => PostStoreTests.Envelope(title, text) with
     {
         Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
     };
 
     /// <summary>Saves a capture carrying <paramref name="tags"/> as its Layer 1 answer; none means untagged.</summary>
-    private static async Task<CaptureSaveResult> SaveAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[]? tags = null,
-        Guid? contentSourceId = null, string domain = "mstar.uz") =>
+    private static async Task<CaptureSaveResult> SaveAsync(
+        PostHost host,
+        OperationsScope scope,
+        string key,
+        string title,
+        string text,
+        string[]? tags = null,
+        Guid? contentSourceId = null,
+        string domain = "mstar.uz") =>
         (await scope.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, PostStoreTests.Capture(host, key, text, domain),
             Tagged(title, text, tags ?? []))).ValueOrThrow();
 
-    private static async Task<CaptureSaveResult> ReviseAsync(PostHost host, OperationsScope scope, string key, string title, string text, string[] tags)
+    private static async Task<CaptureSaveResult> ReviseAsync(
+        PostHost host,
+        OperationsScope scope,
+        string key,
+        string title,
+        string text,
+        string[] tags)
     {
         host.Clock.Advance(TimeSpan.FromHours(1));
 
@@ -499,7 +526,11 @@ public sealed class SubscriptionOperationsTests
     private static Guid[] InPostOrder(CaptureSaveResult first, CaptureSaveResult second) =>
         [.. new[] { first.Post.Id, second.Post.Id }.OrderBy(id => id.ToString("N"), StringComparer.Ordinal)];
 
-    private static string Item(Guid postId, int revision, DeliveryEventType type, string suffix = "") =>
+    private static string Item(
+        Guid postId,
+        int revision,
+        DeliveryEventType type,
+        string suffix = "") =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
 
     private static void ExpectFailure<T>(Result<T> result, AppErrorType type) where T : notnull =>

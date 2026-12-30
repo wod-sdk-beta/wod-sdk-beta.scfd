@@ -88,8 +88,16 @@ internal sealed partial class RunScheduler(
     }
 
     /// <summary>Queues one due schedule row and moves its next slot; returns whether it inserted a run.</summary>
-    private async Task<bool> QueueCandidateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, Guid pipelineId,
-        DateTimeOffset? storedDue, DateTimeOffset now, IReadOnlySet<Guid> loaded, HashSet<Guid> turnedOff, CancellationToken cancellationToken)
+    private async Task<bool> QueueCandidateAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid id,
+        Guid pipelineId,
+        DateTimeOffset? storedDue,
+        DateTimeOffset now,
+        IReadOnlySet<Guid> loaded,
+        HashSet<Guid> turnedOff,
+        CancellationToken cancellationToken)
     {
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline }
             || await registry.GetContentSourceAsync(pipeline.ContentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
@@ -143,8 +151,15 @@ internal sealed partial class RunScheduler(
 
     [LoggerMessage(EventId = 1011, Level = LogLevel.Warning,
         Message = "The {ScheduleKind} schedule {ScheduleId} could not queue its run ({ExceptionType}); it is tried again in {DelayMs}ms")]
-    private partial void LogScheduleRunFailed(string scheduleKind, Guid scheduleId, string exceptionType, long delayMs);
+    private partial void LogScheduleRunFailed(
+        string scheduleKind,
+        Guid scheduleId,
+        string exceptionType,
+        long delayMs);
 
     [LoggerMessage(EventId = 1012, Level = LogLevel.Warning, Message = "Invalid {ScheduleKind} schedule {ScheduleId} disabled ({ExceptionType})")]
-    private partial void LogScheduleDisabled(string scheduleKind, Guid scheduleId, string exceptionType);
+    private partial void LogScheduleDisabled(
+        string scheduleKind,
+        Guid scheduleId,
+        string exceptionType);
 }

@@ -208,7 +208,10 @@ public sealed class MarketplaceSetupVerbTests
         return (await registry.ListContentSourcesAsync()).ValueOrThrow();
     }
 
-    private static async Task AssertClosedAsync(WebApplication host, JsonElement setup, IReadOnlyDictionary<string, Guid> startup)
+    private static async Task AssertClosedAsync(
+        WebApplication host,
+        JsonElement setup,
+        IReadOnlyDictionary<string, Guid> startup)
     {
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();

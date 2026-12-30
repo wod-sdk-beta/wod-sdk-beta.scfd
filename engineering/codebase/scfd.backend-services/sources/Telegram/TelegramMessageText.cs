@@ -15,7 +15,10 @@ internal static partial class TelegramMessageText
     /// <param name="body">The message's text element.</param>
     /// <param name="basis">The page the message was read from, which relative links resolve against.</param>
     /// <param name="links">Receives the message's web links, once each, in reading order.</param>
-    internal static string Read(IElement body, Uri basis, List<CaptureLink> links)
+    internal static string Read(
+        IElement body,
+        Uri basis,
+        List<CaptureLink> links)
     {
         var text = new StringBuilder();
         Append(body, basis, text, links);
@@ -23,7 +26,11 @@ internal static partial class TelegramMessageText
         return BlankRuns().Replace(string.Join('\n', lines), "\n\n").Trim();
     }
 
-    private static void Append(INode node, Uri basis, StringBuilder text, List<CaptureLink> links)
+    private static void Append(
+        INode node,
+        Uri basis,
+        StringBuilder text,
+        List<CaptureLink> links)
     {
         switch (node)
         {
@@ -49,13 +56,21 @@ internal static partial class TelegramMessageText
         }
     }
 
-    private static void AppendChildren(IElement element, Uri basis, StringBuilder text, List<CaptureLink> links)
+    private static void AppendChildren(
+        IElement element,
+        Uri basis,
+        StringBuilder text,
+        List<CaptureLink> links)
     {
         foreach (INode child in element.ChildNodes)
             Append(child, basis, text, links);
     }
 
-    private static void AppendLink(IElement anchor, Uri basis, StringBuilder text, List<CaptureLink> links)
+    private static void AppendLink(
+        IElement anchor,
+        Uri basis,
+        StringBuilder text,
+        List<CaptureLink> links)
     {
         int start = text.Length;
         AppendChildren(anchor, basis, text, links);

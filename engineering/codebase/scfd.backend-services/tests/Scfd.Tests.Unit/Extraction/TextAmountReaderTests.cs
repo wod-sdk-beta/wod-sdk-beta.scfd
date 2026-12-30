@@ -507,7 +507,10 @@ public sealed class TextAmountReaderTests
     [InlineData("50 000 so'm", 50_000, true)]
     [InlineData("50 000 so'm", 5_000, false)]
     [InlineData("Kirish bepul", 0, false)]
-    public void StatesAmount_ShouldReadScaledNumbers(string quote, decimal amount, bool expected)
+    public void StatesAmount_ShouldReadScaledNumbers(
+        string quote,
+        decimal amount,
+        bool expected)
     {
         RentalTermEvidence.HasStatedAmount(quote, amount).Should().Be(expected);
     }
@@ -529,7 +532,10 @@ public sealed class TextAmountReaderTests
     [InlineData("5 mlnx", 5_000_000, false)]
     [InlineData("5 kdan", 5_000, false)]
     [InlineData("800 mingdan", 800_000_000, false)]
-    public void StatesAmount_ShouldReadUzbekSuffixedAndBillionScaleWords_AndRefuseWordsThatOnlyStartLikeThem(string quote, decimal amount, bool expected)
+    public void StatesAmount_ShouldReadUzbekSuffixedAndBillionScaleWords_AndRefuseWordsThatOnlyStartLikeThem(
+        string quote,
+        decimal amount,
+        bool expected)
     {
         RentalTermEvidence.HasStatedAmount(quote, amount).Should().Be(expected);
     }
@@ -562,7 +568,10 @@ public sealed class TextAmountReaderTests
     [InlineData("Кв. 45 - 400$", 45, false)]
     [InlineData("1+1 500 $", 1_500, false)]
     [InlineData("с 9 до 18 400$", 18_400, false)]
-    public void StatesAmount_ShouldReadAQuoteAsThePriceRulesDo(string quote, decimal amount, bool expected)
+    public void StatesAmount_ShouldReadAQuoteAsThePriceRulesDo(
+        string quote,
+        decimal amount,
+        bool expected)
     {
         RentalTermEvidence.HasStatedAmount(quote, amount).Should().Be(expected);
     }

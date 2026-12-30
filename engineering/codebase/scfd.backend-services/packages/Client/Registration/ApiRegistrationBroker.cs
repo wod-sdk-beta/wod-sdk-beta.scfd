@@ -26,7 +26,10 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         ScfdDataHttp.SendAsync<IReadOnlyList<TenantModel>>(http, HttpMethod.Get, RegistrationRouteConstants.Tenants, null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IssuedApiKeyModel>> IssueApiKeyAsync(Guid tenantId, ApiKeyIssue issue, CancellationToken cancellationToken = default) =>
+    public Task<Result<IssuedApiKeyModel>> IssueApiKeyAsync(
+        Guid tenantId,
+        ApiKeyIssue issue,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IssuedApiKeyModel>(http, HttpMethod.Post, TenantKeys(tenantId), issue, cancellationToken);
 
     /// <inheritdoc />
@@ -38,7 +41,10 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         ScfdDataHttp.SendAsync<IReadOnlyList<ApiKeyModel>>(http, HttpMethod.Get, TenantKeys(tenantId), null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<ApiKeyModel>> RevokeApiKeyAsync(Guid tenantId, Guid keyId, CancellationToken cancellationToken = default) =>
+    public Task<Result<ApiKeyModel>> RevokeApiKeyAsync(
+        Guid tenantId,
+        Guid keyId,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<ApiKeyModel>(http, HttpMethod.Delete, $"{TenantKeys(tenantId)}/{keyId}", null, cancellationToken);
 
     /// <inheritdoc />
@@ -58,7 +64,10 @@ internal sealed class ApiRegistrationBroker(HttpClient http) : IRegistrationBrok
         ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Post, RegistrationRouteConstants.Pipelines, declaration, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<PipelineModel>> UpdatePipelineAsync(Guid pipelineId, PipelineUpdate update, CancellationToken cancellationToken = default) =>
+    public Task<Result<PipelineModel>> UpdatePipelineAsync(
+        Guid pipelineId,
+        PipelineUpdate update,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<PipelineModel>(http, HttpMethod.Put, $"{RegistrationRouteConstants.Pipelines}/{pipelineId}", update, cancellationToken);
 
     /// <inheritdoc />

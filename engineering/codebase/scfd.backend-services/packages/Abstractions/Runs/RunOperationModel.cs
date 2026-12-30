@@ -8,4 +8,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 /// <param name="FinishedAtUtc">When the operation ended, if it has.</param>
 /// <param name="Result">The measured outcome, if the operation has ended.</param>
 public sealed record RunOperationModel(
-    string Key, DateTimeOffset StartedAtUtc, DateTimeOffset? FinishedAtUtc = null, StepOperationResult? Result = null);
+    string Key,
+    DateTimeOffset StartedAtUtc,
+    DateTimeOffset? FinishedAtUtc = null,
+    StepOperationResult? Result = null);

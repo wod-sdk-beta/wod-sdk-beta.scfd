@@ -146,7 +146,11 @@ internal sealed partial class ContentSourceAssetWorker(
         }
     }
 
-    private async Task<FetchResponse?> FaviconAsync(ContentSourceAsset asset, Uri home, ContentSourceAssetDestination policy, CancellationToken ct)
+    private async Task<FetchResponse?> FaviconAsync(
+        ContentSourceAsset asset,
+        Uri home,
+        ContentSourceAssetDestination policy,
+        CancellationToken ct)
     {
         if (!iconsLeft.Remove(asset.Id, out Uri[]? icons))
         {
@@ -198,8 +202,13 @@ internal sealed partial class ContentSourceAssetWorker(
     }
 
     /// <summary>Reads a URL through the guarded fetcher; sends nothing and returns null for an ineligible source.</summary>
-    private async Task<FetchResponse?> ReadAsync(Guid contentSourceId, Uri url, ContentSourceAssetDestination policy, CancellationToken ct,
-        RobotsPolicyType robotsPolicy = RobotsPolicyType.Obey, TimeSpan? minDelay = null)
+    private async Task<FetchResponse?> ReadAsync(
+        Guid contentSourceId,
+        Uri url,
+        ContentSourceAssetDestination policy,
+        CancellationToken ct,
+        RobotsPolicyType robotsPolicy = RobotsPolicyType.Obey,
+        TimeSpan? minDelay = null)
     {
         // Asked before every request: the set can be replaced after the claim.
         if (!eligible.Contains(contentSourceId))
@@ -213,11 +222,17 @@ internal sealed partial class ContentSourceAssetWorker(
 
     [LoggerMessage(EventId = 1801, Level = LogLevel.Warning,
         Message = "The source media worker failed a pass ({ExceptionType}), {FailureCount} so far; retrying in {DelayMs}ms")]
-    private partial void LogPassFailed(string exceptionType, int failureCount, long delayMs);
+    private partial void LogPassFailed(
+        string exceptionType,
+        int failureCount,
+        long delayMs);
 
     [LoggerMessage(EventId = 1802, Level = LogLevel.Information,
         Message = "The source media worker recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
-    private partial void LogPassRecovered(int failureCount, int suppressedCount, long elapsedMs);
+    private partial void LogPassRecovered(
+        int failureCount,
+        int suppressedCount,
+        long elapsedMs);
 
     [LoggerMessage(EventId = 1803, Level = LogLevel.Warning, Message = "Files declined source asset {AssetId} ({ErrorType})")]
     private partial void LogAssetDeclined(Guid assetId, AppErrorType errorType);

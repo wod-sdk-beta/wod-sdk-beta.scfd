@@ -230,7 +230,10 @@ public sealed class ContentSourceCatalogSetupTests
         return new CatalogHost(provider, provider.CreateAsyncScope(), database);
     }
 
-    private sealed class CatalogHost(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database) : IAsyncDisposable
+    private sealed class CatalogHost(
+        ServiceProvider provider,
+        AsyncServiceScope scope,
+        TestDatabase database) : IAsyncDisposable
     {
         internal ServiceProvider Provider { get; } = provider;
 

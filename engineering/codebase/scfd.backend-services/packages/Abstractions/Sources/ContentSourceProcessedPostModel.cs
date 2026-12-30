@@ -105,13 +105,19 @@ public sealed record ProcessedTagsModel
 /// <param name="Key">The node's key, such as <c>style-fashion/womens-fashion</c>.</param>
 /// <param name="Label">The node's label; the key when the taxonomy does not hold it.</param>
 /// <param name="IsPrimary">Whether the node is the answer's primary domain.</param>
-public sealed record ProcessedDomainModel(string Key, LocalizedText Label, bool IsPrimary);
+public sealed record ProcessedDomainModel(
+    string Key,
+    LocalizedText Label,
+    bool IsPrimary);
 
 /// <summary>Represents a field the model or the checks were unsure of.</summary>
 /// <param name="Field">The field, as a JSON path.</param>
 /// <param name="Reason">Why it was flagged.</param>
 /// <param name="Proposed">The value the model proposed, when it gave one.</param>
-public sealed record ProcessedFlagModel(string Field, string Reason, string? Proposed);
+public sealed record ProcessedFlagModel(
+    string Field,
+    string Reason,
+    string? Proposed);
 
 /// <summary>Represents the rule or model that produced a processing answer, with its inference metrics.</summary>
 public sealed record ProcessedAnswerModel
@@ -224,20 +230,30 @@ public sealed record ProcessedEventSummary
 /// <param name="Ends">The last date, when stated.</param>
 /// <param name="PrecisionLevel">The finest unit stated, from <c>year</c> to <c>minute</c>.</param>
 /// <param name="CertaintyType">Whether the post <c>stated</c> the dates or the model <c>estimated</c> them.</param>
-public sealed record ProcessedOccurrenceModel(string? Starts, string? Ends, string? PrecisionLevel, string? CertaintyType);
+public sealed record ProcessedOccurrenceModel(
+    string? Starts,
+    string? Ends,
+    string? PrecisionLevel,
+    string? CertaintyType);
 
 /// <summary>Represents a stated price.</summary>
 /// <param name="Amount">The amount; none for a price stated without one.</param>
 /// <param name="Currency">The currency code.</param>
 /// <param name="Label">What the price buys, or its period for a rent.</param>
-public sealed record ProcessedPriceModel(decimal? Amount, string? Currency, string? Label)
+public sealed record ProcessedPriceModel(
+    decimal? Amount,
+    string? Currency,
+    string? Label)
 {
     /// <summary>Gets the unit basis of an area rate, if the ad states one.</summary>
     public string? BasisType { get; init; }
 }
 
 /// <summary>Represents the advertised use, level and commercial subtype of the offered space.</summary>
-public sealed record ProcessedListingSpace(string? UseType, string? Level, string? CommercialType);
+public sealed record ProcessedListingSpace(
+    string? UseType,
+    string? Level,
+    string? CommercialType);
 
 /// <summary>Represents the parts of an <c>extract-listing</c> answer a card shows.</summary>
 public sealed record ProcessedListingSummary

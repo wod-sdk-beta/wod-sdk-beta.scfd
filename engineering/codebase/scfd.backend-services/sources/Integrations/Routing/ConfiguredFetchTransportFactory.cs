@@ -25,7 +25,9 @@ public sealed class ConfiguredFetchTransportFactory(
 
     /// <inheritdoc />
     public ValueTask<IFetchTransportLease> AcquireAsync(
-        Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+        Uri destination,
+        CookieContainer? runCookies = null,
+        CancellationToken cancellationToken = default) =>
         AcquireAsync(destination, runCookies, allowPrefix: false, cancellationToken);
 
     /// <inheritdoc />
@@ -156,7 +158,10 @@ public sealed class ConfiguredFetchTransportFactory(
         }
     }
 
-    private IFetchTransportLease Direct(Uri source, CookieContainer? runCookies, bool allowPrefix)
+    private IFetchTransportLease Direct(
+        Uri source,
+        CookieContainer? runCookies,
+        bool allowPrefix)
     {
         return new IntegrationFetchLease(clients.CreateClient(allowPrefix ? SourceFetchClientNames.DirectPrefix : SourceFetchClientNames.Direct), source, runCookies,
             runCookies is not null, "direct", null, null, clock, canStopBodyEarly: allowPrefix);

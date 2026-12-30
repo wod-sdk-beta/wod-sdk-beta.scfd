@@ -32,7 +32,10 @@ public static class LocalizableTextTranslationExtensions
     /// <param name="translation">The translation.</param>
     /// <param name="context">The current request.</param>
     /// <param name="sentence">The sentence.</param>
-    public static string Translate(this IErrorTranslationService translation, HttpContext context, LocalizableText sentence)
+    public static string Translate(
+        this IErrorTranslationService translation,
+        HttpContext context,
+        LocalizableText sentence)
     {
         ArgumentNullException.ThrowIfNull(translation);
         ArgumentNullException.ThrowIfNull(sentence);
@@ -47,7 +50,9 @@ public static class LocalizableTextTranslationExtensions
     }
 
     /// <summary>Returns the arguments with each sentence among them said, or null when one has no text.</summary>
-    private static IReadOnlyDictionary<string, object?>? Said(IErrorTranslationService translation, HttpContext context,
+    private static IReadOnlyDictionary<string, object?>? Said(
+        IErrorTranslationService translation,
+        HttpContext context,
         IReadOnlyDictionary<string, object?> arguments)
     {
         if (!arguments.Values.Any(value => value is LocalizableText))
@@ -76,6 +81,11 @@ public static class LocalizableTextTranslationExtensions
     }
 
     /// <summary>Asks as a field error: that way ends in the authored message, never in the text of an error type.</summary>
-    private static string Say(IErrorTranslationService translation, HttpContext context, string key, IReadOnlyDictionary<string, object?> arguments, string text) =>
+    private static string Say(
+        IErrorTranslationService translation,
+        HttpContext context,
+        string key,
+        IReadOnlyDictionary<string, object?> arguments,
+        string text) =>
         translation.Translate(context, new FieldError { Property = string.Empty, Code = key, Message = text, Params = arguments! });
 }

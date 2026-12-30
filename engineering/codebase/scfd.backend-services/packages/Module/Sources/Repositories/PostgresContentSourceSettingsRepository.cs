@@ -27,7 +27,8 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> ListContentSourceIdsWithoutSettingsAsync(
-        IReadOnlyCollection<Guid> contentSourceIds, CancellationToken cancellationToken = default)
+        IReadOnlyCollection<Guid> contentSourceIds,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(contentSourceIds);
 
@@ -61,8 +62,11 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
     }
 
     /// <inheritdoc />
-    public async Task<Result> UpdateModelProcessingModeAsync(Guid contentSourceId, ModelProcessingModeType modelProcessingModeType,
-        DateTimeOffset updatedAt, CancellationToken cancellationToken = default)
+    public async Task<Result> UpdateModelProcessingModeAsync(
+        Guid contentSourceId,
+        ModelProcessingModeType modelProcessingModeType,
+        DateTimeOffset updatedAt,
+        CancellationToken cancellationToken = default)
     {
         if (!Enum.IsDefined(modelProcessingModeType))
             return Result.Fail(Invalid(nameof(ContentSourceSettingsEntity.ModelProcessingModeType), "Supply a defined mode."));

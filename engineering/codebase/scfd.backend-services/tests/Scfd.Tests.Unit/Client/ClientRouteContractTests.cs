@@ -96,14 +96,22 @@ public sealed class ClientRouteContractTests
     }
 
     /// <summary>Holds the parts of one request a controller binds.</summary>
-    private sealed record SentRequest(string Method, string Path, IReadOnlyCollection<string> Query, Type? Body)
+    private sealed record SentRequest(
+        string Method,
+        string Path,
+        IReadOnlyCollection<string> Query,
+        Type? Body)
     {
         /// <inheritdoc />
         public override string ToString() => $"{Method} {Path}?{string.Join('&', Query)} with {Body?.Name ?? "no body"}";
     }
 
     /// <summary>Holds what one controller action binds.</summary>
-    private sealed record ServedAction(string Method, RouteTemplate Path, IReadOnlyCollection<string> Query, Type? Body)
+    private sealed record ServedAction(
+        string Method,
+        RouteTemplate Path,
+        IReadOnlyCollection<string> Query,
+        Type? Body)
     {
         /// <summary>Whether the action answers the request and binds every part of it.</summary>
         public bool Serves(SentRequest sent)

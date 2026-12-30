@@ -61,7 +61,10 @@ internal sealed partial class ModuleRegistrationBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<IssuedApiKeyModel>> IssueApiKeyAsync(Guid tenantId, ApiKeyIssue issue, CancellationToken cancellationToken = default)
+    public async Task<Result<IssuedApiKeyModel>> IssueApiKeyAsync(
+        Guid tenantId,
+        ApiKeyIssue issue,
+        CancellationToken cancellationToken = default)
     {
         if (!await db.Tenants.AnyAsync(row => row.Id == tenantId, cancellationToken))
             return Result<IssuedApiKeyModel>.Fail(RegistrationErrors.TenantNotFound(tenantId));
@@ -109,7 +112,10 @@ internal sealed partial class ModuleRegistrationBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<ApiKeyModel>> RevokeApiKeyAsync(Guid tenantId, Guid keyId, CancellationToken cancellationToken = default)
+    public async Task<Result<ApiKeyModel>> RevokeApiKeyAsync(
+        Guid tenantId,
+        Guid keyId,
+        CancellationToken cancellationToken = default)
     {
         var now = clock.UtcNow;
         // One statement, so callers at once keep the first one's time: every answer names the moment the key stopped working.

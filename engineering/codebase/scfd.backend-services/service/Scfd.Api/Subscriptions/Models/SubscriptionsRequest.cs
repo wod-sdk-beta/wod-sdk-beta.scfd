@@ -43,7 +43,10 @@ internal sealed class SubscriptionsRequest
     internal bool IsPendingIncluded { get; private set; }
     internal bool IsDryRun { get; private set; }
 
-    internal static bool TryParse(IReadOnlyList<string> arguments, out SubscriptionsRequest request, out string? problem)
+    internal static bool TryParse(
+        IReadOnlyList<string> arguments,
+        out SubscriptionsRequest request,
+        out string? problem)
     {
         request = new();
         problem = null;
@@ -176,5 +179,8 @@ internal sealed class SubscriptionsRequest
         return true;
     }
 
-    private sealed record Form(string[] Values, string[] Flags, string[] Required);
+    private sealed record Form(
+        string[] Values,
+        string[] Flags,
+        string[] Required);
 }

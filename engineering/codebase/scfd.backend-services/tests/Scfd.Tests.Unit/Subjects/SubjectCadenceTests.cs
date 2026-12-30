@@ -65,7 +65,10 @@ public sealed class SubjectCadenceTests
     [InlineData("monthly", "2026-01-31", "2026-02-28")]
     [InlineData("irregular", "2026-01-31", null)]
     [InlineData("unknown", "2026-01-31", null)]
-    public void Predict_ShouldAddThePeriodInCalendarUnits(string cadence, string last, string? expected)
+    public void Predict_ShouldAddThePeriodInCalendarUnits(
+        string cadence,
+        string last,
+        string? expected)
     {
         SubjectCadence.Predict(DateOnly.Parse(last), cadence, DateOnly.Parse(last))
             .Should().Be(expected is null ? null : DateOnly.Parse(expected));
@@ -80,7 +83,11 @@ public sealed class SubjectCadenceTests
     [InlineData("monthly", "2026-01-31", "2026-03-01", "2026-03-31")]
     [InlineData("monthly", "2026-01-31", "2026-04-01", null)]
     [InlineData("irregular", "2026-01-31", "2026-01-01", null)]
-    public void Predict_ShouldRollAPassedStartOnePeriod_AndGiveUpAfterThat(string cadence, string last, string today, string? expected)
+    public void Predict_ShouldRollAPassedStartOnePeriod_AndGiveUpAfterThat(
+        string cadence,
+        string last,
+        string today,
+        string? expected)
     {
         SubjectCadence.Predict(DateOnly.Parse(last), cadence, DateOnly.Parse(today))
             .Should().Be(expected is null ? null : DateOnly.Parse(expected));

@@ -3,7 +3,10 @@ using WoD.Sdk.Beta.Be.Foundation.Time;
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Records what a page's reply means: its outcome, the host's next wait or pause, and its validators.</summary>
-internal sealed class HostReplyService(SourceFetchOptions options, IUtcClock clock, TimeProvider timeProvider)
+internal sealed class HostReplyService(
+    SourceFetchOptions options,
+    IUtcClock clock,
+    TimeProvider timeProvider)
 {
     private readonly HostPacingPolicy pacing = new(options, clock);
 
@@ -15,7 +18,13 @@ internal sealed class HostReplyService(SourceFetchOptions options, IUtcClock clo
     /// <param name="response">The reply.</param>
     /// <param name="body">The decoded body, or the kept one a 304 stands for.</param>
     /// <param name="verdict">The check the reply stands for; null for a page.</param>
-    internal async Task RecordAsync(RunningFetch fetch, IFetchHostLease lease, HostTurn turn, Uri uri, HttpResponseMessage response, byte[] body,
+    internal async Task RecordAsync(
+        RunningFetch fetch,
+        IFetchHostLease lease,
+        HostTurn turn,
+        Uri uri,
+        HttpResponseMessage response,
+        byte[] body,
         ChallengeVerdict? verdict)
     {
         int status = (int)response.StatusCode;
@@ -48,7 +57,11 @@ internal sealed class HostReplyService(SourceFetchOptions options, IUtcClock clo
     }
 
     /// <summary>Keeps a public page for the next conditional request, or forgets the one kept before.</summary>
-    private async Task SaveValidatorsAsync(IFetchHostLease lease, Uri uri, HttpResponseMessage response, byte[] body)
+    private async Task SaveValidatorsAsync(
+        IFetchHostLease lease,
+        Uri uri,
+        HttpResponseMessage response,
+        byte[] body)
     {
         bool cacheable = !SourceFetchMetadata.IsBodyPrefix(response)
             && response.Headers.CacheControl?.NoStore != true && response.Headers.CacheControl?.Private != true

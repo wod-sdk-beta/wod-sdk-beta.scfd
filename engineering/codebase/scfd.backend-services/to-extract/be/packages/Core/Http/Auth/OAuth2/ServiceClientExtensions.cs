@@ -21,7 +21,10 @@ public static class ServiceClientExtensions
     /// <param name="settings">The client's settings.</param>
     /// <param name="target">The grant's options.</param>
     /// <param name="serviceRoot">The root URL whose slashed form is the resource when the settings name none.</param>
-    public static void CopyTo(this OAuth2TokenClientOptions settings, OAuth2TokenClientOptions target, Uri serviceRoot)
+    public static void CopyTo(
+        this OAuth2TokenClientOptions settings,
+        OAuth2TokenClientOptions target,
+        Uri serviceRoot)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(target);
@@ -46,7 +49,8 @@ public static class ServiceClientExtensions
     /// <param name="baseAddress">Reads the service's root URL.</param>
     /// <returns>The same builder.</returns>
     public static OptionsBuilder<TOptions> ValidateServiceRoot<TOptions>(
-        this OptionsBuilder<TOptions> options, Func<TOptions, Uri?> baseAddress)
+        this OptionsBuilder<TOptions> options,
+        Func<TOptions, Uri?> baseAddress)
         where TOptions : class
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -63,7 +67,9 @@ public static class ServiceClientExtensions
     /// <param name="identity">Reads the OAuth2 settings.</param>
     /// <returns>The same builder.</returns>
     public static OptionsBuilder<TOptions> ValidateOneCredential<TOptions>(
-        this OptionsBuilder<TOptions> options, Func<TOptions, string?> apiKey, Func<TOptions, OAuth2TokenClientOptions?> identity)
+        this OptionsBuilder<TOptions> options,
+        Func<TOptions, string?> apiKey,
+        Func<TOptions, OAuth2TokenClientOptions?> identity)
         where TOptions : class
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -80,7 +86,8 @@ public static class ServiceClientExtensions
     /// <param name="identity">Reads the OAuth2 settings; null passes every rule.</param>
     /// <returns>The same builder.</returns>
     public static OptionsBuilder<TOptions> ValidateOAuth2Client<TOptions>(
-        this OptionsBuilder<TOptions> options, Func<TOptions, OAuth2TokenClientOptions?> identity)
+        this OptionsBuilder<TOptions> options,
+        Func<TOptions, OAuth2TokenClientOptions?> identity)
         where TOptions : class
     {
         ArgumentNullException.ThrowIfNull(options);

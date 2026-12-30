@@ -32,7 +32,10 @@ public sealed class RulesPostExtractor : IPostExtractor
     }
 
     /// <inheritdoc />
-    public Task<Result<PostEnvelope>> ExtractAsync(Capture capture, ExtractionRequest request, CancellationToken cancellationToken = default)
+    public Task<Result<PostEnvelope>> ExtractAsync(
+        Capture capture,
+        ExtractionRequest request,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(capture);

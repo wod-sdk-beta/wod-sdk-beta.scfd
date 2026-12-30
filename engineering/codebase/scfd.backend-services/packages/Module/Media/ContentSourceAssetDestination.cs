@@ -6,7 +6,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Media;
 /// <param name="host">The source's own host.</param>
 /// <param name="signedHosts">The host endings the source's platform signs media on; with any, no other host counts.</param>
 /// <param name="domains">The image domains the source's adapter declares.</param>
-internal sealed class ContentSourceAssetDestination(string host, IReadOnlyList<string> signedHosts, IReadOnlyList<string>? domains = null)
+internal sealed class ContentSourceAssetDestination(
+    string host,
+    IReadOnlyList<string> signedHosts,
+    IReadOnlyList<string>? domains = null)
     : IFetchDestinationPolicy
 {
     /// <inheritdoc />

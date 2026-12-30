@@ -13,16 +13,33 @@ public sealed class InstagramMediaBroker(IInstagramClient client, IOptions<Insta
     private static readonly TimeSpan RateLimitPause = TimeSpan.FromMinutes(15);
 
     /// <inheritdoc />
-    public Task<InstagramMediaPage> ReadAsync(string username, int pageSize = 25, string? after = null, CancellationToken cancellationToken = default)
+    public Task<InstagramMediaPage> ReadAsync(
+        string username,
+        int pageSize = 25,
+        string? after = null,
+        CancellationToken cancellationToken = default)
         => ReadAsync(username, pageSize, after, null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<InstagramMediaPage> ReadTracedAsync(string username, int pageSize, string? after, IStepContext context, CancellationToken cancellationToken)
+    public Task<InstagramMediaPage> ReadTracedAsync(
+        string username,
+        int pageSize,
+        string? after,
+        IStepContext context,
+        CancellationToken cancellationToken)
         => ReadAsync(username, pageSize, after, context, cancellationToken);
 
-    private async Task<InstagramMediaPage> ReadAsync(string username, int pageSize, string? after, IStepContext? context, CancellationToken cancellationToken)
+    private async Task<InstagramMediaPage> ReadAsync(
+        string username,
+        int pageSize,
+        string? after,
+        IStepContext? context,
+        CancellationToken cancellationToken)
     {
-        Task<T> Trace<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null)
+        Task<T> Trace<T>(
+            string key,
+            Func<Task<T>> execute,
+            Func<T, StepOperationResult>? describe = null)
             => context?.RunOperationAsync(key, execute, describe) ?? execute();
 
         cancellationToken.ThrowIfCancellationRequested();

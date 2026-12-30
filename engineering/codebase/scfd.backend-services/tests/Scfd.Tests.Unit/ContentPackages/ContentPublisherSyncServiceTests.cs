@@ -341,7 +341,10 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     }
 
     /// <summary>Builds the row the sync proposes for a sample publisher; its id is a fresh proposal, so none is set.</summary>
-    private static ContentPublisherEntity Expected(string key, string name, IReadOnlyDictionary<OrganizationKey, Guid> logos) => new()
+    private static ContentPublisherEntity Expected(
+        string key,
+        string name,
+        IReadOnlyDictionary<OrganizationKey, Guid> logos) => new()
     {
         Id = Guid.Empty, Key = new OrganizationKey(key), Name = name, Description = $"The {key} market.",
         LogoFileId = logos[new OrganizationKey(key)],
@@ -364,7 +367,10 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
     {
         public List<UploadSpec> Specs { get; } = [];
 
-        public Task<Result<FileModel>> UploadAsync(Stream content, UploadSpec spec, CancellationToken cancellationToken = default)
+        public Task<Result<FileModel>> UploadAsync(
+            Stream content,
+            UploadSpec spec,
+            CancellationToken cancellationToken = default)
         {
             Specs.Add(spec);
             return Task.FromResult(Result<FileModel>.Fail(AppErrorFactory.ExternalUnavailable("No upload is expected.")));
@@ -377,22 +383,34 @@ public sealed class ContentPublisherSyncServiceTests : IAsyncDisposable
         private readonly IFileUploadsBroker uploads = services.GetRequiredService<IFileUploadsBroker>();
         private readonly IFileStoreBroker inner = services.GetRequiredService<IFileStoreBroker>();
 
-        public async Task<Result<FileModel>> UploadAsync(Stream content, UploadSpec spec, CancellationToken cancellationToken = default) =>
+        public async Task<Result<FileModel>> UploadAsync(
+            Stream content,
+            UploadSpec spec,
+            CancellationToken cancellationToken = default) =>
             Upper(await uploads.UploadAsync(content, spec, cancellationToken));
 
         public async Task<Result<FileModel>> GetAsync(FileId id, CancellationToken cancellationToken = default) =>
             Upper(await inner.GetAsync(id, cancellationToken));
 
-        public Task<Result<FileContent>> OpenReadAsync(FileId id, ByteRange? range = null, CancellationToken cancellationToken = default) =>
+        public Task<Result<FileContent>> OpenReadAsync(
+            FileId id,
+            ByteRange? range = null,
+            CancellationToken cancellationToken = default) =>
             inner.OpenReadAsync(id, range, cancellationToken);
 
-        public Task<Result<FileContent>> OpenImageAsync(FileId id, string preset, CancellationToken cancellationToken = default) =>
+        public Task<Result<FileContent>> OpenImageAsync(
+            FileId id,
+            string preset,
+            CancellationToken cancellationToken = default) =>
             inner.OpenImageAsync(id, preset, cancellationToken);
 
         public Task<Result<FilePage>> ListAsync(FileQuery query, CancellationToken cancellationToken = default) =>
             inner.ListAsync(query, cancellationToken);
 
-        public Task<Result<FileModel>> UpdateAsync(FileId id, FilePatch patch, CancellationToken cancellationToken = default) =>
+        public Task<Result<FileModel>> UpdateAsync(
+            FileId id,
+            FilePatch patch,
+            CancellationToken cancellationToken = default) =>
             inner.UpdateAsync(id, patch, cancellationToken);
 
         public Task<Result<FileModel>> DeleteAsync(FileId id, CancellationToken cancellationToken = default) =>

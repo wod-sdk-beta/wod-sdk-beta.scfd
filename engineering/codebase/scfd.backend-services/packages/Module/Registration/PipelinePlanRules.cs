@@ -21,7 +21,9 @@ internal static partial class PipelinePlanRules
     /// <param name="packages">The loaded packages, which already passed their own composition rules.</param>
     /// <param name="now">The time a cadence's first run is computed from.</param>
     /// <returns>Every broken rule in registration order, or <see langword="null"/> when the set is valid.</returns>
-    public static ValidationError? Validate(IReadOnlyList<PipelinePlanDeclaration> plans, IReadOnlyList<ContentPackageDeclaration> packages,
+    public static ValidationError? Validate(
+        IReadOnlyList<PipelinePlanDeclaration> plans,
+        IReadOnlyList<ContentPackageDeclaration> packages,
         DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(plans);
@@ -69,7 +71,10 @@ internal static partial class PipelinePlanRules
     private static IEnumerable<PipelinePlanDeclaration> Distinct(IReadOnlyList<PipelinePlanDeclaration> plans) =>
         plans.Distinct<PipelinePlanDeclaration>(ReferenceEqualityComparer.Instance);
 
-    private static IEnumerable<FieldError> PlanErrors(PipelinePlanDeclaration plan, ContentSourceSpec? source, Type? categoryType,
+    private static IEnumerable<FieldError> PlanErrors(
+        PipelinePlanDeclaration plan,
+        ContentSourceSpec? source,
+        Type? categoryType,
         DateTimeOffset now)
     {
         if (source is null)
@@ -92,7 +97,10 @@ internal static partial class PipelinePlanRules
     }
 
     private static IEnumerable<(string Code, string Property, string Problem)> TargetProblems(
-        PipelineTargetSpec target, ContentSourceSpec? source, Type? categoryType, DateTimeOffset now)
+        PipelineTargetSpec target,
+        ContentSourceSpec? source,
+        Type? categoryType,
+        DateTimeOffset now)
     {
         if (target.Key.Length > MaxTargetKeyLength || !TargetKeyRegex().IsMatch(target.Key))
             yield return ("InvalidTargetKey", nameof(PipelineTargetSpec.Key),
@@ -147,7 +155,10 @@ internal static partial class PipelinePlanRules
 
     private static string Keys(IEnumerable<PipelineTargetSpec> targets) => string.Join(", ", targets.Select(target => target.Key));
 
-    private static FieldError Error(string code, string property, string message) =>
+    private static FieldError Error(
+        string code,
+        string property,
+        string message) =>
         new() { Property = property, Code = code, Message = message };
 
     [GeneratedRegex(KeyConstants.SnakeCasePattern, RegexOptions.CultureInvariant)]

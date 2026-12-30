@@ -99,7 +99,10 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IContentSourceConfig
     };
 
     /// <inheritdoc />
-    public Result ValidatePipeline(ContentSourceModel source, PipelineScope scope, PipelineLimits limits)
+    public Result ValidatePipeline(
+        ContentSourceModel source,
+        PipelineScope scope,
+        PipelineLimits limits)
     {
         if (!TelegramChannels.TryReadSource(source.Url, out string username)
             || scope.Parameters.Count > 0 || scope.IsRestrictedToPath
@@ -116,7 +119,10 @@ public sealed class TelegramSourceAdapter : ISourceAdapter, IContentSourceConfig
     }
 
     /// <inheritdoc />
-    public PipelineLimits ResolveRunLimits(ContentSourceModel source, PipelineLimits limits, WorkType kind) =>
+    public PipelineLimits ResolveRunLimits(
+        ContentSourceModel source,
+        PipelineLimits limits,
+        WorkType kind) =>
         kind is WorkType.Capture or WorkType.Sweep
             ? limits with { MaxPages = Math.Min(limits.MaxPages ?? MaxPagesPerRun, MaxPagesPerRun) }
             : limits;

@@ -312,7 +312,10 @@ public sealed class ContentSourceCategoryStoreTests
     {
         private readonly TestDatabase database;
 
-        private CategoryHost(ServiceProvider services, TestDatabase database, FakeTimeProvider clock)
+        private CategoryHost(
+            ServiceProvider services,
+            TestDatabase database,
+            FakeTimeProvider clock)
         {
             Services = services;
             this.database = database;
@@ -352,7 +355,10 @@ public sealed class ContentSourceCategoryStoreTests
             return new CategoryHost(provider, database, clock);
         }
 
-        public async Task InsertCategoryAsync(string source, string external, string route)
+        public async Task InsertCategoryAsync(
+            string source,
+            string external,
+            string route)
         {
             await using var scope = Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ScfdDbContext>();

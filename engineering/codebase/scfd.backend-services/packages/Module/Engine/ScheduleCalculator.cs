@@ -10,7 +10,10 @@ internal static class ScheduleCalculator
 {
     private static readonly ICronExpressionParser CronParser = new CronExpressionParser();
 
-    internal static DateTimeOffset? Next(ScheduleModel schedule, DateTimeOffset after, bool first = false)
+    internal static DateTimeOffset? Next(
+        ScheduleModel schedule,
+        DateTimeOffset after,
+        bool first = false)
     {
         if (!schedule.IsEnabled || schedule.ModeType == ScheduleModeType.Manual)
             return null;

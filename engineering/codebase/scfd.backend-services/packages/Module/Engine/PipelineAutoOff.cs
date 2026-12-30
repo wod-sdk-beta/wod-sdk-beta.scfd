@@ -35,8 +35,12 @@ public sealed partial class PipelineAutoOff(
     /// <param name="now">The current time.</param>
     /// <param name="ct">The token that cancels the call.</param>
     /// <returns>Whether this call turned schedules off and wrote the record.</returns>
-    internal async Task<bool> TurnOffIfDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid pipelineId,
-        DateTimeOffset now, CancellationToken ct)
+    internal async Task<bool> TurnOffIfDueAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid pipelineId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         if (await PostgresPipelineRepository.LockAutoOffAsync(connection, transaction, pipelineId, ct) is not { } stored)
             return false;
@@ -97,7 +101,10 @@ public sealed partial class PipelineAutoOff(
     /// <param name="after">Failed runs that turn it off, 0–1000 (0 never); null takes the host's value.</param>
     /// <param name="ct">The token that cancels the call.</param>
     /// <returns>The state after the write, Validation outside 0–1000, or NotFound for an unknown pipeline.</returns>
-    public async Task<Result<PipelineAutoOffState>> SetAfterAsync(Guid pipelineId, int? after, CancellationToken ct = default)
+    public async Task<Result<PipelineAutoOffState>> SetAfterAsync(
+        Guid pipelineId,
+        int? after,
+        CancellationToken ct = default)
     {
         if (after is < 0 or > MaxAfter)
             return Result<PipelineAutoOffState>.Fail(EngineErrorTexts.AutoOffCountOutOfRange.ToError(AppErrorType.Validation, [("From", 0), ("To", MaxAfter)]));
@@ -113,7 +120,12 @@ public sealed partial class PipelineAutoOff(
 
     [LoggerMessage(EventId = 1018, Level = LogLevel.Warning, Message = "Pipeline {PipelineId} turned its {WorkTypes} schedules off "
         + "after {FailureCount} failed runs in a row; run {FailedRunId} ended {FetchOutcomeType}")]
-    private partial void LogSchedulesTurnedOff(Guid pipelineId, string workTypes, int failureCount, Guid failedRunId, string? fetchOutcomeType);
+    private partial void LogSchedulesTurnedOff(
+        Guid pipelineId,
+        string workTypes,
+        int failureCount,
+        Guid failedRunId,
+        string? fetchOutcomeType);
 }
 
 /// <summary>Represents a pipeline's automatic schedule turn-off state.</summary>
@@ -121,4 +133,8 @@ public sealed partial class PipelineAutoOff(
 /// <param name="IsFromDefault">Whether <paramref name="After"/> is the host's value, the pipeline having none.</param>
 /// <param name="Failures">The failed runs in a row so far.</param>
 /// <param name="Off">The turn-off in force, or null when there is none.</param>
-public sealed record PipelineAutoOffState(int After, bool IsFromDefault, int Failures, PipelineAutoOffModel? Off);
+public sealed record PipelineAutoOffState(
+    int After,
+    bool IsFromDefault,
+    int Failures,
+    PipelineAutoOffModel? Off);

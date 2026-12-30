@@ -39,7 +39,10 @@ public sealed class FirstFinderTests
             .Should().Equal(new Dictionary<Guid, int> { [reader] = 1 });
     }
 
-    private static async Task RunAsync(EngineHost host, Guid pipeline, WorkType type)
+    private static async Task RunAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType type)
     {
         using var scope = host.Services.CreateScope();
         EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline, type));

@@ -14,7 +14,10 @@ internal static class ContentStoreProbe
     /// <param name="connectionString">The test database.</param>
     /// <param name="sql">The statement, with <c>@name</c> parameters.</param>
     /// <param name="parameters">The parameters' values by name, without the <c>@</c>.</param>
-    internal static async Task ExecuteAsync(string connectionString, string sql, params (string Name, object Value)[] parameters)
+    internal static async Task ExecuteAsync(
+        string connectionString,
+        string sql,
+        params (string Name, object Value)[] parameters)
     {
         await using var connection = await OpenAsync(connectionString);
         await using var command = Command(connection, sql, parameters);
@@ -26,7 +29,10 @@ internal static class ContentStoreProbe
     /// <param name="connectionString">The test database.</param>
     /// <param name="sql">The query, with <c>@name</c> parameters.</param>
     /// <param name="parameters">The parameters' values by name, without the <c>@</c>.</param>
-    internal static async Task<T> ScalarAsync<T>(string connectionString, string sql, params (string Name, object Value)[] parameters)
+    internal static async Task<T> ScalarAsync<T>(
+        string connectionString,
+        string sql,
+        params (string Name, object Value)[] parameters)
     {
         await using var connection = await OpenAsync(connectionString);
         await using var command = Command(connection, sql, parameters);
@@ -61,7 +67,11 @@ internal static class ContentStoreProbe
     /// <param name="publisherKey">The registry's publisher key.</param>
     /// <param name="sourceKey">The registry's source key.</param>
     /// <param name="catalogKey">The catalog key an operator switched.</param>
-    internal static async Task<string[]> RowVersionsOwnedByAsync(string connectionString, string publisherKey, string sourceKey, string catalogKey)
+    internal static async Task<string[]> RowVersionsOwnedByAsync(
+        string connectionString,
+        string publisherKey,
+        string sourceKey,
+        string catalogKey)
     {
         var filters = new Dictionary<string, string>
         {
@@ -77,7 +87,10 @@ internal static class ContentStoreProbe
 
     private static string RowVersions(string table) => $"SELECT '{table}|' || t.xmin::text || '|' || row_to_json(t)::text FROM scfd.{table} t";
 
-    private static async Task<string[]> ReadAsync(string connectionString, string[] tables, Func<string, string> queryOf)
+    private static async Task<string[]> ReadAsync(
+        string connectionString,
+        string[] tables,
+        Func<string, string> queryOf)
     {
         List<string> lines = [];
         await using var connection = await OpenAsync(connectionString);
@@ -100,7 +113,10 @@ internal static class ContentStoreProbe
         return connection;
     }
 
-    private static NpgsqlCommand Command(NpgsqlConnection connection, string sql, (string Name, object Value)[] parameters)
+    private static NpgsqlCommand Command(
+        NpgsqlConnection connection,
+        string sql,
+        (string Name, object Value)[] parameters)
     {
         var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters)

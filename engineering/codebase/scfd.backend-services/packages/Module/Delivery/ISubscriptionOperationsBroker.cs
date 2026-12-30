@@ -18,7 +18,10 @@ public interface ISubscriptionOperationsBroker
     /// <param name="postId">A stored post.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The verdict, clauses and context; not found for a missing subscription or post.</returns>
-    Task<Result<SelectorExplainModel>> ExplainAsync(Guid subscriptionId, Guid postId, CancellationToken cancellationToken = default);
+    Task<Result<SelectorExplainModel>> ExplainAsync(
+        Guid subscriptionId,
+        Guid postId,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Writes the posts other subscriptions hold into a selector subscription's log.</summary>
     /// <remarks>Supply source subscriptions distinct from the adopter.</remarks>

@@ -690,30 +690,54 @@ public sealed class SelectorDeliveryTests
     private static SubscriptionDeclaration Channel(PostHost host, string filter) =>
         new() { TenantId = host.TenantId, PipelineId = host.PipelineId, FilterKey = filter };
 
-    private static PostEnvelope Tagged(string title, string text, string[] tags) => PostStoreTests.Envelope(title, text) with
+    private static PostEnvelope Tagged(
+        string title,
+        string text,
+        string[] tags) => PostStoreTests.Envelope(title, text) with
     {
         Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
     };
 
     /// <summary>Saves a capture carrying <paramref name="tags"/> as its Layer 1 answer; none means untagged.</summary>
-    private static async Task<CaptureSaveResult> SaveAsync(PostHost host, string key, string text, string[]? tags = null, Guid? contentSourceId = null, string domain = "mstar.uz") =>
+    private static async Task<CaptureSaveResult> SaveAsync(
+        PostHost host,
+        string key,
+        string text,
+        string[]? tags = null,
+        Guid? contentSourceId = null,
+        string domain = "mstar.uz") =>
         (await host.Posts.SaveCaptureAsync(contentSourceId ?? host.ContentSourceId, null, PostStoreTests.Capture(host, key, text, domain),
             Tagged($"Title of {key}", text, tags ?? []))).ValueOrThrow();
 
     /// <summary>Saves a later, different capture of the same link, which raises the post's revision.</summary>
-    private static async Task<CaptureSaveResult> ReviseAsync(PostHost host, string key, string text, string[] tags)
+    private static async Task<CaptureSaveResult> ReviseAsync(
+        PostHost host,
+        string key,
+        string text,
+        string[] tags)
     {
         host.Clock.Advance(TimeSpan.FromHours(1));
 
         return await SaveAsync(host, key, text, tags);
     }
 
-    private static string Item(Guid postId, int revision, DeliveryEventType type, string suffix = "") =>
+    private static string Item(
+        Guid postId,
+        int revision,
+        DeliveryEventType type,
+        string suffix = "") =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
 
-    private static async Task ExpectFailureAsync(PostHost host, SubscriptionDeclaration declaration, AppErrorType type) =>
+    private static async Task ExpectFailureAsync(
+        PostHost host,
+        SubscriptionDeclaration declaration,
+        AppErrorType type) =>
         (await host.Delivery.SubscribeAsync(declaration)).Should().BeOfType<Result<SubscriptionModel>.Failure>().Which.Error.Type.Should().Be(type);
 
-    private static async Task ExpectUpdateFailureAsync(PostHost host, Guid subscriptionId, SelectorUpdate update, AppErrorType type) =>
+    private static async Task ExpectUpdateFailureAsync(
+        PostHost host,
+        Guid subscriptionId,
+        SelectorUpdate update,
+        AppErrorType type) =>
         (await host.Delivery.SetSelectorAsync(subscriptionId, update)).Should().BeOfType<Result<SelectorUpdateModel>.Failure>().Which.Error.Type.Should().Be(type);
 }

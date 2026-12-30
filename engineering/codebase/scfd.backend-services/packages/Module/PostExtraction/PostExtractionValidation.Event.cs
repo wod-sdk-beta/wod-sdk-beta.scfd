@@ -9,7 +9,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 internal static partial class PostExtractionValidation
 {
     /// <summary>Checks an <c>extract-event</c> answer.</summary>
-    internal static ValidatedExtraction ValidateEvent(ExtractEventAnswer answer, ExtractionCorpus corpus, ExtractionTags tags)
+    internal static ValidatedExtraction ValidateEvent(
+        ExtractEventAnswer answer,
+        ExtractionCorpus corpus,
+        ExtractionTags tags)
     {
         var flags = ModelFlags(answer.Flags);
         var name = new EventName(Text(answer.Name?.En, 200, "name", flags) ?? "", Text(answer.Name?.Original, 200, "name", flags));
@@ -110,7 +113,9 @@ internal static partial class PostExtractionValidation
         return new(JsonSerializer.SerializeToElement(validated, EvidenceWire.Options), Name(relation.RoleType), validated.Flags);
     }
 
-    private static List<EventLanguage> ValidateEventLanguages(IReadOnlyList<EventLanguage>? claims, ExtractionCorpus corpus,
+    private static List<EventLanguage> ValidateEventLanguages(
+        IReadOnlyList<EventLanguage>? claims,
+        ExtractionCorpus corpus,
         List<PostTagsFlag> flags)
     {
         var languages = new List<EventLanguage>();
@@ -154,7 +159,11 @@ internal static partial class PostExtractionValidation
         }
     }
 
-    private static EvidencedDate? Date(EvidencedDate? date, ExtractionCorpus corpus, string field, List<PostTagsFlag> flags)
+    private static EvidencedDate? Date(
+        EvidencedDate? date,
+        ExtractionCorpus corpus,
+        string field,
+        List<PostTagsFlag> flags)
     {
         if (date is null || Evidence(date.Evidence, corpus, field, flags) is not { } evidence)
             return null;
@@ -183,7 +192,10 @@ internal static partial class PostExtractionValidation
         return null;
     }
 
-    private static List<string> Slugs(IReadOnlyList<string>? values, string field, List<PostTagsFlag> flags)
+    private static List<string> Slugs(
+        IReadOnlyList<string>? values,
+        string field,
+        List<PostTagsFlag> flags)
     {
         var slugs = new List<string>();
         foreach (var raw in values ?? [])

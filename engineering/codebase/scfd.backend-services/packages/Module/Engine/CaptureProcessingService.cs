@@ -20,8 +20,13 @@ internal static class CaptureProcessingService
             .. (processor?.OperationKeys is { Count: > 0 } keys ? keys : ["process-capture"]),
             "save-result"];
 
-    internal static async Task<CaptureProcessResult> ProcessAsync(NpgsqlDataSource database, IServiceProvider services,
-        FrozenRun frozen, StepItem item, StepTrace trace, CancellationToken ct)
+    internal static async Task<CaptureProcessResult> ProcessAsync(
+        NpgsqlDataSource database,
+        IServiceProvider services,
+        FrozenRun frozen,
+        StepItem item,
+        StepTrace trace,
+        CancellationToken ct)
     {
         var processor = CaptureProcessors.Resolve(services, frozen.Stage);
 

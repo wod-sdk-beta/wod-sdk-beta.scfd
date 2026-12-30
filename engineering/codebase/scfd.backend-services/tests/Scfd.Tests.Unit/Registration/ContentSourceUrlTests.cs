@@ -185,7 +185,10 @@ public sealed class ContentSourceUrlTests
     [InlineData(PlatformInstanceType.YouTube, "@WoWTwo", "https://www.youtube.com/@wowtwo")]
     [InlineData(PlatformInstanceType.Threads, "@wowtwo", "https://www.threads.com/@wowtwo")]
     [InlineData(PlatformInstanceType.TikTok, "wowtwo", "https://www.tiktok.com/@wowtwo")]
-    public void Platform_ShouldBuildASpecificationAtTheExactAddressTheValidatorAccepts_WhenGivenAHandle(PlatformInstanceType type, string handle, string url)
+    public void Platform_ShouldBuildASpecificationAtTheExactAddressTheValidatorAccepts_WhenGivenAHandle(
+        PlatformInstanceType type,
+        string handle,
+        string url)
     {
         var spec = ContentSourceSpecs.Platform(type, handle);
 

@@ -167,7 +167,10 @@ public sealed class InstagramClientTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ReadAsync("teplofest", cancellationToken: cancellation.Token));
     }
 
-    private static InstagramMediaBroker Client(StubHttpFactory http, InstagramOptions settings, InstagramIntegrationOptions? transport = null) => new(
+    private static InstagramMediaBroker Client(
+        StubHttpFactory http,
+        InstagramOptions settings,
+        InstagramIntegrationOptions? transport = null) => new(
         new InstagramClient(http.CreateClient("fixture"), new TokenService(settings),
             transport ?? new() { BaseAddress = new Uri(settings.BaseAddress) }, TimeProvider.System), Options.Create(settings));
 

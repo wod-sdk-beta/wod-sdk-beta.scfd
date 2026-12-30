@@ -74,4 +74,7 @@ internal sealed record PostTagsAnswer(
 internal sealed record PostTagsDomain(string Node, bool Primary);
 
 /// <summary>Represents an unsure field: why, and the value the model would add when it fits.</summary>
-internal sealed record PostTagsFlag(string Field, string Reason, string? Proposed);
+internal sealed record PostTagsFlag(
+    string Field,
+    string Reason,
+    string? Proposed);

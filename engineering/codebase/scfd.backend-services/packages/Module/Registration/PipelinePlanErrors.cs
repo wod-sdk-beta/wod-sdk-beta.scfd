@@ -19,7 +19,11 @@ internal static class PipelinePlanErrors
     /// <param name="targetKey">The target's key.</param>
     /// <param name="readerKey">The key of the reader bound to the source.</param>
     /// <param name="type">The operation's work kind.</param>
-    public static AppError UnsupportedOperation(string contentSourceKey, string targetKey, string readerKey, WorkType type) =>
+    public static AppError UnsupportedOperation(
+        string contentSourceKey,
+        string targetKey,
+        string readerKey,
+        WorkType type) =>
         Error("UnsupportedOperation", nameof(PipelineOperationSpec.Type),
             $"Content source {contentSourceKey}: the target {targetKey} declares {type}, which its reader {readerKey} does not support.");
 
@@ -28,7 +32,11 @@ internal static class PipelinePlanErrors
     /// <param name="targetKey">The target's key.</param>
     /// <param name="readerKey">The key of the reader bound to the source.</param>
     /// <param name="stepKey">The step's key.</param>
-    public static AppError MissingStep(string contentSourceKey, string targetKey, string readerKey, string stepKey) =>
+    public static AppError MissingStep(
+        string contentSourceKey,
+        string targetKey,
+        string readerKey,
+        string stepKey) =>
         Error("MissingStep", nameof(PipelineOperationSpec.Type),
             $"Content source {contentSourceKey}: the target {targetKey} needs the step {stepKey} of its reader {readerKey}, which no broker runs.");
 
@@ -57,6 +65,9 @@ internal static class PipelinePlanErrors
         Error("SelectionChanged", nameof(PipelineTargetSpec.Selection),
             $"Target {targetKey} selects something else than the stored target of that key. Give the new selection a new key.");
 
-    private static AppError Error(string code, string property, string message) =>
+    private static AppError Error(
+        string code,
+        string property,
+        string message) =>
         ValidationError.From([new FieldError { Property = property, Code = code, Message = message }]);
 }

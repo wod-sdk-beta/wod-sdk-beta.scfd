@@ -34,7 +34,10 @@ public sealed partial class CraftfairCaptureReader : ICaptureReader, IFetchDesti
     public bool CanCheck(FetchedDocument document) => IsAllowed(document.RequestUrl) && !IsListing(document.RequestUrl);
 
     /// <inheritdoc />
-    public async Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+    public async Task<LinkObservation?> ReadAvailabilityAsync(
+        FetchedDocument document,
+        string externalKey,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();

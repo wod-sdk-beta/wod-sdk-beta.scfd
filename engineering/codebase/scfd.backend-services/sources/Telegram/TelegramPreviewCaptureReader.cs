@@ -69,7 +69,11 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
         });
     }
 
-    private static Capture Read(IElement message, string username, long id, FetchedDocument document)
+    private static Capture Read(
+        IElement message,
+        string username,
+        long id,
+        FetchedDocument document)
     {
         string permalink = TelegramChannels.Permalink(username, id);
         var links = new List<CaptureLink>();
@@ -148,7 +152,10 @@ public sealed partial class TelegramPreviewCaptureReader : ICaptureReader, IFetc
             || host.EndsWith(".cdn-telegram.org", StringComparison.Ordinal) ? url.AbsoluteUri : null;
     }
 
-    private static bool TryReadPost(string? post, string username, out long id)
+    private static bool TryReadPost(
+        string? post,
+        string username,
+        out long id)
     {
         id = 0;
         return post is not null && DataPost().Match(post) is { Success: true } match

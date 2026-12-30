@@ -16,6 +16,9 @@ public sealed class PostWorkRetryDelayTests
     [InlineData(288, 5, 1440)]
     [InlineData(1, 4320, 1440)]
     [InlineData(int.MaxValue, 4320, 1440)]
-    public void RetryDelayAfter_ShouldGrowPerAttemptAndStopAtADay(int attempts, int baseMinutes, int expectedMinutes) =>
+    public void RetryDelayAfter_ShouldGrowPerAttemptAndStopAtADay(
+        int attempts,
+        int baseMinutes,
+        int expectedMinutes) =>
         PostgresPostWorkRepository.RetryDelayAfter(attempts, TimeSpan.FromMinutes(baseMinutes)).Should().Be(TimeSpan.FromMinutes(expectedMinutes));
 }

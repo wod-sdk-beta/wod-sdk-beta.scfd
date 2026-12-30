@@ -202,7 +202,10 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
     }
 
     /// <inheritdoc />
-    public async Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+    public async Task<LinkObservation?> ReadAvailabilityAsync(
+        FetchedDocument document,
+        string externalKey,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanCheck(document) || !NumericId().IsMatch(externalKey)) return null;
@@ -342,7 +345,10 @@ public sealed partial class DomtutCaptureReader : ICaptureReader, ILinkAvailabil
         return fields;
     }
 
-    private static CaptureMedia[] Images(IDocument html, JsonElement? original, Uri basis)
+    private static CaptureMedia[] Images(
+        IDocument html,
+        JsonElement? original,
+        Uri basis)
     {
         var candidates = html.QuerySelectorAll("[data-fancybox='main-gallery']").Select(node => node.GetAttribute("data-src")).ToList();
         candidates.AddRange(html.QuerySelectorAll("main.gallery-card img[itemprop='image']").Select(node => node.GetAttribute("content") ?? node.GetAttribute("data-lazy-src")));

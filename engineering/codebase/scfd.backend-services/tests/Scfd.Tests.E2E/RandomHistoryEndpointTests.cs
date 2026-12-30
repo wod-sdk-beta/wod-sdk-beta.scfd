@@ -49,7 +49,10 @@ public sealed class RandomHistoryEndpointTests
     }
 
     /// <summary>Represents one subscription, its cursor and every event its pages brought.</summary>
-    private sealed class Reader(Guid id, bool isSelector, Func<PostModel, bool> isWanted)
+    private sealed class Reader(
+        Guid id,
+        bool isSelector,
+        Func<PostModel, bool> isWanted)
     {
         public Guid Id { get; } = id;
         public bool IsSelector { get; } = isSelector;
@@ -60,7 +63,11 @@ public sealed class RandomHistoryEndpointTests
     }
 
     /// <summary>Holds the client's side of a history: two sources, their readers, and the merges it asked for.</summary>
-    private sealed class History(WebApiTestHost<Program> host, HttpClient client, Random random, JsonSerializerOptions wire)
+    private sealed class History(
+        WebApiTestHost<Program> host,
+        HttpClient client,
+        Random random,
+        JsonSerializerOptions wire)
     {
         private readonly List<string> _steps = [];
         private readonly List<Reader> _readers = [];
@@ -69,7 +76,10 @@ public sealed class RandomHistoryEndpointTests
         private Guid[] _pipelines = [];
         private Guid _tenant;
 
-        public static async Task<History> StartAsync(WebApiTestHost<Program> host, HttpClient client, Random random)
+        public static async Task<History> StartAsync(
+            WebApiTestHost<Program> host,
+            HttpClient client,
+            Random random)
         {
             var history = new History(host, client, random, host.Services.GetRequiredService<IOptions<JsonOptions>>().Value.JsonSerializerOptions);
             history._tenant = await history.CreateAsync("/api/tenants", new { slug = "random-history", name = "Random history" });
@@ -252,7 +262,10 @@ public sealed class RandomHistoryEndpointTests
 
         /// <summary>Pulls one page; a lost answer leaves the cursor, and its events must come again.</summary>
         /// <returns>Whether the log holds more.</returns>
-        private async Task<bool> PullAsync(Reader reader, bool isKept, int limit)
+        private async Task<bool> PullAsync(
+            Reader reader,
+            bool isKept,
+            int limit)
         {
             string cursor = reader.Cursor is null ? "" : "&cursor=" + Uri.EscapeDataString(reader.Cursor);
             var page = await GetAsync<CursorPage<DeliveryEvent>>($"/api/subscriptions/{reader.Id}/events?limit={limit}{cursor}");
@@ -296,7 +309,10 @@ public sealed class RandomHistoryEndpointTests
 
         private static bool IsFrom(PostModel post, Guid source) => post.Links.Any(link => link.ContentSourceId == source);
 
-        private async Task CompareCatalogAsync(Guid source, IReadOnlyDictionary<Guid, PostModel> posts, string because)
+        private async Task CompareCatalogAsync(
+            Guid source,
+            IReadOnlyDictionary<Guid, PostModel> posts,
+            string because)
         {
             PostModel[] expected = [.. posts.Values.Where(post => IsFrom(post, source))];
             var shown = await PagesAsync(source, new Dictionary<string, IReadOnlyList<string>>(), because);
@@ -312,7 +328,10 @@ public sealed class RandomHistoryEndpointTests
         }
 
         /// <summary>Walks a source's posts by the cursor in small pages; every page tells the same count.</summary>
-        private async Task<List<ContentSourcePostModel>> PagesAsync(Guid source, IReadOnlyDictionary<string, IReadOnlyList<string>> filters, string because)
+        private async Task<List<ContentSourcePostModel>> PagesAsync(
+            Guid source,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> filters,
+            string because)
         {
             var shown = new List<ContentSourcePostModel>();
             string? cursor = null;
@@ -350,7 +369,10 @@ public sealed class RandomHistoryEndpointTests
             return (await DataAsync(response)).GetProperty("id").GetGuid();
         }
 
-        private async Task<HttpStatusCode> PostAsync<T>(string path, T body, HttpStatusCode allowed = HttpStatusCode.OK)
+        private async Task<HttpStatusCode> PostAsync<T>(
+            string path,
+            T body,
+            HttpStatusCode allowed = HttpStatusCode.OK)
         {
             using var response = await client.PostAsJsonAsync(path, body, wire);
             response.StatusCode.Should().BeOneOf([HttpStatusCode.OK, allowed], await response.Content.ReadAsStringAsync());

@@ -197,7 +197,10 @@ public sealed class PostReadingOrderTests
         return (host, registration.PipelineId, await host.ScalarAsync<Guid>("SELECT content_source_id FROM scfd.pipelines WHERE id=@id", ("id", registration.PipelineId)));
     }
 
-    private static async Task RunAsync(EngineHost host, Guid pipeline, WorkType type)
+    private static async Task RunAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType type)
     {
         using var scope = host.Services.CreateScope();
         EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline, type));

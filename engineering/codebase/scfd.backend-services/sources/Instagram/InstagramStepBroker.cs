@@ -23,7 +23,10 @@ public sealed class InstagramStepBroker(IInstagramMediaBroker broker, IOptions<I
     public bool ShouldResumeAfterRateLimit => true;
 
     /// <inheritdoc />
-    public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
+    public async Task<StepResult> ExecuteAsync(
+        StepItem item,
+        IStepContext context,
+        CancellationToken cancellationToken = default)
     {
         if (!InstagramPublishers.TryReadProfile(context.Scope.Url, out string username, out string profile)
             || !InstagramPublishers.IsContentSourceMatch(InstagramPublishers.HandleOf(context.ContentSource.Url), profile)

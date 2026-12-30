@@ -26,4 +26,8 @@ public sealed record HostUnpause(
 /// <param name="PausedUntilUtc">The lane's pause (<c>host_lane.paused_until</c>).</param>
 /// <param name="ConsecutiveFailures">The lane's refusals in a row (<c>host_lane.consecutive_failures</c>).</param>
 /// <param name="LastChallengeType">The lane's last challenge, which the write keeps.</param>
-public sealed record HostLaneUnpause(string Lane, DateTimeOffset? PausedUntilUtc, int ConsecutiveFailures, string? LastChallengeType);
+public sealed record HostLaneUnpause(
+    string Lane,
+    DateTimeOffset? PausedUntilUtc,
+    int ConsecutiveFailures,
+    string? LastChallengeType);

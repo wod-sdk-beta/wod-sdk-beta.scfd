@@ -10,7 +10,9 @@ internal static partial class RentalTermEvidence
     /// <param name="answer">The model's terms.</param>
     /// <param name="description">The text the quotes must come from.</param>
     /// <param name="visibleLength">How much of <paramref name="description"/> the model read.</param>
-    internal static (ListingRentalTerms Answer, IReadOnlyList<string> Rejected) CheckListingTerms(ListingRentalTerms answer, string description,
+    internal static (ListingRentalTerms Answer, IReadOnlyList<string> Rejected) CheckListingTerms(
+        ListingRentalTerms answer,
+        string description,
         int visibleLength)
     {
         var rejected = new List<string>();
@@ -26,10 +28,16 @@ internal static partial class RentalTermEvidence
         return (new ListingRentalTerms(deposit, advance, utilities, minimum, commission), rejected);
     }
 
-    private static bool VerifyCommission(RentalTerm<ListingCommission>? term, string description, int visibleLength) =>
+    private static bool VerifyCommission(
+        RentalTerm<ListingCommission>? term,
+        string description,
+        int visibleLength) =>
         Verify(term, description, visibleLength, CommissionCue(), IsCommission);
 
-    private static bool IsCommission(ListingCommission value, string quote, Regex cue)
+    private static bool IsCommission(
+        ListingCommission value,
+        string quote,
+        Regex cue)
     {
         // A keycap is a digit plus presentation marks; compare its numeric value, keep the stored quote.
         quote = KeycapDigitSuffix().Replace(quote, string.Empty);

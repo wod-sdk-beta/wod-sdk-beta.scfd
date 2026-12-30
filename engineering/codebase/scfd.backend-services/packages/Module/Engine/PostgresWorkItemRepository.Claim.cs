@@ -90,8 +90,15 @@ internal static partial class PostgresWorkItemRepository
 
     /// <summary>Reads the runs of a pool that can work now and the open lanes with unfinished work.</summary>
     /// <remarks>Without either no item can be claimed, and the claim would read the whole queue to find that.</remarks>
-    internal static async Task<(Guid[] Runs, string[] Lanes)> ReadOpenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        ClaimPoolType pool, Guid[] loaded, DateTimeOffset now, TimeSpan startWait, int maxRequests, CancellationToken ct)
+    internal static async Task<(Guid[] Runs, string[] Lanes)> ReadOpenAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ClaimPoolType pool,
+        Guid[] loaded,
+        DateTimeOffset now,
+        TimeSpan startWait,
+        int maxRequests,
+        CancellationToken ct)
     {
         bool isShared = pool == ClaimPoolType.Shared;
         await using NpgsqlCommand command = connection.Command(transaction,
@@ -114,8 +121,17 @@ internal static partial class PostgresWorkItemRepository
     }
 
     /// <summary>Locks a pool's first due item with its run and lane and reads it; null when none fits.</summary>
-    internal static async Task<DueItem?> LockNextDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, ClaimPoolType pool,
-        Guid[] loaded, Guid[] runs, string[] lanes, string[] steps, DateTimeOffset now, TimeSpan startWait, int maxRequests,
+    internal static async Task<DueItem?> LockNextDueAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ClaimPoolType pool,
+        Guid[] loaded,
+        Guid[] runs,
+        string[] lanes,
+        string[] steps,
+        DateTimeOffset now,
+        TimeSpan startWait,
+        int maxRequests,
         CancellationToken ct)
     {
         // Without a sort the plan takes the queue in claim order from ix_work_item_open and stops at the first item that fits.
@@ -144,8 +160,14 @@ internal static partial class PostgresWorkItemRepository
     }
 
     /// <summary>Reads what a locked run spent, one request per other item under way; null when the pool is full.</summary>
-    internal static async Task<int?> ReadSpentAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, ClaimPoolType pool,
-        StepItem item, DateTimeOffset now, int maxRequests, CancellationToken ct) =>
+    internal static async Task<int?> ReadSpentAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ClaimPoolType pool,
+        StepItem item,
+        DateTimeOffset now,
+        int maxRequests,
+        CancellationToken ct) =>
         await connection.ScalarAsync(transaction, $"""
             SELECT r.requests+(SELECT count(*)::int FROM scfd.work_item busy WHERE busy.run_id=r.id AND busy.state='running' AND busy.lease_until>@now)
             FROM scfd.runs r CROSS JOIN scfd.host_lane h
@@ -154,8 +176,13 @@ internal static partial class PostgresWorkItemRepository
                 ("requests", maxRequests)) as int?;
 
     /// <summary>Leases a claimed item, starts its run and opens its attempt, closing one an expired lease left.</summary>
-    internal static async Task StartAttemptAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
-        DateTimeOffset now, DateTimeOffset leaseUntil, CancellationToken ct) =>
+    internal static async Task StartAttemptAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkClaim claim,
+        DateTimeOffset now,
+        DateTimeOffset leaseUntil,
+        CancellationToken ct) =>
         await connection.ExecuteAsync(transaction,
             """
             UPDATE scfd.work_item SET state='running',attempts=attempts+1,lease_owner=@owner,lease_until=@until,
@@ -173,8 +200,13 @@ internal static partial class PostgresWorkItemRepository
             ("expired", RunStepTexts.LeaseExpired.Text), ("expiredKey", RunStepTexts.LeaseExpired.Key));
 
     /// <summary>Ends an item as done without a request, with an attempt that says why.</summary>
-    internal static async Task EndUnreadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, LocalizableText message,
-        DateTimeOffset now, CancellationToken ct)
+    internal static async Task EndUnreadAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
+        LocalizableText message,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var sentence = StoredSentence.Columns(message);
 
@@ -191,8 +223,13 @@ internal static partial class PostgresWorkItemRepository
     }
 
     /// <summary>Fails an item without a claim, closes its open attempt and counts it failed on its run.</summary>
-    internal static async Task FailUnclaimedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, LocalizableText message,
-        DateTimeOffset now, CancellationToken ct)
+    internal static async Task FailUnclaimedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
+        LocalizableText message,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var sentence = StoredSentence.Columns(message);
 
@@ -213,5 +250,10 @@ internal static partial class PostgresWorkItemRepository
     /// <param name="UncountedAttempts">The attempts that asked for nothing and count toward no limit.</param>
     /// <param name="Frozen">The run's frozen settings as JSON.</param>
     /// <param name="Plan">The item's step plan as JSON.</param>
-    internal sealed record DueItem(StepItem Item, WorkType? Type, int UncountedAttempts, byte[] Frozen, byte[] Plan);
+    internal sealed record DueItem(
+        StepItem Item,
+        WorkType? Type,
+        int UncountedAttempts,
+        byte[] Frozen,
+        byte[] Plan);
 }

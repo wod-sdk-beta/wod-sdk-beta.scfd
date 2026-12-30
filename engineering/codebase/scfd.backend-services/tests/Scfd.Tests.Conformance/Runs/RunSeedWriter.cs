@@ -44,7 +44,10 @@ internal static class RunSeedWriter
     }
 
     /// <summary>Writes a run's attempts and their work items, the operations as the engine stores them.</summary>
-    internal static async Task WriteAttemptsAsync(string connectionString, Guid runId, IReadOnlyList<RunAttemptModel> attempts)
+    internal static async Task WriteAttemptsAsync(
+        string connectionString,
+        Guid runId,
+        IReadOnlyList<RunAttemptModel> attempts)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();

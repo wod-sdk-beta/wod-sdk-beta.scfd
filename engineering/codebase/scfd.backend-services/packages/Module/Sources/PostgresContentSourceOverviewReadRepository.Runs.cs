@@ -11,7 +11,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Sources;
 /// <param name="LastSuccessful">The newest completed or partial details run.</param>
 /// <param name="NeedingAttention">The runs that finished in the window and need attention.</param>
 /// <param name="LastNeedingAttentionAt">When the newest of them finished.</param>
-internal sealed record SummaryRuns(ContentSourcePostFollowUpCaptureModel? LastSuccessful, int NeedingAttention, DateTimeOffset? LastNeedingAttentionAt);
+internal sealed record SummaryRuns(
+    ContentSourcePostFollowUpCaptureModel? LastSuccessful,
+    int NeedingAttention,
+    DateTimeOffset? LastNeedingAttentionAt);
 
 /// <summary>Holds the reads of the sources' runs: the newest of each kind, the active ones and a source's days.</summary>
 internal static partial class PostgresContentSourceOverviewReadRepository
@@ -48,7 +51,11 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Reads each source's newest run of the kinds, or its newest successful one when asked.</summary>
-    internal static async Task<Dictionary<Guid, ContentSourcePostFollowUpCaptureModel>> LastPostFollowUpCapturesAsync(NpgsqlConnection connection, IEnumerable<WorkType> kinds, bool successful, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, ContentSourcePostFollowUpCaptureModel>> LastPostFollowUpCapturesAsync(
+        NpgsqlConnection connection,
+        IEnumerable<WorkType> kinds,
+        bool successful,
+        CancellationToken ct)
     {
         var collects = new Dictionary<Guid, ContentSourcePostFollowUpCaptureModel>();
         await using var command = connection.Command(null, $"""
@@ -100,7 +107,9 @@ internal static partial class PostgresContentSourceOverviewReadRepository
 
     /// <summary>Reads each section stage's newest finished run and its active run, in one query.</summary>
     internal static async Task<Dictionary<(Guid Pipeline, WorkType Stage, bool IsActive), ContentSourcePostFollowUpCaptureModel>> StageRunsAsync(
-        NpgsqlConnection connection, Guid[] pipelines, CancellationToken ct)
+        NpgsqlConnection connection,
+        Guid[] pipelines,
+        CancellationToken ct)
     {
         var runs = new Dictionary<(Guid, WorkType, bool), ContentSourcePostFollowUpCaptureModel>();
         await using var command = connection.Command(null, $"""
@@ -126,7 +135,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Reads the source's runs needing attention in the window and its last successful details run.</summary>
-    internal static async Task<SummaryRuns> SummaryRunsAsync(NpgsqlConnection connection, Guid[] pipelines, DateTimeOffset now,
+    internal static async Task<SummaryRuns> SummaryRunsAsync(
+        NpgsqlConnection connection,
+        Guid[] pipelines,
+        DateTimeOffset now,
         CancellationToken ct)
     {
         await using var command = connection.Command(null, $"""
@@ -148,8 +160,12 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     }
 
     /// <summary>Reads the source's stage runs and links by UTC day over the grid's window.</summary>
-    internal static async Task<IReadOnlyList<ContentSourceDayActivityModel>> SummaryDaysAsync(NpgsqlConnection connection, ContentSourceModel source,
-        Guid[] pipelines, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<IReadOnlyList<ContentSourceDayActivityModel>> SummaryDaysAsync(
+        NpgsqlConnection connection,
+        ContentSourceModel source,
+        Guid[] pipelines,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var first = ContentSourceSummaryRules.FirstDay(now);
         var from = new DateTimeOffset(first.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);

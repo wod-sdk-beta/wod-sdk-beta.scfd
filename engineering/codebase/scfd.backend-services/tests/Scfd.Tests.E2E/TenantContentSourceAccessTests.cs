@@ -113,7 +113,11 @@ public sealed class TenantContentSourceAccessTests(ScfdApiFixture fixture)
     private static async Task<PipelineModel> PipelineAsync(IRegistrationBroker registry, ContentSourceModel source) =>
         (await registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = source.Id })).ValueOrThrow();
 
-    private static async Task<Guid> CaptureAsync(IPostBroker posts, ContentSourceModel source, string? originKey = null, string text = "Tenant access listing",
+    private static async Task<Guid> CaptureAsync(
+        IPostBroker posts,
+        ContentSourceModel source,
+        string? originKey = null,
+        string text = "Tenant access listing",
         Func<PostEnvelope, PostEnvelope>? shape = null)
     {
         var url = $"https://{source.Url.IdnHost}/listing-{Guid.NewGuid():N}";
@@ -130,7 +134,10 @@ public sealed class TenantContentSourceAccessTests(ScfdApiFixture fixture)
         return (await posts.SaveCaptureAsync(source.Id, null, capture, shape is null ? envelope : shape(envelope))).ValueOrThrow().Post.Id;
     }
 
-    private static async Task<string> KeyAsync(HttpClient admin, Guid tenantId, params string[] scopes)
+    private static async Task<string> KeyAsync(
+        HttpClient admin,
+        Guid tenantId,
+        params string[] scopes)
     {
         var response = await admin.PostAsJsonAsync($"/api/tenants/{tenantId}/api-keys", new { name = "tenant-access", scopes });
 

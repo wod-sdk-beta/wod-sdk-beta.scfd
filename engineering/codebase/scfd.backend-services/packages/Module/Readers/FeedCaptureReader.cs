@@ -106,7 +106,10 @@ public sealed class FeedCaptureReader : ICaptureReader
     private static bool HasJsonFeedVersion(JsonElement root) =>
         ReaderSupport.String(root, "version") is "https://jsonfeed.org/version/1" or "https://jsonfeed.org/version/1.1";
 
-    private static Result<CaptureReadResult> ReadJsonFeed(FetchedDocument document, string body, CancellationToken cancellationToken)
+    private static Result<CaptureReadResult> ReadJsonFeed(
+        FetchedDocument document,
+        string body,
+        CancellationToken cancellationToken)
     {
         try
         {

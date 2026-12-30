@@ -8,7 +8,12 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents the done <c>post-tags</c> answer for the post's current title and text.</summary>
-internal sealed record ExtractionTags(string SubjectType, IReadOnlyList<PostTagsDomain> Domains, string? About, string? Timeframe, string? TitleEn)
+internal sealed record ExtractionTags(
+    string SubjectType,
+    IReadOnlyList<PostTagsDomain> Domains,
+    string? About,
+    string? Timeframe,
+    string? TitleEn)
 {
     /// <summary>Gets the primary node, the first when none is marked.</summary>
     internal string? Primary => Domains.FirstOrDefault(domain => domain.Primary)?.Node ?? Domains.FirstOrDefault()?.Node;
@@ -16,8 +21,14 @@ internal sealed record ExtractionTags(string SubjectType, IReadOnlyList<PostTags
 
 /// <summary>Represents the text and structured evidence available for extraction.</summary>
 /// <remarks><c>Visible</c> counts the characters of <c>Text</c> included in the prompt.</remarks>
-internal sealed record ExtractionCorpus(string Text, int Visible, string? Prices, string? Dates, string? Place,
-    string? Attributes = null, PostPrice? ListedPrice = null)
+internal sealed record ExtractionCorpus(
+    string Text,
+    int Visible,
+    string? Prices,
+    string? Dates,
+    string? Place,
+    string? Attributes = null,
+    PostPrice? ListedPrice = null)
 {
     /// <summary>Initializes a corpus with no structured variables.</summary>
     internal ExtractionCorpus(string text, int visible) : this(text, visible, null, null, null, null)
@@ -49,7 +60,10 @@ internal static partial class PostExtractionContent
 
     /// <summary>Builds the quote corpus: the scrubbed title and text plus the prompt's structured renders.</summary>
     /// <remarks>A single captured asking price can serve as evidence for a listing price.</remarks>
-    internal static ExtractionCorpus Corpus(PostEnvelope envelope, ListingFieldMaps maps, int maxTextChars)
+    internal static ExtractionCorpus Corpus(
+        PostEnvelope envelope,
+        ListingFieldMaps maps,
+        int maxTextChars)
     {
         string title = PostTagsContent.Title(envelope);
         string text = PhoneScrub.Apply(envelope.Text) ?? "";
@@ -62,7 +76,11 @@ internal static partial class PostExtractionContent
     }
 
     /// <summary>Builds the post and tag variables; an absent value reads <c>unknown</c> or <c>none</c>.</summary>
-    internal static Dictionary<string, string?> Variables(PostEnvelope envelope, string? sourceCategory, ExtractionTags tags, int maxTextChars,
+    internal static Dictionary<string, string?> Variables(
+        PostEnvelope envelope,
+        string? sourceCategory,
+        ExtractionTags tags,
+        int maxTextChars,
         DateTimeOffset? firstSeen = null) => new()
     {
         ["title"] = PostTagsContent.Title(envelope),
@@ -90,8 +108,15 @@ internal static partial class PostExtractionContent
     /// <param name="maxTextChars">How much of the text the prompt receives.</param>
     /// <param name="firstSeen">The post's first capture, which bounds an unknown publication date.</param>
     /// <param name="section">The post's section: its catalog key, else its name; empty when none.</param>
-    internal static Dictionary<string, string?> VariablesFor(string useCase, PostEnvelope envelope, ListingFieldMaps maps, string? sourceCategory, ExtractionTags tags,
-        int maxTextChars, DateTimeOffset? firstSeen = null, string? section = null)
+    internal static Dictionary<string, string?> VariablesFor(
+        string useCase,
+        PostEnvelope envelope,
+        ListingFieldMaps maps,
+        string? sourceCategory,
+        ExtractionTags tags,
+        int maxTextChars,
+        DateTimeOffset? firstSeen = null,
+        string? section = null)
     {
         var variables = Variables(envelope, sourceCategory, tags, maxTextChars, firstSeen);
         if (useCase == PostExtractionConstants.EventUseCase)

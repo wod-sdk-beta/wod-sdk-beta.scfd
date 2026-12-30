@@ -34,7 +34,10 @@ public sealed class ModulePostDeliveryConformanceTests : PostDeliveryBrokerConfo
     protected override IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
-    protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
+    protected override Task<Guid> AddRunAsync(
+        Guid contentSourceId,
+        Guid pipelineId,
+        WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
     protected override Task AnswerTagsAsync(Guid postId) => PostStoreSteps.AnswerTagsAsync(scope.ServiceProvider, postId);
     public void Dispose() => scope.Dispose();
 }
@@ -49,7 +52,10 @@ public sealed class ClientPostDeliveryConformanceTests(PostClientFixture fixture
     protected override IPostBroker Posts => fixture.Services.GetRequiredService<IPostBroker>();
     protected override IDeliveryBroker Delivery => fixture.Services.GetRequiredService<IDeliveryBroker>();
     protected override IUtcClock Clock => new UtcClock(fixture.Clock);
-    protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
+    protected override Task<Guid> AddRunAsync(
+        Guid contentSourceId,
+        Guid pipelineId,
+        WorkType type) => PostStoreSteps.AddRunAsync(fixture.ConnectionString, pipelineId, type, Clock);
     protected override async Task AnswerTagsAsync(Guid postId)
     {
         await using var scope = fixture.HostServices.CreateAsyncScope();
@@ -68,7 +74,10 @@ public sealed class FakePostDeliveryConformanceTests : PostDeliveryBrokerConform
     protected override IPostBroker Posts => PostStore;
     protected override IDeliveryBroker Delivery => DeliveryStore;
     protected override IUtcClock Clock => SystemUtcClock.Instance;
-    protected override Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type)
+    protected override Task<Guid> AddRunAsync(
+        Guid contentSourceId,
+        Guid pipelineId,
+        WorkType type)
     {
         var run = Guid.CreateVersion7();
         PostStore.RegisterRun(run, contentSourceId, pipelineId, type);
@@ -86,7 +95,11 @@ public sealed class FakePostDeliveryConformanceTests : PostDeliveryBrokerConform
 /// <summary>Takes the steps no contract call offers in a PostgreSQL store: a finished run and a tag answer.</summary>
 internal static class PostStoreSteps
 {
-    internal static async Task<Guid> AddRunAsync(string connectionString, Guid pipelineId, WorkType type, IUtcClock clock)
+    internal static async Task<Guid> AddRunAsync(
+        string connectionString,
+        Guid pipelineId,
+        WorkType type,
+        IUtcClock clock)
     {
         var now = clock.UtcNow;
         var run = new RunModel { Id = Guid.CreateVersion7(now), PipelineId = pipelineId, Type = type, Status = RunStatus.Completed, QueuedAtUtc = now, StartedAtUtc = now, FinishedAtUtc = now };

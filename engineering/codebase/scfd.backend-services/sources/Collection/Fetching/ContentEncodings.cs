@@ -14,7 +14,10 @@ internal sealed class ContentDecoder : IAsyncDisposable
     private readonly MeteredStream wire;
     private readonly bool gzip;
 
-    private ContentDecoder(Stream stream, MeteredStream wire, bool gzip)
+    private ContentDecoder(
+        Stream stream,
+        MeteredStream wire,
+        bool gzip)
     {
         Stream = stream;
         this.wire = wire;
@@ -32,7 +35,10 @@ internal sealed class ContentDecoder : IAsyncDisposable
     /// <param name="wire">The raw, metered response stream; the decoder leaves it open.</param>
     /// <param name="decoder">The decoder; null when no encoding is named.</param>
     /// <returns>False for any other encoding, or a stacked list of encodings.</returns>
-    internal static bool TryOpen(HttpContentHeaders headers, MeteredStream wire, out ContentDecoder? decoder)
+    internal static bool TryOpen(
+        HttpContentHeaders headers,
+        MeteredStream wire,
+        out ContentDecoder? decoder)
     {
         string[] encodings = [.. headers.ContentEncoding];
         decoder = null;
@@ -128,10 +134,17 @@ internal sealed class BrotliDecodingStream(Stream wire) : Stream
         return 0;
     }
 
-    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+    public override Task<int> ReadAsync(
+        byte[] buffer,
+        int offset,
+        int count,
+        CancellationToken cancellationToken) =>
         ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
 
-    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override int Read(
+        byte[] buffer,
+        int offset,
+        int count) => throw new NotSupportedException();
 
     public override void Flush()
     {
@@ -141,7 +154,10 @@ internal sealed class BrotliDecodingStream(Stream wire) : Stream
 
     public override void SetLength(long value) => throw new NotSupportedException();
 
-    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override void Write(
+        byte[] buffer,
+        int offset,
+        int count) => throw new NotSupportedException();
 
     protected override void Dispose(bool disposing)
     {

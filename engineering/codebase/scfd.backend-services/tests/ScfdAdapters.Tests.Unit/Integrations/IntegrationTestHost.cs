@@ -48,7 +48,10 @@ internal sealed class IntegrationTestHost
         return route;
     }
 
-    internal void AddSession(string id, string value, TimeSpan? lifetime = null)
+    internal void AddSession(
+        string id,
+        string value,
+        TimeSpan? lifetime = null)
     {
         Options.Sessions.Add(new AccountSessionOptions
         {
@@ -81,7 +84,11 @@ internal sealed class StubHttpFactory : IHttpClientFactory
     }
 }
 
-internal sealed record ObservedRequest(Uri Uri, HttpMethod Method, IReadOnlyDictionary<string, string> Headers, string? Body);
+internal sealed record ObservedRequest(
+    Uri Uri,
+    HttpMethod Method,
+    IReadOnlyDictionary<string, string> Headers,
+    string? Body);
 
 internal sealed class CallbackHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send, Action? disposed = null) : HttpMessageHandler
 {

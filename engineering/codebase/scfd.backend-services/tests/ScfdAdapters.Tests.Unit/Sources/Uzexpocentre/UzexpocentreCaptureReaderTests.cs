@@ -22,7 +22,10 @@ public sealed class UzexpocentreCaptureReaderTests
     [InlineData("12-14.10", "2025-10-12", "2025-10-14")]
     [InlineData("29.09-01.10", "2025-09-29", "2025-10-01")]
     [InlineData("28.12-03.01", "2025-12-28", "2026-01-03")]
-    public async Task Read_ShouldBindDayAndMonthRangesToThePrintedCalendarYear(string rawDate, string start, string end)
+    public async Task Read_ShouldBindDayAndMonthRangesToThePrintedCalendarYear(
+        string rawDate,
+        string start,
+        string end)
     {
         Capture capture = (await Read(Page(2025, Row("7.", "Textile fair", rawDate)))).Captures.Single();
         JsonElement node = capture.Structured.Single();
@@ -94,7 +97,10 @@ public sealed class UzexpocentreCaptureReaderTests
         "Ministry of fixtures", "http://www.organizer.example/")]
     [InlineData("<p>Fixturemesse Fixturemesse@organizer.example +00000 000-00-00</p>", "Fixturemesse", null)]
     [InlineData("<p>&laquo;Fixture Fashion week&raquo; Co Ltd.</p>", "«Fixture Fashion week» Co Ltd.", null)]
-    public async Task Read_ShouldKeepPrintedContactsOutOfTheOrganizerName(string cell, string name, string? url)
+    public async Task Read_ShouldKeepPrintedContactsOutOfTheOrganizerName(
+        string cell,
+        string name,
+        string? url)
     {
         // Live organizer cells (2026-11-17) with synthetic contacts: the name once read "NAME +phone email site".
         string row = $"<tr><td>2.</td><td>Textile fair</td><td>{cell}</td><td>08-10.09</td><td>№№1,2</td></tr>";
@@ -250,5 +256,8 @@ public sealed class UzexpocentreCaptureReaderTests
     private static string Table(string rows) => "<table><tbody><tr><td>№</td><td>Topic</td><td>Organizer</td><td>Date</td><td>Venue (Pavilion №)</td></tr>"
         + rows + "</tbody></table>";
 
-    private static string Row(string number, string title, string dates) => $"<tr><td>{number}</td><td>{title}</td><td>Fixture organizer</td><td>{dates}</td><td>Pavilion 1</td></tr>";
+    private static string Row(
+        string number,
+        string title,
+        string dates) => $"<tr><td>{number}</td><td>{title}</td><td>Fixture organizer</td><td>{dates}</td><td>Pavilion 1</td></tr>";
 }

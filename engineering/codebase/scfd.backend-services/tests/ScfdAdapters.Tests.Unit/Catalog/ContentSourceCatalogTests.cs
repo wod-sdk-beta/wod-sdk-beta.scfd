@@ -185,7 +185,11 @@ public sealed class ContentSourceCatalogTests
 
         public Task<IReadOnlySet<string>> OffKeysAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlySet<string>>(Off);
 
-        public Task RecordSetUpAsync(string entryKey, IReadOnlyCollection<Guid> contentSourceIds, bool overrideOff, CancellationToken cancellationToken = default)
+        public Task RecordSetUpAsync(
+            string entryKey,
+            IReadOnlyCollection<Guid> contentSourceIds,
+            bool overrideOff,
+            CancellationToken cancellationToken = default)
         {
             SetUps.Add((entryKey, contentSourceIds, overrideOff));
             return Task.CompletedTask;

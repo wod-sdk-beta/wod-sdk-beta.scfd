@@ -9,8 +9,13 @@ internal interface IPostSearchService
 {
     /// <summary>Starts a ranked search. A null tenant denotes the operator.</summary>
     Task<Result<PostSearchResult>> StartSearchAsync(
-        PostSearchStartQuery query, Guid? tenantId, CancellationToken cancellationToken);
+        PostSearchStartQuery query,
+        Guid? tenantId,
+        CancellationToken cancellationToken);
 
     /// <summary>Reads a page from a search in its original tenant link.</summary>
-    Task<Result<PostSearchResult>> ReadSavedPageAsync(PostSearchReadSavedPageQuery query, Guid? tenantId, CancellationToken cancellationToken);
+    Task<Result<PostSearchResult>> ReadSavedPageAsync(
+        PostSearchReadSavedPageQuery query,
+        Guid? tenantId,
+        CancellationToken cancellationToken);
 }

@@ -276,7 +276,10 @@ public sealed class TelegramPreviewCaptureReaderTests
         return read.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;
     }
 
-    private static FetchedDocument Document(string html, string url = "https://t.me/s/demo_channel", string? contentType = "text/html; charset=utf-8") => new()
+    private static FetchedDocument Document(
+        string html,
+        string url = "https://t.me/s/demo_channel",
+        string? contentType = "text/html; charset=utf-8") => new()
     {
         RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType,
         Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new(2026, 11, 21, 8, 0, 0, TimeSpan.Zero),
@@ -290,12 +293,29 @@ public sealed class TelegramPreviewCaptureReaderTests
         </section></div></main></body></html>
         """;
 
-    private static string Message(long id, string? text, string? time = "2026-11-18T09:30:00+00:00", int views = 10, string clock = "09:30",
-        bool edited = false, string media = "", string extra = "", string user = Channel) =>
+    private static string Message(
+        long id,
+        string? text,
+        string? time = "2026-11-18T09:30:00+00:00",
+        int views = 10,
+        string clock = "09:30",
+        bool edited = false,
+        string media = "",
+        string extra = "",
+        string user = Channel) =>
         MessageBlock($"{user}/{id}", text, time, views, clock, edited, media, extra, user, id);
 
-    private static string MessageBlock(string post, string? text, string? time = "2026-11-18T09:30:00+00:00", int views = 10, string clock = "09:30",
-        bool edited = false, string media = "", string extra = "", string user = Channel, long id = 1) => $"""
+    private static string MessageBlock(
+        string post,
+        string? text,
+        string? time = "2026-11-18T09:30:00+00:00",
+        int views = 10,
+        string clock = "09:30",
+        bool edited = false,
+        string media = "",
+        string extra = "",
+        string user = Channel,
+        long id = 1) => $"""
         <div class="tgme_widget_message_wrap js-widget_message_wrap"><div class="tgme_widget_message text_not_supported_wrap js-widget_message" data-post="{post}" data-view="opaque">
           <div class="tgme_widget_message_user"><a href="https://t.me/{user}"><i class="tgme_widget_message_user_photo bgcolor1" data-content="D"><img src="https://cdn4.telesco.pe/file/avatar.jpg"></i></a></div>
           <div class="tgme_widget_message_bubble">

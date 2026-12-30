@@ -16,6 +16,15 @@ namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 /// <param name="Model">The optional model route for this processor.</param>
 /// <param name="Trace">The operation recorder for the worker claim.</param>
 /// <param name="PromptVersion">The prompt version frozen in the run's stage settings.</param>
-public sealed record CaptureProcessInput(ContentSourceModel ContentSource, Guid PostId, Guid LinkId, Guid CaptureId,
-    string? Title, string? Text, PostLanguage? Language, IReadOnlyDictionary<string, JsonElement> Extras,
-    string? Model, ICaptureProcessTrace Trace, int? PromptVersion = null);
+public sealed record CaptureProcessInput(
+    ContentSourceModel ContentSource,
+    Guid PostId,
+    Guid LinkId,
+    Guid CaptureId,
+    string? Title,
+    string? Text,
+    PostLanguage? Language,
+    IReadOnlyDictionary<string, JsonElement> Extras,
+    string? Model,
+    ICaptureProcessTrace Trace,
+    int? PromptVersion = null);

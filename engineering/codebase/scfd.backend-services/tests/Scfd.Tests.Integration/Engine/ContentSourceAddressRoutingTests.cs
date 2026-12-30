@@ -119,7 +119,11 @@ public sealed class ContentSourceAddressRoutingTests
         fixture.Adapter.Calls.Should().BeEmpty();
     }
 
-    private sealed class Fixture(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock,
+    private sealed class Fixture(
+        ServiceProvider provider,
+        AsyncServiceScope scope,
+        TestDatabase database,
+        FakeTimeProvider clock,
         PublisherAdapter adapter) : IAsyncDisposable
     {
         internal PublisherAdapter Adapter { get; } = adapter;
@@ -149,7 +153,10 @@ public sealed class ContentSourceAddressRoutingTests
             return new(provider, scope, database, clock, adapter);
         }
 
-        internal async Task<PipelineModel> RegisterAsync(string handle, bool restrict = false, string? url = null)
+        internal async Task<PipelineModel> RegisterAsync(
+            string handle,
+            bool restrict = false,
+            string? url = null)
         {
             var source = Data(await Registry.Declarer(provider).DeclareContentSourceAsync(new()
             {
@@ -204,7 +211,10 @@ public sealed class ContentSourceAddressRoutingTests
             Steps = [new() { Key = StepKey, RoleType = StepRoleType.Enumerate, Requires = new() { MinDelay = MinimumDelay } }],
             Plans = new Dictionary<WorkType, IReadOnlyList<string>> { [WorkType.Capture] = [StepKey] },
         };
-        public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
+        public async Task<StepResult> ExecuteAsync(
+            StepItem item,
+            IStepContext context,
+            CancellationToken cancellationToken = default)
         {
             await using var lease = await context.AcquireRequestAsync(cancellationToken);
 

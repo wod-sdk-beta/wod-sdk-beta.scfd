@@ -11,7 +11,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 internal static class PostgresPostDuplicateRepository
 {
     /// <summary>Deletes the link's duplicate rows, as a copy or a reference; returns the copies deleted.</summary>
-    internal static async Task<List<Guid>> DeleteForLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct)
+    internal static async Task<List<Guid>> DeleteForLinkAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        CancellationToken ct)
     {
         return await connection.ListAsync(transaction, """
             DELETE FROM scfd.post_duplicates
@@ -21,8 +25,15 @@ internal static class PostgresPostDuplicateRepository
     }
 
     /// <summary>Records the link as a copy of the reference link.</summary>
-    internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid referenceLinkId,
-        PostDuplicateMatchType match, float score, DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> InsertAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        Guid referenceLinkId,
+        PostDuplicateMatchType match,
+        float score,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_duplicates (link_id,reference_link_id,match,similarity,matched_at)
             VALUES (@link,@reference,@match,@score,@now)
@@ -30,7 +41,11 @@ internal static class PostgresPostDuplicateRepository
             ("match", SnakeCaseEnum<PostDuplicateMatchType>.ToText(match)), ("score", score), ("now", now));
 
     /// <summary>Reads the link's reading (its fields) when the link is live and primary, alternate or a copy.</summary>
-    internal static async Task<string?> ReadReadingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, CancellationToken ct)
+    internal static async Task<string?> ReadReadingAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        CancellationToken ct)
     {
         await using var read = connection.Command(transaction, """
             SELECT r.fields::text
@@ -42,8 +57,16 @@ internal static class PostgresPostDuplicateRepository
     }
 
     /// <summary>Reads the link's candidates, best first: equal projection hash, similar text, given links.</summary>
-    internal static Task<List<DuplicateCandidateModel>> ReadCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId,
-        Guid[] givenLinkIds, string textPrefix, bool isTextSearched, float similarityFloor, int limit, CancellationToken ct) =>
+    internal static Task<List<DuplicateCandidateModel>> ReadCandidatesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        Guid[] givenLinkIds,
+        string textPrefix,
+        bool isTextSearched,
+        float similarityFloor,
+        int limit,
+        CancellationToken ct) =>
         connection.ListAsync(transaction, """
             WITH incoming AS MATERIALIZED (
                 SELECT l.id,l.url_key,l.post_id,l.latest_content_hash,r.match_key
@@ -84,15 +107,25 @@ internal static class PostgresPostDuplicateRepository
             }, ct, ("link", linkId), ("given", givenLinkIds), ("text", textPrefix), ("searched", isTextSearched), ("floor", similarityFloor), ("limit", limit));
 
     /// <summary>Reads whether any of the posts is in a merge that was not undone.</summary>
-    internal static async Task<bool> HasOpenMergeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid[] postIds, CancellationToken ct) =>
+    internal static async Task<bool> HasOpenMergeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid[] postIds,
+        CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.post_merges WHERE undone_at IS NULL
             AND (survivor_id=ANY(@posts) OR loser_id=ANY(@posts)) LIMIT 1
             """, ct, ("posts", postIds)) is not null;
 
     /// <summary>Merges the loser's links into the survivor, marks it merged and drops their keep-apart pair.</summary>
-    internal static Task<int> MergeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid mergeId, Guid survivorId, Guid loserId,
-        DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> MergeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid mergeId,
+        Guid survivorId,
+        Guid loserId,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_merges(id,survivor_id,loser_id,link_ids,created_at)
             SELECT @merge,@survivor,@loser,array_agg(id),@now FROM scfd.post_links WHERE post_id=@loser;
@@ -102,7 +135,11 @@ internal static class PostgresPostDuplicateRepository
             """, ct, ("merge", mergeId), ("survivor", survivorId), ("loser", loserId), ("now", now));
 
     /// <summary>Reads a merge.</summary>
-    internal static async Task<PostMergeLinksModel?> ReadMergeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid mergeId, CancellationToken ct)
+    internal static async Task<PostMergeLinksModel?> ReadMergeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid mergeId,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction,
             "SELECT survivor_id,loser_id,link_ids,undone_at IS NOT NULL FROM scfd.post_merges WHERE id=@id",
@@ -118,8 +155,15 @@ internal static class PostgresPostDuplicateRepository
     }
 
     /// <summary>Returns the merged links to the loser, marks the merge undone and keeps the two posts apart.</summary>
-    internal static Task<int> UnmergeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid mergeId, Guid survivorId, Guid loserId,
-        Guid[] linkIds, DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> UnmergeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid mergeId,
+        Guid survivorId,
+        Guid loserId,
+        Guid[] linkIds,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             UPDATE scfd.post_links SET post_id=@loser WHERE id=ANY(@links);
             UPDATE scfd.posts SET merged_into=NULL WHERE id=@loser;

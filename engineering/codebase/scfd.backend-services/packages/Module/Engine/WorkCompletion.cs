@@ -40,7 +40,9 @@ internal sealed class WorkCompletion(
         int? httpStatus,
         StepTrace trace,
         int? storeOperation,
-        CancellationToken ct, bool retryProcessing, bool resumableCapture)
+        CancellationToken ct,
+        bool retryProcessing,
+        bool resumableCapture)
     {
         // Read before the completion holds a connection or a lock: under the posts lock it must never wait for a second one.
         ContentSourceSettingsEntity? source = readings.Count > 0 ? await posts.ReadSettingsAsync(claim.Item.ContentSourceId, ct) : null;
@@ -170,8 +172,13 @@ internal sealed class WorkCompletion(
     }
 
     /// <summary>Ends the deferral of a result that waiting longer would not help; any other result stays as it is.</summary>
-    private async Task<StepResult> SettleDeferralAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
-        StepResult result, DateTimeOffset now, CancellationToken ct)
+    private async Task<StepResult> SettleDeferralAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkClaim claim,
+        StepResult result,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         // A page that takes all of a second run's requests is out of any run's reach: it fails, or it would stop every run.
         int maxRequests = claim.Frozen.Pipeline.Limits.MaxRequests ?? options.Value.MaxRequests;
@@ -189,9 +196,16 @@ internal sealed class WorkCompletion(
     }
 
     /// <summary>Saves the captures the run still has room for; a page whose every capture is refused throws.</summary>
-    private async Task<SavedReadings> SaveReadingsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
-        StepResult result, ContentSourceSettingsEntity? source, IReadOnlyList<(Capture Capture, PostEnvelope Envelope)> readings, int used,
-        StepTrace trace, CancellationToken ct)
+    private async Task<SavedReadings> SaveReadingsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkClaim claim,
+        StepResult result,
+        ContentSourceSettingsEntity? source,
+        IReadOnlyList<(Capture Capture, PostEnvelope Envelope)> readings,
+        int used,
+        StepTrace trace,
+        CancellationToken ct)
     {
         int captured = 0;
         int created = 0;
@@ -234,8 +248,13 @@ internal sealed class WorkCompletion(
     }
 
     /// <summary>Records what a result says of its links, but for those whose capture was not saved.</summary>
-    private async Task ObserveLinksAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim, StepResult result,
-        HashSet<string> savedKeys, CancellationToken ct)
+    private async Task ObserveLinksAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkClaim claim,
+        StepResult result,
+        HashSet<string> savedKeys,
+        CancellationToken ct)
     {
         foreach (LinkObservation observation in result.Links)
         {
@@ -258,8 +277,13 @@ internal sealed class WorkCompletion(
 
     /// <summary>Queues what a result found next, up to the run's budget, and says when a limit left some out.</summary>
     /// <returns>How many targets were queued.</returns>
-    private async Task<int> AdmitTargetsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
-        IReadOnlyList<StepTarget> targets, DateTimeOffset now, CancellationToken ct)
+    private async Task<int> AdmitTargetsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkClaim claim,
+        IReadOnlyList<StepTarget> targets,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         int discovered = 0;
         int max = (claim.Frozen.Pipeline.Limits.MaxItems ?? options.Value.MaxItems)
@@ -293,8 +317,16 @@ internal sealed class WorkCompletion(
 
     /// <summary>Pauses the claim's lane on its host, or clears what earlier failures left there.</summary>
     /// <returns>When the item is asked again, null when it is not, and whether the result pauses the host.</returns>
-    private async Task<(DateTimeOffset? ResumeAt, bool PausesHost)> SettleHostAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        WorkClaim claim, StepResult result, int? httpStatus, bool isNotYet, bool resumableCapture, RunReasonType? limit, DateTimeOffset now,
+    private async Task<(DateTimeOffset? ResumeAt, bool PausesHost)> SettleHostAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkClaim claim,
+        StepResult result,
+        int? httpStatus,
+        bool isNotYet,
+        bool resumableCapture,
+        RunReasonType? limit,
+        DateTimeOffset now,
         CancellationToken ct)
     {
         bool rateLimitedCapture = resumableCapture && result.OutcomeType == FetchOutcomeType.RateLimited;
@@ -316,8 +348,16 @@ internal sealed class WorkCompletion(
 
     /// <summary>Ends the run's open work at a limit or its host's refusal, then pauses or finishes the run.</summary>
     /// <returns>The run's verdict, or null when this call did not finish it.</returns>
-    private async Task<string?> EndRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim, StepResult result,
-        RunReasonType? limit, bool stopForHost, bool isPaused, DateTimeOffset now, CancellationToken ct)
+    private async Task<string?> EndRunAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkClaim claim,
+        StepResult result,
+        RunReasonType? limit,
+        bool stopForHost,
+        bool isPaused,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         if (await PostgresWorkItemRepository.HasOpenAsync(connection, transaction, claim.Item.RunId, ct))
             limit ??= (await LimitAsync(connection, transaction, claim, now, ct)).Limit;
@@ -339,8 +379,13 @@ internal sealed class WorkCompletion(
 
     /// <summary>Saves one capture under a savepoint, so a capture the store refuses rolls back alone.</summary>
     /// <returns>What was saved, or why the store refused it.</returns>
-    private async Task<(CaptureSaveResult? Saved, Exception? Refusal)> SaveCaptureAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, StepItem item, ContentSourceSettingsEntity? source, Capture capture, PostEnvelope envelope,
+    private async Task<(CaptureSaveResult? Saved, Exception? Refusal)> SaveCaptureAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
+        ContentSourceSettingsEntity? source,
+        Capture capture,
+        PostEnvelope envelope,
         CancellationToken ct)
     {
         await transaction.SaveAsync(CaptureSavepoint, ct);
@@ -398,8 +443,14 @@ internal sealed class WorkCompletion(
         return (null, saved);
     }
 
-    private static async Task<DateTimeOffset?> RateLimitedCaptureResumeAtAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, WorkClaim claim, TimeSpan? delay, bool gated, DateTimeOffset now, CancellationToken ct)
+    private static async Task<DateTimeOffset?> RateLimitedCaptureResumeAtAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkClaim claim,
+        TimeSpan? delay,
+        bool gated,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         DateTimeOffset? until = await PostgresHostRepository.ReadResumeAtAsync(connection, transaction, claim.Item.HostKey, claim.Item.Lane,
             claim.Item.WorkItemId, delay is { } wait ? now + wait : null, MaxRateLimitResumesPerItem, gated, ct);
@@ -464,8 +515,14 @@ internal sealed class WorkCompletion(
     /// <param name="Keys">The external keys of the captures saved.</param>
     /// <param name="Refusals">Why each refused capture was refused.</param>
     /// <param name="IsCutShort">Whether the item limit left captures out.</param>
-    private sealed record SavedReadings(int Captured, int Created, int Unchanged, Guid? DetailLink, HashSet<string> Keys,
-        IReadOnlyList<Exception> Refusals, bool IsCutShort)
+    private sealed record SavedReadings(
+        int Captured,
+        int Created,
+        int Unchanged,
+        Guid? DetailLink,
+        HashSet<string> Keys,
+        IReadOnlyList<Exception> Refusals,
+        bool IsCutShort)
     {
         /// <summary>Holds what a result without a page to save leaves.</summary>
         internal static readonly SavedReadings None = new(0, 0, 0, null, [], [], false);

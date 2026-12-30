@@ -7,7 +7,11 @@ using WoD.Sdk.Beta.Be.Scfd.Sources;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Reprocessing;
 
 /// <summary>Represents which posts a re-run or sample reads: named posts, listed sources or all sources.</summary>
-internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Guid>? ContentSourceIds, DateTimeOffset? SinceUtc, int? PromptBefore)
+internal sealed record RerunScope(
+    IReadOnlyList<Guid>? PostIds,
+    IReadOnlyList<Guid>? ContentSourceIds,
+    DateTimeOffset? SinceUtc,
+    int? PromptBefore)
 {
     /// <summary>Gets whether an operator named the posts: extraction takes any post tagged with its type.</summary>
     internal bool IsNamed => PostIds is { Count: > 0 };
@@ -21,10 +25,17 @@ internal sealed record RerunScope(IReadOnlyList<Guid>? PostIds, IReadOnlyList<Gu
 }
 
 /// <summary>Represents one post a run's scope holds: its revision and content as found, and its sources' mode.</summary>
-internal sealed record ScopedPost(Guid PostId, int Revision, byte[] ContentHash, ModelProcessingModeType ModeType);
+internal sealed record ScopedPost(
+    Guid PostId,
+    int Revision,
+    byte[] ContentHash,
+    ModelProcessingModeType ModeType);
 
 /// <summary>Represents one post a sample drew: its id, revision and, when asked for, its current done answer.</summary>
-internal sealed record SampledPost(Guid PostId, int Revision, string? Current);
+internal sealed record SampledPost(
+    Guid PostId,
+    int Revision,
+    string? Current);
 
 /// <summary>Holds the SQL of re-runs and eval-set samples over <c>scfd.processing_runs</c> and the queue.</summary>
 internal static class PostgresReprocessingRepository
@@ -49,8 +60,11 @@ internal static class PostgresReprocessingRepository
     }
 
     /// <summary>Reads the use cases a run asked for and whether it named posts; none for an unknown run.</summary>
-    internal static async Task<(IReadOnlyList<string> UseCases, bool IsNamed)> AskedAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        Guid runId, CancellationToken ct)
+    internal static async Task<(IReadOnlyList<string> UseCases, bool IsNamed)> AskedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid runId,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, "SELECT use_cases,scope FROM scfd.processing_runs WHERE id=@run",
             ("run", runId));
@@ -60,8 +74,15 @@ internal static class PostgresReprocessingRepository
     }
 
     /// <summary>Records a run before its rows queue.</summary>
-    internal static Task InsertRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, IReadOnlyList<string> useCases,
-        RerunScope scope, string? requestedBy, DateTimeOffset now, CancellationToken ct) =>
+    internal static Task InsertRunAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        IReadOnlyList<string> useCases,
+        RerunScope scope,
+        string? requestedBy,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.processing_runs(id,use_cases,scope,content_source_ids,post_ids,since,prompt_before,requested_by,created_at)
             VALUES(@run,@useCases,@scope,@sources,@posts,@since,@before,@by,@now)
@@ -69,14 +90,23 @@ internal static class PostgresReprocessingRepository
             ("posts", (scope.PostIds ?? []).ToArray()), ("since", scope.SinceUtc), ("before", scope.PromptBefore), ("by", requestedBy), ("now", now));
 
     /// <summary>Stores the counts a run queued with.</summary>
-    internal static Task SaveCountsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
-        IReadOnlyDictionary<string, PostRerunCounts> counts, CancellationToken ct) =>
+    internal static Task SaveCountsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        IReadOnlyDictionary<string, PostRerunCounts> counts,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, "UPDATE scfd.processing_runs SET counts=CAST(@counts AS jsonb) WHERE id=@run", ct,
             ("run", runId), ("counts", PostgresPostTagsRepository.Json(counts)));
 
     /// <summary>Finds the posts a run's scope holds for one use case, whatever their sources' mode; no lock.</summary>
-    internal static async Task<IReadOnlyList<ScopedPost>> FindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        RerunScope scope, string useCase, IReadOnlyList<PostExtractionWant> wanted, CancellationToken ct)
+    internal static async Task<IReadOnlyList<ScopedPost>> FindAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        RerunScope scope,
+        string useCase,
+        IReadOnlyList<PostExtractionWant> wanted,
+        CancellationToken ct)
     {
         string hash = PostTagsContent.SqlHash("p.base");
         bool tagging = useCase == PostTagsConstants.UseCase;
@@ -132,8 +162,15 @@ internal static class PostgresReprocessingRepository
     /// <summary>Queues one use case's found posts in a run and counts them; the caller holds the posts lock.</summary>
     /// <remarks>Tags read the text a post has now; an extraction needs the tags of the text it was found by.</remarks>
     /// <returns>The counts, and the posts queued.</returns>
-    internal static async Task<(PostRerunCounts Counts, IReadOnlyList<Guid> Queued)> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid runId, RerunScope scope, string useCase, IReadOnlyList<ScopedPost> found, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<(PostRerunCounts Counts, IReadOnlyList<Guid> Queued)> QueueAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        RerunScope scope,
+        string useCase,
+        IReadOnlyList<ScopedPost> found,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var eligible = found.Where(post => post.ModeType == ModelProcessingModeType.Auto || post.ModeType == ModelProcessingModeType.Manual && scope.IsExplicit).ToList();
         var queued = await connection.ListAsync(transaction, $"""
@@ -161,7 +198,10 @@ internal static class PostgresReprocessingRepository
     /// <summary>Reads a run's record: scope, filters, who asked, when and its counts; null when unknown.</summary>
     internal static async Task<(string Scope, string[] UseCases, DateTimeOffset? Since, int? PromptBefore, string? By, DateTimeOffset At,
         SortedDictionary<string, PostRerunCounts> Counts)?>
-        ReadRunAsync(NpgsqlDataSource dataSource, Guid runId, CancellationToken ct)
+        ReadRunAsync(
+            NpgsqlDataSource dataSource,
+            Guid runId,
+            CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = connection.Command(null, """
@@ -178,8 +218,11 @@ internal static class PostgresReprocessingRepository
     }
 
     /// <summary>Counts a run's queued rows by kind: waiting, held by a worker, and retrying with last errors.</summary>
-    internal static async Task<IReadOnlyDictionary<string, PostRerunProgress>> ProgressAsync(NpgsqlDataSource dataSource, Guid runId,
-        DateTimeOffset now, CancellationToken ct)
+    internal static async Task<IReadOnlyDictionary<string, PostRerunProgress>> ProgressAsync(
+        NpgsqlDataSource dataSource,
+        Guid runId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var errors = new Dictionary<string, Dictionary<string, long>>(StringComparer.Ordinal);
@@ -235,8 +278,15 @@ internal static class PostgresReprocessingRepository
     }
 
     /// <summary>Draws a seeded sample of current posts for an eval set; the same seed draws the same sample.</summary>
-    internal static async Task<IReadOnlyList<SampledPost>> SampleAsync(NpgsqlDataSource dataSource, string useCase, IReadOnlyList<Guid> contentSourceIds,
-        DateTimeOffset? since, int sample, int seed, bool current, CancellationToken ct)
+    internal static async Task<IReadOnlyList<SampledPost>> SampleAsync(
+        NpgsqlDataSource dataSource,
+        string useCase,
+        IReadOnlyList<Guid> contentSourceIds,
+        DateTimeOffset? since,
+        int sample,
+        int seed,
+        bool current,
+        CancellationToken ct)
     {
         string hash = PostTagsContent.SqlHash("p.base");
         bool tagging = useCase == PostTagsConstants.UseCase;

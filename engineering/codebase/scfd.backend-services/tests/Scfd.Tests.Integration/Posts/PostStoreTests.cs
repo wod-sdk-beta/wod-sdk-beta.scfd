@@ -429,7 +429,11 @@ public sealed class PostStoreTests
         (await host.Posts.ListPostsAsync(limit: 2)).ValueOrThrow().Select(post => post.Id).Should().Equal(ids[2], ids[1]);
     }
 
-    internal static Capture Capture(PostHost host, string key, string text, string domain = "mstar.uz") => new()
+    internal static Capture Capture(
+        PostHost host,
+        string key,
+        string text,
+        string domain = "mstar.uz") => new()
     {
         ExternalKey = key, Url = $"https://{domain}/{key}", RequestUrl = $"https://{domain}/{key}", FinalUrl = $"https://{domain}/{key}",
         CapturedAtUtc = host.Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(text), ContentProjection = text, HttpStatus = 200, ContentType = "text/html",

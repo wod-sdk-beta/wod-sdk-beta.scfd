@@ -8,7 +8,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Reads;
 internal sealed class ApiRealEstateSearchBroker(HttpClient http) : IRealEstateSearchBroker
 {
     /// <inheritdoc />
-    public Task<Result<PostSearchResult>> SearchListingsAsync(RealEstateSearchFilter filter, PostSearchQuery query,
+    public Task<Result<PostSearchResult>> SearchListingsAsync(
+        RealEstateSearchFilter filter,
+        PostSearchQuery query,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filter);

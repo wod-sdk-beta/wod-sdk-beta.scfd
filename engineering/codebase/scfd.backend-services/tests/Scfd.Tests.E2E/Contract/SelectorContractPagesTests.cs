@@ -196,9 +196,16 @@ public sealed class SelectorContractPagesTests
 
     private static StringContent Json(object body) => new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
 
-    private static Task<string> CreateAsync(HttpClient client, string path, object body) => PostAsync(client, path, body, HttpStatusCode.Created);
+    private static Task<string> CreateAsync(
+        HttpClient client,
+        string path,
+        object body) => PostAsync(client, path, body, HttpStatusCode.Created);
 
-    private static async Task<string> PostAsync(HttpClient client, string path, object body, HttpStatusCode expected)
+    private static async Task<string> PostAsync(
+        HttpClient client,
+        string path,
+        object body,
+        HttpStatusCode expected)
     {
         using var response = await client.PostAsync(path, Json(body));
         var content = await response.Content.ReadAsStringAsync();

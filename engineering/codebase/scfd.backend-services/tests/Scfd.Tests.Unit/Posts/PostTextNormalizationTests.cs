@@ -14,7 +14,10 @@ public sealed class PostTextNormalizationTests
     [InlineData(" \u00A0\r\n", "\t\u2029", "")]
     [InlineData("A\u200BB", null, "a\u200Bb")] // A zero width space is no whitespace.
     [InlineData("Cafe\u0301", "open", "caf\u00E9 open")]
-    public void NormalizeText_ShouldLeaveOneSpaceBetweenWords(string? title, string? text, string expected)
+    public void NormalizeText_ShouldLeaveOneSpaceBetweenWords(
+        string? title,
+        string? text,
+        string expected)
     {
         PostDuplicateRules.NormalizeText(Envelope(title, text)).Should().Be(expected);
     }

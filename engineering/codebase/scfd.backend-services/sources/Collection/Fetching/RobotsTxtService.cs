@@ -5,7 +5,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Reads an origin's <c>robots.txt</c> when it is due, keeps its answer and judges pages by it.</summary>
 /// <remarks>Every member runs under the host's lock, which its caller holds.</remarks>
-internal sealed class RobotsTxtService(SourceFetchOptions options, IChallengeDetector challenges, IUtcClock clock, RouteRobotsCache robotsByRoute)
+internal sealed class RobotsTxtService(
+    SourceFetchOptions options,
+    IChallengeDetector challenges,
+    IUtcClock clock,
+    RouteRobotsCache robotsByRoute)
 {
     private readonly FetchRouteClient client = new(options, challenges, clock);
     private readonly HostPacingPolicy pacing = new(options, clock);
@@ -26,13 +30,24 @@ internal sealed class RobotsTxtService(SourceFetchOptions options, IChallengeDet
     /// <param name="answer">The kept answer; null when there is none.</param>
     /// <param name="gap">The host's gap, which lengthens how long rules are kept.</param>
     /// <param name="now">The current time.</param>
-    internal Uri? NextRead(string origin, RobotsAnswer? answer, TimeSpan gap, DateTimeOffset now) =>
+    internal Uri? NextRead(
+        string origin,
+        RobotsAnswer? answer,
+        TimeSpan gap,
+        DateTimeOffset now) =>
         answer is null || answer.CachedAt + Lifetime(answer, gap) <= now ? new Uri(origin + "/robots.txt") : answer.RedirectsTo;
 
     /// <summary>Judges a page by the origin's kept answer; a server error pauses the host.</summary>
     /// <returns>The refusal that ends the fetch, or null when the rules allow the page.</returns>
-    internal HttpResponseMessage? Refuse(RunningFetch fetch, Uri uri, FetchHostState state, RobotsAnswer answer, RobotsRules rules, bool isShared,
-        TimeSpan gap, DateTimeOffset now)
+    internal HttpResponseMessage? Refuse(
+        RunningFetch fetch,
+        Uri uri,
+        FetchHostState state,
+        RobotsAnswer answer,
+        RobotsRules rules,
+        bool isShared,
+        TimeSpan gap,
+        DateTimeOffset now)
     {
         if (answer.Status >= 500)
         {
@@ -56,8 +71,14 @@ internal sealed class RobotsTxtService(SourceFetchOptions options, IChallengeDet
 
     /// <summary>Sends one robots request and keeps its answer, or the redirect the next turn follows.</summary>
     /// <returns>The refusal that ends the fetch, or null when the answer was kept.</returns>
-    internal async Task<HttpResponseMessage?> ReadAsync(RunningFetch fetch, Uri target, string origin, RobotsAnswer? followed,
-        IDictionary<string, RobotsAnswer> robots, FetchHostState state, CancellationToken cancellationToken)
+    internal async Task<HttpResponseMessage?> ReadAsync(
+        RunningFetch fetch,
+        Uri target,
+        string origin,
+        RobotsAnswer? followed,
+        IDictionary<string, RobotsAnswer> robots,
+        FetchHostState state,
+        CancellationToken cancellationToken)
     {
         var route = fetch.Route!;
 

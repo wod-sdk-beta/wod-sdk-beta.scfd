@@ -99,7 +99,10 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     }
 
     /// <inheritdoc />
-    public Task<Result<IssuedApiKeyModel>> IssueApiKeyAsync(Guid tenantId, ApiKeyIssue issue, CancellationToken cancellationToken = default)
+    public Task<Result<IssuedApiKeyModel>> IssueApiKeyAsync(
+        Guid tenantId,
+        ApiKeyIssue issue,
+        CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
@@ -152,7 +155,10 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     }
 
     /// <inheritdoc />
-    public Task<Result<ApiKeyModel>> RevokeApiKeyAsync(Guid tenantId, Guid keyId, CancellationToken cancellationToken = default)
+    public Task<Result<ApiKeyModel>> RevokeApiKeyAsync(
+        Guid tenantId,
+        Guid keyId,
+        CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
@@ -230,7 +236,10 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     }
 
     /// <summary>Takes a held key's new name and read method, as the sync does; its settings stay as they are.</summary>
-    private Task<Result<ContentSourceModel>> Redeclare(int held, ContentSourceSpec spec, Guid publisherId)
+    private Task<Result<ContentSourceModel>> Redeclare(
+        int held,
+        ContentSourceSpec spec,
+        Guid publisherId)
     {
         var source = sources[held];
 
@@ -355,7 +364,10 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     }
 
     /// <inheritdoc />
-    public Task<Result<PipelineModel>> UpdatePipelineAsync(Guid pipelineId, PipelineUpdate update, CancellationToken cancellationToken = default)
+    public Task<Result<PipelineModel>> UpdatePipelineAsync(
+        Guid pipelineId,
+        PipelineUpdate update,
+        CancellationToken cancellationToken = default)
     {
         lock (gate)
         {
@@ -502,7 +514,10 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     /// <param name="kind">The schedule row's work kind.</param>
     /// <param name="nextDueAtUtc">The time the row is next due.</param>
     /// <returns>The pipeline; <c>NotFound</c> when no pipeline or row matches.</returns>
-    public Result<PipelineModel> SetNextDue(Guid pipelineId, WorkType kind, DateTimeOffset? nextDueAtUtc)
+    public Result<PipelineModel> SetNextDue(
+        Guid pipelineId,
+        WorkType kind,
+        DateTimeOffset? nextDueAtUtc)
     {
         lock (gate)
         {
@@ -519,7 +534,10 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
         }
     }
 
-    internal Result<PipelineModel> SetPipelineState(Guid pipelineId, PipelineStatus state, PipelinePauseReasonType? pauseReason)
+    internal Result<PipelineModel> SetPipelineState(
+        Guid pipelineId,
+        PipelineStatus state,
+        PipelinePauseReasonType? pauseReason)
     {
         lock (gate)
         {
@@ -548,7 +566,10 @@ public sealed class FakeRegistrationBroker(IUtcClock clock) : IRegistrationBroke
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>Tells whether the scheduler recomputes a row's next due time, as the module's update does.</summary>
-    private static bool IsCadenceChanged(ScheduleModel previous, ScheduleDeclaration spec, PipelineStageOptions? stage) =>
+    private static bool IsCadenceChanged(
+        ScheduleModel previous,
+        ScheduleDeclaration spec,
+        PipelineStageOptions? stage) =>
         previous.ModeType != spec.ModeType || previous.Every != spec.Every || previous.MaxEvery != spec.MaxEvery
         || previous.Cron != spec.Cron?.Trim() || previous.TimeZone != spec.TimeZone
         || previous.Window != spec.Window || previous.IsEnabled != spec.IsEnabled

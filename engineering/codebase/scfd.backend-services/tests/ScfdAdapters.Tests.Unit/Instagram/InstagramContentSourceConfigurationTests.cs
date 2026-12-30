@@ -55,7 +55,12 @@ public sealed class InstagramContentSourceConfigurationTests
     [InlineData("https://www.instagram.com/publisher/", 51, 100, 2000, "Limits.PageSize")]
     [InlineData("https://www.instagram.com/publisher/", 50, 101, 2000, "Limits.MaxPages")]
     [InlineData("https://www.instagram.com/publisher/", 50, 100, 2001, "Limits.MaxItems")]
-    public void ValidatePipeline_ShouldNameTheFieldItRefuses(string url, int pageSize, int maxPages, int maxItems, string field)
+    public void ValidatePipeline_ShouldNameTheFieldItRefuses(
+        string url,
+        int pageSize,
+        int maxPages,
+        int maxItems,
+        string field)
     {
         var result = new InstagramSourceAdapter().ValidatePipeline(ContentSource(), new() { Url = url },
             new() { PageSize = pageSize, MaxPages = maxPages, MaxItems = maxItems });

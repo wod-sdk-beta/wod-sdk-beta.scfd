@@ -19,7 +19,10 @@ public static class TestContentPackages
     /// <param name="publisherName">The publisher's name.</param>
     /// <param name="sources">The specs of the publisher's sources.</param>
     /// <returns>The publisher with a small svg logo and the sources; no organization, brand or binding.</returns>
-    public static ContentPackageDeclaration Build(string publisherKey, string publisherName, IEnumerable<ContentSourceSpec> sources)
+    public static ContentPackageDeclaration Build(
+        string publisherKey,
+        string publisherName,
+        IEnumerable<ContentSourceSpec> sources)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(publisherKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(publisherName);
@@ -43,7 +46,10 @@ public static class TestContentPackages
     /// <returns>The same service collection.</returns>
     /// <remarks>Register each publisher key once: a second package of it fails the sync composition rule.</remarks>
     public static IServiceCollection AddTestContentPackage(
-        this IServiceCollection services, string publisherKey, string publisherName, IEnumerable<ContentSourceSpec> sources)
+        this IServiceCollection services,
+        string publisherKey,
+        string publisherName,
+        IEnumerable<ContentSourceSpec> sources)
     {
         ArgumentNullException.ThrowIfNull(services);
 

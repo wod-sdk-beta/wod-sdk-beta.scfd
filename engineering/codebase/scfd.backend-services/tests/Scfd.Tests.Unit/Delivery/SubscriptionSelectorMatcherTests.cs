@@ -74,7 +74,10 @@ public sealed class SubscriptionSelectorMatcherTests
     [InlineData("clothingstore", "clothing", false)]
     [InlineData("show-fashion", "fashion-show", false)]
     [InlineData("fashion-big-show", "fashion-show", false)]
-    public void Evaluate_ShouldMatchWholeTokens_InCompoundTopics(string topic, string term, bool matches)
+    public void Evaluate_ShouldMatchWholeTokens_InCompoundTopics(
+        string topic,
+        string term,
+        bool matches)
     {
         var selector = new SubscriptionSelector { SubjectTypes = [SubjectType.Event], Topics = [term] };
 
@@ -397,14 +400,21 @@ public sealed class SubscriptionSelectorMatcherTests
         }
     }
 
-    private static void Expect(SelectorEvaluation result, SelectorVerdictType verdict, params string[] clauses)
+    private static void Expect(
+        SelectorEvaluation result,
+        SelectorVerdictType verdict,
+        params string[] clauses)
     {
         result.VerdictType.Should().Be(verdict);
         result.Clauses.Should().Equal(clauses);
     }
 
-    private static SelectorEvaluation Judge(SubscriptionSelector selector, SelectorPostFacts post, string? schema = null,
-        IReadOnlyDictionary<Guid, SelectorSection>? sections = null, IReadOnlyDictionary<string, string>? subscriptionContext = null) =>
+    private static SelectorEvaluation Judge(
+        SubscriptionSelector selector,
+        SelectorPostFacts post,
+        string? schema = null,
+        IReadOnlyDictionary<Guid, SelectorSection>? sections = null,
+        IReadOnlyDictionary<string, string>? subscriptionContext = null) =>
         SubscriptionSelectorMatcher.Evaluate(selector, post, sections ?? NoSections, schema, subscriptionContext ?? NoContext);
 
     /// <summary>Ocharo's shape: events under fashion without beauty, apparel industry, and clothing topics.</summary>

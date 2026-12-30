@@ -56,14 +56,19 @@ internal static partial class PostExtractionDemand
     /// <param name="wanted">The normalized wanted pairs.</param>
     /// <param name="subjectType">The post's subject type.</param>
     /// <param name="domains">The post's taxonomy nodes.</param>
-    internal static string? Match(IReadOnlyList<PostExtractionWant> wanted, string? subjectType, IEnumerable<PostTagsDomain> domains) =>
+    internal static string? Match(
+        IReadOnlyList<PostExtractionWant> wanted,
+        string? subjectType,
+        IEnumerable<PostTagsDomain> domains) =>
         MatchPair(wanted, subjectType, domains) is not null ? PostExtractionConstants.UseCaseFor(subjectType) : null;
 
     /// <summary>Returns the first wanted pair a post's tags match, or null.</summary>
     /// <param name="wanted">The normalized wanted pairs.</param>
     /// <param name="subjectType">The post's subject type.</param>
     /// <param name="domains">The post's taxonomy nodes.</param>
-    internal static PostExtractionWant? MatchPair(IReadOnlyList<PostExtractionWant> wanted, string? subjectType,
+    internal static PostExtractionWant? MatchPair(
+        IReadOnlyList<PostExtractionWant> wanted,
+        string? subjectType,
         IEnumerable<PostTagsDomain> domains)
     {
         if (PostExtractionConstants.UseCaseFor(subjectType) is null)

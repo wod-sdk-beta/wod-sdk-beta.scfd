@@ -15,11 +15,17 @@ public sealed class LocalizedTextJsonConverter(Func<CultureInfo?> culture) : Jso
     }
 
     /// <inheritdoc />
-    public override LocalizedText Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+    public override LocalizedText Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options) =>
         reader.TokenType == JsonTokenType.String ? new LocalizedText(reader.GetString()!) : throw new JsonException("A localized text is a JSON string.");
 
     /// <inheritdoc />
-    public override void Write(Utf8JsonWriter writer, LocalizedText value, JsonSerializerOptions options)
+    public override void Write(
+        Utf8JsonWriter writer,
+        LocalizedText value,
+        JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);

@@ -58,7 +58,11 @@ public sealed class HostTimeZoneTests : IDisposable
             """)).Should().Be(Instant);
     }
 
-    private static async Task<DateTimeOffset?> PublishedAsync(ICaptureReader reader, string url, string contentType, string content)
+    private static async Task<DateTimeOffset?> PublishedAsync(
+        ICaptureReader reader,
+        string url,
+        string contentType,
+        string content)
     {
         var result = await reader.ReadAsync(new()
         {

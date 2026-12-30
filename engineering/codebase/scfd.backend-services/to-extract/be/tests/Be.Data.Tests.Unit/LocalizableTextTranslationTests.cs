@@ -92,7 +92,10 @@ public sealed class LocalizableTextTranslationTests
         JsonSerializer.Deserialize<string>(JsonSerializer.Serialize(sentence, json)).Should().Be("Ko'pi bilan 2 piyola oling.", "nothing keeps the first answer");
     }
 
-    private static string Say(ServiceProvider services, string language, LocalizableText sentence) =>
+    private static string Say(
+        ServiceProvider services,
+        string language,
+        LocalizableText sentence) =>
         services.GetRequiredService<IErrorTranslationService>().Translate(Request(language), sentence);
 
     private static ServiceProvider Services(Action<ValidationTranslationOptions>? configure = null) => new ServiceCollection()

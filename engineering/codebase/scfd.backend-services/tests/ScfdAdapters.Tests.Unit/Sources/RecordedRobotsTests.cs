@@ -181,7 +181,10 @@ public sealed class RecordedRobotsTests
         /// <summary>Gets the addresses asked for besides <c>robots.txt</c>, in order.</summary>
         internal List<string> Pages { get; } = [];
 
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
+            CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false), destination.IdnHost));
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

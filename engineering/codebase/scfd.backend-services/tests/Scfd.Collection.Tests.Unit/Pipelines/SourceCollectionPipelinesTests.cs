@@ -303,7 +303,11 @@ public sealed class SourceCollectionPipelinesTests
     /// <summary>Ticks every few milliseconds, whatever period a timer asks for.</summary>
     private sealed class FastClock : TimeProvider
     {
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period) =>
             System.CreateTimer(callback, state, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10));
     }
 

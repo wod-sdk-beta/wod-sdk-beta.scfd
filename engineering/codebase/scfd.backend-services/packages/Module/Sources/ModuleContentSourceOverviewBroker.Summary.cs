@@ -76,9 +76,14 @@ internal sealed partial class ModuleContentSourceOverviewBroker
     /// <param name="stageRuns">Each stage's newest finished and active run.</param>
     /// <param name="backlog">The section's Post FollowUp Capture backlog; none when only the stage matters.</param>
     /// <param name="now">The clock's time.</param>
-    private static List<ContentSourceStageSummaryModel> SectionStages(ISourceAdapter? adapter, ContentSourceModel source, AdapterDescriptor descriptor,
-        PipelineModel pipeline, IReadOnlyDictionary<(Guid Pipeline, WorkType Stage, bool IsActive), ContentSourcePostFollowUpCaptureModel> stageRuns,
-        (long Pending, long Failed)? backlog, DateTimeOffset now)
+    private static List<ContentSourceStageSummaryModel> SectionStages(
+        ISourceAdapter? adapter,
+        ContentSourceModel source,
+        AdapterDescriptor descriptor,
+        PipelineModel pipeline,
+        IReadOnlyDictionary<(Guid Pipeline, WorkType Stage, bool IsActive), ContentSourcePostFollowUpCaptureModel> stageRuns,
+        (long Pending, long Failed)? backlog,
+        DateTimeOffset now)
     {
         var catalog = RunPlanner.DiscoverySection(adapter, source, pipeline.Scope);
 

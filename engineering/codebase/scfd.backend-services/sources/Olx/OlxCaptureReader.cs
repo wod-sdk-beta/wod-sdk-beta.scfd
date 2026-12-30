@@ -165,7 +165,10 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
     }
 
     /// <inheritdoc />
-    public async Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+    public async Task<LinkObservation?> ReadAvailabilityAsync(
+        FetchedDocument document,
+        string externalKey,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanCheck(document) || OlxUrls.AdKey(document.RequestUrl) != externalKey
@@ -310,7 +313,10 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         return Uri.TryCreate(OlxEmbeddedData.Text(native, "url"), UriKind.Absolute, out Uri? url) && OlxUrls.AdKey(url) == key;
     }
 
-    private static string? CategoryPath(IDocument html, Uri basis, JsonElement? native)
+    private static string? CategoryPath(
+        IDocument html,
+        Uri basis,
+        JsonElement? native)
     {
         var candidates = new List<string>();
         if (native is { } ad && ad.TryGetProperty("category", out JsonElement category))
@@ -440,7 +446,11 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
         return fields;
     }
 
-    private static CaptureMedia[] Images(IDocument html, JsonElement? original, JsonElement? native, Uri basis)
+    private static CaptureMedia[] Images(
+        IDocument html,
+        JsonElement? original,
+        JsonElement? native,
+        Uri basis)
     {
         var candidates = PhotoUrls(native, "photos").Concat(PhotoUrls(original, "image"))
             .Concat(html.QuerySelectorAll("[data-testid='swiper-image'], .swiper img, meta[property='og:image']")
@@ -467,7 +477,11 @@ public sealed partial class OlxCaptureReader : ICaptureReader, ILinkAvailability
             .Select(photo => photo.ValueKind == JsonValueKind.String ? photo.GetString() : OlxEmbeddedData.Text(photo, "url"));
     }
 
-    private static bool HasMissingGalleryPhotos(JsonElement? native, JsonElement? original, CaptureMedia[] media, Uri basis)
+    private static bool HasMissingGalleryPhotos(
+        JsonElement? native,
+        JsonElement? original,
+        CaptureMedia[] media,
+        Uri basis)
     {
         var savedPaths = media.Select(photo => GalleryPath(new Uri(photo.Url))).ToHashSet(StringComparer.Ordinal);
         string[] expected = PhotoUrls(native, "photos").OfType<string>().Where(url => !string.IsNullOrWhiteSpace(url)).ToArray();

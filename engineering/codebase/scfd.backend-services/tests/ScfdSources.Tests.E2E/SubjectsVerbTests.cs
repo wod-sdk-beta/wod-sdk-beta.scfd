@@ -282,7 +282,11 @@ public sealed class SubjectsVerbTests
         return Line(run.Output).GetProperty("outcomes")[0];
     }
 
-    private static string Event(string en, string? original, string starts, string city) => JsonSerializer.Serialize(new
+    private static string Event(
+        string en,
+        string? original,
+        string starts,
+        string city) => JsonSerializer.Serialize(new
     {
         name = new { en, original },
         editionLabel = (string?)null,
@@ -317,7 +321,12 @@ public sealed class SubjectsVerbTests
         return (sources[0], sources[1]);
     }
 
-    private static async Task<Guid> PostAsync(IServiceProvider services, Guid source, string domain, string key, string text)
+    private static async Task<Guid> PostAsync(
+        IServiceProvider services,
+        Guid source,
+        string domain,
+        string key,
+        string text)
     {
         await using var scope = services.CreateAsyncScope();
         var capture = new Capture
@@ -336,7 +345,10 @@ public sealed class SubjectsVerbTests
             .ValueOrThrow().Post.Id;
     }
 
-    private static async Task ExtractAsync(string connectionString, Guid postId, string answer)
+    private static async Task ExtractAsync(
+        string connectionString,
+        Guid postId,
+        string answer)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();

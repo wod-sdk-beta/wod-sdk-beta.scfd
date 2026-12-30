@@ -354,7 +354,12 @@ public sealed class OcharoSelectorTests
             { ["catalog"] = "ocharo-fashion", ["defaultKind"] = "exhibition", ["contentPublisher"] = "caex", ["sourceName"] = "CAEx Uzbekistan" });
     }
 
-    private static SelectorEvaluation Judge(string publisher, string? type, string[] domains, string[] topics, string? timeframe = null) =>
+    private static SelectorEvaluation Judge(
+        string publisher,
+        string? type,
+        string[] domains,
+        string[] topics,
+        string? timeframe = null) =>
         Evaluate(Post(publisher, PostType.Event, Tags(type, domains, topics, timeframe)));
 
     private static SelectorEvaluation Evaluate(SelectorPostFacts post, SubscriptionSelector? selector = null) =>
@@ -368,7 +373,10 @@ public sealed class OcharoSelectorTests
         return new ContentPublisherDto { Id = Guid.Parse($"00000000-0000-7000-8000-000000000{publisher.Rank:D3}"), Key = id, Name = publisher.Name, Description = "A test publisher.", LogoFileId = Guid.Parse("00000000-0000-7000-8000-0000000000f1"), CreatedAt = DateTimeOffset.UnixEpoch, UpdatedAt = DateTimeOffset.UnixEpoch };
     }
 
-    private static SelectorPostFacts Post(string publisher, PostType kind, IReadOnlyList<PostTag> tags)
+    private static SelectorPostFacts Post(
+        string publisher,
+        PostType kind,
+        IReadOnlyList<PostTag> tags)
     {
         var link = new SelectorLink(Guid.Parse("00000000-0000-7000-8000-000000000201"), Guid.Parse("00000000-0000-7000-8000-000000000301"),
             ContentPublishers[publisher].Id, "https://source.example.test/events/1");
@@ -384,7 +392,11 @@ public sealed class OcharoSelectorTests
     }
 
     /// <summary>Adds the overlay's model-tier tags: type, each domain with ancestors, topics, timeframe.</summary>
-    private static IReadOnlyList<PostTag> Tags(string? type, string[] domains, string[] topics, string? timeframe)
+    private static IReadOnlyList<PostTag> Tags(
+        string? type,
+        string[] domains,
+        string[] topics,
+        string? timeframe)
     {
         var tags = new List<string>();
         if (type is not null)

@@ -43,7 +43,10 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
     }
 
     /// <inheritdoc />
-    public async Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+    public async Task<LinkObservation?> ReadAvailabilityAsync(
+        FetchedDocument document,
+        string externalKey,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -244,7 +247,10 @@ public sealed partial class AfishaCaptureReader : ICaptureReader, IFetchDestinat
 
     /// <summary>Lists the page's pictures once each at their largest size, in the order they first appear.</summary>
     /// <returns>The media, and the addresses the event names instead of its own, or null to keep its own.</returns>
-    private static (IReadOnlyList<CaptureMedia> Media, string[]? EventImages) Images(IDocument html, IElement? content, Uri basis,
+    private static (IReadOnlyList<CaptureMedia> Media, string[]? EventImages) Images(
+        IDocument html,
+        IElement? content,
+        Uri basis,
         JsonElement? original)
     {
         var urls = html.QuerySelectorAll("article img[src]").Select(element => WebUrl(basis, element.GetAttribute("src"))).ToList();

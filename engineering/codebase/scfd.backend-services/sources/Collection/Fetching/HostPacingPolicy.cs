@@ -6,7 +6,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 internal sealed class HostPacingPolicy(SourceFetchOptions options, IUtcClock clock)
 {
     /// <summary>Gets the gap a request leaves behind its start: the largest its host, robots or a refusal ask for.</summary>
-    internal TimeSpan Gap(FetchHostState state, FetchRequest policy, TimeSpan? crawlDelay)
+    internal TimeSpan Gap(
+        FetchHostState state,
+        FetchRequest policy,
+        TimeSpan? crawlDelay)
     {
         TimeSpan adaptive = TimeSpan.FromMilliseconds(state.AdaptiveDelayMilliseconds);
         TimeSpan gap = WaitRules.Longer(TimeSpan.FromSeconds(state.CrawlDelaySeconds ?? 0), crawlDelay ?? TimeSpan.Zero);
@@ -20,7 +23,10 @@ internal sealed class HostPacingPolicy(SourceFetchOptions options, IUtcClock clo
     }
 
     /// <summary>Holds the host's next request back for the wait a reply names; a long one is a pause.</summary>
-    internal void HoldBack(FetchHostState state, TimeSpan wait, FetchResourceUsageCounters fetch)
+    internal void HoldBack(
+        FetchHostState state,
+        TimeSpan wait,
+        FetchResourceUsageCounters fetch)
     {
         DateTimeOffset until = clock.UtcNow + wait;
 
@@ -32,7 +38,11 @@ internal sealed class HostPacingPolicy(SourceFetchOptions options, IUtcClock clo
 
     /// <summary>Pauses the host after a failure and raises its delay.</summary>
     /// <returns>How long the failure pauses it, by <see cref="HostPauseRules"/>.</returns>
-    internal TimeSpan Pause(FetchHostState state, FetchOutcomeType outcome, ChallengeType? challenge, TimeSpan? retryAfter)
+    internal TimeSpan Pause(
+        FetchHostState state,
+        FetchOutcomeType outcome,
+        ChallengeType? challenge,
+        TimeSpan? retryAfter)
     {
         TimeSpan delay = HostPauseRules.PauseFor(state.ConsecutiveFailures++, options.RefusalBackoff, HostPauseRules.MaximumPause, retryAfter);
         DateTimeOffset until = clock.UtcNow + delay;
@@ -53,7 +63,10 @@ internal sealed class HostPacingPolicy(SourceFetchOptions options, IUtcClock clo
     /// <param name="state">The host's state.</param>
     /// <param name="startedAt">When the read's request took its turn.</param>
     /// <param name="retryAfter">The wait the reply names; null when it names none.</param>
-    internal void Clear(FetchHostState state, DateTimeOffset startedAt, TimeSpan? retryAfter)
+    internal void Clear(
+        FetchHostState state,
+        DateTimeOffset startedAt,
+        TimeSpan? retryAfter)
     {
         var now = clock.UtcNow;
 

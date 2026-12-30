@@ -22,7 +22,8 @@ public sealed class UpsertRangeOptionsTests
     [InlineData(RangeProcessingMethod.PerItem, RangeProcessingMethod.Atomic)]
     [InlineData(RangeProcessingMethod.PerItem, RangeProcessingMethod.PerItem)]
     public void Options_ShouldExposeIndependentPoliciesThroughBothContracts(
-        RangeProcessingMethod validation, RangeProcessingMethod write)
+        RangeProcessingMethod validation,
+        RangeProcessingMethod write)
     {
         IRepositoryRangeWriteOptions options = new UpsertRangeOptions
         {

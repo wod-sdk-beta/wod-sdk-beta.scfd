@@ -353,7 +353,10 @@ internal sealed class EngineWorld : IAsyncDisposable
     /// <summary>Builds a release of the plan: the second has other limits, the third another cadence and URL.</summary>
     private static PipelinePlanDeclaration NorthPlan(int release)
     {
-        PipelineTargetSpec Target(string key, string path, int items) => new()
+        PipelineTargetSpec Target(
+            string key,
+            string path,
+            int items) => new()
         {
             Key = key, Name = $"{key} {release}", Url = "https://north.example/" + path, Selection = new() { Section = key },
             Limits = new() { MaxPages = 12, MaxItems = items, MaxRequests = 40, MaxDuration = TimeSpan.FromMinutes(20) },
@@ -388,7 +391,10 @@ internal sealed class EngineWorld : IAsyncDisposable
     /// <summary>Publishes a site: its catalog, two lists that name some ads in another order, and the ads.</summary>
     private void Publish(string root)
     {
-        void Set(string path, string contentType, Func<string?> body) => fetcher.Set(root + path, (_, _) => Task.FromResult(Answer(root + path, contentType, body())));
+        void Set(
+            string path,
+            string contentType,
+            Func<string?> body) => fetcher.Set(root + path, (_, _) => Task.FromResult(Answer(root + path, contentType, body())));
         string List(params int[] ads) => "<urlset>" + string.Concat(ads.Select(ad =>
             $"<url><loc>{root}item/{ad}</loc><lastmod>{new DateTime(2026, 11, 1).AddMinutes(Version(ad)):yyyy-MM-ddTHH:mm:ssZ}</lastmod></url>")) + "</urlset>";
         int Version(int ad) => versions.GetValueOrDefault($"{root}item/{ad}");
@@ -408,7 +414,10 @@ internal sealed class EngineWorld : IAsyncDisposable
     }
 
     /// <summary>Answers a page, or fails with the next kind of failure as often as the seed says.</summary>
-    private FetchResponse Answer(string url, string contentType, string? body)
+    private FetchResponse Answer(
+        string url,
+        string contentType,
+        string? body)
     {
         var response = Script(url, contentType, body);
         Interlocked.Add(ref sent, response.ResourceUsage.Requests);
@@ -416,7 +425,10 @@ internal sealed class EngineWorld : IAsyncDisposable
         return response;
     }
 
-    private FetchResponse Script(string url, string contentType, string? body)
+    private FetchResponse Script(
+        string url,
+        string contentType,
+        string? body)
     {
         if (Next(100) >= failureRate)
             return fetcher.Response(url, body ?? string.Empty, contentType, body is null ? 404 : 200);
@@ -432,7 +444,10 @@ internal sealed class EngineWorld : IAsyncDisposable
     }
 
     /// <summary>Keeps what an operator stopped, once the store took it; it must stay stopped.</summary>
-    private string Stop(string name, bool isStopped, string answer)
+    private string Stop(
+        string name,
+        bool isStopped,
+        string answer)
     {
         lock (gate)
             if (answer == Done && isStopped)
@@ -497,7 +512,10 @@ internal sealed class EngineWorld : IAsyncDisposable
         public string StepKey => inner.StepKey;
         public bool ShouldResumeAfterRateLimit => true;
 
-        public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default) =>
+        public Task<StepResult> ExecuteAsync(
+            StepItem item,
+            IStepContext context,
+            CancellationToken cancellationToken = default) =>
             inner.ExecuteAsync(item, context, cancellationToken);
     }
 }

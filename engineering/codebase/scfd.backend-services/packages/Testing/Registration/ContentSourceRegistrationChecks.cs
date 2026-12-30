@@ -53,7 +53,10 @@ public static class ContentSourceRegistrationChecks
         return failures;
     }
 
-    private static string Breaks(string? sourceKey, string rule, string reason) =>
+    private static string Breaks(
+        string? sourceKey,
+        string rule,
+        string reason) =>
         $"The content source '{sourceKey}' breaks the declaration rule '{rule}': {reason}";
 
     private static IEnumerable<string> PolicyFailures(CapabilityPolicy policy)
@@ -76,7 +79,10 @@ public static class ContentSourceRegistrationChecks
             yield return "A monthly cap must not be negative.";
     }
 
-    private static IEnumerable<string> StepFailures(string stepKey, string? lane, decimal? maxUsdPerMonth)
+    private static IEnumerable<string> StepFailures(
+        string stepKey,
+        string? lane,
+        decimal? maxUsdPerMonth)
     {
         if (lane is not null && !IsKey(lane))
             yield return $"The lane of step '{stepKey}' must match {StepConstants.KeyPattern}.";

@@ -14,8 +14,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Provides SCFD's content package sync step: the accepted sources' settings.</summary>
 /// <remarks>Described in <c>engineering/sources.md</c>.</remarks>
-internal sealed class ScfdContentPackageSyncHook(IContentSourceRepository sources, IContentSourceSettingsRepository settings,
-    IOptions<ScfdContentSourceOptions> options, IUtcClock clock) : IContentPackageSyncHook
+internal sealed class ScfdContentPackageSyncHook(
+    IContentSourceRepository sources,
+    IContentSourceSettingsRepository settings,
+    IOptions<ScfdContentSourceOptions> options,
+    IUtcClock clock) : IContentPackageSyncHook
 {
     /// <inheritdoc />
     public async Task<Result> OnAppliedAsync(ContentPackageSyncSummary summary, CancellationToken cancellationToken = default)

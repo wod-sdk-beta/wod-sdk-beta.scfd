@@ -99,5 +99,8 @@ internal sealed class RentalTermsProcessor(IServiceProvider services) : ICapture
         node.ValueKind == JsonValueKind.Object && node.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() : null;
 
-    private sealed record RentalTerm(string? Kind, string? Value, string? Evidence);
+    private sealed record RentalTerm(
+        string? Kind,
+        string? Value,
+        string? Evidence);
 }

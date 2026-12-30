@@ -50,7 +50,11 @@ public sealed class InstagramSignedMediaTests
         (copy.Post.Links.Single().Duplicate is not null).Should().Be(isGrouped);
     }
 
-    private static Task<Result<CaptureSaveResult>> SaveAsync(IPostBroker posts, Guid source, string post, string image)
+    private static Task<Result<CaptureSaveResult>> SaveAsync(
+        IPostBroker posts,
+        Guid source,
+        string post,
+        string image)
     {
         string url = $"https://www.instagram.com/p/{post}/";
 

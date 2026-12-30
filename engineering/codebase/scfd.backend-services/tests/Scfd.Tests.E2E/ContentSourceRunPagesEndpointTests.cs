@@ -74,7 +74,10 @@ public sealed class ContentSourceRunPagesEndpointTests(ScfdApiFixture fixture)
     }
 
     /// <summary>Writes finished runs into the lane's pipeline, a minute apart and oldest first.</summary>
-    private async Task SeedAsync(Lane lane, DateTimeOffset start, params (string Status, string Reason)[] runs)
+    private async Task SeedAsync(
+        Lane lane,
+        DateTimeOffset start,
+        params (string Status, string Reason)[] runs)
     {
         var database = fixture.Host.Services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"];
         await using var connection = new NpgsqlConnection(database);
@@ -103,14 +106,20 @@ public sealed class ContentSourceRunPagesEndpointTests(ScfdApiFixture fixture)
         return new(tenantId, contentSourceId, pipeline.GetProperty("id").GetString()!);
     }
 
-    private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes)
+    private static async Task<string> KeyAsync(
+        HttpClient client,
+        string tenant,
+        params string[] scopes)
     {
         var issued = await DataAsync(await PostAsync(client, $"/api/tenants/{tenant}/api-keys", new { name = "run-pages", scopes }));
 
         return issued.GetProperty("secret").GetString()!;
     }
 
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object body) =>
+    private static async Task<HttpResponseMessage> PostAsync(
+        HttpClient client,
+        string path,
+        object body) =>
         await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
 
     private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)
@@ -121,5 +130,8 @@ public sealed class ContentSourceRunPagesEndpointTests(ScfdApiFixture fixture)
     }
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
-    private sealed record Lane(string TenantId, string ContentSourceId, string PipelineId);
+    private sealed record Lane(
+        string TenantId,
+        string ContentSourceId,
+        string PipelineId);
 }

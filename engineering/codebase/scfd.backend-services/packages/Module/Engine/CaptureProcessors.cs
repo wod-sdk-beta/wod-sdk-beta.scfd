@@ -34,10 +34,17 @@ internal static class CaptureProcessors
     /// <param name="source">The source as it stands now.</param>
     /// <param name="options">The stage settings.</param>
     /// <param name="automatic">Whether a schedule, not a person, started the work.</param>
-    internal static AppError? Preflight(ICaptureProcessor? processor, ContentSourceModel source, PipelineStageOptions options, bool automatic = false) =>
+    internal static AppError? Preflight(
+        ICaptureProcessor? processor,
+        ContentSourceModel source,
+        PipelineStageOptions options,
+        bool automatic = false) =>
         ContentSourceError(processor, source, automatic) ?? processor!.ValidateConfiguration(options);
 
-    private static AppError? ContentSourceError(ICaptureProcessor? processor, ContentSourceModel source, bool automatic) =>
+    private static AppError? ContentSourceError(
+        ICaptureProcessor? processor,
+        ContentSourceModel source,
+        bool automatic) =>
         processor is null ? EngineErrorTexts.ProcessorMissing.ToError(AppErrorType.Conflict)
         : !processor.CanServe(source) ? EngineErrorTexts.ProcessorUnsupported.ToError(AppErrorType.Validation)
         : processor.IsAiRequired && source.ModelProcessingModeType == ModelProcessingModeType.Off
@@ -46,8 +53,12 @@ internal static class CaptureProcessors
             ? EngineErrorTexts.ModelProcessingManual.ToError(AppErrorType.Forbidden)
         : null;
 
-    internal static async Task<AppError?> PreflightAsync(ICaptureProcessor? processor, ContentSourceModel source,
-        PipelineStageOptions options, CancellationToken ct, bool automatic = false) =>
+    internal static async Task<AppError?> PreflightAsync(
+        ICaptureProcessor? processor,
+        ContentSourceModel source,
+        PipelineStageOptions options,
+        CancellationToken ct,
+        bool automatic = false) =>
         ContentSourceError(processor, source, automatic) ?? await processor!.ValidateConfigurationAsync(options, ct);
 
     /// <summary>Lists the registered processors by key, each once, with the name the console shows.</summary>

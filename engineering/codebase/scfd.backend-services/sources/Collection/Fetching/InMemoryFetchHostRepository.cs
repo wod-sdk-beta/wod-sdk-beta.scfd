@@ -65,7 +65,10 @@ public sealed class InMemoryFetchHostRepository : IFetchHostRepository
             Task.FromResult(repository.GetValidators(url));
 
         /// <inheritdoc />
-        public Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken)
+        public Task SaveValidatorsAsync(
+            string url,
+            ResponseValidators validators,
+            CancellationToken cancellationToken)
         {
             repository.SaveValidators(url, validators);
             return Task.CompletedTask;

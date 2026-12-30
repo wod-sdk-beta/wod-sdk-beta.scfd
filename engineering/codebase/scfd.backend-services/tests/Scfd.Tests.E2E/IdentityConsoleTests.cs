@@ -276,7 +276,10 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     private Task<HttpClient> SessionAsync(Guid organization, params string[] scopes) =>
         SessionAsync(organization, scopes, Guid.NewGuid().ToString("D"));
 
-    private async Task<HttpClient> SessionAsync(Guid organization, string[] scopes, string subject)
+    private async Task<HttpClient> SessionAsync(
+        Guid organization,
+        string[] scopes,
+        string subject)
     {
         var client = Client();
         client.DefaultRequestHeaders.Add("Cookie", (await SetCookieAsync(organization, scopes, subject)).Split(';')[0]);
@@ -284,7 +287,10 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     }
 
     /// <summary>Signs a session in and returns the cookie as the host sets it, attributes included.</summary>
-    private async Task<string> SetCookieAsync(Guid organization, string[] scopes, string subject)
+    private async Task<string> SetCookieAsync(
+        Guid organization,
+        string[] scopes,
+        string subject)
     {
         using var services = _host.Services.CreateScope();
         var context = new DefaultHttpContext { RequestServices = services.ServiceProvider };
@@ -304,6 +310,9 @@ public sealed class IdentityConsoleTests : IAsyncLifetime
     private static async Task<string> CsrfAsync(HttpClient client) =>
         (await DataAsync(await client.GetAsync("/api/identity/session"))).GetProperty("csrfToken").GetString()!;
 
-    private static Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string body) =>
+    private static Task<HttpResponseMessage> PostAsync(
+        HttpClient client,
+        string path,
+        string body) =>
         client.PostAsync(path, new StringContent(body, Encoding.UTF8, "application/json"));
 }

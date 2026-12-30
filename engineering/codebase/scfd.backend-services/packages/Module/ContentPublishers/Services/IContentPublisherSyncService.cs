@@ -14,7 +14,8 @@ internal interface IContentPublisherSyncService
     /// <param name="cancellationToken">The token that cancels the calls.</param>
     /// <returns>The logo file id of each publisher by key, or the logo, lookup or upload failure that stopped it.</returns>
     Task<Result<IReadOnlyDictionary<OrganizationKey, Guid>>> UploadLogosAsync(
-        IReadOnlyList<ContentPublisherSpec> specs, CancellationToken cancellationToken = default);
+        IReadOnlyList<ContentPublisherSpec> specs,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Upserts the declared publishers in one atomic range. An empty declaration makes no call.</summary>
     /// <param name="specs">The declared publishers, one per key.</param>

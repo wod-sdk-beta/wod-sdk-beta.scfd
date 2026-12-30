@@ -175,7 +175,11 @@ public sealed class ContentPackageSyncFilesTimeoutTests
         {
         }
 
-        internal sealed record LoggedError(int Id, object? ExceptionType, string Text, Exception? Exception);
+        internal sealed record LoggedError(
+            int Id,
+            object? ExceptionType,
+            string Text,
+            Exception? Exception);
 
         private sealed class Recorder(ScopedErrors owner) : ILogger
         {
@@ -183,7 +187,12 @@ public sealed class ContentPackageSyncFilesTimeoutTests
 
             public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
 
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter)
             {
                 if (!IsEnabled(logLevel))
                     return;

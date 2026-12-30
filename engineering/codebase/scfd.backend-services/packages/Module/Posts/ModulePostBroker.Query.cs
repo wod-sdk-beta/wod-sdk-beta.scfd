@@ -43,7 +43,13 @@ internal sealed partial class ModulePostBroker
         return Result<IReadOnlyList<PostModel>>.Ok(await PostgresPostRepository.ReadPostsAsync(listingMaps, connection, null, ids, cancellationToken));
     }
 
-    private static async Task<Guid?> FindDuplicateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Capture capture, PostEnvelope envelope, byte[] contentHash, CancellationToken ct)
+    private static async Task<Guid?> FindDuplicateAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Capture capture,
+        PostEnvelope envelope,
+        byte[] contentHash,
+        CancellationToken ct)
     {
         if (!PostDuplicateRules.CanJoin(capture.RoleType)) return null;
 
@@ -60,7 +66,13 @@ internal sealed partial class ModulePostBroker
     /// <summary>Resolves a post from its links' readings and records its revision.</summary>
     /// <remarks>With <paramref name="onlyIfChanged"/> an unchanged <c>base</c> writes nothing.</remarks>
     /// <returns>The post's status before the write, or null when nothing was written.</returns>
-    private async Task<PostStatus?> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, DateTimeOffset now, bool increment, CancellationToken ct,
+    private async Task<PostStatus?> ResolveAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        DateTimeOffset now,
+        bool increment,
+        CancellationToken ct,
         bool onlyIfChanged = false)
     {
         var readings = await PostgresPostRepository.ReadReadingsAsync(connection, transaction, postId, ct);

@@ -189,7 +189,11 @@ public sealed class ContentSourceCatalogGateTests
             services.AddSingleton(catalog);
     });
 
-    private static async Task<Snapshot> SnapshotAsync(EngineHost host, IRegistrationBroker registry, Guid pipelineId, Guid contentSourceId)
+    private static async Task<Snapshot> SnapshotAsync(
+        EngineHost host,
+        IRegistrationBroker registry,
+        Guid pipelineId,
+        Guid contentSourceId)
     {
         var pipeline = EngineHost.Data(await registry.GetPipelineAsync(pipelineId));
         var source = EngineHost.Data(await registry.GetContentSourceAsync(contentSourceId));
@@ -202,8 +206,13 @@ public sealed class ContentSourceCatalogGateTests
             string.Join(";", pipeline.Schedules.Select(schedule => $"{schedule.Type}/{schedule.IsEnabled}/{schedule.Every}/{schedule.ModeType}")), counts);
     }
 
-    private sealed record Snapshot(ModelProcessingModeType ModeType, ContentSourceStatus ContentSourceStatus, PipelineStatus PipelineStatus, PipelinePauseReasonType? ReasonType,
-        string Schedules, string Counts);
+    private sealed record Snapshot(
+        ModelProcessingModeType ModeType,
+        ContentSourceStatus ContentSourceStatus,
+        PipelineStatus PipelineStatus,
+        PipelinePauseReasonType? ReasonType,
+        string Schedules,
+        string Counts);
 
     private static Capture CaptureOf(EngineHost host, string key) => new()
     {

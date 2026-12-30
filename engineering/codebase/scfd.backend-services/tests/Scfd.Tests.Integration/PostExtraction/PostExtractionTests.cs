@@ -349,7 +349,10 @@ public sealed class PostExtractionTests
 
     internal static Task<TagsHost> StartAsync(bool enabled, params PostExtractionWant[] wanted) => StartAsync(enabled, null, wanted);
 
-    internal static async Task<TagsHost> StartAsync(bool enabled, Action<IServiceCollection>? more, params PostExtractionWant[] wanted)
+    internal static async Task<TagsHost> StartAsync(
+        bool enabled,
+        Action<IServiceCollection>? more,
+        params PostExtractionWant[] wanted)
     {
         var host = await TagsHost.StartAsync(enabled, configure: services =>
         {
@@ -374,19 +377,34 @@ public sealed class PostExtractionTests
 
     internal static IPostExtractionBroker Extraction(TagsHost host) => host.Scoped.GetRequiredService<IPostExtractionBroker>();
 
-    private static Task<long> WorkAsync(TagsHost host, Guid postId, string kind) => host.ScalarAsync<long>(Work, ("post", postId), ("kind", kind));
+    private static Task<long> WorkAsync(
+        TagsHost host,
+        Guid postId,
+        string kind) => host.ScalarAsync<long>(Work, ("post", postId), ("kind", kind));
 
-    private static Task<string> AnswerAsync(TagsHost host, Guid postId, string useCase = "extract-event") => host.ScalarAsync<string>(
+    private static Task<string> AnswerAsync(
+        TagsHost host,
+        Guid postId,
+        string useCase = "extract-event") => host.ScalarAsync<string>(
         "SELECT answer::text FROM scfd.post_extractions WHERE post_id=@post AND use_case=@useCase AND status='done' ORDER BY created_at DESC LIMIT 1",
         ("post", postId), ("useCase", useCase));
 
-    private static object Occurrence(string starts, string? ends, string evidence) =>
+    private static object Occurrence(
+        string starts,
+        string? ends,
+        string evidence) =>
         new { starts, ends, precisionLevel = "day", certaintyType = "stated", evidence };
 
     private static object Price(decimal amount, string evidence) => new { amount, currency = "UZS", label = "entry", evidence };
 
-    internal static string EventAnswer(object[]? occurrences = null, object[]? prices = null, string role = "announcement",
-        string[]? changes = null, string? relationStatus = null, string status = "scheduled", string? organizer = "Fashion Council") =>
+    internal static string EventAnswer(
+        object[]? occurrences = null,
+        object[]? prices = null,
+        string role = "announcement",
+        string[]? changes = null,
+        string? relationStatus = null,
+        string status = "scheduled",
+        string? organizer = "Fashion Council") =>
         JsonSerializer.Serialize(new
         {
             name = new { en = "Tashkent Fashion Week", original = "Moda haftaligi" },

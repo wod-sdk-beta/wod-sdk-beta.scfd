@@ -36,10 +36,17 @@ internal enum RentalUtilitiesBillingType { Included, Separate, Partial }
 internal sealed record RentalDuration(decimal Count, RentalDurationUnitType UnitType);
 
 /// <summary>Represents a deposit: an amount, or a multiple of the rent.</summary>
-internal sealed record RentalDeposit(decimal? Amount, string? Currency, decimal? RentMultiple);
+internal sealed record RentalDeposit(
+    decimal? Amount,
+    string? Currency,
+    decimal? RentMultiple);
 
 /// <summary>Represents advance rent: an amount, a multiple of the rent, or a duration.</summary>
-internal sealed record RentalAdvance(decimal? Amount, string? Currency, decimal? RentMultiple, RentalDuration? Duration);
+internal sealed record RentalAdvance(
+    decimal? Amount,
+    string? Currency,
+    decimal? RentMultiple,
+    RentalDuration? Duration);
 
 /// <summary>Represents how utilities are billed.</summary>
 internal sealed record RentalUtilities(RentalUtilitiesBillingType BillingType);
@@ -54,8 +61,11 @@ internal sealed record RentalTerm<T>(RentalTermStatus Status, IReadOnlyList<Rent
 }
 
 /// <summary>Represents the four rental terms <c>rental-terms@2</c> extracts, each with its evidence.</summary>
-internal sealed record RentalTermsAnswer(RentalTerm<RentalDeposit> Deposit, RentalTerm<RentalDuration> MinimumStay,
-    RentalTerm<RentalAdvance> AdvanceRent, RentalTerm<RentalUtilities> Utilities)
+internal sealed record RentalTermsAnswer(
+    RentalTerm<RentalDeposit> Deposit,
+    RentalTerm<RentalDuration> MinimumStay,
+    RentalTerm<RentalAdvance> AdvanceRent,
+    RentalTerm<RentalUtilities> Utilities)
 {
     internal static RentalTermsAnswer Empty { get; } = new(RentalTerm<RentalDeposit>.Unknown,
         RentalTerm<RentalDuration>.Unknown, RentalTerm<RentalAdvance>.Unknown, RentalTerm<RentalUtilities>.Unknown);

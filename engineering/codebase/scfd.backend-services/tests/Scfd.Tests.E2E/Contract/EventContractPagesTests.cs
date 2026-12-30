@@ -347,7 +347,10 @@ public sealed class EventContractPagesTests
         {"@context":"https://schema.org","@type":"Event","name":"Показ коллекций молодых дизайнеров (копия анонса)","description":"Повтор анонса на другой странице.","startDate":"2026-12-05T19:00:00+05:00","location":{"@type":"Place","name":"Дворец Истиклол"}}
         """);
 
-    private static Capture Simple(DateTimeOffset at, string slug, string title) => EventCapture(at, slug, """
+    private static Capture Simple(
+        DateTimeOffset at,
+        string slug,
+        string title) => EventCapture(at, slug, """
         {"@context":"https://schema.org","@type":"Event","name":"TITLE","description":"TITLE. Вход по регистрации.","startDate":"2026-12-12","location":{"@type":"Place","name":"Ташкент"}}
         """.Replace("TITLE", title));
 
@@ -379,7 +382,10 @@ public sealed class EventContractPagesTests
         }
     }
 
-    private static string TagsAnswer(string domain = "style-fashion", string topic = "fashion-week", string titleEn = "Tashkent Fashion Week") =>
+    private static string TagsAnswer(
+        string domain = "style-fashion",
+        string topic = "fashion-week",
+        string titleEn = "Tashkent Fashion Week") =>
         JsonSerializer.Serialize(new
         {
             subjectType = "event", domains = new[] { new { node = domain, primary = true } }, topics = new[] { topic },
@@ -405,11 +411,20 @@ public sealed class EventContractPagesTests
         flags = Array.Empty<object>(),
     });
 
-    private static Capture Afisha(DateTimeOffset at, string slug, string title, string location) => EventCapture(at, slug, """
+    private static Capture Afisha(
+        DateTimeOffset at,
+        string slug,
+        string title,
+        string location) => EventCapture(at, slug, """
         {"@context":"https://schema.org","@type":"Event","name":"TITLE","startDate":"2026-12-19T18:30:00+05:00","location":LOCATION}
         """.Replace("TITLE", title).Replace("LOCATION", location.Trim()));
 
-    private static Capture EventCapture(DateTimeOffset at, string slug, string schemaOrg, DateTimeOffset? published = null, IReadOnlyList<CaptureLink>? links = null)
+    private static Capture EventCapture(
+        DateTimeOffset at,
+        string slug,
+        string schemaOrg,
+        DateTimeOffset? published = null,
+        IReadOnlyList<CaptureLink>? links = null)
     {
         var node = JsonDocument.Parse(schemaOrg).RootElement.Clone();
         var projection = node.GetProperty("name").GetString() + "\n" + schemaOrg.Trim();
@@ -427,7 +442,12 @@ public sealed class EventContractPagesTests
     /// <summary>Whether an event payload carries a relevance verdict, which no page may.</summary>
     private static bool HasVerdict(JsonElement data) => data.TryGetProperty("classification", out _);
 
-    private static async Task PurgeAsync(string database, Guid subscription, Guid post, int revision, DateTimeOffset at)
+    private static async Task PurgeAsync(
+        string database,
+        Guid subscription,
+        Guid post,
+        int revision,
+        DateTimeOffset at)
     {
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
@@ -447,7 +467,11 @@ public sealed class EventContractPagesTests
         (await command.ExecuteNonQueryAsync()).Should().Be(1);
     }
 
-    private static async Task CopyImageAsync(string database, Guid source, string url, Guid file)
+    private static async Task CopyImageAsync(
+        string database,
+        Guid source,
+        string url,
+        Guid file)
     {
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
@@ -460,7 +484,10 @@ public sealed class EventContractPagesTests
         (await command.ExecuteNonQueryAsync()).Should().Be(1);
     }
 
-    private static async Task<string> CreateAsync(HttpClient client, string path, object body)
+    private static async Task<string> CreateAsync(
+        HttpClient client,
+        string path,
+        object body)
     {
         using var response = await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
         var content = await response.Content.ReadAsStringAsync();
@@ -494,7 +521,10 @@ public sealed class EventContractPagesTests
 }
 
 /// <summary>Holds one contract file: its name, the cases it carries and its stable bytes.</summary>
-internal sealed record ContractFile(string Name, IReadOnlyList<string> Cases, byte[] Bytes);
+internal sealed record ContractFile(
+    string Name,
+    IReadOnlyList<string> Cases,
+    byte[] Bytes);
 
 /// <summary>Writes or verifies <c>tests/Contract/wod.event.v1/</c>, found above the test assembly.</summary>
 internal static class ContractFolder

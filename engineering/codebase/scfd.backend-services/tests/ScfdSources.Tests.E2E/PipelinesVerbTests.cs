@@ -568,7 +568,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     [InlineData("post_follow_up_capture", "--parallel", "0")]
     [InlineData("post_follow_up_capture", "--gap-ms", "60001")]
     [InlineData("post_preview_capture", "--gap-ms", "60001")]
-    public async Task Schedule_ShouldRefuseAndSaveNothing_WhenAStageValueIsOutOfRange(string kind, string flag, string value)
+    public async Task Schedule_ShouldRefuseAndSaveNothing_WhenAStageValueIsOutOfRange(
+        string kind,
+        string flag,
+        string value)
     {
         await using var host = await StartAsync();
         var pipelineId = await PipelineAsync(host.Services);
@@ -1680,7 +1683,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
     private static string Lines(params string[] lines) => string.Concat(lines.Select(line => line + Environment.NewLine));
 
     /// <summary>Gives the verb stubbed brokers; the two engine types it only looks up stay empty shells.</summary>
-    private static ServiceProvider Stubbed(IRegistrationBroker registry, IRunBroker runs, IPipelineScheduleService? schedules = null)
+    private static ServiceProvider Stubbed(
+        IRegistrationBroker registry,
+        IRunBroker runs,
+        IPipelineScheduleService? schedules = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton(registry);
@@ -1748,7 +1754,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         return (await scope.ServiceProvider.GetRequiredService<IRunBroker>().ListAsync([pipelineId], RunListConstants.DefaultLimit)).ValueOrThrow();
     }
 
-    private static async Task SetStatusAsync(IServiceProvider services, string runId, string status)
+    private static async Task SetStatusAsync(
+        IServiceProvider services,
+        string runId,
+        string status)
     {
         await using var connection = new NpgsqlConnection(services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"]);
         await connection.OpenAsync();
@@ -1758,7 +1767,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         (await command.ExecuteNonQueryAsync()).Should().Be(1);
     }
 
-    private static async Task<int> SqlAsync(IServiceProvider services, string sql, params (string Name, object Value)[] parameters)
+    private static async Task<int> SqlAsync(
+        IServiceProvider services,
+        string sql,
+        params (string Name, object Value)[] parameters)
     {
         await using var connection = new NpgsqlConnection(services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"]);
         await connection.OpenAsync();
@@ -1769,7 +1781,10 @@ public sealed class PipelinesVerbTests(ITestOutputHelper log)
         return await command.ExecuteNonQueryAsync();
     }
 
-    private static async Task<T?> ScalarAsync<T>(IServiceProvider services, string sql, params (string Name, object Value)[] parameters)
+    private static async Task<T?> ScalarAsync<T>(
+        IServiceProvider services,
+        string sql,
+        params (string Name, object Value)[] parameters)
     {
         await using var connection = new NpgsqlConnection(services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"]);
         await connection.OpenAsync();

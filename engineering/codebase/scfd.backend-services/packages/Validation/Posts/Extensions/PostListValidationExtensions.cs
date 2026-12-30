@@ -13,8 +13,10 @@ internal static class PostListValidationExtensions
     /// <param name="validator">The validator of the type that holds the list.</param>
     /// <param name="list">The member that holds the list.</param>
     /// <param name="rules">The rules of one item.</param>
-    internal static void RuleForObjects<T, TItem>(this AbstractValidator<T> validator,
-        Expression<Func<T, IEnumerable<TItem>>> list, Action<InlineValidator<TItem>> rules) where TItem : class => validator
+    internal static void RuleForObjects<T, TItem>(
+        this AbstractValidator<T> validator,
+        Expression<Func<T, IEnumerable<TItem>>> list,
+        Action<InlineValidator<TItem>> rules) where TItem : class => validator
         .RuleFor(list)
         .MustHaveAtMost(PostCaptureConstants.MaxItems)
         .DependentRules(() => validator.RuleForEach(list)

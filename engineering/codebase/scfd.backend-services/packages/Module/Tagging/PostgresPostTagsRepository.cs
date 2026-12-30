@@ -14,7 +14,13 @@ using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents a post as the pass reads it: the post, its strictest source mode and the section hint.</summary>
-internal sealed record PostTagsSubject(PostModel Post, bool IsCurrent, ModelProcessingModeType ModeType, string? Section, string? SectionUrl = null, Guid? ContentSourceId = null)
+internal sealed record PostTagsSubject(
+    PostModel Post,
+    bool IsCurrent,
+    ModelProcessingModeType ModeType,
+    string? Section,
+    string? SectionUrl = null,
+    Guid? ContentSourceId = null)
 {
     /// <summary>Gets whether work nobody named may send the post to a model: every source is <c>auto</c>.</summary>
     internal bool IsAutomatic => ModeType == ModelProcessingModeType.Auto;
@@ -72,7 +78,10 @@ internal static class PostgresPostTagsRepository
     }
 
     /// <summary>Reads which of the keys name an active taxonomy node.</summary>
-    internal static async Task<HashSet<string>> ReadActiveNodeKeysAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, string[] keys,
+    internal static async Task<HashSet<string>> ReadActiveNodeKeysAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        string[] keys,
         CancellationToken ct)
     {
         var known = new HashSet<string>(StringComparer.Ordinal);
@@ -86,7 +95,11 @@ internal static class PostgresPostTagsRepository
     }
 
     /// <summary>Reads a post by id, or null when it does not exist.</summary>
-    internal static async Task<PostTagsSubject?> ReadSubjectAsync(NpgsqlDataSource dataSource, ListingFieldMaps maps, Guid postId, CancellationToken ct)
+    internal static async Task<PostTagsSubject?> ReadSubjectAsync(
+        NpgsqlDataSource dataSource,
+        ListingFieldMaps maps,
+        Guid postId,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         bool current;
@@ -123,7 +136,11 @@ internal static class PostgresPostTagsRepository
     }
 
     /// <summary>Reads the base of a post revision from a delivered snapshot; null when none was delivered.</summary>
-    internal static async Task<PostEnvelope?> ReadDeliveredBaseAsync(NpgsqlDataSource dataSource, Guid postId, int revision, CancellationToken ct)
+    internal static async Task<PostEnvelope?> ReadDeliveredBaseAsync(
+        NpgsqlDataSource dataSource,
+        Guid postId,
+        int revision,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var bases = await connection.ListAsync(null, """
@@ -135,8 +152,13 @@ internal static class PostgresPostTagsRepository
     }
 
     /// <summary>Queues stored posts that have no done answer for their current title and text.</summary>
-    internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, DateTimeOffset? since, int limit, Guid? contentSourceId,
-        DateTimeOffset now, CancellationToken ct)
+    internal static async Task<int> BackfillAsync(
+        NpgsqlDataSource dataSource,
+        DateTimeOffset? since,
+        int limit,
+        Guid? contentSourceId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         string hash = PostTagsContent.SqlHash("p.base");
@@ -161,7 +183,10 @@ internal static class PostgresPostTagsRepository
     private const string ModelAnswer = "COALESCE(prompt_hash,'') NOT LIKE 'rule:%'";
 
     /// <summary>Counts model answers since a time by status, type, domain and flag; never post text.</summary>
-    internal static async Task<PostTagsReportModel> CountAsync(NpgsqlDataSource dataSource, DateTimeOffset since, CancellationToken ct)
+    internal static async Task<PostTagsReportModel> CountAsync(
+        NpgsqlDataSource dataSource,
+        DateTimeOffset since,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         var statuses = await CountByAsync(connection, $"SELECT status,count(*) FROM scfd.post_tags WHERE created_at>=@since AND {ModelAnswer} GROUP BY 1", since, ct);
@@ -192,8 +217,13 @@ internal static class PostgresPostTagsRepository
     }
 
     /// <summary>Stores an answer per <c>(post_id, content_hash)</c>; a failed one never replaces a done one.</summary>
-    internal static Task<int> UpsertAnswerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, bool done,
-        DateTimeOffset now, CancellationToken ct)
+    internal static Task<int> UpsertAnswerAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        PostTagsRecord record,
+        bool done,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var tags = record.Tags;
 
@@ -218,8 +248,12 @@ internal static class PostgresPostTagsRepository
     }
 
     /// <summary>Reads the done tags a resolve writes back, and the done <c>extract-event</c> answer.</summary>
-    internal static async Task<(StoredPostTags? Tags, StoredEventExtraction? Event)> ReadStoredAnswersAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, Guid postId, byte[] contentHash, CancellationToken ct)
+    internal static async Task<(StoredPostTags? Tags, StoredEventExtraction? Event)> ReadStoredAnswersAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
             SELECT t.subject_type,t.domains::text,t.topics,t.title_en,t.confidence,t.prompt_version,t.model,
@@ -248,22 +282,34 @@ internal static class PostgresPostTagsRepository
     }
 
     /// <summary>Reads what extraction takes from a done answer as one comparable text; null when none.</summary>
-    internal static async Task<string?> ReadExtractionInputsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        byte[] contentHash, CancellationToken ct) =>
+    internal static async Task<string?> ReadExtractionInputsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
+        CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT jsonb_build_array(subject_type,domains,about,timeframe_type,title_en)::text FROM scfd.post_tags
             WHERE post_id=@post AND content_hash=@hash AND status='done'
             """, ct, ("post", postId), ("hash", contentHash)) as string;
 
     /// <summary>Reads whether the post's content has a done answer, a model's or a rule's.</summary>
-    internal static async Task<bool> HasDoneAnswerAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId, byte[] contentHash,
+    internal static async Task<bool> HasDoneAnswerAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid postId,
+        byte[] contentHash,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done'", ct,
             ("post", postId), ("hash", contentHash)) is not null;
 
     /// <summary>Reads whether the post's content has a done answer over a connection of its own.</summary>
-    internal static async Task<bool> HasDoneAnswerAsync(NpgsqlDataSource dataSource, Guid postId, byte[] contentHash, CancellationToken ct)
+    internal static async Task<bool> HasDoneAnswerAsync(
+        NpgsqlDataSource dataSource,
+        Guid postId,
+        byte[] contentHash,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
@@ -272,7 +318,11 @@ internal static class PostgresPostTagsRepository
 
     /// <summary>Lists the post's revisions, newest first, that hold the same title and text as the given one.</summary>
     /// <remarks><paramref name="isPriced"/> also asks for its prices, since a new price asks for a listing again.</remarks>
-    internal static async Task<IReadOnlyList<int>> ListSameContentRevisionsAsync(NpgsqlDataSource dataSource, Guid postId, int revision, bool isPriced,
+    internal static async Task<IReadOnlyList<int>> ListSameContentRevisionsAsync(
+        NpgsqlDataSource dataSource,
+        Guid postId,
+        int revision,
+        bool isPriced,
         CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -287,8 +337,16 @@ internal static class PostgresPostTagsRepository
     }
 
     /// <summary>Writes the model-less tags a post's source sections imply; a done answer is never replaced.</summary>
-    internal static Task<int> UpsertImpliedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
-        int bump, string subjectType, StoredPostTags stored, DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> UpsertImpliedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
+        int bump,
+        string subjectType,
+        StoredPostTags stored,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_tags(post_id,content_hash,revision,prompt_hash,subject_type,domains,topics,timeframe_type,flags,status,created_at)
             SELECT p.id,@hash,p.revision+@bump,@rule,@subject,CAST(@domains AS jsonb),ARRAY[]::text[],@timeframe,'[]'::jsonb,'done',@now
@@ -303,15 +361,24 @@ internal static class PostgresPostTagsRepository
             ("domains", Json(stored.Domains)), ("timeframe", stored.Timeframe), ("now", now));
 
     /// <summary>Reads whether the content's done answer is a rule's, by its <c>prompt_hash</c> prefix.</summary>
-    internal static async Task<bool> IsRuleTaggedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
+    internal static async Task<bool> IsRuleTaggedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.post_tags WHERE post_id=@post AND content_hash=@hash AND status='done' AND left(prompt_hash,5)=@rule
             """, ct, ("post", postId), ("hash", contentHash), ("rule", PostTagsConstants.RuleHashPrefix)) is not null;
 
     /// <summary>Queues post-tags for a post with no done answer, when every source is <c>auto</c>.</summary>
-    internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
-        DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> QueueAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before)
             SELECT p.id,@kind,@hash,@now,@now FROM scfd.posts p
@@ -327,7 +394,11 @@ internal static class PostgresPostTagsRepository
     /// <summary>Serializes a validated answer's domains or flags for a jsonb column.</summary>
     internal static string Json<T>(T value) => StoreJson.Write(value);
 
-    private static async Task<IReadOnlyDictionary<string, long>> CountByAsync(NpgsqlConnection connection, string sql, DateTimeOffset since, CancellationToken ct)
+    private static async Task<IReadOnlyDictionary<string, long>> CountByAsync(
+        NpgsqlConnection connection,
+        string sql,
+        DateTimeOffset since,
+        CancellationToken ct)
     {
         var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
         await using var command = connection.Command(null, sql, ("since", since));

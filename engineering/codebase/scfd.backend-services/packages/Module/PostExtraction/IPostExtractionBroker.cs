@@ -14,7 +14,10 @@ public interface IPostExtractionBroker
     /// <param name="dryRun">Whether to skip storing the answer.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The run; a failure when the post, its done tags or the AI runner is missing.</returns>
-    Task<Result<PostExtractionRunModel>> RunAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default);
+    Task<Result<PostExtractionRunModel>> RunAsync(
+        Guid postId,
+        bool dryRun = false,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Queues stored posts whose current tags match a wanted pair and have no done answer.</summary>
     /// <remarks>Request 1–100,000 extractions. The most recently changed posts are queued first.</remarks>

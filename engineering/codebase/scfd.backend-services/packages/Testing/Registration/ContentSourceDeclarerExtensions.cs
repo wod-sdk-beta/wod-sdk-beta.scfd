@@ -15,7 +15,10 @@ public static class ContentSourceDeclarerExtensions
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publisher's identifier.</returns>
     /// <exception cref="InvalidOperationException">Thrown for an unusable key or a failed call.</exception>
-    public static async Task<Guid> PublisherIdAsync(this IContentSourceDeclarer declarer, string key, CancellationToken cancellationToken = default) =>
+    public static async Task<Guid> PublisherIdAsync(
+        this IContentSourceDeclarer declarer,
+        string key,
+        CancellationToken cancellationToken = default) =>
         (await DeclarePublisherAsync(declarer, key, cancellationToken)).Id;
 
     /// <summary>Declares the publisher a test names and returns its key for a source's specification.</summary>
@@ -24,10 +27,16 @@ public static class ContentSourceDeclarerExtensions
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The publisher's key.</returns>
     /// <exception cref="InvalidOperationException">Thrown for an unusable name or a failed call.</exception>
-    public static async Task<OrganizationKey> PublisherKeyAsync(this IContentSourceDeclarer declarer, string key, CancellationToken cancellationToken = default) =>
+    public static async Task<OrganizationKey> PublisherKeyAsync(
+        this IContentSourceDeclarer declarer,
+        string key,
+        CancellationToken cancellationToken = default) =>
         new OrganizationKey((await DeclarePublisherAsync(declarer, key, cancellationToken)).Key);
 
-    private static async Task<ContentPublisherDto> DeclarePublisherAsync(IContentSourceDeclarer declarer, string key, CancellationToken cancellationToken)
+    private static async Task<ContentPublisherDto> DeclarePublisherAsync(
+        IContentSourceDeclarer declarer,
+        string key,
+        CancellationToken cancellationToken)
     {
         var slug = ContentSourceKeys.PublisherKey(key);
 

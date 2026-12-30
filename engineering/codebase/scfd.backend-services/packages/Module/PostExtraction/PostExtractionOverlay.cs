@@ -4,14 +4,21 @@ using WoD.Sdk.Beta.Be.Scfd.Extraction;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents the event format, first occurrence and current-event flag of a stored extraction.</summary>
-internal sealed record StoredEventExtraction(string? Format, EventOccurrence? First, bool IsIdentifyingCurrentEvent)
+internal sealed record StoredEventExtraction(
+    string? Format,
+    EventOccurrence? First,
+    bool IsIdentifyingCurrentEvent)
 {
     /// <summary>Reads the stored columns, or returns null when no answer exists.</summary>
     /// <param name="exists">Whether a done answer exists.</param>
     /// <param name="format">The answer's <c>formatType</c>.</param>
     /// <param name="first">The answer's first occurrence as JSON, or null.</param>
     /// <param name="isIdentifyingCurrentEvent">Whether the answer names the post's event.</param>
-    internal static StoredEventExtraction? Read(bool exists, string? format, string? first, bool isIdentifyingCurrentEvent = false)
+    internal static StoredEventExtraction? Read(
+        bool exists,
+        string? format,
+        string? first,
+        bool isIdentifyingCurrentEvent = false)
     {
         if (!exists)
             return null;
@@ -63,7 +70,10 @@ internal static class PostExtractionOverlay
     /// <summary>Returns the event kind a stored <c>formatType</c> names, or null when it names none.</summary>
     internal static string? FormatTypeOf(string? format) => format is { Length: > 0 } and not "unsure" ? format : null;
 
-    private static PostDate Estimate(DateRoleType role, string value, EventOccurrence occurrence) => new()
+    private static PostDate Estimate(
+        DateRoleType role,
+        string value,
+        EventOccurrence occurrence) => new()
     {
         RoleType = role, Value = value, PrecisionLevel = occurrence.PrecisionLevel, Raw = occurrence.Evidence, CertaintyType = DateCertaintyType.Estimated,
     };

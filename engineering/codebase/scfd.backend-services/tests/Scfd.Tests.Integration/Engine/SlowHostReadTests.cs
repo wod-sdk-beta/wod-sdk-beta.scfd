@@ -163,7 +163,11 @@ public sealed class SlowHostReadTests
     [InlineData("Crawl-delay: 120", 2000, null, 120)]
     [InlineData("Crawl-delay: 120", 2000, 250, 120)]
     [InlineData("Allow: /", 60_000, null, 60)]
-    public async Task SlowHost_ShouldBeReadOnePagePerItsPace(string robots, int hostPaceMs, int? gapMs, int seconds)
+    public async Task SlowHost_ShouldBeReadOnePagePerItsPace(
+        string robots,
+        int hostPaceMs,
+        int? gapMs,
+        int seconds)
     {
         var clock = new SkippingClock(Start);
         var starts = new List<(string Path, DateTimeOffset At)>();
@@ -204,7 +208,11 @@ public sealed class SlowHostReadTests
     [InlineData(null, null, 2, 2000)]
     [InlineData(null, 250, 2, 250)]
     [InlineData(2, 250, 3, 250)]
-    public async Task Claims_ShouldStartAGapApart_WhenWorkersHoldOneMoreItemThanTheLaneAllows(int? parallel, int? gapMs, int held, int milliseconds)
+    public async Task Claims_ShouldStartAGapApart_WhenWorkersHoldOneMoreItemThanTheLaneAllows(
+        int? parallel,
+        int? gapMs,
+        int held,
+        int milliseconds)
     {
         var requests = new ConcurrentQueue<(DateTime Start, DateTime End)>();
         await using var host = await EngineHost.StartAsync(services => ReadThroughTheRealFetch(services, TimeProvider.System, request =>
@@ -250,7 +258,9 @@ public sealed class SlowHostReadTests
     }
 
     /// <summary>Replaces the fixture's fetcher by the real one, over the engine's store and scripted replies.</summary>
-    private static void ReadThroughTheRealFetch(IServiceCollection services, TimeProvider clock,
+    private static void ReadThroughTheRealFetch(
+        IServiceCollection services,
+        TimeProvider clock,
         Func<HttpRequestMessage, (string Body, string ContentType)> reply)
     {
         services.RemoveAll<IPageFetcher>().RemoveAll<IFetchClientFactory>().RemoveAll<IChallengeDetector>();
@@ -259,7 +269,11 @@ public sealed class SlowHostReadTests
         services.Configure<ScfdEngineOptions>(options => options.LeaseDuration = TimeSpan.FromMinutes(3));
     }
 
-    private static void RefuseStart(EngineHost host, string url, TimeSpan wait, Action? before) => host.Fetcher.Set(url, (_, _) =>
+    private static void RefuseStart(
+        EngineHost host,
+        string url,
+        TimeSpan wait,
+        Action? before) => host.Fetcher.Set(url, (_, _) =>
     {
         before?.Invoke();
 
@@ -286,7 +300,10 @@ public sealed class SlowHostReadTests
         "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-0{{index}}T19:00:00+05:00"}</script></html>
         """;
 
-    private static async Task<Guid> StartAsync(EngineHost host, Guid pipeline, WorkType kind)
+    private static async Task<Guid> StartAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType kind)
     {
         using var scope = host.Services.CreateScope();
 
@@ -300,7 +317,10 @@ public sealed class SlowHostReadTests
         return EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().GetAsync(run));
     }
 
-    private static async Task<RunModel> RunAsync(EngineHost host, Guid pipeline, WorkType kind)
+    private static async Task<RunModel> RunAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType kind)
     {
         var run = await StartAsync(host, pipeline, kind);
         await host.DrainAsync();
@@ -310,7 +330,10 @@ public sealed class SlowHostReadTests
 
     private sealed class Routes(Func<HttpRequestMessage, (string Body, string ContentType)> reply) : HttpMessageHandler, IFetchTransportFactory
     {
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
+            CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false)));
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -324,7 +347,10 @@ public sealed class SlowHostReadTests
     /// <summary>A host that takes every request and answers none.</summary>
     private sealed class Silence(List<string> asked) : HttpMessageHandler, IFetchTransportFactory
     {
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
+            CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false)));
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

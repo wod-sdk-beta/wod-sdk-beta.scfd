@@ -66,7 +66,10 @@ public sealed class ChannelDeliveryRulesTests
     [InlineData(PostStatus.Suspect, PostStatus.Gone, false)]
     [InlineData(PostStatus.Gone, null, false)]
     [InlineData(null, PostStatus.Live, false)]
-    public void IsReturning_ShouldCompareThePostBeforeAndAfterTheWrite(PostStatus? before, PostStatus? after, bool expected) =>
+    public void IsReturning_ShouldCompareThePostBeforeAndAfterTheWrite(
+        PostStatus? before,
+        PostStatus? after,
+        bool expected) =>
         ChannelDeliveryRules.IsReturning(before, after).Should().Be(expected);
 
     [Theory]
@@ -78,7 +81,12 @@ public sealed class ChannelDeliveryRulesTests
     [InlineData(true, false, false, false, true)]
     [InlineData(null, true, false, true, false)]
     [InlineData(null, false, false, true, false)]
-    public void IsVerdictNew_ShouldCompareWithTheLog_AndForAnUnseenPostWithTheVerdictBefore(bool? verdict, bool wasSeen, bool isUnmatched, bool wasPassing, bool expected) =>
+    public void IsVerdictNew_ShouldCompareWithTheLog_AndForAnUnseenPostWithTheVerdictBefore(
+        bool? verdict,
+        bool wasSeen,
+        bool isUnmatched,
+        bool wasPassing,
+        bool expected) =>
         ChannelDeliveryRules.IsVerdictNew(verdict, wasSeen, isUnmatched, wasPassing).Should().Be(expected);
 
     [Theory]
@@ -89,6 +97,9 @@ public sealed class ChannelDeliveryRulesTests
     public void IsTagOnlyUpdate_ShouldAllowOnlyTags_AndNoOtherSetOfLinks(string current, bool expected) =>
         ChannelDeliveryRules.IsTagOnlyUpdate(JsonNode.Parse("""{"base":{"title":"A","tags":["x"]},"links":[{"id":"1"}]}"""), JsonNode.Parse(current)).Should().Be(expected);
 
-    private static DeliveryEventType? Choose(DeliveryEventType type, PostStatus? status, bool isArriving = false) =>
+    private static DeliveryEventType? Choose(
+        DeliveryEventType type,
+        PostStatus? status,
+        bool isArriving = false) =>
         ChannelDeliveryRules.Choose(type, true, wasSeen: false, isUnmatched: false, isStateUpdated: true, status, isArriving);
 }

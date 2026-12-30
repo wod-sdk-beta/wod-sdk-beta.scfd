@@ -10,7 +10,11 @@ public static class UrlChecks
     /// <param name="maxLength">The most characters its absolute form may hold.</param>
     /// <param name="requireDnsHost">Whether the host must be a DNS name, as a web address's is.</param>
     /// <returns>The first failure; null when the address passes.</returns>
-    public static string? FailureOf(Uri? url, string subject, int maxLength, bool requireDnsHost)
+    public static string? FailureOf(
+        Uri? url,
+        string subject,
+        int maxLength,
+        bool requireDnsHost)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(subject);
 

@@ -64,8 +64,12 @@ internal sealed class SourceCollectionPipelines(
         }
     }
 
-    private async Task<Result<SourceCollectionPipelineRun>> WalkAsync(string name, SourceCollectionPipelineOptions settings,
-        ISourceCollectionBroker broker, ISourceCollectionHandler handler, CancellationToken cancellationToken)
+    private async Task<Result<SourceCollectionPipelineRun>> WalkAsync(
+        string name,
+        SourceCollectionPipelineOptions settings,
+        ISourceCollectionBroker broker,
+        ISourceCollectionHandler handler,
+        CancellationToken cancellationToken)
     {
         var request = settings.Request! with { Cursor = null };
         int pages = 0, items = 0, handled = 0, skipped = 0, failed = 0;

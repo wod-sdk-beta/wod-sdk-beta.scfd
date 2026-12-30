@@ -36,7 +36,10 @@ public interface IFetchHostLease : IAsyncDisposable
     /// <param name="validators">The validators and the bounded body to replay on a 304.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes once the validators are stored.</returns>
-    Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken);
+    Task SaveValidatorsAsync(
+        string url,
+        ResponseValidators validators,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>Holds a host's pacing and pause state and the robots answers of its origins.</summary>
@@ -79,7 +82,12 @@ public sealed class FetchHostState
 /// <param name="CachedAt">When the answer was read.</param>
 /// <param name="RedirectsTo">The URL the next read asks, while a redirect is followed.</param>
 /// <param name="Redirects">The redirects followed so far.</param>
-public sealed record RobotsAnswer(int Status, string? Body, DateTimeOffset CachedAt, Uri? RedirectsTo, int Redirects)
+public sealed record RobotsAnswer(
+    int Status,
+    string? Body,
+    DateTimeOffset CachedAt,
+    Uri? RedirectsTo,
+    int Redirects)
 {
     /// <summary>Gets the rules, kept without their NUL characters; none while a redirect is followed.</summary>
     public string? Body { get; init; } = StoredText.Clean(Body);
@@ -90,4 +98,8 @@ public sealed record RobotsAnswer(int Status, string? Body, DateTimeOffset Cache
 /// <param name="LastModified">The response's <c>Last-Modified</c>.</param>
 /// <param name="Body">The decoded body a 304 replays.</param>
 /// <param name="ContentType">The body's content type.</param>
-public sealed record ResponseValidators(string? ETag, DateTimeOffset? LastModified, byte[]? Body = null, string? ContentType = null);
+public sealed record ResponseValidators(
+    string? ETag,
+    DateTimeOffset? LastModified,
+    byte[]? Body = null,
+    string? ContentType = null);

@@ -30,7 +30,9 @@ internal sealed partial class ModuleContentSourceOverviewBroker
     private const int InferencesPerSubject = 100;
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourceProcessedPage>> QueryContentSourceProcessedAsync(Guid contentSourceId, ContentSourceProcessedQuery query,
+    public async Task<Result<ContentSourceProcessedPage>> QueryContentSourceProcessedAsync(
+        Guid contentSourceId,
+        ContentSourceProcessedQuery query,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -56,7 +58,9 @@ internal sealed partial class ModuleContentSourceOverviewBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourceProcessedPostDetailsModel>> GetContentSourceProcessedPostAsync(Guid contentSourceId, Guid postId,
+    public async Task<Result<ContentSourceProcessedPostDetailsModel>> GetContentSourceProcessedPostAsync(
+        Guid contentSourceId,
+        Guid postId,
         CancellationToken cancellationToken = default)
     {
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
@@ -108,7 +112,8 @@ internal sealed partial class ModuleContentSourceOverviewBroker
         };
 
     /// <summary>Reads the inference log's rows per post revision the answers name; empty without a log.</summary>
-    private async Task<IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>>> SubjectsAsync(IReadOnlyList<ProcessedPostModel> rows,
+    private async Task<IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>>> SubjectsAsync(
+        IReadOnlyList<ProcessedPostModel> rows,
         CancellationToken ct)
     {
         var found = new Dictionary<string, IReadOnlyList<InferenceModel>>(StringComparer.Ordinal);
@@ -131,7 +136,9 @@ internal sealed partial class ModuleContentSourceOverviewBroker
         subjects.Values.SelectMany(attempts => attempts).GroupBy(attempt => attempt.Id).ToDictionary(group => group.Key, group => group.First());
 
     /// <summary>Returns a pass's attempts over its answer's revision, oldest first, without eval calls.</summary>
-    private static IReadOnlyList<ProcessedAttemptModel> AttemptsOf(string useCase, AttemptKeyModel? key,
+    private static IReadOnlyList<ProcessedAttemptModel> AttemptsOf(
+        string useCase,
+        AttemptKeyModel? key,
         IReadOnlyDictionary<string, IReadOnlyList<InferenceModel>> subjects) =>
         key is not null && subjects.TryGetValue(key.Subject, out var attempts)
             ? [.. attempts.Where(attempt => attempt.EvalRunId is null && string.Equals(attempt.UseCase, useCase, StringComparison.Ordinal))
@@ -146,7 +153,10 @@ internal sealed partial class ModuleContentSourceOverviewBroker
                 })]
             : [];
 
-    private static ProcessedAnswerModel Priced(ProcessedAnswerModel answer, AttemptKeyModel? key, IReadOnlyDictionary<Guid, InferenceModel> attempts) =>
+    private static ProcessedAnswerModel Priced(
+        ProcessedAnswerModel answer,
+        AttemptKeyModel? key,
+        IReadOnlyDictionary<Guid, InferenceModel> attempts) =>
         key is not null && attempts.TryGetValue(key.InferenceId, out var attempt)
             ? answer with
             {

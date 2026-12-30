@@ -43,8 +43,10 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     /// <param name="ct">The token that cancels the request.</param>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    public async Task<IActionResult> List([FromQuery(Name = RunRouteConstants.PipelineIdParameter)] Guid[] pipelineIds,
-        [FromQuery(Name = RunRouteConstants.LimitParameter)] int limit = RunListConstants.DefaultLimit, CancellationToken ct = default)
+    public async Task<IActionResult> List(
+        [FromQuery(Name = RunRouteConstants.PipelineIdParameter)] Guid[] pipelineIds,
+        [FromQuery(Name = RunRouteConstants.LimitParameter)] int limit = RunListConstants.DefaultLimit,
+        CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ListRunsQuery(pipelineIds, limit, resolvedCaller), ct);
@@ -66,12 +68,15 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     [HttpGet("/" + RegistrationRouteConstants.ContentSources + "/{contentSourceId:guid}/" + ContentSourceRouteConstants.Runs)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
     [ProducesResponseType<ApiResponse<ContentSourceRunPage>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ListByContentSource(Guid contentSourceId,
+    public async Task<IActionResult> ListByContentSource(
+        Guid contentSourceId,
         [FromQuery(Name = RunRouteConstants.PipelineIdParameter)] Guid? pipelineId,
         [FromQuery(Name = RunRouteConstants.IsAttentionNeededParameter)] bool? isAttentionNeeded,
-        [FromQuery(Name = RunRouteConstants.FromParameter)] DateTimeOffset? from, [FromQuery(Name = RunRouteConstants.ToParameter)] DateTimeOffset? to,
+        [FromQuery(Name = RunRouteConstants.FromParameter)] DateTimeOffset? from,
+        [FromQuery(Name = RunRouteConstants.ToParameter)] DateTimeOffset? to,
         [FromQuery(Name = RunRouteConstants.PageTokenParameter)] string? pageToken,
-        [FromQuery(Name = RunRouteConstants.PageSizeParameter)] int? pageSize, CancellationToken ct = default)
+        [FromQuery(Name = RunRouteConstants.PageSizeParameter)] int? pageSize,
+        CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var query = new ContentSourceRunQuery
@@ -101,8 +106,12 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     /// <summary>Reads an authorized run's individual step attempts.</summary>
     [HttpGet("{runId:guid}/audit")]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    public async Task<IActionResult> Audit(Guid runId, [FromQuery] int offset = 0, [FromQuery] int limit = 100,
-        [FromQuery] bool isNewestFirst = false, CancellationToken ct = default)
+    public async Task<IActionResult> Audit(
+        Guid runId,
+        [FromQuery] int offset = 0,
+        [FromQuery] int limit = 100,
+        [FromQuery] bool isNewestFirst = false,
+        CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ListRunAttemptsQuery(runId, offset, limit, isNewestFirst, resolvedCaller), ct);
@@ -143,7 +152,10 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     [HttpPost("/" + RegistrationRouteConstants.Pipelines + "/{pipelineId:guid}/" + RunRouteConstants.Pause)]
     [Authorize(Policy = AccessPolicies.Operator)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
-    public async Task<IActionResult> Pause(Guid pipelineId, [FromBody] PausePipelineRequest request, CancellationToken ct)
+    public async Task<IActionResult> Pause(
+        Guid pipelineId,
+        [FromBody] PausePipelineRequest request,
+        CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new SetPipelinePausedCommand(pipelineId, request.IsPaused, resolvedCaller), ct);
@@ -169,7 +181,10 @@ public sealed class RunsController(ISender sender, CallerResolver callers) : Con
     /// <summary>Sets the reading pace of a source's host, shared by every source on it (operator only).</summary>
     [HttpPut("/" + RegistrationRouteConstants.ContentSources + "/{contentSourceId:guid}/" + ContentSourceRouteConstants.Reading)]
     [Authorize(Policy = AccessPolicies.ManageContentSources)]
-    public async Task<IActionResult> SetReadingPace(Guid contentSourceId, [FromBody] SetReadingPaceRequest request, CancellationToken ct)
+    public async Task<IActionResult> SetReadingPace(
+        Guid contentSourceId,
+        [FromBody] SetReadingPaceRequest request,
+        CancellationToken ct)
     {
         var result = await sender.SendAsync(new SetContentSourceReadingPaceCommand(contentSourceId, request.MinDelayMs), ct);
 

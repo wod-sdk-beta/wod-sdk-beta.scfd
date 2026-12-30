@@ -9,13 +9,19 @@ using WoD.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
-internal sealed record AiSearchOrder(IReadOnlyList<SearchMatch> Matches, AiRankingPrompt? Prompt, int Batches);
+internal sealed record AiSearchOrder(
+    IReadOnlyList<SearchMatch> Matches,
+    AiRankingPrompt? Prompt,
+    int Batches);
 
 internal sealed record AiRankingPrompt(PostSearchModel Model, string ContentHash);
 
 internal sealed record AiRankingConfiguration(string? OutputSchema, IReadOnlyList<AiRankingPrompt> Prompts);
 
-internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFactory scopes, IProcessingBudget budget,
+internal sealed class PostSearchAi(
+    IServiceProvider services,
+    IServiceScopeFactory scopes,
+    IProcessingBudget budget,
     IOptions<PostSearchOptions> options)
 {
     private const int BatchSize = 32;
@@ -50,8 +56,11 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
         return Result<AiRankingConfiguration>.Ok(new(useCase.OutputSchema, versions));
     }
 
-    internal async Task<AiSearchOrder?> RankAsync(PostSearchCriteria query, IReadOnlyList<SearchMatch> matches,
-        IReadOnlyList<SearchEvidence> evidence, CancellationToken ct)
+    internal async Task<AiSearchOrder?> RankAsync(
+        PostSearchCriteria query,
+        IReadOnlyList<SearchMatch> matches,
+        IReadOnlyList<SearchEvidence> evidence,
+        CancellationToken ct)
     {
         var eligible = evidence.Where(item => item.Hit is not null).ToArray();
 
@@ -93,7 +102,10 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
         return new(ranked, first.Value.Prompt, batches.Length);
     }
 
-    internal async Task<PostSearchAnswer?> AnswerAsync(PostSearchCriteria query, IReadOnlyList<PostSearchHit> hits, CancellationToken ct)
+    internal async Task<PostSearchAnswer?> AnswerAsync(
+        PostSearchCriteria query,
+        IReadOnlyList<PostSearchHit> hits,
+        CancellationToken ct)
     {
         if (hits.Count == 0)
             return new([], [], null);
@@ -117,8 +129,12 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
         return new(claims, evidence, new("answer", run.Final.Provider, run.Final.Model, run.Final.PromptVersion));
     }
 
-    private async Task<(double[] Scores, AiRankingPrompt Prompt)?> ScoreAsync(IServiceProvider scope, PostSearchCriteria query,
-        IReadOnlyList<SearchEvidence> evidence, AiRankingPrompt? pinnedPrompt, CancellationToken ct)
+    private async Task<(double[] Scores, AiRankingPrompt Prompt)?> ScoreAsync(
+        IServiceProvider scope,
+        PostSearchCriteria query,
+        IReadOnlyList<SearchEvidence> evidence,
+        AiRankingPrompt? pinnedPrompt,
+        CancellationToken ct)
     {
         using var reservation = await budget.ReserveAsync(PostSearchPrompt.RankUseCase, ct);
         if (reservation is null)
@@ -147,7 +163,10 @@ internal sealed class PostSearchAi(IServiceProvider services, IServiceScopeFacto
     private IPromptsBroker? ConfiguredPrompts() => options.Value.AnswersEnabled && services.GetService<IAiRunner>() is not null
         ? services.GetService<IPromptsBroker>() : null;
 
-    private static AiRunRequest Request(PostSearchCriteria query, string useCase, IReadOnlyList<PostSearchHit> hits,
+    private static AiRunRequest Request(
+        PostSearchCriteria query,
+        string useCase,
+        IReadOnlyList<PostSearchHit> hits,
         PostSearchModel? model) => new()
     {
         UseCase = useCase,

@@ -14,8 +14,10 @@ internal static class ScheduleValidationExtensions
     /// <param name="validator">The validator of the type that holds the rows.</param>
     /// <param name="schedules">The member that holds the rows.</param>
     /// <param name="capabilities">What the host that runs the pipeline offers.</param>
-    internal static void RuleForSchedules<T>(this AbstractValidator<T> validator,
-        Expression<Func<T, IEnumerable<ScheduleDeclaration>>> schedules, IPipelineCapabilities capabilities) => validator
+    internal static void RuleForSchedules<T>(
+        this AbstractValidator<T> validator,
+        Expression<Func<T, IEnumerable<ScheduleDeclaration>>> schedules,
+        IPipelineCapabilities capabilities) => validator
         .RuleFor(schedules)
         .NotNull()
         .MustHaveAtMost(PipelineConstants.SchedulableTypes.Count)

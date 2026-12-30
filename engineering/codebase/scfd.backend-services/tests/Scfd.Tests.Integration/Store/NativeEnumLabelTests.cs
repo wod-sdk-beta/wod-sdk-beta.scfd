@@ -78,7 +78,10 @@ public sealed class NativeEnumLabelTests
     }
 
     // A native enum column takes its type's labels; a text column takes the values its CHECK lists.
-    private static async Task<IReadOnlyList<string>> StoredLabelsAsync(NpgsqlDataSource store, string table, string column)
+    private static async Task<IReadOnlyList<string>> StoredLabelsAsync(
+        NpgsqlDataSource store,
+        string table,
+        string column)
     {
         await using var query = store.CreateCommand($"""
             SELECT e.enumlabel::text FROM pg_attribute a

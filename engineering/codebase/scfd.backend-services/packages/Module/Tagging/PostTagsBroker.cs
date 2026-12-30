@@ -40,7 +40,10 @@ internal sealed partial class PostTagsBroker(
     private (IReadOnlySet<string> Keys, string Rendered)? taxonomy;
 
     /// <inheritdoc />
-    public async Task<Result<PostTagsRunModel>> RunAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default)
+    public async Task<Result<PostTagsRunModel>> RunAsync(
+        Guid postId,
+        bool dryRun = false,
+        CancellationToken cancellationToken = default)
     {
         if (services.GetService<IAiRunner>() is null)
             return Result<PostTagsRunModel>.Fail(PostPassErrors.AiRunnerMissing());
@@ -90,8 +93,10 @@ internal sealed partial class PostTagsBroker(
     }
 
     /// <summary>Reads the use case's attempts and cost per model and its p95 latency; null with no inference log.</summary>
-    private async Task<(IReadOnlyList<PostTagsModelCost>? Models, long? P95, int Sampled)> InferenceStatsAsync(DateTimeOffset since,
-        DateTimeOffset now, CancellationToken ct)
+    private async Task<(IReadOnlyList<PostTagsModelCost>? Models, long? P95, int Sampled)> InferenceStatsAsync(
+        DateTimeOffset since,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         if (services.GetService<IInferencesBroker>() is not { } inferences)
             return (null, null, 0);
@@ -175,12 +180,18 @@ internal sealed partial class PostTagsBroker(
     }
 
     /// <summary>Whether a row no operator asked for waits on content that has its answer, such as a text set back.</summary>
-    private async Task<bool> IsAnsweredAsync(PostTagsSubject subject, PostWorkClaim claim, CancellationToken ct) =>
+    private async Task<bool> IsAnsweredAsync(
+        PostTagsSubject subject,
+        PostWorkClaim claim,
+        CancellationToken ct) =>
         claim is { RunId: null, IsExplicit: false }
         && await PostgresPostTagsRepository.HasDoneAnswerAsync(dataSource, claim.PostId, PostTagsContent.Hash(subject.Post.Base), ct);
 
     /// <summary>Lists the routes the row's text may still ask with this prompt and these models; null once given up.</summary>
-    private Task<IReadOnlyList<string>?> OpenRoutesAsync(PostTagsSubject subject, PostWorkClaim claim, CancellationToken ct) =>
+    private Task<IReadOnlyList<string>?> OpenRoutesAsync(
+        PostTagsSubject subject,
+        PostWorkClaim claim,
+        CancellationToken ct) =>
         InvalidAnswerLimit.ListOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models, options.Value.PromptVersion,
             options.Value.MaxInvalidAnswers, IsReadable, ct);
 
@@ -191,7 +202,11 @@ internal sealed partial class PostTagsBroker(
     private static bool IsReadable(string output) => PostTagsDefinition.Parse(output) is not null;
 
     /// <summary>Asks the routes and stores the answer; an operator's direct call has no claim and asks them all.</summary>
-    private async Task<PostTagsRunModel> TagAsync(PostTagsSubject subject, PostWorkClaim? claim, IReadOnlyList<string> routes, bool dryRun,
+    private async Task<PostTagsRunModel> TagAsync(
+        PostTagsSubject subject,
+        PostWorkClaim? claim,
+        IReadOnlyList<string> routes,
+        bool dryRun,
         CancellationToken ct)
     {
         var post = subject.Post;
@@ -220,7 +235,11 @@ internal sealed partial class PostTagsBroker(
         return model with { IsStored = write.IsStored, NewRevision = write.NewRevision };
     }
 
-    private async Task<CallResult> CallAsync(PostTagsSubject subject, PostWorkClaim? claim, IReadOnlyList<string> routes, CancellationToken ct)
+    private async Task<CallResult> CallAsync(
+        PostTagsSubject subject,
+        PostWorkClaim? claim,
+        IReadOnlyList<string> routes,
+        CancellationToken ct)
     {
         if (services.GetService<IAiRunner>() is not { } runner || services.GetService<IPromptsBroker>() is not { } prompts)
             return CallResult.Unavailable(AiFailureReasonType.AiUnavailable);
@@ -303,7 +322,12 @@ internal sealed partial class PostTagsBroker(
     private static string? SourceCategory(PostTagsSubject subject) =>
         subject.Post.Base.SourceTags.Count > 0 ? string.Join(" › ", subject.Post.Base.SourceTags.Take(5)) : subject.Section;
 
-    private sealed record CallResult(ExtractionStatus Status, string? Reason, AiRunModel? Run, ValidatedPostTags? Tags, long CostMicroUsd)
+    private sealed record CallResult(
+        ExtractionStatus Status,
+        string? Reason,
+        AiRunModel? Run,
+        ValidatedPostTags? Tags,
+        long CostMicroUsd)
     {
         /// <summary>Gets whether another worker took the row before the call, so nothing is asked or stored.</summary>
         internal bool IsRowLost { get; init; }

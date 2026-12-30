@@ -102,7 +102,11 @@ public sealed class InstagramRegistrationTests
     private sealed class NoCollectionBroker : IInstagramMediaBroker
     {
         public int Calls { get; private set; }
-        public Task<InstagramMediaPage> ReadAsync(string username, int pageSize = 25, string? after = null, CancellationToken cancellationToken = default)
+        public Task<InstagramMediaPage> ReadAsync(
+            string username,
+            int pageSize = 25,
+            string? after = null,
+            CancellationToken cancellationToken = default)
         {
             Calls++;
             throw new InvalidOperationException("Source registration must not call a provider.");

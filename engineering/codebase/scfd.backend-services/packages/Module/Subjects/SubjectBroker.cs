@@ -39,7 +39,10 @@ internal sealed partial class SubjectBroker(
     private readonly IEventMatchAdvisor? advisor = services.GetService<IEventMatchAdvisor>();
 
     /// <inheritdoc />
-    public async Task<Result<SubjectResolveModel>> ResolveAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default)
+    public async Task<Result<SubjectResolveModel>> ResolveAsync(
+        Guid postId,
+        bool dryRun = false,
+        CancellationToken cancellationToken = default)
     {
         var advice = dryRun || advisor is null ? null
             : await SubjectMatchLookup.AdviseAsync(dataSource, advisor, budget, options.CurrentValue, clock, timeProvider, logger, postId, null,
@@ -118,7 +121,10 @@ internal sealed partial class SubjectBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<SubjectMergeModel>> MergeAsync(Guid fromId, Guid intoId, CancellationToken cancellationToken = default)
+    public async Task<Result<SubjectMergeModel>> MergeAsync(
+        Guid fromId,
+        Guid intoId,
+        CancellationToken cancellationToken = default)
     {
         if (fromId == intoId)
             return Result<SubjectMergeModel>.Fail(SubjectErrorTexts.MergeSelf.ToError(AppErrorType.Validation));
@@ -203,7 +209,10 @@ internal sealed partial class SubjectBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<SubjectKeepApartModel>> SplitAsync(Guid leftId, Guid rightId, CancellationToken cancellationToken = default)
+    public async Task<Result<SubjectKeepApartModel>> SplitAsync(
+        Guid leftId,
+        Guid rightId,
+        CancellationToken cancellationToken = default)
     {
         if (leftId == rightId)
             return Result<SubjectKeepApartModel>.Fail(SubjectErrorTexts.SplitSelf.ToError(AppErrorType.Validation));
@@ -278,7 +287,11 @@ internal sealed partial class SubjectBroker(
     /// <param name="now">The pass's time; its UTC date is today.</param>
     /// <param name="ct">The token that cancels the pass.</param>
     /// <returns>The number of events whose runs changed.</returns>
-    internal static async Task<int> RollPredictionsAsync(NpgsqlDataSource dataSource, SubjectOptions options, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<int> RollPredictionsAsync(
+        NpgsqlDataSource dataSource,
+        SubjectOptions options,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var stale = await PostgresSubjectRepository.ReadStaleEventsAsync(dataSource, today, ct);
@@ -313,8 +326,13 @@ internal sealed partial class SubjectBroker(
     }
 
     /// <summary>Resolves a post in the caller's transaction, if its hash is <paramref name="expectedHash"/>.</summary>
-    private async Task<Result<SubjectResolveModel>> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        byte[]? expectedHash, CancellationToken ct, EventMatchSuggestion? advice)
+    private async Task<Result<SubjectResolveModel>> ResolveAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[]? expectedHash,
+        CancellationToken ct,
+        EventMatchSuggestion? advice)
     {
         // Read under the lock: a resolution that waited here must not bind the text the post had before.
         await PostgresSubjectRepository.LockAsync(connection, transaction, ct);
@@ -347,8 +365,12 @@ internal sealed partial class SubjectBroker(
         return Result<SubjectResolveModel>.Ok(new SubjectResolveModel { PostId = postId, Outcomes = outcomes });
     }
 
-    private static async Task<Result<(SubjectEntity, SubjectEntity)>> PairAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid leftId, Guid rightId, CancellationToken ct)
+    private static async Task<Result<(SubjectEntity, SubjectEntity)>> PairAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid leftId,
+        Guid rightId,
+        CancellationToken ct)
     {
         var left = await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, leftId, ct);
         var right = await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, rightId, ct);
@@ -367,7 +389,11 @@ internal sealed partial class SubjectBroker(
     }
 
     /// <summary>Folds an occurrence of a merged subject into the same edition of the one that stays.</summary>
-    private static void Fold(OccurrenceEntity from, OccurrenceEntity into, OccurrenceChanges changes, DateTimeOffset now)
+    private static void Fold(
+        OccurrenceEntity from,
+        OccurrenceEntity into,
+        OccurrenceChanges changes,
+        DateTimeOffset now)
     {
         foreach (var entry in from.History)
             into.History.Add(entry?.DeepClone());

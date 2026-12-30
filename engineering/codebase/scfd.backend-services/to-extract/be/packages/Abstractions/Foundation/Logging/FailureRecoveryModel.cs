@@ -4,4 +4,7 @@ namespace WoD.Sdk.Beta.Be.Foundation.Logging;
 /// <param name="FailureCount">The failures of the streak.</param>
 /// <param name="SuppressedCount">The failures among them that were not due to be logged.</param>
 /// <param name="Elapsed">The time from the first failure to the success.</param>
-public sealed record FailureRecoveryModel(int FailureCount, int SuppressedCount, TimeSpan Elapsed);
+public sealed record FailureRecoveryModel(
+    int FailureCount,
+    int SuppressedCount,
+    TimeSpan Elapsed);

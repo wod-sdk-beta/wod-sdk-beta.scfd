@@ -103,11 +103,19 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         """;
 
     /// <summary>Opens the command for the general filter set of a source's processed posts.</summary>
-    internal static NpgsqlCommand ProcessedScan(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid contentSourceId, string search) =>
+    internal static NpgsqlCommand ProcessedScan(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid contentSourceId,
+        string search) =>
         connection.Command(transaction, ProcessedScanSql, ("source", contentSourceId), ("search", search));
 
     /// <summary>Opens the command that reads the named processed posts of a source in full.</summary>
-    internal static NpgsqlCommand ProcessedRows(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid contentSourceId, Guid[] ids) =>
+    internal static NpgsqlCommand ProcessedRows(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid contentSourceId,
+        Guid[] ids) =>
         connection.Command(transaction, ProcessedSql, ("source", contentSourceId), ("ids", ids), ("tagsCase", PostTagsConstants.UseCase),
             ("asset_prefix", $"/api/content-sources/{contentSourceId:D}/{ContentSourceRouteConstants.Assets}/"));
 
@@ -118,8 +126,12 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="search">The search text, or empty.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>The posts to show with the counts, and those posts in full.</returns>
-    internal static async Task<(ContentSourceQueryResult Selected, List<ProcessedPostModel> Shown)> ReadProcessedPageAsync(NpgsqlDataSource dataSource,
-        Guid contentSourceId, ContentSourceQuerySelection selection, string search, CancellationToken ct)
+    internal static async Task<(ContentSourceQueryResult Selected, List<ProcessedPostModel> Shown)> ReadProcessedPageAsync(
+        NpgsqlDataSource dataSource,
+        Guid contentSourceId,
+        ContentSourceQuerySelection selection,
+        string search,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
@@ -140,8 +152,12 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="ids">The posts.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>Each found post in full, its answers still unpriced.</returns>
-    internal static async Task<List<ProcessedPostModel>> ReadProcessedPostsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        Guid contentSourceId, Guid[] ids, CancellationToken ct)
+    internal static async Task<List<ProcessedPostModel>> ReadProcessedPostsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid contentSourceId,
+        Guid[] ids,
+        CancellationToken ct)
     {
         await using var command = ProcessedRows(connection, transaction, contentSourceId, ids);
         var rows = new List<ProcessedPostModel>();
@@ -221,13 +237,19 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         };
     }
 
-    private static AttemptKeyModel? Attempt(Guid postId, int? revision, Guid? inferenceId) =>
+    private static AttemptKeyModel? Attempt(
+        Guid postId,
+        int? revision,
+        Guid? inferenceId) =>
         revision is { } number && inferenceId is { } id
             ? new AttemptKeyModel { Subject = $"{PostTagsConstants.SubjectPrefix}{postId:D}@{number}", InferenceId = id }
             : null;
 
     /// <summary>Splits the stored <c>{provider}/{model}</c> route into its provider and model.</summary>
-    private static ProcessedAnswerModel Answer(string? route, int? promptVersion, DateTimeOffset at)
+    private static ProcessedAnswerModel Answer(
+        string? route,
+        int? promptVersion,
+        DateTimeOffset at)
     {
         var slash = route?.IndexOf('/', StringComparison.Ordinal) ?? -1;
         return new ProcessedAnswerModel
@@ -313,5 +335,9 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="Label">The node's English label; the key when the taxonomy does not hold it.</param>
     /// <param name="IsPrimary">Whether the node is the answer's primary domain.</param>
     /// <param name="Texts">The label in other languages; none when the taxonomy holds no other.</param>
-    private sealed record StoredDomain(string Key, string Label, bool IsPrimary, IReadOnlyDictionary<string, string>? Texts);
+    private sealed record StoredDomain(
+        string Key,
+        string Label,
+        bool IsPrimary,
+        IReadOnlyDictionary<string, string>? Texts);
 }

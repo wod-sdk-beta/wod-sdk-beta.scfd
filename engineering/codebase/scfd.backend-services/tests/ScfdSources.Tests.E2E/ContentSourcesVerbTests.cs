@@ -132,7 +132,10 @@ public sealed partial class ContentSourcesVerbTests
         return sources;
     }
 
-    private static async Task Declare(IServiceProvider services, string publisherId, ModelProcessingModeType mode)
+    private static async Task Declare(
+        IServiceProvider services,
+        string publisherId,
+        ModelProcessingModeType mode)
     {
         await using var scope = services.CreateAsyncScope();
         var setup = await scope.ServiceProvider.GetRequiredService<OcharoContentSourceProvisioner>()

@@ -10,6 +10,9 @@ public interface IPostProcessingBroker
     /// <param name="limit">The maximum results, from 1 to 100.</param>
     /// <param name="contentSourceId">An optional source restriction, applied before the result limit.</param>
     /// <param name="cancellationToken">Cancels the query.</param>
-    Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(Guid postId, int limit = 50,
-        Guid? contentSourceId = null, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(
+        Guid postId,
+        int limit = 50,
+        Guid? contentSourceId = null,
+        CancellationToken cancellationToken = default);
 }

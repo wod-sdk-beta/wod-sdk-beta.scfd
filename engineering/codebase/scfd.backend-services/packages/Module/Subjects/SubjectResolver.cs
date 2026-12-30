@@ -10,7 +10,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Binds a post's extraction answers to subjects in the caller's transaction and subjects lock.</summary>
 /// <remarks>Described in <c>engineering/development/subjects.md</c>.</remarks>
-internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectOptions options, DateTimeOffset now)
+internal sealed class SubjectResolver(
+    NpgsqlConnection connection,
+    NpgsqlTransaction transaction,
+    SubjectOptions options,
+    DateTimeOffset now)
 {
     private const string EventUseCase = PostExtractionConstants.EventUseCase;
     private const string ListingUseCase = PostExtractionConstants.ListingUseCase;
@@ -22,8 +26,12 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     internal OccurrenceChanges Changes => Runs.Changes;
 
     /// <summary>Resolves one answer of the post, with a model's advice on an event's identity, if any.</summary>
-    internal async Task<SubjectResolveOutcome> ResolveAsync(SubjectPost post, SubjectAnswer answer, IReadOnlyList<PostTagsDomain> domains,
-        EventMatchSuggestion? advice, CancellationToken ct)
+    internal async Task<SubjectResolveOutcome> ResolveAsync(
+        SubjectPost post,
+        SubjectAnswer answer,
+        IReadOnlyList<PostTagsDomain> domains,
+        EventMatchSuggestion? advice,
+        CancellationToken ct)
     {
         if (answer.UseCase == EventUseCase && PostExtractionDefinitions.Parse<ExtractEventAnswer>(answer.Json) is { } eventAnswer)
             return await EventAsync(post, eventAnswer, answer, domains, advice, ct);
@@ -33,8 +41,13 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         return new SubjectResolveOutcome { UseCase = answer.UseCase, Outcome = "unsure", Reason = "answer-unreadable" };
     }
 
-    private async Task<SubjectResolveOutcome> EventAsync(SubjectPost post, ExtractEventAnswer answer, SubjectAnswer saved,
-        IReadOnlyList<PostTagsDomain> domains, EventMatchSuggestion? advice, CancellationToken ct)
+    private async Task<SubjectResolveOutcome> EventAsync(
+        SubjectPost post,
+        ExtractEventAnswer answer,
+        SubjectAnswer saved,
+        IReadOnlyList<PostTagsDomain> domains,
+        EventMatchSuggestion? advice,
+        CancellationToken ct)
     {
         string role = saved.Role;
         string? english = SubjectJson.Clean(answer.Name?.En), original = SubjectJson.Clean(answer.Name?.Original);
@@ -98,7 +111,11 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     }
 
     /// <summary>Whether the stored names, places and dates bind this event answer to one subject, with no advice.</summary>
-    internal async Task<bool> CanBindEventAsync(SubjectPost post, ExtractEventAnswer answer, IReadOnlyList<PostTagsDomain> domains, CancellationToken ct)
+    internal async Task<bool> CanBindEventAsync(
+        SubjectPost post,
+        ExtractEventAnswer answer,
+        IReadOnlyList<PostTagsDomain> domains,
+        CancellationToken ct)
     {
         var (decision, _, _) = await MatchEventAsync(post, answer, EventAnswerMapper.Keys(answer), EventSpans.Read(answer.Occurrences),
             SubjectNames.Year(answer.EditionLabel), domains, ct);
@@ -106,8 +123,14 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     }
 
     /// <summary>Scores the events near an answer and picks one, with the post's bindings and kept-apart ids.</summary>
-    private async Task<(SubjectDecision Decision, List<SubjectBinding> Bindings, HashSet<Guid> Apart)> MatchEventAsync(SubjectPost post,
-        ExtractEventAnswer answer, string[] keys, List<EventSpan> spans, int? editionYear, IReadOnlyList<PostTagsDomain> domains, CancellationToken ct)
+    private async Task<(SubjectDecision Decision, List<SubjectBinding> Bindings, HashSet<Guid> Apart)> MatchEventAsync(
+        SubjectPost post,
+        ExtractEventAnswer answer,
+        string[] keys,
+        List<EventSpan> spans,
+        int? editionYear,
+        IReadOnlyList<PostTagsDomain> domains,
+        CancellationToken ct)
     {
         string cityKey = SubjectNames.PlaceKey(answer.Place?.City);
         var bindings = await PostgresSubjectRepository.ReadBindingsAsync(connection, transaction, post.PostId, EventUseCase, ct);
@@ -143,7 +166,10 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     }
 
     /// <summary>Reads the event a model linked, unless it changed since the model was asked.</summary>
-    private async Task<SubjectCandidate?> ReadConfirmedCandidateAsync(Guid candidateId, DateTimeOffset? version, CancellationToken ct)
+    private async Task<SubjectCandidate?> ReadConfirmedCandidateAsync(
+        Guid candidateId,
+        DateTimeOffset? version,
+        CancellationToken ct)
     {
         if (version is not { } stamp || !await PostgresSubjectRepository.IsEventUnchangedAsync(connection, transaction, candidateId, stamp, ct)
             || await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, candidateId, ct) is not { } subject)
@@ -153,8 +179,13 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     }
 
     /// <summary>Reads what the post states now and before, and what the event's other live posts state.</summary>
-    private async Task<EventStatements> ReadStatementsAsync(SubjectPost post, ExtractEventAnswer answer, SubjectAnswer saved, Guid subjectId,
-        SubjectBinding? binding, CancellationToken ct)
+    private async Task<EventStatements> ReadStatementsAsync(
+        SubjectPost post,
+        ExtractEventAnswer answer,
+        SubjectAnswer saved,
+        Guid subjectId,
+        SubjectBinding? binding,
+        CancellationToken ct)
     {
         bool isSameText = binding is not null && binding.ContentHash.AsSpan().SequenceEqual(post.ContentHash);
         var earlier = EventStatement.ToldEarlier(post.PostId, binding?.OccurrenceId, post.Telling, post.FirstSeenAt, post.PostedAt);
@@ -165,8 +196,12 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
             await PostgresSubjectRepository.ReadStatementsAsync(connection, transaction, subjectId, post.PostId, ct)) { Earlier = told.After(earlier).Previous };
     }
 
-    private async Task<SubjectResolveOutcome> ListingAsync(SubjectPost post, ExtractListingAnswer answer, string role,
-        IReadOnlyList<PostTagsDomain> domains, CancellationToken ct)
+    private async Task<SubjectResolveOutcome> ListingAsync(
+        SubjectPost post,
+        ExtractListingAnswer answer,
+        string role,
+        IReadOnlyList<PostTagsDomain> domains,
+        CancellationToken ct)
     {
         var ad = ListingFactsMapper.FactsOf(answer);
         var bindings = await PostgresSubjectRepository.ReadBindingsAsync(connection, transaction, post.PostId, ListingUseCase, ct);
@@ -268,7 +303,11 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     /// <param name="rows">Its occurrences.</param>
     /// <param name="leftBy">The post that left the event; none for a check of the stored state.</param>
     /// <param name="ct">The token that cancels the reads.</param>
-    internal async Task SettleAsync(SubjectEntity subject, List<OccurrenceEntity> rows, Guid? leftBy, CancellationToken ct)
+    internal async Task SettleAsync(
+        SubjectEntity subject,
+        List<OccurrenceEntity> rows,
+        Guid? leftBy,
+        CancellationToken ct)
     {
         var others = await PostgresSubjectRepository.ReadStatementsAsync(connection, transaction, subject.Id, leftBy, ct);
         new EventSettlement(Runs).Settle(subject, rows,
@@ -278,7 +317,10 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
 
     /// <summary>Takes a post out of the subjects of a use case it no longer serves, and settles each.</summary>
     /// <returns>The subjects it left.</returns>
-    internal async Task<IReadOnlyList<Guid>> LeaveAsync(SubjectPost post, string useCase, CancellationToken ct)
+    internal async Task<IReadOnlyList<Guid>> LeaveAsync(
+        SubjectPost post,
+        string useCase,
+        CancellationToken ct)
     {
         var left = await PostgresSubjectRepository.UnbindAsync(connection, transaction, post.PostId, useCase, now, ct);
         foreach (var subjectId in left)
@@ -288,7 +330,10 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
     }
 
     /// <summary>Settles the event or listing a post left, in the feed as that post's change.</summary>
-    private async Task LeaveAsync(SubjectPost post, Guid subjectId, CancellationToken ct)
+    private async Task LeaveAsync(
+        SubjectPost post,
+        Guid subjectId,
+        CancellationToken ct)
     {
         if (await PostgresSubjectRepository.ReadSubjectAsync(connection, transaction, subjectId, ct) is not { MergedInto: null } subject)
             return;
@@ -308,15 +353,25 @@ internal sealed class SubjectResolver(NpgsqlConnection connection, NpgsqlTransac
         await SubjectEventLog.AppendAsync(connection, transaction, events, ct);
     }
 
-    private async Task<SubjectResolveOutcome> UnsureAsync(SubjectPost post, string useCase, string field, string reason, Guid? candidate,
-        decimal? confidence, CancellationToken ct)
+    private async Task<SubjectResolveOutcome> UnsureAsync(
+        SubjectPost post,
+        string useCase,
+        string field,
+        string reason,
+        Guid? candidate,
+        decimal? confidence,
+        CancellationToken ct)
     {
         await PostgresSubjectRepository.FlagAsync(connection, transaction, post, useCase, field, reason, candidate, confidence, now, ct);
 
         return new SubjectResolveOutcome { UseCase = useCase, Outcome = "unsure", SubjectId = candidate, Confidence = confidence, Reason = reason };
     }
 
-    private SubjectEntity NewSubject(SubjectPost post, string type, string name, IReadOnlyList<PostTagsDomain> domains)
+    private SubjectEntity NewSubject(
+        SubjectPost post,
+        string type,
+        string name,
+        IReadOnlyList<PostTagsDomain> domains)
     {
         string canonical = SubjectJson.Clip(name.Trim(), 300)!;
         return new SubjectEntity

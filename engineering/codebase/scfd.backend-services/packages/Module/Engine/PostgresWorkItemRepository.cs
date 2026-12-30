@@ -14,8 +14,14 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Engine;
 internal static partial class PostgresWorkItemRepository
 {
     /// <summary>Counts a run's admitted pages, or returns -1 when it already holds the target.</summary>
-    internal static async Task<int> CountAdmittedPagesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
-        string step, string target, string[] pageSteps, CancellationToken ct)
+    internal static async Task<int> CountAdmittedPagesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        string step,
+        string target,
+        string[] pageSteps,
+        CancellationToken ct)
     {
         await using NpgsqlCommand count = connection.Command(transaction,
             """
@@ -27,8 +33,14 @@ internal static partial class PostgresWorkItemRepository
     }
 
     /// <summary>Writes a run's work items, their host and lanes first; returns the ids of those it added.</summary>
-    internal static async Task<HashSet<Guid>> CreateRangeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
-        Guid runId, WorkRow[] rows, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<HashSet<Guid>> CreateRangeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        FrozenRun frozen,
+        Guid runId,
+        WorkRow[] rows,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var added = new HashSet<Guid>();
 
@@ -63,8 +75,13 @@ internal static partial class PostgresWorkItemRepository
     }
 
     /// <summary>Locks the item while the owner's lease on it holds; false when it does not.</summary>
-    internal static async Task<bool> LockClaimAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid itemId, string owner,
-        DateTimeOffset now, CancellationToken ct)
+    internal static async Task<bool> LockClaimAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid itemId,
+        string owner,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await using NpgsqlCommand fence = connection.Command(transaction,
             """
@@ -76,7 +93,10 @@ internal static partial class PostgresWorkItemRepository
     }
 
     /// <summary>Counts a run's work items in every state.</summary>
-    internal static async Task<int> CountByRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
+    internal static async Task<int> CountByRunAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
         CancellationToken ct)
     {
         await using NpgsqlCommand count = connection.Command(transaction,
@@ -86,7 +106,10 @@ internal static partial class PostgresWorkItemRepository
     }
 
     /// <summary>Reads whether a run still has a queued or running item.</summary>
-    internal static async Task<bool> HasOpenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId,
+    internal static async Task<bool> HasOpenAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
         CancellationToken ct)
     {
         await using NpgsqlCommand pending = connection.Command(transaction,
@@ -96,8 +119,14 @@ internal static partial class PostgresWorkItemRepository
     }
 
     /// <summary>Writes a claim's result: the item's state, its attempt and the run's counters.</summary>
-    internal static async Task RecordResultAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, WorkClaim claim,
-        StepResult result, ResultWrite write, DateTimeOffset now, CancellationToken ct)
+    internal static async Task RecordResultAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkClaim claim,
+        StepResult result,
+        ResultWrite write,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var sentence = StoredSentence.Columns(write.Message);
 
@@ -136,8 +165,13 @@ internal static partial class PostgresWorkItemRepository
     }
 
     /// <summary>Reads whether less than the limit has passed since the item first found no broker.</summary>
-    internal static async Task<bool> IsBrokerAwaitedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid itemId,
-        TimeSpan limit, DateTimeOffset now, CancellationToken ct) =>
+    internal static async Task<bool> IsBrokerAwaitedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid itemId,
+        TimeSpan limit,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             """
             SELECT COALESCE(min(started_at),@now)+@limit>@now FROM scfd.step_attempts
@@ -147,7 +181,10 @@ internal static partial class PostgresWorkItemRepository
             ("limit", limit)) is true;
 
     /// <summary>Reads whether the pipeline's previous run of the kind also ended with the item's page unread.</summary>
-    internal static async Task<bool> WasLeftByLastRunAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
+    internal static async Task<bool> WasLeftByLastRunAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             """
@@ -158,8 +195,13 @@ internal static partial class PostgresWorkItemRepository
             """, ct, ("step", item.StepKey), ("target", item.Target), ("run", item.RunId)) is true;
 
     /// <summary>Saves an open attempt's operations while the owner's lease on its item holds.</summary>
-    internal static async Task PublishOperationsAsync(NpgsqlConnection connection, StepItem item, string owner, string operations,
-        DateTimeOffset now, CancellationToken ct) =>
+    internal static async Task PublishOperationsAsync(
+        NpgsqlConnection connection,
+        StepItem item,
+        string owner,
+        string operations,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         await connection.ExecuteAsync(null, """
             UPDATE scfd.step_attempts a SET operations=@operations::jsonb
             FROM scfd.work_item w
@@ -169,8 +211,13 @@ internal static partial class PostgresWorkItemRepository
             ("owner", owner), ("now", now));
 
     /// <summary>Reads one page of a run's attempts; an operation a finished attempt left open reads interrupted.</summary>
-    internal static async Task<List<RunAttemptModel>> ReadAttemptsAsync(NpgsqlConnection connection, Guid runId, int offset, int limit,
-        bool isNewestFirst, CancellationToken ct)
+    internal static async Task<List<RunAttemptModel>> ReadAttemptsAsync(
+        NpgsqlConnection connection,
+        Guid runId,
+        int offset,
+        int limit,
+        bool isNewestFirst,
+        CancellationToken ct)
     {
         string ordering = isNewestFirst ? "a.started_at DESC,a.work_item_id DESC,a.attempt DESC"
             : "a.started_at,a.work_item_id,a.attempt";
@@ -245,7 +292,10 @@ internal static partial class PostgresWorkItemRepository
         """;
 
     /// <summary>Reads what each step of a run did; the attempts themselves stay in the database.</summary>
-    internal static Task<List<RunStepModel>> ReadStepsAsync(NpgsqlConnection connection, Guid runId, CancellationToken ct) =>
+    internal static Task<List<RunStepModel>> ReadStepsAsync(
+        NpgsqlConnection connection,
+        Guid runId,
+        CancellationToken ct) =>
         connection.ListAsync(null, StepsSql, reader => new RunStepModel(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2),
             reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5), Sum(reader, 6), Sum(reader, 7),
             reader.GetFieldValue<TimeSpan>(8), reader.GetFieldValue<DateTimeOffset>(9), Date(reader, 10)), ct, ("run", runId));
@@ -266,7 +316,15 @@ internal static partial class PostgresWorkItemRepository
     /// <param name="Target">The address, or the capture's id for processing.</param>
     /// <param name="Payload">The payload as JSON, or null.</param>
     /// <param name="Priority">The claim priority.</param>
-    internal sealed record WorkRow(Guid Id, string Step, string HostKey, string Lane, string Plan, string Target, string? Payload, short Priority);
+    internal sealed record WorkRow(
+        Guid Id,
+        string Step,
+        string HostKey,
+        string Lane,
+        string Plan,
+        string Target,
+        string? Payload,
+        short Priority);
 
     /// <summary>Represents what a completion decided about its item, its attempt and its run.</summary>
     /// <param name="State">The item's new state.</param>
@@ -283,6 +341,19 @@ internal static partial class PostgresWorkItemRepository
     /// <param name="HttpStatus">The last HTTP status, or null.</param>
     /// <param name="Operations">The attempt's operations as JSON.</param>
     /// <param name="CategoryPath">The category the ad's own page named, or null.</param>
-    internal sealed record ResultWrite(string State, bool IsDeferred, DateTimeOffset? ResumeAt, bool IsOk, bool IsNotYet, LocalizableText? Message,
-        int Captured, int Created, int Unchanged, int Discovered, int Failed, int? HttpStatus, string Operations, string? CategoryPath);
+    internal sealed record ResultWrite(
+        string State,
+        bool IsDeferred,
+        DateTimeOffset? ResumeAt,
+        bool IsOk,
+        bool IsNotYet,
+        LocalizableText? Message,
+        int Captured,
+        int Created,
+        int Unchanged,
+        int Discovered,
+        int Failed,
+        int? HttpStatus,
+        string Operations,
+        string? CategoryPath);
 }

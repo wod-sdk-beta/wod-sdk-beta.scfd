@@ -23,9 +23,21 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.SalomUy;
 /// <param name="PublishedOn">The displayed posting date at calendar-day precision.</param>
 /// <param name="ImageUrls">The public photos in gallery order.</param>
 public sealed record SalomUyListingFields(
-    string ExternalId, string Url, string Title, string? Description, decimal? PriceAmount, string? Currency, int? RoomCount,
-    decimal? AreaSquareMetres, int? Floor, int? BuildingFloors, string City, string? District, string AddressText,
-    DateOnly? PublishedOn, IReadOnlyList<string> ImageUrls)
+    string ExternalId,
+    string Url,
+    string Title,
+    string? Description,
+    decimal? PriceAmount,
+    string? Currency,
+    int? RoomCount,
+    decimal? AreaSquareMetres,
+    int? Floor,
+    int? BuildingFloors,
+    string City,
+    string? District,
+    string AddressText,
+    DateOnly? PublishedOn,
+    IReadOnlyList<string> ImageUrls)
 {
     /// <summary>Holds the native schema identifier for SalomUy ads.</summary>
     public const string Schema = "salomuy.ad.v1";
@@ -38,7 +50,10 @@ public sealed record SalomUyListingFields(
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
-    private sealed record NativeEnvelope(string Schema, string ParserVersion, SalomUyListingFields Fields);
+    private sealed record NativeEnvelope(
+        string Schema,
+        string ParserVersion,
+        SalomUyListingFields Fields);
 
     /// <summary>Gets the schema exposed by the source capabilities endpoint.</summary>
     public static JsonElement JsonSchema { get; } = BuildSchema();

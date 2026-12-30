@@ -40,7 +40,10 @@ internal static class SetupHost
     /// <param name="host">The host.</param>
     /// <param name="verb">The verb's name, <c>marketplace</c> or <c>ocharo</c>.</param>
     /// <param name="arguments">The arguments after the verb's name.</param>
-    internal static Task<(int Exit, string Output, string Error)> RunAsync(WebApplication host, string verb, params string[] arguments) =>
+    internal static Task<(int Exit, string Output, string Error)> RunAsync(
+        WebApplication host,
+        string verb,
+        params string[] arguments) =>
         VerbOutput.CaptureAsync((output, error) => verb switch
         {
             MarketplaceSetupVerb.Name => MarketplaceSetupVerb.RunAsync(host.Services, arguments, output, error, CancellationToken.None),

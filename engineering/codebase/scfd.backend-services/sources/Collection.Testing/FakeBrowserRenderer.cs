@@ -28,7 +28,11 @@ public sealed class FakeBrowserRenderer : IBrowserRenderer
     /// <param name="statusCode">The main document's HTTP status.</param>
     /// <param name="finalUrl">The URL that answered after redirects; <paramref name="url"/> by default.</param>
     /// <returns>The same fake.</returns>
-    public FakeBrowserRenderer Page(Uri url, string html, int statusCode = 200, Uri? finalUrl = null)
+    public FakeBrowserRenderer Page(
+        Uri url,
+        string html,
+        int statusCode = 200,
+        Uri? finalUrl = null)
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(html);

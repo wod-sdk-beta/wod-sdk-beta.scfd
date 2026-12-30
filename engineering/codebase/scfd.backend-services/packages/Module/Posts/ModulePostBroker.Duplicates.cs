@@ -22,7 +22,12 @@ internal sealed partial class ModulePostBroker
     private static readonly Regex DuplicateNumbers = new(@"\p{Nd}+", RegexOptions.CultureInvariant);
 
     /// <summary>Rechecks a changed reading and the copies that depended on it, inside the posts lock.</summary>
-    private async Task RefreshDuplicatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now, CancellationToken ct)
+    private async Task RefreshDuplicatesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var recheck = new List<Guid> { linkId };
         foreach (var copy in await PostgresPostDuplicateRepository.DeleteForLinkAsync(connection, transaction, linkId, ct))
@@ -47,8 +52,13 @@ internal sealed partial class ModulePostBroker
     }
 
     /// <summary>Finds the link's best match by projection hash, among given links and, when asked, by text.</summary>
-    private async Task<(Guid LinkId, float Score)?> FindContentMatchAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid linkId, IReadOnlyCollection<Guid> givenLinkIds, bool isTextSearched, CancellationToken ct)
+    private async Task<(Guid LinkId, float Score)?> FindContentMatchAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        IReadOnlyCollection<Guid> givenLinkIds,
+        bool isTextSearched,
+        CancellationToken ct)
     {
         if (await PostgresPostDuplicateRepository.ReadReadingAsync(connection, transaction, linkId, ct) is not { } raw)
             return null;
@@ -80,7 +90,11 @@ internal sealed partial class ModulePostBroker
 
     /// <summary>Scores how alike two readings are: 1 for the same content, 0 when any fact of theirs differs.</summary>
     /// <remarks>Two readings that score by text share <c>link_readings.match_key</c>: relax both together.</remarks>
-    internal float ContentSimilarity(PostEnvelope incoming, string normalized, PostEnvelope candidate, bool isExactProjection)
+    internal float ContentSimilarity(
+        PostEnvelope incoming,
+        string normalized,
+        PostEnvelope candidate,
+        bool isExactProjection)
     {
         if (!NumberSignature(incoming).AsSpan().SequenceEqual(NumberSignature(candidate))
             || !PostDuplicateRules.HasSameContacts(incoming, candidate)

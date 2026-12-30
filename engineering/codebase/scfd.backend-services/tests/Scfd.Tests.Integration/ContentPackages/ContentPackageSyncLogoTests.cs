@@ -406,7 +406,10 @@ public sealed class ContentPackageSyncLogoTests
     private sealed class BeginRecorder(ConcurrentQueue<string> order) : DbTransactionInterceptor
     {
         public override ValueTask<DbTransaction> TransactionStartedAsync(
-            DbConnection connection, TransactionEndEventData eventData, DbTransaction result, CancellationToken cancellationToken = default)
+            DbConnection connection,
+            TransactionEndEventData eventData,
+            DbTransaction result,
+            CancellationToken cancellationToken = default)
         {
             order.Enqueue("begun");
 

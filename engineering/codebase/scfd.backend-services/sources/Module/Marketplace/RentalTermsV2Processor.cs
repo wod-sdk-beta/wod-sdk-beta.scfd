@@ -187,7 +187,10 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             : null;
     }
 
-    private async Task<string?> ResolvePromptHashAsync(string route, int version, CancellationToken cancellationToken)
+    private async Task<string?> ResolvePromptHashAsync(
+        string route,
+        int version,
+        CancellationToken cancellationToken)
     {
         var prompts = services.GetRequiredService<IPromptsBroker>();
 
@@ -240,7 +243,11 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
             && listing.Offers.All(offer => offer.TransactionType != ListingTransactionType.Rent);
     }
 
-    private static bool IsPinned(AiRunModel run, string route, int version, string promptHash) =>
+    private static bool IsPinned(
+        AiRunModel run,
+        string route,
+        int version,
+        string promptHash) =>
         run.Attempts is { Count: > 0 }
         && run.Attempts.All(attempt => attempt.UseCase == RentalTermsDefinition.UseCase && attempt.PromptVersion == version
             && attempt.PromptHash == promptHash
@@ -277,7 +284,11 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         },
     };
 
-    private static CaptureProcessResult Failure(FetchOutcomeType outcome, LocalizableText message, AiRunModel? run = null, bool canRetry = true)
+    private static CaptureProcessResult Failure(
+        FetchOutcomeType outcome,
+        LocalizableText message,
+        AiRunModel? run = null,
+        bool canRetry = true)
     {
         if (run?.Attempts.LastOrDefault()?.Id is { } inferenceId && inferenceId != Guid.Empty)
             message = RentalTermsTexts.WithInference.ToText([("reason", message), ("inference", inferenceId)]);
@@ -285,7 +296,11 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         return new(new StepResult { OutcomeType = outcome, Message = message, ResourceUsage = ResourceUsage(run) }, CanRetry: canRetry);
     }
 
-    private CaptureProcessResult Complete(CaptureProcessInput input, RentalTermsAnswer answer, bool truncated, AiRunModel? run)
+    private CaptureProcessResult Complete(
+        CaptureProcessInput input,
+        RentalTermsAnswer answer,
+        bool truncated,
+        AiRunModel? run)
     {
         var payload = new StoredResult(
             Key,
@@ -327,16 +342,46 @@ internal sealed class RentalTermsV2Processor(IServiceProvider services, IOptions
         EstimatedUsd = run is { FromCache: false } ? run.CostMicroUsd / 1_000_000m : 0,
     };
 
-    private static FieldResult Field<T>(string key, string label, RentalTerm<T> term) where T : class =>
+    private static FieldResult Field<T>(
+        string key,
+        string label,
+        RentalTerm<T> term) where T : class =>
         new(key, label, term.Status, term.Claims.Select(claim => new ClaimResult(claim.Evidence,
             claim.Value is null ? null : JsonSerializer.SerializeToElement(claim.Value, RentalTermsDefinition.Wire))).ToArray());
 
     // The document processing_results.result holds: a member renamed here needs a migration of the stored rows.
-    private sealed record StoredResult(string Schema, IReadOnlyList<FieldResult> Fields, string? ModelRoute, int? PromptVersion, string DescriptionHash,
-        bool IsInputTruncated, bool IsFromCache, IReadOnlyList<StoredInference> Inferences);
-    private sealed record FieldResult(string Key, string Label, RentalTermStatus Status, IReadOnlyList<ClaimResult> Claims);
+    private sealed record StoredResult(
+        string Schema,
+        IReadOnlyList<FieldResult> Fields,
+        string? ModelRoute,
+        int? PromptVersion,
+        string DescriptionHash,
+        bool IsInputTruncated,
+        bool IsFromCache,
+        IReadOnlyList<StoredInference> Inferences);
+    private sealed record FieldResult(
+        string Key,
+        string Label,
+        RentalTermStatus Status,
+        IReadOnlyList<ClaimResult> Claims);
     private sealed record ClaimResult(string Evidence, JsonElement? Value);
-    private sealed record StoredInference(Guid Id, DateTimeOffset AtUtc, int PromptVersion, string PromptHash, string Provider, string Model,
-        string InputHash, int Attempt, long InputTokens, long OutputTokens, long CacheReadTokens, long CacheWriteTokens, long ReasoningTokens,
-        long CostMicroUsd, bool IsPriced, long LatencyMs, AiOutcome Outcome, AiErrorKind? ErrorKind);
+    private sealed record StoredInference(
+        Guid Id,
+        DateTimeOffset AtUtc,
+        int PromptVersion,
+        string PromptHash,
+        string Provider,
+        string Model,
+        string InputHash,
+        int Attempt,
+        long InputTokens,
+        long OutputTokens,
+        long CacheReadTokens,
+        long CacheWriteTokens,
+        long ReasoningTokens,
+        long CostMicroUsd,
+        bool IsPriced,
+        long LatencyMs,
+        AiOutcome Outcome,
+        AiErrorKind? ErrorKind);
 }

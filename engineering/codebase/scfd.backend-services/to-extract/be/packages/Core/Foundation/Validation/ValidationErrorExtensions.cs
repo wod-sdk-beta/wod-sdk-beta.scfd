@@ -29,7 +29,10 @@ public static class ValidationErrorExtensions
     /// <param name="text">The declared text.</param>
     /// <param name="property">The member path, as a validator names it.</param>
     /// <param name="arguments">The text's arguments, by name.</param>
-    public static ValidationError ToFieldError(this ErrorText text, string property, params ReadOnlySpan<(string Name, object? Value)> arguments)
+    public static ValidationError ToFieldError(
+        this ErrorText text,
+        string property,
+        params ReadOnlySpan<(string Name, object? Value)> arguments)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -46,7 +49,10 @@ public static class ValidationErrorExtensions
     /// <param name="text">The declared text.</param>
     /// <param name="arguments">The text's arguments, by name.</param>
     public static void AddFailure<T>(
-        this ValidationContext<T> context, string property, ErrorText text, params ReadOnlySpan<(string Name, object? Value)> arguments)
+        this ValidationContext<T> context,
+        string property,
+        ErrorText text,
+        params ReadOnlySpan<(string Name, object? Value)> arguments)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(text);

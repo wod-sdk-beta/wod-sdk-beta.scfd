@@ -90,7 +90,10 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
     [InlineData(Asset, "assets/index-Bx3kQ9.js.br", "immutable")]
     [InlineData("/", "index.html.br", "no-cache")]
     [InlineData("/sources", "index.html.br", "no-cache")]
-    public async Task Get_ShouldServeTheBuiltCopy_WithTheSameHeaders_WhenTheCallerTakesBrotli(string path, string copy, string cache)
+    public async Task Get_ShouldServeTheBuiltCopy_WithTheSameHeaders_WhenTheCallerTakesBrotli(
+        string path,
+        string copy,
+        string cache)
     {
         using HttpClient client = _host.GetTestClient();
         client.DefaultRequestHeaders.Add("Accept-Encoding", "gzip, br");
@@ -115,7 +118,9 @@ public sealed class ConsoleHostingTests : IAsyncLifetime
     [InlineData("/.well-known/openid-configuration", null, HttpStatusCode.NotFound)]
     [InlineData("/assets/index-missing.js", null, HttpStatusCode.NotFound)]
     public async Task Get_ShouldNeverAnswerTheConsoleShell_ForApiRoutesReservedPathsAndMissingFiles(
-        string path, string? apiKey, HttpStatusCode expected)
+        string path,
+        string? apiKey,
+        HttpStatusCode expected)
     {
         using HttpClient client = _host.GetTestClient();
         if (apiKey is not null)

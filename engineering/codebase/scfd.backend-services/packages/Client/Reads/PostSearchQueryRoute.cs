@@ -40,7 +40,10 @@ internal static class PostSearchQueryRoute
 
         return route.ToString();
 
-        void Add(string propertyName, string? value, string? prefix = null)
+        void Add(
+            string propertyName,
+            string? value,
+            string? prefix = null)
         {
             if (value is null)
                 return;

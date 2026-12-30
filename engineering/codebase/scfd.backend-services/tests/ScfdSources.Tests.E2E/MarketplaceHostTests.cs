@@ -99,7 +99,10 @@ public sealed class MarketplaceHostTests
     [Theory]
     [InlineData("birbir", "birbir.ad.v1", "https://birbir.uz/ru/tashkent/cat/nedvizhimost/arenda/kvartiry/o/test-1842")]
     [InlineData("domtut", "domtut.rental.v1", "https://domtut.uz/nedvizhimost/test")]
-    public async Task OperatorImport_ShouldDeliverOneListingWithoutFetchingItsUrl(string site, string schema, string url)
+    public async Task OperatorImport_ShouldDeliverOneListingWithoutFetchingItsUrl(
+        string site,
+        string schema,
+        string url)
     {
         var fetcher = new OlxFixtureFetcher();
         await using var host = await StartAsync(fetcher);
@@ -362,7 +365,11 @@ public sealed class MarketplaceHostTests
     }
 
     /// <summary>Queues one capture and works it to completion, waiting out OLX's step pace.</summary>
-    private static async Task<JsonElement> RunAsync(HttpClient client, IServiceProvider services, string pipelineId, string type = "capture")
+    private static async Task<JsonElement> RunAsync(
+        HttpClient client,
+        IServiceProvider services,
+        string pipelineId,
+        string type = "capture")
     {
         var run = await DataAsync(await client.PostAsJsonAsync("/api/runs", new { pipelineId, type }));
         string runUrl = $"/api/runs/{run.GetProperty("id").GetString()}";
@@ -388,7 +395,10 @@ public sealed class MarketplaceHostTests
         throw new TimeoutException("The marketplace fixture capture did not finish.");
     }
 
-    private static async Task<JsonElement> PullAsync(HttpClient client, string url, int expected = 2)
+    private static async Task<JsonElement> PullAsync(
+        HttpClient client,
+        string url,
+        int expected = 2)
     {
         // A pull reads below the oldest open transaction, so a concurrent one can briefly hide a committed event.
         for (var attempt = 1; ; attempt++)

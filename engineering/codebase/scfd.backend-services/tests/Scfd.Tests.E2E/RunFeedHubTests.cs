@@ -137,7 +137,10 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
     /// <param name="transport">The transport: a WebSocket, or long polling as a console with a key uses.</param>
     /// <param name="key">The key sent in the <c>X-Api-Key</c> header, or none.</param>
     /// <param name="urlKey">A key put in the URL query instead, to show the host does not read it.</param>
-    private HubConnection Connect(HttpTransportType transport, string? key, string? urlKey)
+    private HubConnection Connect(
+        HttpTransportType transport,
+        string? key,
+        string? urlKey)
     {
         var server = fixture.Host.Server;
         var path = urlKey is null ? ScfdHubServiceExtensions.HubPath : ScfdHubServiceExtensions.HubPath + "?access_token=" + urlKey;
@@ -180,7 +183,10 @@ public sealed class RunFeedHubTests(ScfdApiFixture fixture)
         return null;
     }
 
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object body) =>
+    private static async Task<HttpResponseMessage> PostAsync(
+        HttpClient client,
+        string path,
+        object body) =>
         await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];

@@ -106,7 +106,10 @@ public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallen
         uri.AbsolutePath.Split('/').Any(segment => LoginSegments.Contains(Path.GetFileNameWithoutExtension(segment)));
 
     // On an answered page a phrase alone is content: a wall also has it in the title, shows its form or says little else.
-    private static bool IsWallPhrase(ChallengeProbe probe, bool hasForm, params string[] phrases) =>
+    private static bool IsWallPhrase(
+        ChallengeProbe probe,
+        bool hasForm,
+        params string[] phrases) =>
         Has(probe.Body, phrases) && (probe.StatusCode is < 200 or >= 300 || hasForm || probe.Body.Length < ShortPageLength
             || Has(Title().Match(probe.Body).Value, phrases));
 
@@ -212,7 +215,11 @@ public sealed partial class GenericChallengeDetector(IUtcClock clock) : IChallen
         return null;
     }
 
-    private ChallengeVerdict Verdict(FetchOutcomeType outcome, string evidence, ChallengeType? kind = null, TimeSpan? retryAfter = null) =>
+    private ChallengeVerdict Verdict(
+        FetchOutcomeType outcome,
+        string evidence,
+        ChallengeType? kind = null,
+        TimeSpan? retryAfter = null) =>
         new() { OutcomeType = outcome, Type = kind, RetryAfter = retryAfter, DetectorKey = Key, Evidence = evidence };
 
     private static bool Has(string text, params string[] markers) =>

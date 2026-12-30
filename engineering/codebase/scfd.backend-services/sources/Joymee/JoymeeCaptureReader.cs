@@ -81,7 +81,10 @@ public sealed class JoymeeCaptureReader : ICaptureReader, IFetchDestinationPolic
         return Result<CaptureReadResult>.Ok(new() { Discovered = found, IsComplete = false });
     }
 
-    private Result<CaptureReadResult> ReadListing(FetchedDocument document, JsonElement root, long id)
+    private Result<CaptureReadResult> ReadListing(
+        FetchedDocument document,
+        JsonElement root,
+        long id)
     {
         if (SourceJson.Integer(root, "id") != id || SourceJson.TextOrNumber(root, "title") is not { } title)
             return Refused(JoymeeTexts.ListingUnidentified);

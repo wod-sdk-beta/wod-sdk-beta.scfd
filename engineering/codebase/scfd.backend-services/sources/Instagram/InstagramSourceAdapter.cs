@@ -76,7 +76,10 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     }
 
     /// <inheritdoc />
-    public Result ValidatePipeline(ContentSourceModel source, PipelineScope scope, PipelineLimits limits)
+    public Result ValidatePipeline(
+        ContentSourceModel source,
+        PipelineScope scope,
+        PipelineLimits limits)
     {
         if (!CanServe(source) || !InstagramPublishers.TryReadProfile(scope.Url, out _, out var profile)
             || !InstagramPublishers.IsContentSourceMatch(InstagramPublishers.HandleOf(source.Url), profile) || scope.IsRestrictedToPath || scope.Parameters.Count > 0)
@@ -93,7 +96,10 @@ public sealed class InstagramSourceAdapter(IOptions<InstagramOptions>? options =
     }
 
     /// <inheritdoc />
-    public PipelineLimits ResolveRunLimits(ContentSourceModel source, PipelineLimits limits, WorkType kind) =>
+    public PipelineLimits ResolveRunLimits(
+        ContentSourceModel source,
+        PipelineLimits limits,
+        WorkType kind) =>
         kind is WorkType.Capture or WorkType.Sweep ? limits with
         {
             MaxItems = InstagramCollectionLimits.PostsPerRun(limits),

@@ -334,7 +334,11 @@ public sealed class ContentSourceHostTests
         return new StoredHistory(sourceId, pipelineId, runId, saved.Should().BeOfType<Result<CaptureSaveResult>.Success>().Which.Value.Post.Id);
     }
 
-    private sealed record StoredHistory(Guid ContentSourceId, Guid PipelineId, Guid RunId, Guid PostId);
+    private sealed record StoredHistory(
+        Guid ContentSourceId,
+        Guid PipelineId,
+        Guid RunId,
+        Guid PostId);
 
     private static async Task<Dictionary<string, Guid>> SourceIdsAsync(HttpClient client) =>
         (await DataAsync(await client.GetAsync("/api/content-sources"))).EnumerateArray()

@@ -10,7 +10,10 @@ public sealed class StringKeyJsonConverter<TKey> : JsonConverter<TKey> where TKe
 {
     /// <inheritdoc />
     /// <exception cref="JsonException">The token is not a JSON string.</exception>
-    public override TKey Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override TKey Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.String)
             throw new JsonException($"Supply a {typeof(TKey).Name} as a JSON string.");
@@ -19,7 +22,10 @@ public sealed class StringKeyJsonConverter<TKey> : JsonConverter<TKey> where TKe
     }
 
     /// <inheritdoc />
-    public override void Write(Utf8JsonWriter writer, TKey value, JsonSerializerOptions options)
+    public override void Write(
+        Utf8JsonWriter writer,
+        TKey value,
+        JsonSerializerOptions options)
     {
         writer.WriteStringValue(value.Value);
     }

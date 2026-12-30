@@ -131,7 +131,10 @@ public sealed class ProcessingBudgetTests
     [InlineData("Scfd:Processing:Budget:SoftShare", "1.5", 1)]
     [InlineData("Scfd:Processing:Budget:CycleStartDay", "29", 1)]
     [InlineData("Scfd:Processing:Budget:RefreshInterval", "00:00:00", 1)]
-    public async Task ConfigCheck_ShouldRejectABadBudgetSetting(string key, string value, int expected)
+    public async Task ConfigCheck_ShouldRejectABadBudgetSetting(
+        string key,
+        string value,
+        int expected)
     {
         var run = await Run(["config", "check"], new Dictionary<string, string?>
         {

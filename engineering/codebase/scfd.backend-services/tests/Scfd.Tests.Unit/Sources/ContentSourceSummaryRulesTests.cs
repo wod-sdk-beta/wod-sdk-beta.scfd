@@ -29,7 +29,10 @@ public sealed class ContentSourceSummaryRulesTests
     [InlineData(3, 2, 5)]
     [InlineData(0, 2, 2)]
     [InlineData(3, 0, 3)]
-    public void Attention_ShouldWarnOfTheBacklog_ByItsQueuedAndFailedTotal(long pending, long failed, int count)
+    public void Attention_ShouldWarnOfTheBacklog_ByItsQueuedAndFailedTotal(
+        long pending,
+        long failed,
+        int count)
     {
         var pipeline = Pipeline();
         var stage = ContentSourceSummaryRules.Stage(pipeline, WorkType.PostFollowUpCapture, null, null, pending, failed, Now);

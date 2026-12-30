@@ -110,7 +110,11 @@ public sealed class ContentPackageSyncAbsenceTests
     }
 
     /// <summary>Starts a host whose loaded packages bring their adapter and plan, as a source's registration does.</summary>
-    private Task<SyncHost> StartAsync(string connectionString, bool olx, bool afisha, InMemoryFiles? files = null) =>
+    private Task<SyncHost> StartAsync(
+        string connectionString,
+        bool olx,
+        bool afisha,
+        InMemoryFiles? files = null) =>
         SyncHost.StartAsync(connectionString, olx, afisha, clock, files, services =>
         {
             EngineHost.AddOfflineEngine(services, fetcher);
@@ -121,7 +125,10 @@ public sealed class ContentPackageSyncAbsenceTests
         });
 
     /// <summary>Checks that the work the absent source kept is found once its package is back.</summary>
-    private static async Task ShouldFindWorkAsync(SyncHost host, string connectionString, Guid sourceId)
+    private static async Task ShouldFindWorkAsync(
+        SyncHost host,
+        string connectionString,
+        Guid sourceId)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var engine = scope.ServiceProvider.GetRequiredService<ScfdEngine>();
@@ -136,7 +143,10 @@ public sealed class ContentPackageSyncAbsenceTests
         Task<long> CountImagesAsync() => ContentStoreProbe.ScalarAsync<long>(connectionString, "SELECT count(*) FROM scfd.source_assets WHERE kind = 'image'");
     }
 
-    private async Task SetOperatorStateAsync(SyncHost host, string connectionString, string sourceKey)
+    private async Task SetOperatorStateAsync(
+        SyncHost host,
+        string connectionString,
+        string sourceKey)
     {
         await ContentStoreProbe.ExecuteAsync(connectionString,
             "INSERT INTO scfd.catalog_sources (key, is_turned_on, updated_at, updated_by) VALUES (@key, true, now(), 'operator')", ("key", CatalogKey));
@@ -150,7 +160,10 @@ public sealed class ContentPackageSyncAbsenceTests
 
     /// <summary>Stores a post, a queued run, a delivered event, switched schedules and copies of the source's media.</summary>
     /// <remarks>A schedule and a copy are due and an image has no copy, so a host that loads the source finds work.</remarks>
-    private async Task StoreHistoryAsync(SyncHost host, string connectionString, string sourceKey)
+    private async Task StoreHistoryAsync(
+        SyncHost host,
+        string connectionString,
+        string sourceKey)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;

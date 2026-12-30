@@ -184,7 +184,10 @@ public sealed class PostgresDiscoveryRepositoryTests
         using var scope = host.Services.CreateScope();
         var second = await DeclareSectionAsync(scope.ServiceProvider, first.PipelineId);
         var stages = scope.ServiceProvider.GetRequiredService<PipelineStages>();
-        async Task<CursorPage<PipelineDiscoveryModel>> PageAsync(Guid pipeline, string? cursor, int limit) =>
+        async Task<CursorPage<PipelineDiscoveryModel>> PageAsync(
+            Guid pipeline,
+            string? cursor,
+            int limit) =>
             EngineHost.Data(await stages.DiscoveriesAsync(pipeline, null, cursor, limit, CancellationToken.None));
         PublishCatalog(host, "2026-10-25T09:00:00Z", [Listing(1)]);
         await RunAsync(host, first.PipelineId, WorkType.PostPreviewCapture);
@@ -398,13 +401,20 @@ public sealed class PostgresDiscoveryRepositoryTests
 
     private static void PublishCatalog(EngineHost host, string lastModified) => PublishCatalog(host, lastModified, [Detail]);
 
-    private static void PublishCatalog(EngineHost host, string lastModified, IReadOnlyList<string> listings) => host.Fetcher.Set(Catalog,
+    private static void PublishCatalog(
+        EngineHost host,
+        string lastModified,
+        IReadOnlyList<string> listings) => host.Fetcher.Set(Catalog,
         $"<urlset>{string.Concat(listings.Select(url => $"<url><loc>{url}</loc><lastmod>{lastModified}</lastmod></url>"))}</urlset>",
         "application/xml");
 
     private static string Listing(int number) => $"https://{Host}/events/{number}";
 
-    private static StepTarget Sighting(string key, int number, string? title, string? lastModified) => new()
+    private static StepTarget Sighting(
+        string key,
+        int number,
+        string? title,
+        string? lastModified) => new()
     {
         StepKey = "detail", Target = Listing(number),
         Discovery = new()
@@ -414,7 +424,10 @@ public sealed class PostgresDiscoveryRepositoryTests
         },
     };
 
-    private static async Task RunAsync(EngineHost host, Guid pipelineId, WorkType kind)
+    private static async Task RunAsync(
+        EngineHost host,
+        Guid pipelineId,
+        WorkType kind)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         using var scope = host.Services.CreateScope();

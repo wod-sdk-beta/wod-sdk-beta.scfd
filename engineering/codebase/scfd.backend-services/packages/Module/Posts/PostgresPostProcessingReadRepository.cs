@@ -17,8 +17,12 @@ internal static class PostgresPostProcessingReadRepository
     /// <param name="contentSourceId">The source to read, or null for all.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>The newest results, or null when the post is absent or purged.</returns>
-    internal static async Task<List<PostProcessingModel>?> ReadSnapshotAsync(NpgsqlDataSource dataSource, Guid postId, int limit,
-        Guid? contentSourceId, CancellationToken ct)
+    internal static async Task<List<PostProcessingModel>?> ReadSnapshotAsync(
+        NpgsqlDataSource dataSource,
+        Guid postId,
+        int limit,
+        Guid? contentSourceId,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
@@ -34,14 +38,23 @@ internal static class PostgresPostProcessingReadRepository
         return results;
     }
 
-    private static async Task<bool> IsPostPresentAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, CancellationToken ct) =>
+    private static async Task<bool> IsPostPresentAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.posts WHERE id=@post AND purged_at IS NULL",
             ct, ("post", postId)) is not null;
 
     /// <summary>Reads the newest processor results of the post's live links, up to <paramref name="limit"/>.</summary>
-    private static async Task<List<PostProcessingModel>> ReadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, int limit,
-        Guid? contentSourceId, CancellationToken ct)
+    private static async Task<List<PostProcessingModel>> ReadAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        int limit,
+        Guid? contentSourceId,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
             SELECT result.capture_id,link.content_source_id,result.link_id,result.run_id,result.processor,

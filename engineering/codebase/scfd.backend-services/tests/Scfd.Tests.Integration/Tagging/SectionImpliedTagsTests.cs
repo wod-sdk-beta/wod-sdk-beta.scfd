@@ -455,7 +455,11 @@ public sealed class SectionImpliedTagsTests
         return new Olx(host, source.Id);
     }
 
-    private static async Task<Guid> SubscribeAsync(TagsHost host, Guid pipeline, BackfillModeType backfill = BackfillModeType.Live, string? filterKey = null) =>
+    private static async Task<Guid> SubscribeAsync(
+        TagsHost host,
+        Guid pipeline,
+        BackfillModeType backfill = BackfillModeType.Live,
+        string? filterKey = null) =>
         (await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill, FilterKey = filterKey,
@@ -463,12 +467,18 @@ public sealed class SectionImpliedTagsTests
         })).ValueOrThrow().Id;
 
     /// <summary>Pulls a subscription's page once it holds <paramref name="expected"/> events.</summary>
-    private static Task<CursorPage<DeliveryEvent>> PullAsync(TagsHost host, Guid subscription, int expected = 0) =>
+    private static Task<CursorPage<DeliveryEvent>> PullAsync(
+        TagsHost host,
+        Guid subscription,
+        int expected = 0) =>
         host.Delivery.PullUntilAsync(subscription, page => page.Data.Count >= expected, cursor: null, limit: 100);
 
     private static IReadOnlyList<DeliveryEvent> Events(CursorPage<DeliveryEvent> page) => page.Data;
 
-    private static Task<long> WorkAsync(TagsHost host, Guid postId, string kind) =>
+    private static Task<long> WorkAsync(
+        TagsHost host,
+        Guid postId,
+        string kind) =>
         host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE post_id=@post AND kind=@kind", ("post", postId), ("kind", kind));
 
     /// <summary>One OLX source of the test: its pipelines are the sections.</summary>
@@ -480,7 +490,11 @@ public sealed class SectionImpliedTagsTests
                 ContentSourceId = ContentSourceId, Scope = new PipelineScope { Url = searchUrl }, Name = "OLX · " + searchUrl[^20..],
             })).ValueOrThrow().Id;
 
-        internal async Task<CaptureSaveResult> SaveAsync(Guid pipeline, string key, string title, string text)
+        internal async Task<CaptureSaveResult> SaveAsync(
+            Guid pipeline,
+            string key,
+            string title,
+            string text)
         {
             var run = Guid.CreateVersion7(Host.Clock.GetUtcNow());
             await Host.ScalarAsync<long>("""
@@ -538,7 +552,10 @@ public sealed class SectionImpliedTagsTests
             Section("ghost", GhostUrl, new SectionImpliedTags("listing", "real-estate/no-such-node")),
         ];
 
-        private static ContentSourceSectionDefinition Section(string key, string url, SectionImpliedTags? implied) =>
+        private static ContentSourceSectionDefinition Section(
+            string key,
+            string url,
+            SectionImpliedTags? implied) =>
             new(key, url, "und") { Key = key, IsRestrictedToPath = false, ImpliedTags = implied };
     }
 }

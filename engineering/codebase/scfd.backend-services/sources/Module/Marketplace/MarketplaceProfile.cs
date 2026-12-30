@@ -47,7 +47,11 @@ public sealed record MarketplaceProfile
 /// <param name="Name">The display name setup gives the pipeline of a site without a plan.</param>
 /// <param name="Url">The complete public search URL the pipeline starts from, on its site's host.</param>
 /// <param name="Site">The marketplace the URL belongs to; searches on one site share its source.</param>
-public sealed record MarketplaceSearch(string Key, string Name, string Url, MarketplaceSite Site)
+public sealed record MarketplaceSearch(
+    string Key,
+    string Name,
+    string Url,
+    MarketplaceSite Site)
 {
     /// <summary>Gets the key of the site's plan target that collects the search; none on a site without a plan.</summary>
     public string? TargetKey { get; init; }
@@ -62,7 +66,12 @@ public sealed record MarketplaceSearch(string Key, string Name, string Url, Mark
 /// <param name="CheckPolicy">The site source's check schedule: <c>web-direct</c> or <c>none</c>.</param>
 /// <param name="IsImportOnly">Whether listings arrive from an operator or an authorized feed.</param>
 /// <param name="ReadMethod">How the site's own reader reads it.</param>
-public sealed record MarketplaceSite(string Key, string Host, string Name, string ContentPublisher, string Description,
+public sealed record MarketplaceSite(
+    string Key,
+    string Host,
+    string Name,
+    string ContentPublisher,
+    string Description,
     string CheckPolicy = "web-direct",
     bool IsImportOnly = false,
     ContentSourceReadMethod ReadMethod = ContentSourceReadMethod.Page)

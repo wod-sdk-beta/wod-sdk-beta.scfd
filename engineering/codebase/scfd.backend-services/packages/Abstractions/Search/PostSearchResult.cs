@@ -26,11 +26,20 @@ public sealed record PostSearchHit(
 }
 
 /// <summary>Represents the provider and model used at a search stage.</summary>
-public sealed record PostSearchModel(string Stage, string Provider, string Model, int? PromptVersion = null);
+public sealed record PostSearchModel(
+    string Stage,
+    string Provider,
+    string Model,
+    int? PromptVersion = null);
 
 /// <summary>Represents how a search retrieved and scored its results.</summary>
-public sealed record PostSearchMethod(PostSearchModeType ModeType, string Ranking, IReadOnlyList<PostSearchModeType> CandidateModes,
-    IReadOnlyList<PostSearchModel> Models, int RankingBatches = 0, PostSearchSortType SortType = PostSearchSortType.Relevance);
+public sealed record PostSearchMethod(
+    PostSearchModeType ModeType,
+    string Ranking,
+    IReadOnlyList<PostSearchModeType> CandidateModes,
+    IReadOnlyList<PostSearchModel> Models,
+    int RankingBatches = 0,
+    PostSearchSortType SortType = PostSearchSortType.Relevance);
 
 /// <summary>Represents ranked evidence and pagination for a saved search.</summary>
 public sealed record PostSearchResult(
@@ -51,4 +60,7 @@ public sealed record PostSearchClaim(string Text, IReadOnlyList<int> Citations);
 
 /// <summary>Represents the grounded claims and evidence of a search answer.</summary>
 /// <remarks>An empty claims collection signals insufficient evidence.</remarks>
-public sealed record PostSearchAnswer(IReadOnlyList<PostSearchClaim> Claims, IReadOnlyList<PostSearchHit> Evidence, PostSearchModel? Model);
+public sealed record PostSearchAnswer(
+    IReadOnlyList<PostSearchClaim> Claims,
+    IReadOnlyList<PostSearchHit> Evidence,
+    PostSearchModel? Model);

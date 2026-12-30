@@ -31,7 +31,11 @@ public static class ProcessingVerb
     /// <param name="error">Standard error for usage or a sanitized diagnostic.</param>
     /// <param name="ct">The token that cancels the verb.</param>
     /// <returns>Zero on success, one for a refusal, and two for invalid arguments.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output, TextWriter error,
+    public static async Task<int> RunAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        TextWriter output,
+        TextWriter error,
         CancellationToken ct)
     {
         if (arguments.Count == 0 || !VerbArguments.TryOptions(arguments.Skip(1).ToArray(), out var options))
@@ -50,8 +54,13 @@ public static class ProcessingVerb
         };
     }
 
-    private static async Task<int> RerunAsync(IServiceProvider services, IPostReprocessingBroker reprocessing,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> RerunAsync(
+        IServiceProvider services,
+        IPostReprocessingBroker reprocessing,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "posts", "sources", "all-sources", "use-case", "since", "prompt-before", "dry-run", "by")
             || !VerbArguments.TryIds(options, "posts", out var posts) || !VerbArguments.TryIds(options, "sources", out var sources)
@@ -78,8 +87,13 @@ public static class ProcessingVerb
         return 0;
     }
 
-    private static async Task<int> StatusAsync(IServiceProvider services, IPostReprocessingBroker reprocessing,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> StatusAsync(
+        IServiceProvider services,
+        IPostReprocessingBroker reprocessing,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "run"))
             return await UsageAsync(error);
@@ -110,8 +124,12 @@ public static class ProcessingVerb
         return 0;
     }
 
-    private static async Task<int> BudgetAsync(IServiceProvider services,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> BudgetAsync(
+        IServiceProvider services,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options))
             return await UsageAsync(error);
@@ -125,8 +143,13 @@ public static class ProcessingVerb
         return 0;
     }
 
-    private static async Task<int> EvalSetAsync(IServiceProvider services, IPostReprocessingBroker reprocessing,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> EvalSetAsync(
+        IServiceProvider services,
+        IPostReprocessingBroker reprocessing,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "set", "use-case", "sources", "sample", "seed", "expected", "since", "score-fields", "note")
             || options.GetValueOrDefault("set") is not { } set || options.GetValueOrDefault("use-case") is not { } useCase
@@ -152,7 +175,10 @@ public static class ProcessingVerb
         return 0;
     }
 
-    private static bool TryOptionalInt(IReadOnlyDictionary<string, string?> options, string name, out int? value)
+    private static bool TryOptionalInt(
+        IReadOnlyDictionary<string, string?> options,
+        string name,
+        out int? value)
     {
         value = null;
 

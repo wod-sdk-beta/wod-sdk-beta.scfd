@@ -134,7 +134,10 @@ public sealed class SubjectOrderTests
     /// <param name="host">The host.</param>
     /// <param name="seed">The order.</param>
     /// <param name="isChecked">Whether a merged page may be found gone, and seen again, before its merge is undone.</param>
-    private static async Task<string?> UndoAsync(TagsHost host, int seed, bool isChecked)
+    private static async Task<string?> UndoAsync(
+        TagsHost host,
+        int seed,
+        bool isChecked)
     {
         await ClearAsync(host);
         var random = new Random(seed);
@@ -232,7 +235,10 @@ public sealed class SubjectOrderTests
     /// <param name="host">The host.</param>
     /// <param name="seed">The order.</param>
     /// <param name="isTimed">Whether days pass between the changes and some answers come after later posts.</param>
-    private static async Task<string?> PlayAsync(TagsHost host, int seed, bool isTimed)
+    private static async Task<string?> PlayAsync(
+        TagsHost host,
+        int seed,
+        bool isTimed)
     {
         await ClearAsync(host);
         var (random, retags) = (new Random(seed), new Random(~seed));
@@ -353,7 +359,11 @@ public sealed class SubjectOrderTests
     }
 
     /// <summary>Lets days pass and resolves every live post again; returns what that changed, or null.</summary>
-    private static async Task<string?> PassDaysAsync(TagsHost host, int days, List<Post> posts, StringBuilder log)
+    private static async Task<string?> PassDaysAsync(
+        TagsHost host,
+        int days,
+        List<Post> posts,
+        StringBuilder log)
     {
         string before = await StateAsync();
         host.Clock.Advance(TimeSpan.FromDays(days));
@@ -371,7 +381,14 @@ public sealed class SubjectOrderTests
     }
 
     /// <summary>Returns the first rule the runs break against what the live posts state, or null.</summary>
-    private static string? Broken(List<Post> live, List<Run> runs, List<Run> before, Said? told, bool isNew, bool isRetold, DateOnly today)
+    private static string? Broken(
+        List<Post> live,
+        List<Run> runs,
+        List<Run> before,
+        Said? told,
+        bool isNew,
+        bool isRetold,
+        DateOnly today)
     {
         var touched = before.Where(run => run.Last < today && told?.Dates.Any(run.IsOn) != true && runs.All(now => now.ToString() != run.ToString())).ToList();
         // A post told again may state the days the run was on before.
@@ -551,7 +568,12 @@ public sealed class SubjectOrderTests
     }
 
     /// <summary>Represents what one text of a post says; <c>Status</c> is what its role tells of its runs.</summary>
-    private sealed record Said(string Role, Span[] Listed, string? Venue, string? Status, string[] Changes)
+    private sealed record Said(
+        string Role,
+        Span[] Listed,
+        string? Venue,
+        string? Status,
+        string[] Changes)
     {
         /// <summary>Gets the runs the listed dates state, which the rules are checked against.</summary>
         internal Span[] Dates { get; } = Span.Runs(Listed);
@@ -569,7 +591,10 @@ public sealed class SubjectOrderTests
     }
 
     /// <summary>Represents a post, every venue and status it ever told, and the merge it is away in, if any.</summary>
-    private sealed class Post(Guid id, string key, Said said)
+    private sealed class Post(
+        Guid id,
+        string key,
+        Said said)
     {
         internal Guid Id { get; } = id;
 
@@ -592,7 +617,14 @@ public sealed class SubjectOrderTests
     }
 
     /// <summary>Represents a stored run.</summary>
-    private sealed record Run(Guid Id, DateOnly Starts, DateOnly? Ends, string Status, string? Venue, string History, Span[] Earlier)
+    private sealed record Run(
+        Guid Id,
+        DateOnly Starts,
+        DateOnly? Ends,
+        string Status,
+        string? Venue,
+        string History,
+        Span[] Earlier)
     {
         internal DateOnly Last => Ends ?? Starts;
 

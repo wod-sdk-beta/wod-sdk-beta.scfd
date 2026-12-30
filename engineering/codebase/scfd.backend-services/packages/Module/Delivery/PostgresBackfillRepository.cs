@@ -18,7 +18,11 @@ internal static class PostgresBackfillRepository
         """, ct);
 
     /// <summary>Prepares events of posts, each in place of the one prepared for an earlier revision.</summary>
-    internal static async Task SetRangeAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IReadOnlyList<DeliveryBackfillEvent> events, CancellationToken ct)
+    internal static async Task SetRangeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        IReadOnlyList<DeliveryBackfillEvent> events,
+        CancellationToken ct)
     {
         if (events.Count == 0) return;
 
@@ -41,8 +45,13 @@ internal static class PostgresBackfillRepository
     /// <param name="at">The time the events are stamped with.</param>
     /// <param name="ct">Cancels the write; no command timeout does, for the backfill has no size limit.</param>
     /// <returns>The number of events written; a post the catalog turned off gets none.</returns>
-    internal static async Task<int> AppendRangeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, IReadOnlyList<Guid> postIds,
-        DateTimeOffset at, CancellationToken ct)
+    internal static async Task<int> AppendRangeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid subscriptionId,
+        IReadOnlyList<Guid> postIds,
+        DateTimeOffset at,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, $"""
             INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,post_id,post_key,revision,reason,occurred_at,payload,matched)

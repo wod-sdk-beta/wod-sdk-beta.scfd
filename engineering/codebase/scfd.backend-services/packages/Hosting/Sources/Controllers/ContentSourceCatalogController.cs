@@ -38,7 +38,10 @@ public sealed class ContentSourceCatalogController(ISender sender) : ControllerB
     [HttpPut("/" + ContentSourceRouteConstants.Catalog + "/{key}")]
     [Authorize(Policy = AccessPolicies.ManageContentSources)]
     [ProducesResponseType<ApiResponse<CatalogContentSourceModel>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Switch(string key, [FromBody] CatalogSwitchRequest request, CancellationToken ct)
+    public async Task<IActionResult> Switch(
+        string key,
+        [FromBody] CatalogSwitchRequest request,
+        CancellationToken ct)
     {
         var command = new SwitchCatalogContentSourceCommand(key, request.IsTurnedOn, UpdatedBy());
         var result = await sender.SendAsync(command, ct);

@@ -14,7 +14,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 internal sealed partial class ModulePostBroker
 {
     /// <inheritdoc />
-    public async Task<Result<PostModel>> ObserveLinkAsync(Guid contentSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
+    public async Task<Result<PostModel>> ObserveLinkAsync(
+        Guid contentSourceId,
+        LinkObservation observation,
+        Guid? runId = null,
+        CancellationToken cancellationToken = default)
     {
         // Refused before the posts lock is waited for.
         if (observationValidator.Check(observation) is { } problem)
@@ -37,8 +41,13 @@ internal sealed partial class ModulePostBroker
     /// <summary>Records an observation on a transaction that holds the posts lock; the caller commits it.</summary>
     /// <remarks>A failure wrote nothing.</remarks>
     /// <returns>The link's post, or why the observation was refused.</returns>
-    internal async Task<Result<Guid>> ObserveLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid contentSourceId,
-        LinkObservation observation, Guid? runId, CancellationToken cancellationToken)
+    internal async Task<Result<Guid>> ObserveLinkAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid contentSourceId,
+        LinkObservation observation,
+        Guid? runId,
+        CancellationToken cancellationToken)
     {
         if (observationValidator.Check(observation) is { } problem)
             return Result<Guid>.Fail(problem);

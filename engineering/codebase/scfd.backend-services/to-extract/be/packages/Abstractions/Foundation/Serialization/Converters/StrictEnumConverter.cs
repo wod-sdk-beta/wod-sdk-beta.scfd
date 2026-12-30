@@ -44,24 +44,36 @@ public class StrictEnumConverter(JsonNamingPolicy? namingPolicy) : JsonConverter
             .Select(field => field.GetCustomAttribute<JsonStringEnumMemberNameAttribute>()?.Name).OfType<string>()
             .Where(name => name.Contains(',')).ToHashSet(StringComparer.Ordinal);
 
-        public override TEnum Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        public override TEnum Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options)
         {
             RejectSeveral(ref reader);
 
             return names.Read(ref reader, typeToConvert, options);
         }
 
-        public override TEnum ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        public override TEnum ReadAsPropertyName(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options)
         {
             RejectSeveral(ref reader);
 
             return names.ReadAsPropertyName(ref reader, typeToConvert, options);
         }
 
-        public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) =>
+        public override void Write(
+            Utf8JsonWriter writer,
+            TEnum value,
+            JsonSerializerOptions options) =>
             names.Write(writer, value, options);
 
-        public override void WriteAsPropertyName(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) =>
+        public override void WriteAsPropertyName(
+            Utf8JsonWriter writer,
+            TEnum value,
+            JsonSerializerOptions options) =>
             names.WriteAsPropertyName(writer, value, options);
 
         private static void RejectSeveral(ref Utf8JsonReader reader)

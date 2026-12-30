@@ -9,7 +9,10 @@ internal static class RealtingFixtures
     internal const string SaleAd = "https://realting.uz/property/1001";
     internal const string RentAd = "https://realting.uz/property-to-rent/2002";
 
-    internal static FetchedDocument Page(string url, string html, string? requestUrl = null) => new()
+    internal static FetchedDocument Page(
+        string url,
+        string html,
+        string? requestUrl = null) => new()
     {
         RequestUrl = new Uri(requestUrl ?? url), FinalUrl = new Uri(url), Body = Encoding.UTF8.GetBytes(html),
         StatusCode = 200, ContentType = "text/html; charset=UTF-8", FetchedAtUtc = new DateTimeOffset(2026, 11, 27, 19, 0, 0, TimeSpan.Zero),

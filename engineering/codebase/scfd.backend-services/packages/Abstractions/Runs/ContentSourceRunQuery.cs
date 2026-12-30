@@ -47,7 +47,10 @@ public sealed record ContentSourceRunPage(
 /// <param name="All">Every run of the source.</param>
 /// <param name="NeedsAttention">The runs that need attention.</param>
 /// <param name="Pipelines">The counts per pipeline, ordered by pipeline id; one without runs counts zero.</param>
-public sealed record ContentSourceRunCounts(int All, int NeedsAttention, IReadOnlyList<ContentSourceRunPipelineCount> Pipelines)
+public sealed record ContentSourceRunCounts(
+    int All,
+    int NeedsAttention,
+    IReadOnlyList<ContentSourceRunPipelineCount> Pipelines)
 {
     /// <summary>Sums per-pipeline counts into the source's counts.</summary>
     /// <param name="pipelines">Each pipeline's counts, ordered by pipeline id.</param>
@@ -80,4 +83,7 @@ public sealed record ContentSourceRunCounts(int All, int NeedsAttention, IReadOn
 /// <param name="PipelineId">The pipeline.</param>
 /// <param name="All">Every run of the pipeline.</param>
 /// <param name="NeedsAttention">The runs that need attention.</param>
-public sealed record ContentSourceRunPipelineCount(Guid PipelineId, int All, int NeedsAttention);
+public sealed record ContentSourceRunPipelineCount(
+    Guid PipelineId,
+    int All,
+    int NeedsAttention);

@@ -12,6 +12,8 @@ public interface IFetchHostGate
     /// <param name="read">The read, called at most once, and only when the gate lets the page through.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The read's document or the outcome that stopped it, as a direct fetch reports it.</returns>
-    Task<FetchResponse> ReadAsync(FetchRequest request, Func<Uri, CancellationToken, Task<FetchedDocument>> read,
+    Task<FetchResponse> ReadAsync(
+        FetchRequest request,
+        Func<Uri, CancellationToken, Task<FetchedDocument>> read,
         CancellationToken cancellationToken = default);
 }

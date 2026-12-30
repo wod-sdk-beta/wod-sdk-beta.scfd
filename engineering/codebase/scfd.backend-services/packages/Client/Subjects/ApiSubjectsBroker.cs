@@ -14,8 +14,14 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Subjects;
 internal sealed class ApiSubjectsBroker(HttpClient http) : ISubjectsBroker
 {
     /// <inheritdoc />
-    public Task<Result<CursorPage<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null, string? domain = null,
-        int limit = SubjectRouteConstants.DefaultSearchLimit, string? cursor = null, CancellationToken cancellationToken = default) =>
+    public Task<Result<CursorPage<SubjectSummaryModel>>> SearchAsync(
+        string? query,
+        int? year,
+        SubjectType? subjectType = null,
+        string? domain = null,
+        int limit = SubjectRouteConstants.DefaultSearchLimit,
+        string? cursor = null,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<CursorPage<SubjectSummaryModel>>(http, HttpMethod.Get,
             Route(SubjectRouteConstants.Subjects, (SubjectRouteConstants.QueryParameter, query), (SubjectRouteConstants.YearParameter, year is { } value ? Number(value) : null),
                 (SubjectRouteConstants.TypeParameter, Wire(subjectType)), (SubjectRouteConstants.DomainParameter, domain),
@@ -27,23 +33,36 @@ internal sealed class ApiSubjectsBroker(HttpClient http) : ISubjectsBroker
             cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid subjectId, int? year = null, SubjectRoleType? role = null,
-        int limit = SubjectRouteConstants.DefaultPostsLimit, string? cursor = null, CancellationToken cancellationToken = default) =>
+    public Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(
+        Guid subjectId,
+        int? year = null,
+        SubjectRoleType? role = null,
+        int limit = SubjectRouteConstants.DefaultPostsLimit,
+        string? cursor = null,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<CursorPage<SubjectPostModel>>(http, HttpMethod.Get,
             Route($"{SubjectRouteConstants.Subjects}/{subjectId:D}/{SubjectRouteConstants.Posts}", (SubjectRouteConstants.YearParameter, year is { } value ? Number(value) : null), (SubjectRouteConstants.RoleParameter, Wire(role)),
                 (SubjectRouteConstants.LimitParameter, Number(limit)), (SubjectRouteConstants.CursorParameter, cursor)), null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(DateOnly from, DateOnly to, string? domain = null,
-        SubjectType? subjectType = null, CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(
+        DateOnly from,
+        DateOnly to,
+        string? domain = null,
+        SubjectType? subjectType = null,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<SubjectCalendarEntryModel>>(http, HttpMethod.Get,
             Route($"{SubjectRouteConstants.Subjects}/{SubjectRouteConstants.Calendar}", (SubjectRouteConstants.FromParameter, Day(from)),
                 (SubjectRouteConstants.ToParameter, Day(to)), (SubjectRouteConstants.DomainParameter, domain), (SubjectRouteConstants.TypeParameter, Wire(subjectType))),
             null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(string? cursor = null, int limit = SubjectRouteConstants.DefaultEventsLimit,
-        SubjectType? subjectType = null, string? domain = null, CancellationToken cancellationToken = default) =>
+    public Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(
+        string? cursor = null,
+        int limit = SubjectRouteConstants.DefaultEventsLimit,
+        SubjectType? subjectType = null,
+        string? domain = null,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<CursorPage<SubjectEvent>>(http, HttpMethod.Get,
             Route($"{SubjectRouteConstants.Subjects}/{SubjectRouteConstants.Events}", (SubjectRouteConstants.CursorParameter, cursor),
                 (SubjectRouteConstants.LimitParameter, Number(limit)), (SubjectRouteConstants.TypeParameter, Wire(subjectType)),

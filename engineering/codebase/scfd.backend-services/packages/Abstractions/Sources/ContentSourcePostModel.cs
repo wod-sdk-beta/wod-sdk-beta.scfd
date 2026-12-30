@@ -92,6 +92,14 @@ public sealed record ContentSourcePostModel
 /// <param name="TransactionType">The transaction kind.</param>
 /// <param name="PeriodType">The price period.</param>
 /// <param name="Price">The published asking price.</param>
-public sealed record ContentSourceListingSummary(ListingPropertyType? PropertyType, short? Rooms, decimal? TotalAreaM2,
-    short? Floor, short? BuildingFloors, string? City, string? District, ListingTransactionType? TransactionType,
-    ListingPeriodType? PeriodType, ListingMoney? Price);
+public sealed record ContentSourceListingSummary(
+    ListingPropertyType? PropertyType,
+    short? Rooms,
+    decimal? TotalAreaM2,
+    short? Floor,
+    short? BuildingFloors,
+    string? City,
+    string? District,
+    ListingTransactionType? TransactionType,
+    ListingPeriodType? PeriodType,
+    ListingMoney? Price);

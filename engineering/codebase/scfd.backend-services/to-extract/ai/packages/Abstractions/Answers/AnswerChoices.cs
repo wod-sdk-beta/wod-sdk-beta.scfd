@@ -12,7 +12,10 @@ public sealed class AnswerChoices
     /// <param name="aliases">Other words, each with the allowed value it means; a value's own spelling wins.</param>
     /// <param name="fallback">The allowed value that stands for "not known", or null when there is none.</param>
     /// <exception cref="ArgumentException">An alias or the fallback names a value that is not allowed.</exception>
-    public AnswerChoices(IReadOnlyCollection<string> values, IReadOnlyDictionary<string, string> aliases, string? fallback)
+    public AnswerChoices(
+        IReadOnlyCollection<string> values,
+        IReadOnlyDictionary<string, string> aliases,
+        string? fallback)
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(aliases);

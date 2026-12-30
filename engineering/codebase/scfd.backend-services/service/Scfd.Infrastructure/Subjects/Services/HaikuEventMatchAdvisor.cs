@@ -13,14 +13,19 @@ namespace Scfd.Infrastructure.Subjects.Services;
 /// <param name="runner">The shared AI runner.</param>
 /// <param name="model">The model route.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class HaikuEventMatchAdvisor(IAiRunner runner, AiModelRef model, ILogger<HaikuEventMatchAdvisor> logger)
+internal sealed partial class HaikuEventMatchAdvisor(
+    IAiRunner runner,
+    AiModelRef model,
+    ILogger<HaikuEventMatchAdvisor> logger)
     : IEventMatchAdvisor
 {
     internal const string UseCase = "resolve-event-match";
 
     /// <inheritdoc />
-    public async Task<EventMatchDecision?> AdviseAsync(EventMatchEvidence evidence,
-        Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken)
+    public async Task<EventMatchDecision?> AdviseAsync(
+        EventMatchEvidence evidence,
+        Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup,
+        CancellationToken cancellationToken)
     {
         var candidates = await lookup(null, cancellationToken);
 

@@ -18,7 +18,11 @@ internal sealed class OlxSection : CollectedSection
 
     private readonly MarketplaceSetup setup;
 
-    private OlxSection(SetupHost host, FakeOrigin origin, MarketplaceSetup setup, MarketplaceSearchRegistration search)
+    private OlxSection(
+        SetupHost host,
+        FakeOrigin origin,
+        MarketplaceSetup setup,
+        MarketplaceSearchRegistration search)
         : base(host, origin, search.PipelineId, search.SubscriptionId)
     {
         this.setup = setup;
@@ -84,7 +88,10 @@ internal sealed class OlxSection : CollectedSection
     /// <param name="id">The ad's OLX id.</param>
     /// <param name="price">The price as the page shows it.</param>
     /// <param name="district">The district the flat is in.</param>
-    internal static string Ad(string id, string price, string district)
+    internal static string Ad(
+        string id,
+        string price,
+        string district)
     {
         var location = new { cityName = "Tashkent", pathName = "Tashkent, " + district };
 

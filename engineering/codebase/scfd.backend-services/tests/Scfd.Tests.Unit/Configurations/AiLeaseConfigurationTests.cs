@@ -21,7 +21,11 @@ public sealed class AiLeaseConfigurationTests
     [InlineData("00:10:00", "anthropic/m1,slow/m2", "2", false)]
     [InlineData("00:15:03", "anthropic/m1,slow/m2", "2", true)]
     [InlineData("00:00:10", "nokey/m3", "2", true)]
-    public void Host_ShouldRefuseALease_ThatARoutesCallOutlives(string lease, string routes, string retries, bool isValid)
+    public void Host_ShouldRefuseALease_ThatARoutesCallOutlives(
+        string lease,
+        string routes,
+        string retries,
+        bool isValid)
     {
         using var services = Compose(lease, routes, retries);
 
@@ -37,7 +41,10 @@ public sealed class AiLeaseConfigurationTests
                     .Which.Should().StartWith($"{section}:LeaseDuration must last at least one model call");
     }
 
-    private static ServiceProvider Compose(string lease, string routes, string retries)
+    private static ServiceProvider Compose(
+        string lease,
+        string routes,
+        string retries)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
         var settings = new Dictionary<string, string?>

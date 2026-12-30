@@ -14,7 +14,10 @@ public interface IProxyHttpClientFactory
     HttpClient CreateClient(OutboundProxyLease lease) => lease.CreateWebReadClient();
 
     /// <summary>Creates a guarded client with response draining disabled when requested and supported.</summary>
-    HttpClient CreateClient(Uri sourceOrigin, ProxyConnectionOptions proxy, bool allowPrefix) => CreateClient(sourceOrigin, proxy);
+    HttpClient CreateClient(
+        Uri sourceOrigin,
+        ProxyConnectionOptions proxy,
+        bool allowPrefix) => CreateClient(sourceOrigin, proxy);
 
     /// <summary>Creates a lease-bound client with response draining disabled when requested and supported.</summary>
     HttpClient CreateClient(OutboundProxyLease lease, bool allowPrefix) => CreateClient(lease);

@@ -16,7 +16,11 @@ public static partial class InstagramCaptureReader
     /// <param name="username">The verified requested publisher.</param>
     /// <param name="profileUrl">The public profile being collected, never the authenticated API request URL.</param>
     /// <param name="capturedAt">The capture clock.</param>
-    public static Capture? Read(JsonElement record, string username, string profileUrl, DateTimeOffset capturedAt)
+    public static Capture? Read(
+        JsonElement record,
+        string username,
+        string profileUrl,
+        DateTimeOffset capturedAt)
     {
         string? id = InstagramConfiguration.Text(record, "id");
         string? rawUrl = InstagramConfiguration.Text(record, "permalink");

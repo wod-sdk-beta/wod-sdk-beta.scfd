@@ -26,7 +26,10 @@ public sealed class TelegramSourceAdapterTests
     [InlineData(PlatformInstanceType.Telegram, "https://example.test/demo_channel", false)]
     [InlineData(PlatformInstanceType.Other, "https://t.me/demo_channel", false)]
     [InlineData(PlatformInstanceType.Instagram, "https://www.instagram.com/demo_channel/", false)]
-    public void CanServe_ShouldReturnTrueOnlyForATelegramSourceAtAChannelAddress(PlatformInstanceType type, string url, bool canServe) =>
+    public void CanServe_ShouldReturnTrueOnlyForATelegramSourceAtAChannelAddress(
+        PlatformInstanceType type,
+        string url,
+        bool canServe) =>
         Adapter.CanServe(ContentSource(type, url)).Should().Be(canServe);
 
     [Fact]
@@ -72,8 +75,12 @@ public sealed class TelegramSourceAdapterTests
     [InlineData("https://t.me/s/demo_channel", null, true, 3, false)]
     [InlineData("https://t.me/s/demo_channel", null, false, 4, false)]
     [InlineData("https://t.me/s/demo_channel", null, false, 0, false)]
-    public void ValidatePipeline_ShouldAllowOnlyTheOwnChannelPreviewWithinThreePages(string? url, string? parameter, bool restrict,
-        int? maxPages, bool valid)
+    public void ValidatePipeline_ShouldAllowOnlyTheOwnChannelPreviewWithinThreePages(
+        string? url,
+        string? parameter,
+        bool restrict,
+        int? maxPages,
+        bool valid)
     {
         var scope = new PipelineScope
         {
@@ -92,7 +99,12 @@ public sealed class TelegramSourceAdapterTests
     [InlineData("https://t.me/s/another_channel", null, false, 3, 150, "Scope.Url")]
     [InlineData(null, null, false, 4, 150, "Limits.MaxPages")]
     [InlineData(null, null, false, 3, 0, "Limits.MaxItems")]
-    public void ValidatePipeline_ShouldNameTheFieldItRefuses(string? url, string? parameter, bool restrict, int maxPages, int maxItems,
+    public void ValidatePipeline_ShouldNameTheFieldItRefuses(
+        string? url,
+        string? parameter,
+        bool restrict,
+        int maxPages,
+        int maxItems,
         string field)
     {
         var scope = new PipelineScope

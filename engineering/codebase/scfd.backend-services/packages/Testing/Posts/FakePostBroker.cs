@@ -44,16 +44,28 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     internal event Action<PostModel, PostStatus, DeliveryEventType?, IReadOnlyCollection<Guid>, Guid?, Guid?>? Captured;
 
     /// <summary>Registers a fake capture run so capture and observation calls can validate their run reference.</summary>
-    public void RegisterRun(Guid runId, Guid contentSourceId, Guid pipelineId) => RegisterRun(runId, contentSourceId, pipelineId, WorkType.Capture);
+    public void RegisterRun(
+        Guid runId,
+        Guid contentSourceId,
+        Guid pipelineId) => RegisterRun(runId, contentSourceId, pipelineId, WorkType.Capture);
 
     /// <summary>Registers a fake run of a work type; a check or refresh run finds no known link for its pipeline.</summary>
-    public void RegisterRun(Guid runId, Guid contentSourceId, Guid pipelineId, WorkType type)
+    public void RegisterRun(
+        Guid runId,
+        Guid contentSourceId,
+        Guid pipelineId,
+        WorkType type)
     {
         lock (Gate) runs[runId] = (contentSourceId, pipelineId, type);
     }
 
     /// <inheritdoc />
-    public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
+    public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(
+        Guid contentSourceId,
+        Guid? runId,
+        Capture capture,
+        PostEnvelope envelope,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (captureValidator.Check(new SaveCaptureRequest { ContentSourceId = contentSourceId, RunId = runId, Capture = capture, Envelope = envelope })
@@ -131,7 +143,11 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     }
 
     /// <inheritdoc />
-    public async Task<Result<PostModel>> ObserveLinkAsync(Guid contentSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default)
+    public async Task<Result<PostModel>> ObserveLinkAsync(
+        Guid contentSourceId,
+        LinkObservation observation,
+        Guid? runId = null,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (observationValidator.Check(observation) is { } invalid)
@@ -204,7 +220,10 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     }
 
     /// <inheritdoc />
-    public Task<Result<PostMergeModel>> MergeAsync(Guid survivorId, Guid loserId, CancellationToken cancellationToken = default)
+    public Task<Result<PostMergeModel>> MergeAsync(
+        Guid survivorId,
+        Guid loserId,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -276,7 +295,11 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
 
     /// <summary>Records the pipelines a capture of the link counts for and returns those that are new to it.</summary>
     /// <remarks>An import, a capture without a run, counts for the whole source until a run finds the link.</remarks>
-    private Guid[] RecordFound(LinkEntry entry, bool isNewLink, Guid? runId, IReadOnlyList<PipelineModel> pipelines)
+    private Guid[] RecordFound(
+        LinkEntry entry,
+        bool isNewLink,
+        Guid? runId,
+        IReadOnlyList<PipelineModel> pipelines)
     {
         // An imported link already belongs to the pipelines declared since.
         if (entry.IsImported) entry.FoundBy.UnionWith(pipelines.Select(pipeline => pipeline.Id));
@@ -428,7 +451,10 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     }
 
     /// <summary>Tells whether a reading repeats a link's post, by its projection or by its text.</summary>
-    private bool HasSameReading(LinkEntry link, PostEnvelope envelope, bool isSameProjection)
+    private bool HasSameReading(
+        LinkEntry link,
+        PostEnvelope envelope,
+        bool isSameProjection)
     {
         if (posts[link.PostId].Base.Type != envelope.Type || !PostDuplicateRules.HasSameContacts(link.Envelope, envelope))
             return false;
@@ -478,6 +504,13 @@ public sealed class FakePostBroker(IRegistrationBroker registry, IUtcClock clock
     }
 
     /// <summary>Represents a link as the fake overview reads it.</summary>
-    internal sealed record LinkView(Guid Id, Guid PostId, Guid ContentSourceId, string Url, DateTimeOffset FirstSeen, Guid? FirstRun, Guid? FoundFirstBy,
+    internal sealed record LinkView(
+        Guid Id,
+        Guid PostId,
+        Guid ContentSourceId,
+        string Url,
+        DateTimeOffset FirstSeen,
+        Guid? FirstRun,
+        Guid? FoundFirstBy,
         DateTimeOffset? GoneAt = null);
 }

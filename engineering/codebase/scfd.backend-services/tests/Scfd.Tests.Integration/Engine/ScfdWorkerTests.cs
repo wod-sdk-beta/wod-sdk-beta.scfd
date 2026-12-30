@@ -193,7 +193,10 @@ public sealed class ScfdWorkerTests
             .Should().Be(0, "the failed tick rolled its queueing back");
     }
 
-    private static ScfdWorker NewWorker(IServiceScopeFactory scopes, FakeTimeProvider clock, int parallelSlots) => new(scopes,
+    private static ScfdWorker NewWorker(
+        IServiceScopeFactory scopes,
+        FakeTimeProvider clock,
+        int parallelSlots) => new(scopes,
         Options.Create(new ScfdEngineOptions { Enabled = true, PollInterval = Poll, ParallelSlots = parallelSlots }),
         new UtcClock(clock), clock, NullLogger<ScfdWorker>.Instance);
 
@@ -202,7 +205,10 @@ public sealed class ScfdWorkerTests
     private static Task WaitForAsync(Func<bool> done, string what) => WaitForAsync(() => Task.FromResult(done()), what);
 
     /// <summary>Waits for a condition; a passed worker clock advances one poll interval per check.</summary>
-    private static async Task WaitForAsync(Func<Task<bool>> done, string what, FakeTimeProvider? workerClock = null)
+    private static async Task WaitForAsync(
+        Func<Task<bool>> done,
+        string what,
+        FakeTimeProvider? workerClock = null)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);
         while (!await done())
@@ -222,7 +228,11 @@ public sealed class ScfdWorkerTests
 
         internal int Polls => Volatile.Read(ref polls);
 
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period)
         {
             var timer = base.CreateTimer(callback, state, dueTime, period);
             Interlocked.Increment(ref polls);

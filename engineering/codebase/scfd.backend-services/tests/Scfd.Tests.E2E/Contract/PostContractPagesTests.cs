@@ -68,7 +68,12 @@ public sealed class PostContractPagesTests
         })).ValueOrThrow().Id;
         string? cursor = null;
 
-        async Task<PostModel> SaveAsync(Guid contentSource, string site, string key, PostEnvelope envelope, string? origin = null) =>
+        async Task<PostModel> SaveAsync(
+            Guid contentSource,
+            string site,
+            string key,
+            PostEnvelope envelope,
+            string? origin = null) =>
             (await posts.SaveCaptureAsync(contentSource, null, Page(site, key, envelope, Tick(), origin), envelope)).ValueOrThrow().Post;
 
         async Task AddPageAsync(string name, params string[] types)
@@ -196,7 +201,11 @@ public sealed class PostContractPagesTests
     }
 
     /// <summary>Lists, by path, the members of a wire type that no shown value gives a value to.</summary>
-    private static IEnumerable<string> Unshown(JsonSerializerOptions wire, Type type, IReadOnlyList<JsonElement> shown, string path)
+    private static IEnumerable<string> Unshown(
+        JsonSerializerOptions wire,
+        Type type,
+        IReadOnlyList<JsonElement> shown,
+        string path)
     {
         var info = wire.GetTypeInfo(Nullable.GetUnderlyingType(type) ?? type);
 
@@ -214,12 +223,20 @@ public sealed class PostContractPagesTests
         };
     }
 
-    private static PostEnvelope Envelope(PostType type, string title, string text) => new()
+    private static PostEnvelope Envelope(
+        PostType type,
+        string title,
+        string text) => new()
     {
         Type = type, Title = title, Text = text, Extraction = new ExtractionStamp { NormVersion = "norm@1", RulesVersion = "rules@1" },
     };
 
-    private static Capture Page(string site, string key, PostEnvelope envelope, DateTimeOffset at, string? origin)
+    private static Capture Page(
+        string site,
+        string key,
+        PostEnvelope envelope,
+        DateTimeOffset at,
+        string? origin)
     {
         string url = $"https://{site}.example.test/{key}";
         string projection = $"{envelope.Title}\n{envelope.Text}";
@@ -247,7 +264,10 @@ public sealed class PostContractPagesTests
     };
 
     /// <summary>Stores a finished check run of the pipeline, as a worker leaves it.</summary>
-    private static async Task<Guid> AddCheckRunAsync(string database, Guid pipeline, DateTimeOffset at)
+    private static async Task<Guid> AddCheckRunAsync(
+        string database,
+        Guid pipeline,
+        DateTimeOffset at)
     {
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();

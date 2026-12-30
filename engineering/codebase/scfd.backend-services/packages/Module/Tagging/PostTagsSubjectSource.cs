@@ -21,7 +21,10 @@ internal sealed class PostTagsSubjectSource(
     public string Prefix => PostTagsConstants.SubjectPrefix;
 
     /// <inheritdoc />
-    public async Task<IReadOnlyDictionary<string, string?>?> ResolveAsync(string useCase, string subject, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyDictionary<string, string?>?> ResolveAsync(
+        string useCase,
+        string subject,
+        CancellationToken cancellationToken = default)
     {
         bool tagging = useCase == PostTagsConstants.UseCase;
 
@@ -57,7 +60,10 @@ internal sealed class PostTagsSubjectSource(
     }
 
     /// <summary>Parses <c>scfd:post:{id}</c> or <c>scfd:post:{id}@{revision}</c>.</summary>
-    internal static bool TryParse(string? subject, out Guid postId, out int? revision)
+    internal static bool TryParse(
+        string? subject,
+        out Guid postId,
+        out int? revision)
     {
         postId = Guid.Empty;
         revision = null;

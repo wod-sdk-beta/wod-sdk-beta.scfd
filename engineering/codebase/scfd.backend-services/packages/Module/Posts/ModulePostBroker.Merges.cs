@@ -12,7 +12,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Posts;
 internal sealed partial class ModulePostBroker
 {
     /// <inheritdoc />
-    public async Task<Result<PostMergeModel>> MergeAsync(Guid survivorId, Guid loserId, CancellationToken cancellationToken = default)
+    public async Task<Result<PostMergeModel>> MergeAsync(
+        Guid survivorId,
+        Guid loserId,
+        CancellationToken cancellationToken = default)
     {
         if (mergeValidator.Check(new MergePostsRequest { SurvivorId = survivorId, LoserId = loserId }) is { } invalid)
             return Result<PostMergeModel>.Fail(invalid);

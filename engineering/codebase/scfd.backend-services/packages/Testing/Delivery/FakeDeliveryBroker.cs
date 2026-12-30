@@ -36,11 +36,18 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private readonly IValidator<DeliveryEventPage> pageValidator = Adapt(new DeliveryEventPageValidator());
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
-    public FakeDeliveryBroker(FakePostBroker posts, IRegistrationBroker registry, IUtcClock clock)
+    public FakeDeliveryBroker(
+        FakePostBroker posts,
+        IRegistrationBroker registry,
+        IUtcClock clock)
         : this(posts, registry, clock, null) { }
 
     /// <summary>Creates a fake with the host's optional subscription filters.</summary>
-    public FakeDeliveryBroker(FakePostBroker posts, IRegistrationBroker registry, IUtcClock clock, IEnumerable<IDeliveryPostFilter>? filters)
+    public FakeDeliveryBroker(
+        FakePostBroker posts,
+        IRegistrationBroker registry,
+        IUtcClock clock,
+        IEnumerable<IDeliveryPostFilter>? filters)
     {
         this.posts = posts; this.registry = registry; this.clock = clock;
         postFilters = (filters ?? []).ToDictionary(filter => filter.Key, StringComparer.Ordinal);
@@ -108,7 +115,11 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <inheritdoc />
-    public Task<Result<CursorPage<DeliveryEvent>>> PullAsync(Guid subscriptionId, string? cursor = null, int limit = 100, CancellationToken cancellationToken = default)
+    public Task<Result<CursorPage<DeliveryEvent>>> PullAsync(
+        Guid subscriptionId,
+        string? cursor = null,
+        int limit = 100,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -132,7 +143,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate update, CancellationToken cancellationToken = default)
+    public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(
+        Guid subscriptionId,
+        SelectorUpdate update,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (update is null) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.SelectorRequired());
@@ -205,7 +219,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <inheritdoc />
-    public Task<Result<SubscriptionModel>> SetStateAsync(Guid subscriptionId, SubscriptionStatus state, CancellationToken cancellationToken = default)
+    public Task<Result<SubscriptionModel>> SetStateAsync(
+        Guid subscriptionId,
+        SubscriptionStatus state,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (stateValidator.Check(new SubscriptionStateUpdate { Status = state }) is { } invalid)
@@ -297,7 +314,12 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private static PostStatus? StatusOf(PostModel post) => post.MergedInto is null ? post.Status : null;
 
     /// <summary>Appends a write that was no capture, and the verdicts a lifecycle write changed.</summary>
-    private void Observe(PostModel post, PostStatus before, DeliveryEventType type, Guid? runId, Guid? linkId)
+    private void Observe(
+        PostModel post,
+        PostStatus before,
+        DeliveryEventType type,
+        Guid? runId,
+        Guid? linkId)
     {
         lock (posts.Gate)
         {
@@ -310,7 +332,13 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         }
     }
 
-    private void ObserveCapture(PostModel post, PostStatus before, DeliveryEventType? type, IReadOnlyCollection<Guid> foundBy, Guid? runId, Guid? linkId)
+    private void ObserveCapture(
+        PostModel post,
+        PostStatus before,
+        DeliveryEventType? type,
+        IReadOnlyCollection<Guid> foundBy,
+        Guid? runId,
+        Guid? linkId)
     {
         lock (posts.Gate)
         {
@@ -321,7 +349,13 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <summary>Appends a post write to the channels that follow it, then to every selector.</summary>
-    private void AppendWrite(PostModel post, PostStatus before, DeliveryEventType type, IReadOnlyCollection<Guid> foundBy, Guid? runId, Guid? linkId)
+    private void AppendWrite(
+        PostModel post,
+        PostStatus before,
+        DeliveryEventType type,
+        IReadOnlyCollection<Guid> foundBy,
+        Guid? runId,
+        Guid? linkId)
     {
         bool isReturning = ChannelDeliveryRules.IsReturning(before, StatusOf(post));
         foreach (var entry in Channels(post))
@@ -336,7 +370,11 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <summary>Judges a post once more, as a content change, after a lifecycle write that changed its content.</summary>
-    private void AppendVerdicts(PostModel post, PostModel? before, Guid? runId, Guid? linkId)
+    private void AppendVerdicts(
+        PostModel post,
+        PostModel? before,
+        Guid? runId,
+        Guid? linkId)
     {
         if (before is not null && ChannelDeliveryRules.HasSameContent(before, post, TestWireJson.Options)) return;
 
@@ -351,14 +389,24 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <summary>Appends an unchanged post to the subscriptions of the pipelines that found it only now.</summary>
-    private void AppendFound(PostModel post, IReadOnlyCollection<Guid> foundBy, Guid? runId, Guid? linkId)
+    private void AppendFound(
+        PostModel post,
+        IReadOnlyCollection<Guid> foundBy,
+        Guid? runId,
+        Guid? linkId)
     {
         foreach (var entry in Channels(post).Where(entry => foundBy.Contains(entry.Subscription.PipelineId!.Value) && !History(entry, post).WasSeen))
             AppendChannel(entry, post, DeliveryEventType.PostNew, isArriving: true, runId, linkId, "ingest");
         AppendSelectorVerdicts(post, null, foundBy, runId, linkId, $":f{linkId:N}:{foundBy.First():N}");
     }
 
-    private void AppendSelectorVerdicts(PostModel post, PostModel? before, IReadOnlyCollection<Guid>? foundBy, Guid? runId, Guid? linkId, string suffix)
+    private void AppendSelectorVerdicts(
+        PostModel post,
+        PostModel? before,
+        IReadOnlyCollection<Guid>? foundBy,
+        Guid? runId,
+        Guid? linkId,
+        string suffix)
     {
         foreach (var (entry, evaluation, wasPassing) in JudgeSelectors(post, before, foundBy))
         {
@@ -379,7 +427,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         && (entry.Events.Any(item => item.PostId == post.Id) || posts.LinkIds(post, PipelineOf(entry)).Any()))];
 
     /// <summary>Judges a post, and the one before the write, by the active selectors that name a given finder.</summary>
-    private List<(Entry Entry, SelectorEvaluation Evaluation, bool WasPassing)> JudgeSelectors(PostModel post, PostModel? before, IReadOnlyCollection<Guid>? foundBy)
+    private List<(Entry Entry, SelectorEvaluation Evaluation, bool WasPassing)> JudgeSelectors(
+        PostModel post,
+        PostModel? before,
+        IReadOnlyCollection<Guid>? foundBy)
     {
         var selectors = subscriptions.Values.Where(entry => entry.Subscription is { Type: SubscriptionType.Selector, Status: SubscriptionStatus.Active }
                 && (foundBy is null || Refs(entry.Subscription.Selector!).Any(reference => reference.PipelineId is { } id && foundBy.Contains(id))))
@@ -408,7 +459,14 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         return isWithinSection ? IsPassing(entry.Subscription.FilterKey, post.Base) : false;
     }
 
-    private void AppendChannel(Entry entry, PostModel post, DeliveryEventType type, bool isArriving, Guid? runId, Guid? linkId, string reason)
+    private void AppendChannel(
+        Entry entry,
+        PostModel post,
+        DeliveryEventType type,
+        bool isArriving,
+        Guid? runId,
+        Guid? linkId,
+        string reason)
     {
         // A passing revision goes out; a held post's first failing one goes out once as post.unmatched.
         var previous = entry.Events.LastOrDefault(item => item.PostId == post.Id);
@@ -434,7 +492,16 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <summary>Appends a selector event with its verdict; a repeated item and type writes nothing.</summary>
-    private bool AppendSelector(Entry entry, PostModel post, DeliveryEventType type, Guid? runId, Guid? linkId, string reason, int version, SelectorEvaluation evaluation, string suffix)
+    private bool AppendSelector(
+        Entry entry,
+        PostModel post,
+        DeliveryEventType type,
+        Guid? runId,
+        Guid? linkId,
+        string reason,
+        int version,
+        SelectorEvaluation evaluation,
+        string suffix)
     {
         var itemId = ItemId(post, type, suffix);
 
@@ -484,7 +551,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     private static Dictionary<string, string> CopyContext(IReadOnlyDictionary<string, string> context) =>
         JsonSerializer.Deserialize<Dictionary<string, string>>(JsonSerializer.Serialize(context, TestWireJson.Options))!;
 
-    private static string ItemId(PostModel post, DeliveryEventType type, string suffix) =>
+    private static string ItemId(
+        PostModel post,
+        DeliveryEventType type,
+        string suffix) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{post.Id:N}:{post.Revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
 
     private static bool IsSame(SubscriptionSelector left, SubscriptionSelector right) =>
@@ -528,7 +598,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     /// <summary>Reads the publisher of each source and the links of the posts each referenced pipeline found.</summary>
     /// <remarks>Runs under the post store's lock, where nothing can await.</remarks>
     internal static (IReadOnlyDictionary<Guid, Guid> ContentPublishers, IReadOnlyDictionary<Guid, SelectorSection> Sections) ReadScope(
-        IRegistrationBroker registry, FakePostBroker posts, IEnumerable<SubscriptionSelector> selectors, IReadOnlyCollection<PostModel> judged)
+        IRegistrationBroker registry,
+        FakePostBroker posts,
+        IEnumerable<SubscriptionSelector> selectors,
+        IReadOnlyCollection<PostModel> judged)
     {
         var publishers = registry.ListContentSourcesAsync().GetAwaiter().GetResult() is Result<IReadOnlyList<ContentSourceModel>>.Success { Value: var sources }
             ? sources.ToDictionary(source => source.Id, source => source.ContentPublisherId) : [];
@@ -541,7 +614,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
     }
 
     /// <summary>Returns the problem in a normalized selector that needs the registry, or null.</summary>
-    internal static async Task<AppError?> FindUnknownReferenceAsync(IRegistrationBroker registry, SubscriptionSelector selector, CancellationToken ct)
+    internal static async Task<AppError?> FindUnknownReferenceAsync(
+        IRegistrationBroker registry,
+        SubscriptionSelector selector,
+        CancellationToken ct)
     {
         var refs = Refs(selector).ToList();
 
@@ -565,7 +641,10 @@ public sealed class FakeDeliveryBroker : IDeliveryBroker
         (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
 
     private static string Encode(Guid subscriptionId, int offset) => Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subscriptionId:N}:{offset}"));
-    private static bool TryCursor(Guid subscriptionId, string? cursor, out int offset)
+    private static bool TryCursor(
+        Guid subscriptionId,
+        string? cursor,
+        out int offset)
     {
         offset = 0;
 

@@ -16,7 +16,10 @@ internal static class OlxPages
         """;
 
     /// <summary>An ad page with the given category link (or none), a photo and a price unless left out.</summary>
-    internal static string AdPage(string? category = null, bool photo = true, bool price = true) =>
+    internal static string AdPage(
+        string? category = null,
+        bool photo = true,
+        bool price = true) =>
         "<html lang='ru'><div data-testid='offer_title'><h4>Flat</h4></div>"
         + (category is null ? string.Empty : $"<nav data-testid='breadcrumbs'><a href='{category}'>Category</a></nav>")
         + (photo ? "<img data-testid='swiper-image' src='https://frankfurt.apollo.olxcdn.com/v1/files/a/image'>" : string.Empty)

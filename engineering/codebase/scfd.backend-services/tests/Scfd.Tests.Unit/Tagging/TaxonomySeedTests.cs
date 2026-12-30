@@ -84,7 +84,12 @@ public sealed partial class TaxonomySeedTests
             match.Groups["parent"].Success ? match.Groups["parent"].Value : null, int.Parse(match.Groups["tier"].Value),
             match.Groups["label"].Value.Replace("''", "'")))];
 
-    private sealed record Node(string Key, string IabId, string? Parent, int Tier, string Label);
+    private sealed record Node(
+        string Key,
+        string IabId,
+        string? Parent,
+        int Tier,
+        string Label);
 
     [GeneratedRegex(@"^\s+\('(?<key>[^']+)', (?:'(?<parent>[^']+)'|NULL), (?<tier>\d), '(?<label>(?:[^']|'')+)', '(?<iab>[^']+)'\)", RegexOptions.Multiline)]
     private static partial Regex Row();

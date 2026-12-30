@@ -298,7 +298,9 @@ public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : not
     [InlineData(RangeWriteFailureType.Validation, RangeProcessingMethod.Atomic, RangeProcessingMethod.PerItem)]
     [InlineData(RangeWriteFailureType.Write, RangeProcessingMethod.PerItem, RangeProcessingMethod.Atomic)]
     public void Complete_ShouldRejectAFailureOfAnAtomicStage(
-        RangeWriteFailureType type, RangeProcessingMethod validation, RangeProcessingMethod write)
+        RangeWriteFailureType type,
+        RangeProcessingMethod validation,
+        RangeProcessingMethod write)
     {
         var failure = IndexedFailure(1, type, AppErrorFactory.Validation());
         var options = new UpsertRangeOptions { ValidationProcessingMethod = validation, WriteProcessingMethod = write };
@@ -542,11 +544,13 @@ public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : not
         result.Match(_ => throw new InvalidOperationException("The range completed."), causes => causes);
 
     private static UpsertOutcomeModel<TStored> OutcomeAt(
-        IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>> slots, int index) =>
+        IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>> slots,
+        int index) =>
         slots[index].Match(outcome => outcome, _ => throw new InvalidOperationException($"Slot {index} failed."));
 
     private static IndexedRangeWriteFailureModel FailureAt(
-        IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>> slots, int index) =>
+        IReadOnlyList<Result<UpsertOutcomeModel<TStored>, IndexedRangeWriteFailureModel>> slots,
+        int index) =>
         slots[index].Match(_ => throw new InvalidOperationException($"Slot {index} succeeded."), failure => failure);
 
     private static void ShouldBeSame<T>(IReadOnlyList<T> actual, params T[] expected) where T : class
@@ -582,7 +586,10 @@ public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : not
         return failure;
     }
 
-    private static IndexedRangeWriteFailureModel IndexedFailure(int index, RangeWriteFailureType type, AppError? error)
+    private static IndexedRangeWriteFailureModel IndexedFailure(
+        int index,
+        RangeWriteFailureType type,
+        AppError? error)
     {
         var failure = (IndexedRangeWriteFailureModel)RuntimeHelpers.GetUninitializedObject(
             typeof(IndexedRangeWriteFailureModel));
@@ -592,7 +599,11 @@ public abstract class UpsertRangeResultFactoryTests<TStored> where TStored : not
         return failure;
     }
 
-    private static void SetField(object target, Type owner, string property, object? value) =>
+    private static void SetField(
+        object target,
+        Type owner,
+        string property,
+        object? value) =>
         owner.GetField($"<{property}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(target, value);
 }

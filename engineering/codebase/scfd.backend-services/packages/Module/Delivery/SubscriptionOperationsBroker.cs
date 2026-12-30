@@ -129,7 +129,10 @@ internal sealed class SubscriptionOperationsBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<SelectorExplainModel>> ExplainAsync(Guid subscriptionId, Guid postId, CancellationToken cancellationToken = default)
+    public async Task<Result<SelectorExplainModel>> ExplainAsync(
+        Guid subscriptionId,
+        Guid postId,
+        CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
@@ -222,13 +225,21 @@ internal sealed class SubscriptionOperationsBroker(
     }
 
     /// <summary>Lists the links a selector's sources admit, over the sources alone; none means out of scope.</summary>
-    private static IReadOnlyList<SelectorLink> Admitted(IReadOnlyList<SelectorLink> links, SubscriptionSelector contentSourceOnly,
+    private static IReadOnlyList<SelectorLink> Admitted(
+        IReadOnlyList<SelectorLink> links,
+        SubscriptionSelector contentSourceOnly,
         IReadOnlyDictionary<Guid, SelectorSection> sections) =>
         [.. links.Where(link => SubscriptionSelectorMatcher.Evaluate(contentSourceOnly, new SelectorPostFacts { Envelope = AdmissionEnvelope, Links = [link] },
             sections, null, NoContext).VerdictType == SelectorVerdictType.Match)];
 
-    private static SelectorDiffItem Item(Guid postId, PostEnvelope envelope, IReadOnlyList<SelectorLink> admitted, Guid? primary,
-        IReadOnlyDictionary<Guid, string> sources, bool? filter, SelectorEvaluation evaluation)
+    private static SelectorDiffItem Item(
+        Guid postId,
+        PostEnvelope envelope,
+        IReadOnlyList<SelectorLink> admitted,
+        Guid? primary,
+        IReadOnlyDictionary<Guid, string> sources,
+        bool? filter,
+        SelectorEvaluation evaluation)
     {
         var contextLink = admitted.FirstOrDefault(link => link.LinkId == primary) ?? admitted[0];
         var tags = Describe(envelope);

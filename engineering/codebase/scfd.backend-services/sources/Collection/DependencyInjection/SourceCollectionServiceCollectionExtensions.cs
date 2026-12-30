@@ -71,7 +71,9 @@ public static class SourceCollectionServiceCollectionExtensions
     /// <param name="configuration">The host's configuration; the section <c>Sources:Fetch</c> is optional.</param>
     /// <param name="configure">Optional values applied before the section.</param>
     /// <returns>The builder a registry library and the host's own registrations continue from.</returns>
-    public static SourceCollectionBuilder AddSourceCollection(this IServiceCollection services, IConfiguration configuration,
+    public static SourceCollectionBuilder AddSourceCollection(
+        this IServiceCollection services,
+        IConfiguration configuration,
         Action<SourceFetchOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);

@@ -89,7 +89,10 @@ public sealed record BirBirSourceFields
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
 
-    private sealed record NativeEnvelope(string Schema, string ParserVersion, BirBirSourceFields Fields);
+    private sealed record NativeEnvelope(
+        string Schema,
+        string ParserVersion,
+        BirBirSourceFields Fields);
 
     /// <summary>Gets the listing envelope schema from the same JSON contract used to serialize captures.</summary>
     public static JsonElement JsonSchema { get; } = BuildSchema();
@@ -113,9 +116,18 @@ public sealed record BirBirSourceFields
     }
 
     /// <summary>Projects the existing operator import onto the same wire contract as a collected listing.</summary>
-    public static BirBirSourceFields FromImport(string id, string url, string title, string? description, string? priceText,
-        string? city, string? district, string? sellerName, DateTimeOffset? published,
-        IReadOnlyDictionary<string, string> attributes, IReadOnlyList<string> images)
+    public static BirBirSourceFields FromImport(
+        string id,
+        string url,
+        string title,
+        string? description,
+        string? priceText,
+        string? city,
+        string? district,
+        string? sellerName,
+        DateTimeOffset? published,
+        IReadOnlyDictionary<string, string> attributes,
+        IReadOnlyList<string> images)
     {
         var nativeAttributes = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var (key, rawValue) in attributes)

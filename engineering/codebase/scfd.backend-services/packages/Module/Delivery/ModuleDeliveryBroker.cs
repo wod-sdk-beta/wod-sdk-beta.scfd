@@ -94,15 +94,29 @@ internal sealed partial class ModuleDeliveryBroker(
     }
 
     /// <inheritdoc />
-    public Task<Result<CursorPage<DeliveryEvent>>> PullAsync(Guid subscriptionId, string? cursor = null, int limit = 100, CancellationToken cancellationToken = default) =>
+    public Task<Result<CursorPage<DeliveryEvent>>> PullAsync(
+        Guid subscriptionId,
+        string? cursor = null,
+        int limit = 100,
+        CancellationToken cancellationToken = default) =>
         ReadPageAsync(subscriptionId, cursor, limit, null, cancellationToken);
 
     /// <summary>Reads a page for a caller; another tenant's subscription is not found, and an operator marks nothing.</summary>
-    internal Task<Result<CursorPage<DeliveryEvent>>> PullAsync(Guid subscriptionId, string? cursor, int limit, Caller caller, CancellationToken cancellationToken) =>
+    internal Task<Result<CursorPage<DeliveryEvent>>> PullAsync(
+        Guid subscriptionId,
+        string? cursor,
+        int limit,
+        Caller caller,
+        CancellationToken cancellationToken) =>
         ReadPageAsync(subscriptionId, cursor, limit, caller, cancellationToken);
 
     /// <summary>Reads a page of a log, for its subscriber when no caller is named.</summary>
-    private async Task<Result<CursorPage<DeliveryEvent>>> ReadPageAsync(Guid subscriptionId, string? cursor, int limit, Caller? caller, CancellationToken cancellationToken)
+    private async Task<Result<CursorPage<DeliveryEvent>>> ReadPageAsync(
+        Guid subscriptionId,
+        string? cursor,
+        int limit,
+        Caller? caller,
+        CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
@@ -143,7 +157,12 @@ internal sealed partial class ModuleDeliveryBroker(
     }
 
     /// <summary>Marks how far a pull read when that is news; a failure is logged, and the pull still answers.</summary>
-    private async Task MarkReadAsync(NpgsqlConnection connection, SubscriptionReader reader, ulong transactionId, long rowId, CancellationToken cancellationToken)
+    private async Task MarkReadAsync(
+        NpgsqlConnection connection,
+        SubscriptionReader reader,
+        ulong transactionId,
+        long rowId,
+        CancellationToken cancellationToken)
     {
         var now = clock.UtcNow;
         bool isAhead = (transactionId, rowId).CompareTo((reader.TransactionId, reader.RowId)) > 0;
@@ -160,7 +179,10 @@ internal sealed partial class ModuleDeliveryBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(Guid subscriptionId, SelectorUpdate update, CancellationToken cancellationToken = default)
+    public async Task<Result<SelectorUpdateModel>> SetSelectorAsync(
+        Guid subscriptionId,
+        SelectorUpdate update,
+        CancellationToken cancellationToken = default)
     {
         if (update is null) return Result<SelectorUpdateModel>.Fail(SubscriptionErrors.SelectorRequired());
 
@@ -234,7 +256,10 @@ internal sealed partial class ModuleDeliveryBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<SubscriptionModel>> SetStateAsync(Guid subscriptionId, SubscriptionStatus state, CancellationToken cancellationToken = default)
+    public async Task<Result<SubscriptionModel>> SetStateAsync(
+        Guid subscriptionId,
+        SubscriptionStatus state,
+        CancellationToken cancellationToken = default)
     {
         if (stateValidator.Check(new SubscriptionStateUpdate { Status = state }) is { } invalid) return Result<SubscriptionModel>.Fail(invalid);
 
@@ -314,8 +339,11 @@ internal sealed partial class ModuleDeliveryBroker(
     }
 
     /// <summary>Returns why a channel declaration is refused by what is stored, or null.</summary>
-    private static async Task<Result<SubscriptionModel>?> ChannelRefusalAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        SubscriptionDeclaration declaration, CancellationToken cancellationToken)
+    private static async Task<Result<SubscriptionModel>?> ChannelRefusalAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        SubscriptionDeclaration declaration,
+        CancellationToken cancellationToken)
     {
         if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, declaration.TenantId, cancellationToken))
             return Result<SubscriptionModel>.Fail(SubscriptionErrors.TenantInactive());
@@ -327,8 +355,12 @@ internal sealed partial class ModuleDeliveryBroker(
     }
 
     /// <summary>Returns why a selector declaration is refused by what is stored, or null.</summary>
-    private static async Task<Result<SubscriptionModel>?> SelectorRefusalAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        SubscriptionDeclaration declaration, SubscriptionSelector selector, CancellationToken cancellationToken)
+    private static async Task<Result<SubscriptionModel>?> SelectorRefusalAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        SubscriptionDeclaration declaration,
+        SubscriptionSelector selector,
+        CancellationToken cancellationToken)
     {
         if (!await PostgresSubscriptionRepository.IsTenantActiveAsync(connection, transaction, declaration.TenantId, cancellationToken))
             return Result<SubscriptionModel>.Fail(SubscriptionErrors.TenantInactive());
@@ -340,8 +372,11 @@ internal sealed partial class ModuleDeliveryBroker(
     }
 
     /// <summary>Reads the subscription whose selector may change, or why it may not.</summary>
-    private static async Task<Result<SelectorSubscriptionModel>> ReadUpdatableAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        Guid subscriptionId, CancellationToken cancellationToken)
+    private static async Task<Result<SelectorSubscriptionModel>> ReadUpdatableAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid subscriptionId,
+        CancellationToken cancellationToken)
     {
         if (await PostgresSubscriptionRepository.ReadRowAsync(connection, transaction, subscriptionId, cancellationToken) is not { } stored)
             return Result<SelectorSubscriptionModel>.Fail(SubscriptionErrors.NotFound());
@@ -359,10 +394,17 @@ internal sealed partial class ModuleDeliveryBroker(
     private static bool IsWindowTooLarge(IReadOnlyList<SelectorCandidate> candidates) =>
         candidates.Count(candidate => !candidate.WasSeen) > SelectorRules.MaxWindowPosts;
 
-    private static string EncodeCursor(Guid subscriptionId, ulong transactionId, long rowId) =>
+    private static string EncodeCursor(
+        Guid subscriptionId,
+        ulong transactionId,
+        long rowId) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes($"{subscriptionId:N}:{transactionId}:{rowId}"));
 
-    private static bool TryCursor(Guid subscriptionId, string? cursor, out ulong transactionId, out long rowId)
+    private static bool TryCursor(
+        Guid subscriptionId,
+        string? cursor,
+        out ulong transactionId,
+        out long rowId)
     {
         transactionId = 0; rowId = 0;
 
@@ -379,7 +421,10 @@ internal sealed partial class ModuleDeliveryBroker(
         catch (FormatException) { return false; }
     }
 
-    private static JsonElement RenderPayload(JsonElement payload, string? schema, ApplicationDeadlineMappers deadlineMappers)
+    private static JsonElement RenderPayload(
+        JsonElement payload,
+        string? schema,
+        ApplicationDeadlineMappers deadlineMappers)
     {
         if (schema != PostEnvelopeConstants.EventSchema || !payload.TryGetProperty("base", out var envelope)
             || envelope.ValueKind != JsonValueKind.Object) return payload;

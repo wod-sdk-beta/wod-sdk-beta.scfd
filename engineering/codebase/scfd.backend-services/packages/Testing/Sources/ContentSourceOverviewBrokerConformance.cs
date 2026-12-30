@@ -76,14 +76,20 @@ public abstract class ContentSourceOverviewBrokerConformance
     /// <param name="status">How it ended.</param>
     /// <param name="at">When it was queued and finished.</param>
     /// <returns>Whether the form can end a run; the default cannot, so a case needing one reads nothing.</returns>
-    protected virtual Task<bool> FinishRunAsync(RunModel run, RunStatus status, DateTimeOffset at) => Task.FromResult(false);
+    protected virtual Task<bool> FinishRunAsync(
+        RunModel run,
+        RunStatus status,
+        DateTimeOffset at) => Task.FromResult(false);
 
     /// <summary>Ends a run as a refusal leaves it, failed with a refusal or challenge outcome, in the store.</summary>
     /// <param name="run">The run to end.</param>
     /// <param name="outcome">What the host answered.</param>
     /// <param name="at">When it was queued and finished.</param>
     /// <returns>Whether the form can refuse a run; the default cannot, so a case needing one reads nothing.</returns>
-    protected virtual Task<bool> RefuseRunAsync(RunModel run, FetchOutcomeType outcome, DateTimeOffset at) => Task.FromResult(false);
+    protected virtual Task<bool> RefuseRunAsync(
+        RunModel run,
+        FetchOutcomeType outcome,
+        DateTimeOffset at) => Task.FromResult(false);
 
     /// <summary>Records a source's host failures in a row, in the implementation's store.</summary>
     /// <param name="source">The source whose host failed.</param>
@@ -96,14 +102,20 @@ public abstract class ContentSourceOverviewBrokerConformance
     /// <param name="kind">The schedule row's work kind.</param>
     /// <param name="due">When the row is next due.</param>
     /// <returns>Whether the form can set it; the default cannot, and a case that needs it then reads nothing.</returns>
-    protected virtual Task<bool> SetNextDueAsync(PipelineModel pipeline, WorkType kind, DateTimeOffset due) => Task.FromResult(false);
+    protected virtual Task<bool> SetNextDueAsync(
+        PipelineModel pipeline,
+        WorkType kind,
+        DateTimeOffset due) => Task.FromResult(false);
 
     /// <summary>Holds a section's discovered items awaiting a details capture, in the implementation's store.</summary>
     /// <param name="pipeline">The section's pipeline.</param>
     /// <param name="pending">The items queued for a details capture.</param>
     /// <param name="failed">The items whose details capture failed.</param>
     /// <returns>Whether the form can hold them; the default cannot, and a case that needs them reads nothing.</returns>
-    protected virtual Task<bool> SeedDetailsBacklogAsync(PipelineModel pipeline, int pending, int failed) => Task.FromResult(false);
+    protected virtual Task<bool> SeedDetailsBacklogAsync(
+        PipelineModel pipeline,
+        int pending,
+        int failed) => Task.FromResult(false);
 
     /// <summary>Every registered source has one overview, named by its display name or else its handle.</summary>
     [Fact]
@@ -1173,7 +1185,10 @@ public abstract class ContentSourceOverviewBrokerConformance
 
     private readonly List<Guid> ownContentSources = [];
 
-    private async Task<ContentSourceModel> ContentSourceAsync(string handle, OrganizationKey? publisherKey = null, string? name = null)
+    private async Task<ContentSourceModel> ContentSourceAsync(
+        string handle,
+        OrganizationKey? publisherKey = null,
+        string? name = null)
     {
         var source = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
@@ -1223,7 +1238,11 @@ public abstract class ContentSourceOverviewBrokerConformance
         Extraction = new ExtractionStamp { NormVersion = "test@1", RulesVersion = "test@1" },
     };
 
-    private async Task<Guid> SavePostAsync(Context context, string key, string title, Guid? runId = null,
+    private async Task<Guid> SavePostAsync(
+        Context context,
+        string key,
+        string title,
+        Guid? runId = null,
         Func<PostEnvelope, PostEnvelope>? shape = null)
     {
         var envelope = Envelope(title);

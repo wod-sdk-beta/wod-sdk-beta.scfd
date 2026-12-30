@@ -153,7 +153,10 @@ public sealed class FetchWireTests
     private sealed class CatalogPrefixPolicy : IFetchHtmlPrefixPolicy
     {
         public bool IsPrefixAllowed(Uri destination) => destination.AbsolutePath == "/catalog";
-        public bool ShouldStopReading(Uri destination, ReadOnlySpan<byte> prefix, int previousLength) =>
+        public bool ShouldStopReading(
+            Uri destination,
+            ReadOnlySpan<byte> prefix,
+            int previousLength) =>
             prefix.IndexOf("</catalog-prefix>"u8) >= 0;
     }
 
@@ -171,7 +174,10 @@ public sealed class FetchWireTests
     }
 
     /// <summary>Builds an HTTP/1.1 reply, sized or chunked, with its <c>Content-Encoding</c> when given.</summary>
-    private static byte[] Reply(byte[] body, string? encoding, bool chunked = false)
+    private static byte[] Reply(
+        byte[] body,
+        string? encoding,
+        bool chunked = false)
     {
         using var reply = new MemoryStream();
         var head = new StringBuilder("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n");
@@ -202,11 +208,17 @@ public sealed class FetchWireTests
     /// <summary>Reaches a loopback server through one client that outlives each fetch's lease.</summary>
     private sealed class SharedClientRoutes(HttpClient client, bool canStopBodyEarly = false) : IFetchTransportFactory
     {
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
+            CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<IFetchTransportLease>(new Route(client, destination, canStopBodyEarly));
     }
 
-    private sealed class Route(HttpClient client, Uri origin, bool canStopBodyEarly) : IFetchTransportLease
+    private sealed class Route(
+        HttpClient client,
+        Uri origin,
+        bool canStopBodyEarly) : IFetchTransportLease
     {
         public HttpClient Client => client;
         public CookieContainer? Cookies => null;

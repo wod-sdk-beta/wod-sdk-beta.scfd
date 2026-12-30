@@ -16,7 +16,8 @@ internal static class ContentSourceQueryValidationExtensions
     /// <param name="sortType">The order.</param>
     /// <param name="limit">The page size.</param>
     /// <param name="cursor">The previous page's cursor.</param>
-    internal static void RuleForSourceQuery<T>(this AbstractValidator<T> validator,
+    internal static void RuleForSourceQuery<T>(
+        this AbstractValidator<T> validator,
         Expression<Func<T, string?>> search,
         Expression<Func<T, IEnumerable<KeyValuePair<string, IReadOnlyList<string>>>>> filters,
         Expression<Func<T, ContentSourcePostSortType?>> sortType,

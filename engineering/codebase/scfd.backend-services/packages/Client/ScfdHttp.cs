@@ -40,7 +40,10 @@ internal static class ScfdHttp
     /// <param name="isUsingIdentity">Whether the client takes client-credentials tokens.</param>
     /// <param name="optionsName">The name of the <see cref="ScfdClientOptions"/> holding the Identity client.</param>
     /// <returns>The same builder.</returns>
-    internal static IHttpClientBuilder WithCredentials(this IHttpClientBuilder builder, bool isUsingIdentity, string optionsName)
+    internal static IHttpClientBuilder WithCredentials(
+        this IHttpClientBuilder builder,
+        bool isUsingIdentity,
+        string optionsName)
     {
         builder.WithoutRedirects();
         return isUsingIdentity ? builder.WithToken(optionsName) : builder;

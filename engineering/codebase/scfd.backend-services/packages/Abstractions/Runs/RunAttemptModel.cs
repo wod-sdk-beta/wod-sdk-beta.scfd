@@ -15,8 +15,18 @@ namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 /// <param name="RetryAtUtc">The host backoff or retry boundary, when known.</param>
 /// <param name="HttpStatus">The marketplace status, when one was received.</param>
 /// <param name="Discovered">How many listing targets the attempt found.</param>
-public sealed record RunAttemptModel(Guid WorkItemId, string Step, string Target, int Attempt, DateTimeOffset StartedAtUtc,
-    DateTimeOffset? FinishedAtUtc, RunAttemptOutcomeType? OutcomeType, LocalizableText? Message, DateTimeOffset? RetryAtUtc, short? HttpStatus, int Discovered)
+public sealed record RunAttemptModel(
+    Guid WorkItemId,
+    string Step,
+    string Target,
+    int Attempt,
+    DateTimeOffset StartedAtUtc,
+    DateTimeOffset? FinishedAtUtc,
+    RunAttemptOutcomeType? OutcomeType,
+    LocalizableText? Message,
+    DateTimeOffset? RetryAtUtc,
+    short? HttpStatus,
+    int Discovered)
 {
     /// <summary>Gets the operations recorded inside this attempt, in the order they started.</summary>
     public IReadOnlyList<RunOperationModel> Operations { get; init; } = [];

@@ -16,7 +16,11 @@ internal sealed class AfishaSection : CollectedSection
 
     private readonly OcharoSetup setup;
 
-    private AfishaSection(SetupHost host, FakeOrigin origin, OcharoSetup setup, OcharoContentSourceRegistration route)
+    private AfishaSection(
+        SetupHost host,
+        FakeOrigin origin,
+        OcharoSetup setup,
+        OcharoContentSourceRegistration route)
         : base(host, origin, route.PipelineId, route.SubscriptionId)
     {
         this.setup = setup;

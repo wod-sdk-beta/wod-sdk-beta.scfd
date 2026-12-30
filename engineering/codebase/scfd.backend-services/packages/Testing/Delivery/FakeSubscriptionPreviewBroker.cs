@@ -24,7 +24,10 @@ public sealed class FakeSubscriptionPreviewBroker : ISubscriptionPreviewBroker
     private readonly IValidator<SubscriptionPreviewRequest> previewValidator;
 
     /// <summary>Creates a fake over the same registry and post store used by the consumer's other tests.</summary>
-    public FakeSubscriptionPreviewBroker(FakePostBroker posts, IRegistrationBroker registry, IUtcClock clock)
+    public FakeSubscriptionPreviewBroker(
+        FakePostBroker posts,
+        IRegistrationBroker registry,
+        IUtcClock clock)
     {
         this.posts = posts; this.registry = registry; this.clock = clock;
         previewValidator = new FluentValidationAdapter<SubscriptionPreviewRequest>([new SubscriptionPreviewRequestValidator(clock)]);

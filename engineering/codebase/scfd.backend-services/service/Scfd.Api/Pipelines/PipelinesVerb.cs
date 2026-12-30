@@ -48,8 +48,12 @@ public static class PipelinesVerb
     /// <param name="error">Standard error: usage, refusals and a one-line report.</param>
     /// <param name="ct">The token that cancels the verb.</param>
     /// <returns>The exit code.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    public static async Task<int> RunAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!PipelinesRequest.TryParse(arguments, out var request))
         {

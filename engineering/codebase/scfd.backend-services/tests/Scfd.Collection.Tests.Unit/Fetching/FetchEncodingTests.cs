@@ -118,7 +118,9 @@ public sealed class FetchEncodingTests
     [InlineData("corrupt-br", false, true)]
     [InlineData("gzip, br", true, false)]
     public async Task Fetch_ShouldFailAsADecodeErrorWithoutPausingTheHost_WhenTheEncodingIsUnknownOrTheStreamIsCorrupt(
-        string scenario, bool proxy, bool paced)
+        string scenario,
+        bool proxy,
+        bool paced)
     {
         var host = Create(proxy);
         byte[] page = Page(20);
@@ -155,7 +157,11 @@ public sealed class FetchEncodingTests
     [InlineData("gzip", HttpStatusCode.TooManyRequests, false, false, FetchOutcomeType.RateLimited)]
     [InlineData("zstd", HttpStatusCode.Forbidden, false, false, FetchOutcomeType.Blocked)]
     public async Task Fetch_ShouldPauseTheHost_WhenARefusalsBodyCannotBeDecoded(
-        string encoding, HttpStatusCode status, bool paced, bool robots, FetchOutcomeType expected)
+        string encoding,
+        HttpStatusCode status,
+        bool paced,
+        bool robots,
+        FetchOutcomeType expected)
     {
         var host = Create(false);
         var refusal = FetchTestHost.Encoded(Page(1), encoding);
@@ -179,7 +185,10 @@ public sealed class FetchEncodingTests
     [InlineData("br", false, false)]
     [InlineData("gzip", true, false)]
     [InlineData("br", false, true)]
-    public async Task Fetch_ShouldFailAsTooLarge_WhenASmallEncodedBodyInflatesPastTheLimit(string encoding, bool proxy, bool paced)
+    public async Task Fetch_ShouldFailAsTooLarge_WhenASmallEncodedBodyInflatesPastTheLimit(
+        string encoding,
+        bool proxy,
+        bool paced)
     {
         var host = Create(proxy);
         byte[] bomb = Encode(new byte[6 * 1024 * 1024], encoding);
@@ -307,7 +316,10 @@ public sealed class FetchEncodingTests
     /// <summary>A private route that is not the host's, as a fixed proxy exit looks to the fetch handler.</summary>
     private sealed class ProxyRoutes(HttpMessageHandler handler) : IFetchTransportFactory
     {
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
+            CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(handler, disposeHandler: false), destination));
     }
 

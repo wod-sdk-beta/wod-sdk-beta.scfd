@@ -39,7 +39,10 @@ public static class RegistrationErrors
     /// <param name="name">The taken name, as declared.</param>
     /// <param name="holderKey">The key of the publisher that holds the name.</param>
     /// <param name="key">The key that declared the name.</param>
-    public static AppError ContentPublisherNameTaken(string name, string holderKey, string key) =>
+    public static AppError ContentPublisherNameTaken(
+        string name,
+        string holderKey,
+        string key) =>
         RegistrationErrorTexts.ContentPublisherNameTaken.ToError(AppErrorType.Conflict, [("name", name), ("holderKey", holderKey), ("key", key)]);
 
     /// <summary>Creates the error for an address another content source of the same type already reads.</summary>

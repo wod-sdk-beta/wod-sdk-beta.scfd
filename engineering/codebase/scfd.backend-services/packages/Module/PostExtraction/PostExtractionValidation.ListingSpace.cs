@@ -17,7 +17,10 @@ internal static partial class PostExtractionValidation
     private const RegexOptions ListingRegexOptions = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
 
     /// <summary>Requires evidence for a basement; a converted dwelling without a housing type keeps it.</summary>
-    private static ListingType? CheckPropertyType(ExtractListingAnswer answer, ListingSpace? space, ExtractionCorpus corpus,
+    private static ListingType? CheckPropertyType(
+        ExtractListingAnswer answer,
+        ListingSpace? space,
+        ExtractionCorpus corpus,
         List<PostTagsFlag> flags)
     {
         var kind = answer.PropertyType;
@@ -46,7 +49,10 @@ internal static partial class PostExtractionValidation
     }
 
     /// <summary>Keeps a level stated for the offered unit, and the remaining advertised space facts.</summary>
-    private static ListingSpace? CheckSpace(ExtractListingAnswer answer, ExtractionCorpus corpus, List<PostTagsFlag> flags)
+    private static ListingSpace? CheckSpace(
+        ExtractListingAnswer answer,
+        ExtractionCorpus corpus,
+        List<PostTagsFlag> flags)
     {
         if (answer.InvalidReasonType is not null)
             return null;
@@ -115,7 +121,10 @@ internal static partial class PostExtractionValidation
     }
 
     /// <summary>Finds the original rate wording when it qualifies the checked price amount.</summary>
-    private static string? PriceRateEvidence(ListingAsk ask, string evidence, ExtractionCorpus corpus)
+    private static string? PriceRateEvidence(
+        ListingAsk ask,
+        string evidence,
+        ExtractionCorpus corpus)
     {
         string? rate = RateIn(evidence, ask.Amount, null);
 
@@ -133,7 +142,10 @@ internal static partial class PostExtractionValidation
     /// <param name="source">The text to read.</param>
     /// <param name="amount">The amount the rate must name.</param>
     /// <param name="quote">The quote the rate must stand in, or null for any place in the text.</param>
-    internal static string? RateIn(string? source, decimal amount, string? quote) => source is null
+    internal static string? RateIn(
+        string? source,
+        decimal amount,
+        string? quote) => source is null
         ? null
         : PerAreaPrice().Matches(source).FirstOrDefault(match =>
             RentalTermEvidence.HasStatedAmount(match.Groups["amount"].Value, amount)

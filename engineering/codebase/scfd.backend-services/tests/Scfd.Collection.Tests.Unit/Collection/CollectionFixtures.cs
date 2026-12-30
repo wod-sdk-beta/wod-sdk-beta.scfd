@@ -43,7 +43,10 @@ internal sealed class LineReader : ICaptureReader
         return Task.FromResult(Result<CaptureReadResult>.Ok(new CaptureReadResult { Discovered = discovered, Captures = captures }));
     }
 
-    private static Capture Capture(FetchedDocument document, string key, IReadOnlyList<string> warnings) => new()
+    private static Capture Capture(
+        FetchedDocument document,
+        string key,
+        IReadOnlyList<string> warnings) => new()
     {
         ExternalKey = key, Url = document.FinalUrl.AbsoluteUri, RequestUrl = document.RequestUrl.AbsoluteUri,
         FinalUrl = document.FinalUrl.AbsoluteUri, CapturedAtUtc = document.FetchedAtUtc, Body = document.Body,
@@ -146,7 +149,10 @@ internal sealed class GateHost
 
     private sealed class Routes(HttpMessageHandler handler) : IFetchTransportFactory
     {
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
+            CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(handler, disposeHandler: false), destination));
 
         private sealed class Lease(HttpClient client, Uri origin) : IFetchTransportLease

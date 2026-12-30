@@ -91,7 +91,11 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IContentSourceCon
         Section("commercial-sale", CommercialSaleText, CommercialSaleCatalog, "real-estate/real-estate-buying-and-selling"),
     ];
 
-    private static ContentSourceSectionDefinition Section(string key, LocalizedText name, string url, string domain) =>
+    private static ContentSourceSectionDefinition Section(
+        string key,
+        LocalizedText name,
+        string url,
+        string domain) =>
         new(name, url, "und")
         {
             Key = key, IsRestrictedToPath = false, ImpliedTags = new SectionImpliedTags("listing", domain),
@@ -107,7 +111,10 @@ public sealed partial class OlxSourceAdapter : ISourceAdapter, IContentSourceCon
 
     /// <inheritdoc />
     /// <remarks>A source the operator reads whatever <c>robots.txt</c> says takes any address.</remarks>
-    public Result ValidatePipeline(ContentSourceModel source, PipelineScope scope, PipelineLimits limits)
+    public Result ValidatePipeline(
+        ContentSourceModel source,
+        PipelineScope scope,
+        PipelineLimits limits)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(scope);

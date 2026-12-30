@@ -122,7 +122,10 @@ public sealed class PostExtractionValidationTests
     [InlineData("2026-12", DatePrecisionLevel.Day, false)]
     [InlineData("12.12.2026", DatePrecisionLevel.Day, false)]
     [InlineData("2026-13-01", DatePrecisionLevel.Day, false)]
-    public void IsDate_ShouldMatchThePrecision(string value, DatePrecisionLevel precision, bool expected)
+    public void IsDate_ShouldMatchThePrecision(
+        string value,
+        DatePrecisionLevel precision,
+        bool expected)
     {
         PostExtractionValidation.IsDate(value, precision).Should().Be(expected);
     }
@@ -430,7 +433,10 @@ public sealed class PostExtractionValidationTests
     [InlineData("xizmat haqi kamida 50%", 50, false)]
     [InlineData("Услуги 50%", 50, false)]
     [InlineData("Предоплата 50%", 50, false)]
-    public void CheckListingTerms_ShouldReadAPercentCommission(string quote, int percent, bool kept)
+    public void CheckListingTerms_ShouldReadAPercentCommission(
+        string quote,
+        int percent,
+        bool kept)
     {
         var terms = ListingRentalTerms.Empty with
         {
@@ -502,7 +508,11 @@ public sealed class PostExtractionValidationTests
     [InlineData("Депозит USD 500", 500, "USD", true)]
     [InlineData("Депозит 300-500 USD", 500, "USD", false)]
     [InlineData("Депозит 500 rub", 500, null, false)]
-    public void CheckTerms_ShouldReadADepositAsThePriceRulesDo(string text, decimal amount, string? currency, bool kept)
+    public void CheckTerms_ShouldReadADepositAsThePriceRulesDo(
+        string text,
+        decimal amount,
+        string? currency,
+        bool kept)
     {
         var answer = RentalTermsAnswer.Empty with
         {
@@ -608,7 +618,10 @@ public sealed class PostExtractionValidationTests
     [InlineData("Коммунал тўловлар нархга кирмайди", "Separate", true)]
     [InlineData("Kommunal to'lovlar narxga kirmaydi", "Included", false)]
     [InlineData("Kommunal to'lovlar narxga kiradi", "Separate", false)]
-    public void CheckTerms_ShouldReadInUzbek_WhetherUtilitiesEnterThePrice(string text, string billingType, bool kept)
+    public void CheckTerms_ShouldReadInUzbek_WhetherUtilitiesEnterThePrice(
+        string text,
+        string billingType,
+        bool kept)
     {
         IsUtilitiesKept(text, Enum.Parse<RentalUtilitiesBillingType>(billingType)).Should().Be(kept);
     }
@@ -693,7 +706,10 @@ public sealed class PostExtractionValidationTests
     [InlineData("Сдаётся квартира с подвалом", null, "подвалом")]
     [InlineData("Сдаётся квартира на третьем этаже", "Удобства: Подвал, Цоколь", "Подвал")]
     [InlineData("Продаётся отдельное помещение", "Этаж: Полуподвал", "Этаж: Полуподвал")]
-    public void ValidateListing_ShouldDropAClassificationWithoutMatchingOfferedLevel(string source, string? attributes, string quote)
+    public void ValidateListing_ShouldDropAClassificationWithoutMatchingOfferedLevel(
+        string source,
+        string? attributes,
+        string quote)
     {
         var answer = Listing() with
         {
@@ -952,7 +968,10 @@ public sealed class PostExtractionValidationTests
         new EventRegistration(null, null, null), [EventParticipationType.Visitor], EventStatus.Scheduled,
         new SubjectRelation(SubjectRoleType.Announcement, [], null), null, []);
 
-    private static ListingAsk Ask(decimal amount, string quote, ListingCurrencyType currency = ListingCurrencyType.Usd) =>
+    private static ListingAsk Ask(
+        decimal amount,
+        string quote,
+        ListingCurrencyType currency = ListingCurrencyType.Usd) =>
         new(amount, currency, ListingAskPeriodType.Month, false, quote);
 
     /// <summary>Builds the <c>extra</c> map of an OLX ad whose source fields carry the given attributes.</summary>

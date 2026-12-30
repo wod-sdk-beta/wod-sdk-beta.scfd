@@ -9,7 +9,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 
 /// <summary>Resolves a subscription's filter without allowing unavailable or failed filters to admit posts.</summary>
 /// <remarks>A filter that throws decides nothing; the warning logs at most once per key per minute.</remarks>
-internal sealed partial class DeliveryPostFilters(IEnumerable<IDeliveryPostFilter> filters, ILogger logger, IUtcClock clock)
+internal sealed partial class DeliveryPostFilters(
+    IEnumerable<IDeliveryPostFilter> filters,
+    ILogger logger,
+    IUtcClock clock)
 {
     private static readonly long FailureLogInterval = TimeSpan.FromMinutes(1).Ticks;
 
@@ -61,5 +64,8 @@ internal sealed partial class DeliveryPostFilters(IEnumerable<IDeliveryPostFilte
 
     [LoggerMessage(EventId = 1701, Level = LogLevel.Warning, Message = "Delivery post filter {FilterKey} threw ({ExceptionType}); "
         + "posts it cannot judge are withheld from its subscriptions")]
-    private static partial void LogFilterFailed(ILogger logger, string filterKey, string exceptionType);
+    private static partial void LogFilterFailed(
+        ILogger logger,
+        string filterKey,
+        string exceptionType);
 }

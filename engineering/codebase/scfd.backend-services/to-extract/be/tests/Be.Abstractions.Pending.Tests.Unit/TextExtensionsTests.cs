@@ -29,7 +29,10 @@ public sealed class TextExtensionsTests
     [InlineData("abc", 0, "")]
     [InlineData("", 0, "")]
     [InlineData("", 5, "")]
-    public void Cut_ShouldKeepTheFirstCharacters(string value, int maxLength, string expected)
+    public void Cut_ShouldKeepTheFirstCharacters(
+        string value,
+        int maxLength,
+        string expected)
     {
         TextExtensions.Cut(value, maxLength).Should().Be(expected);
     }

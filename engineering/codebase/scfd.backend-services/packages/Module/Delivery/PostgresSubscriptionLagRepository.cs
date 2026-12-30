@@ -9,7 +9,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <param name="LastReadAtUtc">When the last marked pull ran, or null when none did.</param>
 /// <param name="TransactionId">The transaction of the furthest event, or 0.</param>
 /// <param name="RowId">The row id of the furthest event, or 0.</param>
-internal sealed record SubscriptionReader(SubscriptionModel Subscription, DateTimeOffset? LastReadAtUtc, ulong TransactionId, long RowId);
+internal sealed record SubscriptionReader(
+    SubscriptionModel Subscription,
+    DateTimeOffset? LastReadAtUtc,
+    ulong TransactionId,
+    long RowId);
 
 /// <summary>Holds the SQL that marks how far a subscription's log was read and counts what waits.</summary>
 internal static class PostgresSubscriptionLagRepository
@@ -24,7 +28,11 @@ internal static class PostgresSubscriptionLagRepository
         """;
 
     /// <summary>Lists the subscriptions of the id and the tenant, each null for any, with their lag, oldest first.</summary>
-    internal static async Task<List<SubscriptionModel>> ListAsync(NpgsqlConnection connection, Guid? id, Guid? tenantId, CancellationToken ct)
+    internal static async Task<List<SubscriptionModel>> ListAsync(
+        NpgsqlConnection connection,
+        Guid? id,
+        Guid? tenantId,
+        CancellationToken ct)
     {
         await using var batch = new NpgsqlBatch(connection);
         // Without a sort the count walks the log's own index and stops; a planner without statistics sorts the whole log.
@@ -58,7 +66,10 @@ internal static class PostgresSubscriptionLagRepository
     }
 
     /// <summary>Reads a subscription and how far it was read, or null when none has the id.</summary>
-    internal static async Task<SubscriptionReader?> ReadReaderAsync(NpgsqlConnection connection, Guid id, CancellationToken ct)
+    internal static async Task<SubscriptionReader?> ReadReaderAsync(
+        NpgsqlConnection connection,
+        Guid id,
+        CancellationToken ct)
     {
         await using var command = connection.Command(null,
             $"SELECT {PostgresSubscriptionRepository.Columns},last_read_at,last_read_tx::text,last_read_id FROM scfd.subscriptions WHERE id=@id", ("id", id));
@@ -71,7 +82,13 @@ internal static class PostgresSubscriptionLagRepository
 
     /// <summary>Marks a log as read up to the position, which only moves forward; writes nothing on a locked row.</summary>
     /// <remarks>Stops at the log's last event, so a made-up cursor past the end hides no later one.</remarks>
-    internal static async Task MarkReadAsync(NpgsqlConnection connection, Guid id, ulong transactionId, long rowId, DateTimeOffset now, CancellationToken ct)
+    internal static async Task MarkReadAsync(
+        NpgsqlConnection connection,
+        Guid id,
+        ulong transactionId,
+        long rowId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await using var command = connection.Command(null, """
             UPDATE scfd.subscriptions s

@@ -271,7 +271,11 @@ public sealed class PostgresFetchHostRepositoryTests
 
         internal Task Waiting => waiting.Task;
 
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period)
         {
             var timer = base.CreateTimer(callback, state, dueTime, period);
 
@@ -291,7 +295,9 @@ public sealed class PostgresFetchHostRepositoryTests
 
     private sealed class Routes(HttpMessageHandler handler) : IFetchTransportFactory
     {
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, System.Net.CookieContainer? runCookies = null,
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            System.Net.CookieContainer? runCookies = null,
             CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(handler, disposeHandler: false), destination));
     }

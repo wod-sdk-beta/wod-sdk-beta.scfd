@@ -79,7 +79,10 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
             // What already differed from the forward run came from a later file's rollback and is listed there.
             var standing = SchemaDump.Differences(forward[at], schema).ToHashSet(StringComparer.Ordinal);
             var found = report[name] = [];
-            IEnumerable<string> News(IEnumerable<SchemaLine> expected, List<SchemaLine> read, string what) =>
+            IEnumerable<string> News(
+                IEnumerable<SchemaLine> expected,
+                List<SchemaLine> read,
+                string what) =>
                 SchemaDump.Differences(expected, read).Where(line => !standing.Contains(line)).Select(line => what + " " + line);
 
             await RunAsync(name, "Apply");
@@ -134,7 +137,10 @@ public sealed class SchemaRollbackTests : IAsyncLifetime
     }
 
     /// <summary>Lists, by table, the rows and values that a rerun did not keep or bring back.</summary>
-    private static IEnumerable<string> Lost(Dictionary<string, List<Row>> before, Dictionary<string, List<Row>> after, HashSet<string> added)
+    private static IEnumerable<string> Lost(
+        Dictionary<string, List<Row>> before,
+        Dictionary<string, List<Row>> after,
+        HashSet<string> added)
     {
         foreach (var (table, held) in before.Where(pair => !added.Contains(pair.Key)).OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {

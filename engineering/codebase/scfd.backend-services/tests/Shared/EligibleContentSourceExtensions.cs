@@ -18,7 +18,10 @@ public static class EligibleContentSourceExtensions
     /// <param name="services">The host's services.</param>
     /// <param name="contentSourceId">The source's id.</param>
     /// <param name="isEligible">Whether the host may collect from the source.</param>
-    public static void SetContentSourceEligible(this IServiceProvider services, Guid contentSourceId, bool isEligible)
+    public static void SetContentSourceEligible(
+        this IServiceProvider services,
+        Guid contentSourceId,
+        bool isEligible)
     {
         var eligible = services.GetRequiredService<EligibleContentSources>();
 

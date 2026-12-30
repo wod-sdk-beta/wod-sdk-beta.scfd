@@ -23,7 +23,11 @@ public sealed partial class ListingFieldInput
     /// <param name="envelope">The post, whose structured extras can back a price.</param>
     /// <param name="sourceUrl">The source link, when known.</param>
     /// <param name="mapping">The native schema, parser and mapping version the projection records.</param>
-    public ListingFieldInput(JsonElement fields, PostEnvelope envelope, string? sourceUrl, ListingMapping mapping)
+    public ListingFieldInput(
+        JsonElement fields,
+        PostEnvelope envelope,
+        string? sourceUrl,
+        ListingMapping mapping)
     {
         this.fields = fields;
         Envelope = envelope;
@@ -76,7 +80,10 @@ public sealed partial class ListingFieldInput
     /// <param name="path">The projection path, such as <c>/unit/rooms</c>.</param>
     /// <param name="input">The native value; nothing is recorded when it is null.</param>
     /// <param name="method">How the value was read, such as <c>sourceField</c>.</param>
-    public void Record(string path, ListingNativeValue? input, string method)
+    public void Record(
+        string path,
+        ListingNativeValue? input,
+        string method)
     {
         if (input is not null) evidence.Add(new(path, input.Path, input.Raw, method));
     }
@@ -85,7 +92,10 @@ public sealed partial class ListingFieldInput
     /// <param name="path">The projection path it was read for.</param>
     /// <param name="input">The native value; nothing is recorded when it is null.</param>
     /// <param name="reason">Why it was rejected, such as <c>unmappedLabel</c>.</param>
-    public void Reject(string path, ListingNativeValue? input, string reason)
+    public void Reject(
+        string path,
+        ListingNativeValue? input,
+        string reason)
     {
         if (input is not null) unknown.Add(new(path, input.Path, input.Raw, reason));
     }
@@ -98,7 +108,10 @@ public sealed partial class ListingFieldInput
     /// <param name="reason">The flag, such as <c>priceAmountConflict</c>.</param>
     /// <param name="path">The projection path in conflict.</param>
     /// <param name="input">The conflicting native value.</param>
-    public void Conflict(string reason, string path, ListingNativeValue? input)
+    public void Conflict(
+        string reason,
+        string path,
+        ListingNativeValue? input)
     {
         Flag(reason);
         Record(path, input, "conflictingValue");
@@ -110,7 +123,10 @@ public sealed partial class ListingFieldInput
     /// <param name="input">The native label.</param>
     /// <param name="choices">The labels and their values.</param>
     /// <returns>The chosen value, or null when the label is absent or unmapped.</returns>
-    public T? Enum<T>(string path, ListingNativeValue? input, IReadOnlyDictionary<string, T> choices) where T : struct
+    public T? Enum<T>(
+        string path,
+        ListingNativeValue? input,
+        IReadOnlyDictionary<string, T> choices) where T : struct
     {
         var selected = Alias(input?.Raw, choices);
         if (selected is null) Reject(path, input, "unmappedLabel");
@@ -152,7 +168,11 @@ public sealed partial class ListingFieldInput
     /// <param name="min">The lowest count accepted.</param>
     /// <param name="max">The highest count accepted.</param>
     /// <returns>The count, or null when absent, fractional or out of bounds.</returns>
-    public short? Count(string path, ListingNativeValue? input, short min, short max)
+    public short? Count(
+        string path,
+        ListingNativeValue? input,
+        short min,
+        short max)
     {
         var value = Decimal(input?.Raw);
 
@@ -304,8 +324,12 @@ public sealed partial class ListingFieldInput
     /// <param name="latitude">The map point's latitude.</param>
     /// <param name="longitude">The map point's longitude.</param>
     /// <returns>The place, or null when none of its parts is present.</returns>
-    public ListingPlace? Place(ListingNativeValue? city, ListingNativeValue? district, ListingNativeValue? address,
-        ListingNativeValue? latitude, ListingNativeValue? longitude)
+    public ListingPlace? Place(
+        ListingNativeValue? city,
+        ListingNativeValue? district,
+        ListingNativeValue? address,
+        ListingNativeValue? latitude,
+        ListingNativeValue? longitude)
     {
         var lat = Decimal(latitude?.Raw);
         var lon = Decimal(longitude?.Raw);
@@ -345,7 +369,10 @@ public sealed partial class ListingFieldInput
     /// <param name="input">The native label list.</param>
     /// <param name="scope">The scope of the listed features.</param>
     /// <param name="labels">The labels and their feature codes, built with <see cref="Aliases{T}"/>.</param>
-    public void AddFeatures(List<ListingFeature> results, ListingNativeValue? input, ListingFeatureScopeType scope,
+    public void AddFeatures(
+        List<ListingFeature> results,
+        ListingNativeValue? input,
+        ListingFeatureScopeType scope,
         IReadOnlyDictionary<string, string> labels)
     {
         ArgumentNullException.ThrowIfNull(results);
@@ -379,8 +406,12 @@ public sealed partial class ListingFieldInput
     /// <param name="minValue">The native lower bound of a range.</param>
     /// <param name="maxValue">The native upper bound of a range.</param>
     /// <returns>The price, or null when no part of it is present.</returns>
-    public ListingMoney? Money(ListingNativeValue? amountValue, string? currency, ListingNativeValue? display,
-        ListingNativeValue? minValue = null, ListingNativeValue? maxValue = null)
+    public ListingMoney? Money(
+        ListingNativeValue? amountValue,
+        string? currency,
+        ListingNativeValue? display,
+        ListingNativeValue? minValue = null,
+        ListingNativeValue? maxValue = null)
     {
         decimal? amount = Price("/offers/0/price/amount", amountValue);
         decimal? min = Price("/offers/0/price/min", minValue);

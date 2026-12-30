@@ -96,7 +96,10 @@ public sealed class ExceptionMessageTests
     [Theory]
     [InlineData("Scfd__Assets__Files__BaseAddress", null, "Unable to resolve service for type 'WoD.Sdk.Beta.Be.Files.Store.IFileStoreBroker'")]
     [InlineData("Scfd__Console__IsIdentityEnabled", "true", "DataProtection:KeysPath")]
-    public async Task Process_ShouldNameTheMissingPiece_WhenASettingRefusesTheStart(string setting, string? value, string cause)
+    public async Task Process_ShouldNameTheMissingPiece_WhenASettingRefusesTheStart(
+        string setting,
+        string? value,
+        string cause)
     {
         string written = await FailedStartAsync(new() { [setting] = value });
 

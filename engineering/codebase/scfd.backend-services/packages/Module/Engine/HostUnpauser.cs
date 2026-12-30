@@ -20,7 +20,10 @@ internal sealed partial class HostUnpauser(
     /// <param name="lane">The one lane to clear, or null for every lane of the host.</param>
     /// <param name="ct">The token that cancels the call.</param>
     /// <returns>The values before the write, or NotFound for a host with no planned work or a lane it lacks.</returns>
-    public async Task<Result<HostUnpause>> UnpauseHostAsync(string hostKey, string? lane = null, CancellationToken ct = default)
+    public async Task<Result<HostUnpause>> UnpauseHostAsync(
+        string hostKey,
+        string? lane = null,
+        CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(hostKey);
 

@@ -9,7 +9,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Extraction;
 /// <param name="Currency">The ISO 4217 code of the currency beside the amount; null when none is certain.</param>
 /// <param name="Index">Where the amount starts in the text.</param>
 /// <param name="Length">How many characters it takes, its currency included.</param>
-internal readonly record struct TextAmount(decimal Value, decimal? Max, string? Currency, int Index, int Length);
+internal readonly record struct TextAmount(
+    decimal Value,
+    decimal? Max,
+    string? Currency,
+    int Index,
+    int Length);
 
 /// <summary>Reads the amounts a free text states; an amount of unclear size is left out.</summary>
 /// <remarks>Described in <c>packages/Module/Extraction/extraction.md</c> § Text prices.</remarks>
@@ -101,7 +106,10 @@ internal static partial class TextAmountReader
     };
 
     /// <summary>Adds what <paramref name="match"/> states and returns where the next reading starts.</summary>
-    private static int Add(string text, Match match, List<TextAmount> amounts)
+    private static int Add(
+        string text,
+        Match match,
+        List<TextAmount> amounts)
     {
         Group rest = match.Groups["rest"];
         string? before = CurrencyOf(match, "Before"), after = CurrencyOf(match, string.Empty);
@@ -149,7 +157,12 @@ internal static partial class TextAmountReader
 
         return rest.Index;
 
-        void AddAmount(decimal? value, decimal? upper, string? code, int start, int stop)
+        void AddAmount(
+            decimal? value,
+            decimal? upper,
+            string? code,
+            int start,
+            int stop)
         {
             if (value is { } amount)
                 amounts.Add(new TextAmount(amount, upper, code, start, stop - start));
@@ -181,7 +194,11 @@ internal static partial class TextAmountReader
     }
 
     /// <summary>Whether two joined numbers bound one price; a year, a date or a house number does not.</summary>
-    private static bool IsRange(Term[] low, decimal? min, Term[] high, decimal? max)
+    private static bool IsRange(
+        Term[] low,
+        decimal? min,
+        Term[] high,
+        decimal? max)
     {
         if (min is not > 0 || !(min < max) || min * 100m < max)
             return false;
@@ -195,7 +212,12 @@ internal static partial class TextAmountReader
     }
 
     /// <summary>Whether the word before a number makes it an address, a floor or the like, not a price.</summary>
-    private static bool IsNumbered(string text, Term first, Term next, decimal? min, decimal? max)
+    private static bool IsNumbered(
+        string text,
+        Term first,
+        Term next,
+        decimal? min,
+        decimal? max)
     {
         if (first.Scale.Length > 0 || !PlaceNumber().IsMatch(first.Raw))
             return false;
@@ -247,7 +269,11 @@ internal static partial class TextAmountReader
     }
 
     /// <summary>Represents one number of an amount with the scale word after it.</summary>
-    private readonly record struct Term(string Raw, string Scale, int Index, int End)
+    private readonly record struct Term(
+        string Raw,
+        string Scale,
+        int Index,
+        int End)
     {
         /// <summary>Gets the scaled number; null when it is unclear.</summary>
         internal decimal? Value => Scaled(Raw, Scale);

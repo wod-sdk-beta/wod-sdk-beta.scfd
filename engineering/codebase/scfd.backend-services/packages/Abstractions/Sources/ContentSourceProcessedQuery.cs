@@ -35,8 +35,13 @@ public sealed record ContentSourceProcessedQuery
 /// <param name="Total">How many processed posts the source has, with no search and no filter.</param>
 /// <param name="Ignored">The filter keys the query did not know, ignored.</param>
 /// <param name="Facets">The facet choices counted across all pages.</param>
-public sealed record ContentSourceProcessedPage(IReadOnlyList<ContentSourceProcessedPostModel> Items, string? NextCursor, int Matched, int Total,
-    IReadOnlyList<string> Ignored, IReadOnlyList<ContentSourcePostFacet> Facets);
+public sealed record ContentSourceProcessedPage(
+    IReadOnlyList<ContentSourceProcessedPostModel> Items,
+    string? NextCursor,
+    int Matched,
+    int Total,
+    IReadOnlyList<string> Ignored,
+    IReadOnlyList<ContentSourcePostFacet> Facets);
 
 /// <summary>Holds the rules every form of the processed read shares.</summary>
 public static class ContentSourceProcessedQueryRules

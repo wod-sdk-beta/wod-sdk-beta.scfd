@@ -43,7 +43,10 @@ internal sealed class FakeContentPackageSync
         _ => throw new InvalidOperationException("The host's content package sync has no implementation to run."),
     };
 
-    private sealed class Service(FakeContentPackageSync script, EligibleContentSources eligible, Lazy<IContentPackageSyncService> host)
+    private sealed class Service(
+        FakeContentPackageSync script,
+        EligibleContentSources eligible,
+        Lazy<IContentPackageSyncService> host)
         : IContentPackageSyncService
     {
         public async Task<Result<ContentPackageSyncSummary>> SyncAsync(CancellationToken cancellationToken = default)

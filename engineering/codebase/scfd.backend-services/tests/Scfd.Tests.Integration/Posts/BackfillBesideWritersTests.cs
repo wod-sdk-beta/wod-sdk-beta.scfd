@@ -276,7 +276,11 @@ public sealed class BackfillBesideWritersTests
     }
 
     /// <summary>Makes random writes over eight links: captures, gone pages, merges and purges.</summary>
-    private static async Task WriteAsync(TagsHost host, Guid[] sources, Random random, int writes)
+    private static async Task WriteAsync(
+        TagsHost host,
+        Guid[] sources,
+        Random random,
+        int writes)
     {
         await using var scope = host.Scoped.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
         var posts = scope.ServiceProvider.GetRequiredService<IPostBroker>();
@@ -327,7 +331,10 @@ public sealed class BackfillBesideWritersTests
     }
 
     /// <summary>Saves a text of a post with the event answer it has; nothing resolves it.</summary>
-    private static async Task<Guid> AnswerAsync(TagsHost host, string name, string text = "The first text.")
+    private static async Task<Guid> AnswerAsync(
+        TagsHost host,
+        string name,
+        string text = "The first text.")
     {
         var post = await host.PostAsync(name.Replace(' ', '-'), text);
         await host.ExtractAsync(post, "extract-event", SubjectsHost.Event(name), "style-fashion");
@@ -346,7 +353,10 @@ public sealed class BackfillBesideWritersTests
         await transaction.CommitAsync();
     }
 
-    private static async Task QueueResolutionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid post)
+    private static async Task QueueResolutionAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid post)
     {
         await using var read = new NpgsqlCommand($"SELECT {PostTagsContent.SqlHash("p.base")} FROM scfd.posts p WHERE p.id='{post}'", connection, transaction);
         var hash = (byte[])(await read.ExecuteScalarAsync())!;
@@ -355,7 +365,10 @@ public sealed class BackfillBesideWritersTests
     }
 
     /// <summary>Saves a post and lets both passes answer it.</summary>
-    private static async Task<Guid> SaveAsync(TagsHost host, string key, string text)
+    private static async Task<Guid> SaveAsync(
+        TagsHost host,
+        string key,
+        string text)
     {
         var post = await SaveOnceAsync(host, key, text);
         await host.Tags.ProcessDueAsync();
@@ -364,7 +377,10 @@ public sealed class BackfillBesideWritersTests
         return post;
     }
 
-    private static async Task<Guid> SaveOnceAsync(TagsHost host, string key, string text)
+    private static async Task<Guid> SaveOnceAsync(
+        TagsHost host,
+        string key,
+        string text)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
 

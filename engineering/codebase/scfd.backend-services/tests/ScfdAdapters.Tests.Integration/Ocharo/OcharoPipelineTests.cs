@@ -158,7 +158,11 @@ public sealed class OcharoPipelineTests
 
     private sealed class InstagramFixtureClient : IInstagramMediaBroker
     {
-        public Task<InstagramMediaPage> ReadAsync(string username, int pageSize = 25, string? after = null, CancellationToken cancellationToken = default) =>
+        public Task<InstagramMediaPage> ReadAsync(
+            string username,
+            int pageSize = 25,
+            string? after = null,
+            CancellationToken cancellationToken = default) =>
             Task.FromResult(new InstagramMediaPage
             {
                 OutcomeType = FetchOutcomeType.Ok, ResourceUsage = new() { Requests = 1, Bytes = 200 },

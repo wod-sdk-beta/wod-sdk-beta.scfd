@@ -70,7 +70,10 @@ public sealed class TenantsController(ISender sender, CallerResolver callers) : 
     [HttpPost("{tenantId:guid}/" + RegistrationRouteConstants.TenantApiKeys)]
     [Authorize(Policy = ScfdScopeConstants.TenantsManage)]
     [ProducesResponseType<ApiResponse<IssuedApiKeyModel>>(StatusCodes.Status201Created)]
-    public async Task<IActionResult> IssueKey(Guid tenantId, [FromBody] ApiKeyIssue issue, CancellationToken ct)
+    public async Task<IActionResult> IssueKey(
+        Guid tenantId,
+        [FromBody] ApiKeyIssue issue,
+        CancellationToken ct)
     {
         var result = await sender.SendAsync(new IssueTenantApiKeyCommand(tenantId, issue), ct);
 
@@ -101,7 +104,10 @@ public sealed class TenantsController(ISender sender, CallerResolver callers) : 
     [HttpDelete("{tenantId:guid}/" + RegistrationRouteConstants.TenantApiKeys + "/{keyId:guid}")]
     [Authorize(Policy = ScfdScopeConstants.TenantsManage)]
     [ProducesResponseType<ApiResponse<ApiKeyModel>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> RevokeKey(Guid tenantId, Guid keyId, CancellationToken ct)
+    public async Task<IActionResult> RevokeKey(
+        Guid tenantId,
+        Guid keyId,
+        CancellationToken ct)
     {
         var result = await sender.SendAsync(new RevokeTenantApiKeyCommand(tenantId, keyId), ct);
 

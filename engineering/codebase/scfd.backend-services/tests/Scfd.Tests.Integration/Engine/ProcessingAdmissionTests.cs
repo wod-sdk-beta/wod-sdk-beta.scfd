@@ -441,8 +441,13 @@ public sealed class ProcessingAdmissionTests
             ("capture", capture.CaptureId!.Value))).Should().Be(0);
     }
 
-    private static async Task SetPromptAsync(IServiceProvider services, PipelineModel pipeline, ContentSourceModel source,
-        string processor, int version, TimeSpan? every = null)
+    private static async Task SetPromptAsync(
+        IServiceProvider services,
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        string processor,
+        int version,
+        TimeSpan? every = null)
     {
         var stage = new ScheduleDeclaration
         {
@@ -453,7 +458,10 @@ public sealed class ProcessingAdmissionTests
             .ValueOrThrow().Should().BeTrue();
     }
 
-    private static async Task<CaptureSaveResult> SaveReadingAsync(IServiceProvider services, PipelineModel pipeline, ContentSourceModel source,
+    private static async Task<CaptureSaveResult> SaveReadingAsync(
+        IServiceProvider services,
+        PipelineModel pipeline,
+        ContentSourceModel source,
         DateTimeOffset capturedAt)
     {
         var url = $"https://{source.Url.IdnHost}/listing";
@@ -472,8 +480,12 @@ public sealed class ProcessingAdmissionTests
             .SaveCaptureAsync(source.Id, null, capture, envelope)).ValueOrThrow();
     }
 
-    private sealed class RecordingProcessor(int? rejectedPromptVersion = null, Func<CancellationToken, Task>? beforeAnswer = null,
-        int? unavailablePromptVersion = null, int deferredCalls = 0, TimeSpan wait = default)
+    private sealed class RecordingProcessor(
+        int? rejectedPromptVersion = null,
+        Func<CancellationToken, Task>? beforeAnswer = null,
+        int? unavailablePromptVersion = null,
+        int deferredCalls = 0,
+        TimeSpan wait = default)
         : ICaptureProcessor
     {
         public string Key => "fixture-model@1";

@@ -18,7 +18,13 @@ internal static class ChannelDeliveryRules
     /// <param name="status">The post's status after the write, or null when it is merged into another post.</param>
     /// <param name="isArriving">Whether this write finds the post for the pipeline, or brings the post back.</param>
     /// <remarks>A passing revision goes out; a held post's first failure goes out as <c>post.unmatched</c>.</remarks>
-    internal static DeliveryEventType? Choose(DeliveryEventType type, bool? verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated, PostStatus? status,
+    internal static DeliveryEventType? Choose(
+        DeliveryEventType type,
+        bool? verdict,
+        bool wasSeen,
+        bool isUnmatched,
+        bool isStateUpdated,
+        PostStatus? status,
         bool isArriving)
     {
         bool isLifecycle = type is DeliveryEventType.LinkState or DeliveryEventType.PostMerged or DeliveryEventType.PostUnmerged
@@ -53,14 +59,21 @@ internal static class ChannelDeliveryRules
     /// <param name="wasSeen">Whether the subscription already holds the post.</param>
     /// <param name="isUnmatched">Whether the subscription's newest content event of the post is <c>post.unmatched</c>.</param>
     /// <param name="wasPassing">Whether the post passed before the write; it decides for a post never seen.</param>
-    internal static bool IsVerdictNew(bool? verdict, bool wasSeen, bool isUnmatched, bool wasPassing) =>
+    internal static bool IsVerdictNew(
+        bool? verdict,
+        bool wasSeen,
+        bool isUnmatched,
+        bool wasPassing) =>
         verdict is { } isPassing && isPassing != (wasSeen ? !isUnmatched : wasPassing);
 
     /// <summary>Tells whether a write left what subscriptions judge as it was: the post's content and its links.</summary>
     /// <param name="before">The post before the write.</param>
     /// <param name="after">The post after the write.</param>
     /// <param name="wire">The options an event's payload is written with.</param>
-    internal static bool HasSameContent(PostModel before, PostModel after, JsonSerializerOptions wire) =>
+    internal static bool HasSameContent(
+        PostModel before,
+        PostModel after,
+        JsonSerializerOptions wire) =>
         before.Links.Select(link => link.Id).ToHashSet().SetEquals(after.Links.Select(link => link.Id))
         && JsonElement.DeepEquals(JsonSerializer.SerializeToElement(before.Base, wire), JsonSerializer.SerializeToElement(after.Base, wire));
 

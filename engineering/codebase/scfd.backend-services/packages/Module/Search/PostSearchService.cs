@@ -11,8 +11,12 @@ using WoD.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
-internal sealed class PostSearchService(PostgresPostSearchRepository repository, PostSearchAi ai, IUtcClock clock,
-    IValidator<PostSearchStartQuery> startValidator, IValidator<PostSearchSavedPage> savedPageValidator)
+internal sealed class PostSearchService(
+    PostgresPostSearchRepository repository,
+    PostSearchAi ai,
+    IUtcClock clock,
+    IValidator<PostSearchStartQuery> startValidator,
+    IValidator<PostSearchSavedPage> savedPageValidator)
     : IPostSearchService
 {
     private static readonly TimeSpan SnapshotLifetime = TimeSpan.FromHours(1);
@@ -23,7 +27,9 @@ internal sealed class PostSearchService(PostgresPostSearchRepository repository,
 
     /// <inheritdoc />
     public async Task<Result<PostSearchResult>> StartSearchAsync(
-        PostSearchStartQuery query, Guid? tenantId, CancellationToken cancellationToken)
+        PostSearchStartQuery query,
+        Guid? tenantId,
+        CancellationToken cancellationToken)
     {
         if (startValidator.Check(query) is { } invalid)
             return Result<PostSearchResult>.Fail(invalid);
@@ -100,7 +106,9 @@ internal sealed class PostSearchService(PostgresPostSearchRepository repository,
 
     /// <inheritdoc />
     public async Task<Result<PostSearchResult>> ReadSavedPageAsync(
-        PostSearchReadSavedPageQuery query, Guid? tenantId, CancellationToken cancellationToken)
+        PostSearchReadSavedPageQuery query,
+        Guid? tenantId,
+        CancellationToken cancellationToken)
     {
         if (savedPageValidator.Check(query.Page) is { } invalid)
             return Result<PostSearchResult>.Fail(invalid);
@@ -117,7 +125,10 @@ internal sealed class PostSearchService(PostgresPostSearchRepository repository,
         return Result<PostSearchResult>.Ok(page);
     }
 
-    private async Task<Result<SearchRanking>> RankAsync(PostSearchCriteria query, PostSearchModeType mode, int pageSize,
+    private async Task<Result<SearchRanking>> RankAsync(
+        PostSearchCriteria query,
+        PostSearchModeType mode,
+        int pageSize,
         CancellationToken ct)
     {
         bool allowManual = PostgresPostSearchRepository.IsManualAllowed(query);
@@ -151,7 +162,9 @@ internal sealed class PostSearchService(PostgresPostSearchRepository repository,
             [PostSearchModeType.Text], models, scored.Batches), isLimited, scored.Prompt));
     }
 
-    private async Task<PostSearchResult> PageAsync(SearchSnapshot snapshot, IndexedPaginationModel pagination,
+    private async Task<PostSearchResult> PageAsync(
+        SearchSnapshot snapshot,
+        IndexedPaginationModel pagination,
         CancellationToken ct)
     {
         long after = (long)pagination.PageIndex * pagination.PageSize;
@@ -168,5 +181,9 @@ internal sealed class PostSearchService(PostgresPostSearchRepository repository,
             more ? pagination.PageIndex + 1 : null, more, snapshot.ExpiresAt, snapshot.IsCandidateLimitReached);
     }
 
-    private sealed record SearchRanking(IReadOnlyList<SearchMatch> Matches, PostSearchMethod Method, bool IsLimited = false, AiRankingPrompt? Prompt = null);
+    private sealed record SearchRanking(
+        IReadOnlyList<SearchMatch> Matches,
+        PostSearchMethod Method,
+        bool IsLimited = false,
+        AiRankingPrompt? Prompt = null);
 }

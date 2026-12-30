@@ -11,7 +11,10 @@ internal static class CatalogSql
 {
     internal const string Key = "test.entry";
 
-    internal static async Task ExecuteAsync(string connectionString, string sql, params (string Name, object Value)[] parameters)
+    internal static async Task ExecuteAsync(
+        string connectionString,
+        string sql,
+        params (string Name, object Value)[] parameters)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
@@ -22,14 +25,20 @@ internal static class CatalogSql
     }
 
     /// <summary>Links a source to the entry and records the entry as off.</summary>
-    internal static async Task TurnOffAsync(string connectionString, Guid contentSourceId, string key = Key)
+    internal static async Task TurnOffAsync(
+        string connectionString,
+        Guid contentSourceId,
+        string key = Key)
     {
         await ExecuteAsync(connectionString, "UPDATE scfd.content_source_settings SET catalog_key=@key WHERE content_source_id=@id", ("key", key), ("id", contentSourceId));
         await SetAsync(connectionString, key, false);
     }
 
     /// <summary>Writes the entry's record.</summary>
-    internal static Task SetAsync(string connectionString, string key, bool isTurnedOn) => ExecuteAsync(connectionString, """
+    internal static Task SetAsync(
+        string connectionString,
+        string key,
+        bool isTurnedOn) => ExecuteAsync(connectionString, """
         INSERT INTO scfd.catalog_sources(key,is_turned_on,updated_by) VALUES(@key,@on,'test')
         ON CONFLICT(key) DO UPDATE SET is_turned_on=@on
         """, ("key", key), ("on", isTurnedOn));

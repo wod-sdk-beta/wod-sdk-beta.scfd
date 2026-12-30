@@ -55,5 +55,8 @@ public sealed class ScfdServiceAccessOptions
         && grant.Scopes is { Length: > 0 }
         && grant.Scopes.All((grant.IsOperator ? ScfdScopeConstants.All : ScfdScopeConstants.TenantScopes).Contains));
 
-    internal sealed record ClientGrant(bool IsOperator, Guid? TenantId, string[] Scopes);
+    internal sealed record ClientGrant(
+        bool IsOperator,
+        Guid? TenantId,
+        string[] Scopes);
 }

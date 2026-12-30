@@ -11,5 +11,8 @@ public interface IContentSourcePipelineValidator
     /// <param name="scope">The complete scope to save.</param>
     /// <param name="limits">The complete effective limits, including saved values preserved by an update.</param>
     /// <returns>Success when the configuration is supported; otherwise the validation error.</returns>
-    Result ValidatePipeline(ContentSourceModel source, PipelineScope scope, PipelineLimits limits);
+    Result ValidatePipeline(
+        ContentSourceModel source,
+        PipelineScope scope,
+        PipelineLimits limits);
 }

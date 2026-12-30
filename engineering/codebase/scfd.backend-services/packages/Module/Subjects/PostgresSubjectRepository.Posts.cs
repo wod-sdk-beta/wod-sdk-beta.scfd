@@ -45,7 +45,11 @@ internal static partial class PostgresSubjectRepository
         """;
 
     /// <summary>Reads a post as resolution needs it, or null when it does not exist.</summary>
-    internal static async Task<SubjectPost?> ReadPostAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId, CancellationToken ct)
+    internal static async Task<SubjectPost?> ReadPostAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid postId,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, $"""
             SELECT p.merged_into IS NULL AND p.purged_at IS NULL,{PostTagsContent.SqlHash("p.base")},p.first_seen_at,
@@ -78,8 +82,12 @@ internal static partial class PostgresSubjectRepository
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{contentSourceId:D}\u001f{author.Trim().ToLowerInvariant()}")))[..32];
 
     /// <summary>Reads the done extraction answers for a post's content, event first.</summary>
-    internal static async Task<List<SubjectAnswer>> ReadAnswersAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId,
-        byte[] contentHash, CancellationToken ct)
+    internal static async Task<List<SubjectAnswer>> ReadAnswersAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid postId,
+        byte[] contentHash,
+        CancellationToken ct)
     {
         var answers = new List<SubjectAnswer>();
         await using var command = connection.Command(transaction, """
@@ -95,7 +103,11 @@ internal static partial class PostgresSubjectRepository
 
     /// <summary>Whether a post has a done answer of some use cases, about its present text or an older one.</summary>
     /// <remarks>Every binding and flag comes from one, also those of a resolution that has not committed yet.</remarks>
-    internal static async Task<bool> HasAnswerAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string[] useCases,
+    internal static async Task<bool> HasAnswerAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        string[] useCases,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.post_extractions WHERE post_id=@post AND use_case=ANY(@useCases) AND status='done' LIMIT 1",
@@ -107,8 +119,12 @@ internal static partial class PostgresSubjectRepository
     /// <param name="subjectId">The event.</param>
     /// <param name="exceptPostId">A post to leave out, if any.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    internal static async Task<List<EventStatement>> ReadStatementsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subjectId,
-        Guid? exceptPostId, CancellationToken ct)
+    internal static async Task<List<EventStatement>> ReadStatementsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid subjectId,
+        Guid? exceptPostId,
+        CancellationToken ct)
     {
         var statements = new List<EventStatement>();
         await using var command = connection.Command(transaction, $"""
@@ -149,8 +165,15 @@ internal static partial class PostgresSubjectRepository
     /// <param name="force">Whether to re-arm a waiting row of the same content; one a worker holds always is.</param>
     /// <param name="ct">The token that cancels the write.</param>
     /// <returns>The number of rows queued or re-armed.</returns>
-    internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        byte[] contentHash, DateTimeOffset now, Guid? runId, bool force, CancellationToken ct) =>
+    internal static Task<int> QueueAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
+        DateTimeOffset now,
+        Guid? runId,
+        bool force,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id)
             SELECT p.id,@kind,@hash,@now,@now,CAST(@run AS uuid) FROM scfd.posts p
@@ -163,7 +186,12 @@ internal static partial class PostgresSubjectRepository
             ("run", runId), ("force", force));
 
     /// <summary>Queues posts with a done answer and no relation or flag; a waiting row is re-armed.</summary>
-    internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, DateTimeOffset? since, int limit, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<int> BackfillAsync(
+        NpgsqlDataSource dataSource,
+        DateTimeOffset? since,
+        int limit,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         string hash = PostTagsContent.SqlHash("p.base");

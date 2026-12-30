@@ -18,7 +18,10 @@ public static class ErrorTextExtensions
     /// <param name="error">The error.</param>
     /// <param name="key">The text's key.</param>
     /// <param name="arguments">The arguments by name; a name the problem body or its headers reserve is left out.</param>
-    public static AppError WithMessageKey(this AppError error, string key, IReadOnlyDictionary<string, object?> arguments)
+    public static AppError WithMessageKey(
+        this AppError error,
+        string key,
+        IReadOnlyDictionary<string, object?> arguments)
     {
         ArgumentNullException.ThrowIfNull(error);
         ArgumentException.ThrowIfNullOrWhiteSpace(key);

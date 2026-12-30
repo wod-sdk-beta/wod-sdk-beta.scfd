@@ -47,7 +47,9 @@ public static class SourceCollectionBuilderExtensions
     /// <returns>The same builder.</returns>
     /// <remarks>Page limit 1 to 1,000; run interval of one minute or more, or omitted for on-demand runs.</remarks>
     /// <exception cref="InvalidOperationException">A pipeline of the same name is already registered.</exception>
-    public static SourceCollectionBuilder AddPipeline<THandler>(this SourceCollectionBuilder builder, string name,
+    public static SourceCollectionBuilder AddPipeline<THandler>(
+        this SourceCollectionBuilder builder,
+        string name,
         Action<SourceCollectionPipelineOptions> configure)
         where THandler : class, ISourceCollectionHandler
     {

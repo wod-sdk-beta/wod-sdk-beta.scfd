@@ -272,7 +272,10 @@ public sealed class PostExtractionDefinitionsTests
     [InlineData("", "authorName", "\"Ali\"")]
     [InlineData("", "phoneNumbers", "[\"+998 90 123 45 67\"]")]
     [InlineData("item", "contact", "\"@someone\"")]
-    public void Parse_ShouldRejectAContactField_StrictlyAndRemoveItWithAFlagThroughTheNormalizer(string owner, string property, string value)
+    public void Parse_ShouldRejectAContactField_StrictlyAndRemoveItWithAFlagThroughTheNormalizer(
+        string owner,
+        string property,
+        string value)
     {
         var answer = JsonNode.Parse(FullListing)!.AsObject();
         (owner.Length == 0 ? answer : answer[owner]!.AsObject())[property] = JsonNode.Parse(value);
@@ -345,7 +348,11 @@ public sealed class PostExtractionDefinitionsTests
          "acceptedTenants":["family","students"],"excludedTenants":["animals","smoking"],"urgent":false,"flags":[]}
         """;
 
-    private static void Walk(JsonNode? node, string path, List<string> names, List<string> open)
+    private static void Walk(
+        JsonNode? node,
+        string path,
+        List<string> names,
+        List<string> open)
     {
         if (node is not JsonObject json)
             return;

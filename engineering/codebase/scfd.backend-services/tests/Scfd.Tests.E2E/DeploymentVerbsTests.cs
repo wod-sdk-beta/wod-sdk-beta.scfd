@@ -151,7 +151,9 @@ public sealed class DeploymentVerbsTests
     private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings) =>
         Run(args, settings, builder => builder.Configure());
 
-    private static Task<(int Exit, string Output, string Error)> Run(string[] args, Dictionary<string, string?> settings,
+    private static Task<(int Exit, string Output, string Error)> Run(
+        string[] args,
+        Dictionary<string, string?> settings,
         Action<WebApplicationBuilder> configure) =>
         VerbOutput.CaptureAsync((output, error) => ServiceHost.RunAsync(args,
             builder =>

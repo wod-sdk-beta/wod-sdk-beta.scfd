@@ -7,7 +7,11 @@ namespace WoD.Sdk.Beta.Be.Platforms.Addresses.Models;
 /// <param name="Suffix">What follows the handle.</param>
 /// <param name="HandleName">What the handle is called in a message.</param>
 /// <param name="HandlePattern">The pattern the handle matches.</param>
-public sealed record PlatformAddressShape(string Prefix, string Suffix, string HandleName, Regex HandlePattern)
+public sealed record PlatformAddressShape(
+    string Prefix,
+    string Suffix,
+    string HandleName,
+    Regex HandlePattern)
 {
     /// <summary>Describes the shape: the address with a handle placeholder, and the handle pattern.</summary>
     /// <returns>The text, such as <c>https://x.com/{handle} where the handle matches ^[a-z0-9_]{1,15}$</c>.</returns>

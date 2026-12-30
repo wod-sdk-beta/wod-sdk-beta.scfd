@@ -158,7 +158,10 @@ public sealed class UpsertRangeValidatorTests
 
     private static string Describe(FieldError field) => $"{field.Code}:{field.Property}:{field.Message}";
 
-    private sealed record CrateEntity(int Id, string Shelf, string Label) : IEntityWithId<int>;
+    private sealed record CrateEntity(
+        int Id,
+        string Shelf,
+        string Label) : IEntityWithId<int>;
 
     private sealed class CrateValidator : AbstractValidator<CrateEntity>
     {

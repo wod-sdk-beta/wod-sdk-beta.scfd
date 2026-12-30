@@ -25,7 +25,11 @@ public sealed class RunRequestBudgetTests
     [InlineData(WorkType.PostPreviewCapture, Robots + " " + Entry, 7, Robots, Robots + "?hop=1", Robots + "?hop=2", Robots + "?hop=3", Robots + "?hop=4", Robots + "?hop=5", Entry)]
     [InlineData(WorkType.PostPreviewCapture, Entry, 3, Robots, Entry, Entry + "?hop=1")]
     [InlineData(WorkType.Capture, Detail, 5, Robots, Entry, Detail, Detail + "?hop=1", Detail + "?hop=2")]
-    public async Task Run_ShouldSendNoRequestPastItsBudget_WhenOneStepNeedsSeveral(WorkType type, string redirected, int budget, params string[] sent)
+    public async Task Run_ShouldSendNoRequestPastItsBudget_WhenOneStepNeedsSeveral(
+        WorkType type,
+        string redirected,
+        int budget,
+        params string[] sent)
     {
         var site = new Site { Redirected = redirected };
         await using var host = await StartAsync(site, budget: null);
@@ -131,7 +135,10 @@ public sealed class RunRequestBudgetTests
         });
     });
 
-    private static async Task<RunModel> RunAsync(EngineHost host, Guid pipeline, WorkType type)
+    private static async Task<RunModel> RunAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType type)
     {
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();
@@ -151,7 +158,10 @@ public sealed class RunRequestBudgetTests
         internal int Details { get; init; } = 1;
         internal List<string> Sent { get; } = [];
 
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
+            CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(this, disposeHandler: false)));
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

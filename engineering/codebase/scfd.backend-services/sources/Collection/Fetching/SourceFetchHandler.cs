@@ -84,7 +84,10 @@ internal sealed class SourceFetchHandler(
     }
 
     /// <summary>Sends the page and each redirect hop at its turn and records the reply under the host's lock.</summary>
-    private async Task<HttpResponseMessage> SendWithinAsync(RunningFetch fetch, Uri uri, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendWithinAsync(
+        RunningFetch fetch,
+        Uri uri,
+        CancellationToken cancellationToken)
     {
         var (request, policy, counters) = (fetch.Request, fetch.Policy, fetch.Counters);
         // A redirect to the sign-in page is the site's answer, even when that page may not be read.
@@ -180,7 +183,10 @@ internal sealed class SourceFetchHandler(
     }
 
     /// <summary>Pauses the host for a sign-in page the fetch does not read, and answers with that wall.</summary>
-    private HttpResponseMessage RefuseAtSignIn(HttpRequestMessage request, FetchHostState state, ChallengeVerdict wall)
+    private HttpResponseMessage RefuseAtSignIn(
+        HttpRequestMessage request,
+        FetchHostState state,
+        ChallengeVerdict wall)
     {
         TimeSpan wait = pacing.Pause(state, wall.OutcomeType, wall.Type, wall.RetryAfter);
 

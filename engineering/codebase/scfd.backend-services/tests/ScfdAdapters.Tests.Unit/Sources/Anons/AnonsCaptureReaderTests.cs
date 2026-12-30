@@ -265,7 +265,10 @@ public sealed class AnonsCaptureReaderTests
     [InlineData("https://anons.uz/ru/search", "text/html", false)]
     [InlineData("https://anons.uz.attacker.example/ru/events", "text/html", false)]
     [InlineData("https://anons.uz/ru/events", "application/xml", false)]
-    public void CanRead_ShouldBindOnlyItsKnownPublicHtmlRoutes(string url, string type, bool expected)
+    public void CanRead_ShouldBindOnlyItsKnownPublicHtmlRoutes(
+        string url,
+        string type,
+        bool expected)
     {
         new AnonsCaptureReader().CanRead(Document("<html />", url, type)).Should().Be(expected);
     }
@@ -376,13 +379,19 @@ public sealed class AnonsCaptureReaderTests
             : throw new Xunit.Sdk.XunitException(((Result<CaptureReadResult>.Failure)result).Error.Message);
     }
 
-    private static FetchedDocument Document(string html, string url, string type = "text/html") => new()
+    private static FetchedDocument Document(
+        string html,
+        string url,
+        string type = "text/html") => new()
     {
         RequestUrl = new Uri(url), FinalUrl = new Uri(url), StatusCode = 200, ContentType = type,
         Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),
     };
 
-    private static string Page(object original, string paragraph, string? image = null)
+    private static string Page(
+        object original,
+        string paragraph,
+        string? image = null)
     {
         var node = new Dictionary<string, object?> { ["@type"] = "Event" };
         foreach (JsonProperty property in JsonSerializer.SerializeToElement(original).EnumerateObject())

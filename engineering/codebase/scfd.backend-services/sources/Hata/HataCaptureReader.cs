@@ -76,7 +76,10 @@ public sealed class HataCaptureReader : ICaptureReader, IFetchDestinationPolicy
         return Result<CaptureReadResult>.Ok(new() { Discovered = discovered });
     }
 
-    private Result<CaptureReadResult> ReadListing(FetchedDocument document, IDocument html, string id)
+    private Result<CaptureReadResult> ReadListing(
+        FetchedDocument document,
+        IDocument html,
+        string id)
     {
         JsonElement[] nodes = html.QuerySelectorAll("script[type='application/ld+json']")
             .Select(script => SourceJson.Parse(script.TextContent)).ToArray();

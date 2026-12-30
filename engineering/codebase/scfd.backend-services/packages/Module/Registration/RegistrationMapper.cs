@@ -44,7 +44,10 @@ internal static class RegistrationMapper
     public static ContentSourceModel ToModel(this ContentSourceSettingsEntity row, bool isTurnedOn = true) => ToModel(row,
         row.ContentSource ?? throw new InvalidOperationException($"The content source {row.ContentSourceId} was read without its content source."), isTurnedOn);
 
-    private static ContentSourceModel ToModel(ContentSourceSettingsEntity row, ContentSourceEntity source, bool isTurnedOn) => new()
+    private static ContentSourceModel ToModel(
+        ContentSourceSettingsEntity row,
+        ContentSourceEntity source,
+        bool isTurnedOn) => new()
     {
         Id = row.ContentSourceId,
         Key = source.Key.Value,

@@ -39,7 +39,11 @@ internal sealed class ConsoleFixtureCatalog : IContentSourceCatalog
     public Task<IReadOnlyList<CatalogContentSourceLink>> FindContentSourcesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<CatalogContentSourceLink>>(links);
 
-    private CatalogEntry Entry(string key, string name, CatalogType type, string url) => new()
+    private CatalogEntry Entry(
+        string key,
+        string name,
+        CatalogType type,
+        string url) => new()
     {
         Key = key, Catalog = Key, Name = name, Description = $"{name} of the console pages.", Type = type,
         Hosts = [new CatalogHost(PlatformInstanceType.Other, new Uri(url))], Channels = 1,

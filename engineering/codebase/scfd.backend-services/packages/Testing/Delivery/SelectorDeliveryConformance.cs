@@ -538,7 +538,12 @@ public abstract class SelectorDeliveryConformance
         item.Data!.Value.GetProperty("status").GetString().Should().Be("live");
     }
 
-    private async Task ObserveAsync(Context context, string key, LinkSignalType signal, string reason, PostStatus expected) =>
+    private async Task ObserveAsync(
+        Context context,
+        string key,
+        LinkSignalType signal,
+        string reason,
+        PostStatus expected) =>
         (await Posts.ObserveLinkAsync(context.ContentSource, new LinkObservation { ExternalKey = key, SignalType = signal, Reason = reason })).ValueOrThrow().Status.Should().Be(expected);
 
     private async Task<Context> ContextAsync()
@@ -560,7 +565,10 @@ public abstract class SelectorDeliveryConformance
         return new Context(unique, tenant.Id, source.Id, pipeline.Id);
     }
 
-    private async Task<Guid> ContentSourceAsync(Context context, string name, OrganizationKey? publisherKey = null)
+    private async Task<Guid> ContentSourceAsync(
+        Context context,
+        string name,
+        OrganizationKey? publisherKey = null)
     {
         var id = (await Declarer.DeclareContentSourceAsync(new ContentSourceRegistration
         {
@@ -572,7 +580,13 @@ public abstract class SelectorDeliveryConformance
     }
 
     /// <summary>Saves a capture whose envelope carries <paramref name="tags"/> as its Layer 1 answer.</summary>
-    private async Task<CaptureSaveResult> SaveAsync(Context context, string key, string[]? tags = null, int revision = 0, Guid? source = null, string? origin = null)
+    private async Task<CaptureSaveResult> SaveAsync(
+        Context context,
+        string key,
+        string[]? tags = null,
+        int revision = 0,
+        Guid? source = null,
+        string? origin = null)
     {
         var projection = revision == 0 ? $"{key} {context.Unique}" : $"{key} {context.Unique} revision {revision}";
         var capture = new Capture
@@ -590,7 +604,11 @@ public abstract class SelectorDeliveryConformance
         })).ValueOrThrow();
     }
 
-    private async Task<CursorPage<DeliveryEvent>> PollAsync(Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready, string? cursor = null, int limit = 100)
+    private async Task<CursorPage<DeliveryEvent>> PollAsync(
+        Guid subscriptionId,
+        Func<CursorPage<DeliveryEvent>, bool> ready,
+        string? cursor = null,
+        int limit = 100)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         while (true)
@@ -604,7 +622,10 @@ public abstract class SelectorDeliveryConformance
         }
     }
 
-    private async Task RefusedAsync(SubscriptionDeclaration declaration, AppErrorType type, params string[] fields)
+    private async Task RefusedAsync(
+        SubscriptionDeclaration declaration,
+        AppErrorType type,
+        params string[] fields)
     {
         var error = Error(await Delivery.SubscribeAsync(declaration));
         error.Type.Should().Be(type, $"a declaration named '{declaration.Name}' is refused");
@@ -612,7 +633,11 @@ public abstract class SelectorDeliveryConformance
             error.ShouldName(fields);
     }
 
-    private async Task UpdateRefusedAsync(Guid subscriptionId, SelectorUpdate update, AppErrorType type, params string[] fields)
+    private async Task UpdateRefusedAsync(
+        Guid subscriptionId,
+        SelectorUpdate update,
+        AppErrorType type,
+        params string[] fields)
     {
         var error = Error(await Delivery.SetSelectorAsync(subscriptionId, update));
         error.Type.Should().Be(type);
@@ -620,15 +645,26 @@ public abstract class SelectorDeliveryConformance
             error.ShouldName(fields);
     }
 
-    private static SubscriptionDeclaration Declaration(Context context, SubscriptionSelector selector, string? name = SubscriptionName) => new()
+    private static SubscriptionDeclaration Declaration(
+        Context context,
+        SubscriptionSelector selector,
+        string? name = SubscriptionName) => new()
     {
         TenantId = context.Tenant, Name = name, Selector = selector,
         Context = new Dictionary<string, string> { ["catalog"] = "events-fashion" },
     };
 
-    private static string Item(Guid postId, int revision, DeliveryEventType type, string suffix = "") =>
+    private static string Item(
+        Guid postId,
+        int revision,
+        DeliveryEventType type,
+        string suffix = "") =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{JsonSerializer.SerializeToElement(type).GetString()}{suffix}"))).ToLowerInvariant();
 
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
-    private sealed record Context(string Unique, Guid Tenant, Guid ContentSource, Guid Pipeline);
+    private sealed record Context(
+        string Unique,
+        Guid Tenant,
+        Guid ContentSource,
+        Guid Pipeline);
 }

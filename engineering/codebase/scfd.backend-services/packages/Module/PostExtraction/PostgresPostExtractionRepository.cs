@@ -29,7 +29,10 @@ internal sealed record PostExtractionRecord(
 
 /// <summary>Represents what a post's newest revision changed: its text, its prices and its content's done answer.</summary>
 /// <remarks><c>IsAnswerOutpriced</c> is null when the content has no done answer.</remarks>
-internal sealed record PostContentUpdate(bool IsTextUpdated, bool IsPriceUpdated, bool? IsAnswerOutpriced)
+internal sealed record PostContentUpdate(
+    bool IsTextUpdated,
+    bool IsPriceUpdated,
+    bool? IsAnswerOutpriced)
 {
     /// <summary>Gets whether the text went back to one that has its answer.</summary>
     internal bool IsTextRestored => IsTextUpdated && IsAnswerOutpriced is not null;
@@ -42,8 +45,12 @@ internal sealed record PostContentUpdate(bool IsTextUpdated, bool IsPriceUpdated
 internal static class PostgresPostExtractionRepository
 {
     /// <summary>Reads the done tags for a post's content, or null when that content has none.</summary>
-    internal static async Task<ExtractionTags?> ReadTagsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId,
-        byte[] contentHash, CancellationToken ct)
+    internal static async Task<ExtractionTags?> ReadTagsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid postId,
+        byte[] contentHash,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
             SELECT subject_type,domains::text,about,timeframe_type,title_en FROM scfd.post_tags
@@ -60,7 +67,11 @@ internal static class PostgresPostExtractionRepository
     }
 
     /// <summary>Reads the done tags for a post's content over a connection of its own.</summary>
-    internal static async Task<ExtractionTags?> ReadTagsAsync(NpgsqlDataSource dataSource, Guid postId, byte[] contentHash, CancellationToken ct)
+    internal static async Task<ExtractionTags?> ReadTagsAsync(
+        NpgsqlDataSource dataSource,
+        Guid postId,
+        byte[] contentHash,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
@@ -68,8 +79,12 @@ internal static class PostgresPostExtractionRepository
     }
 
     /// <summary>Reads the done listing answer about a post's content, or null when that content has none.</summary>
-    internal static async Task<PostExtractionRecord?> ReadDoneListingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        byte[] contentHash, CancellationToken ct)
+    internal static async Task<PostExtractionRecord?> ReadDoneListingAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
             SELECT revision,prompt_version,model,role,answer::text,flags::text FROM scfd.post_extractions
@@ -87,8 +102,12 @@ internal static class PostgresPostExtractionRepository
 
     /// <summary>Reads what the post's newest revision changed for its extraction and subject.</summary>
     /// <remarks>A listing answer is outpriced when the price moved after it and is not the one it states.</remarks>
-    internal static async Task<PostContentUpdate> ReadContentUpdateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        byte[] contentHash, CancellationToken ct)
+    internal static async Task<PostContentUpdate> ReadContentUpdateAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, """
             SELECT r.updated_fields && ARRAY['title','text'],'prices'=ANY(r.updated_fields),
@@ -106,8 +125,16 @@ internal static class PostgresPostExtractionRepository
     }
 
     /// <summary>Queues one use case for a post's content inside a post write's transaction.</summary>
-    internal static Task<int> QueueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        byte[] contentHash, string useCase, DateTimeOffset now, CancellationToken ct, Guid? runId = null, bool explicitRow = false,
+    internal static Task<int> QueueAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
+        string useCase,
+        DateTimeOffset now,
+        CancellationToken ct,
+        Guid? runId = null,
+        bool explicitRow = false,
         bool force = false) =>
         connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_work(post_id,kind,content_hash,queued_at,not_before,run_id,is_explicit)
@@ -126,8 +153,13 @@ internal static class PostgresPostExtractionRepository
 
     /// <summary>Stores an answer and settles its queue row inside the caller's transaction.</summary>
     /// <returns>Whether the answer was stored: a done one stays over a failure and over an older revision's.</returns>
-    internal static async Task<bool> WriteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostExtractionRecord record,
-        DateTimeOffset now, bool queueSubjects, CancellationToken ct)
+    internal static async Task<bool> WriteAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        PostExtractionRecord record,
+        DateTimeOffset now,
+        bool queueSubjects,
+        CancellationToken ct)
     {
         bool done = record.Status == ExtractionStatus.Done && record.Answer is not null;
         bool isStored = await connection.ExecuteAsync(transaction, """
@@ -172,7 +204,13 @@ internal static class PostgresPostExtractionRepository
         """;
 
     /// <summary>Queues stored posts whose done tags match a wanted pair and that have no done answer.</summary>
-    internal static async Task<int> BackfillAsync(NpgsqlDataSource dataSource, IReadOnlyList<PostExtractionWant> wanted, DateTimeOffset? since, int limit, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<int> BackfillAsync(
+        NpgsqlDataSource dataSource,
+        IReadOnlyList<PostExtractionWant> wanted,
+        DateTimeOffset? since,
+        int limit,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
@@ -180,8 +218,12 @@ internal static class PostgresPostExtractionRepository
     }
 
     /// <summary>Finds the newest posts whose done tags match a wanted pair and that have no done answer.</summary>
-    private static async Task<IReadOnlyList<MissingPostWork>> FindMissingAsync(NpgsqlConnection connection, IReadOnlyList<PostExtractionWant> wanted,
-        DateTimeOffset? since, int limit, CancellationToken ct)
+    private static async Task<IReadOnlyList<MissingPostWork>> FindMissingAsync(
+        NpgsqlConnection connection,
+        IReadOnlyList<PostExtractionWant> wanted,
+        DateTimeOffset? since,
+        int limit,
+        CancellationToken ct)
     {
         if (wanted.Count == 0)
             return [];
@@ -203,7 +245,9 @@ internal static class PostgresPostExtractionRepository
     }
 
     /// <summary>Counts answers since a time per use case, and the queue; never post text.</summary>
-    internal static async Task<Dictionary<string, PostExtractionUseCaseReport>> CountAsync(NpgsqlDataSource dataSource, DateTimeOffset since,
+    internal static async Task<Dictionary<string, PostExtractionUseCaseReport>> CountAsync(
+        NpgsqlDataSource dataSource,
+        DateTimeOffset since,
         CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -241,8 +285,11 @@ internal static class PostgresPostExtractionRepository
         }, StringComparer.Ordinal);
     }
 
-    private static async Task<Dictionary<string, SortedDictionary<string, long>>> CountByAsync(NpgsqlConnection connection, string sql,
-        DateTimeOffset since, CancellationToken ct)
+    private static async Task<Dictionary<string, SortedDictionary<string, long>>> CountByAsync(
+        NpgsqlConnection connection,
+        string sql,
+        DateTimeOffset since,
+        CancellationToken ct)
     {
         var counts = new Dictionary<string, SortedDictionary<string, long>>(StringComparer.Ordinal);
         await using var command = connection.Command(null, sql, ("since", since));

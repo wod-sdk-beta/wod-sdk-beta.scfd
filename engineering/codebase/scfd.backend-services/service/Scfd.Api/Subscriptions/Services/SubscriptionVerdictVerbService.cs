@@ -7,12 +7,18 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 namespace Scfd.Api.Subscriptions.Services;
 
 /// <summary>Answers the <c>subscriptions</c> commands that judge posts and write nothing: preview, diff, explain.</summary>
-internal sealed class SubscriptionVerdictVerbService(IServiceProvider services, TextWriter error, CancellationToken ct)
+internal sealed class SubscriptionVerdictVerbService(
+    IServiceProvider services,
+    TextWriter error,
+    CancellationToken ct)
 {
     private const int DefaultDiffLimit = 50;
     private const int DefaultSamples = 10;
 
-    internal async Task<object> PreviewAsync(SubscriptionModel subscription, SubscriptionSelector selector, SubscriptionsRequest request)
+    internal async Task<object> PreviewAsync(
+        SubscriptionModel subscription,
+        SubscriptionSelector selector,
+        SubscriptionsRequest request)
     {
         var preview = services.GetRequiredService<ISubscriptionPreviewBroker>();
         var model = (await preview.PreviewAsync(new SubscriptionPreviewRequest

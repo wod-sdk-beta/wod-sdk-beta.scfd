@@ -102,7 +102,10 @@ public static class EnumRetirements<TEnum> where TEnum : struct, Enum
             currents.ToFrozenDictionary());
     }
 
-    private static IReadOnlyList<TEnum> LiveEndsOf(TEnum member, HashSet<TEnum> allRetired, Dictionary<TEnum, List<TEnum>> successors)
+    private static IReadOnlyList<TEnum> LiveEndsOf(
+        TEnum member,
+        HashSet<TEnum> allRetired,
+        Dictionary<TEnum, List<TEnum>> successors)
     {
         List<TEnum> live = [];
 

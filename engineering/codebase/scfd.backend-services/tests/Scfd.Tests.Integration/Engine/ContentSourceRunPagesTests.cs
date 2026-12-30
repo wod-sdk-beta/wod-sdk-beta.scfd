@@ -85,8 +85,11 @@ public sealed class ContentSourceRunPagesTests
     }
 
     /// <summary>Plans one page of the module's SQL and returns every plan node's type, relation and index.</summary>
-    private static async Task<IReadOnlyList<(string Type, string? Relation, string? Index)>> PlanAsync(string connectionString, Guid contentSourceId,
-        bool? attention, RunModel? after)
+    private static async Task<IReadOnlyList<(string Type, string? Relation, string? Index)>> PlanAsync(
+        string connectionString,
+        Guid contentSourceId,
+        bool? attention,
+        RunModel? after)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();

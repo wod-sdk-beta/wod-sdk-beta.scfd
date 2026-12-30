@@ -47,7 +47,10 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
     [Authorize(Policy = AccessPolicies.Operator)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
     [ProducesResponseType<ApiResponse<PipelineModel>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Update(Guid pipelineId, [FromBody] PipelineUpdate update, CancellationToken ct)
+    public async Task<IActionResult> Update(
+        Guid pipelineId,
+        [FromBody] PipelineUpdate update,
+        CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new UpdatePipelineCommand(pipelineId, update, resolvedCaller), ct);
@@ -105,7 +108,10 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
     [HttpPut("{pipelineId:guid}/stages")]
     [Authorize(Policy = AccessPolicies.Operator)]
     [Authorize(Policy = ScfdScopeConstants.PipelinesManage)]
-    public async Task<IActionResult> SaveStage(Guid pipelineId, [FromBody] ScheduleDeclaration schedule, CancellationToken ct)
+    public async Task<IActionResult> SaveStage(
+        Guid pipelineId,
+        [FromBody] ScheduleDeclaration schedule,
+        CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new SavePipelineStageCommand(pipelineId, schedule, resolvedCaller), ct);
@@ -118,8 +124,12 @@ public sealed class PipelinesController(ISender sender, CallerResolver callers) 
     /// <summary>Reads a section's persisted discoveries before and after detail capture, one page per cursor.</summary>
     [HttpGet("{pipelineId:guid}/discoveries")]
     [Authorize(Policy = ScfdScopeConstants.PipelinesRead)]
-    public async Task<IActionResult> Discoveries(Guid pipelineId, [FromQuery] string? status, [FromQuery] string? cursor,
-        [FromQuery] int limit = 50, CancellationToken ct = default)
+    public async Task<IActionResult> Discoveries(
+        Guid pipelineId,
+        [FromQuery] string? status,
+        [FromQuery] string? cursor,
+        [FromQuery] int limit = 50,
+        CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ListPipelineDiscoveriesQuery(pipelineId, new PipelineDiscoveryPage(status, cursor, limit), resolvedCaller), ct);

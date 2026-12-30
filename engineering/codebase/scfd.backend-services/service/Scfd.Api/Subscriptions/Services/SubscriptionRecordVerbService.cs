@@ -6,7 +6,11 @@ using WoD.Sdk.Beta.Be.Scfd.Delivery;
 namespace Scfd.Api.Subscriptions.Services;
 
 /// <summary>Answers the <c>subscriptions</c> commands on the records: list, show and state.</summary>
-internal sealed class SubscriptionRecordVerbService(IDeliveryBroker delivery, SubscriptionLookupService lookup, TextWriter error, CancellationToken ct)
+internal sealed class SubscriptionRecordVerbService(
+    IDeliveryBroker delivery,
+    SubscriptionLookupService lookup,
+    TextWriter error,
+    CancellationToken ct)
 {
     internal async Task<object> ListAsync(SubscriptionsRequest request)
     {

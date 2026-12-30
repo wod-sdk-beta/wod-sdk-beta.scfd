@@ -46,7 +46,10 @@ public sealed class PostTagsWorkerLogTests
     [Theory]
     [InlineData(false, true, "Scfd:Worker:Enabled")]
     [InlineData(true, false, "Scfd:Processing:Tags:Enabled")]
-    public async Task Worker_ShouldNameTheSettingOnce_WhenItIsSwitchedOff(bool isEngineEnabled, bool isTagsEnabled, string settingKey)
+    public async Task Worker_ShouldNameTheSettingOnce_WhenItIsSwitchedOff(
+        bool isEngineEnabled,
+        bool isTagsEnabled,
+        string settingKey)
     {
         var logger = new FakeLogger<PostTagsWorker>();
         using var worker = Worker(new ScriptedBroker([]), logger, isEngineEnabled, isTagsEnabled);
@@ -60,7 +63,11 @@ public sealed class PostTagsWorkerLogTests
         record.GetStructuredStateValue("SettingKey").Should().Be(settingKey);
     }
 
-    private static PostTagsWorker Worker(IPostTagsBroker broker, ILogger<PostTagsWorker> logger, bool isEngineEnabled, bool isTagsEnabled)
+    private static PostTagsWorker Worker(
+        IPostTagsBroker broker,
+        ILogger<PostTagsWorker> logger,
+        bool isEngineEnabled,
+        bool isTagsEnabled)
     {
         var options = Options.Create(new PostTagsOptions { Enabled = isTagsEnabled, PollInterval = TimeSpan.FromMilliseconds(1) });
         var scopes = new ServiceCollection().AddSingleton(broker).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
@@ -93,7 +100,10 @@ public sealed class PostTagsWorkerLogTests
             return 0;
         }
 
-        public Task<Result<PostTagsRunModel>> RunAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default) =>
+        public Task<Result<PostTagsRunModel>> RunAsync(
+            Guid postId,
+            bool dryRun = false,
+            CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
         public Task<Result<int>> BackfillAsync(PostTagsBackfillRequest request, CancellationToken cancellationToken = default) =>

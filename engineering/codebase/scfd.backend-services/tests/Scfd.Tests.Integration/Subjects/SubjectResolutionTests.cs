@@ -203,8 +203,10 @@ public sealed class SubjectResolutionTests
     [InlineData(ModelProcessingModeType.Off, ModelProcessingModeType.Auto, 0)]
     [InlineData(ModelProcessingModeType.Auto, ModelProcessingModeType.Off, 0)]
     [InlineData(ModelProcessingModeType.Auto, ModelProcessingModeType.Manual, 0)]
-    public async Task Advice_ShouldNeverSeeAPostOrACandidate_WhoseSourceRefusesTheModel(ModelProcessingModeType post,
-        ModelProcessingModeType candidate, int calls)
+    public async Task Advice_ShouldNeverSeeAPostOrACandidate_WhoseSourceRefusesTheModel(
+        ModelProcessingModeType post,
+        ModelProcessingModeType candidate,
+        int calls)
     {
         var advisor = new RecordingAdvisor();
         await using var host = await StartAdvisedAsync(advisor);
@@ -415,7 +417,10 @@ public sealed class SubjectResolutionTests
     private static Task<string> RelationsAsync(TagsHost host, Guid post) => host.ScalarAsync<string>(
         "SELECT string_agg(use_case,',' ORDER BY use_case) FROM scfd.subject_relations WHERE post_id=@post", ("post", post));
 
-    private static async Task SetModeAsync(TagsHost host, Guid contentSourceId, ModelProcessingModeType mode) =>
+    private static async Task SetModeAsync(
+        TagsHost host,
+        Guid contentSourceId,
+        ModelProcessingModeType mode) =>
         (await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, mode: mode)).ValueOrThrow();
 
     private static Task<TagsHost> StartAdvisedAsync(IEventMatchAdvisor advisor, Action<IServiceCollection>? configure = null) =>
@@ -432,8 +437,10 @@ public sealed class SubjectResolutionTests
         internal List<EventMatchEvidence> Seen { get; } = [];
         internal List<EventMatchCandidate> Offered { get; } = [];
 
-        public async Task<EventMatchDecision?> AdviseAsync(EventMatchEvidence evidence,
-            Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken)
+        public async Task<EventMatchDecision?> AdviseAsync(
+            EventMatchEvidence evidence,
+            Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup,
+            CancellationToken cancellationToken)
         {
             Seen.Add(evidence);
             Offered.AddRange(await lookup(null, cancellationToken));
@@ -446,8 +453,10 @@ public sealed class SubjectResolutionTests
     {
         internal TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public async Task<EventMatchDecision?> AdviseAsync(EventMatchEvidence evidence,
-            Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken)
+        public async Task<EventMatchDecision?> AdviseAsync(
+            EventMatchEvidence evidence,
+            Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup,
+            CancellationToken cancellationToken)
         {
             Asked.SetResult();
             await Task.Delay(Timeout.Infinite, cancellationToken);
@@ -457,8 +466,10 @@ public sealed class SubjectResolutionTests
 
     private sealed class FailingAdvisor : IEventMatchAdvisor
     {
-        public Task<EventMatchDecision?> AdviseAsync(EventMatchEvidence evidence,
-            Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken) =>
+        public Task<EventMatchDecision?> AdviseAsync(
+            EventMatchEvidence evidence,
+            Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup,
+            CancellationToken cancellationToken) =>
             throw new InvalidOperationException("The advisor is down.");
     }
 
@@ -477,8 +488,10 @@ public sealed class SubjectResolutionTests
         /// <summary>Gets what happens to the chosen event before the advice returns.</summary>
         internal Func<Guid, Task> OnChosen { get; init; } = _ => Task.CompletedTask;
 
-        public async Task<EventMatchDecision?> AdviseAsync(EventMatchEvidence evidence,
-            Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup, CancellationToken cancellationToken)
+        public async Task<EventMatchDecision?> AdviseAsync(
+            EventMatchEvidence evidence,
+            Func<string?, CancellationToken, Task<IReadOnlyList<EventMatchCandidate>>> lookup,
+            CancellationToken cancellationToken)
         {
             Calls++;
             var candidates = await lookup(null, cancellationToken);
@@ -909,7 +922,10 @@ public sealed class SubjectResolutionTests
     private static Task TagAsNoneAsync(TagsHost host, Guid postId) => TagAsync(host, postId, "none");
 
     /// <summary>Stores done tags of a subject type for the post's present text, as an operator's direct call does.</summary>
-    private static async Task TagAsync(TagsHost host, Guid postId, string subjectType)
+    private static async Task TagAsync(
+        TagsHost host,
+        Guid postId,
+        string subjectType)
     {
         var post = (await host.Posts.GetPostAsync(postId)).ValueOrThrow();
         await ((ModulePostBroker)host.Posts).WriteTagsAsync(new PostTagsRecord(postId, PostTagsContent.Hash(post.Base), post.Revision, ExtractionStatus.Done,

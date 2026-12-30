@@ -11,7 +11,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="type">The column the type facet counts.</param>
     /// <param name="join">The join that column needs, or empty.</param>
     /// <param name="filter">One more condition on the post, or empty.</param>
-    private static string ScanSql(string type, string join, string filter) => $"""
+    private static string ScanSql(
+        string type,
+        string join,
+        string filter) => $"""
         SELECT p.id,p.first_seen_at,fl.url,p.posted_at_text,coalesce(nullif(p.primary_locale,'und'),nullif(fl.locale,'')),fc.pipeline_id,
             CASE WHEN p.status='gone' THEN (SELECT max(g.gone_at) FROM scfd.post_links g
                 WHERE g.post_id=p.id AND g.content_source_id=@source) END,
@@ -35,7 +38,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
         """;
 
     /// <summary>Turns JIT off for the transaction; compiling a list scan costs more than the scan.</summary>
-    private static Task<int> WithoutJitAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
+    private static Task<int> WithoutJitAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, "SET LOCAL jit = off", ct);
 
     internal static async Task<Dictionary<Guid, Guid>> FaviconsAsync(NpgsqlConnection connection, CancellationToken ct)
@@ -56,8 +62,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="connection">The open connection.</param>
     /// <param name="hosts">The host keys.</param>
     /// <param name="ct">The token that cancels the call.</param>
-    internal static async Task<Dictionary<string, ContentSourceOverviewRules.HostState>> ReadHostsAsync(NpgsqlConnection connection,
-        IReadOnlyCollection<string> hosts, CancellationToken ct)
+    internal static async Task<Dictionary<string, ContentSourceOverviewRules.HostState>> ReadHostsAsync(
+        NpgsqlConnection connection,
+        IReadOnlyCollection<string> hosts,
+        CancellationToken ct)
     {
         var states = new Dictionary<string, ContentSourceOverviewRules.HostState>(StringComparer.Ordinal);
         await using var command = connection.Command(null, """
@@ -89,8 +97,10 @@ internal static partial class PostgresContentSourceOverviewReadRepository
     /// <param name="connection">The open connection.</param>
     /// <param name="sources">The sources.</param>
     /// <param name="ct">The token that cancels the call.</param>
-    internal static async Task<Dictionary<Guid, ContentSourceRefusalModel>> ReadRefusalsAsync(NpgsqlConnection connection,
-        IReadOnlyCollection<Guid> sources, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, ContentSourceRefusalModel>> ReadRefusalsAsync(
+        NpgsqlConnection connection,
+        IReadOnlyCollection<Guid> sources,
+        CancellationToken ct)
     {
         var refusals = new Dictionary<Guid, ContentSourceRefusalModel>();
         await using var command = connection.Command(null, """

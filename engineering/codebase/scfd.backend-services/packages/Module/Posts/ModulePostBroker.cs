@@ -50,7 +50,12 @@ internal sealed partial class ModulePostBroker(
     private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
 
     /// <inheritdoc />
-    public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default)
+    public async Task<Result<CaptureSaveResult>> SaveCaptureAsync(
+        Guid contentSourceId,
+        Guid? runId,
+        Capture capture,
+        PostEnvelope envelope,
+        CancellationToken cancellationToken = default)
     {
         // Refused before the posts lock is waited for.
         if (CaptureProblem(contentSourceId, runId, ref capture, ref envelope) is { } problem)
@@ -104,8 +109,14 @@ internal sealed partial class ModulePostBroker(
 
     /// <summary>Saves a capture on a transaction that holds the posts lock; the caller commits it.</summary>
     /// <remarks>A failure wrote nothing. The source's settings are read before, by <see cref="ReadSettingsAsync"/>.</remarks>
-    internal async Task<Result<CaptureSaveResult>> SaveCaptureAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        ContentSourceSettingsEntity? source, Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope,
+    internal async Task<Result<CaptureSaveResult>> SaveCaptureAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ContentSourceSettingsEntity? source,
+        Guid contentSourceId,
+        Guid? runId,
+        Capture capture,
+        PostEnvelope envelope,
         CancellationToken cancellationToken)
     {
         if (CaptureProblem(contentSourceId, runId, ref capture, ref envelope) is { } problem)
@@ -197,7 +208,11 @@ internal sealed partial class ModulePostBroker(
     }
 
     /// <summary>Cleans a capture and its envelope, then checks them; returns why they are refused, or null.</summary>
-    private ValidationError? CaptureProblem(Guid contentSourceId, Guid? runId, ref Capture capture, ref PostEnvelope envelope)
+    private ValidationError? CaptureProblem(
+        Guid contentSourceId,
+        Guid? runId,
+        ref Capture capture,
+        ref PostEnvelope envelope)
     {
         // The rules judge what the store would keep; a missing part is left for them to name.
         if (capture is not null && envelope?.Extraction is not null)

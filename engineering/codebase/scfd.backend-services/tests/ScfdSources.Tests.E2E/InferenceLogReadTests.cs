@@ -250,7 +250,9 @@ public sealed class InferenceLogReadTests
         return builder;
     }
 
-    private static Task<(int Exit, string Output, string Error)> TagsVerbAsync(IServiceProvider services, string[] args,
+    private static Task<(int Exit, string Output, string Error)> TagsVerbAsync(
+        IServiceProvider services,
+        string[] args,
         Stream? input = null) =>
         VerbOutput.CaptureAsync((output, error) => PostTagsVerb.RunAsync(services, args, input ?? Stream.Null, output, error, CancellationToken.None));
 }

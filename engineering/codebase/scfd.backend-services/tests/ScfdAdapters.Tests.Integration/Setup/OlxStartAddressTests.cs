@@ -57,7 +57,11 @@ public sealed class OlxStartAddressTests
         }));
     }
 
-    private static Task<Result<PipelineModel>> UpdateAsync(SetupHost host, Guid pipelineId, string url, PipelineLimits? limits) =>
+    private static Task<Result<PipelineModel>> UpdateAsync(
+        SetupHost host,
+        Guid pipelineId,
+        string url,
+        PipelineLimits? limits) =>
         host.RunAsync<IRegistrationBroker, Result<PipelineModel>>(registry => registry.UpdatePipelineAsync(pipelineId, new()
         {
             Name = "Own search", Scope = new() { Url = url }, Limits = limits,

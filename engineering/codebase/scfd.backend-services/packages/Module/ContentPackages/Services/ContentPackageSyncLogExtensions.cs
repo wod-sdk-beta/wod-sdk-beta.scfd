@@ -86,7 +86,10 @@ internal static partial class ContentPackageSyncLogExtensions
     [LoggerMessage(EventId = 2106, EventName = nameof(PipelineTargetsUndeclared), Level = LogLevel.Warning,
         Message = "{TargetCount} stored pipeline targets are declared by no loaded "
             + "plan: {Targets}; each keeps its rows and runs while its schedules are on, so turn them off to stop it")]
-    private static partial void UndeclaredTargetsFound(this ILogger logger, int targetCount, string targets);
+    private static partial void UndeclaredTargetsFound(
+        this ILogger logger,
+        int targetCount,
+        string targets);
 
     /// <summary>Logs a commit whose acknowledgement was lost, so its outcome is unknown.</summary>
     /// <param name="logger">The coordinator's logger.</param>
@@ -116,7 +119,10 @@ internal static partial class ContentPackageSyncLogExtensions
     private static string Describe(RangeWriteFailureModel failure) =>
         Describe((failure as IndexedRangeWriteFailureModel)?.InputIndex, failure.Type.ToString(), failure.Error);
 
-    private static string Describe(int? position, string kind, AppError error)
+    private static string Describe(
+        int? position,
+        string kind,
+        AppError error)
     {
         var codes = error is ValidationError validation
             ? string.Join('+', validation.Failures.Select(field => field.Code).Distinct().Take(MaxLoggedItems))

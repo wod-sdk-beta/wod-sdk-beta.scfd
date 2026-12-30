@@ -13,8 +13,11 @@ internal sealed class ModulePostProcessingBroker(
     IValidator<PostProcessingPage> pageValidator) : IPostProcessingBroker
 {
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(Guid postId, int limit = 50,
-        Guid? contentSourceId = null, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<PostProcessingModel>>> ListAsync(
+        Guid postId,
+        int limit = 50,
+        Guid? contentSourceId = null,
+        CancellationToken cancellationToken = default)
     {
         // The post is looked for before the page is judged, so the read takes a limit the store accepts.
         var results = await PostgresPostProcessingReadRepository.ReadSnapshotAsync(database, postId,

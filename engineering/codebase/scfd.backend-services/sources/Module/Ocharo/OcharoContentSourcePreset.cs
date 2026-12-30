@@ -7,7 +7,10 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 /// <param name="Key">The private adapter key.</param>
 /// <param name="Name">The source display name.</param>
 /// <param name="Seeds">The public listing URLs.</param>
-public sealed record OcharoContentSourcePreset(string Key, string Name, IReadOnlyList<string> Seeds)
+public sealed record OcharoContentSourcePreset(
+    string Key,
+    string Name,
+    IReadOnlyList<string> Seeds)
 {
     /// <summary>Gets the platform of the sources the preset declares.</summary>
     public PlatformInstanceType PlatformInstanceType { get; init; } = PlatformInstanceType.Other;

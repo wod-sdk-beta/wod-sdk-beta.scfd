@@ -135,7 +135,12 @@ public sealed class PostEventKindTests
         JsonSerializer.SerializeToElement(envelope, JsonOptionsConstants.Default).TryGetProperty("classification", out _).Should().BeFalse();
 
     /// <summary>Saves a capture whose envelope states <paramref name="start"/>; a new date is a new capture.</summary>
-    private static async Task<CaptureSaveResult> SaveDatedAsync(TagsHost host, string key, string title, string text, string? start)
+    private static async Task<CaptureSaveResult> SaveDatedAsync(
+        TagsHost host,
+        string key,
+        string title,
+        string text,
+        string? start)
     {
         var projection = $"{title}\n{text}\n{start}";
         var capture = new Capture

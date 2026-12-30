@@ -53,7 +53,10 @@ public sealed class SubjectNamesTests
     [InlineData("Chilonzor", "Yunusobod", false)]
     [InlineData("Tashkent", "Samarkand", false)]
     [InlineData("", "Tashkent", false)]
-    public void SamePlace_ShouldCompareStemsAcrossScripts(string left, string right, bool expected)
+    public void SamePlace_ShouldCompareStemsAcrossScripts(
+        string left,
+        string right,
+        bool expected)
     {
         SubjectNames.IsSamePlace(SubjectNames.PlaceKey(left), SubjectNames.PlaceKey(right)).Should().Be(expected);
     }

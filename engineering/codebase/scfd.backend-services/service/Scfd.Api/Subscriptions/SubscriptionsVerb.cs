@@ -35,8 +35,12 @@ public static class SubscriptionsVerb
     /// <param name="error">Standard error: the report.</param>
     /// <param name="ct">The token that cancels the verb.</param>
     /// <returns>The exit code.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    public static async Task<int> RunAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!SubscriptionsRequest.TryParse(arguments, out var request, out var problem))
         {
@@ -70,8 +74,13 @@ public static class SubscriptionsVerb
     }
 
     /// <summary>Runs the command in its subject's service; every command but list names a subscription.</summary>
-    private static async Task<object> DispatchAsync(SubscriptionsRequest request, IServiceProvider services, IDeliveryBroker delivery,
-        SubscriptionLookupService lookup, TextWriter error, CancellationToken ct)
+    private static async Task<object> DispatchAsync(
+        SubscriptionsRequest request,
+        IServiceProvider services,
+        IDeliveryBroker delivery,
+        SubscriptionLookupService lookup,
+        TextWriter error,
+        CancellationToken ct)
     {
         var records = new SubscriptionRecordVerbService(delivery, lookup, error, ct);
         if (request.Command == "list")
@@ -102,7 +111,10 @@ public static class SubscriptionsVerb
         };
     }
 
-    private static async Task WriteResultAsync(object result, TextWriter output, TextWriter error)
+    private static async Task WriteResultAsync(
+        object result,
+        TextWriter output,
+        TextWriter error)
     {
         string line = JsonSerializer.Serialize(result, JsonOptionsConstants.Default);
         int bytes = Encoding.UTF8.GetByteCount(line);

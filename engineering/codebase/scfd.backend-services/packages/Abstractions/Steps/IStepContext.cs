@@ -54,7 +54,10 @@ public interface IStepContext
     /// <param name="execute">The work itself, with its regular cancellation policy.</param>
     /// <param name="describe">Summarizes the result without sensitive content. Omit for a plain completion.</param>
     /// <returns>The value from <paramref name="execute"/>.</returns>
-    Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null);
+    Task<T> RunOperationAsync<T>(
+        string key,
+        Func<Task<T>> execute,
+        Func<T, StepOperationResult>? describe = null);
 
     /// <summary>Reports an observation to the host gate and the resource usage records.</summary>
     /// <param name="signal">What the host answered.</param>

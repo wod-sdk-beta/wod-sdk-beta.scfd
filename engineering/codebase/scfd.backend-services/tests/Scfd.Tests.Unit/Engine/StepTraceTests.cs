@@ -95,7 +95,10 @@ public sealed class StepTraceTests
         trace.Refused!.Text.Should().Be($"Refused 1: {kept}… ({nameof(InvalidOperationException)}).");
     }
 
-    private static StepTrace Trace(NpgsqlDataSource database, FakeLogger logger, CancellationToken workerToken)
+    private static StepTrace Trace(
+        NpgsqlDataSource database,
+        FakeLogger logger,
+        CancellationToken workerToken)
     {
         var item = new StepItem
         {

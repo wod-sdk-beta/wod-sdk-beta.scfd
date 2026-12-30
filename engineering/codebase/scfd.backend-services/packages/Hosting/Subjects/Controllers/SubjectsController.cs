@@ -30,11 +30,14 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<CursorPage<SubjectSummaryModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Search([FromQuery(Name = SubjectRouteConstants.QueryParameter)] string? query,
-        [FromQuery(Name = SubjectRouteConstants.YearParameter)] int? year, [FromQuery(Name = SubjectRouteConstants.TypeParameter)] string? type,
+    public async Task<IActionResult> Search(
+        [FromQuery(Name = SubjectRouteConstants.QueryParameter)] string? query,
+        [FromQuery(Name = SubjectRouteConstants.YearParameter)] int? year,
+        [FromQuery(Name = SubjectRouteConstants.TypeParameter)] string? type,
         [FromQuery(Name = SubjectRouteConstants.DomainParameter)] string? domain,
         [FromQuery(Name = SubjectRouteConstants.LimitParameter)] int limit = SubjectRouteConstants.DefaultSearchLimit,
-        [FromQuery(Name = SubjectRouteConstants.CursorParameter)] string? cursor = null, CancellationToken ct = default)
+        [FromQuery(Name = SubjectRouteConstants.CursorParameter)] string? cursor = null,
+        CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new SearchSubjectsQuery(new(query, year, type, domain, limit, cursor), resolvedCaller), ct);
@@ -70,9 +73,13 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
     [HttpGet("{subjectId:guid}/" + SubjectRouteConstants.Posts)]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<CursorPage<SubjectPostModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Posts(Guid subjectId, [FromQuery(Name = SubjectRouteConstants.YearParameter)] int? year, [FromQuery(Name = SubjectRouteConstants.RoleParameter)] string? role,
+    public async Task<IActionResult> Posts(
+        Guid subjectId,
+        [FromQuery(Name = SubjectRouteConstants.YearParameter)] int? year,
+        [FromQuery(Name = SubjectRouteConstants.RoleParameter)] string? role,
         [FromQuery(Name = SubjectRouteConstants.LimitParameter)] int limit = SubjectRouteConstants.DefaultPostsLimit,
-        [FromQuery(Name = SubjectRouteConstants.CursorParameter)] string? cursor = null, CancellationToken ct = default)
+        [FromQuery(Name = SubjectRouteConstants.CursorParameter)] string? cursor = null,
+        CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ListSubjectPostsQuery(subjectId, new(year, role, limit), cursor, resolvedCaller), ct);
@@ -91,8 +98,11 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
     [HttpGet(SubjectRouteConstants.Calendar)]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<IReadOnlyList<SubjectCalendarEntryModel>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Calendar([FromQuery(Name = SubjectRouteConstants.FromParameter)] DateOnly? from, [FromQuery(Name = SubjectRouteConstants.ToParameter)] DateOnly? to,
-        [FromQuery(Name = SubjectRouteConstants.DomainParameter)] string? domain, [FromQuery(Name = SubjectRouteConstants.TypeParameter)] string? type,
+    public async Task<IActionResult> Calendar(
+        [FromQuery(Name = SubjectRouteConstants.FromParameter)] DateOnly? from,
+        [FromQuery(Name = SubjectRouteConstants.ToParameter)] DateOnly? to,
+        [FromQuery(Name = SubjectRouteConstants.DomainParameter)] string? domain,
+        [FromQuery(Name = SubjectRouteConstants.TypeParameter)] string? type,
         CancellationToken ct)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
@@ -112,10 +122,12 @@ public sealed class SubjectsController(ISender sender, CallerResolver callers) :
     [HttpGet(SubjectRouteConstants.Events)]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
     [ProducesResponseType<ApiResponse<CursorPage<SubjectEvent>>>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Events([FromQuery(Name = SubjectRouteConstants.CursorParameter)] string? cursor,
+    public async Task<IActionResult> Events(
+        [FromQuery(Name = SubjectRouteConstants.CursorParameter)] string? cursor,
         [FromQuery(Name = SubjectRouteConstants.LimitParameter)] int limit = SubjectRouteConstants.DefaultEventsLimit,
         [FromQuery(Name = SubjectRouteConstants.TypeParameter)] string? type = null,
-        [FromQuery(Name = SubjectRouteConstants.DomainParameter)] string? domain = null, CancellationToken ct = default)
+        [FromQuery(Name = SubjectRouteConstants.DomainParameter)] string? domain = null,
+        CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ReadSubjectEventsQuery(cursor, new(type, domain, limit), resolvedCaller), ct);

@@ -1,7 +1,10 @@
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Represents an inferred cadence: its name, confidence, 0 to 1, and its period in days if any.</summary>
-internal sealed record CadenceEstimate(string Cadence, decimal Confidence, int? PeriodDays);
+internal sealed record CadenceEstimate(
+    string Cadence,
+    decimal Confidence,
+    int? PeriodDays);
 
 /// <summary>Infers how often an event runs from its stated starts and predicts its next run.</summary>
 /// <remarks>Described in <c>packages/Module/Subjects/subjects.md</c>.</remarks>
@@ -40,7 +43,10 @@ internal static class SubjectCadence
     /// <param name="last">The last real run's start.</param>
     /// <param name="cadence">The inferred cadence.</param>
     /// <param name="today">The UTC date the prediction is made on.</param>
-    internal static DateOnly? Predict(DateOnly last, string cadence, DateOnly today)
+    internal static DateOnly? Predict(
+        DateOnly last,
+        string cadence,
+        DateOnly today)
     {
         if (Step(last, cadence, 1) is not { } next)
             return null;
@@ -54,7 +60,10 @@ internal static class SubjectCadence
     internal static bool CanPredict(CadenceEstimate estimate, SubjectCadenceOptions options) =>
         estimate.PeriodDays is not null && (double)estimate.Confidence >= options.PredictMinConfidence;
 
-    private static DateOnly? Step(DateOnly last, string cadence, int periods) => cadence switch
+    private static DateOnly? Step(
+        DateOnly last,
+        string cadence,
+        int periods) => cadence switch
     {
         "annual" => last.AddYears(periods),
         "semiannual" => last.AddMonths(6 * periods),

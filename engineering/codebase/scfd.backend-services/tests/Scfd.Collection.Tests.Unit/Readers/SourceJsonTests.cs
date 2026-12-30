@@ -15,7 +15,11 @@ public sealed class SourceJsonTests
     [InlineData("""{"a":["x"]}""", null, null, null)]
     [InlineData("""["a"]""", null, null, null)]
     [InlineData("not json", null, null, null)]
-    public void Text_ShouldFollowTheKindTheSourceSent(string json, string? textOrNumber, string? scalar, string? written)
+    public void Text_ShouldFollowTheKindTheSourceSent(
+        string json,
+        string? textOrNumber,
+        string? scalar,
+        string? written)
     {
         var root = SourceJson.Parse(json);
 
@@ -30,7 +34,10 @@ public sealed class SourceJsonTests
     [InlineData("""{"a":1e3}""", "1000", null)]
     [InlineData("""{"a":"12,5"}""", null, null)]
     [InlineData("""{"a":true}""", null, null)]
-    public void Numbers_ShouldReadADecimalPointAndNoGrouping(string json, string? number, long? integer)
+    public void Numbers_ShouldReadADecimalPointAndNoGrouping(
+        string json,
+        string? number,
+        long? integer)
     {
         var root = SourceJson.Parse(json);
 
@@ -61,7 +68,10 @@ public sealed class SourceJsonTests
     [InlineData("0", null, 0)]
     [InlineData("1 200", null, null)]
     [InlineData(null, null, null)]
-    public void WrittenNumbers_ShouldRefuseGroupingAndWhatIsNotPositive(string? text, string? positive, int? whole)
+    public void WrittenNumbers_ShouldRefuseGroupingAndWhatIsNotPositive(
+        string? text,
+        string? positive,
+        int? whole)
     {
         SourceNumbers.PositiveDecimal(text).Should().Be(positive is null ? null : decimal.Parse(positive, System.Globalization.CultureInfo.InvariantCulture));
         SourceNumbers.WholeNumber(text).Should().Be(whole);

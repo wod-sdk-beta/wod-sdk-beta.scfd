@@ -19,8 +19,12 @@ namespace ScfdAdapters.Tests.Integration.Comparison;
 /// <param name="AddToEngine">Registers the source in an SCFD host.</param>
 /// <param name="AddBroker">Registers the typed broker, in an SCFD host or on its own.</param>
 /// <param name="Broker">Resolves the typed broker.</param>
-internal sealed record BrokerPair(string TargetKey, string AdapterKey, Action<IServiceCollection> AddToEngine,
-    Action<SourceCollectionBuilder> AddBroker, Func<IServiceProvider, ISourceCollectionBroker> Broker)
+internal sealed record BrokerPair(
+    string TargetKey,
+    string AdapterKey,
+    Action<IServiceCollection> AddToEngine,
+    Action<SourceCollectionBuilder> AddBroker,
+    Func<IServiceProvider, ISourceCollectionBroker> Broker)
 {
     /// <summary>Gets OLX, whose typed broker the collection package ships.</summary>
     internal static BrokerPair Olx { get; } = new(OlxPipelinePlan.ApartmentsRent, OlxConstants.SourceKey,

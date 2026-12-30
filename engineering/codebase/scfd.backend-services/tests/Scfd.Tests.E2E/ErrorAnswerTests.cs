@@ -87,7 +87,12 @@ public sealed class ErrorAnswerTests(ScfdApiFixture fixture)
     [InlineData("POST", "/api/pipelines", """{"contentSourceId":"5d1c5f0e-4e0a-4d0e-9a55-0d6b6a1c7c11","schedules":[{"type":"zz"}]}""", "schedules[0].type", "request.value_invalid")]
     [InlineData("POST", "/api/tenants", "{", "", "request.value_invalid")]
     [InlineData("POST", "/api/tenants", "", "", "request.value_missing")]
-    public async Task Binding_ShouldAnswerFieldCodeAndMessage_WhenTheRequestCannotBeRead(string method, string path, string? body, string field, string code)
+    public async Task Binding_ShouldAnswerFieldCodeAndMessage_WhenTheRequestCannotBeRead(
+        string method,
+        string path,
+        string? body,
+        string field,
+        string code)
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         var text = code == RequestErrorTexts.ValueMissing.Key ? RequestErrorTexts.ValueMissing : RequestErrorTexts.ValueInvalid;
@@ -162,13 +167,23 @@ public sealed class ErrorAnswerTests(ScfdApiFixture fixture)
 
     private static string In(ErrorText text, string? language) => language is null ? text.Text : text.Translations[language];
 
-    private static async Task<string> CreatedIdAsync(HttpClient client, string path, object body, string property)
+    private static async Task<string> CreatedIdAsync(
+        HttpClient client,
+        string path,
+        object body,
+        string property)
     {
         using var response = await client.PostAsync(path, new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"));
         return (await Shared.ApiResponses.DataAsync(response)).GetProperty(property).GetString()!;
     }
 
-    private static async Task<JsonElement> ProblemAsync(HttpClient client, HttpMethod method, string path, HttpStatusCode status, string? acceptLanguage, string? body = null)
+    private static async Task<JsonElement> ProblemAsync(
+        HttpClient client,
+        HttpMethod method,
+        string path,
+        HttpStatusCode status,
+        string? acceptLanguage,
+        string? body = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (acceptLanguage is not null)

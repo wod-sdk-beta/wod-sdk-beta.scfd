@@ -31,7 +31,10 @@ public sealed class ErrorText : IFormattable
     /// <param name="text">The default text, with <c>{name}</c> or <c>{name:format}</c> where an argument goes.</param>
     /// <param name="translations">The template by language, such as <c>ru</c>; it may use plural forms.</param>
     /// <exception cref="ArgumentException">The default text holds a brace that opens no plain argument.</exception>
-    public ErrorText(string key, string text, IReadOnlyDictionary<string, string> translations)
+    public ErrorText(
+        string key,
+        string text,
+        IReadOnlyDictionary<string, string> translations)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentException.ThrowIfNullOrWhiteSpace(text);

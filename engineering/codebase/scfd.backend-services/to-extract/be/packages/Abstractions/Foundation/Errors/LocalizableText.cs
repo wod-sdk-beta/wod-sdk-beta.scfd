@@ -21,7 +21,10 @@ public sealed class LocalizableText : IEquatable<LocalizableText>
     /// <param name="text">The text.</param>
     /// <param name="key">The key of its <see cref="ErrorText"/>, or null when it has none.</param>
     /// <param name="arguments">The arguments by name; one of them may be a sentence itself.</param>
-    public LocalizableText(string text, string? key, IReadOnlyDictionary<string, object?>? arguments)
+    public LocalizableText(
+        string text,
+        string? key,
+        IReadOnlyDictionary<string, object?>? arguments)
     {
         ArgumentNullException.ThrowIfNull(text);
 

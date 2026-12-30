@@ -72,7 +72,10 @@ internal sealed class PipelinePlanSyncService(
     }
 
     /// <summary>Stages the rows of one plan; the caller saves them.</summary>
-    private async Task<Result<PipelinePlanSyncOutcome>> ApplyAsync(PipelinePlanDeclaration plan, Guid contentSourceId, CancellationToken ct)
+    private async Task<Result<PipelinePlanSyncOutcome>> ApplyAsync(
+        PipelinePlanDeclaration plan,
+        Guid contentSourceId,
+        CancellationToken ct)
     {
         var source = (await settings.GetByContentSourceIdAsync(contentSourceId, ct)
             ?? throw new InvalidOperationException($"The content source {contentSourceId} has no settings after the settings step.")).ToModel();
@@ -140,7 +143,11 @@ internal sealed class PipelinePlanSyncService(
         return Result<PipelinePlanSyncOutcome>.Ok(new PipelinePlanSyncOutcome { Added = added, Updated = updated });
     }
 
-    private PipelineEntity Add(PipelineTargetSpec target, Guid contentSourceId, PipelineScope scope, string scopeKey)
+    private PipelineEntity Add(
+        PipelineTargetSpec target,
+        Guid contentSourceId,
+        PipelineScope scope,
+        string scopeKey)
     {
         var now = clock.UtcNow;
         var row = new PipelineEntity
@@ -174,7 +181,12 @@ internal sealed class PipelinePlanSyncService(
     /// <param name="scope">The target's scope.</param>
     /// <param name="scopeKey">The scope's canonical key.</param>
     /// <param name="schedules">The pipeline's schedule rows.</param>
-    private void Update(PipelineEntity row, PipelineTargetSpec? applied, PipelineTargetSpec target, PipelineScope scope, string scopeKey,
+    private void Update(
+        PipelineEntity row,
+        PipelineTargetSpec? applied,
+        PipelineTargetSpec target,
+        PipelineScope scope,
+        string scopeKey,
         IReadOnlyList<ScheduleEntity> schedules)
     {
         if (applied is null || row.Name == applied.Name.Trim())
@@ -228,7 +240,10 @@ internal sealed class PipelinePlanSyncService(
     }
 
     /// <summary>Adds an operation's schedule row, off: only an operator or a setup verb turns collection on.</summary>
-    private void AddSchedule(Guid pipelineId, PipelineOperationSpec operation, DateTimeOffset now) => db.Schedules.Add(new ScheduleEntity
+    private void AddSchedule(
+        Guid pipelineId,
+        PipelineOperationSpec operation,
+        DateTimeOffset now) => db.Schedules.Add(new ScheduleEntity
     {
         Id = Guid.CreateVersion7(now),
         PipelineId = pipelineId,
@@ -242,8 +257,10 @@ internal sealed class PipelinePlanSyncService(
     });
 
     /// <summary>Lists the stored targets of the sources this host serves that no loaded plan declares.</summary>
-    private async Task<IReadOnlyList<string>> ListUndeclaredAsync(IReadOnlyList<PipelinePlanDeclaration> plans,
-        IReadOnlyDictionary<ContentSourceKey, ContentSourceEntity> sources, CancellationToken ct)
+    private async Task<IReadOnlyList<string>> ListUndeclaredAsync(
+        IReadOnlyList<PipelinePlanDeclaration> plans,
+        IReadOnlyDictionary<ContentSourceKey, ContentSourceEntity> sources,
+        CancellationToken ct)
     {
         var ids = sources.Values.Select(source => source.Id).ToArray();
         var stored = (await db.Pipelines.AsNoTracking().Where(row => ids.Contains(row.ContentSourceId) && row.TargetKey != null)
@@ -267,14 +284,20 @@ internal sealed class PipelinePlanSyncService(
         row.Plan is null ? null : JsonSerializer.Deserialize<PipelineTargetSpec>(row.Plan, JsonOptionsConstants.Default);
 
     /// <summary>Tells whether a step always runs and no broker of this host runs it.</summary>
-    private bool IsUnserved(ISourceAdapter adapter, AdapterDescriptor descriptor, string stepKey) =>
+    private bool IsUnserved(
+        ISourceAdapter adapter,
+        AdapterDescriptor descriptor,
+        string stepKey) =>
         descriptor.Steps.Any(step => step.Key == stepKey && !step.IsOptional)
         && !steps.Any(broker => broker.AdapterKey == adapter.Key && broker.StepKey == stepKey);
 
     private static bool Checks(PipelineTargetSpec target) => target.Operations.Any(operation => operation.Type == WorkType.Check);
 
     /// <summary>Takes each declared member unless the stored one differs from the target as last applied.</summary>
-    private static PipelineLimits Limits(PipelineLimits stored, PipelineLimits applied, PipelineLimits target) => new()
+    private static PipelineLimits Limits(
+        PipelineLimits stored,
+        PipelineLimits applied,
+        PipelineLimits target) => new()
     {
         PageSize = stored.PageSize == applied.PageSize ? target.PageSize : stored.PageSize,
         MaxPages = stored.MaxPages == applied.MaxPages ? target.MaxPages : stored.MaxPages,
@@ -294,6 +317,12 @@ internal sealed class PipelinePlanSyncService(
     private static Result<PipelinePlanSyncOutcome> Fail(AppError error) => Result<PipelinePlanSyncOutcome>.Fail(error);
 
     /// <summary>Holds when a schedule row runs, as one comparable value.</summary>
-    private readonly record struct ScheduleCadence(ScheduleModeType ModeType, TimeSpan? Every, TimeSpan? MaxEvery, string? Cron, string TimeZone,
-        TimeOnly? WindowStart, TimeOnly? WindowEnd);
+    private readonly record struct ScheduleCadence(
+        ScheduleModeType ModeType,
+        TimeSpan? Every,
+        TimeSpan? MaxEvery,
+        string? Cron,
+        string TimeZone,
+        TimeOnly? WindowStart,
+        TimeOnly? WindowEnd);
 }

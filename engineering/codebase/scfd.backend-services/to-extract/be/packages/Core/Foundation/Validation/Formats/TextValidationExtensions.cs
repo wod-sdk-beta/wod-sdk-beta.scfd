@@ -27,7 +27,8 @@ public static class TextValidationExtensions
     /// <param name="rule">The rule over the value.</param>
     /// <param name="texts">Returns the value's texts.</param>
     public static IRuleBuilderOptions<T, TProperty> MustBeStorableText<T, TProperty>(
-        this IRuleBuilder<T, TProperty> rule, Func<TProperty, IEnumerable<string?>> texts) => rule
+        this IRuleBuilder<T, TProperty> rule,
+        Func<TProperty, IEnumerable<string?>> texts) => rule
         .Must(value => texts(value).All(text => text is null || StorableText.IsStorable(text)))
         .WithErrorCode(StorableTextCode)
         .WithMessage(StorableTextMessage);

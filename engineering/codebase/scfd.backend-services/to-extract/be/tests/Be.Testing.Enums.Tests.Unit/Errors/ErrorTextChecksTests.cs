@@ -69,6 +69,10 @@ public sealed class ErrorTextChecksTests
             .Should().ContainSingle().Which.Should().Contain("(ru)");
     }
 
-    private static ErrorText Text(string key, string text, string russian, string uzbek) =>
+    private static ErrorText Text(
+        string key,
+        string text,
+        string russian,
+        string uzbek) =>
         new(key, text, new Dictionary<string, string> { ["ru"] = russian, ["uz"] = uzbek });
 }

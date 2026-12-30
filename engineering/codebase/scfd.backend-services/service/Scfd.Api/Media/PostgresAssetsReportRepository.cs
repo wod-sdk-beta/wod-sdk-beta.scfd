@@ -69,7 +69,10 @@ internal static class PostgresAssetsReportRepository
     /// <param name="only">The sources to list, or none for every active source with a job or a linked post.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>What the store holds for each listed source and for all of them.</returns>
-    internal static async Task<AssetsReportModel> ReadAsync(NpgsqlDataSource dataSource, IUtcClock clock, IReadOnlyList<Guid> only,
+    internal static async Task<AssetsReportModel> ReadAsync(
+        NpgsqlDataSource dataSource,
+        IUtcClock clock,
+        IReadOnlyList<Guid> only,
         CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -139,7 +142,10 @@ internal static class PostgresAssetsReportRepository
         return new AssetsReportModel { ReadAt = now, Sources = sources, All = AssetsOf(allImages, allOutcomes, allPosts) };
     }
 
-    private static AssetsModel AssetsOf(ImageReadProjection image, SortedDictionary<string, long> byOutcome, PostReadProjection post) => new()
+    private static AssetsModel AssetsOf(
+        ImageReadProjection image,
+        SortedDictionary<string, long> byOutcome,
+        PostReadProjection post) => new()
     {
         Jobs = image.Jobs,
         Copied = image.Copied,
@@ -160,8 +166,14 @@ internal static class PostgresAssetsReportRepository
     };
 
     /// <summary>Reads a grouped statement: the source id (<c>null</c> for all listed sources) and its row.</summary>
-    private static async IAsyncEnumerable<(Guid? ContentSourceId, T Row)> RowsAsync<T>(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql,
-        Guid[] sources, DateTimeOffset now, Func<NpgsqlDataReader, T> read, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    private static async IAsyncEnumerable<(Guid? ContentSourceId, T Row)> RowsAsync<T>(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string sql,
+        Guid[] sources,
+        DateTimeOffset now,
+        Func<NpgsqlDataReader, T> read,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.AddWithValue("sources", NpgsqlDbType.Array | NpgsqlDbType.Uuid, sources);
@@ -173,7 +185,10 @@ internal static class PostgresAssetsReportRepository
 
     private static long? OptionalLong(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetInt64(ordinal);
 
-    private sealed record ContentSource(Guid Id, string Key, string Type);
+    private sealed record ContentSource(
+        Guid Id,
+        string Key,
+        string Type);
 
     private static readonly ImageReadProjection NoImages = new(0, 0, 0, 0, 0, 0, null, null, null, null, null);
 

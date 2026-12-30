@@ -12,8 +12,13 @@ namespace Scfd.Api.Pipelines.Services;
 /// <summary>Answers the <c>pipelines</c> commands on schedules: schedule and auto-off.</summary>
 internal static class PipelineScheduleVerbService
 {
-    internal static async Task<object> ScheduleAsync(IRegistrationBroker registry, PipelineStages stages, IPipelineScheduleService schedules,
-        PipelinesRequest request, TextWriter error, CancellationToken ct)
+    internal static async Task<object> ScheduleAsync(
+        IRegistrationBroker registry,
+        PipelineStages stages,
+        IPipelineScheduleService schedules,
+        PipelinesRequest request,
+        TextWriter error,
+        CancellationToken ct)
     {
         var pipelineId = request.Pipeline!.Value;
         var kind = request.Type!.Value;
@@ -70,8 +75,13 @@ internal static class PipelineScheduleVerbService
     }
 
     /// <summary>Sets a stage row as <c>PUT api/pipelines/{id}/stages</c> does, touching no other row.</summary>
-    private static async Task SaveStageAsync(IRegistrationBroker registry, PipelineStages stages, PipelineModel pipeline,
-        WorkType kind, PipelinesRequest request, CancellationToken ct)
+    private static async Task SaveStageAsync(
+        IRegistrationBroker registry,
+        PipelineStages stages,
+        PipelineModel pipeline,
+        WorkType kind,
+        PipelinesRequest request,
+        CancellationToken ct)
     {
         bool isOff = request.IsOff;
 
@@ -111,7 +121,11 @@ internal static class PipelineScheduleVerbService
             : $"batch {stage.BatchSize}, gap {gap}, parallel {stage.Parallel ?? 1}";
     }
 
-    internal static async Task<object> AutoOffAsync(PipelineAutoOff autoOff, PipelinesRequest request, TextWriter error, CancellationToken ct)
+    internal static async Task<object> AutoOffAsync(
+        PipelineAutoOff autoOff,
+        PipelinesRequest request,
+        TextWriter error,
+        CancellationToken ct)
     {
         var pipelineId = request.Pipeline!.Value;
         var state = (await autoOff.SetAfterAsync(pipelineId, request.After, ct)).ValueOrRefuse();

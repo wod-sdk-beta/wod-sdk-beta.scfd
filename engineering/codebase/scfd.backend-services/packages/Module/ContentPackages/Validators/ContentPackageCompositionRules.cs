@@ -176,7 +176,8 @@ internal static class ContentPackageCompositionRules
                 + $" {string.Join(", ", group.Select(bound => bound.SetKey))}. Give the source one set key.")));
 
     private static Dictionary<TKey, string> OwnerLabels<TKey>(
-        Package[] packages, Func<Package, IEnumerable<TKey>> keysOf) where TKey : notnull
+        Package[] packages,
+        Func<Package, IEnumerable<TKey>> keysOf) where TKey : notnull
     {
         Dictionary<TKey, string> owners = [];
         foreach (var package in packages)
@@ -191,6 +192,9 @@ internal static class ContentPackageCompositionRules
 
     private static string TypeName(Type? type) => type?.FullName ?? type?.Name ?? "nothing";
 
-    private static FieldError Error(string code, string property, string message) =>
+    private static FieldError Error(
+        string code,
+        string property,
+        string message) =>
         new() { Property = property, Code = code, Message = message };
 }

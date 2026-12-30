@@ -46,7 +46,10 @@ public sealed class UpsertRangeRepositoryTests
         CheckCompletion(first.Id, third.Id, action);
     }
 
-    private static void CheckCompletion<TValue>(TValue first, TValue third, UpsertActionType action)
+    private static void CheckCompletion<TValue>(
+        TValue first,
+        TValue third,
+        UpsertActionType action)
         where TValue : notnull
     {
         var invalid = RangeWriteFailureModel.Validation(1, InvalidFields());

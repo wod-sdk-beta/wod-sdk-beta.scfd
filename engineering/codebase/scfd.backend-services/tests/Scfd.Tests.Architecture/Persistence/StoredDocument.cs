@@ -46,7 +46,11 @@ internal sealed record StoredDocument(string Name)
         return paths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(path => $"{Name}: {path}");
     }
 
-    private IEnumerable<string> Walk(Type type, string path, IReadOnlyList<StoredDocument> documents, Type[] parents)
+    private IEnumerable<string> Walk(
+        Type type,
+        string path,
+        IReadOnlyList<StoredDocument> documents,
+        Type[] parents)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (documents.FirstOrDefault(document => document.Type == type) is { } known && known != this)
@@ -84,7 +88,10 @@ internal sealed record StoredDocument(string Name)
         : new JsonSerializerOptions(Options) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() }.GetTypeInfo(type);
 
     /// <summary>Lists the names a JSON Schema declares below a path.</summary>
-    private static IEnumerable<string> Walk(JsonElement root, JsonElement schema, string path)
+    private static IEnumerable<string> Walk(
+        JsonElement root,
+        JsonElement schema,
+        string path)
     {
         if (schema.ValueKind != JsonValueKind.Object)
             yield break;

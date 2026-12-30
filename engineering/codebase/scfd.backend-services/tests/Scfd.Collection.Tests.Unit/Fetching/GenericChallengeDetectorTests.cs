@@ -17,7 +17,11 @@ public sealed class GenericChallengeDetectorTests
     [InlineData(200, "<html>You are now in line</html>", FetchOutcomeType.WaitingRoom, ChallengeType.WaitingRoom)]
     [InlineData(200, "<html>Sign in to continue</html>", FetchOutcomeType.LoginRequired, ChallengeType.LoginWall)]
     [InlineData(429, "<html>captcha</html>", FetchOutcomeType.RateLimited, null)]
-    public void Detect_ShouldClassifyRefusals(int status, string body, FetchOutcomeType outcome, ChallengeType? kind)
+    public void Detect_ShouldClassifyRefusals(
+        int status,
+        string body,
+        FetchOutcomeType outcome,
+        ChallengeType? kind)
     {
         var clock = new FetchTestHost.TestClock();
         var verdict = new GenericChallengeDetector(new UtcClock(clock)).Detect(Probe(status, body));
@@ -56,7 +60,10 @@ public sealed class GenericChallengeDetectorTests
     [InlineData(401, "<p>Login required</p>", FetchOutcomeType.LoginRequired)]
     [InlineData(403, "<p>Just a moment...</p>", FetchOutcomeType.Challenge)]
     [InlineData(503, "<p>Checking your browser</p>", FetchOutcomeType.Challenge)]
-    public void Detect_ShouldNameTheWall_WhenALongPageShowsMoreThanAPhrase(int status, string wall, FetchOutcomeType outcome)
+    public void Detect_ShouldNameTheWall_WhenALongPageShowsMoreThanAPhrase(
+        int status,
+        string wall,
+        FetchOutcomeType outcome)
     {
         string page = $"<html>{wall}<body>{new string('a', 4000)}</body></html>";
 
@@ -79,7 +86,10 @@ public sealed class GenericChallengeDetectorTests
     [InlineData(200, "<p>Not available in your country</p>", null)]
     [InlineData(404, "<p>Not available in your country</p>", null)]
     [InlineData(403, "<p>Not available in your country</p>", FetchOutcomeType.Blocked)]
-    public void Detect_ShouldNameAGeoBlock_OnlyWhenALongPageIsARefusalOrSaysSoInItsTitle(int status, string sign, FetchOutcomeType? outcome)
+    public void Detect_ShouldNameAGeoBlock_OnlyWhenALongPageIsARefusalOrSaysSoInItsTitle(
+        int status,
+        string sign,
+        FetchOutcomeType? outcome)
     {
         var verdict = new GenericChallengeDetector(SystemUtcClock.Instance).Detect(Probe(status, $"<html>{sign}{new string('a', 4000)}</html>"));
 
@@ -93,7 +103,10 @@ public sealed class GenericChallengeDetectorTests
     [InlineData("/item/1", "/news/login-tips", false)]
     [InlineData("/login", "/login/form", false)]
     [InlineData("/login", "/login", false)]
-    public void Detect_ShouldNameTheLoginWall_WhenAPageLandedOnTheSignInPage(string asked, string answered, bool isWall)
+    public void Detect_ShouldNameTheLoginWall_WhenAPageLandedOnTheSignInPage(
+        string asked,
+        string answered,
+        bool isWall)
     {
         var probe = Probe(200, $"<html><h1>Welcome</h1>{new string('a', 4000)}</html>") with
         {

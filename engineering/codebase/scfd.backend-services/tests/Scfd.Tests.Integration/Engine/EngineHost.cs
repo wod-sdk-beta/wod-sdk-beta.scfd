@@ -37,7 +37,11 @@ internal sealed class EngineHost : IAsyncDisposable
 
     private readonly TestDatabase database;
 
-    private EngineHost(ServiceProvider services, TestDatabase database, FakeTimeProvider clock, FixtureFetcher fetcher,
+    private EngineHost(
+        ServiceProvider services,
+        TestDatabase database,
+        FakeTimeProvider clock,
+        FixtureFetcher fetcher,
         Action<IServiceCollection>? configure)
     {
         Services = services;
@@ -86,7 +90,10 @@ internal sealed class EngineHost : IAsyncDisposable
         return services;
     }
 
-    private static ServiceProvider BuildServices(string connection, FakeTimeProvider clock, FixtureFetcher fetcher,
+    private static ServiceProvider BuildServices(
+        string connection,
+        FakeTimeProvider clock,
+        FixtureFetcher fetcher,
         Action<IServiceCollection>? configure)
     {
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
@@ -110,8 +117,11 @@ internal sealed class EngineHost : IAsyncDisposable
     }
 
     internal async Task<(Guid TenantId, Guid PipelineId, Guid SubscriptionId)> RegisterAsync(
-        string host = "mstar.uz", ContentSourceReadMethod readMethod = ContentSourceReadMethod.Sitemap, IReadOnlyList<ScheduleDeclaration>? schedules = null,
-        PipelineScope? pipelineScope = null, PipelineLimits? limits = null)
+        string host = "mstar.uz",
+        ContentSourceReadMethod readMethod = ContentSourceReadMethod.Sitemap,
+        IReadOnlyList<ScheduleDeclaration>? schedules = null,
+        PipelineScope? pipelineScope = null,
+        PipelineLimits? limits = null)
     {
         using var scope = Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -190,12 +200,20 @@ internal sealed class EngineHost : IAsyncDisposable
         internal ConcurrentQueue<string> Calls { get; } = [];
 
         internal void Set(string url, Func<FetchRequest, CancellationToken, Task<FetchResponse>> response) => responses[url] = response;
-        internal void Set(string url, string body, string contentType = "text/html", int status = 200)
+        internal void Set(
+            string url,
+            string body,
+            string contentType = "text/html",
+            int status = 200)
         {
             Set(url, (_, _) => Task.FromResult(Response(url, body, contentType, status)));
         }
 
-        internal FetchResponse Response(string url, string body, string contentType = "text/html", int status = 200) => new()
+        internal FetchResponse Response(
+            string url,
+            string body,
+            string contentType = "text/html",
+            int status = 200) => new()
         {
             OutcomeType = status is 404 or 410 ? FetchOutcomeType.Gone : FetchOutcomeType.Ok,
             ResourceUsage = new() { Requests = 1, Bytes = Encoding.UTF8.GetByteCount(body) },

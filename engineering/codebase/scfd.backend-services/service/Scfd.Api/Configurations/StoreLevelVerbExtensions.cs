@@ -14,7 +14,10 @@ internal static class StoreLevelVerbExtensions
     /// <param name="error">Standard error.</param>
     /// <param name="ct">The token that cancels the check.</param>
     /// <returns>Whether the verb may run; false after one line said what is wrong and what to do.</returns>
-    internal static async Task<bool> TryCheckStoreLevelAsync(this IServiceProvider services, string verb, TextWriter error,
+    internal static async Task<bool> TryCheckStoreLevelAsync(
+        this IServiceProvider services,
+        string verb,
+        TextWriter error,
         CancellationToken ct)
     {
         // A provider with no migration set, such as one of stubbed brokers, has no level to compare.

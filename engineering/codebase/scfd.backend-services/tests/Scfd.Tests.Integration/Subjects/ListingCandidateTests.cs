@@ -86,6 +86,9 @@ public sealed class ListingCandidateTests
         }))!.AsObject();
     }
 
-    private static Task InsertAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IEnumerable<JsonObject> facts) =>
+    private static Task InsertAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        IEnumerable<JsonObject> facts) =>
         connection.ExecuteAsync(transaction, InsertSql, CancellationToken.None, ("facts", facts.Select(item => item.ToJsonString()).ToArray()));
 }

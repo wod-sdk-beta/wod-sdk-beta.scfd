@@ -6,4 +6,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Search;
 /// <param name="Type">The required date field to use.</param>
 /// <param name="Start">The first day in the window, when supplied.</param>
 /// <param name="End">The last day in the window, when supplied.</param>
-public sealed record PostSearchDateFilter(PostSearchDateType? Type, DateOnly? Start = null, DateOnly? End = null);
+public sealed record PostSearchDateFilter(
+    PostSearchDateType? Type,
+    DateOnly? Start = null,
+    DateOnly? End = null);

@@ -6,11 +6,22 @@ using WoD.Sdk.Beta.Be.Scfd.Sources.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Tagging;
 
 /// <summary>Represents one claimed <c>scfd.post_work</c> row; its lease owner and queue time fence its settle.</summary>
-internal sealed record PostWorkClaim(Guid PostId, string Kind, byte[] ContentHash, int Attempts, string Owner, DateTimeOffset QueuedAt,
-    Guid? RunId, bool IsExplicit);
+internal sealed record PostWorkClaim(
+    Guid PostId,
+    string Kind,
+    byte[] ContentHash,
+    int Attempts,
+    string Owner,
+    DateTimeOffset QueuedAt,
+    Guid? RunId,
+    bool IsExplicit);
 
 /// <summary>Represents work a scan found missing: the kind, and the post's revision and content at the scan.</summary>
-internal sealed record MissingPostWork(Guid PostId, int Revision, string Kind, byte[] ContentHash);
+internal sealed record MissingPostWork(
+    Guid PostId,
+    int Revision,
+    string Kind,
+    byte[] ContentHash);
 
 /// <summary>Holds the claim, lease and settle SQL of <c>scfd.post_work</c> for every kind.</summary>
 /// <remarks>A re-queue of a claimed row must move <c>queued_at</c> on, or its claim's settle removes it.</remarks>
@@ -66,7 +77,10 @@ internal static class PostgresPostWorkRepository
     /// <param name="now">The time to stamp.</param>
     /// <param name="ct">A token to cancel the operation.</param>
     /// <returns>The number of rows queued; a row a worker holds stays as it is and is not counted.</returns>
-    internal static async Task<int> QueueMissingAsync(NpgsqlConnection connection, IReadOnlyList<MissingPostWork> missing, DateTimeOffset now,
+    internal static async Task<int> QueueMissingAsync(
+        NpgsqlConnection connection,
+        IReadOnlyList<MissingPostWork> missing,
+        DateTimeOffset now,
         CancellationToken ct)
     {
         int queued = 0;
@@ -93,8 +107,14 @@ internal static class PostgresPostWorkRepository
     }
 
     /// <summary>Claims up to <paramref name="batch"/> due rows of the kinds under a lease, counting the attempt.</summary>
-    internal static async Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(NpgsqlDataSource dataSource, IReadOnlyList<string> kinds, string owner,
-        DateTimeOffset now, TimeSpan lease, int batch, CancellationToken ct)
+    internal static async Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(
+        NpgsqlDataSource dataSource,
+        IReadOnlyList<string> kinds,
+        string owner,
+        DateTimeOffset now,
+        TimeSpan lease,
+        int batch,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
@@ -104,7 +124,11 @@ internal static class PostgresPostWorkRepository
 
     /// <summary>Extends a claim's lease; false when another worker took the row or it was queued again.</summary>
     /// <remarks>A row queued again is released, so its new content waits for no lease.</remarks>
-    internal static async Task<bool> RenewAsync(NpgsqlDataSource dataSource, PostWorkClaim claim, DateTimeOffset until, CancellationToken ct)
+    internal static async Task<bool> RenewAsync(
+        NpgsqlDataSource dataSource,
+        PostWorkClaim claim,
+        DateTimeOffset until,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
 
@@ -116,13 +140,20 @@ internal static class PostgresPostWorkRepository
     }
 
     /// <summary>Locks a post's row until the transaction ends; whatever queues the row again waits for it.</summary>
-    internal static Task<int> LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostWorkClaim claim, CancellationToken ct) =>
+    internal static Task<int> LockAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        PostWorkClaim claim,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, "SELECT 1 FROM scfd.post_work WHERE post_id=@post AND kind=@kind FOR UPDATE", ct,
             ("post", claim.PostId), ("kind", claim.Kind));
 
     /// <summary>Reads when an operator asked for a claimed row: its re-run's start, else its tags' time.</summary>
     /// <remarks>The row's own queue time moves with every text change, so it never tells when the request came.</remarks>
-    internal static async Task<DateTimeOffset> ReadRequestedAtAsync(NpgsqlDataSource dataSource, PostWorkClaim claim, CancellationToken ct)
+    internal static async Task<DateTimeOffset> ReadRequestedAtAsync(
+        NpgsqlDataSource dataSource,
+        PostWorkClaim claim,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var command = connection.Command(null, """
@@ -136,7 +167,11 @@ internal static class PostgresPostWorkRepository
     }
 
     /// <summary>Settles a claimed row while its claim holds: a retry time schedules it again, none removes it.</summary>
-    internal static async Task SettleAsync(NpgsqlDataSource dataSource, PostWorkClaim claim, DateTimeOffset? retryAt, string? error,
+    internal static async Task SettleAsync(
+        NpgsqlDataSource dataSource,
+        PostWorkClaim claim,
+        DateTimeOffset? retryAt,
+        string? error,
         CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -145,8 +180,13 @@ internal static class PostgresPostWorkRepository
 
     /// <summary>Settles a claimed row inside the write that stores its answer.</summary>
     /// <remarks>A parked row is never due again; it keeps its error until something queues it anew.</remarks>
-    internal static Task<int> SettleAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, PostWorkClaim claim,
-        DateTimeOffset? retryAt, string? error, CancellationToken ct) =>
+    internal static Task<int> SettleAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        PostWorkClaim claim,
+        DateTimeOffset? retryAt,
+        string? error,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND lease_owner=@owner AND queued_at=@queued
                 AND CAST(@retry AS timestamptz) IS NULL;
@@ -164,8 +204,16 @@ internal static class PostgresPostWorkRepository
 
     /// <summary>Settles the waiting row of an operator's direct call, by content; a row a worker holds stays.</summary>
     /// <remarks>A row queued after <paramref name="readAt"/> stays as it is; a failure leaves a parked one parked.</remarks>
-    internal static Task<int> SettleUnclaimedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string kind,
-        byte[] contentHash, DateTimeOffset readAt, DateTimeOffset? retryAt, string? error, CancellationToken ct) =>
+    internal static Task<int> SettleUnclaimedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        string kind,
+        byte[] contentHash,
+        DateTimeOffset readAt,
+        DateTimeOffset? retryAt,
+        string? error,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, $"""
             DELETE FROM scfd.post_work WHERE post_id=@post AND kind=@kind AND content_hash=@hash AND queued_at<=@read
                 AND (lease_until IS NULL OR lease_until<@read) AND CAST(@retry AS timestamptz) IS NULL;

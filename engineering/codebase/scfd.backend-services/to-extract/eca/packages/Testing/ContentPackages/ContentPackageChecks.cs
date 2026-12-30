@@ -162,7 +162,11 @@ public static class ContentPackageChecks
         keys.GroupBy(key => key, StringComparer.Ordinal).Where(group => group.Count() > 1)
             .Select(group => $"{group.Key}: Key: Declare {kind} key {group.Key} once, not {group.Count()} times.");
 
-    private sealed record Declared(OrganizationSpec?[] Organizations, BrandSpec?[] Brands, ContentPublisherSpec?[] ContentPublishers, ContentSourceSpec?[] ContentSources,
+    private sealed record Declared(
+        OrganizationSpec?[] Organizations,
+        BrandSpec?[] Brands,
+        ContentPublisherSpec?[] ContentPublishers,
+        ContentSourceSpec?[] ContentSources,
         ContentSourceCategoryBinding?[] CategoryBindings)
     {
         public static Declared Of(IEnumerable<ContentPackageDeclaration> declarations)

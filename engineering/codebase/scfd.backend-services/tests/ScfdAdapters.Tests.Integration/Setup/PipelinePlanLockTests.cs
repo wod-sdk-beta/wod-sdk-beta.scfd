@@ -70,7 +70,10 @@ public sealed class PipelinePlanLockTests
     }
 
     /// <summary>Runs one real writer that takes the scheduler's lock; it fails the test when it fails.</summary>
-    private static async Task HoldAsync(SetupHost host, string holder, PipelineModel pipeline)
+    private static async Task HoldAsync(
+        SetupHost host,
+        string holder,
+        PipelineModel pipeline)
     {
         switch (holder)
         {
@@ -104,7 +107,10 @@ public sealed class PipelinePlanLockTests
         }
     }
 
-    private static async Task WaitForAsync(SetupHost host, string waiters, params Task[] contenders)
+    private static async Task WaitForAsync(
+        SetupHost host,
+        string waiters,
+        params Task[] contenders)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         while (await host.ScalarAsync<long>(waiters) == 0)

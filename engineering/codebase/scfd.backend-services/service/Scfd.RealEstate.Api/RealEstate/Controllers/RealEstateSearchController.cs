@@ -99,7 +99,9 @@ public sealed class RealEstateSearchController(ISender sender, CallerResolver ca
     public Task<IActionResult> SearchBedSpaces([FromQuery] RealEstateSearchParameters parameters, CancellationToken ct) =>
         SearchAsync(RealEstateListingType.BedSpace, parameters, ct);
 
-    private async Task<IActionResult> SearchAsync(RealEstateListingType type, RealEstateSearchParameters parameters,
+    private async Task<IActionResult> SearchAsync(
+        RealEstateListingType type,
+        RealEstateSearchParameters parameters,
         CancellationToken ct)
     {
         var caller = await callers.ResolveAsync(User, ct);

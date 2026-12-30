@@ -860,7 +860,10 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     [InlineData(0, 1, false, "The model budget is exhausted.")]
     [InlineData(1, 40, false, "The model did not return valid scores for every search batch.")]
     [InlineData(1, 1, true, "The model returned no valid grounded answer.")]
-    public async Task AiSearch_ShouldMakeNoFurtherModelCall_OnceTheBudgetIsHard(int paidCalls, int posts, bool wantsAnswer,
+    public async Task AiSearch_ShouldMakeNoFurtherModelCall_OnceTheBudgetIsHard(
+        int paidCalls,
+        int posts,
+        bool wantsAnswer,
         string refusal)
     {
         await using var database = await ScfdTestDatabase.CreateMigratedAsync("search_budget");
@@ -905,7 +908,10 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         return ScriptedAiModelCaller.Answer(JsonSerializer.Serialize(new { scores }));
     }
 
-    private static async Task SeedSearchMatchesAsync(string database, SearchContentSource source, int count)
+    private static async Task SeedSearchMatchesAsync(
+        string database,
+        SearchContentSource source,
+        int count)
     {
         await using var db = new NpgsqlConnection(database);
         await db.OpenAsync();
@@ -935,7 +941,10 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
     private static PostSearchQuery Request(SearchContentSource source, string text) =>
         new() { SearchText = text, PageSize = 5 };
 
-    private static Task<HttpResponseMessage> SearchAsync(HttpClient client, PostSearchQuery query, bool omitPageSize = false,
+    private static Task<HttpResponseMessage> SearchAsync(
+        HttpClient client,
+        PostSearchQuery query,
+        bool omitPageSize = false,
         bool omitPageToken = false)
     {
         var model = JsonSerializer.SerializeToElement(query, WoD.Sdk.Beta.Be.Foundation.Serialization.JsonOptionsConstants.Default);
@@ -977,7 +986,11 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         return await DeclareContentSourceAsync(registry, tenant.Id, authority: 50, publisherKey);
     }
 
-    private static async Task<SearchContentSource> DeclareContentSourceAsync(IRegistrationBroker registry, Guid tenantId, short authority, OrganizationKey? publisherKey = null)
+    private static async Task<SearchContentSource> DeclareContentSourceAsync(
+        IRegistrationBroker registry,
+        Guid tenantId,
+        short authority,
+        OrganizationKey? publisherKey = null)
     {
         var host = $"search-{Guid.NewGuid():N}.example";
         var source = (await registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
@@ -988,8 +1001,14 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
         return new(tenantId, source.Id, $"https://{host}/events/post");
     }
 
-    private static async Task<CaptureSaveResult> SaveAsync(IServiceProvider services, SearchContentSource source, string title, string text,
-        string? originKey = null, DateTimeOffset? published = null, IReadOnlyList<PostDate>? dates = null,
+    private static async Task<CaptureSaveResult> SaveAsync(
+        IServiceProvider services,
+        SearchContentSource source,
+        string title,
+        string text,
+        string? originKey = null,
+        DateTimeOffset? published = null,
+        IReadOnlyList<PostDate>? dates = null,
         ListingProjection? listing = null)
     {
         var capture = new Capture
@@ -1011,7 +1030,10 @@ public sealed class PostSearchEndpointTests(ScfdApiFixture fixture)
             .ValueOrThrow();
     }
 
-    private sealed record SearchContentSource(Guid TenantId, Guid ContentSourceId, string Url);
+    private sealed record SearchContentSource(
+        Guid TenantId,
+        Guid ContentSourceId,
+        string Url);
 
     /// <summary>Reads the budget as spent once the model has been called <paramref name="paidCalls"/> times.</summary>
     private sealed class HardAfter(ScriptedAiModelCaller caller, int paidCalls) : IProcessingBudget

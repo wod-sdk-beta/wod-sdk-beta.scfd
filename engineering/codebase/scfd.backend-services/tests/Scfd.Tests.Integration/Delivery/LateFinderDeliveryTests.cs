@@ -243,7 +243,12 @@ public sealed class LateFinderDeliveryTests
     }
 
     /// <summary>Saves a capture as a capture run of the pipeline does.</summary>
-    internal static async Task<PostModel> FindAsync(PostHost host, Guid pipeline, Capture capture, string text = Text, decimal price = 500)
+    internal static async Task<PostModel> FindAsync(
+        PostHost host,
+        Guid pipeline,
+        Capture capture,
+        string text = Text,
+        decimal price = 500)
     {
         var run = await host.ScalarAsync<Guid>("""
             INSERT INTO scfd.runs(id,pipeline_id,type,trigger_type,scheduled_for,queued_at,status,frozen)
@@ -254,10 +259,16 @@ public sealed class LateFinderDeliveryTests
     }
 
     /// <summary>Stores a done listing answer about a post's present title and text, as the extraction pass does.</summary>
-    internal static Task AnswerAsync(PostHost host, PostModel post, string answer) => AnswerAsync(host.Posts, post, answer);
+    internal static Task AnswerAsync(
+        PostHost host,
+        PostModel post,
+        string answer) => AnswerAsync(host.Posts, post, answer);
 
     /// <summary>Stores the answer through a given post broker.</summary>
-    internal static Task AnswerAsync(IPostBroker posts, PostModel post, string answer) => ((ModulePostBroker)posts).WriteExtractionAsync(
+    internal static Task AnswerAsync(
+        IPostBroker posts,
+        PostModel post,
+        string answer) => ((ModulePostBroker)posts).WriteExtractionAsync(
         new PostExtractionRecord(post.Id, PostTagsContent.Hash(post.Base), PostExtractionConstants.ListingUseCase, post.Revision, ExtractionStatus.Done, Error: null,
             PromptVersion: 1, PromptHash: null, InferenceId: null, Model: "test", new ValidatedExtraction(JsonSerializer.SerializeToElement(new { answer }), "announcement", []),
             Attempts: 1, RetryAtUtc: null, Claim: null, ReadAtUtc: null, CostMicroUsd: 5), CancellationToken.None);
@@ -273,14 +284,20 @@ public sealed class LateFinderDeliveryTests
         return (pipeline, await SubscribeAsync(host, pipeline, backfill));
     }
 
-    private static async Task<Guid> SubscribeAsync(PostHost host, Guid pipeline, BackfillModeType backfill = BackfillModeType.Live) => (
+    private static async Task<Guid> SubscribeAsync(
+        PostHost host,
+        Guid pipeline,
+        BackfillModeType backfill = BackfillModeType.Live) => (
         await host.Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = host.TenantId, PipelineId = pipeline, BackfillModeType = backfill,
             Context = new Dictionary<string, string> { ["reader"] = Guid.NewGuid().ToString("N") },
         })).ValueOrThrow().Id;
 
-    private static async Task<IEnumerable<DeliveryEventType>> TypesAsync(PostHost host, Guid subscription, int atLeast) =>
+    private static async Task<IEnumerable<DeliveryEventType>> TypesAsync(
+        PostHost host,
+        Guid subscription,
+        int atLeast) =>
         (await host.PullUntilAsync(subscription, page => page.Data.Count >= atLeast)).Data.Select(item => item.Type);
 
     private static IEnumerable<(int Revision, string? Answer)> Answers(IEnumerable<DeliveryEvent> events) =>
@@ -288,6 +305,9 @@ public sealed class LateFinderDeliveryTests
             .Select(item => item.Data!.Value.GetProperty("base").GetProperty("extras").GetProperty(ListingAiExtras.Key))
             .Select(extras => (extras.GetProperty("revision").GetInt32(), extras.GetProperty("answer").GetProperty("answer").GetString()));
 
-    private static PostEnvelope Envelope(string title, string text, decimal price) =>
+    private static PostEnvelope Envelope(
+        string title,
+        string text,
+        decimal price) =>
         PostStoreTests.Envelope(title, text) with { Prices = [new PostPrice { Amount = price, Currency = "USD" }] };
 }

@@ -22,7 +22,10 @@ public sealed class BlockerOrigin : HttpMessageHandler, IFetchTransportFactory
     /// <param name="body">The page's body, sent as UTF-8.</param>
     /// <param name="contentType">The page's media type.</param>
     /// <returns>The same origin.</returns>
-    public BlockerOrigin Page(Uri url, string body, string contentType)
+    public BlockerOrigin Page(
+        Uri url,
+        string body,
+        string contentType)
     {
         ArgumentNullException.ThrowIfNull(url);
         unroutable.TryRemove(url.AbsoluteUri, out _);
@@ -60,7 +63,10 @@ public sealed class BlockerOrigin : HttpMessageHandler, IFetchTransportFactory
     }
 
     /// <inheritdoc />
-    public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default)
+    public ValueTask<IFetchTransportLease> AcquireAsync(
+        Uri destination,
+        CookieContainer? runCookies = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(destination);
 
@@ -95,7 +101,10 @@ public sealed class BlockerOrigin : HttpMessageHandler, IFetchTransportFactory
         return response;
     }
 
-    private sealed class Lease(HttpClient client, Uri origin, CookieContainer? cookies) : IFetchTransportLease
+    private sealed class Lease(
+        HttpClient client,
+        Uri origin,
+        CookieContainer? cookies) : IFetchTransportLease
     {
         /// <inheritdoc />
         public HttpClient Client => client;

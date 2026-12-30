@@ -141,7 +141,10 @@ public sealed class RunSentenceEndpointTests(ScfdApiFixture fixture)
         .Select(row => (holder is null ? row : row.GetProperty(holder)).GetProperty("message").GetString()).ToArray();
 
     /// <summary>Writes one failed run with its attempts, and a processing stage whose processor this host lacks.</summary>
-    private async Task<Seeded> SeedAsync(HttpClient client, LocalizableText message, Attempt[] attempts)
+    private async Task<Seeded> SeedAsync(
+        HttpClient client,
+        LocalizableText message,
+        Attempt[] attempts)
     {
         var contentSource = await fixture.DeclareContentSourceAsync("sentences-" + Guid.NewGuid().ToString("N")[..12] + ".example");
         var pipeline = (await DataAsync(await client.PostAsync("/api/pipelines",
@@ -172,7 +175,11 @@ public sealed class RunSentenceEndpointTests(ScfdApiFixture fixture)
         return seed;
     }
 
-    private static async Task ExecuteAsync(NpgsqlConnection connection, string sql, LocalizableText message, params (string Name, object Value)[] values)
+    private static async Task ExecuteAsync(
+        NpgsqlConnection connection,
+        string sql,
+        LocalizableText message,
+        params (string Name, object Value)[] values)
     {
         await using var command = new NpgsqlCommand(sql, connection);
         (string? key, string? arguments) = StoredSentence.Columns(message);
@@ -184,14 +191,20 @@ public sealed class RunSentenceEndpointTests(ScfdApiFixture fixture)
         await command.ExecuteNonQueryAsync();
     }
 
-    private static async Task<JsonElement> ReadAsync(HttpClient client, string path, string? acceptLanguage)
+    private static async Task<JsonElement> ReadAsync(
+        HttpClient client,
+        string path,
+        string? acceptLanguage)
     {
         using var document = JsonDocument.Parse(await BodyAsync(client, path, acceptLanguage));
 
         return document.RootElement.GetProperty("data").Clone();
     }
 
-    private static async Task<string> BodyAsync(HttpClient client, string path, string? acceptLanguage)
+    private static async Task<string> BodyAsync(
+        HttpClient client,
+        string path,
+        string? acceptLanguage)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         if (acceptLanguage is not null)
@@ -203,7 +216,16 @@ public sealed class RunSentenceEndpointTests(ScfdApiFixture fixture)
         return body;
     }
 
-    private sealed record Seeded(string ContentSource, string Pipeline, Guid Schedule, Guid Run, Guid Item);
+    private sealed record Seeded(
+        string ContentSource,
+        string Pipeline,
+        Guid Schedule,
+        Guid Run,
+        Guid Item);
 
-    private sealed record Attempt(DateTimeOffset Started, DateTimeOffset Finished, LocalizableText Message, RunOperationModel[] Operations);
+    private sealed record Attempt(
+        DateTimeOffset Started,
+        DateTimeOffset Finished,
+        LocalizableText Message,
+        RunOperationModel[] Operations);
 }

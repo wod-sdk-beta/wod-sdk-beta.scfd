@@ -51,7 +51,10 @@ public sealed class TextChecksTests
     [InlineData("Tea ", "Чай", "Supply the sample name without leading or trailing whitespace.")]
     [InlineData("Tea", "Чёрный чай", "Supply the sample name (ru) within 5 characters.")]
     [InlineData("Tea", " Чай", "Supply the sample name (ru) without leading or trailing whitespace.")]
-    public void FailureOf_ShouldCheckEveryLanguage_WhenTheTextHasTranslations(string text, string russian, string? expected)
+    public void FailureOf_ShouldCheckEveryLanguage_WhenTheTextHasTranslations(
+        string text,
+        string russian,
+        string? expected)
     {
         TextChecks.FailureOf(new LocalizedText(text, new Dictionary<string, string> { ["ru"] = russian }), "sample name", 5).Should().Be(expected);
         TextChecks.FailureOf((LocalizedText?)null, "sample name", 5).Should().Be("Supply the sample name.");

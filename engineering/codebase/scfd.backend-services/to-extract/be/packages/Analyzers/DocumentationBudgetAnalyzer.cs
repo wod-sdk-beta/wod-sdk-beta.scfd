@@ -88,7 +88,11 @@ public sealed class DocumentationBudgetAnalyzer : DiagnosticAnalyzer
 
     private static int CountCodePoints(string value) => value.Count(character => !char.IsLowSurrogate(character));
 
-    private static void Report(SyntaxTreeAnalysisContext context, SourceText text, TextLine line, string reason)
+    private static void Report(
+        SyntaxTreeAnalysisContext context,
+        SourceText text,
+        TextLine line,
+        string reason)
     {
         var raw = text.ToString(line.Span);
         var start = line.Start + (raw.Length - raw.TrimStart().Length);

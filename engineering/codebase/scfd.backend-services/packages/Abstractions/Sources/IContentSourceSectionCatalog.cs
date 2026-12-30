@@ -10,7 +10,10 @@ public interface IContentSourceSectionCatalog
 }
 
 /// <summary>Represents a source section's label, locale and entry point.</summary>
-public sealed record ContentSourceSectionDefinition(LocalizedText Label, string Url, string Locale)
+public sealed record ContentSourceSectionDefinition(
+    LocalizedText Label,
+    string Url,
+    string Locale)
 {
     /// <summary>Gets the stable Posts filter value shared by language variants of this section.</summary>
     public string? Key { get; init; }

@@ -180,7 +180,11 @@ public sealed class PipelineAutoOffTests
     [InlineData(FetchOutcomeType.Blocked, 100, RunStatus.Failed, 2)]
     [InlineData(FetchOutcomeType.Gone, 100, RunStatus.Completed, 0)]
     [InlineData(FetchOutcomeType.Gone, 1, RunStatus.Partial, 0)]
-    public async Task AFollowUpRunThatFindsAnAdGone_ShouldCount_OnlyWhenTheHostRefusesTheNext(FetchOutcomeType next, int maxRequests, RunStatus status, int failures)
+    public async Task AFollowUpRunThatFindsAnAdGone_ShouldCount_OnlyWhenTheHostRefusesTheNext(
+        FetchOutcomeType next,
+        int maxRequests,
+        RunStatus status,
+        int failures)
     {
         await using var host = await EngineHost.StartAsync(services => services.Configure<ScfdEngineOptions>(options => options.MaxRequests = maxRequests));
         var registration = await host.RegisterAsync(schedules:
@@ -485,7 +489,10 @@ public sealed class PipelineAutoOffTests
     }
 
     /// <summary>Starts one run by hand after the lane's and the host's pauses, and works it off.</summary>
-    private static async Task<RunModel> RunAsync(EngineHost host, Guid pipeline, WorkType kind = WorkType.Capture)
+    private static async Task<RunModel> RunAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType kind = WorkType.Capture)
     {
         host.Clock.Advance(PastThePauses);
         using var scope = host.Services.CreateScope();
@@ -503,7 +510,10 @@ public sealed class PipelineAutoOffTests
         return EngineHost.Data(await scope.ServiceProvider.GetRequiredService<PipelineAutoOff>().ReadAsync(pipeline));
     }
 
-    private static Task<bool> IsEnabledAsync(EngineHost host, Guid pipeline, string kind) =>
+    private static Task<bool> IsEnabledAsync(
+        EngineHost host,
+        Guid pipeline,
+        string kind) =>
         host.ScalarAsync<bool>("SELECT is_enabled FROM scfd.schedules WHERE pipeline_id=@p AND type=@k", ("p", pipeline), ("k", kind));
 
     private static IEnumerable<FakeLogRecord> Warnings(FakeLogger<PipelineAutoOff> logger) =>

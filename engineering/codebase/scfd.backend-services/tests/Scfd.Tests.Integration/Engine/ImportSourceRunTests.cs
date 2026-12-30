@@ -65,7 +65,10 @@ public sealed class ImportSourceRunTests
         (await engine.QueueDueAsync()).Should().Be(1, "the site's collection source reads as before");
     }
 
-    private static async Task<PipelineModel> DeclareAsync(IServiceScope scope, string site, IReadOnlyList<ScheduleDeclaration>? schedules = null,
+    private static async Task<PipelineModel> DeclareAsync(
+        IServiceScope scope,
+        string site,
+        IReadOnlyList<ScheduleDeclaration>? schedules = null,
         bool isLoaded = true)
     {
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();

@@ -9,7 +9,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 /// <param name="VerdictType">What the selector said.</param>
 /// <param name="Clauses">The clauses behind the verdict, in evaluation order.</param>
 /// <param name="Context">The subscription's context merged with the matched include refs' contexts.</param>
-public sealed record SelectorEvaluation(SelectorVerdictType VerdictType, IReadOnlyList<string> Clauses, IReadOnlyDictionary<string, string> Context);
+public sealed record SelectorEvaluation(
+    SelectorVerdictType VerdictType,
+    IReadOnlyList<string> Clauses,
+    IReadOnlyDictionary<string, string> Context);
 
 /// <summary>Judges a revision against a <see cref="SubscriptionSelector"/> and picks the log event; pure.</summary>
 public static class SubscriptionSelectorMatcher
@@ -25,8 +28,12 @@ public static class SubscriptionSelectorMatcher
     /// <param name="sections">The pipelines the selector's section refs name, by pipeline id.</param>
     /// <param name="schema">The subscription's schema; <c>wod.event.v1</c> admits events only.</param>
     /// <param name="subscriptionContext">The subscription's own context, the lowest layer of the merge.</param>
-    public static SelectorEvaluation Evaluate(SubscriptionSelector selector, SelectorPostFacts post,
-        IReadOnlyDictionary<Guid, SelectorSection> sections, string? schema, IReadOnlyDictionary<string, string> subscriptionContext)
+    public static SelectorEvaluation Evaluate(
+        SubscriptionSelector selector,
+        SelectorPostFacts post,
+        IReadOnlyDictionary<Guid, SelectorSection> sections,
+        string? schema,
+        IReadOnlyDictionary<string, string> subscriptionContext)
     {
         if (schema == PostEnvelopeConstants.EventSchema && post.Envelope.Type != PostType.Event)
             return Verdict(SelectorVerdictType.NoMatch, "no-schema");
@@ -101,7 +108,13 @@ public static class SubscriptionSelectorMatcher
     /// <param name="isStateUpdated">Whether the post's state differs from the one its last event carried.</param>
     /// <param name="status">The post's status after the write, or null when it is merged into another post.</param>
     /// <param name="isReturning">Whether the write brings a suspect or gone post back.</param>
-    public static DeliveryEventType? Choose(DeliveryEventType type, SelectorVerdictType verdict, bool wasSeen, bool isUnmatched, bool isStateUpdated, PostStatus? status,
+    public static DeliveryEventType? Choose(
+        DeliveryEventType type,
+        SelectorVerdictType verdict,
+        bool wasSeen,
+        bool isUnmatched,
+        bool isStateUpdated,
+        PostStatus? status,
         bool isReturning)
     {
         bool content = type is DeliveryEventType.PostNew or DeliveryEventType.PostChanged or DeliveryEventType.PostExtracted;
@@ -130,12 +143,16 @@ public static class SubscriptionSelectorMatcher
     private static IEnumerable<string> Values(IEnumerable<string> tags, string prefix) =>
         tags.Where(tag => tag.StartsWith(prefix, StringComparison.Ordinal)).Select(tag => tag[prefix.Length..]);
 
-    private static bool IsMatch(SelectorContentSourceRef reference, SelectorLink link, IReadOnlyDictionary<Guid, SelectorSection> sections) =>
+    private static bool IsMatch(
+        SelectorContentSourceRef reference,
+        SelectorLink link,
+        IReadOnlyDictionary<Guid, SelectorSection> sections) =>
         reference.ContentPublisherId is { } publisher ? link.ContentPublisherId == publisher
         : reference.ContentSourceId is { } source ? link.ContentSourceId == source
         : reference.PipelineId is { } pipeline && sections.TryGetValue(pipeline, out var section) && section.LinkIds.Contains(link.LinkId);
 
-    private static IReadOnlyDictionary<string, string> MergeContext(IReadOnlyDictionary<string, string> subscriptionContext,
+    private static IReadOnlyDictionary<string, string> MergeContext(
+        IReadOnlyDictionary<string, string> subscriptionContext,
         IReadOnlyList<SelectorContentSourceRef> matched)
     {
         var merged = new Dictionary<string, string>(subscriptionContext, StringComparer.Ordinal);

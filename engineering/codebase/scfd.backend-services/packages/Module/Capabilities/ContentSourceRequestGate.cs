@@ -8,8 +8,14 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Capabilities;
 /// <summary>Reuses the HTTP host repository for provider SDK calls without replacing their transport.</summary>
 internal static class ContentSourceRequestGate
 {
-    internal static async Task<IContentSourceRequestLease> AcquireAsync(IFetchHostRepository hosts, string host, IUtcClock clock,
-        TimeProvider timeProvider, CancellationToken cancellationToken, TimeSpan? minimumDelay = null, bool queueAtHostPace = false)
+    internal static async Task<IContentSourceRequestLease> AcquireAsync(
+        IFetchHostRepository hosts,
+        string host,
+        IUtcClock clock,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken,
+        TimeSpan? minimumDelay = null,
+        bool queueAtHostPace = false)
     {
         var lease = await hosts.AcquireAsync(host, cancellationToken);
 
@@ -52,7 +58,11 @@ internal static class ContentSourceRequestGate
         }
     }
 
-    private sealed class RequestLease(IFetchHostLease lease, IUtcClock clock, TimeSpan gap, FetchOutcomeType outcome,
+    private sealed class RequestLease(
+        IFetchHostLease lease,
+        IUtcClock clock,
+        TimeSpan gap,
+        FetchOutcomeType outcome,
         TimeSpan? retryAfter) : IContentSourceRequestLease, IStoreHostLease
     {
         /// <inheritdoc />
@@ -67,7 +77,10 @@ internal static class ContentSourceRequestGate
             => CompleteAsync(result, null, cancellationToken);
 
         /// <inheritdoc />
-        public async Task CompleteAsync(FetchOutcomeType result, TimeSpan? cooldown, CancellationToken cancellationToken)
+        public async Task CompleteAsync(
+            FetchOutcomeType result,
+            TimeSpan? cooldown,
+            CancellationToken cancellationToken)
         {
             if (OutcomeType != FetchOutcomeType.Ok)
                 return;

@@ -11,7 +11,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Catalog;
 /// <param name="IsTurnedOn">Whether the entry is on.</param>
 /// <param name="UpdatedAtUtc">When the record last changed (UTC).</param>
 /// <param name="UpdatedBy">Who changed it: an Identity subject or a marker such as <c>setup</c>.</param>
-public sealed record CatalogRecord(string Key, bool IsTurnedOn, DateTimeOffset UpdatedAtUtc, string UpdatedBy);
+public sealed record CatalogRecord(
+    string Key,
+    bool IsTurnedOn,
+    DateTimeOffset UpdatedAtUtc,
+    string UpdatedBy);
 
 /// <summary>Reads and writes <c>scfd.catalog_sources</c> and <c>scfd.content_source_settings.catalog_key</c>.</summary>
 /// <remarks>A switch takes the scheduler's advisory lock, so it cannot race a queued run.</remarks>
@@ -60,7 +64,11 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
     /// <param name="isTurnedOn">Whether the entry is on.</param>
     /// <param name="updatedBy">Who switches it.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    public async Task SetAsync(string key, bool isTurnedOn, string updatedBy, CancellationToken cancellationToken = default)
+    public async Task SetAsync(
+        string key,
+        bool isTurnedOn,
+        string updatedBy,
+        CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -77,7 +85,10 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
     /// <param name="key">The entry's key.</param>
     /// <param name="contentSourceIds">The sources.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    public async Task StampRangeAsync(string key, IReadOnlyCollection<Guid> contentSourceIds, CancellationToken cancellationToken = default)
+    public async Task StampRangeAsync(
+        string key,
+        IReadOnlyCollection<Guid> contentSourceIds,
+        CancellationToken cancellationToken = default)
     {
         if (contentSourceIds.Count == 0)
             return;
@@ -95,7 +106,9 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
     /// <param name="acceptedContentSourceIds">The sources the sync accepted; other sources' keys get no record.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>How many records it wrote.</returns>
-    public async Task<int> RecordUnregisteredAsync(IReadOnlySet<string> offeredKeys, IReadOnlyCollection<Guid> acceptedContentSourceIds,
+    public async Task<int> RecordUnregisteredAsync(
+        IReadOnlySet<string> offeredKeys,
+        IReadOnlyCollection<Guid> acceptedContentSourceIds,
         CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
@@ -144,7 +157,11 @@ public sealed class PostgresContentSourceCatalogRepository([FromKeyedServices(Sc
     }
 
     /// <inheritdoc />
-    public async Task RecordSetUpAsync(string entryKey, IReadOnlyCollection<Guid> contentSourceIds, bool overrideOff, CancellationToken cancellationToken = default)
+    public async Task RecordSetUpAsync(
+        string entryKey,
+        IReadOnlyCollection<Guid> contentSourceIds,
+        bool overrideOff,
+        CancellationToken cancellationToken = default)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);

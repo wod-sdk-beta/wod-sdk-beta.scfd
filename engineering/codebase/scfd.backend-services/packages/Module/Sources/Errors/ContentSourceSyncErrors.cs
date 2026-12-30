@@ -31,7 +31,10 @@ internal static class ContentSourceSyncErrors
     /// <param name="platformInstanceType">The platform the source publishes on.</param>
     /// <param name="url">The proposed address, as stored.</param>
     /// <returns>The error.</returns>
-    public static AppError AddressRepeated(string key, PlatformInstanceType platformInstanceType, string url) =>
+    public static AppError AddressRepeated(
+        string key,
+        PlatformInstanceType platformInstanceType,
+        string url) =>
         AppErrorFactory.Conflict(
             $"Content source {key} and another one of the range both propose the {platformInstanceType} address '{url}'.");
 

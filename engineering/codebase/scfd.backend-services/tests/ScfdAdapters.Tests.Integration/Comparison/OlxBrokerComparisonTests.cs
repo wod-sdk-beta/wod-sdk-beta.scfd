@@ -315,7 +315,10 @@ public sealed class OlxBrokerComparisonTests(OlxReadings readings) : IClassFixtu
         "<div data-testid='listing-grid'>" + string.Concat(ads.Select(ad => $"<a href='{ad}'>Квартира</a>")) + "</div>";
 
     /// <summary>Collects one ad, reads it again under an error and tells how the attempt, the lane and the host end.</summary>
-    private static async Task<string> RefreshAsync(ComparedSection section, HttpStatusCode status, TimeSpan? retryAfter)
+    private static async Task<string> RefreshAsync(
+        ComparedSection section,
+        HttpStatusCode status,
+        TimeSpan? retryAfter)
     {
         section.Origin.Page(OlxPages.Listing, Grid(OlxPages.Readable));
         await section.CollectAsync();

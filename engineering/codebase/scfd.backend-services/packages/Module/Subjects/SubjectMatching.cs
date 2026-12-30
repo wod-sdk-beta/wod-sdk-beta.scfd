@@ -7,7 +7,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 internal enum SubjectDecisionType { Create, Bind, Weak, Ambiguous }
 
 /// <summary>Represents a stored subject a post may be about, with its runs and how well it fits, 0 to 1.</summary>
-internal sealed record SubjectCandidate(SubjectEntity Subject, List<OccurrenceEntity> Occurrences, double Score);
+internal sealed record SubjectCandidate(
+    SubjectEntity Subject,
+    List<OccurrenceEntity> Occurrences,
+    double Score);
 
 /// <summary>Represents what a match decided, and the candidate it is about unless the post makes a new subject.</summary>
 internal sealed record SubjectDecision(SubjectDecisionType Type, SubjectCandidate? Candidate);
@@ -17,7 +20,10 @@ internal sealed record SubjectDecision(SubjectDecisionType Type, SubjectCandidat
 internal static class SubjectMatching
 {
     /// <summary>Picks the best candidate; among close ones, the subject the post is bound to.</summary>
-    internal static SubjectDecision Decide(List<SubjectCandidate> scored, HashSet<Guid> bound, SubjectOptions options)
+    internal static SubjectDecision Decide(
+        List<SubjectCandidate> scored,
+        HashSet<Guid> bound,
+        SubjectOptions options)
     {
         var ordered = scored.OrderByDescending(candidate => candidate.Score).ThenByDescending(candidate => bound.Contains(candidate.Subject.Id))
             .ThenByDescending(candidate => candidate.Subject.LastSeenAt).ToList();

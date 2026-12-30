@@ -434,7 +434,10 @@ public sealed class AfishaCaptureReaderTests
     [InlineData("uz-Latn", "ru", false)]
     [InlineData(null, "uz", false)]
     [InlineData("ru-RU", "ru", true)]
-    public async Task Read_ShouldCheckTheDeclaredArticleLanguage(string? materialLocale, string documentLanguage, bool expected)
+    public async Task Read_ShouldCheckTheDeclaredArticleLanguage(
+        string? materialLocale,
+        string documentLanguage,
+        bool expected)
     {
         string html = Page("", new { title = "Designer fair", type = "EVENT", locale = materialLocale })
             .Replace("lang='ru'", $"lang='{documentLanguage}'", StringComparison.Ordinal);
@@ -473,7 +476,11 @@ public sealed class AfishaCaptureReaderTests
     [InlineData("https://www.afisha.uz/api/materials", "text/html", "<html />", false)]
     [InlineData("https://www.afisha.uz/ru/exhibitions", "text/html", "<html />", true)]
     [InlineData("https://www.afisha.uz/uz/exhibitions", "text/html", "<html />", false)]
-    public void CanRead_ShouldBindOnlyItsPublicHtmlRoutes(string url, string contentType, string body, bool expected)
+    public void CanRead_ShouldBindOnlyItsPublicHtmlRoutes(
+        string url,
+        string contentType,
+        string body,
+        bool expected)
     {
         new AfishaCaptureReader().CanRead(Document(body, url, contentType)).Should().Be(expected);
     }
@@ -656,7 +663,10 @@ public sealed class AfishaCaptureReaderTests
     [InlineData("2026-11-21T10:00:00+05:00", "2026-11-23T18:00:00+05:00", "2026-11-23T18:00:00+05:00")]
     [InlineData("2026-11-21T12:00:00+05:00", "2026-11-21T14:00:00+05:00", null)]
     [InlineData("2026-11-21T17:00:00+05:00", "2026-11-21T13:00:00Z", "2026-11-21T13:00:00Z")]
-    public async Task Read_ShouldDropAScheduleEnd_WhenItIsBeforeTheEventStart(string scheduleStart, string scheduleEnd, string? expected)
+    public async Task Read_ShouldDropAScheduleEnd_WhenItIsBeforeTheEventStart(
+        string scheduleStart,
+        string scheduleEnd,
+        string? expected)
     {
         string html = Page(
             """
@@ -676,7 +686,10 @@ public sealed class AfishaCaptureReaderTests
     [InlineData("2026-11-21T17:00:00+05:00", "2026-11-21", true)]
     [InlineData("2026-11-21", "2026-11-21T14:00:00+05:00", true)]
     [InlineData("2026-11-21T17:00:00+05:00", "2026-11-20", false)]
-    public async Task Read_ShouldKeepAnEnd_WhenItIsNotBeforeTheStart(string start, string end, bool isKept)
+    public async Task Read_ShouldKeepAnEnd_WhenItIsNotBeforeTheStart(
+        string start,
+        string end,
+        bool isKept)
     {
         string html = Page($$"""
             <script type="application/ld+json">{"@type":"Event","startDate":"{{start}}","endDate":"{{end}}"}</script>
@@ -716,7 +729,10 @@ public sealed class AfishaCaptureReaderTests
             : throw new Xunit.Sdk.XunitException(((Result<CaptureReadResult>.Failure)result).Error.Message);
     }
 
-    private static FetchedDocument Document(string html, string url, string contentType = "text/html")
+    private static FetchedDocument Document(
+        string html,
+        string url,
+        string contentType = "text/html")
     {
         return new FetchedDocument
         {
@@ -735,7 +751,11 @@ public sealed class AfishaCaptureReaderTests
         return $"<html lang='ru'><head><link rel='canonical' href='{Article}'></head><body><article><h1>Visible fallback</h1>{extra}</article><script>self.__next_f.push({push})</script></body></html>";
     }
 
-    private static object Schedule(string start, bool exact, string? end = null, string? minimum = null)
+    private static object Schedule(
+        string start,
+        bool exact,
+        string? end = null,
+        string? minimum = null)
     {
         return new
         {

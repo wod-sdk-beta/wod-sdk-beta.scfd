@@ -15,7 +15,10 @@ public static class ContentSourceSpecs
     /// <param name="readMethod">The way the site is read; a page by default.</param>
     /// <param name="name">The source's name; the host when omitted.</param>
     /// <returns>A web specification at <c>https://{host}/</c>, keyed by <see cref="ContentSourceKeys"/>.</returns>
-    public static ContentSourceSpec Web(string host, ContentSourceReadMethod readMethod = ContentSourceReadMethod.Page, string? name = null)
+    public static ContentSourceSpec Web(
+        string host,
+        ContentSourceReadMethod readMethod = ContentSourceReadMethod.Page,
+        string? name = null)
     {
         ArgumentNullException.ThrowIfNull(host);
 
@@ -49,7 +52,10 @@ public static class ContentSourceSpecs
     /// <param name="handle">The account's handle, username or channel id, with or without a leading <c>@</c>.</param>
     /// <param name="name">The source's name; the handle when omitted.</param>
     /// <returns>A specification at the platform's exact address, read by the platform's default method.</returns>
-    public static ContentSourceSpec Platform(PlatformInstanceType platformInstanceType, string handle, string? name = null)
+    public static ContentSourceSpec Platform(
+        PlatformInstanceType platformInstanceType,
+        string handle,
+        string? name = null)
     {
         ArgumentNullException.ThrowIfNull(handle);
 
@@ -59,7 +65,11 @@ public static class ContentSourceSpecs
         return Build(platformInstanceType, handle, PlatformReadMethods.DefaultOf(platformInstanceType), name);
     }
 
-    private static ContentSourceSpec Build(PlatformInstanceType platformInstanceType, string handle, ContentSourceReadMethod readMethod, string? name) => new()
+    private static ContentSourceSpec Build(
+        PlatformInstanceType platformInstanceType,
+        string handle,
+        ContentSourceReadMethod readMethod,
+        string? name) => new()
     {
         Key = ContentSourceKeys.SourceKey(handle),
         ContentPublisherKey = ContentSourceKeys.PublisherKey(handle),

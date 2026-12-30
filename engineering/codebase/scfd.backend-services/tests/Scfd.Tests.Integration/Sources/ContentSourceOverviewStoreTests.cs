@@ -534,7 +534,11 @@ public sealed class ContentSourceOverviewStoreTests
     private static async Task<IReadOnlyList<PostRevisionModel>> Revisions(ContentSourceHost host, Guid post) =>
         (await host.Overview.ListPostRevisionsAsync(post)).ValueOrThrow();
 
-    private static async Task<Guid> RegisterAsync(ContentSourceHost host, string handle = Handle, string? name = null, string? publisher = null) =>
+    private static async Task<Guid> RegisterAsync(
+        ContentSourceHost host,
+        string handle = Handle,
+        string? name = null,
+        string? publisher = null) =>
         (await host.Registry.Declarer(host.Services).DeclareContentSourceAsync(new ContentSourceRegistration
         {
             Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap, name) with { ContentPublisherKey = await host.Registry.Declarer().PublisherKeyAsync(publisher ?? handle) },
@@ -560,8 +564,18 @@ public sealed class ContentSourceOverviewStoreTests
         })).ValueOrThrow();
 
     /// <summary>Writes a run row as the engine leaves it, with the case's status, counters and outcome.</summary>
-    private static async Task<Guid> RunAsync(ContentSourceHost host, Guid pipeline, string kind, string status, string? reason, int captured,
-        int discovered, DateTimeOffset queuedAt, DateTimeOffset? finishedAt, string? outcome = null, string? message = null)
+    private static async Task<Guid> RunAsync(
+        ContentSourceHost host,
+        Guid pipeline,
+        string kind,
+        string status,
+        string? reason,
+        int captured,
+        int discovered,
+        DateTimeOffset queuedAt,
+        DateTimeOffset? finishedAt,
+        string? outcome = null,
+        string? message = null)
     {
         var id = Guid.CreateVersion7(queuedAt);
         await host.ExecuteAsync("""

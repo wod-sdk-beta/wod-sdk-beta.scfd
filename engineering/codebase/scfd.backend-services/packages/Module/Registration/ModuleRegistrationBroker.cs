@@ -19,10 +19,17 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 
 /// <summary>Integrates the registry over the module's store: validates, normalizes and writes its tables.</summary>
 /// <remarks>Duplicates are checked before the insert for a readable error; the unique indexes catch the race.</remarks>
-internal sealed partial class ModuleRegistrationBroker(ScfdDbContext db, IUtcClock clock, IContentPublisherRepository publishers,
-    IContentSourceSettingsRepository settings, IServiceProvider services, SourceReaders readers,
-    IValidator<TenantRegistration> tenantValidator, IValidator<ApiKeyIssue> apiKeyValidator,
-    IValidator<PipelineDeclaration> declarationValidator, IValidator<PipelineUpdate> updateValidator)
+internal sealed partial class ModuleRegistrationBroker(
+    ScfdDbContext db,
+    IUtcClock clock,
+    IContentPublisherRepository publishers,
+    IContentSourceSettingsRepository settings,
+    IServiceProvider services,
+    SourceReaders readers,
+    IValidator<TenantRegistration> tenantValidator,
+    IValidator<ApiKeyIssue> apiKeyValidator,
+    IValidator<PipelineDeclaration> declarationValidator,
+    IValidator<PipelineUpdate> updateValidator)
     : IRegistrationBroker
 {
     /// <summary>Holds PostgreSQL's unique-violation state.</summary>
@@ -73,7 +80,10 @@ internal sealed partial class ModuleRegistrationBroker(ScfdDbContext db, IUtcClo
     }
 
     /// <summary>Saves the pending rows; a raced unique violation maps to <paramref name="conflict"/>.</summary>
-    private async Task<Result<T>> SaveAsync<T>(Func<T> model, Func<AppError> conflict, CancellationToken cancellationToken) where T : notnull
+    private async Task<Result<T>> SaveAsync<T>(
+        Func<T> model,
+        Func<AppError> conflict,
+        CancellationToken cancellationToken) where T : notnull
     {
         try
         {

@@ -22,8 +22,11 @@ public sealed class PostProcessingController(ISender sender, CallerResolver call
     /// <summary>Reads results for a visible post without starting a model call.</summary>
     [HttpGet]
     [Authorize(Policy = ScfdScopeConstants.PostsRead)]
-    public async Task<IActionResult> List(Guid postId, [FromQuery(Name = PostRouteConstants.LimitParameter)] int limit = 50,
-        [FromQuery(Name = PostRouteConstants.ContentSourceIdParameter)] Guid? contentSourceId = null, CancellationToken ct = default)
+    public async Task<IActionResult> List(
+        Guid postId,
+        [FromQuery(Name = PostRouteConstants.LimitParameter)] int limit = 50,
+        [FromQuery(Name = PostRouteConstants.ContentSourceIdParameter)] Guid? contentSourceId = null,
+        CancellationToken ct = default)
     {
         var resolvedCaller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ListPostProcessingQuery(postId, limit, contentSourceId, resolvedCaller), ct);

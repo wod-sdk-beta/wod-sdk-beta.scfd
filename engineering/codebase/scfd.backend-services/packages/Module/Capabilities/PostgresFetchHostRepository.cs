@@ -82,7 +82,12 @@ internal sealed class PostgresFetchHostRepository(
     private static string Stored(FetchHostState state) => JsonSerializer.Serialize(state.Robots, JsonOptionsConstants.Default);
 
     private sealed class Lease(
-        NpgsqlConnection connection, AdvisoryLockLease held, IUtcClock clock, string host, FetchHostState state, string robots)
+        NpgsqlConnection connection,
+        AdvisoryLockLease held,
+        IUtcClock clock,
+        string host,
+        FetchHostState state,
+        string robots)
         : IFetchHostLease, IStoreHostLease
     {
         private string robots = robots;
@@ -135,7 +140,10 @@ internal sealed class PostgresFetchHostRepository(
         }
 
         /// <inheritdoc />
-        public async Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken)
+        public async Task SaveValidatorsAsync(
+            string url,
+            ResponseValidators validators,
+            CancellationToken cancellationToken)
         {
             await using var command = new NpgsqlCommand(
                 """

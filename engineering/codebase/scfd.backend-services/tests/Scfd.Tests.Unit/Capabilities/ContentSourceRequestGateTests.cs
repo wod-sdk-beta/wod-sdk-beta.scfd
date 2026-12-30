@@ -15,7 +15,10 @@ public sealed class ContentSourceRequestGateTests
     [Theory]
     [InlineData(2000, 5000, 5000)]
     [InlineData(10000, 5000, 10000)]
-    public async Task Acquire_ShouldReserveTheLongerOfStepFloorAndHostPace(int hostDelay, int stepDelay, int expected)
+    public async Task Acquire_ShouldReserveTheLongerOfStepFloorAndHostPace(
+        int hostDelay,
+        int stepDelay,
+        int expected)
     {
         var repository = new RecordingFetchHostRepository();
         repository.Lease.State.MinimumDelayMilliseconds = hostDelay;
@@ -150,7 +153,10 @@ public sealed class ContentSourceRequestGateTests
         internal bool IsDisposed { get; private set; }
         public Task SaveAsync(CancellationToken cancellationToken) { Saves++; return Task.CompletedTask; }
         public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task SaveValidatorsAsync(
+            string url,
+            ResponseValidators validators,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
         public ValueTask DisposeAsync() { IsDisposed = true; return ValueTask.CompletedTask; }
     }
 }

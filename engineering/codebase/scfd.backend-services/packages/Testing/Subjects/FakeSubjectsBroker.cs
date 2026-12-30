@@ -56,8 +56,14 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null, string? domain = null,
-        int limit = SubjectRouteConstants.DefaultSearchLimit, string? cursor = null, CancellationToken cancellationToken = default)
+    public async Task<Result<CursorPage<SubjectSummaryModel>>> SearchAsync(
+        string? query,
+        int? year,
+        SubjectType? subjectType = null,
+        string? domain = null,
+        int limit = SubjectRouteConstants.DefaultSearchLimit,
+        string? cursor = null,
+        CancellationToken cancellationToken = default)
     {
         string? text = SubjectQueryRules.Text(query), type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
@@ -133,8 +139,13 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid subjectId, int? year = null, SubjectRoleType? role = null,
-        int limit = SubjectRouteConstants.DefaultPostsLimit, string? cursor = null, CancellationToken cancellationToken = default)
+    public async Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(
+        Guid subjectId,
+        int? year = null,
+        SubjectRoleType? role = null,
+        int limit = SubjectRouteConstants.DefaultPostsLimit,
+        string? cursor = null,
+        CancellationToken cancellationToken = default)
     {
         string? kept = role?.ToString().ToLowerInvariant();
 
@@ -162,8 +173,12 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(DateOnly from, DateOnly to, string? domain = null,
-        SubjectType? subjectType = null, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(
+        DateOnly from,
+        DateOnly to,
+        string? domain = null,
+        SubjectType? subjectType = null,
+        CancellationToken cancellationToken = default)
     {
         string? type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
@@ -187,8 +202,12 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     }
 
     /// <inheritdoc />
-    public async Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(string? cursor = null, int limit = SubjectRouteConstants.DefaultEventsLimit,
-        SubjectType? subjectType = null, string? domain = null, CancellationToken cancellationToken = default)
+    public async Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(
+        string? cursor = null,
+        int limit = SubjectRouteConstants.DefaultEventsLimit,
+        SubjectType? subjectType = null,
+        string? domain = null,
+        CancellationToken cancellationToken = default)
     {
         string? type = subjectType?.ToString().ToLowerInvariant(), key = SubjectQueryRules.Normalize(domain);
 
@@ -321,16 +340,25 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
     private static bool IsMatch<TEnum>(string? wanted, TEnum value) where TEnum : struct, Enum =>
         wanted is null || string.Equals(wanted, value.ToString(), StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsAfter(SubjectSeed subject, DateTimeOffset seen, Guid subjectId) =>
+    private static bool IsAfter(
+        SubjectSeed subject,
+        DateTimeOffset seen,
+        Guid subjectId) =>
         subject.SeenAtUtc < seen || subject.SeenAtUtc == seen && string.CompareOrdinal(subject.Id.ToString("N"), subjectId.ToString("N")) > 0;
 
-    private static bool IsBefore(BoundPost post, string key, Guid postId)
+    private static bool IsBefore(
+        BoundPost post,
+        string key,
+        Guid postId)
     {
         int order = string.CompareOrdinal(post.SortKey, key);
         return order < 0 || order == 0 && string.CompareOrdinal(post.Model.PostId.ToString("N"), postId.ToString("N")) < 0;
     }
 
-    private static SubjectEvent Event(SubjectSeed subject, SubjectEventType type, OccurrenceModel? occurrence) => new()
+    private static SubjectEvent Event(
+        SubjectSeed subject,
+        SubjectEventType type,
+        OccurrenceModel? occurrence) => new()
     {
         EventId = Guid.CreateVersion7(subject.SeenAtUtc), Type = type, OccurredAtUtc = subject.SeenAtUtc, 
         SubjectId = subject.Id, SubjectType = subject.SubjectType, Name = subject.Name, PrimaryDomain = subject.PrimaryDomain, Status = subject.Status,
@@ -352,9 +380,16 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
         return true;
     }
 
-    private static string PostsCursor(Guid subjectId, Guid postId, string key) => PageTokenMapper.Encode([subjectId, postId, key]);
+    private static string PostsCursor(
+        Guid subjectId,
+        Guid postId,
+        string key) => PageTokenMapper.Encode([subjectId, postId, key]);
 
-    private static bool TryPostsCursor(Guid subjectId, string? cursor, out string? key, out Guid postId)
+    private static bool TryPostsCursor(
+        Guid subjectId,
+        string? cursor,
+        out string? key,
+        out Guid postId)
     {
         key = null;
         postId = Guid.Empty;
@@ -369,6 +404,10 @@ public sealed class FakeSubjectsBroker(IRegistrationBroker registry, FakePostBro
         return true;
     }
 
-    private sealed record BoundPost(SubjectPostModel Model, string SortKey, IReadOnlyList<Guid> ContentSources, int[] Years,
+    private sealed record BoundPost(
+        SubjectPostModel Model,
+        string SortKey,
+        IReadOnlyList<Guid> ContentSources,
+        int[] Years,
         DateTimeOffset? GoneAt);
 }

@@ -123,7 +123,10 @@ public sealed class ContentPackageSyncLockTests
         return new World(database, first, second, olxSourceId, identities);
     }
 
-    private static async Task AssertOutcomeAsync(World world, Result change, Result<ContentPackageSyncSummary> sync)
+    private static async Task AssertOutcomeAsync(
+        World world,
+        Result change,
+        Result<ContentPackageSyncSummary> sync)
     {
         var connectionString = world.ConnectionString;
 
@@ -143,7 +146,12 @@ public sealed class ContentPackageSyncLockTests
     }
 
     /// <summary>Holds two hosts over one database: the first has synced, the second loads one more package.</summary>
-    private sealed class World(TestDatabase database, SyncHost first, SyncHost second, Guid olxSourceId, string[] identities) : IAsyncDisposable
+    private sealed class World(
+        TestDatabase database,
+        SyncHost first,
+        SyncHost second,
+        Guid olxSourceId,
+        string[] identities) : IAsyncDisposable
     {
         internal string ConnectionString => database.ConnectionString;
 

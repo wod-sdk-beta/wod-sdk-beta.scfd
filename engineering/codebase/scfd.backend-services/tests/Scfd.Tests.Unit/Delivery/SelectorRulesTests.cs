@@ -69,7 +69,10 @@ public sealed class SelectorRulesTests
 
     [Theory]
     [MemberData(nameof(Refusals))]
-    public void Validate_ShouldRefuse(string reason, SubscriptionSelector selector, string expected)
+    public void Validate_ShouldRefuse(
+        string reason,
+        SubscriptionSelector selector,
+        string expected)
     {
         var problem = Validate(selector);
 
@@ -211,7 +214,10 @@ public sealed class SelectorRulesTests
     [InlineData("style-fashionable", "style-fashion", false)]
     [InlineData("style", "style-fashion", false)]
     [InlineData("style-fashion", "style-fashion/beauty", false)]
-    public void AtOrUnder_ShouldRespectPathBoundaries(string node, string key, bool expected)
+    public void AtOrUnder_ShouldRespectPathBoundaries(
+        string node,
+        string key,
+        bool expected)
     {
         SelectorRules.IsAtOrUnder(node, key).Should().Be(expected);
     }

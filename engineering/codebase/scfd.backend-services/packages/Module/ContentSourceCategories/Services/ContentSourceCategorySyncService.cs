@@ -54,7 +54,9 @@ internal sealed class ContentSourceCategorySyncService(IContentSourceCategoryRep
         return Result<ContentSourceCategorySyncOutcome>.Ok(new() { Added = range.InsertedIds.Count, Updated = range.Updated });
     }
 
-    private static List<ContentSourceCategoryEntity> InputsOf<TExternal>(ContentSourceEntity source, string categorySetKey,
+    private static List<ContentSourceCategoryEntity> InputsOf<TExternal>(
+        ContentSourceEntity source,
+        string categorySetKey,
         DateTimeOffset now)
         where TExternal : struct, Enum =>
     [

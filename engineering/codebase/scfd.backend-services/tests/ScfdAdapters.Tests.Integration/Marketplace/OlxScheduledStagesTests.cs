@@ -332,7 +332,10 @@ public sealed class OlxScheduledStagesTests
             && listing.StopReasonType == RunReasonType.SourceOutcome && listing.FetchOutcomeType == FetchOutcomeType.Blocked);
     }
 
-    private static async Task<RunModel> RunOfAsync(SetupHost host, Guid pipelineId, WorkType type)
+    private static async Task<RunModel> RunOfAsync(
+        SetupHost host,
+        Guid pipelineId,
+        WorkType type)
     {
         var listed = await host.ValueAsync<IRunBroker, IReadOnlyList<RunModel>>(runs => runs.ListAsync([pipelineId], 50));
         var newest = listed.First(run => run.Type == type);

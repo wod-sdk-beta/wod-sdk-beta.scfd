@@ -45,6 +45,10 @@ internal static class OlxPages
     /// <param name="id">The ad's OLX id.</param>
     /// <param name="district">The district the flat is in.</param>
     /// <param name="amount">The price in conventional units.</param>
-    internal static string Ad(string url, string id, string district, int amount) =>
+    internal static string Ad(
+        string url,
+        string id,
+        string district,
+        int amount) =>
         RecordedOrigin.Recorded("olx-ad", ("url", url), ("id", id), ("district", district), ("amount", $"{amount}"));
 }

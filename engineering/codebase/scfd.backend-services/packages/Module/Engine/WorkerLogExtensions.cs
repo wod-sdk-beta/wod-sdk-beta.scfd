@@ -13,12 +13,18 @@ internal static partial class WorkerLogExtensions
     /// <param name="workerType">The worker's type name.</param>
     /// <param name="settingKey">The setting that reads false.</param>
     [LoggerMessage(EventId = 1001, Level = LogLevel.Information, Message = "{WorkerType} is off: {SettingKey} is false on this host")]
-    public static partial void WorkerSwitchedOff(this ILogger logger, string workerType, string settingKey);
+    public static partial void WorkerSwitchedOff(
+        this ILogger logger,
+        string workerType,
+        string settingKey);
 
     /// <summary>Logs a worker that stays off because the host does not compose a service it needs.</summary>
     /// <param name="logger">The worker's logger.</param>
     /// <param name="workerType">The worker's type name.</param>
     /// <param name="dependencyType">The type name of the missing service.</param>
     [LoggerMessage(EventId = 1002, Level = LogLevel.Information, Message = "{WorkerType} is off: the host composes no {DependencyType}")]
-    public static partial void WorkerDependencyMissed(this ILogger logger, string workerType, string dependencyType);
+    public static partial void WorkerDependencyMissed(
+        this ILogger logger,
+        string workerType,
+        string dependencyType);
 }

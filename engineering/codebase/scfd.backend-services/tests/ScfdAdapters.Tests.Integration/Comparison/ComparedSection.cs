@@ -46,7 +46,10 @@ internal sealed class ComparedSection : IAsyncDisposable
     /// <param name="pair">The source and its two brokers.</param>
     /// <param name="createOrigin">Builds an origin.</param>
     /// <param name="play">The scenario.</param>
-    internal static async Task<(T Engine, T Typed)> PlayAsync<T>(BrokerPair pair, Func<RecordedOrigin> createOrigin, Func<ComparedSection, Task<T>> play)
+    internal static async Task<(T Engine, T Typed)> PlayAsync<T>(
+        BrokerPair pair,
+        Func<RecordedOrigin> createOrigin,
+        Func<ComparedSection, Task<T>> play)
     {
         async Task<T> PlayOneAsync(bool isTyped)
         {
@@ -64,7 +67,10 @@ internal sealed class ComparedSection : IAsyncDisposable
     /// <param name="pair">The source and its two brokers.</param>
     /// <param name="isTyped">Whether the typed broker takes the enumerate and detail steps over.</param>
     /// <param name="origin">The origin.</param>
-    internal static async Task<ComparedSection> StartAsync(BrokerPair pair, bool isTyped, RecordedOrigin origin)
+    internal static async Task<ComparedSection> StartAsync(
+        BrokerPair pair,
+        bool isTyped,
+        RecordedOrigin origin)
     {
         var section = new ComparedSection(origin);
         section.Host = await SetupHost.StartAsync(new SkippingClock(), services =>
@@ -174,7 +180,10 @@ internal sealed class ComparedSection : IAsyncDisposable
     public ValueTask DisposeAsync() => Host.DisposeAsync();
 
     /// <summary>Puts the typed broker in its place, and keeps what every step returns and asks the fetch for.</summary>
-    private void Record(IServiceCollection services, BrokerPair pair, bool isTyped)
+    private void Record(
+        IServiceCollection services,
+        BrokerPair pair,
+        bool isTyped)
     {
         ServiceDescriptor[] held = [.. services.Where(item => item.ServiceType == typeof(IStepBroker))];
         services.RemoveAll<IStepBroker>();
@@ -206,7 +215,10 @@ internal sealed class ComparedSection : IAsyncDisposable
         public bool ShouldResumeAfterRateLimit => inner.ShouldResumeAfterRateLimit;
 
         /// <inheritdoc />
-        public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
+        public async Task<StepResult> ExecuteAsync(
+            StepItem item,
+            IStepContext context,
+            CancellationToken cancellationToken = default)
         {
             var result = await inner.ExecuteAsync(item, context, cancellationToken);
             steps.Add((item, result));

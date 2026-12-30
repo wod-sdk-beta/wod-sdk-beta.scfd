@@ -7,7 +7,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Delivery;
 /// <param name="ContentSourceId">The source the link was read from.</param>
 /// <param name="ContentPublisherId">The content publisher of that source.</param>
 /// <param name="Url">The link's URL.</param>
-public sealed record SelectorLink(Guid LinkId, Guid ContentSourceId, Guid ContentPublisherId, string Url);
+public sealed record SelectorLink(
+    Guid LinkId,
+    Guid ContentSourceId,
+    Guid ContentPublisherId,
+    string Url);
 
 /// <summary>Represents a pipeline a selector's section ref names, with the links it found.</summary>
 /// <param name="PipelineId">The pipeline's identifier.</param>

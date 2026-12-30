@@ -9,12 +9,18 @@ namespace Be.Analyzers.Tests.Unit;
 /// <summary>Runs one analyzer over a snippet, its rules switched on, with the given options and extra files.</summary>
 internal static class AnalyzerRun
 {
-    internal static Task<ImmutableArray<Diagnostic>> OfAsync(DiagnosticAnalyzer analyzer, string code, params (string Key, string Value)[] options) =>
+    internal static Task<ImmutableArray<Diagnostic>> OfAsync(
+        DiagnosticAnalyzer analyzer,
+        string code,
+        params (string Key, string Value)[] options) =>
         WithFilesAsync(analyzer, code, [], options);
 
     /// <summary>Runs the analyzer with extra files; named apart, so a file list never reads as options.</summary>
     internal static Task<ImmutableArray<Diagnostic>> WithFilesAsync(
-        DiagnosticAnalyzer analyzer, string code, (string Path, string Text)[] files, params (string Key, string Value)[] options)
+        DiagnosticAnalyzer analyzer,
+        string code,
+        (string Path, string Text)[] files,
+        params (string Key, string Value)[] options)
     {
         var parse = new CSharpParseOptions(documentationMode: DocumentationMode.Diagnose);
         var compilation = CSharpCompilation.Create("Sample", [CSharpSyntaxTree.ParseText(code, parse)],

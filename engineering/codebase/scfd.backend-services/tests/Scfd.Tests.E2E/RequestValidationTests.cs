@@ -31,7 +31,10 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
 
     [Theory]
     [MemberData(nameof(Tenants))]
-    public Task Tenant_ShouldNameEachField_WhenItsBodyIsNotValid(string body, string fields, string operand) =>
+    public Task Tenant_ShouldNameEachField_WhenItsBodyIsNotValid(
+        string body,
+        string fields,
+        string operand) =>
         RefusesAsync(HttpMethod.Post, "/api/tenants", body, fields, operand);
 
     [Fact]
@@ -70,7 +73,10 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
 
     [Theory]
     [MemberData(nameof(Pipelines))]
-    public Task Pipeline_ShouldNameEachField_WhenItsBodyIsNotValid(string body, string fields, string operand)
+    public Task Pipeline_ShouldNameEachField_WhenItsBodyIsNotValid(
+        string body,
+        string fields,
+        string operand)
     {
         var declaration = JsonNode.Parse(body)!.AsObject();
         declaration["contentSourceId"] = Guid.NewGuid();
@@ -124,7 +130,11 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
 
     [Theory]
     [MemberData(nameof(Posts))]
-    public Task PostBody_ShouldNameEachField_WhenItIsNotValid(string path, string body, string fields, string operand) =>
+    public Task PostBody_ShouldNameEachField_WhenItIsNotValid(
+        string path,
+        string body,
+        string fields,
+        string operand) =>
         RefusesAsync(HttpMethod.Post, path, body, fields, operand, at: fields.StartsWith("set ", StringComparison.Ordinal) ? 1 : 0);
 
     [Fact]
@@ -190,7 +200,11 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
     [InlineData("POST", "/api/pipelines", """{"contentSourceId":"5d1c5f0e-4e0a-4d0e-9a55-0d6b6a1c7c11","limits":{"maxPages":"x"}}""", "limits.maxPages")]
     [InlineData("PUT", "/api/pipelines/5d1c5f0e-4e0a-4d0e-9a55-0d6b6a1c7c11", """{"scope":{},"schedules":{}}""", "schedules")]
     [InlineData("POST", "/api/runs", """{"pipelineId":"5d1c5f0e-4e0a-4d0e-9a55-0d6b6a1c7c11","type":99}""", "type")]
-    public async Task UnreadableBody_ShouldAnswerTheSameShape(string method, string path, string? body, string property)
+    public async Task UnreadableBody_ShouldAnswerTheSameShape(
+        string method,
+        string path,
+        string? body,
+        string property)
     {
         foreach (var language in Languages)
         {
@@ -225,7 +239,10 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
 
     [Theory]
     [MemberData(nameof(PostSearches))]
-    public Task PostSearch_ShouldNameEachQueryParameter_WhenItIsNotValid(string query, string fields, string operand) =>
+    public Task PostSearch_ShouldNameEachQueryParameter_WhenItIsNotValid(
+        string query,
+        string fields,
+        string operand) =>
         RefusesAsync(HttpMethod.Get, "/api/_test/post-search?" + query, null, fields, operand);
 
     /// <summary>The subject reads a filter is refused for, with its query string.</summary>
@@ -247,7 +264,10 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
 
     [Theory]
     [MemberData(nameof(SubjectReads))]
-    public Task SubjectRead_ShouldNameEachQueryParameter_WhenItIsNotValid(string read, string fields, string operand) =>
+    public Task SubjectRead_ShouldNameEachQueryParameter_WhenItIsNotValid(
+        string read,
+        string fields,
+        string operand) =>
         RefusesAsync(HttpMethod.Get, "/api/subjects" + read, null, fields, operand);
 
     [Fact]
@@ -269,7 +289,13 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
 
     private static readonly string?[] Languages = [null, "ru", "uz"];
 
-    private async Task RefusesAsync(HttpMethod method, string path, string? body, string fields, string operand, int at = 0)
+    private async Task RefusesAsync(
+        HttpMethod method,
+        string path,
+        string? body,
+        string fields,
+        string operand,
+        int at = 0)
     {
         var expected = fields.Split('|').Select(field => (Property: field[..field.LastIndexOf(' ')], Code: field[(field.LastIndexOf(' ') + 1)..])).ToList();
 
@@ -309,7 +335,11 @@ public sealed partial class RequestValidationTests(ScfdApiFixture fixture)
         return (await Shared.ApiResponses.DataAsync(response)).GetProperty("id").GetString()!;
     }
 
-    private async Task<JsonElement> ProblemAsync(HttpMethod method, string path, string? body, string? language)
+    private async Task<JsonElement> ProblemAsync(
+        HttpMethod method,
+        string path,
+        string? body,
+        string? language)
     {
         using var client = fixture.CreateClient(ScfdApiFixture.OperatorKey);
         using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : Json(body) };

@@ -46,7 +46,10 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     }
 
     /// <inheritdoc />
-    public async Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default)
+    public async Task<Result<RunModel>> StartAsync(
+        Guid pipelineId,
+        WorkType kind = WorkType.Capture,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (startValidator.Check(new StartRunRequest { PipelineId = pipelineId, Type = kind }) is { } invalid)
@@ -113,7 +116,9 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(IReadOnlyCollection<Guid> pipelineIds, int limit,
+    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(
+        IReadOnlyCollection<Guid> pipelineIds,
+        int limit,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -141,7 +146,10 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(Guid contentSourceId, ContentSourceRunQuery query, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(
+        Guid contentSourceId,
+        ContentSourceRunQuery query,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(query);
@@ -263,7 +271,10 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     }
 
     /// <inheritdoc />
-    public async Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool isPaused, CancellationToken cancellationToken = default)
+    public async Task<Result<PipelineModel>> SetPausedAsync(
+        Guid pipelineId,
+        bool isPaused,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
@@ -307,7 +318,10 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourceHealthModel>> SetReadingPaceAsync(Guid contentSourceId, int minDelayMs, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceHealthModel>> SetReadingPaceAsync(
+        Guid contentSourceId,
+        int minDelayMs,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
@@ -331,7 +345,10 @@ public sealed class FakeRunBroker(FakeRegistrationBroker registry, IUtcClock clo
     }
 
     /// <summary>Builds a source's host health with the seeded pause; the fake's hosts never fail on their own.</summary>
-    internal async Task<ContentSourceHealthModel> HealthAsync(ContentSourceModel source, DateTimeOffset now, CancellationToken cancellationToken)
+    internal async Task<ContentSourceHealthModel> HealthAsync(
+        ContentSourceModel source,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         var pipelines = await registry.ListPipelinesAsync(cancellationToken) is Result<IReadOnlyList<PipelineModel>>.Success { Value: var all }
             ? all.Where(pipeline => pipeline.ContentSourceId == source.Id).Select(pipeline => pipeline.Id).ToHashSet()

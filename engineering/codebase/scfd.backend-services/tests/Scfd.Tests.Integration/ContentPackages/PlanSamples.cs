@@ -69,7 +69,10 @@ internal static class PlanSamples
         public string StepKey => "list";
 
         /// <inheritdoc />
-        public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default) =>
+        public Task<StepResult> ExecuteAsync(
+            StepItem item,
+            IStepContext context,
+            CancellationToken cancellationToken = default) =>
             Task.FromResult(new StepResult { OutcomeType = FetchOutcomeType.Ok });
     }
 
@@ -93,7 +96,10 @@ internal static class PlanSamples
         };
 
         /// <inheritdoc />
-        public Result ValidatePipeline(ContentSourceModel source, PipelineScope scope, PipelineLimits limits) =>
+        public Result ValidatePipeline(
+            ContentSourceModel source,
+            PipelineScope scope,
+            PipelineLimits limits) =>
             limits.MaxPages > 50 ? Result.Fail(RegistrationErrors.Invalid("The site lists 50 pages.")) : Result.Ok();
     }
 }

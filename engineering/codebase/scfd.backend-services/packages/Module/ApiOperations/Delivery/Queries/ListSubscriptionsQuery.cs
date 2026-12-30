@@ -5,4 +5,7 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Delivery.Queries;
 
-internal sealed record ListSubscriptionsQuery(Guid? TenantId, string? Catalog, Caller? Caller) : IQuery<AppResult<IReadOnlyList<SubscriptionModel>>>;
+internal sealed record ListSubscriptionsQuery(
+    Guid? TenantId,
+    string? Catalog,
+    Caller? Caller) : IQuery<AppResult<IReadOnlyList<SubscriptionModel>>>;

@@ -8,8 +8,13 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 internal static class SyntheticResponseFactory
 {
     /// <summary>Builds an empty answer and records its outcome on the request.</summary>
-    internal static HttpResponseMessage Create(HttpRequestMessage request, FetchOutcomeType outcome, HttpStatusCode status,
-        LocalizableText message, TimeSpan? retryAfter = null, ChallengeType? challenge = null)
+    internal static HttpResponseMessage Create(
+        HttpRequestMessage request,
+        FetchOutcomeType outcome,
+        HttpStatusCode status,
+        LocalizableText message,
+        TimeSpan? retryAfter = null,
+        ChallengeType? challenge = null)
     {
         request.Options.Set(SourceFetchMetadata.ResponseKey, new(outcome, challenge, retryAfter, message));
         var response = new HttpResponseMessage(status) { RequestMessage = request, Content = new ByteArrayContent([]) };
@@ -21,7 +26,10 @@ internal static class SyntheticResponseFactory
 
     /// <summary>Answers a fetch whose page was not asked for with the wait until it may be.</summary>
     /// <remarks>Described in <c>sources/Collection/README.md</c> § Fetching.</remarks>
-    internal static HttpResponseMessage NotAsked(HttpRequestMessage request, TimeSpan wait, LocalizableText message)
+    internal static HttpResponseMessage NotAsked(
+        HttpRequestMessage request,
+        TimeSpan wait,
+        LocalizableText message)
     {
         var response = Create(request, FetchOutcomeType.FetchTimeout, HttpStatusCode.RequestTimeout, message, wait);
         request.Options.Set(SourceFetchMetadata.ResponseKey, new(FetchOutcomeType.FetchTimeout, RetryAfter: wait, Message: message, IsDeferred: true));
@@ -30,7 +38,10 @@ internal static class SyntheticResponseFactory
     }
 
     /// <summary>Answers a request the host's pause stops with the outcome that set it; null when open.</summary>
-    internal static HttpResponseMessage? Paused(HttpRequestMessage request, FetchHostState state, DateTimeOffset now)
+    internal static HttpResponseMessage? Paused(
+        HttpRequestMessage request,
+        FetchHostState state,
+        DateTimeOffset now)
     {
         var pausedUntil = WaitRules.Later(state.PausedUntil, state.RetryAfterUntil);
 

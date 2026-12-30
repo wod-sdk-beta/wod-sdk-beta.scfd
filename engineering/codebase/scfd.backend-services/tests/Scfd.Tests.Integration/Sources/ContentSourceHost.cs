@@ -22,7 +22,11 @@ using WoD.Sdk.Beta.Be.Scfd.Tenants;
 namespace Scfd.Tests.Integration.Sources;
 
 /// <summary>Module with posts, delivery, the engine (no worker) and the Sources reads over a fresh database.</summary>
-internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock) : IAsyncDisposable
+internal sealed class ContentSourceHost(
+    ServiceProvider services,
+    AsyncServiceScope scope,
+    TestDatabase database,
+    FakeTimeProvider clock) : IAsyncDisposable
 {
     internal string ConnectionString => database.ConnectionString;
     internal FakeTimeProvider Clock { get; } = clock;
@@ -71,7 +75,10 @@ internal sealed class ContentSourceHost(ServiceProvider services, AsyncServiceSc
         return (T)(await command.ExecuteScalarAsync())!;
     }
 
-    internal Capture Capture(string handle, string key, string text) => new()
+    internal Capture Capture(
+        string handle,
+        string key,
+        string text) => new()
     {
         ExternalKey = key, Url = $"https://{handle}/{key}", RequestUrl = $"https://{handle}/{key}", FinalUrl = $"https://{handle}/{key}",
         CapturedAtUtc = Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(text), ContentProjection = text, HttpStatus = 200, ContentType = "text/html",

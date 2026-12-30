@@ -9,7 +9,10 @@ internal static class IntegrationValidation
             && uri.UserInfo.Length == 0 && uri.Host.Length > 0;
     }
 
-    internal static bool TryOrigin(string value, out Uri origin, bool requireHttps = false)
+    internal static bool TryOrigin(
+        string value,
+        out Uri origin,
+        bool requireHttps = false)
     {
         if (Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) && IsWeb(uri)
             && (!requireHttps || uri.Scheme == "https") && uri.AbsolutePath == "/"

@@ -31,7 +31,10 @@ public sealed class GenericSourceAdapterTests
         adapter.CanServe(Source("https://t.me/anons", ContentSourceReadMethod.Sitemap, PlatformInstanceType.Telegram)).Should().BeFalse();
     }
 
-    private static ContentSourceModel Source(string url, ContentSourceReadMethod readMethod, PlatformInstanceType platformInstanceType = PlatformInstanceType.Other) => new()
+    private static ContentSourceModel Source(
+        string url,
+        ContentSourceReadMethod readMethod,
+        PlatformInstanceType platformInstanceType = PlatformInstanceType.Other) => new()
     {
         Id = Guid.NewGuid(), Key = "mstar_uz", Name = "mstar.uz", ContentPublisherId = Guid.CreateVersion7(),
         PlatformInstanceType = platformInstanceType, Url = new Uri(url), ReadMethod = readMethod,

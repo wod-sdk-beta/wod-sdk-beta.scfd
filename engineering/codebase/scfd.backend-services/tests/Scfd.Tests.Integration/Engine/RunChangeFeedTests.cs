@@ -190,7 +190,10 @@ public sealed class RunChangeFeedTests
         lane.Host.ExecuteAsync("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
             + "WHERE datname = current_database() AND query LIKE 'LISTEN %scfd_run_changed%'");
 
-    private static async Task ReadRunsAsync(Lane lane, ConcurrentDictionary<Guid, byte> known, CancellationToken cancellationToken)
+    private static async Task ReadRunsAsync(
+        Lane lane,
+        ConcurrentDictionary<Guid, byte> known,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -230,7 +233,11 @@ public sealed class RunChangeFeedTests
         return reader.Current;
     }
 
-    private static async Task InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid runId, Guid pipelineId)
+    private static async Task InsertAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid runId,
+        Guid pipelineId)
     {
         await using var command = new NpgsqlCommand(InsertRun, connection, transaction);
         command.Parameters.AddWithValue("id", runId);
@@ -243,7 +250,12 @@ public sealed class RunChangeFeedTests
     {
         private readonly PostgresRunChangeFeed feed;
 
-        private Lane(EngineHost host, PostgresRunChangeFeed feed, Guid pipelineId, Guid contentSourceId, Collector collector)
+        private Lane(
+            EngineHost host,
+            PostgresRunChangeFeed feed,
+            Guid pipelineId,
+            Guid contentSourceId,
+            Collector collector)
         {
             Host = host;
             this.feed = feed;
@@ -316,7 +328,10 @@ public sealed class RunChangeFeedTests
                 return [.. items];
         }
 
-        internal async Task<RunChange?> WaitForAsync(Func<RunChange, bool> match, TimeSpan within, Action? onPoll = null)
+        internal async Task<RunChange?> WaitForAsync(
+            Func<RunChange, bool> match,
+            TimeSpan within,
+            Action? onPoll = null)
         {
             var clock = Stopwatch.StartNew();
             while (clock.Elapsed < within)

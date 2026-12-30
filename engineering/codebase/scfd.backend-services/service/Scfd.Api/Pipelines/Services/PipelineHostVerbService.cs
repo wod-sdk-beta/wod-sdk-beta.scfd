@@ -15,7 +15,11 @@ namespace Scfd.Api.Pipelines.Services;
 internal static class PipelineHostVerbService
 {
     /// <summary>Lists each host lane with its pause and its host's pause and Retry-After.</summary>
-    internal static async Task<object> HostsAsync(IRunBroker runs, IServiceProvider services, TextWriter error, CancellationToken ct)
+    internal static async Task<object> HostsAsync(
+        IRunBroker runs,
+        IServiceProvider services,
+        TextWriter error,
+        CancellationToken ct)
     {
         var now = services.GetRequiredService<IUtcClock>().UtcNow;
         var lanes = new Dictionary<(string Host, string Lane), HostHealthModel>();
@@ -83,7 +87,11 @@ internal static class PipelineHostVerbService
     }
 
     /// <summary>Lifts a host's pause through <see cref="ScfdEngine.UnpauseHostAsync"/>.</summary>
-    internal static async Task<object> UnpauseHostAsync(ScfdEngine engine, PipelinesRequest request, TextWriter error, CancellationToken ct)
+    internal static async Task<object> UnpauseHostAsync(
+        ScfdEngine engine,
+        PipelinesRequest request,
+        TextWriter error,
+        CancellationToken ct)
     {
         var before = (await engine.UnpauseHostAsync(request.Host!, request.Lane, ct)).ValueOrRefuse();
         var now = before.AtUtc;
@@ -151,7 +159,11 @@ internal static class PipelineHostVerbService
         };
     }
 
-    internal static async Task<object> PaceAsync(IRegistrationBroker registry, IRunBroker runs, PipelinesRequest request, TextWriter error,
+    internal static async Task<object> PaceAsync(
+        IRegistrationBroker registry,
+        IRunBroker runs,
+        PipelinesRequest request,
+        TextWriter error,
         CancellationToken ct)
     {
         var source = Resolve(await ReadContentSourcesAsync(registry, ct), request.ContentSource!);

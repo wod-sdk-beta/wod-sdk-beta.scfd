@@ -60,7 +60,10 @@ public sealed class CraftfairCaptureReaderTests
     [InlineData("30 December - 2 January, 2027", "2026-12-30", "2027-01-02")]
     [InlineData("30 November - 2 November, 2026", null, null)]
     [InlineData("28 February - 2 March", null, null)]
-    public async Task Read_ShouldKeepEventDatesThatCrossAMonthOrYearEnd(string rawDates, string? start, string? end)
+    public async Task Read_ShouldKeepEventDatesThatCrossAMonthOrYearEnd(
+        string rawDates,
+        string? start,
+        string? end)
     {
         Capture capture = (await Read(Page(rawDates))).Captures.Single();
         JsonElement node = capture.Structured.Single();
@@ -184,7 +187,10 @@ public sealed class CraftfairCaptureReaderTests
     [InlineData("https://craftfair.uz/events-preview", "text/html", false)]
     [InlineData("https://craftfair.uz.attacker.example/events", "text/html", false)]
     [InlineData("https://craftfair.uz/events", "application/xml", false)]
-    public void CanRead_ShouldBindOnlyPublicEventHtml(string url, string contentType, bool expected)
+    public void CanRead_ShouldBindOnlyPublicEventHtml(
+        string url,
+        string contentType,
+        bool expected)
     {
         new CraftfairCaptureReader().CanRead(Document("<html />", url, contentType)).Should().Be(expected);
     }
@@ -197,7 +203,10 @@ public sealed class CraftfairCaptureReaderTests
             : throw new Xunit.Sdk.XunitException(((Result<CaptureReadResult>.Failure)result).Error.Message);
     }
 
-    private static FetchedDocument Document(string html, string url, string contentType = "text/html") => new()
+    private static FetchedDocument Document(
+        string html,
+        string url,
+        string contentType = "text/html") => new()
     {
         RequestUrl = new Uri(url), FinalUrl = new Uri(url), StatusCode = 200, ContentType = contentType,
         Body = Encoding.UTF8.GetBytes(html), FetchedAtUtc = new DateTimeOffset(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),

@@ -14,7 +14,12 @@ internal static class SourceResponseExtensions
     /// <param name="asked">The URL the fetch was asked for.</param>
     /// <param name="landed">The URL the reply is for.</param>
     /// <param name="body">The decoded body, or none when it is not judged.</param>
-    internal static ChallengeVerdict? FindChallenge(this HttpResponseMessage response, IChallengeDetector challenges, Uri asked, Uri landed, byte[] body) =>
+    internal static ChallengeVerdict? FindChallenge(
+        this HttpResponseMessage response,
+        IChallengeDetector challenges,
+        Uri asked,
+        Uri landed,
+        byte[] body) =>
         challenges.Detect(new ChallengeProbe
         {
             RequestUri = asked,

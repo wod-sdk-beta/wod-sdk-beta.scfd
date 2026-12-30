@@ -49,7 +49,10 @@ public sealed class FetchHostGateTests
     [InlineData("/", "/", false)]
     [InlineData("/", "/", true)]
     [InlineData("/robots.txt?again", "/robots.txt", false)]
-    public async Task Read_ShouldFollowARobotsRedirectOverTheRoute_AndRenderOnlyThePage(string location, string path, bool isAllowed)
+    public async Task Read_ShouldFollowARobotsRedirectOverTheRoute_AndRenderOnlyThePage(
+        string location,
+        string path,
+        bool isAllowed)
     {
         var target = new Uri(TestRegistry.Ad("1"), path);
         host.Transport.SendOverride = (request, _) =>

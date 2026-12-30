@@ -13,8 +13,14 @@ namespace WoD.Sdk.Beta.Be.Scfd.Pipelines;
 /// <param name="Pending">The open checkpoint pages or discoveries queued for a details capture, when counted.</param>
 /// <param name="Failed">The failed details captures, parked included; null outside Post FollowUp Capture.</param>
 /// <param name="Runs">Recent runs of this stage, latest first.</param>
-public sealed record PipelineStageModel(WorkType Type, bool IsAvailable, ScheduleModel? Schedule,
-    PipelineStageOptions Options, long? Pending, long? Failed, IReadOnlyList<RunModel> Runs)
+public sealed record PipelineStageModel(
+    WorkType Type,
+    bool IsAvailable,
+    ScheduleModel? Schedule,
+    PipelineStageOptions Options,
+    long? Pending,
+    long? Failed,
+    IReadOnlyList<RunModel> Runs)
 {
     /// <summary>Gets the values the stage's settings accept.</summary>
     public PipelineStageLimits Limits { get; init; } = PipelineStageLimits.Of(Type);

@@ -12,7 +12,10 @@ namespace ScfdAdapters.Tests.Integration.Comparison;
 /// <param name="adapterKey">The key of the adapter whose steps the broker takes over.</param>
 /// <param name="stepKey">The step, <c>enumerate</c> or <c>detail</c>.</param>
 /// <param name="broker">The collection broker.</param>
-internal sealed class CollectionStepBroker(string adapterKey, string stepKey, ISourceCollectionBroker broker) : IStepBroker
+internal sealed class CollectionStepBroker(
+    string adapterKey,
+    string stepKey,
+    ISourceCollectionBroker broker) : IStepBroker
 {
     /// <inheritdoc />
     public string AdapterKey => adapterKey;
@@ -21,7 +24,10 @@ internal sealed class CollectionStepBroker(string adapterKey, string stepKey, IS
     public string StepKey => stepKey;
 
     /// <inheritdoc />
-    public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
+    public async Task<StepResult> ExecuteAsync(
+        StepItem item,
+        IStepContext context,
+        CancellationToken cancellationToken = default)
     {
         var url = new Uri(item.Target);
 
@@ -34,7 +40,10 @@ internal sealed class CollectionStepBroker(string adapterKey, string stepKey, IS
     /// <param name="cursor">The cursor, a route's number and an address.</param>
     internal static string AddressIn(string cursor) => cursor[(cursor.IndexOf('|', StringComparison.Ordinal) + 1)..];
 
-    private static StepResult Read<T>(Result<T> read, IStepContext context, Func<T, IStepContext, StepResult> describe) where T : notnull
+    private static StepResult Read<T>(
+        Result<T> read,
+        IStepContext context,
+        Func<T, IStepContext, StepResult> describe) where T : notnull
     {
         if (read is Result<T>.Success { Value: var value })
             return describe(value, context);

@@ -228,7 +228,11 @@ public sealed class PostDuplicateLookupTests
         await using var host = await PostHost.StartAsync();
         const string russian = "Двухкомнатная квартира у парка сдаётся надолго, с мебелью, звонить после шести вечера, без посредников.";
         const string uzbek = "Парк ёнида икки хонали квартира ижарага берилади, мебели билан, фақат узоқ муддатга, воситачиларсиз.";
-        async Task<Guid> SaveAsync(string key, string? origin, string language, string text)
+        async Task<Guid> SaveAsync(
+            string key,
+            string? origin,
+            string language,
+            string text)
         {
             host.Clock.Advance(TimeSpan.FromMinutes(1));
             return (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null, PostStoreTests.Capture(host, key, key + text) with { OriginKey = origin },
@@ -242,9 +246,16 @@ public sealed class PostDuplicateLookupTests
         (await host.ScalarAsync<string>("SELECT string_agg(locale,',' ORDER BY locale) FROM scfd.post_texts")).Should().Be("ru,uz");
     }
 
-    private static Task<Guid> SaveAsync(PostHost host, string key, string text) => SaveAsync(host, key, PostStoreTests.Envelope("Ad", text));
+    private static Task<Guid> SaveAsync(
+        PostHost host,
+        string key,
+        string text) => SaveAsync(host, key, PostStoreTests.Envelope("Ad", text));
 
-    private static async Task<Guid> SaveAsync(PostHost host, string key, PostEnvelope envelope, string? origin = null)
+    private static async Task<Guid> SaveAsync(
+        PostHost host,
+        string key,
+        PostEnvelope envelope,
+        string? origin = null)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         return (await host.Posts.SaveCaptureAsync(host.ContentSourceId, null,
@@ -269,7 +280,10 @@ public sealed class PostDuplicateLookupTests
 
     private static string Letters(int value) => string.Concat((char)('a' + value / 26), (char)('a' + value % 26));
 
-    private static async Task<List<T>> ReadAsync<T>(NpgsqlConnection connection, string sql, params (string Name, object Value)[] parameters)
+    private static async Task<List<T>> ReadAsync<T>(
+        NpgsqlConnection connection,
+        string sql,
+        params (string Name, object Value)[] parameters)
     {
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var (name, value) in parameters) command.Parameters.AddWithValue(name, value);

@@ -27,7 +27,10 @@ public enum AnswerRepairType
 /// <param name="Field">The path in the answer as the model wrote it, such as <c>items[2].color</c>.</param>
 /// <param name="Type">What was wrong.</param>
 /// <param name="Value">The model's own text, uncut and unchecked; null for an unknown property.</param>
-public sealed record AnswerRepairModel(string Field, AnswerRepairType Type, string? Value);
+public sealed record AnswerRepairModel(
+    string Field,
+    AnswerRepairType Type,
+    string? Value);
 
 /// <summary>Represents the outcome of a repair.</summary>
 /// <remarks>A value only spelled another way, a repeated list value and an added null leave no entry.</remarks>

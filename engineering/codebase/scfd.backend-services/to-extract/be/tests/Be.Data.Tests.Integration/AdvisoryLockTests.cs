@@ -104,7 +104,10 @@ public sealed class AdvisoryLockTests(PostgresDatabase database) : IClassFixture
         (await HeldAsync(impatient)).Should().Be(1);
     }
 
-    private static async Task ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql)
+    private static async Task ExecuteAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string sql)
     {
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         await command.ExecuteNonQueryAsync();

@@ -46,7 +46,10 @@ public static partial class TelegramChannels
     /// <param name="url">The address to read.</param>
     /// <param name="username">The lowercase username when the address is a preview page.</param>
     /// <param name="before">The message id the page lies before, or null for the newest page.</param>
-    public static bool TryReadPreview(Uri? url, out string username, out long? before)
+    public static bool TryReadPreview(
+        Uri? url,
+        out string username,
+        out long? before)
     {
         username = string.Empty;
         before = null;

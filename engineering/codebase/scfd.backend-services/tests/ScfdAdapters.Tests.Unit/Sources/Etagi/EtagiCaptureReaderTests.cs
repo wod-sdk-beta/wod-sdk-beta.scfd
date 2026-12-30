@@ -63,7 +63,11 @@ public sealed class EtagiCaptureReaderTests
     [InlineData("https://tashkent.etagi.com/realty/?page=3", "sale", 2, "{\"object_id\":301}")]
     [InlineData("https://tashkent.etagi.com/realty/", "lease", 1, "{\"object_id\":301}")]
     [InlineData("https://tashkent.etagi.com/realty/", "sale", 1, "")]
-    public async Task ReadAsync_ShouldFail_WhenCatalogIsNotTheRequestedPageOrSection(string url, string deal, int page, string items)
+    public async Task ReadAsync_ShouldFail_WhenCatalogIsNotTheRequestedPageOrSection(
+        string url,
+        string deal,
+        int page,
+        string items)
     {
         var result = await reader.ReadAsync(Page(url, Catalog(deal, page, count: 3530, items)));
 
@@ -331,7 +335,11 @@ public sealed class EtagiCaptureReaderTests
         };
     }
 
-    private static string Catalog(string deal, int page, int count, string items)
+    private static string Catalog(
+        string deal,
+        int page,
+        int count,
+        string items)
     {
         bool sale = deal == "sale";
         string path = sale ? "/realty/" : "/realty_rent/";

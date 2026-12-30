@@ -284,7 +284,10 @@ public sealed class PlannedSetupTests
         await using var host = await StartAsync(await SetupHost.NewDatabaseAsync());
         var planned = (await host.ValueAsync<IRegistrationBroker, IReadOnlyList<PipelineModel>>(registry => registry.ListPipelinesAsync()))
             .First(row => isMarketplace ? row.TargetKey == OlxPipelinePlan.ApartmentsRent : row.Scope.Url!.Contains("afisha.uz", StringComparison.Ordinal));
-        Task SaveAsync(string name, int captureHours, bool isCheckOn) => UpdateAsync(host, planned, new PipelineUpdate
+        Task SaveAsync(
+            string name,
+            int captureHours,
+            bool isCheckOn) => UpdateAsync(host, planned, new PipelineUpdate
         {
             Name = name, Scope = planned.Scope,
             Schedules =
@@ -469,7 +472,10 @@ public sealed class PlannedSetupTests
 
     /// <summary>Runs a setup with schedules, and a rival write between the setup's first read and its writes.</summary>
     /// <returns>The schedules the setup left off, by pipeline.</returns>
-    private static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<WorkType>>> RunBesideAsync(SetupHost host, bool isMarketplace, Func<Task> rival)
+    private static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<WorkType>>> RunBesideAsync(
+        SetupHost host,
+        bool isMarketplace,
+        Func<Task> rival)
     {
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
@@ -496,10 +502,16 @@ public sealed class PlannedSetupTests
 
     private static Task<SetupHost> StartAsync(string connectionString) => SetupHost.StartAsync(connectionString, SetupHost.NewClock(), Compose);
 
-    private static Task<MarketplaceSetup> SetupAsync(SetupHost host, MarketplaceProfile profile, bool schedules) =>
+    private static Task<MarketplaceSetup> SetupAsync(
+        SetupHost host,
+        MarketplaceProfile profile,
+        bool schedules) =>
         host.ValueAsync<MarketplaceProvisioner, MarketplaceSetup>(setup => setup.EnsureAsync(profile, enableSchedules: schedules));
 
-    private static Task<OcharoSetup> OcharoAsync(SetupHost host, bool schedules, bool selector = false) =>
+    private static Task<OcharoSetup> OcharoAsync(
+        SetupHost host,
+        bool schedules,
+        bool selector = false) =>
         host.ValueAsync<OcharoContentSourceProvisioner, OcharoSetup>(setup => setup.EnsureAsync(enableSchedules: schedules, selector: selector));
 
     /// <summary>Reads each tenant's events per search as one line: type, ad and price, in log order.</summary>
@@ -530,6 +542,9 @@ public sealed class PlannedSetupTests
 
     private static async Task<PipelineModel> PipelineAsync(SetupHost host, string targetKey) => (await PipelinesAsync(host)).Single(row => row.TargetKey == targetKey);
 
-    private static Task UpdateAsync(SetupHost host, PipelineModel pipeline, PipelineUpdate update) =>
+    private static Task UpdateAsync(
+        SetupHost host,
+        PipelineModel pipeline,
+        PipelineUpdate update) =>
         host.ValueAsync<IRegistrationBroker, PipelineModel>(registry => registry.UpdatePipelineAsync(pipeline.Id, update));
 }

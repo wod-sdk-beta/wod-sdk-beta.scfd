@@ -41,7 +41,10 @@ internal static class ContentPublisherErrors
     /// <param name="language">The translation's language tag.</param>
     /// <param name="maxLength">The longest description the store takes.</param>
     /// <returns>The error.</returns>
-    public static AppError TranslationTooLong(string key, string language, int maxLength) => ValidationError.From(
+    public static AppError TranslationTooLong(
+        string key,
+        string language,
+        int maxLength) => ValidationError.From(
     [
         new FieldError
         {

@@ -34,7 +34,10 @@ public sealed class OcharoContentSourcesTests
     [InlineData("Concert", "Live music", false)]
     [InlineData("Weekly restaurant market", "Food and drinks", false)]
     [InlineData("New designer collection", "New clothes in the shop", false)]
-    public void IsMatch_ShouldPassOnlyTextWithBothASubjectAndAnOpportunity(string title, string text, bool expected)
+    public void IsMatch_ShouldPassOnlyTextWithBothASubjectAndAnOpportunity(
+        string title,
+        string text,
+        bool expected)
     {
         new OcharoFashionFilter().IsMatch(Envelope(title, text)).Should().Be(expected);
     }

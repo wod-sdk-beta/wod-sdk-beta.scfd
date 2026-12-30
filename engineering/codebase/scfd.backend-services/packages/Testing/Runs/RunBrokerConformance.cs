@@ -249,8 +249,13 @@ public abstract class RunBrokerConformance
         RunModel[] seeds = [overnight, morning, failed, other, late, before, queued];
         await SeedRunsAsync(seeds);
 
-        async Task<ContentSourceRunPage> ReadAsync(DateTimeOffset? start, DateTimeOffset? end, bool? attention = null, Guid? pipeline = null,
-            string? pageToken = null, int? size = null) => (await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery
+        async Task<ContentSourceRunPage> ReadAsync(
+            DateTimeOffset? start,
+            DateTimeOffset? end,
+            bool? attention = null,
+            Guid? pipeline = null,
+            string? pageToken = null,
+            int? size = null) => (await Runs.ListByContentSourceAsync(context.ContentSource, new ContentSourceRunQuery
             {
                 From = start, To = end, IsAttentionNeeded = attention, PipelineId = pipeline, PageToken = pageToken,
                 PageSize = size ?? ContentSourceRunQuery.MaxPageSize,
@@ -657,7 +662,12 @@ public abstract class RunBrokerConformance
     }
 
     /// <summary>Builds a run as a worker would have left it, queued at <paramref name="queuedAt"/>.</summary>
-    private static RunModel Seed(ContentSourceContext context, Guid pipeline, DateTimeOffset queuedAt, RunStatus status, RunReasonType? reason,
+    private static RunModel Seed(
+        ContentSourceContext context,
+        Guid pipeline,
+        DateTimeOffset queuedAt,
+        RunStatus status,
+        RunReasonType? reason,
         WorkType kind = WorkType.Capture)
     {
         bool finished = status is not (RunStatus.Queued or RunStatus.Running or RunStatus.Paused);
@@ -674,19 +684,35 @@ public abstract class RunBrokerConformance
 
     private static RunOperationModel Open(string key, int from) => new(key, Second(from));
 
-    private static RunOperationModel Ended(string key, int from, int to, StepOperationStatus status, int? input, int? output) =>
+    private static RunOperationModel Ended(
+        string key,
+        int from,
+        int to,
+        StepOperationStatus status,
+        int? input,
+        int? output) =>
         new(key, Second(from), Second(to), new(status, input, output));
 
-    private static RunAttemptModel Attempt(Guid item, int attempt, int? endedSecond, params RunOperationModel[] operations) =>
+    private static RunAttemptModel Attempt(
+        Guid item,
+        int attempt,
+        int? endedSecond,
+        params RunOperationModel[] operations) =>
         new(item, "enumerate", item.ToString("N"), attempt, operations[0].StartedAtUtc, endedSecond is { } second ? Second(second) : null,
             endedSecond is null ? null : RunAttemptOutcomeType.Ok, null, null, null, 0) { Operations = operations };
 
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error
         : throw new Xunit.Sdk.XunitException("Expected a failed result.");
-    private sealed record Context(Guid Pipeline, string Host, Guid ContentSource);
+    private sealed record Context(
+        Guid Pipeline,
+        string Host,
+        Guid ContentSource);
     private sealed record ContentSourceContext(Guid ContentSource, IReadOnlyList<Guid> Pipelines);
 
-    private sealed record History(ContentSourceContext Context, Guid Other, IReadOnlyList<RunModel> Runs)
+    private sealed record History(
+        ContentSourceContext Context,
+        Guid Other,
+        IReadOnlyList<RunModel> Runs)
     {
         /// <summary>The ids of each pipeline's newest runs up to the limit, newest first over all.</summary>
         public Guid[] Newest(int limit, params Guid[] pipelines) =>

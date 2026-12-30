@@ -269,7 +269,11 @@ public sealed class StatedDateTests
     [InlineData("12 участников, 5 декабря", "2026-12-05", DatePrecisionLevel.Day, true)]
     [InlineData("12 гостей", "2026-12", DatePrecisionLevel.Month, false)]
     [InlineData("5/12, 10 мест", "2026-12-05", DatePrecisionLevel.Day, true)]
-    public void StatesDate_ShouldNeedADayOrMonthNumberOrNameThatMatches(string quote, string value, DatePrecisionLevel precision, bool expected)
+    public void StatesDate_ShouldNeedADayOrMonthNumberOrNameThatMatches(
+        string quote,
+        string value,
+        DatePrecisionLevel precision,
+        bool expected)
     {
         RentalTermEvidence.HasStatedDate(quote, value, precision).Should().Be(expected);
     }

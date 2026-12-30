@@ -13,7 +13,10 @@ namespace Scfd.Tests.Integration.ContentPackages;
 internal static class PackageSamples
 {
     /// <summary>Builds a publisher whose logo bytes depend on its key and a seed.</summary>
-    internal static ContentPublisherSpec Publisher(string key, string name, string logoSeed = "1") => new()
+    internal static ContentPublisherSpec Publisher(
+        string key,
+        string name,
+        string logoSeed = "1") => new()
     {
         Key = new OrganizationKey(key),
         Name = name,

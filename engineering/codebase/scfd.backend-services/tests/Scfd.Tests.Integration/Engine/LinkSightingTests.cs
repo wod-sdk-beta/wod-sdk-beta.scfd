@@ -84,7 +84,8 @@ public sealed class LinkSightingTests
     }
 
     private static async Task<((Guid TenantId, Guid PipelineId, Guid SubscriptionId) First, (Guid TenantId, Guid PipelineId, Guid SubscriptionId) Second)> TwoAsync(
-        EngineHost host, PipelineLimits? limits = null)
+        EngineHost host,
+        PipelineLimits? limits = null)
     {
         var first = await host.RegisterAsync(Host);
         var second = await host.RegisterAsync(Host, pipelineScope: new PipelineScope { Url = Catalog }, limits: limits);
@@ -105,7 +106,10 @@ public sealed class LinkSightingTests
                 """);
     }
 
-    private static async Task RunAsync(EngineHost host, Guid pipelineId, WorkType type)
+    private static async Task RunAsync(
+        EngineHost host,
+        Guid pipelineId,
+        WorkType type)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         await using var scope = host.Services.CreateAsyncScope();
@@ -115,7 +119,10 @@ public sealed class LinkSightingTests
 
     /// <summary>Reads a subscription's event types once at least <paramref name="expected"/> are visible.</summary>
     /// <remarks>An open transaction of any test's database on the server keeps later events back.</remarks>
-    private static async Task<IReadOnlyList<DeliveryEventType>> PulledAsync(EngineHost host, Guid subscriptionId, int expected)
+    private static async Task<IReadOnlyList<DeliveryEventType>> PulledAsync(
+        EngineHost host,
+        Guid subscriptionId,
+        int expected)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var delivery = scope.ServiceProvider.GetRequiredService<IDeliveryBroker>();

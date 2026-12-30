@@ -227,7 +227,10 @@ public sealed class SubscriptionLagTests
         (read.LastReadAtUtc, read.Pending, read.HasMorePending, read.OldestPendingAtUtc);
 
     /// <summary>Reads until the count waits: a transaction anywhere on the server holds new events back.</summary>
-    private static async Task<SubscriptionModel> WaitingAsync(PostHost host, Guid id, int pending)
+    private static async Task<SubscriptionModel> WaitingAsync(
+        PostHost host,
+        Guid id,
+        int pending)
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         while (true)
@@ -241,12 +244,18 @@ public sealed class SubscriptionLagTests
     }
 
     /// <summary>Appends one event per time to the log, in the order given.</summary>
-    private static async Task AppendAsync(PostHost host, Guid id, params DateTimeOffset[] times) => await ExecuteAsync(host, """
+    private static async Task AppendAsync(
+        PostHost host,
+        Guid id,
+        params DateTimeOffset[] times) => await ExecuteAsync(host, """
         INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,occurred_at,payload)
         SELECT @id,gen_random_uuid(),gen_random_uuid()::text,'post.new',at,'{}' FROM unnest(@times) WITH ORDINALITY t(at,n) ORDER BY n
         """, ("id", id), ("times", times));
 
-    private static async Task ExecuteAsync(PostHost host, string sql, params (string Name, object Value)[] values)
+    private static async Task ExecuteAsync(
+        PostHost host,
+        string sql,
+        params (string Name, object Value)[] values)
     {
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();

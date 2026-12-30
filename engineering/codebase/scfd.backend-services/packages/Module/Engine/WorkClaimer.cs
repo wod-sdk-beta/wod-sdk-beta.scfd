@@ -63,7 +63,10 @@ internal sealed partial class WorkClaimer(
 
     /// <summary>Claims the first due item of a pool, or ends it without a claim.</summary>
     /// <returns>The claim, or the item it passed with the verdict of the run it ended; none when nothing is due.</returns>
-    private async Task<(WorkClaim? Claim, StepItem? Passed, string? Verdict)> TryClaimAsync(ClaimPoolType pool, Guid[] loaded, CancellationToken ct)
+    private async Task<(WorkClaim? Claim, StepItem? Passed, string? Verdict)> TryClaimAsync(
+        ClaimPoolType pool,
+        Guid[] loaded,
+        CancellationToken ct)
     {
         DateTimeOffset now = clock.UtcNow;
         await using NpgsqlConnection connection = await database.OpenConnectionAsync(ct);
@@ -140,7 +143,11 @@ internal sealed partial class WorkClaimer(
     }
 
     /// <summary>Says which stored document did not read and why, by the exception's type and JSON path only.</summary>
-    private static LocalizableText Unreadable(ErrorText unreadable, ErrorText unreadableAt, ErrorText incomplete, Exception? error) => error switch
+    private static LocalizableText Unreadable(
+        ErrorText unreadable,
+        ErrorText unreadableAt,
+        ErrorText incomplete,
+        Exception? error) => error switch
     {
         JsonException { Path: { Length: > 0 } path } => unreadableAt.ToText([("exception", error.GetType().Name), ("path", path)]),
         not null => unreadable.ToText([("exception", error.GetType().Name)]),
@@ -149,8 +156,12 @@ internal sealed partial class WorkClaimer(
 
     /// <summary>Says why a claimed item needs no request any more, or null while its page is still to be read.</summary>
     /// <remarks>Another run may read it while this one waits, as under a paused pipeline, which holds nothing.</remarks>
-    private static async Task<LocalizableText?> ReadOvertakenAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
-        WorkType? type, CancellationToken ct)
+    private static async Task<LocalizableText?> ReadOvertakenAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
+        WorkType? type,
+        CancellationToken ct)
     {
         if (type == WorkType.Check && PostgresDiscoveryRepository.PayloadId(item, "linkId") is { } link)
             return await PostgresLinkRepository.IsCheckedSinceQueuedAsync(connection, transaction, link, item.WorkItemId, ct)
@@ -165,8 +176,13 @@ internal sealed partial class WorkClaimer(
     }
 
     /// <summary>Ends an item that needs no request as done and finishes its run if none is left.</summary>
-    private static async Task<string?> FinishUnreadAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
-        LocalizableText message, DateTimeOffset now, CancellationToken ct)
+    private static async Task<string?> FinishUnreadAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
+        LocalizableText message,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await PostgresWorkItemRepository.EndUnreadAsync(connection, transaction, item, message, now, ct);
 
@@ -174,8 +190,13 @@ internal sealed partial class WorkClaimer(
     }
 
     /// <summary>Fails an item that cannot run and finishes its run if none is left; returns the verdict then.</summary>
-    private static async Task<string?> FailUnrunnableAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
-        LocalizableText message, DateTimeOffset now, CancellationToken ct)
+    private static async Task<string?> FailUnrunnableAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
+        LocalizableText message,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await PostgresWorkItemRepository.FailUnclaimedAsync(connection, transaction, item, message, now, ct);
 
@@ -184,7 +205,11 @@ internal sealed partial class WorkClaimer(
 
     /// <summary>Releases a failed item's target as after a failed read, so it is neither picked first next nor lost.</summary>
     /// <remarks>Call it after the failure's commit: a page listing the same ad holds the listing and wants the lane.</remarks>
-    private static async Task ReleaseTargetAsync(NpgsqlConnection connection, StepItem item, WorkType? type, DateTimeOffset now,
+    private static async Task ReleaseTargetAsync(
+        NpgsqlConnection connection,
+        StepItem item,
+        WorkType? type,
+        DateTimeOffset now,
         CancellationToken ct)
     {
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
@@ -199,5 +224,8 @@ internal sealed partial class WorkClaimer(
     }
 
     [LoggerMessage(EventId = 1013, Level = LogLevel.Warning, Message = "Work item {WorkItemId} in run {RunId} failed at its claim: {Reason}")]
-    private partial void LogWorkItemFailed(Guid workItemId, Guid runId, string? reason);
+    private partial void LogWorkItemFailed(
+        Guid workItemId,
+        Guid runId,
+        string? reason);
 }

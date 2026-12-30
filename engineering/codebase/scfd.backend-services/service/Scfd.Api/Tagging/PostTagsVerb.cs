@@ -31,8 +31,13 @@ public static class PostTagsVerb
     /// <param name="error">Standard error for usage or a sanitized diagnostic.</param>
     /// <param name="ct">The token that cancels the verb.</param>
     /// <returns>Zero on success, one for a refusal or a failed answer, and two for invalid arguments.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, Stream input,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    public static async Task<int> RunAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        Stream input,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (arguments.Count == 0 || !VerbArguments.TryOptions(arguments.Skip(1).ToArray(), out var options))
             return await UsageAsync(error);
@@ -57,8 +62,13 @@ public static class PostTagsVerb
         };
     }
 
-    private static async Task<int> PromptAsync(IServiceProvider services,
-        IReadOnlyDictionary<string, string?> options, Stream input, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> PromptAsync(
+        IServiceProvider services,
+        IReadOnlyDictionary<string, string?> options,
+        Stream input,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "file", "by") || options.GetValueOrDefault("file") is not { } file)
             return await UsageAsync(error);
@@ -122,8 +132,13 @@ public static class PostTagsVerb
         return 0;
     }
 
-    private static async Task<int> RunPostAsync(IServiceProvider services, IPostTagsBroker tags,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> RunPostAsync(
+        IServiceProvider services,
+        IPostTagsBroker tags,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "post", "dry-run") || !Guid.TryParseExact(options.GetValueOrDefault("post"), "D", out var postId))
             return await UsageAsync(error);
@@ -141,8 +156,13 @@ public static class PostTagsVerb
         return run.Status == ExtractionStatus.Done ? 0 : 1;
     }
 
-    private static async Task<int> BackfillAsync(IServiceProvider services, IPostTagsBroker tags,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> BackfillAsync(
+        IServiceProvider services,
+        IPostTagsBroker tags,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "since", "limit", "source") || !VerbArguments.TrySince(options, out var since)
             || !VerbArguments.TryInt(options, "limit", 1000, out var limit))
@@ -169,8 +189,13 @@ public static class PostTagsVerb
         return 0;
     }
 
-    private static async Task<int> ReportAsync(IServiceProvider services, IPostTagsBroker tags,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> ReportAsync(
+        IServiceProvider services,
+        IPostTagsBroker tags,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "since") || !VerbArguments.TrySince(options, out var since))
             return await UsageAsync(error);

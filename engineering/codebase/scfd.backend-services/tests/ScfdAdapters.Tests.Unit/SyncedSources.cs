@@ -39,8 +39,12 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     /// <param name="registered">The sources to provision, or none for the instance's set.</param>
     /// <param name="publisherIds">The publishers whose packages this host loads, or none for every registered one.</param>
     /// <param name="includeInstagram">Whether the loaded packages carry the publishers' Instagram sources.</param>
-    internal static async Task<OcharoContentSourceProvisioner> OcharoAsync(FakeRegistrationBroker registry, IDeliveryBroker delivery,
-        IContentSourceCatalogRecords? records = null, OcharoRegisteredSources? registered = null, IReadOnlyCollection<string>? publisherIds = null,
+    internal static async Task<OcharoContentSourceProvisioner> OcharoAsync(
+        FakeRegistrationBroker registry,
+        IDeliveryBroker delivery,
+        IContentSourceCatalogRecords? records = null,
+        OcharoRegisteredSources? registered = null,
+        IReadOnlyCollection<string>? publisherIds = null,
         bool includeInstagram = false)
     {
         var synced = new SyncedSources(registry);
@@ -54,8 +58,11 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sites to provision, or none for the instance's set.</param>
-    internal static async Task<MarketplaceProvisioner> MarketplaceAsync(FakeRegistrationBroker registry, IDeliveryBroker delivery,
-        IContentSourceCatalogRecords? records = null, MarketplaceRegisteredSites? registered = null)
+    internal static async Task<MarketplaceProvisioner> MarketplaceAsync(
+        FakeRegistrationBroker registry,
+        IDeliveryBroker delivery,
+        IContentSourceCatalogRecords? records = null,
+        MarketplaceRegisteredSites? registered = null)
     {
         var synced = new SyncedSources(registry);
         await synced.SyncMarketplaceAsync(registered ?? MarketplaceRegisteredSites.Current);
@@ -67,7 +74,9 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sources to provision, or none for the instance's set.</param>
-    internal OcharoContentSourceProvisioner Ocharo(IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null,
+    internal OcharoContentSourceProvisioner Ocharo(
+        IDeliveryBroker delivery,
+        IContentSourceCatalogRecords? records = null,
         OcharoRegisteredSources? registered = null) =>
         new(registry, Eligible, Modes, Schedules, delivery, [AfishaPipelinePlan.Declaration],
             new FluentValidationAdapter<OcharoSetupRequest>([new OcharoSetupRequestValidator()]), records, registered);
@@ -76,7 +85,9 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     /// <param name="delivery">The delivery broker subscriptions are made in.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sites to provision, or none for the instance's set.</param>
-    internal MarketplaceProvisioner Marketplace(IDeliveryBroker delivery, IContentSourceCatalogRecords? records = null,
+    internal MarketplaceProvisioner Marketplace(
+        IDeliveryBroker delivery,
+        IContentSourceCatalogRecords? records = null,
         MarketplaceRegisteredSites? registered = null) =>
         new(registry, Eligible, Modes, Schedules, delivery, [OlxPipelinePlan.Declaration], records, registered);
 
@@ -84,7 +95,9 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     /// <param name="registered">The sources to store.</param>
     /// <param name="publisherIds">The publishers whose packages this host loads, or none for every registered one.</param>
     /// <param name="includeInstagram">Whether the loaded packages carry the publishers' Instagram sources.</param>
-    internal async Task SyncOcharoAsync(OcharoRegisteredSources registered, IReadOnlyCollection<string>? publisherIds = null,
+    internal async Task SyncOcharoAsync(
+        OcharoRegisteredSources registered,
+        IReadOnlyCollection<string>? publisherIds = null,
         bool includeInstagram = false)
     {
         var catalog = OcharoContentSourceRegistry.Current;
@@ -124,7 +137,11 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
             registry.ApplyPlan(plan);
     }
 
-    private async Task StoreAsync(string publisherKey, string publisherName, string description, ContentSourceSpec spec)
+    private async Task StoreAsync(
+        string publisherKey,
+        string publisherName,
+        string description,
+        ContentSourceSpec spec)
     {
         (await registry.DeclareContentPublisherAsync(new ContentPublisherSpec
         {
@@ -140,7 +157,10 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
     /// <summary>Turns the rows the store's rule allows on in the fake registry and keeps every other value.</summary>
     private sealed class FakeSchedules(FakeRegistrationBroker registry) : IPipelineScheduleService
     {
-        public async Task<Result> TurnOnAsync(Guid pipelineId, IReadOnlyList<ScheduleDeclaration> schedules, CancellationToken cancellationToken = default)
+        public async Task<Result> TurnOnAsync(
+            Guid pipelineId,
+            IReadOnlyList<ScheduleDeclaration> schedules,
+            CancellationToken cancellationToken = default)
         {
             if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
                 return Result.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
@@ -166,14 +186,19 @@ internal sealed class SyncedSources(FakeRegistrationBroker registry)
             return written is Result<PipelineModel>.Failure failure ? Result.Fail(failure.Error) : Result.Ok();
         }
 
-        public Task<Result> ChangeAsync(Guid pipelineId, WorkType type, Func<ScheduleDeclaration, ScheduleDeclaration> change,
+        public Task<Result> ChangeAsync(
+            Guid pipelineId,
+            WorkType type,
+            Func<ScheduleDeclaration, ScheduleDeclaration> change,
             CancellationToken cancellationToken = default) => throw new NotSupportedException("No setup changes a schedule's cadence.");
     }
 
     /// <summary>Writes the mode into the fake registry and keeps every other column of the source.</summary>
     private sealed class FakeModes(FakeRegistrationBroker registry) : IContentSourceModeService
     {
-        public async Task<Result> UpdateModelProcessingModeAsync(Guid contentSourceId, ModelProcessingModeType modelProcessingModeType,
+        public async Task<Result> UpdateModelProcessingModeAsync(
+            Guid contentSourceId,
+            ModelProcessingModeType modelProcessingModeType,
             CancellationToken cancellationToken = default)
         {
             if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })

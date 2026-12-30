@@ -799,7 +799,10 @@ public sealed class PostTagsQueueTests
     }
 
     /// <summary>Logs three answers to the post's text as a call of the pass does, and stores none of them.</summary>
-    private static async Task LogThreeAnswersAsync(TagsHost host, PostModel post, Guid? evalRunId)
+    private static async Task LogThreeAnswersAsync(
+        TagsHost host,
+        PostModel post,
+        Guid? evalRunId)
     {
         for (int answer = 0; answer < 3; answer++)
             (await host.Scoped.GetRequiredService<IAiRunner>().RunAsync(new AiRunRequest
@@ -857,7 +860,10 @@ public sealed class PostTagsQueueTests
     private static Task<string> RowAsync(TagsHost host, Guid postId) => RowAsync(host, postId, PostTagsConstants.WorkKind);
 
     /// <summary>Reads a row as <c>attempts:error:owner:due or waiting</c>, or <c>none</c>.</summary>
-    internal static Task<string> RowAsync(TagsHost host, Guid postId, string kind) => host.ScalarAsync<string>("""
+    internal static Task<string> RowAsync(
+        TagsHost host,
+        Guid postId,
+        string kind) => host.ScalarAsync<string>("""
         SELECT COALESCE((SELECT attempts || ':' || COALESCE(last_error,'-') || ':' || COALESCE(lease_owner,'free') || ':'
             || CASE WHEN not_before<=@now THEN 'due' ELSE 'waiting' END FROM scfd.post_work WHERE post_id=@post AND kind=@kind),'none')
         """, ("post", postId), ("kind", kind), ("now", host.Clock.GetUtcNow()));

@@ -17,7 +17,12 @@ internal sealed class EventSettlement(EventRuns runs)
     /// <param name="said">What its live posts state.</param>
     /// <param name="about">The runs whose place and status the resolving post states.</param>
     /// <param name="postId">The resolving post, if any.</param>
-    internal void Settle(SubjectEntity subject, List<OccurrenceEntity> rows, EventStatements said, IReadOnlyCollection<OccurrenceEntity> about, Guid? postId)
+    internal void Settle(
+        SubjectEntity subject,
+        List<OccurrenceEntity> rows,
+        EventStatements said,
+        IReadOnlyCollection<OccurrenceEntity> about,
+        Guid? postId)
     {
         var told = about.ToList();
         // Known before the dates move: a run that goes back to a date that passed gets its place and status back too.
@@ -59,7 +64,10 @@ internal sealed class EventSettlement(EventRuns runs)
     }
 
     /// <summary>Returns the days ahead that a post states, that no run is on and that make a run of their own.</summary>
-    private IEnumerable<EventSpan> Unmet(EventStatement by, IReadOnlyCollection<OccurrenceEntity> rows, EventStatements said)
+    private IEnumerable<EventSpan> Unmet(
+        EventStatement by,
+        IReadOnlyCollection<OccurrenceEntity> rows,
+        EventStatements said)
     {
         // An update that moves no date makes a run only when none of its dates has one, as when it is resolved itself.
         bool hasNone = by.Spans.All(span => runs.Find(rows, span, by, said) is null);
@@ -70,7 +78,12 @@ internal sealed class EventSettlement(EventRuns runs)
 
     /// <summary>Keeps a run on dates a live post states, moving it if needed; false when none does.</summary>
     /// <remarks>A run moved to a date of the resolving post joins the runs that post tells about.</remarks>
-    private bool TrySettleDates(OccurrenceEntity row, List<OccurrenceEntity> rows, EventStatements said, List<OccurrenceEntity> told, Guid? postId)
+    private bool TrySettleDates(
+        OccurrenceEntity row,
+        List<OccurrenceEntity> rows,
+        EventStatements said,
+        List<OccurrenceEntity> told,
+        Guid? postId)
     {
         var others = runs.Changes.Live(rows).Where(other => other.Id != row.Id).ToList();
         // Dates that another run is on are taken: two runs never share them.
@@ -104,7 +117,10 @@ internal sealed class EventSettlement(EventRuns runs)
         return true;
     }
 
-    private void SettleStatus(StatedRun run, EventStatements said, Guid? postId)
+    private void SettleStatus(
+        StatedRun run,
+        EventStatements said,
+        Guid? postId)
     {
         var (shown, stated) = (run.Row.Status, run.Current?.Status);
 
@@ -126,7 +142,10 @@ internal sealed class EventSettlement(EventRuns runs)
         }
     }
 
-    private void SetStatus(OccurrenceEntity row, OccurrenceStatus status, Guid? postId)
+    private void SetStatus(
+        OccurrenceEntity row,
+        OccurrenceStatus status,
+        Guid? postId)
     {
         runs.Record(row, "status", SubjectJson.Wire(row.Status), SubjectJson.Wire(status), postId);
         row.Status = status;
@@ -136,7 +155,11 @@ internal sealed class EventSettlement(EventRuns runs)
     private static bool IsOverrulingStatus(EventStatement by) =>
         by.Role != "announcement" || by.Status is OccurrenceStatus.Cancelled or OccurrenceStatus.Postponed;
 
-    private void SettlePlace(SubjectEntity subject, StatedRun run, EventStatements said, Guid? postId)
+    private void SettlePlace(
+        SubjectEntity subject,
+        StatedRun run,
+        EventStatements said,
+        Guid? postId)
     {
         var place = new JsonObject();
         foreach (string part in PlaceParts)
@@ -154,7 +177,10 @@ internal sealed class EventSettlement(EventRuns runs)
     }
 
     /// <summary>Returns the part of a run's place its live posts state now.</summary>
-    private static string? PlacePart(string part, StatedRun run, EventStatements said)
+    private static string? PlacePart(
+        string part,
+        StatedRun run,
+        EventStatements said)
     {
         string? shown = SubjectJson.Text(run.Row.Place, part), stated = SubjectJson.Text(run.Current?.Place, part);
         string? shownKey = PlaceKey(part, shown), statedKey = PlaceKey(part, stated);
@@ -183,7 +209,11 @@ internal sealed class EventSettlement(EventRuns runs)
     /// <param name="before">The value the post told for the run before, if any.</param>
     /// <param name="stated">The value it tells now.</param>
     /// <param name="isOverruling">Whether the post changes a run it did not state before.</param>
-    private static bool IsNews(EventStatements said, string? before, string stated, bool isOverruling) =>
+    private static bool IsNews(
+        EventStatements said,
+        string? before,
+        string stated,
+        bool isOverruling) =>
         !said.IsRepeat && (before is null ? isOverruling : before != stated);
 
     /// <summary>Represents one run beside the statements about it.</summary>
@@ -192,6 +222,10 @@ internal sealed class EventSettlement(EventRuns runs)
     /// <param name="Previous">The post's earlier statement, when it was about the run.</param>
     /// <param name="Voices">Every live statement about the run.</param>
     /// <param name="IsAhead">Whether the run ends today or later, or did before its dates were settled.</param>
-    private sealed record StatedRun(OccurrenceEntity Row, EventStatement? Current, EventStatement? Previous, List<EventStatement> Voices,
+    private sealed record StatedRun(
+        OccurrenceEntity Row,
+        EventStatement? Current,
+        EventStatement? Previous,
+        List<EventStatement> Voices,
         bool IsAhead);
 }

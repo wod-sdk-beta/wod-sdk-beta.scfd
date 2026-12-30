@@ -112,7 +112,11 @@ public sealed class TwoCaptchaSolver(
         return null;
     }
 
-    private async Task<CaptchaTaskResult> CallAsync(string method, object body, long? taskId, CancellationToken ct)
+    private async Task<CaptchaTaskResult> CallAsync(
+        string method,
+        object body,
+        long? taskId,
+        CancellationToken ct)
     {
         IntegrationValidation.TryProviderBase(integrations.Value.Captcha.BaseUrl, out Uri root);
         using HttpClient http = clients.CreateClient(ProviderClientName);

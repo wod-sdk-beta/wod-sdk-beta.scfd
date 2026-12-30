@@ -32,7 +32,11 @@ internal static class PostTagsContent
     internal static string Cut(string? text, int max) => TextExtensions.Cut(text ?? "", max);
 
     /// <summary>Builds the prompt variables; an absent one reads <c>unknown</c> or <c>none</c>, never empty.</summary>
-    internal static Dictionary<string, string?> Variables(PostEnvelope envelope, string? sourceCategory, string taxonomy, int maxTextChars,
+    internal static Dictionary<string, string?> Variables(
+        PostEnvelope envelope,
+        string? sourceCategory,
+        string taxonomy,
+        int maxTextChars,
         DateTimeOffset? firstSeen = null) => new()
     {
         ["title"] = Title(envelope),

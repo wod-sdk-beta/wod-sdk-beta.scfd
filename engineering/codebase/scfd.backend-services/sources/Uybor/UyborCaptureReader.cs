@@ -67,7 +67,10 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
         }
     }
 
-    private Result<CaptureReadResult> Read(FetchedDocument document, JsonElement root, CatalogRef catalog)
+    private Result<CaptureReadResult> Read(
+        FetchedDocument document,
+        JsonElement root,
+        CatalogRef catalog)
     {
         JsonElement results = SourceJson.Property(root, "results");
         long? total = SourceJson.Integer(root, "total");
@@ -108,7 +111,11 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
             && SourceJson.Scalar(item, "operationType") == operation;
     }
 
-    private Capture ReadListing(FetchedDocument document, JsonElement item, string id, string operation)
+    private Capture ReadListing(
+        FetchedDocument document,
+        JsonElement item,
+        string id,
+        string operation)
     {
         string url = "https://" + UyborSourceAdapter.PublicHost + ListingPath + id;
         UyborMedia[] media = Media(SourceJson.Property(item, "media"));
@@ -321,7 +328,10 @@ public sealed class UyborCaptureReader : ICaptureReader, IFetchDestinationPolicy
         return new(operation, page);
     }
 
-    private static string? Text(JsonElement node, string key, int limit) => UyborSourceFields.ReadText(SourceJson.String(node, key), limit);
+    private static string? Text(
+        JsonElement node,
+        string key,
+        int limit) => UyborSourceFields.ReadText(SourceJson.String(node, key), limit);
 
     private static DateTimeOffset? Instant(JsonElement node, string key) => ContentSourcePostDates.Instant(SourceJson.String(node, key));
 

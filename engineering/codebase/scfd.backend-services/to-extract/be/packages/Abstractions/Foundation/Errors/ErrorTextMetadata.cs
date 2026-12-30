@@ -20,7 +20,10 @@ internal sealed class ErrorTextMetadata : IReadOnlyDictionary<string, object?>
     /// <param name="key">The text's key.</param>
     /// <param name="names">The argument names.</param>
     /// <param name="values">The argument values, in the order of the names.</param>
-    internal ErrorTextMetadata(string key, string[] names, object?[] values)
+    internal ErrorTextMetadata(
+        string key,
+        string[] names,
+        object?[] values)
     {
         _key = key;
         _names = names;

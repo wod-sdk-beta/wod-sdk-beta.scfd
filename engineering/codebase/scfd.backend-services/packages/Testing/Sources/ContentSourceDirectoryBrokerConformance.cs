@@ -70,7 +70,11 @@ public abstract class ContentSourceDirectoryBrokerConformance
             Spec = ContentSourceSpecs.Web($"{name}.example", ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync($"{name}.example") },
         })).ValueOrThrow();
 
-    private async Task<Guid> SaveAsync(ContentSourceModel source, string slug, string title, DateTimeOffset published)
+    private async Task<Guid> SaveAsync(
+        ContentSourceModel source,
+        string slug,
+        string title,
+        DateTimeOffset published)
     {
         string url = $"https://{source.Url.IdnHost}/{slug}";
         string text = $"Local prints from the city museum for {slug}.";

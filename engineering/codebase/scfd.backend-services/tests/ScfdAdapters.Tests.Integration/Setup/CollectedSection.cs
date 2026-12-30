@@ -9,7 +9,11 @@ namespace ScfdAdapters.Tests.Integration.Setup;
 /// <param name="origin">The origin the host fetches from.</param>
 /// <param name="pipelineId">The section's pipeline.</param>
 /// <param name="subscriptionId">The subscription setup made to the section.</param>
-internal abstract class CollectedSection(SetupHost host, FakeOrigin origin, Guid pipelineId, Guid subscriptionId) : IAsyncDisposable
+internal abstract class CollectedSection(
+    SetupHost host,
+    FakeOrigin origin,
+    Guid pipelineId,
+    Guid subscriptionId) : IAsyncDisposable
 {
     /// <summary>Holds the interval of the preview stage, which reads the listing.</summary>
     internal static readonly TimeSpan PreviewEvery = TimeSpan.FromMinutes(10);

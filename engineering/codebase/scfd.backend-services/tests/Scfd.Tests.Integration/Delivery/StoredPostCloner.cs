@@ -11,7 +11,11 @@ internal static class StoredPostCloner
     /// <param name="postId">The post to copy.</param>
     /// <param name="count">How many copies to add.</param>
     /// <param name="holderId">The subscription whose log then holds the copies too, or null for none.</param>
-    internal static async Task CloneAsync(PostHost host, Guid postId, int count, Guid? holderId)
+    internal static async Task CloneAsync(
+        PostHost host,
+        Guid postId,
+        int count,
+        Guid? holderId)
     {
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
@@ -37,7 +41,10 @@ internal static class StoredPostCloner
 
     private static string Of(string alias, string columns) => string.Join(",", columns.Split(',').Select(column => $"{alias}.{column}"));
 
-    private static async Task<string> ColumnsAsync(NpgsqlConnection connection, string table, params string[] except)
+    private static async Task<string> ColumnsAsync(
+        NpgsqlConnection connection,
+        string table,
+        params string[] except)
     {
         await using var command = new NpgsqlCommand("""
             SELECT string_agg(quote_ident(column_name),',' ORDER BY ordinal_position) FROM information_schema.columns

@@ -368,7 +368,10 @@ public sealed class FetchTransportTests
     [InlineData(false, true, false)]
     [InlineData(true, true, false)]
     [InlineData(false, true, true)]
-    public async Task FetchAsync_ShouldPauseTheHost_WhenASentRequestGetsNoReply(bool paced, bool robots, bool ownRobots)
+    public async Task FetchAsync_ShouldPauseTheHost_WhenASentRequestGetsNoReply(
+        bool paced,
+        bool robots,
+        bool ownRobots)
     {
         var host = new FetchTestHost();
         host.Options.Timeout = TimeSpan.FromMilliseconds(600);
@@ -600,7 +603,10 @@ public sealed class FetchTransportTests
         internal CookieContainer? SessionCookies { get; set; }
         internal Func<Uri, bool>? AllowDestination { get; set; }
 
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default)
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
+            CancellationToken cancellationToken = default)
         {
             Acquisitions++;
 
@@ -613,7 +619,13 @@ public sealed class FetchTransportTests
         }
     }
 
-    private sealed class Route(HttpClient client, Uri origin, bool isPrivate, CookieContainer? cookies, Func<Uri, bool>? allows, bool isCachingRobots,
+    private sealed class Route(
+        HttpClient client,
+        Uri origin,
+        bool isPrivate,
+        CookieContainer? cookies,
+        Func<Uri, bool>? allows,
+        bool isCachingRobots,
         string routeKey) : IFetchTransportLease
     {
         internal bool IsDisposed { get; private set; }

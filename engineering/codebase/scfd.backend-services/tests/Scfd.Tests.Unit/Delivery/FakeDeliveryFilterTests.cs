@@ -177,10 +177,16 @@ public sealed class FakeDeliveryFilterTests
         return new Context(tenant.Id, source.Id, pipeline.Id, clock, posts, new FakeDeliveryBroker(posts, registry, utc, filters));
     }
 
-    private static Task<Result<CaptureSaveResult>> SaveAsync(Context host, string key, string title) =>
+    private static Task<Result<CaptureSaveResult>> SaveAsync(
+        Context host,
+        string key,
+        string title) =>
         host.Posts.SaveCaptureAsync(host.ContentSource, null, Capture(host, key, title), Envelope(title));
 
-    private static Capture Capture(Context host, string key, string text) => new()
+    private static Capture Capture(
+        Context host,
+        string key,
+        string text) => new()
     {
         ExternalKey = key, Url = $"https://fixture.example/{key}", RequestUrl = $"https://fixture.example/{key}", FinalUrl = $"https://fixture.example/{key}",
         CapturedAtUtc = host.Clock.GetUtcNow(), Body = Encoding.UTF8.GetBytes(text), ContentProjection = text, HttpStatus = 200, ContentType = "text/html",
@@ -194,7 +200,13 @@ public sealed class FakeDeliveryFilterTests
         TenantId = host.Tenant, PipelineId = host.Pipeline, FilterKey = FilterKey,
         Context = new Dictionary<string, string> { ["catalog"] = "opaque-routing-data" },
     };
-    private sealed record Context(Guid Tenant, Guid ContentSource, Guid Pipeline, Clock Clock, FakePostBroker Posts, FakeDeliveryBroker Delivery);
+    private sealed record Context(
+        Guid Tenant,
+        Guid ContentSource,
+        Guid Pipeline,
+        Clock Clock,
+        FakePostBroker Posts,
+        FakeDeliveryBroker Delivery);
     private sealed class Clock : TimeProvider
     {
         private DateTimeOffset now = new(2026, 10, 27, 9, 0, 0, TimeSpan.Zero);

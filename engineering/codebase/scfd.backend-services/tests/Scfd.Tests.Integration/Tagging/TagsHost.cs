@@ -30,7 +30,11 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 namespace Scfd.Tests.Integration.Tagging;
 
 /// <summary>The module with the post-tags pass over one database, the AI module and a scripted caller.</summary>
-internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock,
+internal sealed class TagsHost(
+    ServiceProvider services,
+    AsyncServiceScope scope,
+    TestDatabase database,
+    FakeTimeProvider clock,
     ScriptedAiModelCaller caller) : IAsyncDisposable
 {
     internal const string SystemTemplate = "Tag the post against this taxonomy:\n{{taxonomy}}";
@@ -54,7 +58,10 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     /// <param name="ai">Whether the host composes the AI module.</param>
     /// <param name="register">Whether to register the use case and one prompt version.</param>
     /// <param name="configure">Further registrations, such as the extraction pass.</param>
-    internal static async Task<TagsHost> StartAsync(bool enabled = true, bool ai = true, bool register = true,
+    internal static async Task<TagsHost> StartAsync(
+        bool enabled = true,
+        bool ai = true,
+        bool register = true,
         Action<IServiceCollection>? configure = null)
     {
         var database = await ScfdTestDatabase.CreateMigratedAsync("tags");
@@ -117,14 +124,27 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     }
 
     /// <summary>Saves a capture of <paramref name="key"/> with the given title and text, now.</summary>
-    internal Task<CaptureSaveResult> SaveAsync(string key, string title, string text) => SaveAsync(key, title, text, ContentSourceId, "mstar.uz");
+    internal Task<CaptureSaveResult> SaveAsync(
+        string key,
+        string title,
+        string text) => SaveAsync(key, title, text, ContentSourceId, "mstar.uz");
 
     /// <summary>Saves a capture of another source's page with the given title and text, now.</summary>
-    internal Task<CaptureSaveResult> SaveAsync(string key, string title, string text, Guid contentSourceId, string domain) =>
+    internal Task<CaptureSaveResult> SaveAsync(
+        string key,
+        string title,
+        string text,
+        Guid contentSourceId,
+        string domain) =>
         SaveAsync(key, contentSourceId, domain, PostStoreTests.Envelope(title, text), $"{title}\n{text}");
 
     /// <summary>Saves a capture with the given page body; one like the last is not read again.</summary>
-    internal async Task<CaptureSaveResult> SaveAsync(string key, Guid contentSourceId, string domain, PostEnvelope envelope, string page)
+    internal async Task<CaptureSaveResult> SaveAsync(
+        string key,
+        Guid contentSourceId,
+        string domain,
+        PostEnvelope envelope,
+        string page)
     {
         var capture = new Capture
         {
@@ -137,7 +157,11 @@ internal sealed class TagsHost(ServiceProvider services, AsyncServiceScope scope
     }
 
     /// <summary>Builds a schema-valid answer.</summary>
-    internal static string Answer(string subjectType = "event", object[]? domains = null, string[]? topics = null, object[]? flags = null,
+    internal static string Answer(
+        string subjectType = "event",
+        object[]? domains = null,
+        string[]? topics = null,
+        object[]? flags = null,
         string timeframe = "upcoming") => JsonSerializer.Serialize(new
         {
             subjectType,

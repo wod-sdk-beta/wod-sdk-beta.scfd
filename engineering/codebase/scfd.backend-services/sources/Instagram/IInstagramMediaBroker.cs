@@ -11,7 +11,11 @@ public interface IInstagramMediaBroker
     /// <param name="pageSize">The saved pipeline's requested posts per response.</param>
     /// <param name="after">An opaque cursor from an earlier response.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    Task<InstagramMediaPage> ReadAsync(string username, int pageSize = 25, string? after = null, CancellationToken cancellationToken = default);
+    Task<InstagramMediaPage> ReadAsync(
+        string username,
+        int pageSize = 25,
+        string? after = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Reads the page with operation details for the worker that requested it.</summary>
     /// <param name="username">The approved publisher.</param>
@@ -19,7 +23,12 @@ public interface IInstagramMediaBroker
     /// <param name="after">The previous page's cursor.</param>
     /// <param name="context">The worker's operation recorder.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    Task<InstagramMediaPage> ReadTracedAsync(string username, int pageSize, string? after, IStepContext context, CancellationToken cancellationToken)
+    Task<InstagramMediaPage> ReadTracedAsync(
+        string username,
+        int pageSize,
+        string? after,
+        IStepContext context,
+        CancellationToken cancellationToken)
         => context.RunOperationAsync("fetch", () => ReadAsync(username, pageSize, after, cancellationToken),
             result => new(result.OutcomeType == FetchOutcomeType.Ok ? StepOperationStatus.Completed : StepOperationStatus.Failed, Input: 1,
                 Output: result.Media.Count, HttpStatus: result.HttpStatus, Message: result.OutcomeType.ToString()));

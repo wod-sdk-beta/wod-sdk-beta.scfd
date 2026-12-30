@@ -8,7 +8,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 internal static partial class PostExtractionValidation
 {
     /// <summary>Checks an <c>extract-listing</c> answer (schema version 2).</summary>
-    internal static ValidatedExtraction ValidateListing(ExtractListingAnswer answer, ExtractionCorpus corpus, ExtractionTags tags)
+    internal static ValidatedExtraction ValidateListing(
+        ExtractListingAnswer answer,
+        ExtractionCorpus corpus,
+        ExtractionTags tags)
     {
         var flags = ModelFlags(answer.Flags);
         Unsure(answer.PropertyType == ListingType.Unsure, "propertyType", flags);
@@ -85,7 +88,10 @@ internal static partial class PostExtractionValidation
     }
 
     /// <summary>Checks a listing's asking price; the captured quote may back the same amount and currency.</summary>
-    private static ListingAsk? ListingPrice(ExtractListingAnswer answer, ExtractionCorpus corpus, List<PostTagsFlag> flags)
+    private static ListingAsk? ListingPrice(
+        ExtractListingAnswer answer,
+        ExtractionCorpus corpus,
+        List<PostTagsFlag> flags)
     {
         if (answer.InvalidReasonType is not null || answer.Price is not { } ask)
             return null;
@@ -152,7 +158,11 @@ internal static partial class PostExtractionValidation
     }
 
     /// <summary>Removes duplicates from a pick list and flags an <c>unsure</c> one.</summary>
-    private static List<T> Picks<T>(IReadOnlyList<T>? values, T unsure, string field, List<PostTagsFlag> flags) where T : struct, Enum
+    private static List<T> Picks<T>(
+        IReadOnlyList<T>? values,
+        T unsure,
+        string field,
+        List<PostTagsFlag> flags) where T : struct, Enum
     {
         var picks = (values ?? []).Distinct().ToList();
         Unsure(picks.Contains(unsure), field, flags);
@@ -172,5 +182,8 @@ internal static partial class PostExtractionValidation
 
     private static decimal? Area(decimal? value) => value is > 0 and <= 1_000_000 ? value : null;
 
-    private static int? Range(int? value, int min, int max) => value is { } number && number >= min && number <= max ? number : null;
+    private static int? Range(
+        int? value,
+        int min,
+        int max) => value is { } number && number >= min && number <= max ? number : null;
 }

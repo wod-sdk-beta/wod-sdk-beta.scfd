@@ -12,7 +12,10 @@ public sealed class ModuleHost : IAsyncDisposable
 {
     private TestDatabase? owned;
 
-    private ModuleHost(ServiceProvider services, string connectionString, FakeTimeProvider clock)
+    private ModuleHost(
+        ServiceProvider services,
+        string connectionString,
+        FakeTimeProvider clock)
     {
         Services = services;
         ConnectionString = connectionString;

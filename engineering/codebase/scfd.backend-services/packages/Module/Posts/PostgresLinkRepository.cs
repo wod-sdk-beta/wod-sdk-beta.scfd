@@ -37,8 +37,14 @@ internal static class PostgresLinkRepository
         """;
 
     /// <summary>Logs a direct-fetch check of the link once per run; returns the rows written, 0 on a replay.</summary>
-    internal static Task<int> LogCheckAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now,
-        LinkObservation observation, Guid? runId, CancellationToken ct) =>
+    internal static Task<int> LogCheckAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        DateTimeOffset now,
+        LinkObservation observation,
+        Guid? runId,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.link_check_log(id,link_id,checked_at,method,outcome,http_status,run_id,evidence)
             VALUES(@id,@link,@now,'direct_fetch',@outcome,@status,@run,jsonb_build_object('reason',CAST(@reason AS text)))
@@ -48,8 +54,13 @@ internal static class PostgresLinkRepository
             ("run", runId), ("reason", observation.Reason));
 
     /// <summary>Records a check on the link's schedule and returns its consecutive missing count.</summary>
-    internal static async Task<int> RecordCheckAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now,
-        LinkSignalType signal, CancellationToken ct) =>
+    internal static async Task<int> RecordCheckAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        DateTimeOffset now,
+        LinkSignalType signal,
+        CancellationToken ct) =>
         Convert.ToInt32(await connection.ScalarAsync(transaction, """
             UPDATE scfd.link_schedule SET last_checked_at=@now,check_count=check_count+1,
                 consecutive_missing=CASE WHEN @present THEN 0 ELSE consecutive_missing+1 END,last_outcome=@outcome,
@@ -59,7 +70,11 @@ internal static class PostgresLinkRepository
             ("outcome", signal.ToString()), ("next", now + CheckInterval), ("link", linkId)));
 
     /// <summary>Moves the next check of a link that could not be read on, longer for each failure in a row.</summary>
-    internal static Task<int> RecordFailedCheckAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset now,
+    internal static Task<int> RecordFailedCheckAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        DateTimeOffset now,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             UPDATE scfd.link_schedule SET fail_count=fail_count+1,
@@ -67,8 +82,16 @@ internal static class PostgresLinkRepository
             """, ct, ("now", now), ("first", CheckInterval), ("most", MaxFailedCheckWait), ("link", linkId));
 
     /// <summary>Moves the link to a state and writes the state event.</summary>
-    internal static Task<int> SetStateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, LinkStatus from, LinkStatus next,
-        string reason, Guid? runId, DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> SetStateAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        LinkStatus from,
+        LinkStatus next,
+        string reason,
+        Guid? runId,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             UPDATE scfd.post_links SET status=@state,state_since=@now,last_updated_at=@now,
                 gone_at=CASE WHEN @state='gone' THEN @now ELSE NULL END,
@@ -80,8 +103,14 @@ internal static class PostgresLinkRepository
             ("reason", reason), ("run", runId));
 
     /// <summary>Refreshes source warnings and expiring media references within the current content revision.</summary>
-    internal static Task<int> RefreshEvidenceAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid postId, Guid linkId, PostEnvelope envelope, DateTimeOffset now, CancellationToken ct) => connection.ExecuteAsync(transaction, """
+    internal static Task<int> RefreshEvidenceAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        Guid linkId,
+        PostEnvelope envelope,
+        DateTimeOffset now,
+        CancellationToken ct) => connection.ExecuteAsync(transaction, """
             WITH fresh_warnings AS (
                 SELECT r.link_id,
                     CAST(@warnings AS jsonb) || (
@@ -128,7 +157,11 @@ internal static class PostgresLinkRepository
             ("has_media", envelope.Media.Count > 0), ("media", StoreJson.Write(envelope.Media)), ("now", now));
 
     /// <summary>Reads the link of a source by its source-local key, or null when the source has not seen it.</summary>
-    internal static async Task<CapturedLinkModel?> FindByExternalKeyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid contentSourceId, string externalKey,
+    internal static async Task<CapturedLinkModel?> FindByExternalKeyAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid contentSourceId,
+        string externalKey,
         CancellationToken ct)
     {
         await using var command = connection.Command(transaction,
@@ -153,8 +186,17 @@ internal static class PostgresLinkRepository
 
     /// <summary>Inserts a link of a post for a capture, with a check capability of full or none.</summary>
     /// <remarks>Pass <c>StoredLinkChecks.CanCheck</c> of the source as <paramref name="canCheck"/>.</remarks>
-    internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid contentSourceId, Guid postId,
-        Capture capture, byte[] urlKey, bool canCheck, DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> InsertAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        Guid contentSourceId,
+        Guid postId,
+        Capture capture,
+        byte[] urlKey,
+        bool canCheck,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.post_links(id,content_source_id,post_id,external_key,url,url_key,origin_key,role_type,locale,state_since,first_seen_at,last_updated_at,check_capability)
             SELECT @id,@source,@post,@external,@url,@key,@origin,@role,@locale,@now,@now,@now,
@@ -167,15 +209,27 @@ internal static class PostgresLinkRepository
             ("origin", capture.OriginKey), ("role", capture.RoleType.ToString().ToLowerInvariant()), ("locale", capture.Locale), ("now", now));
 
     /// <summary>Starts the link's schedule at its first capture: read and seen then, first check six hours on.</summary>
-    internal static Task<int> InsertScheduleAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset capturedAtUtc,
+    internal static Task<int> InsertScheduleAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        DateTimeOffset capturedAtUtc,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction,
             "INSERT INTO scfd.link_schedule(link_id,next_check_at,last_seen_at,last_read_at) VALUES(@id,@next,@now,@now)", ct,
             ("id", linkId), ("next", capturedAtUtc.AddHours(6)), ("now", capturedAtUtc));
 
     /// <summary>Inserts an immutable capture of the link, with the retention its source's class gives.</summary>
-    internal static Task<int> InsertCaptureAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid captureId, Guid contentSourceId, Guid linkId,
-        Guid? runId, Capture capture, byte[] contentHash, CancellationToken ct) =>
+    internal static Task<int> InsertCaptureAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid captureId,
+        Guid contentSourceId,
+        Guid linkId,
+        Guid? runId,
+        Capture capture,
+        byte[] contentHash,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.captures(id,content_source_id,link_id,run_id,captured_at,request_url,final_url,http_status,route,
                 raw_hash,content_hash,body_inline,body_bytes,content_type,retention_class,expires_at,warnings)
@@ -190,8 +244,17 @@ internal static class PostgresLinkRepository
             ("warnings", StoreJson.Write(capture.Warnings)));
 
     /// <summary>Points the link at its newest capture and writes the reading the capture's envelope gives.</summary>
-    internal static Task<int> WriteReadingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, Guid captureId, Capture capture,
-        byte[] urlKey, byte[] contentHash, PostEnvelope envelope, DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> WriteReadingAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        Guid captureId,
+        Capture capture,
+        byte[] urlKey,
+        byte[] contentHash,
+        PostEnvelope envelope,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             UPDATE scfd.post_links SET latest_capture_id=@capture,latest_captured_at=@at,latest_content_hash=@hash,url=@url,url_key=@urlKey,
                 origin_key=@origin,locale=@locale,last_updated_at=@now WHERE id=@link;
@@ -206,14 +269,22 @@ internal static class PostgresLinkRepository
             ("fields", StoreJson.Write(envelope)), ("tiers", StoreJson.Write(envelope.FieldSources)), ("contacts", StoreJson.Write(envelope.Contacts)));
 
     /// <summary>Records when the link's newest saved text was read, whether it had changed or not.</summary>
-    internal static Task<int> RecordReadingAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset readAtUtc,
+    internal static Task<int> RecordReadingAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        DateTimeOffset readAtUtc,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction,
             "UPDATE scfd.link_schedule SET last_read_at=@at,last_seen_at=GREATEST(last_seen_at,@at) WHERE link_id=@id", ct,
             ("at", readAtUtc), ("id", linkId));
 
     /// <summary>Records a reading that also sighted the link: counters reset, next check six hours on.</summary>
-    internal static Task<int> TouchScheduleAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, DateTimeOffset capturedAtUtc,
+    internal static Task<int> TouchScheduleAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        DateTimeOffset capturedAtUtc,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             UPDATE scfd.link_schedule SET last_read_at=@at,last_seen_at=GREATEST(last_seen_at,@at),
@@ -222,8 +293,15 @@ internal static class PostgresLinkRepository
 
     /// <summary>Reads one page of a source's links a check or refresh run may take, the longest due first.</summary>
     /// <remarks>A refresh takes links whatever their next check, a check only those due now.</remarks>
-    internal static async Task<List<(Guid Id, string Url, string ExternalKey)>> ReadDuePageAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, Guid contentSourceId, bool isRefresh, DateTimeOffset now, int take, int skip, CancellationToken ct)
+    internal static async Task<List<(Guid Id, string Url, string ExternalKey)>> ReadDuePageAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid contentSourceId,
+        bool isRefresh,
+        DateTimeOffset now,
+        int take,
+        int skip,
+        CancellationToken ct)
     {
         var links = new List<(Guid Id, string Url, string ExternalKey)>();
         // The source's pipelines share its links: one that another active one's run holds, or a worker reads, is left to it.
@@ -250,8 +328,12 @@ internal static class PostgresLinkRepository
 
     /// <summary>Maps each address the source holds a link for to when that link was last seen alive.</summary>
     /// <remarks>A suspect or gone link maps to null, as one never seen.</remarks>
-    internal static async Task<Dictionary<string, DateTimeOffset?>> ReadLastSeenByAddressAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, Guid contentSourceId, string[] addresses, CancellationToken ct)
+    internal static async Task<Dictionary<string, DateTimeOffset?>> ReadLastSeenByAddressAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid contentSourceId,
+        string[] addresses,
+        CancellationToken ct)
     {
         // The hash is of the normalized address, so any form of it matches.
         var byKey = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -289,8 +371,13 @@ internal static class PostgresLinkRepository
 
     /// <summary>Reads the external key of the source's link for a key or a listing, or null when it holds none.</summary>
     /// <remarks>A catalog may name an item by another key than its page does; the listing then knows its link.</remarks>
-    internal static async Task<string?> ReadStoredKeyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid contentSourceId,
-        string key, Guid? discoveryId, CancellationToken ct) =>
+    internal static async Task<string?> ReadStoredKeyAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid contentSourceId,
+        string key,
+        Guid? discoveryId,
+        CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT external_key FROM scfd.post_links
             WHERE content_source_id=@source
@@ -300,22 +387,32 @@ internal static class PostgresLinkRepository
             ("discovery", discoveryId)) as string;
 
     /// <summary>Reads whether the link was checked after the work item was created.</summary>
-    internal static async Task<bool> IsCheckedSinceQueuedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId,
-        Guid workItemId, CancellationToken ct) =>
+    internal static async Task<bool> IsCheckedSinceQueuedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        Guid workItemId,
+        CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.link_schedule s JOIN scfd.work_item w ON w.id=@item
             WHERE s.link_id=@link AND s.last_checked_at>w.created_at
             """, ct, ("item", workItemId), ("link", linkId)) is not null;
 
     /// <summary>Gives the source's unchecked links the full capability, in the context's transaction.</summary>
-    internal static Task<int> EnableChecksRangeAsync(ScfdDbContext db, Guid contentSourceId, CancellationToken ct) =>
+    internal static Task<int> EnableChecksRangeAsync(
+        ScfdDbContext db,
+        Guid contentSourceId,
+        CancellationToken ct) =>
         db.Database.ExecuteSqlAsync(
             $"UPDATE scfd.post_links SET check_capability='full' WHERE content_source_id={contentSourceId} AND check_capability='none'",
             ct);
 
     /// <summary>Reads the source and section address of the pipeline that made each link's newest capture.</summary>
-    internal static async Task<List<(Guid ContentSourceId, string? Address)>> ReadCaptureSectionsAsync(NpgsqlConnection connection,
-        NpgsqlTransaction? transaction, IReadOnlyList<Guid> linkIds, CancellationToken ct)
+    internal static async Task<List<(Guid ContentSourceId, string? Address)>> ReadCaptureSectionsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        IReadOnlyList<Guid> linkIds,
+        CancellationToken ct)
     {
         var addresses = new List<(Guid ContentSourceId, string? Address)>();
         await using var command = connection.Command(transaction, """
@@ -340,7 +437,10 @@ internal static class PostgresLinkRepository
     /// <param name="batch">The most captures to scrub.</param>
     /// <param name="cancellationToken">Cancels the statement.</param>
     /// <returns>The number of captures scrubbed.</returns>
-    internal static async Task<int> ScrubExpiredCaptureRangeAsync(NpgsqlDataSource dataSource, DateTimeOffset now, int batch,
+    internal static async Task<int> ScrubExpiredCaptureRangeAsync(
+        NpgsqlDataSource dataSource,
+        DateTimeOffset now,
+        int batch,
         CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(ScrubExpiredSql);
@@ -352,7 +452,11 @@ internal static class PostgresLinkRepository
     }
 
     /// <summary>Creates the missing monthly partitions of <c>scfd.captures</c>, up to that many months ahead.</summary>
-    internal static async Task EnsureCapturePartitionsAsync(NpgsqlConnection connection, int monthsAhead, DateTimeOffset now, CancellationToken ct)
+    internal static async Task EnsureCapturePartitionsAsync(
+        NpgsqlConnection connection,
+        int monthsAhead,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await using var command = new NpgsqlCommand("SELECT scfd.ensure_capture_partitions(@months,@now)", connection);
         command.Parameters.AddWithValue("months", monthsAhead);
@@ -361,7 +465,10 @@ internal static class PostgresLinkRepository
     }
 
     /// <summary>Tells whether the month of <paramref name="now"/> has no partition and no capture in the default one.</summary>
-    internal static async Task<bool> IsCapturePartitionMissingAsync(NpgsqlDataSource dataSource, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<bool> IsCapturePartitionMissingAsync(
+        NpgsqlDataSource dataSource,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await using var month = dataSource.CreateCommand("""
             SELECT to_regclass('scfd.captures_y' || to_char(@now AT TIME ZONE 'UTC', 'YYYY"m"MM')) IS NULL

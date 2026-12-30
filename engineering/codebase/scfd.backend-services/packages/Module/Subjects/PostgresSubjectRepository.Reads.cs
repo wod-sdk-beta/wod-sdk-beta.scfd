@@ -11,11 +11,24 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Represents one subject a search keeps, before its years and counts are read.</summary>
-internal sealed record SubjectHit(Guid Id, string SubjectType, string Name, string[] Aliases, string? PrimaryDomain, SubjectStatus Status, string Cadence,
-    DateTimeOffset LastSeenAt, decimal? Score);
+internal sealed record SubjectHit(
+    Guid Id,
+    string SubjectType,
+    string Name,
+    string[] Aliases,
+    string? PrimaryDomain,
+    SubjectStatus Status,
+    string Cadence,
+    DateTimeOffset LastSeenAt,
+    decimal? Score);
 
 /// <summary>Represents a subject's counts across its occurrences and surviving posts, and when those went.</summary>
-internal sealed record SubjectCounts(long Occurrences, DateOnly? Predicted, long Posts, long ContentSources, DateTimeOffset? GoneAt);
+internal sealed record SubjectCounts(
+    long Occurrences,
+    DateOnly? Predicted,
+    long Posts,
+    long ContentSources,
+    DateTimeOffset? GoneAt);
 
 /// <summary>Reads what the product and the operator see of the stored subjects, and the change feed.</summary>
 internal static partial class PostgresSubjectRepository
@@ -62,7 +75,10 @@ internal static partial class PostgresSubjectRepository
     private const string ShownOccurrenceColumns = "o.id,o.label,o.starts,o.ends,o.precision_level,o.certainty_type,o.is_predicted,o.status,o.place::text";
 
     /// <summary>Reads a subject, following merges to the one that stays; null when there is no such subject.</summary>
-    internal static async Task<SubjectEntity?> ReadSurvivorAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
+    internal static async Task<SubjectEntity?> ReadSurvivorAsync(
+        NpgsqlConnection connection,
+        Guid subjectId,
+        CancellationToken ct)
     {
         var subject = await ReadSubjectAsync(connection, null, subjectId, ct);
         for (int hop = 0; subject?.MergedInto is { } into && hop < 10; hop++)
@@ -73,8 +89,17 @@ internal static partial class PostgresSubjectRepository
 
     /// <summary>Finds the open subjects by name and alias similarity, best first; else newest, after a position.</summary>
     /// <remarks>A year keeps the subjects <see cref="ReadYearsAsync"/> lists it for, before the limit cuts.</remarks>
-    internal static async Task<List<SubjectHit>> SearchAsync(NpgsqlConnection connection, IReadOnlyList<string> keys, string? text,
-        int? year, string? subjectType, string? domain, int limit, DateTimeOffset? afterSeen, Guid afterSubject, CancellationToken ct)
+    internal static async Task<List<SubjectHit>> SearchAsync(
+        NpgsqlConnection connection,
+        IReadOnlyList<string> keys,
+        string? text,
+        int? year,
+        string? subjectType,
+        string? domain,
+        int limit,
+        DateTimeOffset? afterSeen,
+        Guid afterSubject,
+        CancellationToken ct)
     {
         // Under a filter many close names can still leave the page short, and the search would pay for them twice.
         if (text is not null && year is null && subjectType is null && domain is null
@@ -86,8 +111,18 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads the best subjects that score <paramref name="floor"/> or more, or the newest without a text.</summary>
-    private static async Task<List<SubjectHit>> HitsAsync(NpgsqlConnection connection, IReadOnlyList<string> keys, string? text,
-        int? year, string? subjectType, string? domain, int limit, DateTimeOffset? afterSeen, Guid afterSubject, double floor, CancellationToken ct)
+    private static async Task<List<SubjectHit>> HitsAsync(
+        NpgsqlConnection connection,
+        IReadOnlyList<string> keys,
+        string? text,
+        int? year,
+        string? subjectType,
+        string? domain,
+        int limit,
+        DateTimeOffset? afterSeen,
+        Guid afterSubject,
+        double floor,
+        CancellationToken ct)
     {
         var hits = new List<SubjectHit>();
         await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -116,7 +151,9 @@ internal static partial class PostgresSubjectRepository
 
     /// <summary>Reads the years each subject has an occurrence or a surviving post in, earliest first.</summary>
     /// <remarks>An occurrence that runs into a later year counts in each of its years, and so do its posts.</remarks>
-    internal static async Task<Dictionary<Guid, List<SubjectYearSummaryModel>>> ReadYearsAsync(NpgsqlConnection connection, IReadOnlyCollection<Guid> ids,
+    internal static async Task<Dictionary<Guid, List<SubjectYearSummaryModel>>> ReadYearsAsync(
+        NpgsqlConnection connection,
+        IReadOnlyCollection<Guid> ids,
         CancellationToken ct)
     {
         var years = ids.ToDictionary(id => id, _ => new List<SubjectYearSummaryModel>());
@@ -149,7 +186,10 @@ internal static partial class PostgresSubjectRepository
 
     /// <summary>Counts a subject's real occurrences, predicted start, surviving posts and their sources.</summary>
     /// <remarks>The subject is gone while every surviving post is, from the last one found gone.</remarks>
-    internal static async Task<Dictionary<Guid, SubjectCounts>> ReadCountsAsync(NpgsqlConnection connection, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    internal static async Task<Dictionary<Guid, SubjectCounts>> ReadCountsAsync(
+        NpgsqlConnection connection,
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct)
     {
         var counts = new Dictionary<Guid, SubjectCounts>();
 
@@ -179,8 +219,15 @@ internal static partial class PostgresSubjectRepository
 
     /// <summary>Reads one page of a subject's surviving posts, newest posted first, after a position.</summary>
     /// <returns>Up to <paramref name="limit"/> posts with each one's sort key.</returns>
-    internal static async Task<List<(SubjectPostModel Post, string SortKey)>> ReadPostPageAsync(NpgsqlConnection connection, Guid subjectId, int? year,
-        string? role, int limit, string? afterKey, Guid afterPost, CancellationToken ct)
+    internal static async Task<List<(SubjectPostModel Post, string SortKey)>> ReadPostPageAsync(
+        NpgsqlConnection connection,
+        Guid subjectId,
+        int? year,
+        string? role,
+        int limit,
+        string? afterKey,
+        Guid afterPost,
+        CancellationToken ct)
     {
         var posts = new List<(SubjectPostModel, string)>();
         await using var command = connection.Command(null, $"""
@@ -215,8 +262,13 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads the occurrences of the open subjects that overlap a window, earliest first.</summary>
-    internal static async Task<List<SubjectCalendarEntryModel>> ReadCalendarAsync(NpgsqlConnection connection, DateOnly from, DateOnly to,
-        string? subjectType, string? domain, CancellationToken ct)
+    internal static async Task<List<SubjectCalendarEntryModel>> ReadCalendarAsync(
+        NpgsqlConnection connection,
+        DateOnly from,
+        DateOnly to,
+        string? subjectType,
+        string? domain,
+        CancellationToken ct)
     {
         var entries = new List<SubjectCalendarEntryModel>();
         await using var command = connection.Command(null, $"""
@@ -246,7 +298,13 @@ internal static partial class PostgresSubjectRepository
     /// <summary>Reads committed change events below the snapshot horizon after a position, in log order.</summary>
     /// <returns>Up to <paramref name="limit"/> events with positions, and the last position below the horizon.</returns>
     internal static async Task<(List<(ulong TransactionId, long RowId, SubjectEvent Event)> Events, (ulong TransactionId, long RowId)? Last)> ReadFeedAsync(
-        NpgsqlConnection connection, ulong afterTransaction, long afterRow, int limit, string? subjectType, string? domain, CancellationToken ct)
+        NpgsqlConnection connection,
+        ulong afterTransaction,
+        long afterRow,
+        int limit,
+        string? subjectType,
+        string? domain,
+        CancellationToken ct)
     {
         var events = new List<(ulong, long, SubjectEvent)>();
         (ulong, long)? last = null;
@@ -302,7 +360,9 @@ internal static partial class PostgresSubjectRepository
     private static string? Text(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
 
     /// <summary>Reads the labels of taxonomy nodes by key, in every language they have.</summary>
-    internal static async Task<Dictionary<string, LocalizedText>> ReadDomainLabelsAsync(NpgsqlConnection connection, IEnumerable<string?> nodes,
+    internal static async Task<Dictionary<string, LocalizedText>> ReadDomainLabelsAsync(
+        NpgsqlConnection connection,
+        IEnumerable<string?> nodes,
         CancellationToken ct)
     {
         var labels = new Dictionary<string, LocalizedText>(StringComparer.Ordinal);
@@ -325,7 +385,10 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads a subject's relations with the source that published each post, earliest first.</summary>
-    internal static async Task<List<SubjectRelationModel>> ReadRelationsAsync(NpgsqlConnection connection, Guid subjectId, CancellationToken ct)
+    internal static async Task<List<SubjectRelationModel>> ReadRelationsAsync(
+        NpgsqlConnection connection,
+        Guid subjectId,
+        CancellationToken ct)
     {
         var relations = new List<SubjectRelationModel>();
         await using var command = connection.Command(null, """
@@ -348,8 +411,14 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Finds open subjects whose name or an alias is similar to the query keys or text.</summary>
-    internal static async Task<List<SubjectSearchHitModel>> SearchAsync(NpgsqlDataSource dataSource, IReadOnlyList<string> keys, string text,
-        string? subjectType, string? domain, int limit, CancellationToken ct)
+    internal static async Task<List<SubjectSearchHitModel>> SearchAsync(
+        NpgsqlDataSource dataSource,
+        IReadOnlyList<string> keys,
+        string text,
+        string? subjectType,
+        string? domain,
+        int limit,
+        CancellationToken ct)
     {
         var hits = new List<SubjectSearchHitModel>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -408,7 +477,10 @@ internal static partial class PostgresSubjectRepository
         };
     }
 
-    private static async Task<SortedDictionary<string, long>> CountByAsync(NpgsqlConnection connection, string sql, CancellationToken ct)
+    private static async Task<SortedDictionary<string, long>> CountByAsync(
+        NpgsqlConnection connection,
+        string sql,
+        CancellationToken ct)
     {
         var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
         await using var command = connection.Command(null, sql);

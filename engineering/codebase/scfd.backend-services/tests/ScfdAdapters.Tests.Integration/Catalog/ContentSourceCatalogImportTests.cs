@@ -81,7 +81,10 @@ public sealed class ContentSourceCatalogImportTests
         return new ImportHost(provider, provider.CreateAsyncScope(), database);
     }
 
-    private sealed class ImportHost(ServiceProvider provider, AsyncServiceScope scope, TestDatabase database) : IAsyncDisposable
+    private sealed class ImportHost(
+        ServiceProvider provider,
+        AsyncServiceScope scope,
+        TestDatabase database) : IAsyncDisposable
     {
         internal T Scoped<T>() where T : notnull => scope.ServiceProvider.GetRequiredService<T>();
 

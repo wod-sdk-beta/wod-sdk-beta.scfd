@@ -10,7 +10,10 @@ public static class TextChecks
     /// <param name="subject">What the text is, for the message, such as <c>publisher name</c>.</param>
     /// <param name="maxLength">The most characters the text may hold.</param>
     /// <returns>The failure; null when the text passes.</returns>
-    public static string? FailureOf(string? value, string subject, int maxLength)
+    public static string? FailureOf(
+        string? value,
+        string subject,
+        int maxLength)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(subject);
 
@@ -27,7 +30,10 @@ public static class TextChecks
     /// <param name="subject">What the text is, for the message, such as <c>publisher name</c>.</param>
     /// <param name="maxLength">The most characters the text may hold in one language.</param>
     /// <returns>The first failure; null when the text passes.</returns>
-    public static string? FailureOf(LocalizedText? value, string subject, int maxLength) =>
+    public static string? FailureOf(
+        LocalizedText? value,
+        string subject,
+        int maxLength) =>
         FailureOf(value?.Text, subject, maxLength)
         ?? value!.Translations.Select(translation => FailureOf(translation.Value, $"{subject} ({translation.Key})", maxLength)).FirstOrDefault(failure => failure is not null);
 

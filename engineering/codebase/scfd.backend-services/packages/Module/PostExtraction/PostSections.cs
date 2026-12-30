@@ -35,6 +35,9 @@ internal sealed class PostSections(IServiceProvider services)
     /// <param name="catalog">The adapter's catalog, or none.</param>
     /// <param name="source">The source the post came from.</param>
     /// <param name="address">The pipeline's scope address.</param>
-    internal static string? Key(IContentSourceSectionCatalog? catalog, ContentSourceModel source, string address) =>
+    internal static string? Key(
+        IContentSourceSectionCatalog? catalog,
+        ContentSourceModel source,
+        string address) =>
         catalog?.Sections(source).FirstOrDefault(section => ContentSourceQuerySections.IsSameSection(section.Url, address))?.Key;
 }

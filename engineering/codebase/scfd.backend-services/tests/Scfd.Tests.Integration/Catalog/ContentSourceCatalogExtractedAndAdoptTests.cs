@@ -86,7 +86,10 @@ public sealed class ContentSourceCatalogExtractedAndAdoptTests
     }
 
     /// <summary>Appends an extraction answer in its own transaction, as the extraction lane does.</summary>
-    internal static async Task ExtractedAsync(PostHost host, Guid postId, string suffix)
+    internal static async Task ExtractedAsync(
+        PostHost host,
+        Guid postId,
+        string suffix)
     {
         var post = (await host.Posts.GetPostAsync(postId)).ValueOrThrow();
         using var extras = JsonDocument.Parse("""{"price":"50 000"}""");
@@ -111,7 +114,10 @@ public sealed class ContentSourceCatalogExtractedAndAdoptTests
         TenantId = host.TenantId, Name = name, Selector = Fashion,
     };
 
-    private static PostEnvelope Tagged(string title, string text, string[] tags) => PostStoreTests.Envelope(title, text) with
+    private static PostEnvelope Tagged(
+        string title,
+        string text,
+        string[] tags) => PostStoreTests.Envelope(title, text) with
     {
         Tags = [.. tags.Select(tag => new PostTag { Tag = tag, TierLevel = ExtractionTierLevel.SmallModel })],
     };

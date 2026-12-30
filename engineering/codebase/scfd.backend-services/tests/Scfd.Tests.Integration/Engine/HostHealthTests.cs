@@ -45,7 +45,9 @@ public sealed class HostHealthTests
         DateTimeOffset past = now.AddMinutes(-1), soon = now.AddMinutes(15), later = now.AddHours(1);
 
         async Task<(DateTimeOffset?, HostPauseScopeType?, FetchOutcomeType?, ChallengeType?)> PauseAsync(
-            DateTimeOffset lane, DateTimeOffset paused, DateTimeOffset retryAfter)
+            DateTimeOffset lane,
+            DateTimeOffset paused,
+            DateTimeOffset retryAfter)
         {
             await host.ExecuteAsync("""
                 UPDATE scfd.host_lane SET paused_until=@lane,last_challenge_type='CaptchaTurnstile';

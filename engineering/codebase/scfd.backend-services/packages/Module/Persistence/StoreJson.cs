@@ -21,12 +21,18 @@ internal static class StoreJson
         string.IsNullOrWhiteSpace(json) ? fallback : JsonSerializer.Deserialize<T>(json, JsonOptionsConstants.Default) ?? fallback;
 
     /// <summary>Deserializes a jsonb column from its bytes, or returns <paramref name="fallback"/> for <c>null</c>.</summary>
-    public static T Read<T>(NpgsqlDataReader reader, int ordinal, T fallback) where T : class =>
+    public static T Read<T>(
+        NpgsqlDataReader reader,
+        int ordinal,
+        T fallback) where T : class =>
         Deserialize<T>(reader, ordinal, JsonOptionsConstants.Default) ?? fallback;
 
     /// <summary>Hands a column's document to the JSON reader as bytes; no string is made of it.</summary>
     /// <remarks>A NULL column and invalid UTF-8 throw what reading the column as a string throws.</remarks>
-    public static T? Deserialize<T>(NpgsqlDataReader reader, int ordinal, JsonSerializerOptions options)
+    public static T? Deserialize<T>(
+        NpgsqlDataReader reader,
+        int ordinal,
+        JsonSerializerOptions options)
     {
         using var column = reader.GetStream(ordinal);
         int length = (int)column.Length;

@@ -30,8 +30,15 @@ internal static class PostgresLinkPipelineRepository
     /// <param name="now">The write's time.</param>
     /// <param name="ct">Cancels the write.</param>
     /// <remarks>An import, a capture without a run, counts for the whole source until a run finds the link.</remarks>
-    internal static async Task<IReadOnlyList<Guid>> AddCaptureAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid linkId, bool isNewLink,
-        Guid contentSourceId, Guid? runId, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<IReadOnlyList<Guid>> AddCaptureAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid linkId,
+        bool isNewLink,
+        Guid contentSourceId,
+        Guid? runId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var added = new List<Guid>();
         // Each row locks its pipeline's row: one order keeps two writers from waiting for each other.
@@ -54,8 +61,13 @@ internal static class PostgresLinkPipelineRepository
 
     /// <summary>Gives a new pipeline the links of its source that were imported and no run has found.</summary>
     /// <remarks>A link with no row and a capture of a run was found by a pipeline nobody recorded, so it stays out.</remarks>
-    internal static Task<int> AddImportedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid contentSourceId, Guid pipelineId,
-        DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> AddImportedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid contentSourceId,
+        Guid pipelineId,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             WITH unfound AS MATERIALIZED (SELECT l.id FROM scfd.post_links l WHERE l.content_source_id=@source
                 AND NOT EXISTS(SELECT 1 FROM scfd.post_link_pipelines f WHERE f.link_id=l.id AND NOT f.is_imported))
@@ -75,8 +87,15 @@ internal static class PostgresLinkPipelineRepository
     /// <param name="urlKeys">The hashes of the addresses, as a link stores its own.</param>
     /// <param name="discoveryKeys">The keys the listing's discoveries are stored under.</param>
     /// <param name="ct">Cancels the read.</param>
-    internal static async Task<IReadOnlyList<LinkPipeline>> ReadListedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid contentSourceId, Guid pipelineId, string[] externalKeys, byte[][] urlKeys, string[] discoveryKeys, CancellationToken ct)
+    internal static async Task<IReadOnlyList<LinkPipeline>> ReadListedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid contentSourceId,
+        Guid pipelineId,
+        string[] externalKeys,
+        byte[][] urlKeys,
+        string[] discoveryKeys,
+        CancellationToken ct)
     {
         return await connection.ListAsync(transaction, """
             WITH listed AS (
@@ -90,8 +109,11 @@ internal static class PostgresLinkPipelineRepository
     }
 
     /// <summary>Reads the pipelines that listed a captured discovery and whose runs have not found its page's links.</summary>
-    internal static async Task<IReadOnlyList<LinkPipeline>> ReadDiscoveredAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid discoveryId, CancellationToken ct)
+    internal static async Task<IReadOnlyList<LinkPipeline>> ReadDiscoveredAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid discoveryId,
+        CancellationToken ct)
     {
         return await connection.ListAsync(transaction, """
             SELECT l.id,s.pipeline_id FROM scfd.discoveries d JOIN scfd.discovery_scopes s ON s.discovery_id=d.id
@@ -104,8 +126,12 @@ internal static class PostgresLinkPipelineRepository
 
     /// <summary>Records that runs found links and returns the pairs that are new, with the post of each link.</summary>
     /// <remarks>A link the pipeline owned by an import is not new to it; the row only stops being an import's.</remarks>
-    internal static async Task<IReadOnlyList<(Guid PostId, LinkPipeline Found)>> AddRangeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        IReadOnlyList<LinkPipeline> found, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<IReadOnlyList<(Guid PostId, LinkPipeline Found)>> AddRangeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IReadOnlyList<LinkPipeline> found,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         return await connection.ListAsync(transaction, """
             WITH added AS (
@@ -121,8 +147,12 @@ internal static class PostgresLinkPipelineRepository
     }
 
     /// <summary>Reads which of the pipelines found which of the links.</summary>
-    internal static async Task<IReadOnlyList<LinkPipeline>> ReadFoundAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        Guid[] linkIds, Guid[] pipelineIds, CancellationToken ct)
+    internal static async Task<IReadOnlyList<LinkPipeline>> ReadFoundAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid[] linkIds,
+        Guid[] pipelineIds,
+        CancellationToken ct)
     {
         return await connection.ListAsync(transaction, """
             SELECT link_id,pipeline_id FROM scfd.post_link_pipelines WHERE link_id=ANY(@links) AND pipeline_id=ANY(@pipelines)
@@ -131,8 +161,12 @@ internal static class PostgresLinkPipelineRepository
 
     /// <summary>Counts, for each post, the pairs of a live link and one of the pipelines that found it.</summary>
     /// <remarks>Rows are only added while a post keeps its links, so an equal count means the same finders.</remarks>
-    internal static async Task<IReadOnlyDictionary<Guid, int>> CountFoundAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        Guid[] postIds, Guid[] pipelineIds, CancellationToken ct)
+    internal static async Task<IReadOnlyDictionary<Guid, int>> CountFoundAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid[] postIds,
+        Guid[] pipelineIds,
+        CancellationToken ct)
     {
         return (await connection.ListAsync(transaction, """
             SELECT l.post_id,count(*)::int FROM scfd.post_links l JOIN scfd.post_link_pipelines f ON f.link_id=l.id

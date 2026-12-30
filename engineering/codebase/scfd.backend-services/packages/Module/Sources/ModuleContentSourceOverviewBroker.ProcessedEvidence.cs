@@ -64,7 +64,12 @@ internal sealed partial class ModuleContentSourceOverviewBroker
         return found;
     }
 
-    private static void Add(List<ProcessedEvidenceModel> found, string field, string? value, string? certainty, string? quote)
+    private static void Add(
+        List<ProcessedEvidenceModel> found,
+        string field,
+        string? value,
+        string? certainty,
+        string? quote)
     {
         if (!string.IsNullOrWhiteSpace(quote))
             found.Add(new ProcessedEvidenceModel(field, value, certainty, [quote]));

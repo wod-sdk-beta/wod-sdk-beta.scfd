@@ -419,7 +419,10 @@ public sealed class GenericStepBrokerTests
     [InlineData("check", 200, false)]
     [InlineData("detail", 200, true)]
     [InlineData("detail", 200, false)]
-    public async Task Execute_ShouldCarryTheTimeThePageWasRead_OnEveryObservation(string step, int status, bool hasAvailabilityReader)
+    public async Task Execute_ShouldCarryTheTimeThePageWasRead_OnEveryObservation(
+        string step,
+        int status,
+        bool hasAvailabilityReader)
     {
         var read = new DateTimeOffset(2026, 12, 1, 9, 30, 0, TimeSpan.Zero).AddTicks(7);
         var document = CaptureReaderTests.Document(status == 200 ? "<h1>Show</h1><p>Body</p>" : string.Empty) with { StatusCode = status, FetchedAtUtc = read };
@@ -443,7 +446,10 @@ public sealed class GenericStepBrokerTests
         public bool CanCheck(FetchedDocument document) => true;
         public Task<WoD.Sdk.Beta.Be.Foundation.Results.Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
             => throw new InvalidOperationException("An availability check must not create a capture.");
-        public Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+        public Task<LinkObservation?> ReadAvailabilityAsync(
+            FetchedDocument document,
+            string externalKey,
+            CancellationToken cancellationToken = default)
             => Task.FromResult(observation);
     }
 
@@ -454,7 +460,10 @@ public sealed class GenericStepBrokerTests
         public bool CanCheck(FetchedDocument document) => true;
         public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
             => Task.FromResult(Result<CaptureReadResult>.Fail(AppErrorFactory.Validation(reason)));
-        public Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+        public Task<LinkObservation?> ReadAvailabilityAsync(
+            FetchedDocument document,
+            string externalKey,
+            CancellationToken cancellationToken = default)
             => Task.FromResult(evidence);
     }
 
@@ -474,12 +483,18 @@ public sealed class GenericStepBrokerTests
         public bool CanCheck(FetchedDocument document) => true;
         public Task<Result<CaptureReadResult>> ReadAsync(FetchedDocument document, CancellationToken cancellationToken = default)
             => throw new InvalidOperationException("An availability check must not create a capture.");
-        public Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+        public Task<LinkObservation?> ReadAvailabilityAsync(
+            FetchedDocument document,
+            string externalKey,
+            CancellationToken cancellationToken = default)
             => Task.FromResult<LinkObservation?>(document.StatusCode == 200
                 ? new LinkObservation { ExternalKey = externalKey, SignalType = LinkSignalType.Present, Reason = "seen_again", HttpStatus = 200 } : null);
     }
 
-    private static StepItem Item(string target = "https://example.com/page", string externalKey = "stable-id", string stepKey = "check") => new()
+    private static StepItem Item(
+        string target = "https://example.com/page",
+        string externalKey = "stable-id",
+        string stepKey = "check") => new()
     {
         WorkItemId = Guid.NewGuid(), RunId = Guid.NewGuid(), PipelineId = Guid.NewGuid(),
         ContentSourceId = Guid.NewGuid(), StepKey = stepKey, Lane = "default", HostKey = "example.com", Target = target,
@@ -500,7 +515,10 @@ public sealed class GenericStepBrokerTests
     {
         public List<StepSignal> Signals { get; } = [];
         public List<(string Key, StepOperationResult? Result)> Operations { get; } = [];
-        public async Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null)
+        public async Task<T> RunOperationAsync<T>(
+            string key,
+            Func<Task<T>> execute,
+            Func<T, StepOperationResult>? describe = null)
         {
             T value = await execute();
             Operations.Add((key, describe?.Invoke(value)));

@@ -220,7 +220,10 @@ internal sealed class ContentPublisherSyncService(
     }
 
     /// <summary>Checks that Files serves the logo: a ready, public, unexpired file with the declared bytes.</summary>
-    private async Task<Result<bool>> IsServedAsync(FileModel file, string hash, CancellationToken cancellationToken)
+    private async Task<Result<bool>> IsServedAsync(
+        FileModel file,
+        string hash,
+        CancellationToken cancellationToken)
     {
         if (file.State != FileState.Ready || file.Visibility != FileVisibility.Public || file.ExpiresAtUtc <= clock.UtcNow)
             return Result<bool>.Ok(false);

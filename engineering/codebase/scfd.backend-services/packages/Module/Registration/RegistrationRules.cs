@@ -12,15 +12,24 @@ internal static class RegistrationRules
     private static readonly IValidator<PipelineScope> Scopes = new FluentValidationAdapter<PipelineScope>([new PipelineScopeValidator()]);
 
     /// <summary>Validates one schedule row, or returns null.</summary>
-    internal static AppError? ValidateSchedule(ScheduleDeclaration schedule, DateTimeOffset now, Func<string, bool>? hasProcessor = null) =>
+    internal static AppError? ValidateSchedule(
+        ScheduleDeclaration schedule,
+        DateTimeOffset now,
+        Func<string, bool>? hasProcessor = null) =>
         new FluentValidationAdapter<ScheduleDeclaration>([new ScheduleDeclarationValidator(Capabilities(now, hasProcessor))]).Check(schedule);
 
     /// <summary>Validates a pipeline's schedule rows, or returns null.</summary>
-    internal static AppError? ValidateSchedules(IReadOnlyList<ScheduleDeclaration> schedules, DateTimeOffset now, Func<string, bool>? hasProcessor = null) =>
+    internal static AppError? ValidateSchedules(
+        IReadOnlyList<ScheduleDeclaration> schedules,
+        DateTimeOffset now,
+        Func<string, bool>? hasProcessor = null) =>
         ValidatePipeline(new PipelineDeclaration { ContentSourceId = Guid.Empty, Schedules = schedules }, now, hasProcessor);
 
     /// <summary>Validates a pipeline's declaration, or returns null.</summary>
-    internal static AppError? ValidatePipeline(PipelineDeclaration declaration, DateTimeOffset now, Func<string, bool>? hasProcessor = null) =>
+    internal static AppError? ValidatePipeline(
+        PipelineDeclaration declaration,
+        DateTimeOffset now,
+        Func<string, bool>? hasProcessor = null) =>
         new FluentValidationAdapter<PipelineDeclaration>([new PipelineDeclarationValidator(Capabilities(now, hasProcessor))]).Check(declaration);
 
     /// <summary>Validates per-run limits, or returns null.</summary>

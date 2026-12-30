@@ -14,7 +14,10 @@ internal static class AcceptedContentSources
     /// <param name="key">The key of the spec the setup provisions.</param>
     /// <param name="eligible">The sources this host's last sync accepted.</param>
     /// <returns>The source, or a <c>Conflict</c> naming the key when it is not stored or its package is not loaded.</returns>
-    internal static Result<ContentSourceModel> Find(IEnumerable<ContentSourceModel> stored, ContentSourceKey key, EligibleContentSources eligible) =>
+    internal static Result<ContentSourceModel> Find(
+        IEnumerable<ContentSourceModel> stored,
+        ContentSourceKey key,
+        EligibleContentSources eligible) =>
         stored.FirstOrDefault(item => item.Key == key.Value) is { } source && eligible.Contains(source.Id)
             ? Result<ContentSourceModel>.Ok(source)
             : Result<ContentSourceModel>.Fail(SetupErrorTexts.PackageNotLoaded.ToError(AppErrorType.Conflict, [("key", key.Value)]));

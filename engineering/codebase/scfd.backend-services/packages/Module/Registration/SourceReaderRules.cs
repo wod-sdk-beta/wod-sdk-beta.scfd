@@ -22,7 +22,9 @@ internal static class SourceReaderRules
     /// <param name="steps">The registered step brokers.</param>
     /// <param name="packages">The loaded packages, which already passed their own composition rules.</param>
     /// <returns>Every broken rule under the first source that breaks one, or <see langword="null"/> when none is.</returns>
-    public static ContentPackageSyncError? Validate(SourceReaders readers, IReadOnlyList<IStepBroker> steps,
+    public static ContentPackageSyncError? Validate(
+        SourceReaders readers,
+        IReadOnlyList<IStepBroker> steps,
         IReadOnlyList<ContentPackageDeclaration> packages)
     {
         var sources = packages.SelectMany(package => package.ContentSources).DistinctBy(source => source.Key).ToArray();
@@ -41,7 +43,10 @@ internal static class SourceReaderRules
             ValidationError.From([.. findings.Select(finding => finding.Error)]), findings[0].Source, null);
     }
 
-    private static IEnumerable<Finding> SourceFindings(ContentSourceSpec spec, SourceReaders readers, IReadOnlyList<IStepBroker> steps)
+    private static IEnumerable<Finding> SourceFindings(
+        ContentSourceSpec spec,
+        SourceReaders readers,
+        IReadOnlyList<IStepBroker> steps)
     {
         var source = ModelOf(spec);
         var bound = readers.BoundTo(source);
@@ -78,6 +83,9 @@ internal static class SourceReaderRules
 
     private static string Listed(IEnumerable<string> keys) => string.Join(" and ", keys.Order(StringComparer.Ordinal));
 
-    private static Finding Broken(ContentSourceKey source, string code, string problem) =>
+    private static Finding Broken(
+        ContentSourceKey source,
+        string code,
+        string problem) =>
         (source, new FieldError { Property = nameof(SourceReaderBinding), Code = code, Message = $"Content source {source.Value}: {problem}" });
 }

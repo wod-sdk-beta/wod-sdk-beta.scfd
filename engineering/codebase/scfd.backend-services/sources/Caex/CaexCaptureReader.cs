@@ -155,7 +155,12 @@ public sealed partial class CaexCaptureReader : ICaptureReader, IFetchDestinatio
         return date.Success && TryDate(date, "month", "start", "year", out start) ? (start, null) : (null, null);
     }
 
-    private static bool TryDate(Match match, string month, string day, string year, out DateOnly date) =>
+    private static bool TryDate(
+        Match match,
+        string month,
+        string day,
+        string year,
+        out DateOnly date) =>
         DateOnly.TryParseExact($"{match.Groups[month].Value} {match.Groups[day].Value} {match.Groups[year].Value}",
             ["MMMM d yyyy", "MMM d yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
         && date.Year is >= 2000 and <= 2100;

@@ -44,7 +44,11 @@ public sealed class PacingModelTests
     [InlineData("failed", 5, new[] { 0, 1, 2, 3 }, FetchOutcomeType.NetworkError)]
     [InlineData("oversize", 5, new[] { 0, 1, 2 }, FetchOutcomeType.ResponseTooLarge)]
     [InlineData("silent", 3600, new[] { 0, 35, 36 }, FetchOutcomeType.FetchTimeout)]
-    public async Task QueuedFetches_ShouldSendNothing_WhenTheRequestAheadOfThemFails(string kind, int latency, int[] arrivals, FetchOutcomeType expected)
+    public async Task QueuedFetches_ShouldSendNothing_WhenTheRequestAheadOfThemFails(
+        string kind,
+        int latency,
+        int[] arrivals,
+        FetchOutcomeType expected)
     {
         var simulation = new FetchSimulation();
         var started = simulation.Clock.GetUtcNow();
@@ -295,7 +299,10 @@ public sealed class PacingModelTests
     }
 
     /// <summary>Reads a page as a loop owner does: it waits out each named wait or pause and asks again.</summary>
-    private static async Task ReadAsync(FetchSimulation simulation, List<Ask> asks, FetchRequest request)
+    private static async Task ReadAsync(
+        FetchSimulation simulation,
+        List<Ask> asks,
+        FetchRequest request)
     {
         for (int ask = 0; ask < 500; ask++)
         {
@@ -320,11 +327,25 @@ public sealed class PacingModelTests
 
     private static TimeSpan Longer(TimeSpan left, TimeSpan right) => left > right ? left : right;
 
-    private sealed record Caller(string Origin, string Path, bool IsPaced, TimeSpan? OwnGap, TimeSpan Gap, bool IsObeying, int Pages,
-        TimeSpan StartsAfter, TimeSpan Latency);
+    private sealed record Caller(
+        string Origin,
+        string Path,
+        bool IsPaced,
+        TimeSpan? OwnGap,
+        TimeSpan Gap,
+        bool IsObeying,
+        int Pages,
+        TimeSpan StartsAfter,
+        TimeSpan Latency);
 
-    private sealed record Ask(Uri Uri, DateTimeOffset Asked, DateTimeOffset Ended, FetchOutcomeType OutcomeType, bool IsDeferred,
-        TimeSpan? RetryAfter, int PageRequests);
+    private sealed record Ask(
+        Uri Uri,
+        DateTimeOffset Asked,
+        DateTimeOffset Ended,
+        FetchOutcomeType OutcomeType,
+        bool IsDeferred,
+        TimeSpan? RetryAfter,
+        int PageRequests);
 
     /// <summary>Refers to how the first request for a URL ends.</summary>
     private enum TroubleType

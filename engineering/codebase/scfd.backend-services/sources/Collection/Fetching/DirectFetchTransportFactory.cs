@@ -7,7 +7,9 @@ internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : 
 {
     /// <inheritdoc />
     public ValueTask<IFetchTransportLease> AcquireAsync(
-        Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+        Uri destination,
+        CookieContainer? runCookies = null,
+        CancellationToken cancellationToken = default) =>
         AcquireAsync(destination, runCookies, allowPrefix: false, cancellationToken);
 
     /// <inheritdoc />
@@ -24,7 +26,11 @@ internal sealed class DirectFetchTransportFactory(IHttpClientFactory clients) : 
         return ValueTask.FromResult(lease);
     }
 
-    private sealed class DirectLease(HttpClient client, Uri origin, CookieContainer? cookies, bool allowPrefix) : IFetchTransportLease
+    private sealed class DirectLease(
+        HttpClient client,
+        Uri origin,
+        CookieContainer? cookies,
+        bool allowPrefix) : IFetchTransportLease
     {
         /// <inheritdoc />
         public HttpClient Client { get; } = client;

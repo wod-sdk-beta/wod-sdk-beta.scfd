@@ -97,7 +97,10 @@ internal static partial class ReaderSupport
         else node.WriteTo(writer);
     }
 
-    internal static string? Url(Uri basis, string? raw, bool stripTracking = true)
+    internal static string? Url(
+        Uri basis,
+        string? raw,
+        bool stripTracking = true)
     {
         if (string.IsNullOrWhiteSpace(raw) || !Uri.TryCreate(basis, raw.Trim(), out var uri)
             || uri.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(uri.UserInfo))
@@ -122,9 +125,17 @@ internal static partial class ReaderSupport
         DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var value)
             ? value.ToUniversalTime() : null;
 
-    internal static Capture Capture(FetchedDocument document, string externalKey, string url, string projection,
-        IReadOnlyList<JsonElement>? structured = null, string? origin = null, string? locale = null,
-        DateTimeOffset? published = null, IReadOnlyList<CaptureMedia>? media = null, IReadOnlyList<CaptureLink>? links = null,
+    internal static Capture Capture(
+        FetchedDocument document,
+        string externalKey,
+        string url,
+        string projection,
+        IReadOnlyList<JsonElement>? structured = null,
+        string? origin = null,
+        string? locale = null,
+        DateTimeOffset? published = null,
+        IReadOnlyList<CaptureMedia>? media = null,
+        IReadOnlyList<CaptureLink>? links = null,
         IReadOnlyList<string>? warnings = null) => new()
     {
         ExternalKey = externalKey,

@@ -112,7 +112,11 @@ public sealed class RentalTermsProcessingTests
         }],
     };
 
-    private static async Task<Guid> SaveAsync(IServiceProvider services, TimeProvider clock, Guid contentSourceId, string url)
+    private static async Task<Guid> SaveAsync(
+        IServiceProvider services,
+        TimeProvider clock,
+        Guid contentSourceId,
+        string url)
     {
         var posts = services.GetRequiredService<IPostBroker>();
         var saved = (await posts.SaveCaptureAsync(contentSourceId, null, new Capture
@@ -183,7 +187,11 @@ public sealed class RentalTermsProcessingTests
         return new(provider, connection, clock, chat);
     }
 
-    private sealed record Host(ServiceProvider Provider, TestDatabase Connection, FakeTimeProvider Clock, ScriptedChatClient Chat)
+    private sealed record Host(
+        ServiceProvider Provider,
+        TestDatabase Connection,
+        FakeTimeProvider Clock,
+        ScriptedChatClient Chat)
         : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
@@ -197,7 +205,9 @@ public sealed class RentalTermsProcessingTests
     {
         public string? Input { get; private set; }
 
-        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
             CancellationToken cancellationToken = default)
         {
             Input = messages.Single(message => message.Role == ChatRole.User).Text;
@@ -211,8 +221,10 @@ public sealed class RentalTermsProcessingTests
                 """)));
         }
 
-        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
-            ChatOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public object? GetService(Type serviceType, object? serviceKey = null) => serviceType.IsInstanceOfType(this) ? this : null;
 

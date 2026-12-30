@@ -99,7 +99,12 @@ public sealed class RentalTermsReuseTests
 
     private static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    private static async Task<(Guid CaptureId, Guid PostId)> SaveAsync(IServiceProvider services, TimeProvider clock, Guid contentSourceId, string projection, string text)
+    private static async Task<(Guid CaptureId, Guid PostId)> SaveAsync(
+        IServiceProvider services,
+        TimeProvider clock,
+        Guid contentSourceId,
+        string projection,
+        string text)
     {
         var saved = (await services.GetRequiredService<IPostBroker>().SaveCaptureAsync(contentSourceId, null, new Capture
         {
@@ -165,7 +170,11 @@ public sealed class RentalTermsReuseTests
         return new(provider, connection, clock, runner);
     }
 
-    private sealed record Host(ServiceProvider Provider, TestDatabase Connection, FakeTimeProvider Clock, ScriptedRunner Runner)
+    private sealed record Host(
+        ServiceProvider Provider,
+        TestDatabase Connection,
+        FakeTimeProvider Clock,
+        ScriptedRunner Runner)
         : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()
@@ -206,7 +215,11 @@ public sealed class RentalTermsReuseTests
                 Key = key, PromptMode = PromptMode.Versioned, OutputSchema = RentalTermsDefinition.OutputSchema, KeepOutputs = false,
             }));
 
-        public Task<Result<PromptModel>> ResolveAsync(string useCase, string model, int? version = null, string? label = null,
+        public Task<Result<PromptModel>> ResolveAsync(
+            string useCase,
+            string model,
+            int? version = null,
+            string? label = null,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<PromptModel>.Ok(new()
             {
@@ -222,7 +235,11 @@ public sealed class RentalTermsReuseTests
             throw new NotSupportedException();
         public Task<Result<IReadOnlyList<PromptModel>>> ListPromptsAsync(string useCase, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
-        public Task<Result<PromptLabelModel>> MoveLabelAsync(string useCase, string label, int version, string? by = null,
+        public Task<Result<PromptLabelModel>> MoveLabelAsync(
+            string useCase,
+            string label,
+            int version,
+            string? by = null,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<Result<IReadOnlyList<PromptLabelModel>>> ListLabelsAsync(string useCase, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();

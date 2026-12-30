@@ -40,7 +40,10 @@ public abstract class RegistrationBrokerConformance
     /// <param name="pipelineId">The pipeline.</param>
     /// <param name="kind">The row's work kind.</param>
     /// <param name="due">The time the row is next due.</param>
-    protected abstract Task SetNextDueAsync(Guid pipelineId, WorkType kind, DateTimeOffset due);
+    protected abstract Task SetNextDueAsync(
+        Guid pipelineId,
+        WorkType kind,
+        DateTimeOffset due);
 
     /// <summary>A tenant registers under its trimmed, lowercased slug and reads back.</summary>
     [Fact]

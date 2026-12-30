@@ -72,7 +72,10 @@ public sealed class TenantRouteGuardTests
     // The routes under test never reach the stage store or the discovery page.
     private static PipelinesRequestHandler Pipelines(World world) => new(world.Registry, null!, null!);
 
-    private sealed record World(FakeRegistrationBroker Registry, Caller Tenant, Caller Operator);
+    private sealed record World(
+        FakeRegistrationBroker Registry,
+        Caller Tenant,
+        Caller Operator);
 
     private static async Task<World> WorldAsync()
     {

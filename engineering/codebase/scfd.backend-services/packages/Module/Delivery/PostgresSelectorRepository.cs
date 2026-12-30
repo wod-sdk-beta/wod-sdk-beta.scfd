@@ -15,30 +15,47 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <param name="WasSeen">Whether the log holds any event of the post.</param>
 /// <param name="State">The post state the log's newest event of the post carried, or null when none.</param>
 /// <param name="IsUnmatched">Whether the log's newest content event of the post is <c>post.unmatched</c>.</param>
-internal sealed record SelectorSubscription(Guid Id, int Version, SubscriptionSelector Selector, string? Schema,
-    IReadOnlyDictionary<string, string> Context, bool WasSeen, string? State, bool IsUnmatched);
+internal sealed record SelectorSubscription(
+    Guid Id,
+    int Version,
+    SubscriptionSelector Selector,
+    string? Schema,
+    IReadOnlyDictionary<string, string> Context,
+    bool WasSeen,
+    string? State,
+    bool IsUnmatched);
 
 /// <summary>Represents a stored post a subscription is asked about, with what its log holds of the post.</summary>
 /// <param name="PostId">The post.</param>
 /// <param name="Revision">The post's current revision.</param>
 /// <param name="WasSeen">Whether the log holds any event of the post.</param>
 /// <param name="IsUnmatched">Whether the log's newest content event of the post is <c>post.unmatched</c>.</param>
-internal sealed record SelectorCandidate(Guid PostId, int Revision, bool WasSeen, bool IsUnmatched);
+internal sealed record SelectorCandidate(
+    Guid PostId,
+    int Revision,
+    bool WasSeen,
+    bool IsUnmatched);
 
 /// <summary>Represents the stored selector verdict.</summary>
 /// <param name="SelectorVersion">The version of the selector that judged the revision.</param>
 /// <param name="VerdictType">What the selector said.</param>
 /// <param name="Clauses">The clauses behind the verdict.</param>
 /// <param name="Context">The merged context the event's payload renders as its top-level <c>context</c>.</param>
-internal sealed record StoredMatch(int SelectorVersion, SelectorVerdictType VerdictType, IReadOnlyList<string> Clauses,
+internal sealed record StoredMatch(
+    int SelectorVersion,
+    SelectorVerdictType VerdictType,
+    IReadOnlyList<string> Clauses,
     IReadOnlyDictionary<string, string> Context);
 
 /// <summary>Reads and writes what selector subscriptions need of the store, inside the caller's transaction.</summary>
 internal static class PostgresSelectorRepository
 {
     /// <summary>Reads the active selector subscriptions with what each log holds of one post.</summary>
-    internal static async Task<IReadOnlyList<SelectorSubscription>> ReadSelectorsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        Guid postId, CancellationToken ct)
+    internal static async Task<IReadOnlyList<SelectorSubscription>> ReadSelectorsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid postId,
+        CancellationToken ct)
     {
         return await connection.ListAsync(transaction, """
             SELECT s.id,s.selector_version,s.selector::text,s.schema,s.context::text,previous.id IS NOT NULL,previous.payload->>'status',
@@ -63,8 +80,13 @@ internal static class PostgresSelectorRepository
     /// <param name="since">The earliest last change of a post the log does not hold.</param>
     /// <param name="limit">The most posts to read that the log does not hold.</param>
     /// <param name="ct">Cancels the read.</param>
-    internal static async Task<IReadOnlyList<SelectorCandidate>> ReadWindowAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        Guid subscriptionId, DateTimeOffset since, int limit, CancellationToken ct)
+    internal static async Task<IReadOnlyList<SelectorCandidate>> ReadWindowAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid subscriptionId,
+        DateTimeOffset since,
+        int limit,
+        CancellationToken ct)
     {
         return await connection.ListAsync(transaction, $"""
             WITH held AS MATERIALIZED (
@@ -86,13 +108,20 @@ internal static class PostgresSelectorRepository
     }
 
     /// <summary>Reads the content publisher of each source.</summary>
-    internal static async Task<IReadOnlyDictionary<Guid, Guid>> ReadContentPublishersAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken ct) =>
+    internal static async Task<IReadOnlyDictionary<Guid, Guid>> ReadContentPublishersAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        CancellationToken ct) =>
         (await connection.ListAsync(transaction, "SELECT s.content_source_id,c.content_publisher_id FROM scfd.content_source_settings s JOIN scfd.content_sources c ON c.id=s.content_source_id",
             reader => (ContentSourceId: reader.GetGuid(0), ContentPublisherId: reader.GetGuid(1)), ct)).ToDictionary(row => row.ContentSourceId, row => row.ContentPublisherId);
 
     /// <summary>Reads which of the links each pipeline the selectors name found; asks nothing when none is named.</summary>
-    internal static async Task<IReadOnlyDictionary<Guid, SelectorSection>> ReadSectionsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        IEnumerable<SubscriptionSelector> selectors, IEnumerable<Guid> linkIds, CancellationToken ct)
+    internal static async Task<IReadOnlyDictionary<Guid, SelectorSection>> ReadSectionsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        IEnumerable<SubscriptionSelector> selectors,
+        IEnumerable<Guid> linkIds,
+        CancellationToken ct)
     {
         var pipelines = selectors.SelectMany(Pipelines).Distinct().ToArray();
 
@@ -122,8 +151,11 @@ internal static class PostgresSelectorRepository
         StoreJson.Write(new StoredMatch(version, evaluation.VerdictType, evaluation.Clauses, evaluation.Context));
 
     /// <summary>Returns the error of the first key or ref of a normalized selector that is not stored, or null.</summary>
-    internal static async Task<AppError?> FindUnknownReferenceAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        SubscriptionSelector selector, CancellationToken ct)
+    internal static async Task<AppError?> FindUnknownReferenceAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        SubscriptionSelector selector,
+        CancellationToken ct)
     {
         var keys = selector.Domains.Select(domain => domain.Key).Concat(selector.Domains.SelectMany(domain => domain.Except))
             .Concat(selector.ExcludeDomains).Distinct(StringComparer.Ordinal).ToArray();
@@ -177,15 +209,21 @@ internal static class PostgresSelectorRepository
         (selector.ContentSources?.Include ?? []).Concat(selector.ContentSources?.Exclude ?? []);
 
     /// <summary>Counts the posts a diff window holds: live or not, merged and purged ones aside.</summary>
-    internal static async Task<long> CountWindowPostsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset since,
+    internal static async Task<long> CountWindowPostsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        DateTimeOffset since,
         CancellationToken ct) =>
         (long)(await connection.ScalarAsync(transaction, """
             SELECT count(*) FROM scfd.posts WHERE merged_into IS NULL AND purged_at IS NULL AND last_updated_at>=@since
             """, ct, ("since", since)))!;
 
     /// <summary>Reads each post of a diff window with its envelope and field provenance as JSON bytes, by id.</summary>
-    internal static async Task<List<(Guid PostId, byte[] Base, byte[] FieldProvenance)>> ReadWindowRowsAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, DateTimeOffset since, CancellationToken ct)
+    internal static async Task<List<(Guid PostId, byte[] Base, byte[] FieldProvenance)>> ReadWindowRowsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        DateTimeOffset since,
+        CancellationToken ct)
     {
         return await connection.ListAsync(transaction, """
             SELECT id,base::text,field_prov::text FROM scfd.posts
@@ -194,7 +232,9 @@ internal static class PostgresSelectorRepository
     }
 
     /// <summary>Reads each source by its key.</summary>
-    internal static async Task<IReadOnlyDictionary<Guid, string>> ReadContentSourceNamesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    internal static async Task<IReadOnlyDictionary<Guid, string>> ReadContentSourceNamesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
         CancellationToken ct)
     {
         var names = new Dictionary<Guid, string>();
@@ -207,8 +247,12 @@ internal static class PostgresSelectorRepository
     }
 
     /// <summary>Reads the live links of every post the diff window holds, in the order a post lists them.</summary>
-    internal static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadWindowLinksAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, DateTimeOffset since, IReadOnlyDictionary<Guid, Guid> publishers, CancellationToken ct)
+    internal static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadWindowLinksAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        DateTimeOffset since,
+        IReadOnlyDictionary<Guid, Guid> publishers,
+        CancellationToken ct)
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
         await using var command = connection.Command(transaction, """

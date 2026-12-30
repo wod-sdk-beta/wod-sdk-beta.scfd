@@ -15,7 +15,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 internal static class PostgresSubscriptionPreviewReadRepository
 {
     /// <summary>Reads each source's publisher and display name.</summary>
-    internal static async Task<IReadOnlyDictionary<Guid, PreviewContentSource>> ReadContentSourcesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+    internal static async Task<IReadOnlyDictionary<Guid, PreviewContentSource>> ReadContentSourcesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
         CancellationToken ct)
     {
         var sources = new Dictionary<Guid, PreviewContentSource>();
@@ -30,8 +32,12 @@ internal static class PostgresSubscriptionPreviewReadRepository
     }
 
     /// <summary>Reads the window's live and suspect posts, newest first, one more than <paramref name="maxPosts"/>.</summary>
-    internal static async Task<(IReadOnlyList<PreviewPostModel> Posts, bool IsTruncated)> ReadPostsAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, DateTimeOffset since, int maxPosts, CancellationToken ct)
+    internal static async Task<(IReadOnlyList<PreviewPostModel> Posts, bool IsTruncated)> ReadPostsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        DateTimeOffset since,
+        int maxPosts,
+        CancellationToken ct)
     {
         var posts = new List<PreviewPostModel>();
         await using var command = connection.Command(transaction, """
@@ -62,7 +68,10 @@ internal static class PostgresSubscriptionPreviewReadRepository
 
     /// <summary>Reads the live links of the window's posts, by post.</summary>
     internal static async Task<IReadOnlyDictionary<Guid, List<SelectorLink>>> ReadLinksAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<PreviewPostModel> posts, IReadOnlyDictionary<Guid, PreviewContentSource> sources,
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IReadOnlyList<PreviewPostModel> posts,
+        IReadOnlyDictionary<Guid, PreviewContentSource> sources,
         CancellationToken ct)
     {
         var links = new Dictionary<Guid, List<SelectorLink>>();
@@ -92,8 +101,12 @@ internal static class PostgresSubscriptionPreviewReadRepository
     /// <param name="posts">The posts to look at, each with its tags.</param>
     /// <param name="wanted">The operators' pairs; none on a host that does not extract.</param>
     /// <param name="ct">Cancels the read.</param>
-    internal static async Task<IReadOnlySet<Guid>> ReadUnaskedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        IEnumerable<(Guid Id, IReadOnlyList<PostTag> Tags)> posts, IReadOnlyList<PostExtractionWant> wanted, CancellationToken ct)
+    internal static async Task<IReadOnlySet<Guid>> ReadUnaskedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IEnumerable<(Guid Id, IReadOnlyList<PostTag> Tags)> posts,
+        IReadOnlyList<PostExtractionWant> wanted,
+        CancellationToken ct)
     {
         var subjects = new List<(Guid Id, string UseCase, bool IsWanted)>();
         foreach (var (id, tags) in posts)

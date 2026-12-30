@@ -212,7 +212,10 @@ public sealed class PrecompressedStaticFileTests : IAsyncLifetime
 
     private static byte[] Text(string line) => Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat(line + "\n", 200)));
 
-    private async Task<IFileInfo> LookUpAsync(string requested, string asked, string method)
+    private async Task<IFileInfo> LookUpAsync(
+        string requested,
+        string asked,
+        string method)
     {
         using var disk = new PhysicalFileProvider(WebRoot);
         var files = new PrecompressedFileProvider(disk);
@@ -232,7 +235,10 @@ public sealed class PrecompressedStaticFileTests : IAsyncLifetime
     }
 
     private async Task<HttpResponseMessage> SendAsync(
-        HttpMethod method, string path, string? acceptEncoding, Action<HttpRequestMessage>? prepare = null)
+        HttpMethod method,
+        string path,
+        string? acceptEncoding,
+        Action<HttpRequestMessage>? prepare = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (acceptEncoding is not null)
@@ -247,13 +253,19 @@ public sealed class PrecompressedStaticFileTests : IAsyncLifetime
 
     private byte[] Copy(string path, string coding) => File.ReadAllBytes(FileOf(path) + (coding == "br" ? ".br" : ".gz"));
 
-    private void Write(string path, byte[] bytes, DateTime writtenAtUtc)
+    private void Write(
+        string path,
+        byte[] bytes,
+        DateTime writtenAtUtc)
     {
         File.WriteAllBytes(FileOf(path), bytes);
         File.SetLastWriteTimeUtc(FileOf(path), writtenAtUtc);
     }
 
-    private void WriteWithCopies(string path, byte[] bytes, DateTime copiedAtUtc)
+    private void WriteWithCopies(
+        string path,
+        byte[] bytes,
+        DateTime copiedAtUtc)
     {
         Write(path, bytes, Built);
         Write(path + ".br", Compressed(bytes, static target => new BrotliStream(target, CompressionLevel.SmallestSize, leaveOpen: true)), copiedAtUtc);

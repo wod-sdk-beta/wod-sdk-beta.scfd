@@ -9,7 +9,10 @@ using WoD.Sdk.Beta.Be.Scfd.Subjects.Enums;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.PostExtraction;
 
 /// <summary>Represents a checked answer: the answer as stored, its relation role and its flags.</summary>
-internal sealed record ValidatedExtraction(JsonElement Answer, string Role, IReadOnlyList<PostTagsFlag> Flags);
+internal sealed record ValidatedExtraction(
+    JsonElement Answer,
+    string Role,
+    IReadOnlyList<PostTagsFlag> Flags);
 
 /// <summary>Checks an extraction answer against the text the model read before anything is stored.</summary>
 /// <remarks>Described in <c>engineering/development/extraction.md</c>.</remarks>
@@ -65,13 +68,20 @@ internal static partial class PostExtractionValidation
         return list;
     }
 
-    private static void Unsure(bool unsure, string field, List<PostTagsFlag> flags)
+    private static void Unsure(
+        bool unsure,
+        string field,
+        List<PostTagsFlag> flags)
     {
         if (unsure && !flags.Any(flag => flag.Field == field || flag.Field.StartsWith(field + ".", StringComparison.Ordinal)))
             flags.Add(new(field, ChoseUnsure, null));
     }
 
-    private static string? Evidence(string? quote, ExtractionCorpus corpus, string field, List<PostTagsFlag> flags)
+    private static string? Evidence(
+        string? quote,
+        ExtractionCorpus corpus,
+        string field,
+        List<PostTagsFlag> flags)
     {
         if (quote is { Length: > MaxEvidence })
         {
@@ -87,13 +97,23 @@ internal static partial class PostExtractionValidation
     }
 
     /// <summary>Whether a stated date is backed by its quote or by the source's own <c>dates</c>.</summary>
-    private static bool IsDateQuoted(string quote, string value, string? end, DatePrecisionLevel precision, ExtractionCorpus corpus) =>
+    private static bool IsDateQuoted(
+        string quote,
+        string value,
+        string? end,
+        DatePrecisionLevel precision,
+        ExtractionCorpus corpus) =>
         RentalTermEvidence.HasStatedDate(quote, value, precision)
         || (end is not null && RentalTermEvidence.HasStatedDate(quote, end, precision))
         || (corpus.Dates is { } dates && (RentalTermEvidence.IsQuoted(value, dates, dates.Length)
             || (end is not null && RentalTermEvidence.IsQuoted(end, dates, dates.Length))));
 
-    private static string? Price(decimal? amount, string? quote, ExtractionCorpus corpus, string field, List<PostTagsFlag> flags)
+    private static string? Price(
+        decimal? amount,
+        string? quote,
+        ExtractionCorpus corpus,
+        string field,
+        List<PostTagsFlag> flags)
     {
         if (Evidence(quote, corpus, field, flags) is not { } evidence)
             return null;
@@ -123,7 +143,11 @@ internal static partial class PostExtractionValidation
         return relation with { Updates = updates };
     }
 
-    private static string? Text(string? value, int max, string field, List<PostTagsFlag> flags)
+    private static string? Text(
+        string? value,
+        int max,
+        string field,
+        List<PostTagsFlag> flags)
     {
         string? text = Clip(value?.Trim(), max);
 

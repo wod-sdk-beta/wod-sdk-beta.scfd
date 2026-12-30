@@ -48,7 +48,10 @@ public sealed class ServiceVerbList(string command, string serving)
     /// <param name="configureBuilder">Configures the application builder (services).</param>
     /// <param name="configureApp">Configures middleware and endpoints; only a serving boot calls it.</param>
     /// <returns><see cref="ServiceHost"/>'s exit code: 2 for an unknown verb.</returns>
-    public Task<int> RunAsync(string[] args, Action<WebApplicationBuilder> configureBuilder, Func<WebApplication, Task> configureApp) =>
+    public Task<int> RunAsync(
+        string[] args,
+        Action<WebApplicationBuilder> configureBuilder,
+        Func<WebApplication, Task> configureApp) =>
         ServiceHost.RunAsync(WithHelpVerb(args), configureBuilder, configureApp, Register);
 
     /// <summary>Answers a verb, <c>help</c> included, or serves, on the given streams.</summary>
@@ -60,8 +63,13 @@ public sealed class ServiceVerbList(string command, string serving)
     /// <param name="error">Standard error for a verb.</param>
     /// <param name="ct">Token to cancel a verb or to stop a serving host.</param>
     /// <returns><see cref="ServiceHost"/>'s exit code: 2 for an unknown verb.</returns>
-    public Task<int> RunAsync(string[] args, Action<WebApplicationBuilder> configureBuilder, Func<WebApplication, Task> configureApp,
-        TextWriter output, TextWriter error, CancellationToken ct) =>
+    public Task<int> RunAsync(
+        string[] args,
+        Action<WebApplicationBuilder> configureBuilder,
+        Func<WebApplication, Task> configureApp,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct) =>
         ServiceHost.RunAsync(WithHelpVerb(args), configureBuilder, configureApp, Register, output, error, ct);
 
     private static string[] WithHelpVerb(string[] args) => args is ["--help" or "-h", ..] ? [HelpVerb] : args;

@@ -18,7 +18,11 @@ using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 
 namespace Scfd.Tests.Integration.Posts;
 
-internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock) : IAsyncDisposable
+internal sealed class PostHost(
+    ServiceProvider services,
+    AsyncServiceScope scope,
+    TestDatabase database,
+    FakeTimeProvider clock) : IAsyncDisposable
 {
     internal string ConnectionString => database.ConnectionString;
     internal FakeTimeProvider Clock { get; } = clock;
@@ -77,7 +81,11 @@ internal sealed class PostHost(ServiceProvider services, AsyncServiceScope scope
         return (T)(await command.ExecuteScalarAsync())!;
     }
 
-    internal Task<CursorPage<DeliveryEvent>> PullUntilAsync(Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready, string? cursor = null, int limit = 100) =>
+    internal Task<CursorPage<DeliveryEvent>> PullUntilAsync(
+        Guid subscriptionId,
+        Func<CursorPage<DeliveryEvent>, bool> ready,
+        string? cursor = null,
+        int limit = 100) =>
         Delivery.PullUntilAsync(subscriptionId, ready, cursor, limit);
 
     public async ValueTask DisposeAsync()

@@ -67,7 +67,10 @@ internal sealed partial class PostgresPostSearchRepository
     private static string? WireName<T>(T? value) where T : struct, Enum =>
         value is { } present ? JsonNamingPolicy.CamelCase.ConvertName(present.ToString()) : null;
 
-    private ListingSearchFacts? ReadListing(NpgsqlDataReader reader, PostEnvelope post, string url)
+    private ListingSearchFacts? ReadListing(
+        NpgsqlDataReader reader,
+        PostEnvelope post,
+        string url)
     {
         if (reader.IsDBNull(11) || !Enum.TryParse<RealEstateListingType>(reader.GetString(11), ignoreCase: true, out var kind))
             return null;

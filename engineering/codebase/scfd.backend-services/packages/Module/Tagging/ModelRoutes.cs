@@ -16,8 +16,13 @@ internal static class ModelRoutes
     /// <param name="isValid">Whether the pass can read an answer.</param>
     /// <param name="renewAsync">Renews the row's lease before a further route; false ends the wait.</param>
     /// <param name="ct">The token that cancels the call.</param>
-    internal static async Task<ModelRoutesResult> AskAsync(IAiRunner runner, AiRunRequest request, IReadOnlyList<string> routes,
-        Func<string, bool> isValid, Func<Task<bool>> renewAsync, CancellationToken ct)
+    internal static async Task<ModelRoutesResult> AskAsync(
+        IAiRunner runner,
+        AiRunRequest request,
+        IReadOnlyList<string> routes,
+        Func<string, bool> isValid,
+        Func<Task<bool>> renewAsync,
+        CancellationToken ct)
     {
         AiRunModel? last = null;
         long cost = 0;

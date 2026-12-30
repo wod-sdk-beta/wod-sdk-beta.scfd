@@ -23,7 +23,10 @@ internal static class PostgresEventMatchRepository
     /// <param name="postId">The post.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>The mode; off for a post no source supplies.</returns>
-    internal static async Task<ModelProcessingModeType> ReadModeAsync(NpgsqlConnection connection, Guid postId, CancellationToken ct) =>
+    internal static async Task<ModelProcessingModeType> ReadModeAsync(
+        NpgsqlConnection connection,
+        Guid postId,
+        CancellationToken ct) =>
         PostgresPostTagsRepository.ParseMode(await connection.ScalarAsync(null,
             $"SELECT {PostgresPostTagsRepository.ModeSql} FROM scfd.posts p WHERE p.id=@post", ct, ("post", postId)) as string ?? "off");
 
@@ -32,7 +35,10 @@ internal static class PostgresEventMatchRepository
     /// <param name="postId">The post.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>The text's start, or null when the post has none.</returns>
-    internal static async Task<string?> ReadPostTextAsync(NpgsqlConnection connection, Guid postId, CancellationToken ct) =>
+    internal static async Task<string?> ReadPostTextAsync(
+        NpgsqlConnection connection,
+        Guid postId,
+        CancellationToken ct) =>
         await connection.ScalarAsync(null, "SELECT left(base->>'text',@limit) FROM scfd.posts WHERE id=@post",
             ct, ("limit", EvidenceLimit * 2), ("post", postId)) as string;
 
@@ -44,8 +50,13 @@ internal static class PostgresEventMatchRepository
     /// <param name="today">The day a candidate's nearest run is counted from when the evidence names no date.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>At most three subjects; none without a name key or if a source of one is not <c>auto</c>.</returns>
-    internal static async Task<EventMatchModel[]> FindAsync(NpgsqlConnection connection, Guid postId, EventMatchEvidence evidence,
-        string? alternate, DateOnly today, CancellationToken ct)
+    internal static async Task<EventMatchModel[]> FindAsync(
+        NpgsqlConnection connection,
+        Guid postId,
+        EventMatchEvidence evidence,
+        string? alternate,
+        DateOnly today,
+        CancellationToken ct)
     {
         string[] keys = [.. new[] { evidence.Name, evidence.OriginalName, alternate }.Select(SubjectNames.Key)
             .Where(key => key.Length > 0).Distinct(StringComparer.Ordinal)];

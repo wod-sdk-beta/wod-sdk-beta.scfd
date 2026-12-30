@@ -18,7 +18,10 @@ public sealed class PostLanguageTests
     [InlineData("Квартира на первом этаже, всё есть", "ru", "Cyrl")]
     [InlineData("Sofa for sale, with free delivery", "en", "Latn")]
     [InlineData("Designers show their collections. Entry by registration.", "en", "Latn")]
-    public void Language_ShouldFollowTheWords_WhateverThePageClaims(string text, string code, string script)
+    public void Language_ShouldFollowTheWords_WhateverThePageClaims(
+        string text,
+        string code,
+        string script)
     {
         foreach (var locale in new[] { "ru", "uz", "en", null })
         {
@@ -66,7 +69,10 @@ public sealed class PostLanguageTests
     [InlineData("Сдаётся уютная квартира в центре, всё есть, звоните нам. Ijaraga beriladi, hamma sharoiti bilan", "ru", "Cyrl")]
     [InlineData("Продаётся превосходная трёхкомнатная квартира, состояние великолепное, расположена рядом с метрополитеном. "
         + "Uy sotiladi, narxi kelishiladi, holati yaxshi, manzil shahar tumani, yangi qulay.", "uz", "Latn")]
-    public void Language_ShouldTakeTheOneWithMoreWords_AndMarkAMixedText(string text, string code, string script)
+    public void Language_ShouldTakeTheOneWithMoreWords_AndMarkAMixedText(
+        string text,
+        string code,
+        string script)
     {
         var language = ExtractionRules.Language(text, null).Language;
 
@@ -80,7 +86,10 @@ public sealed class PostLanguageTests
     [InlineData("iPhone 13 Pro 256", "uz-Latn", "uz")]
     [InlineData("The North Face", "ru-RU", "ru")]
     [InlineData("Dog's bed XL", "ru", "ru")]
-    public void Language_ShouldTakeThePageLocaleWithLessConfidence_WhenTheWordsSayNothing(string text, string locale, string code)
+    public void Language_ShouldTakeThePageLocaleWithLessConfidence_WhenTheWordsSayNothing(
+        string text,
+        string locale,
+        string code)
     {
         var (language, isFromLocale) = ExtractionRules.Language(text, locale);
 
@@ -94,7 +103,10 @@ public sealed class PostLanguageTests
     [InlineData("iPhone 13 Pro 256", null, "und")]
     [InlineData("Диван угловой", null, "ru")]
     [InlineData("Диван угловой", "en", "ru")]
-    public void Language_ShouldReadOnlyTheScript_WithoutWordsOrAPageThatCanClaimIt(string text, string? locale, string code)
+    public void Language_ShouldReadOnlyTheScript_WithoutWordsOrAPageThatCanClaimIt(
+        string text,
+        string? locale,
+        string code)
     {
         var (language, isFromLocale) = ExtractionRules.Language(text, locale);
 
@@ -105,7 +117,10 @@ public sealed class PostLanguageTests
     [Theory]
     [InlineData("Ikki xonali uy sotiladi", "uz", ExtractionTierLevel.Rules)]
     [InlineData("iPhone 13 Pro 256", "ru", ExtractionTierLevel.Deterministic)]
-    public async Task Extract_ShouldNameWhoDecidedTheLanguage(string title, string code, ExtractionTierLevel tier)
+    public async Task Extract_ShouldNameWhoDecidedTheLanguage(
+        string title,
+        string code,
+        ExtractionTierLevel tier)
     {
         var read = await new PageCaptureReader().ReadAsync(CaptureReaderTests.Document(
             $"""<html lang="ru"><main><h1>{title}</h1></main></html>""", "https://market.example.uz/ad/1"));

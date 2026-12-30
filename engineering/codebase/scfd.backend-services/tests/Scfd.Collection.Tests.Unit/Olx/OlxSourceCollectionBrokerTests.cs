@@ -83,7 +83,9 @@ public sealed class OlxSourceCollectionBrokerTests
     [InlineData(null, (OlxInternalCategoryType)(-1), "olx_uz_website has no internal category -1.")]
     [InlineData(OlxExternalCategoryType.RealEstateApartmentsSale, OlxInternalCategoryType.RealEstateApartmentsSale, "A catalog read takes one category: ExternalCategory or InternalCategory, not both.")]
     public async Task GetAll_ShouldFailValidation_WhenTheMembersNameNoSingleOlxCategory(
-        OlxExternalCategoryType? external, OlxInternalCategoryType? inner, string message)
+        OlxExternalCategoryType? external,
+        OlxInternalCategoryType? inner,
+        string message)
     {
         var request = new OlxGetAllRequest { ExternalCategory = external, InternalCategory = inner };
 
@@ -188,7 +190,10 @@ public sealed class OlxSourceCollectionBrokerTests
     [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/komnaty_arenda/tashkent/", OlxExternalCategoryType.RealEstateApartmentsLongTermRentRooms, OlxInternalCategoryType.RealEstateApartmentsRental)]
     [InlineData("/nedvizhimost/kvartiry/", OlxExternalCategoryType.RealEstateApartments, null)]
     [InlineData(null, null, null)]
-    public async Task GetById_ShouldPlaceTheAdInTheCategoriesItsPagePublishes(string? published, OlxExternalCategoryType? external, OlxInternalCategoryType? inner)
+    public async Task GetById_ShouldPlaceTheAdInTheCategoriesItsPagePublishes(
+        string? published,
+        OlxExternalCategoryType? external,
+        OlxInternalCategoryType? inner)
     {
         pages.Page(OlxPages.Ad, OlxPages.AdPage(published));
 
@@ -217,7 +222,10 @@ public sealed class OlxSourceCollectionBrokerTests
     [InlineData("/oz/nedvizhimost/kvartiry/arenda-dolgosrochnaya/tashkent/", true, false, "price")]
     [InlineData("/nedvizhimost/kvartiry/arenda-dolgosrochnaya/toshkent-oblast/", false, false, "images and price")]
     public async Task GetById_ShouldFailTheParse_WhenTheAdMissesAFieldItsCategoryAlwaysCarries(
-        string published, bool photo, bool price, string missing)
+        string published,
+        bool photo,
+        bool price,
+        string missing)
     {
         pages.Page(OlxPages.Ad, OlxPages.AdPage(published, photo, price));
 

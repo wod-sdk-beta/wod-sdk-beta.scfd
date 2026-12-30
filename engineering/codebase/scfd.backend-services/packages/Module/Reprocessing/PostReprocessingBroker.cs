@@ -180,7 +180,11 @@ internal sealed class PostReprocessingBroker(
     }
 
     /// <summary>Prices a use case's queued posts from recent production inferences on its first route.</summary>
-    private async Task<PostRerunCounts> EstimateAsync(string useCase, PostRerunCounts counts, DateTimeOffset now, CancellationToken ct)
+    private async Task<PostRerunCounts> EstimateAsync(
+        string useCase,
+        PostRerunCounts counts,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         string? model = (useCase == PostTagsConstants.UseCase ? tagOptions.Value.Models : extractionOptions.Value.Models).FirstOrDefault();
         counts = counts with { Model = model };

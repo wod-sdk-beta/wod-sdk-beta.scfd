@@ -165,8 +165,13 @@ internal sealed partial class ProcessingBudget(
 
     /// <summary>Counts the attempts made while their model had no price; null when not known.</summary>
     /// <remarks>Warns once per model that still has none.</remarks>
-    private async Task<long?> UnpricedCallsAsync(IServiceProvider services, IInferencesBroker inferences, DateTimeOffset start,
-        IReadOnlyList<BudgetUsageModel> rows, DateTimeOffset now, CancellationToken ct)
+    private async Task<long?> UnpricedCallsAsync(
+        IServiceProvider services,
+        IInferencesBroker inferences,
+        DateTimeOffset start,
+        IReadOnlyList<BudgetUsageModel> rows,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         if (services.GetService<IModelPricesBroker>() is not { } broker)
             return null;
@@ -204,7 +209,10 @@ internal sealed partial class ProcessingBudget(
         }
     }
 
-    private BudgetReading Unreadable(ProcessingBudgetOptions settings, DateTimeOffset now, string why)
+    private BudgetReading Unreadable(
+        ProcessingBudgetOptions settings,
+        DateTimeOffset now,
+        string why)
     {
         // The log is read about once a minute, as often as a streak repeats its line, so only the first is written.
         bool shouldWrite = _readFailures.ShouldWrite(why) && _readFailures.FailureCount == 1;
@@ -255,7 +263,12 @@ internal sealed partial class ProcessingBudget(
     private partial void LogReadFailedCallsHeld(string reason);
 
     [LoggerMessage(EventId = 1204, Message = "The AI spend guard is {Status}: {SpentUsd} of {LimitUsd} USD spent since {WindowStartAtUtc:u}")]
-    private partial void LogStatusChanged(LogLevel level, BudgetStatus status, decimal spentUsd, decimal? limitUsd, DateTimeOffset windowStartAtUtc);
+    private partial void LogStatusChanged(
+        LogLevel level,
+        BudgetStatus status,
+        decimal spentUsd,
+        decimal? limitUsd,
+        DateTimeOffset windowStartAtUtc);
 
     [LoggerMessage(EventId = 1205, Level = LogLevel.Warning,
         Message = "The AI model {ModelKey} has no price, so its calls count as free against the spend limit ({CallCount} so far)")]

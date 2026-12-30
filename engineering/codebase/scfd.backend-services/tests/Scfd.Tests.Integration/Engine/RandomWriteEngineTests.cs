@@ -32,7 +32,11 @@ public sealed class RandomWriteEngineTests
     }
 
     /// <summary>Plays each seed in a world of its own, up to four at once; returns what all of them reached.</summary>
-    private static async Task<IReadOnlyCollection<string>> PlayAsync(int firstSeed, int seeds, int steps, Func<EngineWorld, Task<IReadOnlyList<string>>> writeAsync)
+    private static async Task<IReadOnlyCollection<string>> PlayAsync(
+        int firstSeed,
+        int seeds,
+        int steps,
+        Func<EngineWorld, Task<IReadOnlyList<string>>> writeAsync)
     {
         var broken = new ConcurrentBag<string>();
         var reached = new ConcurrentBag<string>();

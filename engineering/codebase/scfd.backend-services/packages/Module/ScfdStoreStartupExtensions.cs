@@ -25,7 +25,9 @@ public static class ScfdStoreStartupExtensions
     /// <returns>The labels of the migrations applied, empty when the store was current.</returns>
     /// <exception cref="InvalidOperationException">The store cannot be booted; the message names why.</exception>
     public static async Task<IReadOnlyList<string>> MigrateScfdOnStartupAsync(
-        this IServiceProvider services, string appliedBy = "startup", CancellationToken cancellationToken = default)
+        this IServiceProvider services,
+        string appliedBy = "startup",
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(services);
         RequireFiles(services);

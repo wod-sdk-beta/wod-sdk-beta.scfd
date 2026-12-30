@@ -43,7 +43,11 @@ internal sealed class RedactingLoggerFactory(ILoggerFactory inner) : ILoggerFact
         public bool IsEnabled(LogLevel logLevel) => inner.IsEnabled(logLevel);
 
         /// <inheritdoc />
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
             var values = state as IReadOnlyList<KeyValuePair<string, object?>>;

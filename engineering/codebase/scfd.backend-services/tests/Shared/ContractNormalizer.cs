@@ -73,9 +73,16 @@ public sealed partial class ContractNormalizer(JsonSerializerOptions wire, bool 
     }
 
     /// <summary>Computes an event's item id the way the module's delivery-event writer does.</summary>
-    public static string ItemId(Guid post, int revision, string type) => ItemId(post, revision, type, null);
+    public static string ItemId(
+        Guid post,
+        int revision,
+        string type) => ItemId(post, revision, type, null);
 
-    private static string ItemId(Guid post, int revision, string type, int? selectorVersion) =>
+    private static string ItemId(
+        Guid post,
+        int revision,
+        string type,
+        int? selectorVersion) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{post:N}:{revision}:{type}" + (selectorVersion is { } version ? $":s{version}" : string.Empty)))).ToLowerInvariant();
 

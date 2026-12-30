@@ -23,7 +23,10 @@ internal static class PageReading
             : null;
     }
 
-    internal static async Task<CollectedPage> ReadAsync(FetchResponse response, PageCollectionRequest request, bool rendered,
+    internal static async Task<CollectedPage> ReadAsync(
+        FetchResponse response,
+        PageCollectionRequest request,
+        bool rendered,
         CancellationToken cancellationToken)
     {
         var document = response.Document;

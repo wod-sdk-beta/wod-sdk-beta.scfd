@@ -80,7 +80,11 @@ internal static partial class VerbArguments
     }
 
     /// <summary>Reads an optional positive integer, or takes <paramref name="fallback"/>.</summary>
-    internal static bool TryInt(IReadOnlyDictionary<string, string?> options, string name, int fallback, out int value)
+    internal static bool TryInt(
+        IReadOnlyDictionary<string, string?> options,
+        string name,
+        int fallback,
+        out int value)
     {
         value = fallback;
         return !options.TryGetValue(name, out var raw)
@@ -88,7 +92,10 @@ internal static partial class VerbArguments
     }
 
     /// <summary>Reads an optional comma-separated list of ids; false when one is not a GUID.</summary>
-    internal static bool TryIds(IReadOnlyDictionary<string, string?> options, string name, out IReadOnlyList<Guid> ids)
+    internal static bool TryIds(
+        IReadOnlyDictionary<string, string?> options,
+        string name,
+        out IReadOnlyList<Guid> ids)
     {
         ids = [];
 
@@ -112,7 +119,10 @@ internal static partial class VerbArguments
         options.TryGetValue(name, out var raw) ? (raw ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
 
     /// <summary>Reads a JSON prompt draft from a file or, for <c>-</c>, standard input.</summary>
-    internal static async Task<(PromptDraft? Draft, string? Error)> ReadDraftAsync(string file, Stream input, CancellationToken ct)
+    internal static async Task<(PromptDraft? Draft, string? Error)> ReadDraftAsync(
+        string file,
+        Stream input,
+        CancellationToken ct)
     {
         try
         {
@@ -136,7 +146,12 @@ internal static partial class VerbArguments
 
     /// <summary>Creates a versioned use case with the code-owned schema, or confirms an existing one fits.</summary>
     /// <remarks><paramref name="refreshSchema"/> replaces an older stored schema in place.</remarks>
-    internal static async Task<bool> EnsureUseCaseAsync(IPromptsBroker prompts, string key, string description, string schema, CancellationToken ct,
+    internal static async Task<bool> EnsureUseCaseAsync(
+        IPromptsBroker prompts,
+        string key,
+        string description,
+        string schema,
+        CancellationToken ct,
         bool refreshSchema = false)
     {
         var existing = await prompts.GetUseCaseAsync(key, ct);

@@ -132,7 +132,11 @@ public sealed partial class ConsoleContractPagesTests
         return (long)(await command.ExecuteScalarAsync())!;
     }
 
-    private static async Task<JsonObject> ReadAsync(HttpClient client, string path, object? body, long feedRows)
+    private static async Task<JsonObject> ReadAsync(
+        HttpClient client,
+        string path,
+        object? body,
+        long feedRows)
     {
         for (var attempt = 0; ; attempt++)
         {

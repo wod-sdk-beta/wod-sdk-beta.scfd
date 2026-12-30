@@ -125,8 +125,11 @@ public sealed class OcharoRegistryTests
     [InlineData("generic-feed", ContentSourceReadMethod.Feed, "none", "https://news.example.test/feed.xml")]
     [InlineData("generic-page", ContentSourceReadMethod.Page, "web-direct", "https://events.example.test/calendar")]
     [InlineData("generic-site", ContentSourceReadMethod.Sitemap, "web-direct", "https://venue.example.test/")]
-    public void Routes_ShouldListReadMethodAndCronCaptureCadence_WhenChannelTakesAGenericRoute(string key, ContentSourceReadMethod readMethod,
-        string checkPolicy, string url)
+    public void Routes_ShouldListReadMethodAndCronCaptureCadence_WhenChannelTakesAGenericRoute(
+        string key,
+        ContentSourceReadMethod readMethod,
+        string checkPolicy,
+        string url)
     {
         var registry = Registry(Channel("news", key, url));
 
@@ -186,7 +189,10 @@ public sealed class OcharoRegistryTests
             .AddOcharoEventContentSources().BuildServiceProvider();
         var readers = new SourceReaders(provider.GetServices<SourceReaderBinding>());
 
-        ISourceAdapter Serving(ContentSourceReadMethod readMethod, string host, string key) =>
+        ISourceAdapter Serving(
+            ContentSourceReadMethod readMethod,
+            string host,
+            string key) =>
             readers.Of(ContentSource(readMethod, host) with { Key = key })!;
 
         var registry = Registry(
@@ -687,7 +693,11 @@ public sealed class OcharoRegistryTests
         status.Channels.Where(channel => Wave5PublisherIds.Contains(channel.ContentPublisherId)).Should().HaveCount(21).And.OnlyContain(channel => channel.Pipeline != null);
     }
 
-    private static OcharoContentSourceChannel Channel(string id, string adapterKey, string url, string relationship = "owned",
+    private static OcharoContentSourceChannel Channel(
+        string id,
+        string adapterKey,
+        string url,
+        string relationship = "owned",
         string setup = "default") => new()
     {
         Id = id, Url = url, Role = "a synthetic channel", Relationship = relationship, Mode = "reader", Method = "feed",

@@ -33,14 +33,20 @@ internal static class StoredSentence
     /// <param name="reader">The reader positioned on the row.</param>
     /// <param name="text">The position of the text.</param>
     /// <param name="key">The position of the key, with the arguments right after it.</param>
-    internal static LocalizableText? Read(NpgsqlDataReader reader, int text, int key) => reader.IsDBNull(text) ? null
+    internal static LocalizableText? Read(
+        NpgsqlDataReader reader,
+        int text,
+        int key) => reader.IsDBNull(text) ? null
         : Read(reader.GetString(text), reader.IsDBNull(key) ? null : reader.GetString(key), reader.IsDBNull(key + 1) ? null : reader.GetString(key + 1));
 
     /// <summary>Reads a sentence; arguments that do not read leave its English text alone.</summary>
     /// <param name="text">The English text.</param>
     /// <param name="key">The stored key, or null.</param>
     /// <param name="arguments">The stored arguments as JSON, or null.</param>
-    internal static LocalizableText Read(string text, string? key, string? arguments)
+    internal static LocalizableText Read(
+        string text,
+        string? key,
+        string? arguments)
     {
         if (key is null || arguments is null)
             return new(text, key, null);

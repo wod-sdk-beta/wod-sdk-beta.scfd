@@ -104,17 +104,29 @@ internal sealed partial class CaptureScrubWorker(
 
     [LoggerMessage(EventId = 1302, Level = LogLevel.Error,
         Message = "Expired capture scrub failed ({ExceptionType}), {FailureCount} so far; retrying in {DelayMs}ms")]
-    private partial void LogScrubFailed(string exceptionType, int failureCount, long delayMs);
+    private partial void LogScrubFailed(
+        string exceptionType,
+        int failureCount,
+        long delayMs);
 
     [LoggerMessage(EventId = 1303, Level = LogLevel.Information,
         Message = "Expired capture scrub recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
-    private partial void LogScrubRecovered(int failureCount, int suppressedCount, long elapsedMs);
+    private partial void LogScrubRecovered(
+        int failureCount,
+        int suppressedCount,
+        long elapsedMs);
 
     [LoggerMessage(EventId = 1304, Level = LogLevel.Error,
         Message = "Capture partition creation failed ({ExceptionType}), {FailureCount} so far; retrying in {DelayMs}ms")]
-    private partial void LogPartitionsFailed(string exceptionType, int failureCount, long delayMs);
+    private partial void LogPartitionsFailed(
+        string exceptionType,
+        int failureCount,
+        long delayMs);
 
     [LoggerMessage(EventId = 1305, Level = LogLevel.Information,
         Message = "Capture partition creation recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
-    private partial void LogPartitionsRecovered(int failureCount, int suppressedCount, long elapsedMs);
+    private partial void LogPartitionsRecovered(
+        int failureCount,
+        int suppressedCount,
+        long elapsedMs);
 }

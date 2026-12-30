@@ -12,7 +12,8 @@ internal static class DeliveryFilterValidationExtensions
     /// <param name="rule">The rule over the key.</param>
     /// <param name="capabilities">What the host that delivers offers.</param>
     internal static IRuleBuilderOptions<T, string?> MustBeDeliveryFilter<T>(
-        this IRuleBuilder<T, string?> rule, IDeliveryCapabilities capabilities) => rule
+        this IRuleBuilder<T, string?> rule,
+        IDeliveryCapabilities capabilities) => rule
         .Must(key => !string.IsNullOrWhiteSpace(key) && key.Length <= DeliveryConstants.MaxFilterKeyLength && capabilities.HasFilter(key))
         .WithText(SubscriptionErrorTexts.FilterUnknown)
         .MustBeStorableText();

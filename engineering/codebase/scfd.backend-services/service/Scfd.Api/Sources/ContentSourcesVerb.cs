@@ -35,8 +35,12 @@ public static class ContentSourcesVerb
     /// <param name="error">Standard error: refusals and a count.</param>
     /// <param name="ct">The token that cancels the verb.</param>
     /// <returns>The exit code.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    public static async Task<int> RunAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (arguments is ["catalog", ..])
             return await CatalogAsync(services, arguments, output, error, ct);
@@ -79,8 +83,12 @@ public static class ContentSourcesVerb
         }
     }
 
-    private static async Task<int> CatalogAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> CatalogAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         CatalogStatus? state = null;
         string? key = null;
@@ -235,7 +243,10 @@ public static class ContentSourcesVerb
         internal List<string> ContentPublishers { get; } = [];
     }
 
-    private sealed record Entry(ContentSourceModel ContentSource, string Label, string? PublisherName);
+    private sealed record Entry(
+        ContentSourceModel ContentSource,
+        string Label,
+        string? PublisherName);
 
     private sealed class Refusal(string message) : Exception(message);
 }

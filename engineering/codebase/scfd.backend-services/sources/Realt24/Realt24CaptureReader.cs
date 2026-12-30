@@ -124,7 +124,11 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         return Result<CaptureReadResult>.Ok(new() { Discovered = discovered });
     }
 
-    private Result<CaptureReadResult> ReadListing(FetchedDocument document, IDocument html, JsonElement next, string id)
+    private Result<CaptureReadResult> ReadListing(
+        FetchedDocument document,
+        IDocument html,
+        JsonElement next,
+        string id)
     {
         JsonElement[] queries = Queries(SourceJson.Property(SourceJson.Property(next, "props"), "pageProps")).ToArray();
         JsonElement ad = QueryData(queries, $"/properties/{id}");
@@ -322,7 +326,10 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
         return attributes;
     }
 
-    private static void Add(SortedDictionary<string, string> attributes, string name, string? value)
+    private static void Add(
+        SortedDictionary<string, string> attributes,
+        string name,
+        string? value)
     {
         string? key = name.Trim();
         string? text = Realt24SourceFields.ReadText(value, Realt24SourceFields.AttributeValueLimit);
@@ -480,7 +487,10 @@ public sealed class Realt24CaptureReader : ICaptureReader, IFetchDestinationPoli
             ? number.ToString(CultureInfo.InvariantCulture) : null;
     }
 
-    private static string? Text(JsonElement node, string key, int limit)
+    private static string? Text(
+        JsonElement node,
+        string key,
+        int limit)
     {
         return Realt24SourceFields.ReadText(SourceJson.Scalar(node, key), limit);
     }

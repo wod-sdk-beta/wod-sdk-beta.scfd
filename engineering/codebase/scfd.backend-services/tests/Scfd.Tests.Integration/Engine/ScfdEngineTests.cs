@@ -1169,7 +1169,10 @@ public sealed class ScfdEngineTests
     [Theory]
     [InlineData(WorkType.Capture, 1, 0)]
     [InlineData(WorkType.PostPreviewCapture, 0, 2)]
-    public async Task Completion_ShouldStoreTheFetchedPage_WhenItsRunMeetsTheTimeBudgetMeanwhile(WorkType type, int captures, int listings)
+    public async Task Completion_ShouldStoreTheFetchedPage_WhenItsRunMeetsTheTimeBudgetMeanwhile(
+        WorkType type,
+        int captures,
+        int listings)
     {
         await using var host = await EngineHost.StartAsync();
         var registration = await host.RegisterAsync(limits: new() { MaxDuration = TimeSpan.FromSeconds(10) });
@@ -1292,7 +1295,11 @@ public sealed class ScfdEngineTests
     }
 
     /// <summary>Serves a page twenty seconds after it was asked for, on the fixture's clock.</summary>
-    private static void Slow(EngineHost host, string url, string body, string contentType) => host.Fetcher.Set(url, (_, _) =>
+    private static void Slow(
+        EngineHost host,
+        string url,
+        string body,
+        string contentType) => host.Fetcher.Set(url, (_, _) =>
     {
         host.Clock.Advance(TimeSpan.FromSeconds(20));
 
@@ -1300,10 +1307,16 @@ public sealed class ScfdEngineTests
     });
 
     /// <summary>Names the reader a run was frozen with; a host without it is an older release than the run's.</summary>
-    private static Task UseReaderAsync(EngineHost host, Guid run, string adapterKey) => host.ExecuteAsync(
+    private static Task UseReaderAsync(
+        EngineHost host,
+        Guid run,
+        string adapterKey) => host.ExecuteAsync(
         "UPDATE scfd.runs SET frozen=jsonb_set(frozen,'{adapterKey}',to_jsonb(@key::text)) WHERE id=@run", ("key", adapterKey), ("run", run));
 
-    private static void Fixtures(EngineHost host, string site, int count)
+    private static void Fixtures(
+        EngineHost host,
+        string site,
+        int count)
     {
         host.Fetcher.Set($"https://{site}/sitemap.xml", "<urlset>" + string.Concat(Enumerable.Range(1, count)
             .Select(index => $"<url><loc>https://{site}/events/{index}</loc></url>")) + "</urlset>", "application/xml");
@@ -1322,7 +1335,10 @@ public sealed class ScfdEngineTests
         public string StepKey => "enumerate";
         public bool ShouldResumeAfterRateLimit => true;
 
-        public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default) =>
+        public Task<StepResult> ExecuteAsync(
+            StepItem item,
+            IStepContext context,
+            CancellationToken cancellationToken = default) =>
             Task.FromResult(new StepResult { OutcomeType = FetchOutcomeType.RateLimited, RetryAfter = TimeSpan.FromMinutes(20), ResourceUsage = new() { Requests = 1 } });
     }
 }

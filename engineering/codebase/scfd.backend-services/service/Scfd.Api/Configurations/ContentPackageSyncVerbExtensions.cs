@@ -15,8 +15,12 @@ internal static class ContentPackageSyncVerbExtensions
     /// <param name="error">Standard error.</param>
     /// <param name="ct">The token that cancels the sync.</param>
     /// <returns>Whether the sync committed; false after the line was written.</returns>
-    internal static async Task<bool> TrySyncContentPackagesAsync(this IServiceProvider services, string command, string stopped,
-        TextWriter error, CancellationToken ct)
+    internal static async Task<bool> TrySyncContentPackagesAsync(
+        this IServiceProvider services,
+        string command,
+        string stopped,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (await services.SyncScfdContentPackagesAsync(ct) is not Result<ContentPackageSyncSummary>.Failure failure)
             return true;

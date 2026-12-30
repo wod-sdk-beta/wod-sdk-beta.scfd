@@ -11,7 +11,10 @@ internal static class PipelineNames
     /// <param name="sections">The sections the source's adapter declares.</param>
     /// <param name="scope">The pipeline's scope.</param>
     /// <remarks>Uses the default texts: the name is stored, and every reader sees the same one.</remarks>
-    internal static string? OfSection(ContentSourceModel source, IReadOnlyList<ContentSourceSectionDefinition> sections, PipelineScope scope)
+    internal static string? OfSection(
+        ContentSourceModel source,
+        IReadOnlyList<ContentSourceSectionDefinition> sections,
+        PipelineScope scope)
     {
         if (sections.FirstOrDefault(item => ContentSourceQuerySections.IsSameSection(item.Url, scope.Url)) is not { } section)
             return null;

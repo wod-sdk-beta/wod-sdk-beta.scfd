@@ -138,7 +138,10 @@ public abstract class SourceCollectionBrokerConformance
     [InlineData(FetchOutcomeType.RobotsDisallowed, AppErrorType.Forbidden, SourceFailureGroupType.Blocker)]
     [InlineData(FetchOutcomeType.RateLimited, AppErrorType.ExternalUnavailable, SourceFailureGroupType.Blocker)]
     [InlineData(FetchOutcomeType.HttpError, AppErrorType.ExternalUnavailable, SourceFailureGroupType.Network)]
-    public async Task GetById_ShouldMapTheOutcome_WhenTheHostRefusesOrFails(FetchOutcomeType outcome, AppErrorType type, SourceFailureGroupType group)
+    public async Task GetById_ShouldMapTheOutcome_WhenTheHostRefusesOrFails(
+        FetchOutcomeType outcome,
+        AppErrorType type,
+        SourceFailureGroupType group)
     {
         AnswerEveryRead(outcome, outcome == FetchOutcomeType.RateLimited ? TimeSpan.FromMinutes(2) : null);
 

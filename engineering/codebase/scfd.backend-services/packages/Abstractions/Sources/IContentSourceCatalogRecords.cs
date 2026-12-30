@@ -13,5 +13,9 @@ public interface IContentSourceCatalogRecords
     /// <param name="contentSourceIds">The sources the setup created or found.</param>
     /// <param name="overrideOff">Whether an explicit request for this entry turns it on even when it was off.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    Task RecordSetUpAsync(string entryKey, IReadOnlyCollection<Guid> contentSourceIds, bool overrideOff, CancellationToken cancellationToken = default);
+    Task RecordSetUpAsync(
+        string entryKey,
+        IReadOnlyCollection<Guid> contentSourceIds,
+        bool overrideOff,
+        CancellationToken cancellationToken = default);
 }

@@ -134,7 +134,10 @@ public sealed class SourceReaderRulesTests
 
         public string StepKey => stepKey;
 
-        public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default) =>
+        public Task<StepResult> ExecuteAsync(
+            StepItem item,
+            IStepContext context,
+            CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }
 }

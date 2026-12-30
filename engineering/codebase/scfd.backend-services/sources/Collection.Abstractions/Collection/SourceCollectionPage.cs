@@ -9,4 +9,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 /// <param name="Next">The cursor of the next page or route; <see langword="null"/> when the walk is done.</param>
 /// <param name="IsComplete">Whether the walk is done: no page and no route follows.</param>
 /// <param name="ResourceUsage">What the read spent.</param>
-public sealed record SourceCollectionPage(Uri RequestUrl, IReadOnlyList<DiscoveredUrl> Items, string? Next, bool IsComplete, FetchResourceUsage ResourceUsage);
+public sealed record SourceCollectionPage(
+    Uri RequestUrl,
+    IReadOnlyList<DiscoveredUrl> Items,
+    string? Next,
+    bool IsComplete,
+    FetchResourceUsage ResourceUsage);

@@ -35,7 +35,12 @@ public sealed class OcharoRelevanceFilterTests
     [InlineData("listing", "real-estate", 0.9, false, "irrelevant", false)]
     [InlineData("none", "style-fashion", 0.9, false, "irrelevant", false)]
     [InlineData("unsure", "style-fashion", 0.9, false, "uncertain", false)]
-    public void IsMatch_ShouldDecideAsTheOldVerdictDid_WhenRulesRejectThePost(string subjectType, string? node, double? confidence, bool rule, string oldVerdict,
+    public void IsMatch_ShouldDecideAsTheOldVerdictDid_WhenRulesRejectThePost(
+        string subjectType,
+        string? node,
+        double? confidence,
+        bool rule,
+        string oldVerdict,
         bool oldPassed)
     {
         var post = Overlaid(Envelope(RulesNoTitle), subjectType, node, confidence, rule);
@@ -85,7 +90,12 @@ public sealed class OcharoRelevanceFilterTests
     };
 
     /// <summary>Adds the tags the overlay writes for an answer; a rule's tags take tier Rules and no score.</summary>
-    private static PostEnvelope Overlaid(PostEnvelope envelope, string subjectType, string? node, double? confidence, bool rule = false)
+    private static PostEnvelope Overlaid(
+        PostEnvelope envelope,
+        string subjectType,
+        string? node,
+        double? confidence,
+        bool rule = false)
     {
         var keys = new List<string>();
         if (subjectType != "unsure")

@@ -145,7 +145,13 @@ public sealed class ContentSourcePostQuerySelectionTests
     private static IEnumerable<(string, int)> Counts(IReadOnlyList<ContentSourcePostFacet> facets, string key) =>
         facets.Single(facet => facet.Key == key).Options.Select(option => (option.Value, option.Count));
 
-    private static ContentSourcePostModel Post(string title, PostType kind, string? language, int hours, string? posted = null, DateTimeOffset? goneAt = null) => new()
+    private static ContentSourcePostModel Post(
+        string title,
+        PostType kind,
+        string? language,
+        int hours,
+        string? posted = null,
+        DateTimeOffset? goneAt = null) => new()
     {
         PostId = Guid.NewGuid(), Title = title, Type = kind, Language = language, Revision = 1, PostedAt = posted,
         Status = goneAt is null ? PostStatus.Live : PostStatus.Gone, GoneAt = goneAt,

@@ -7,8 +7,14 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Anons;
 
 internal static partial class AnonsEventProjector
 {
-    internal static JsonElement Project(JsonElement? original, string canonical, string title, string text, string locale,
-        IReadOnlyDictionary<string, string> fields, IReadOnlyList<string> tags)
+    internal static JsonElement Project(
+        JsonElement? original,
+        string canonical,
+        string title,
+        string text,
+        string locale,
+        IReadOnlyDictionary<string, string> fields,
+        IReadOnlyList<string> tags)
     {
         string? rawDates = Field(fields, "Дата", "Sana", "Date");
         string? rawTimes = Field(fields, "Время", "Vaqt", "Time");

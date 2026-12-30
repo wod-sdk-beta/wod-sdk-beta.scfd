@@ -149,7 +149,12 @@ public sealed class SubjectWorkClaimTests
     private static Task<byte[]> HashAsync(TagsHost host, Guid postId) =>
         host.ScalarAsync<byte[]>($"SELECT {PostTagsContent.SqlHash("p.base")} FROM scfd.posts p WHERE p.id=@post", ("post", postId));
 
-    private static async Task<int> QueueAsync(TagsHost host, Guid postId, byte[] hash, DateTimeOffset now, Guid? runId = null)
+    private static async Task<int> QueueAsync(
+        TagsHost host,
+        Guid postId,
+        byte[] hash,
+        DateTimeOffset now,
+        Guid? runId = null)
     {
         await using var connection = await Data(host).OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
@@ -158,11 +163,19 @@ public sealed class SubjectWorkClaimTests
         return queued;
     }
 
-    private static Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(TagsHost host, string owner, DateTimeOffset now, int batch = 1) =>
+    private static Task<IReadOnlyList<PostWorkClaim>> ClaimAsync(
+        TagsHost host,
+        string owner,
+        DateTimeOffset now,
+        int batch = 1) =>
         PostgresPostWorkRepository.ClaimAsync(Data(host), [SubjectConstants.WorkKind], owner, now, Lease, batch, CancellationToken.None);
 
     /// <summary>Releases <paramref name="workers"/> claimers from one gate together and returns every claim.</summary>
-    private static async Task<List<PostWorkClaim>> RaceAsync(TagsHost host, int workers, DateTimeOffset now, int batch)
+    private static async Task<List<PostWorkClaim>> RaceAsync(
+        TagsHost host,
+        int workers,
+        DateTimeOffset now,
+        int batch)
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var claimers = Enumerable.Range(0, workers).Select(n => Task.Run(async () =>

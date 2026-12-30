@@ -46,7 +46,10 @@ internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBrok
     }
 
     /// <inheritdoc />
-    public async Task<Result<FileContent>> OpenReadAsync(FileId id, ByteRange? range = null, CancellationToken cancellationToken = default)
+    public async Task<Result<FileContent>> OpenReadAsync(
+        FileId id,
+        ByteRange? range = null,
+        CancellationToken cancellationToken = default)
     {
         Called?.Invoke();
         if (IsSilent)
@@ -56,7 +59,10 @@ internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBrok
     }
 
     /// <inheritdoc />
-    public Task<Result<FileContent>> OpenImageAsync(FileId id, string preset, CancellationToken cancellationToken = default) =>
+    public Task<Result<FileContent>> OpenImageAsync(
+        FileId id,
+        string preset,
+        CancellationToken cancellationToken = default) =>
         inner.OpenImageAsync(id, preset, cancellationToken);
 
     /// <inheritdoc />
@@ -64,7 +70,10 @@ internal sealed class ScriptedFileStore(IFileStoreBroker inner) : IFileStoreBrok
         inner.ListAsync(query, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<FileModel>> UpdateAsync(FileId id, FilePatch patch, CancellationToken cancellationToken = default) =>
+    public Task<Result<FileModel>> UpdateAsync(
+        FileId id,
+        FilePatch patch,
+        CancellationToken cancellationToken = default) =>
         inner.UpdateAsync(id, patch, cancellationToken);
 
     /// <inheritdoc />

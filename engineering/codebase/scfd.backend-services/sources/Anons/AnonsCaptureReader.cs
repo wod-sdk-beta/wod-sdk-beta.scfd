@@ -32,7 +32,10 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
     public bool CanCheck(FetchedDocument document) => IsAllowed(document.RequestUrl) && AnonsUrls.IsArticle(document.RequestUrl);
 
     /// <inheritdoc />
-    public async Task<LinkObservation?> ReadAvailabilityAsync(FetchedDocument document, string externalKey, CancellationToken cancellationToken = default)
+    public async Task<LinkObservation?> ReadAvailabilityAsync(
+        FetchedDocument document,
+        string externalKey,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -124,8 +127,14 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
 
     /// <summary>Writes the content projection the capture's hash is taken from.</summary>
     /// <remarks>Keep the key <c>timeConflict</c>: the stored hashes of Anons posts were taken from it.</remarks>
-    private static string HashedProjection(string identity, string? title, string? text, string? locale,
-        IReadOnlyList<JsonElement> structured, IReadOnlyList<CaptureLink> links, IReadOnlyList<CaptureMedia> media) =>
+    private static string HashedProjection(
+        string identity,
+        string? title,
+        string? text,
+        string? locale,
+        IReadOnlyList<JsonElement> structured,
+        IReadOnlyList<CaptureLink> links,
+        IReadOnlyList<CaptureMedia> media) =>
         JsonSerializer.Serialize(new { canonical = identity, title, text, locale, structured, links, media })
             .Replace("\"hasTimeConflict\":", "\"timeConflict\":", StringComparison.Ordinal);
 
@@ -191,7 +200,11 @@ public sealed partial class AnonsCaptureReader : ICaptureReader, IFetchDestinati
             Url = item.Url!, Text = Clean(item.Element.TextContent), Rel = item.Element.GetAttribute("rel"),
         }).DistinctBy(item => item.Url).ToArray() ?? [];
 
-    private static IReadOnlyList<CaptureMedia> Images(IDocument html, IElement? content, JsonElement? original, Uri basis)
+    private static IReadOnlyList<CaptureMedia> Images(
+        IDocument html,
+        IElement? content,
+        JsonElement? original,
+        Uri basis)
     {
         IHtmlCollection<IElement> primary = html.QuerySelectorAll(".section-container .section-image img[data-full]");
         if (primary.Length == 0)

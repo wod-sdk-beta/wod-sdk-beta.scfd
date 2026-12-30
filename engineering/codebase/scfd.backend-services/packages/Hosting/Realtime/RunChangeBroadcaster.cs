@@ -198,11 +198,17 @@ internal sealed partial class RunChangeBroadcaster(
 
     [LoggerMessage(EventId = 3001, Level = LogLevel.Error,
         Message = "SCFD run broadcast failed ({ExceptionType}), {FailureCount} so far; restarting in {DelayMs}ms")]
-    private partial void LogBroadcastFailed(string exceptionType, int failureCount, long delayMs);
+    private partial void LogBroadcastFailed(
+        string exceptionType,
+        int failureCount,
+        long delayMs);
 
     [LoggerMessage(EventId = 3002, Level = LogLevel.Information,
         Message = "SCFD run broadcast recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
-    private partial void LogBroadcastRecovered(int failureCount, int suppressedCount, long elapsedMs);
+    private partial void LogBroadcastRecovered(
+        int failureCount,
+        int suppressedCount,
+        long elapsedMs);
 
     [LoggerMessage(EventId = 3003, Level = LogLevel.Error,
         Message = "SCFD run broadcast reader failed while its cycle ended ({ExceptionType}), {FailureCount} so far")]

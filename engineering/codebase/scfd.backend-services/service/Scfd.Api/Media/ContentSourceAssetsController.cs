@@ -16,7 +16,11 @@ public sealed class ContentSourceAssetsController(ISender sender, CallerResolver
 {
     /// <summary>Returns an asset's bytes when the caller may read its source.</summary>
     [HttpGet("/" + RegistrationRouteConstants.ContentSources + "/{contentSourceId:guid}/" + ContentSourceRouteConstants.Assets + "/{assetId:guid}")]
-    public async Task<IActionResult> Read(Guid contentSourceId, Guid assetId, [FromQuery] string? preset, CancellationToken ct)
+    public async Task<IActionResult> Read(
+        Guid contentSourceId,
+        Guid assetId,
+        [FromQuery] string? preset,
+        CancellationToken ct)
     {
         var caller = await callers.ResolveAsync(User, ct);
         var result = await sender.SendAsync(new ReadContentSourceAssetQuery(contentSourceId, assetId, preset, caller), ct);

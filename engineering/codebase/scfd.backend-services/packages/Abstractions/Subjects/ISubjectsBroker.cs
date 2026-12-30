@@ -17,8 +17,14 @@ public interface ISubjectsBroker
     /// <param name="cursor">The opaque cursor a previous page returned; null with a query, which has one page.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>One page, newest first; with a query the best matches only, and never a next page.</returns>
-    Task<Result<CursorPage<SubjectSummaryModel>>> SearchAsync(string? query, int? year, SubjectType? subjectType = null, string? domain = null,
-        int limit = SubjectRouteConstants.DefaultSearchLimit, string? cursor = null, CancellationToken cancellationToken = default);
+    Task<Result<CursorPage<SubjectSummaryModel>>> SearchAsync(
+        string? query,
+        int? year,
+        SubjectType? subjectType = null,
+        string? domain = null,
+        int limit = SubjectRouteConstants.DefaultSearchLimit,
+        string? cursor = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Reads a subject with its occurrences by year; a merged-away id reads as its target.</summary>
     /// <param name="subjectId">The subject.</param>
@@ -34,8 +40,13 @@ public interface ISubjectsBroker
     /// <param name="cursor">The opaque cursor a previous page returned; the first page when null.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>One page; <c>Validation</c> for a cursor of another subject.</returns>
-    Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(Guid subjectId, int? year = null, SubjectRoleType? role = null,
-        int limit = SubjectRouteConstants.DefaultPostsLimit, string? cursor = null, CancellationToken cancellationToken = default);
+    Task<Result<CursorPage<SubjectPostModel>>> ListPostsAsync(
+        Guid subjectId,
+        int? year = null,
+        SubjectRoleType? role = null,
+        int limit = SubjectRouteConstants.DefaultPostsLimit,
+        string? cursor = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Lists the occurrences that overlap a window, predicted ones marked, earliest first.</summary>
     /// <param name="from">The window's first day.</param>
@@ -43,8 +54,12 @@ public interface ISubjectsBroker
     /// <param name="domain">The taxonomy key the primary domain must equal or sit under.</param>
     /// <param name="subjectType">The subject type to keep; only events have occurrences.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(DateOnly from, DateOnly to, string? domain = null,
-        SubjectType? subjectType = null, CancellationToken cancellationToken = default);
+    Task<Result<IReadOnlyList<SubjectCalendarEntryModel>>> CalendarAsync(
+        DateOnly from,
+        DateOnly to,
+        string? domain = null,
+        SubjectType? subjectType = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Reads the subject change feed in log order; an older cursor replays the same events.</summary>
     /// <param name="cursor">The opaque cursor a previous page returned.</param>
@@ -53,6 +68,10 @@ public interface ISubjectsBroker
     /// <param name="domain">The taxonomy key the subject's primary domain must equal or sit under.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>One page; <c>Validation</c> for a malformed cursor.</returns>
-    Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(string? cursor = null, int limit = SubjectRouteConstants.DefaultEventsLimit,
-        SubjectType? subjectType = null, string? domain = null, CancellationToken cancellationToken = default);
+    Task<Result<CursorPage<SubjectEvent>>> PullEventsAsync(
+        string? cursor = null,
+        int limit = SubjectRouteConstants.DefaultEventsLimit,
+        SubjectType? subjectType = null,
+        string? domain = null,
+        CancellationToken cancellationToken = default);
 }

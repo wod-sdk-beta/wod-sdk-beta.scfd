@@ -18,7 +18,10 @@ internal static class DeliveryMediaFiles
     /// <param name="ct">The cancellation token.</param>
     /// <returns>The copied file by post and URL; empty when no image has a copy.</returns>
     public static async Task<IReadOnlyDictionary<(Guid PostId, string Url), Guid>> ReadAsync(
-        NpgsqlConnection connection, Guid subscriptionId, IEnumerable<DeliveryEvent> events, CancellationToken ct)
+        NpgsqlConnection connection,
+        Guid subscriptionId,
+        IEnumerable<DeliveryEvent> events,
+        CancellationToken ct)
     {
         var posts = new HashSet<Guid>();
         var urls = new HashSet<string>(StringComparer.Ordinal);
@@ -37,7 +40,10 @@ internal static class DeliveryMediaFiles
     /// <param name="data">The rendered payload.</param>
     /// <param name="postId">The post the payload renders.</param>
     /// <param name="files">The copied files by post and URL.</param>
-    public static JsonElement? Apply(JsonElement data, Guid postId, IReadOnlyDictionary<(Guid PostId, string Url), Guid> files)
+    public static JsonElement? Apply(
+        JsonElement data,
+        Guid postId,
+        IReadOnlyDictionary<(Guid PostId, string Url), Guid> files)
     {
         if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("media", out var media) || media.ValueKind != JsonValueKind.Array)
             return null;

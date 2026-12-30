@@ -9,7 +9,12 @@ namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.Ocharo;
 /// <param name="ContentSourceId">The registered source.</param>
 /// <param name="PipelineId">The standing pipeline.</param>
 /// <param name="SubscriptionId">The filtered, resumable pull subscription.</param>
-public sealed record OcharoContentSourceRegistration(string ContentSourceKey, string Seed, Guid ContentSourceId, Guid PipelineId, Guid SubscriptionId)
+public sealed record OcharoContentSourceRegistration(
+    string ContentSourceKey,
+    string Seed,
+    Guid ContentSourceId,
+    Guid PipelineId,
+    Guid SubscriptionId)
 {
     /// <summary>Gets the publisher's registry ID.</summary>
     public required string ContentPublisherId { get; init; }

@@ -72,8 +72,13 @@ internal static class ProcessedAnswerSeedWriter
     }
 
     /// <summary>Writes the queued work a seeded pass left behind, if any; a parked row is never due.</summary>
-    private static async Task WriteWorkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, ProcessedAnswerSeed seed, string kind,
-        int failures, bool isParked)
+    private static async Task WriteWorkAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ProcessedAnswerSeed seed,
+        string kind,
+        int failures,
+        bool isParked)
     {
         if (failures == 0 && !isParked)
             return;

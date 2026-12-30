@@ -29,8 +29,11 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
     /// <param name="options">The reconnect wait and the buffer size.</param>
     /// <param name="timeProvider">The clock that paces reconnects.</param>
     /// <param name="loggers">Creates the loggers of the feed and its listener.</param>
-    public PostgresRunChangeFeed(IOptions<ScfdModuleOptions> store, IOptions<ScfdRunChangeFeedOptions> options,
-        TimeProvider timeProvider, ILoggerFactory loggers)
+    public PostgresRunChangeFeed(
+        IOptions<ScfdModuleOptions> store,
+        IOptions<ScfdRunChangeFeedOptions> options,
+        TimeProvider timeProvider,
+        ILoggerFactory loggers)
     {
         subscriberCapacity = options.Value.SubscriberCapacity;
         logger = loggers.CreateLogger<PostgresRunChangeFeed>();
@@ -115,7 +118,9 @@ internal sealed partial class PostgresRunChangeFeed : IRunChangeFeed, IPostgresN
             subscriber.Write(change);
     }
 
-    private async IAsyncEnumerable<RunChange> ReadAsync(Subscriber subscriber, CancellationTokenRegistration release,
+    private async IAsyncEnumerable<RunChange> ReadAsync(
+        Subscriber subscriber,
+        CancellationTokenRegistration release,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
     {
         try

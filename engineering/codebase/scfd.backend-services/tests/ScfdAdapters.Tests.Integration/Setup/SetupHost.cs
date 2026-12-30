@@ -37,7 +37,10 @@ internal sealed class SetupHost : IAsyncDisposable
 
     private TestDatabase? owned;
 
-    private SetupHost(ServiceProvider provider, string connectionString, FakeTimeProvider clock)
+    private SetupHost(
+        ServiceProvider provider,
+        string connectionString,
+        FakeTimeProvider clock)
     {
         Provider = provider;
         ConnectionString = connectionString;
@@ -66,7 +69,10 @@ internal sealed class SetupHost : IAsyncDisposable
     /// <param name="connectionString">The test database; a second boot over the same one is a restart.</param>
     /// <param name="clock">The clock the host's rows are stamped with.</param>
     /// <param name="compose">The sources and packages this boot loads.</param>
-    internal static async Task<SetupHost> StartAsync(string connectionString, FakeTimeProvider clock, Action<IServiceCollection> compose)
+    internal static async Task<SetupHost> StartAsync(
+        string connectionString,
+        FakeTimeProvider clock,
+        Action<IServiceCollection> compose)
     {
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
         services.AddScfd().Configure(options => options.ConnectionString = connectionString);
@@ -177,7 +183,10 @@ internal sealed class SetupHost : IAsyncDisposable
     /// <param name="pipelineId">The section's pipeline.</param>
     /// <param name="type">The stage.</param>
     /// <param name="every">The interval.</param>
-    internal async Task EnableStageAsync(Guid pipelineId, WorkType type, TimeSpan every)
+    internal async Task EnableStageAsync(
+        Guid pipelineId,
+        WorkType type,
+        TimeSpan every)
     {
         var pipeline = await ValueAsync<IRegistrationBroker, PipelineModel>(registry => registry.GetPipelineAsync(pipelineId));
         var source = await ValueAsync<IRegistrationBroker, ContentSourceModel>(registry => registry.GetContentSourceAsync(pipeline.ContentSourceId));

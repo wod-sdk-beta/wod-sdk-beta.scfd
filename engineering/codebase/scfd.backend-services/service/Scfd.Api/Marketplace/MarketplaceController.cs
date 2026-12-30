@@ -34,7 +34,10 @@ public sealed class MarketplaceController(ISender sender) : ControllerBase
     /// <summary>Creates the profile's missing rows; repeated calls keep existing rows, cadences and keys.</summary>
     /// <remarks>The response carries a key secret only when this call issued it.</remarks>
     [HttpPost("{profile}/setup")]
-    public async Task<IActionResult> Setup(string profile, [FromBody] MarketplaceSetupRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Setup(
+        string profile,
+        [FromBody] MarketplaceSetupRequest request,
+        CancellationToken cancellationToken)
     {
         var result = await sender.SendAsync(new SetUpMarketplaceCommand(profile, request), cancellationToken);
 
@@ -58,7 +61,11 @@ public sealed class MarketplaceController(ISender sender) : ControllerBase
     [HttpPost("{profile}/searches/{search}/listings")]
     [Authorize(Policy = AccessPolicies.ManageStorage)]
     [RequestSizeLimit(131072)]
-    public async Task<IActionResult> Import(string profile, string search, [FromBody] MarketplaceListingImport item, CancellationToken cancellationToken)
+    public async Task<IActionResult> Import(
+        string profile,
+        string search,
+        [FromBody] MarketplaceListingImport item,
+        CancellationToken cancellationToken)
     {
         var result = await sender.SendAsync(new ImportMarketplaceListingCommand(profile, search, item), cancellationToken);
 

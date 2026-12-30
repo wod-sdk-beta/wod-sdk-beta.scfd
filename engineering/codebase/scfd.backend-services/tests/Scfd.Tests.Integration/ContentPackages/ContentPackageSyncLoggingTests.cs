@@ -177,7 +177,10 @@ public sealed class ContentPackageSyncLoggingTests
         "0:Validation:Validation:RegularExpressionValidator+NotEmptyValidator")]
     [InlineData("another category set", nameof(ContentPackageSyncStageType.Categories),
         "0:Write:Validation:CategorySetChanged;1:Write:Validation:CategorySetChanged")]
-    public async Task Sync_ShouldLogThePositionKindTypeAndCodesOfEachFailure(string breakage, string stage, string failures)
+    public async Task Sync_ShouldLogThePositionKindTypeAndCodesOfEachFailure(
+        string breakage,
+        string stage,
+        string failures)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         if (breakage == "another category set")

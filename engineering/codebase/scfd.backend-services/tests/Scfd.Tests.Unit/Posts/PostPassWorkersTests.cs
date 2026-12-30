@@ -104,7 +104,10 @@ public sealed class PostPassWorkersTests
         };
     }
 
-    private SubjectWorker SubjectWorker(ScriptedQueue queue, IOptionsMonitor<SubjectOptions> options, ILogger<SubjectWorker> logger) =>
+    private SubjectWorker SubjectWorker(
+        ScriptedQueue queue,
+        IOptionsMonitor<SubjectOptions> options,
+        ILogger<SubjectWorker> logger) =>
         new(Scopes(queue), options, Engine(), new UtcClock(_clock), _clock, logger);
 
     private static IOptions<ScfdEngineOptions> Engine() => Options.Create(new ScfdEngineOptions { Enabled = true });
@@ -168,7 +171,11 @@ public sealed class PostPassWorkersTests
 
         internal Task<TimeSpan> NextWaitAsync() => _waits.Reader.ReadAsync().AsTask().WaitAsync(Patience);
 
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period)
         {
             var timer = base.CreateTimer(callback, state, dueTime, period);
             if (state is Task)

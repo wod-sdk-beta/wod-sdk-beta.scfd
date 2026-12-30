@@ -9,7 +9,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Collection.Collection;
 /// <param name="gate">The host gate a render passes like a fetch.</param>
 /// <param name="renderer">The browser renderer.</param>
 /// <param name="clock">The clock the rendered document is stamped with.</param>
-public sealed class RenderedPageCollector(IFetchHostGate gate, IBrowserRenderer renderer, IUtcClock clock)
+public sealed class RenderedPageCollector(
+    IFetchHostGate gate,
+    IBrowserRenderer renderer,
+    IUtcClock clock)
 {
     private readonly IFetchHostGate gate = gate ?? throw new ArgumentNullException(nameof(gate));
     private readonly IBrowserRenderer renderer = renderer ?? throw new ArgumentNullException(nameof(renderer));

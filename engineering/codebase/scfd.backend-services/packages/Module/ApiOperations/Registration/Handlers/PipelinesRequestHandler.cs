@@ -17,7 +17,9 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Registration.Handlers;
 
 internal sealed class PipelinesRequestHandler(
-    IRegistrationBroker broker, PipelineStages stages, IValidator<PipelineDiscoveryPage> pageValidator)
+    IRegistrationBroker broker,
+    PipelineStages stages,
+    IValidator<PipelineDiscoveryPage> pageValidator)
     : ICommandHandler<UpdatePipelineCommand, AppResult<PipelineModel>>,
         IQueryHandler<GetPipelineQuery, AppResult<PipelineModel>>,
         IQueryHandler<ListPipelinesQuery, AppResult<IReadOnlyList<PipelineModel>>>,
@@ -122,7 +124,10 @@ internal sealed class PipelinesRequestHandler(
         && !(Uri.TryCreate(stored?.Url?.Trim(), UriKind.Absolute, out var kept) && kept.Scheme == url.Scheme
              && kept.Port == url.Port && string.Equals(kept.IdnHost, url.IdnHost, StringComparison.OrdinalIgnoreCase));
 
-    private async Task<(PipelineModel Pipeline, ContentSourceModel ContentSource)?> VisibleAsync(Guid pipelineId, CancellationToken ct, Caller? resolvedCaller)
+    private async Task<(PipelineModel Pipeline, ContentSourceModel ContentSource)?> VisibleAsync(
+        Guid pipelineId,
+        CancellationToken ct,
+        Caller? resolvedCaller)
     {
         if (resolvedCaller is null
             || await broker.GetPipelineAsync(pipelineId, ct) is not Result<PipelineModel>.Success { Value: var pipeline }

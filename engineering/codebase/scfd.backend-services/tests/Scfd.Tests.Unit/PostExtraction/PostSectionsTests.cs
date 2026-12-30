@@ -48,7 +48,10 @@ public sealed class PostSectionsTests
     [InlineData("https://www.olx.uz/a/b/", "https://olx.uz/a/b", true)]
     [InlineData("https://www.olx.uz/a/b?x=1", "https://www.olx.uz/a/b?x=2", false)]
     [InlineData("https://www.olx.uz/a/b", null, false)]
-    public void SameSection_ShouldIgnoreWwwAndATrailingSlash_ButNotThePathOrQuery(string expected, string? actual, bool same)
+    public void SameSection_ShouldIgnoreWwwAndATrailingSlash_ButNotThePathOrQuery(
+        string expected,
+        string? actual,
+        bool same)
     {
         ContentSourceQuerySections.IsSameSection(expected, actual).Should().Be(same);
     }

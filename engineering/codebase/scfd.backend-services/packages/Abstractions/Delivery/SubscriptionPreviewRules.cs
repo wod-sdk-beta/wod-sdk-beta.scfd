@@ -37,8 +37,13 @@ internal static class SubscriptionPreviewRules
     /// <param name="isTruncated">Whether the window held more posts than were read.</param>
     /// <param name="sections">The pipelines the selector's section refs name, by pipeline id.</param>
     /// <param name="sources">The registry's sources, by id.</param>
-    internal static SubscriptionPreviewModel Judge(SubscriptionSelector selector, SubscriptionPreviewRequest request, DateTimeOffset since,
-        IReadOnlyList<PreviewCandidate> posts, bool isTruncated, IReadOnlyDictionary<Guid, SelectorSection> sections,
+    internal static SubscriptionPreviewModel Judge(
+        SubscriptionSelector selector,
+        SubscriptionPreviewRequest request,
+        DateTimeOffset since,
+        IReadOnlyList<PreviewCandidate> posts,
+        bool isTruncated,
+        IReadOnlyDictionary<Guid, SelectorSection> sections,
         IReadOnlyDictionary<Guid, PreviewContentSource> sources)
     {
         var relaxations = Relaxations(selector);
@@ -115,7 +120,10 @@ internal static class SubscriptionPreviewRules
 
     /// <summary>Names the source of the post's context link, or null when the selector's sources admit none.</summary>
     /// <remarks>Admission is the matcher's own, one link at a time, over the selector's sources alone.</remarks>
-    private static Guid? ContextContentSource(SelectorPostFacts facts, bool anyContentSourceClause, SubscriptionSelector contentSourceOnly,
+    private static Guid? ContextContentSource(
+        SelectorPostFacts facts,
+        bool anyContentSourceClause,
+        SubscriptionSelector contentSourceOnly,
         IReadOnlyDictionary<Guid, SelectorSection> sections)
     {
         if (facts.Links.Count == 0) return null;
@@ -170,7 +178,10 @@ internal static class SubscriptionPreviewRules
             || clause.StartsWith(ExcludeTopicPrefix, StringComparison.Ordinal) || clause.StartsWith(ExcludeTimeframePrefix, StringComparison.Ordinal) ? clause
         : null;
 
-    private static PreviewPost Named(PreviewCandidate post, SelectorVerdictType verdict, IReadOnlyList<string> clauses) => new()
+    private static PreviewPost Named(
+        PreviewCandidate post,
+        SelectorVerdictType verdict,
+        IReadOnlyList<string> clauses) => new()
     {
         PostId = post.PostId, Revision = post.Revision, Title = post.Title, TitleEn = post.TitleEn, VerdictType = verdict,
         Clauses = [.. clauses], LastUpdatedAtUtc = post.LastUpdatedAtUtc,
@@ -185,7 +196,13 @@ internal static class SubscriptionPreviewRules
 /// <param name="LastUpdatedAtUtc">When the post last changed.</param>
 /// <param name="Facts">The revision's envelope and live links.</param>
 /// <param name="IsUnasked">Whether it is an event or a listing without an extraction, which no operator asks for.</param>
-internal sealed record PreviewCandidate(Guid PostId, int Revision, string? Title, string? TitleEn, DateTimeOffset LastUpdatedAtUtc, SelectorPostFacts Facts,
+internal sealed record PreviewCandidate(
+    Guid PostId,
+    int Revision,
+    string? Title,
+    string? TitleEn,
+    DateTimeOffset LastUpdatedAtUtc,
+    SelectorPostFacts Facts,
     bool IsUnasked);
 
 /// <summary>Represents a source as a preview names it.</summary>

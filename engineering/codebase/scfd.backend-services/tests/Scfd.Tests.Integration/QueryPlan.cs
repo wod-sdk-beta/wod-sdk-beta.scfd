@@ -12,7 +12,10 @@ internal static class QueryPlan
     /// <param name="sql">The module's statement.</param>
     /// <param name="values">The statement's parameters.</param>
     /// <returns>The plan's lines as one text.</returns>
-    internal static async Task<string> ReadAsync(string connectionString, string sql, params (string Name, object? Value)[] values)
+    internal static async Task<string> ReadAsync(
+        string connectionString,
+        string sql,
+        params (string Name, object? Value)[] values)
     {
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
@@ -31,7 +34,10 @@ internal static class QueryPlan
     /// <param name="sql">The module's statement.</param>
     /// <param name="values">The statement's parameters.</param>
     /// <returns>The pages read, in memory or not.</returns>
-    internal static async Task<long> PagesAsync(NpgsqlConnection connection, string sql, params (string Name, object? Value)[] values)
+    internal static async Task<long> PagesAsync(
+        NpgsqlConnection connection,
+        string sql,
+        params (string Name, object? Value)[] values)
     {
         await using var command = connection.Command(null, "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + sql, values);
         using var explained = JsonDocument.Parse((string)(await command.ExecuteScalarAsync())!);

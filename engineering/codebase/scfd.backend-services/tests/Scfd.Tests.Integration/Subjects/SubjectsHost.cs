@@ -26,7 +26,12 @@ internal static class SubjectsHost
     internal static ISubjectsBroker Reads(this TagsHost host) => host.Scoped.GetRequiredService<ISubjectsBroker>();
 
     /// <summary>Saves a capture of <paramref name="key"/> with an author profile, if any; returns the post.</summary>
-    internal static async Task<Guid> PostAsync(this TagsHost host, string key, string text, Guid? contentSourceId = null, string domain = "mstar.uz",
+    internal static async Task<Guid> PostAsync(
+        this TagsHost host,
+        string key,
+        string text,
+        Guid? contentSourceId = null,
+        string domain = "mstar.uz",
         string? author = null)
     {
         var capture = new Capture
@@ -47,7 +52,12 @@ internal static class SubjectsHost
     }
 
     /// <summary>Stores done tags and extraction answers for the post's current content, as steps A and B do.</summary>
-    internal static async Task ExtractAsync(this TagsHost host, Guid postId, string useCase, string answer, string domain)
+    internal static async Task ExtractAsync(
+        this TagsHost host,
+        Guid postId,
+        string useCase,
+        string answer,
+        string domain)
     {
         string role = JsonDocument.Parse(answer).RootElement.GetProperty("relation").GetProperty("roleType").GetString()!;
         string hash = PostTagsContent.SqlHash("p.base");
@@ -63,8 +73,12 @@ internal static class SubjectsHost
     }
 
     /// <summary>Saves an event post with its answer and resolves it.</summary>
-    internal static async Task<(Guid PostId, SubjectResolveOutcome Outcome)> EventAsync(this TagsHost host, string key, string answer,
-        Guid? contentSourceId = null, string domain = "mstar.uz")
+    internal static async Task<(Guid PostId, SubjectResolveOutcome Outcome)> EventAsync(
+        this TagsHost host,
+        string key,
+        string answer,
+        Guid? contentSourceId = null,
+        string domain = "mstar.uz")
     {
         var postId = await host.PostAsync(key, $"{key} {Guid.NewGuid():N}", contentSourceId, domain);
         await host.ExtractAsync(postId, "extract-event", answer, "style-fashion/womens-fashion");
@@ -73,8 +87,16 @@ internal static class SubjectsHost
     }
 
     /// <summary>Changes a post's text (a new content hash), stores the new answer and resolves it again.</summary>
-    internal static async Task<SubjectResolveOutcome> ReviseAsync(this TagsHost host, Guid postId, string key, string useCase, string answer,
-        Guid? contentSourceId = null, string domain = "mstar.uz", string? author = null, string domainNode = "style-fashion")
+    internal static async Task<SubjectResolveOutcome> ReviseAsync(
+        this TagsHost host,
+        Guid postId,
+        string key,
+        string useCase,
+        string answer,
+        Guid? contentSourceId = null,
+        string domain = "mstar.uz",
+        string? author = null,
+        string domainNode = "style-fashion")
     {
         await host.PostAsync(key, $"{key} {Guid.NewGuid():N}", contentSourceId, domain, author);
         await host.ExtractAsync(postId, useCase, answer, domainNode);
@@ -82,7 +104,10 @@ internal static class SubjectsHost
         return (await host.Subjects().ResolveAsync(postId)).ValueOrThrow().Outcomes.Single();
     }
 
-    internal static async Task ExecuteAsync(this TagsHost host, string sql, params (string Name, object Value)[] parameters)
+    internal static async Task ExecuteAsync(
+        this TagsHost host,
+        string sql,
+        params (string Name, object Value)[] parameters)
     {
         await using var connection = new Npgsql.NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
@@ -92,12 +117,24 @@ internal static class SubjectsHost
         await command.ExecuteNonQueryAsync();
     }
 
-    internal static object Run(string starts, string? ends = null, string certainty = "stated", string precision = "day") =>
+    internal static object Run(
+        string starts,
+        string? ends = null,
+        string certainty = "stated",
+        string precision = "day") =>
         new { starts, ends, precisionLevel = precision, certaintyType = certainty, evidence = starts };
 
     /// <summary>Builds a stored <c>extract-event</c> answer.</summary>
-    internal static string Event(string en, string? original = null, object[]? runs = null, string? city = "Tashkent", string role = "announcement",
-        string[]? changes = null, string? relationStatus = null, string status = "scheduled", string? editionLabel = null,
+    internal static string Event(
+        string en,
+        string? original = null,
+        object[]? runs = null,
+        string? city = "Tashkent",
+        string role = "announcement",
+        string[]? changes = null,
+        string? relationStatus = null,
+        string status = "scheduled",
+        string? editionLabel = null,
         string? venue = null) =>
         JsonSerializer.Serialize(new
         {
@@ -118,8 +155,15 @@ internal static class SubjectsHost
         });
 
     /// <summary>Builds a stored <c>extract-listing</c> answer (schema version 2) for a flat.</summary>
-    internal static string Listing(decimal price, string district = "Yunusobod tumani", string city = "Tashkent", decimal area = 64m, int rooms = 2,
-        string role = "announcement", string authorKind = "owner", string[]? categoryPath = null) =>
+    internal static string Listing(
+        decimal price,
+        string district = "Yunusobod tumani",
+        string city = "Tashkent",
+        decimal area = 64m,
+        int rooms = 2,
+        string role = "announcement",
+        string authorKind = "owner",
+        string[]? categoryPath = null) =>
         JsonSerializer.Serialize(new
         {
             title = "2-room flat for rent",

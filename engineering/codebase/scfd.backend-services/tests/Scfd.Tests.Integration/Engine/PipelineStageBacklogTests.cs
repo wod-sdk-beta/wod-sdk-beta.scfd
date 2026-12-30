@@ -40,7 +40,10 @@ public sealed class PipelineStageBacklogTests
         summary.Attention.Should().ContainSingle(item => item.Type == ContentSourceAttentionType.Backlog && item.PipelineId == registration.PipelineId).Which.Count.Should().Be(5);
     }
 
-    private static async Task SeedAsync(EngineHost host, PipelineModel pipeline, params (string State, bool IsParked)[] rows)
+    private static async Task SeedAsync(
+        EngineHost host,
+        PipelineModel pipeline,
+        params (string State, bool IsParked)[] rows)
     {
         foreach (var (state, isParked) in rows)
             await host.ExecuteAsync("""

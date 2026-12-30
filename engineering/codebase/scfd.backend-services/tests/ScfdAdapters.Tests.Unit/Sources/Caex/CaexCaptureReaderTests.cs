@@ -21,7 +21,10 @@ public sealed class CaexCaptureReaderTests
     [InlineData("December 30 – January 2, 2027", "2026-12-30", "2027-01-02")]
     [InlineData("November 30 – November 2, 2026", null, null)]
     [InlineData("November 30 – December 2", null, null)]
-    public async Task ReadAsync_ShouldReadOnlyTheDatesStatedInTheCalendarRow(string date, string? starts, string? ends)
+    public async Task ReadAsync_ShouldReadOnlyTheDatesStatedInTheCalendarRow(
+        string date,
+        string? starts,
+        string? ends)
     {
         var read = await new CaexCaptureReader().ReadAsync(Document(Row(date)));
         var result = read.Should().BeOfType<Result<CaptureReadResult>.Success>().Subject.Value;

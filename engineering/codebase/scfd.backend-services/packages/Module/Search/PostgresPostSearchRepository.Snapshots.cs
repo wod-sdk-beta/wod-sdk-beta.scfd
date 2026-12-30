@@ -6,8 +6,14 @@ using WoD.Sdk.Beta.Be.Scfd.Search;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Search;
 
-internal sealed record SearchSnapshot(Guid Id, PostSearchCriteria Criteria, PostSearchMethod Method, DateTimeOffset ExpiresAt,
-    int PageSize, bool IsCandidateLimitReached, int LastPosition);
+internal sealed record SearchSnapshot(
+    Guid Id,
+    PostSearchCriteria Criteria,
+    PostSearchMethod Method,
+    DateTimeOffset ExpiresAt,
+    int PageSize,
+    bool IsCandidateLimitReached,
+    int LastPosition);
 
 internal sealed partial class PostgresPostSearchRepository
 {
@@ -18,8 +24,14 @@ internal sealed partial class PostgresPostSearchRepository
         WHERE s.tenant_id IS NOT DISTINCT FROM @tenant AND s.expires_at > @now
         """;
 
-    internal async Task SaveSnapshotAsync(SearchSnapshot snapshot, Guid? tenantId, IReadOnlyList<SearchMatch> matches,
-        byte[]? requestHash, DateTimeOffset? reusableUntil, DateTimeOffset now, CancellationToken ct)
+    internal async Task SaveSnapshotAsync(
+        SearchSnapshot snapshot,
+        Guid? tenantId,
+        IReadOnlyList<SearchMatch> matches,
+        byte[]? requestHash,
+        DateTimeOffset? reusableUntil,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -62,7 +74,10 @@ internal sealed partial class PostgresPostSearchRepository
         await transaction.CommitAsync(ct);
     }
 
-    internal async Task<SearchSnapshot?> ReadSnapshotAsync(Guid id, Guid? tenantId, DateTimeOffset now,
+    internal async Task<SearchSnapshot?> ReadSnapshotAsync(
+        Guid id,
+        Guid? tenantId,
+        DateTimeOffset now,
         CancellationToken ct)
     {
         await using var command = dataSource.CreateCommand($"""
@@ -74,7 +89,10 @@ internal sealed partial class PostgresPostSearchRepository
         return await ReadScopedSnapshotAsync(command, tenantId, now, ct);
     }
 
-    internal async Task<SearchSnapshot?> FindReusableSnapshotAsync(byte[] requestHash, Guid? tenantId, DateTimeOffset now,
+    internal async Task<SearchSnapshot?> FindReusableSnapshotAsync(
+        byte[] requestHash,
+        Guid? tenantId,
+        DateTimeOffset now,
         CancellationToken ct)
     {
         await using var command = dataSource.CreateCommand($"""
@@ -88,8 +106,11 @@ internal sealed partial class PostgresPostSearchRepository
         return await ReadScopedSnapshotAsync(command, tenantId, now, ct);
     }
 
-    private static async Task<SearchSnapshot?> ReadScopedSnapshotAsync(NpgsqlCommand command, Guid? tenantId,
-        DateTimeOffset now, CancellationToken ct)
+    private static async Task<SearchSnapshot?> ReadScopedSnapshotAsync(
+        NpgsqlCommand command,
+        Guid? tenantId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         AddScope(command, tenantId);
         command.Parameters.AddWithValue("now", now);
@@ -105,8 +126,11 @@ internal sealed partial class PostgresPostSearchRepository
             reader.GetBoolean(5), reader.GetInt32(6));
     }
 
-    internal async Task<IReadOnlyList<SearchEvidence>> ReadPageAsync(SearchSnapshot snapshot,
-        int after, int through, CancellationToken ct)
+    internal async Task<IReadOnlyList<SearchEvidence>> ReadPageAsync(
+        SearchSnapshot snapshot,
+        int after,
+        int through,
+        CancellationToken ct)
     {
         await using var command = CreateEvidenceCommand("""
             SELECT post_id, link_id, revision, closeness, position
@@ -119,8 +143,10 @@ internal sealed partial class PostgresPostSearchRepository
         return await ReadHitsAsync(command, ct);
     }
 
-    internal async Task<IReadOnlyList<SearchEvidence>> ReadCandidatesAsync(PostSearchCriteria query,
-        IReadOnlyList<SearchMatch> candidates, CancellationToken ct)
+    internal async Task<IReadOnlyList<SearchEvidence>> ReadCandidatesAsync(
+        PostSearchCriteria query,
+        IReadOnlyList<SearchMatch> candidates,
+        CancellationToken ct)
     {
         if (candidates.Count == 0)
             return [];
@@ -135,7 +161,10 @@ internal sealed partial class PostgresPostSearchRepository
         return await ReadHitsAsync(command, ct);
     }
 
-    private NpgsqlCommand CreateEvidenceCommand(string positions, PostSearchCriteria query, int limit)
+    private NpgsqlCommand CreateEvidenceCommand(
+        string positions,
+        PostSearchCriteria query,
+        int limit)
     {
         var sort = PostSearchDates.SortBy(query);
         bool realEstate = query.RealEstate is not null;

@@ -30,7 +30,11 @@ public sealed class SubjectCorrectionTests
     [InlineData(null, "New Hall", "scheduled", "2026-12-27 scheduled New Hall [dates,place]", "dates+place")]
     [InlineData("Old Hall", null, "scheduled", "2026-12-27 scheduled - [dates,place]", "dates+place")]
     [InlineData("Old Hall", "Old Hall", "postponed", "2026-12-27 postponed Old Hall [dates,status]", "dates+status")]
-    public async Task CorrectedPost_ShouldTakeItsPlaceAndStatusAlong_WhenItMovesItsRun(string? oldVenue, string? newVenue, string status, string runs,
+    public async Task CorrectedPost_ShouldTakeItsPlaceAndStatusAlong_WhenItMovesItsRun(
+        string? oldVenue,
+        string? newVenue,
+        string status,
+        string runs,
         string updates)
     {
         await using var host = await StartAsync();
@@ -48,7 +52,11 @@ public sealed class SubjectCorrectionTests
     [InlineData("2026-12-20", "2026-12-22", "Old Hall", "cancelled", "2026-12-20/2026-12-22 cancelled Old Hall [status]")]
     [InlineData("2026-12-20", "2026-12-24", "Old Hall", "scheduled", "2026-12-20/2026-12-24 scheduled Old Hall [dates]")]
     [InlineData("2026-12-21", "2026-12-22", "Old Hall", "scheduled", "2026-12-21/2026-12-22 scheduled Old Hall [dates]")]
-    public async Task CorrectedPost_ShouldChangeItsRun_WhenTheNewDatesStillOverlapTheOldOnes(string starts, string ends, string venue, string status,
+    public async Task CorrectedPost_ShouldChangeItsRun_WhenTheNewDatesStillOverlapTheOldOnes(
+        string starts,
+        string ends,
+        string venue,
+        string status,
         string runs)
     {
         await using var host = await StartAsync();
@@ -248,7 +256,10 @@ public sealed class SubjectCorrectionTests
     [InlineData("2026-12-20", "2026-12-27", "2026-12-27 postponed - [dates,status], 2027-01-10 scheduled - []")]
     [InlineData("2026-12-20", "2027-01-17", "2026-12-20 scheduled - [], 2027-01-17 postponed - [dates,status]")]
     [InlineData("2027-01-03", "2027-01-10", "2027-01-03 postponed - [dates,status], 2027-01-10 scheduled - []")]
-    public async Task Update_ShouldMoveOneOfTwoRuns(string first, string? second, string runs)
+    public async Task Update_ShouldMoveOneOfTwoRuns(
+        string first,
+        string? second,
+        string runs)
     {
         await using var host = await StartAsync();
         await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20"), Run("2027-01-10")]));
@@ -350,7 +361,10 @@ public sealed class SubjectCorrectionTests
     [InlineData(null, null, "2026-12-01 scheduled New Hall [facts.place]")]
     [InlineData("2027-02-10", null, "2026-12-01 scheduled New Hall [dates,facts.place,place]")]
     [InlineData("2027-02-10", "postponed", "2026-12-01 postponed New Hall [dates,facts.place,status,place]")]
-    public async Task Update_ShouldLeaveARunThatPassed_WhenItNamesOnlyTheNewDate(string? ahead, string? status, string moved)
+    public async Task Update_ShouldLeaveARunThatPassed_WhenItNamesOnlyTheNewDate(
+        string? ahead,
+        string? status,
+        string moved)
     {
         await using var host = await StartAsync();
         await host.EventAsync("fair", Event(Fair, null, ahead is null ? [Run("2026-10-10")] : [Run("2026-10-10"), Run(ahead)], venue: "Old Hall"));
@@ -425,7 +439,10 @@ public sealed class SubjectCorrectionTests
     [InlineData("status", "cancelled", "2026-10-10 scheduled Old Hall []")]
     [InlineData("status", "postponed", "2026-10-10 scheduled Old Hall []")]
     [InlineData("place", null, "2026-10-10 scheduled Old Hall []")]
-    public async Task Update_ShouldChangeNothing_WhenItNamesNoDateAndEveryRunPassed(string change, string? status, string runs)
+    public async Task Update_ShouldChangeNothing_WhenItNamesNoDateAndEveryRunPassed(
+        string change,
+        string? status,
+        string runs)
     {
         await using var host = await StartAsync();
         await host.EventAsync("fair", Event(Fair, null, [Run("2026-10-10")], venue: "Old Hall"));
@@ -475,7 +492,11 @@ public sealed class SubjectCorrectionTests
     [InlineData("postponed", "2027-02-25", "2027-02-25 postponed - [predicted,status]", "dates+status")]
     [InlineData("cancelled", "2027-02-22", "2027-02-22 cancelled - [predicted,status]", "dates+status")]
     [InlineData(null, "2027-02-20", "2027-02-20 scheduled - [predicted]", "dates")]
-    public async Task Update_ShouldMakeThePredictedRunReal_WhenItNamesItsDate(string? status, string day, string run, string updates)
+    public async Task Update_ShouldMakeThePredictedRunReal_WhenItNamesItsDate(
+        string? status,
+        string day,
+        string run,
+        string updates)
     {
         await using var host = await StartAsync();
         await MonthlyAsync(host);
@@ -549,7 +570,11 @@ public sealed class SubjectCorrectionTests
     [Theory]
     [InlineData("2026-12-20", "2026-12-21", "2026-12-21", "2026-12-24")]
     [InlineData("2026-12-21", "2026-12-24", "2026-12-20", "2026-12-21")]
-    public async Task Announcement_ShouldKeepEveryDay_WhenItsStatedDatesOverlap(string starts, string ends, string nextStarts, string nextEnds)
+    public async Task Announcement_ShouldKeepEveryDay_WhenItsStatedDatesOverlap(
+        string starts,
+        string ends,
+        string nextStarts,
+        string nextEnds)
     {
         await using var host = await StartAsync();
 
@@ -641,7 +666,11 @@ public sealed class SubjectCorrectionTests
     [InlineData("status", "postponed", "2027-01-10", "2027-01-10 postponed Old Hall [dates,place]")]
     [InlineData("dates", null, "2027-01-10", "2027-01-10 scheduled Old Hall [dates,place]")]
     [InlineData("place", null, null, "2026-12-20 scheduled New Hall [facts.place,place]")]
-    public async Task Update_ShouldReachItsRun_WhenItIsAnsweredBeforeTheAnnouncement(string change, string? status, string? date, string runs)
+    public async Task Update_ShouldReachItsRun_WhenItIsAnsweredBeforeTheAnnouncement(
+        string change,
+        string? status,
+        string? date,
+        string runs)
     {
         await using var host = await StartAsync();
         var announced = await SavePostAsync(host, "fair", null);
@@ -683,7 +712,10 @@ public sealed class SubjectCorrectionTests
     [Theory]
     [InlineData("2026-11-10", "2026-11-18", "cancelled")]
     [InlineData("2026-11-18", "2026-11-10", "scheduled")]
-    public async Task Update_ShouldFollowTheDatesOfThePosts_NotTheirCollection(string announced, string updated, string status)
+    public async Task Update_ShouldFollowTheDatesOfThePosts_NotTheirCollection(
+        string announced,
+        string updated,
+        string status)
     {
         await using var host = await StartAsync();
         var update = await SavePostAsync(host, "news", updated);
@@ -838,7 +870,12 @@ public sealed class SubjectCorrectionTests
     [InlineData("status", "cancelled", null, "2026-12-20 scheduled Old Hall [status,status]", "2026-12-20 cancelled Old Hall [status,status,status]")]
     [InlineData("place", null, null, "2026-12-20 scheduled Old Hall [facts.place,place,place]",
         "2026-12-20 scheduled New Hall [facts.place,place,place,place]")]
-    public async Task Unmerge_ShouldGiveBackWhatAnUpdateSaid_OnceTheEventHadLostIt(string change, string? status, string? date, string without, string back)
+    public async Task Unmerge_ShouldGiveBackWhatAnUpdateSaid_OnceTheEventHadLostIt(
+        string change,
+        string? status,
+        string? date,
+        string without,
+        string back)
     {
         await using var host = await StartAsync(options => options.Enabled = true);
         await host.EventAsync("fair", Event(Fair, null, [Run("2026-12-20")], venue: "Old Hall"));
@@ -1338,7 +1375,10 @@ public sealed class SubjectCorrectionTests
     }
 
     /// <summary>Saves a post a minute after the last one, with the date its source gives it, if any.</summary>
-    private static async Task<Guid> SavePostAsync(TagsHost host, string key, string? postedAt)
+    private static async Task<Guid> SavePostAsync(
+        TagsHost host,
+        string key,
+        string? postedAt)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var post = await host.PostAsync(key, $"{key} {Guid.NewGuid():N}");
@@ -1350,7 +1390,12 @@ public sealed class SubjectCorrectionTests
     }
 
     /// <summary>Captures a page about the fair a minute later; pages that name one origin make one post.</summary>
-    private static async Task<Guid> CaptureAsync(TagsHost host, string key, string day, decimal price, string? origin)
+    private static async Task<Guid> CaptureAsync(
+        TagsHost host,
+        string key,
+        string day,
+        decimal price,
+        string? origin)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         string text = $"{day} of a long enough text about the book fair in the city, with its halls and hours.";
@@ -1374,7 +1419,10 @@ public sealed class SubjectCorrectionTests
     }
 
     /// <summary>Gives a saved post its answer a quarter of an hour later, as after a failed one, and resolves it.</summary>
-    private static async Task AnswerAsync(TagsHost host, Guid post, string answer)
+    private static async Task AnswerAsync(
+        TagsHost host,
+        Guid post,
+        string answer)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(15));
         await host.ExtractAsync(post, "extract-event", answer, "style-fashion/womens-fashion");
@@ -1411,11 +1459,18 @@ public sealed class SubjectCorrectionTests
     private static string Postponed(string day) =>
         Event(Fair, null, [Run(day)], role: "update", changes: ["dates", "status"], relationStatus: "postponed", venue: "Old Hall");
 
-    private static Task<SubjectResolveOutcome> CorrectAsync(TagsHost host, Guid post, string key, string answer) =>
+    private static Task<SubjectResolveOutcome> CorrectAsync(
+        TagsHost host,
+        Guid post,
+        string key,
+        string answer) =>
         host.ReviseAsync(post, key, "extract-event", answer);
 
     /// <summary>Replaces the answer of a post's unchanged text, as a re-run does, and resolves the post.</summary>
-    private static async Task RerunAsync(TagsHost host, Guid post, string answer)
+    private static async Task RerunAsync(
+        TagsHost host,
+        Guid post,
+        string answer)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         await host.ExecuteAsync("UPDATE scfd.post_extractions SET answer=CAST(@answer AS jsonb),updated_at=@now WHERE post_id=@post",

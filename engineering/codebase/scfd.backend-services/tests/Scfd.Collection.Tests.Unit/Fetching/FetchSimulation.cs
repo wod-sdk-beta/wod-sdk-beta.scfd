@@ -95,7 +95,11 @@ internal sealed class FetchSimulation
 
         public override long GetTimestamp() => GetUtcNow().UtcTicks;
 
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period)
         {
             // Task.Delay hands its own task as the state; a cancellation source hands itself.
             var timer = new Timer(this, callback, state, isWait: state is Task);
@@ -125,7 +129,11 @@ internal sealed class FetchSimulation
             return true;
         }
 
-        private sealed class Timer(SimClock clock, TimerCallback callback, object? state, bool isWait) : ITimer
+        private sealed class Timer(
+            SimClock clock,
+            TimerCallback callback,
+            object? state,
+            bool isWait) : ITimer
         {
             private bool isSet;
 
@@ -309,7 +317,10 @@ internal sealed class FetchSimulation
             }
 
             public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) => Task.FromResult<ResponseValidators?>(null);
-            public Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken) => Task.CompletedTask;
+            public Task SaveValidatorsAsync(
+                string url,
+                ResponseValidators validators,
+                CancellationToken cancellationToken) => Task.CompletedTask;
 
             public ValueTask DisposeAsync()
             {
@@ -345,7 +356,10 @@ internal sealed class FetchSimulation
             }
         }
 
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
+            CancellationToken cancellationToken = default) =>
             ValueTask.FromResult<IFetchTransportLease>(new Route(new HttpClient(this, disposeHandler: false), destination));
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

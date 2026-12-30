@@ -12,14 +12,23 @@ public static class ListingSchemaMapper
     /// <param name="maps">The host's listing field maps.</param>
     /// <param name="sourceUrl">The source link, when available.</param>
     /// <returns>The listing projection, or null when the post has no recognized housing evidence.</returns>
-    public static JsonElement? Map(PostEnvelope envelope, ListingFieldMaps maps, string? sourceUrl = null) =>
+    public static JsonElement? Map(
+        PostEnvelope envelope,
+        ListingFieldMaps maps,
+        string? sourceUrl = null) =>
         Project(envelope, maps, sourceUrl)?.ToJson();
 
-    internal static ListingProjection? ReadOrProject(PostEnvelope envelope, ListingFieldMaps maps, string? sourceUrl) =>
+    internal static ListingProjection? ReadOrProject(
+        PostEnvelope envelope,
+        ListingFieldMaps maps,
+        string? sourceUrl) =>
         envelope.Extras.TryGetValue("listing", out var stored) && ListingProjection.Read(stored) is { } known
             ? known : Project(envelope, maps, sourceUrl);
 
-    internal static PostEnvelope WithProjection(PostEnvelope envelope, ListingFieldMaps maps, string? sourceUrl)
+    internal static PostEnvelope WithProjection(
+        PostEnvelope envelope,
+        ListingFieldMaps maps,
+        string? sourceUrl)
     {
         if (envelope.Extras.ContainsKey("listing") || Map(envelope, maps, sourceUrl) is not { } mapped) return envelope;
 
@@ -33,7 +42,10 @@ public static class ListingSchemaMapper
 
     private const string RuleVersion = "housing-listing@1";
 
-    private static ListingProjection? Project(PostEnvelope envelope, ListingFieldMaps maps, string? sourceUrl)
+    private static ListingProjection? Project(
+        PostEnvelope envelope,
+        ListingFieldMaps maps,
+        string? sourceUrl)
     {
         if (envelope.Type != PostType.Listing || maps.Find(envelope) is not { } found)
             return null;

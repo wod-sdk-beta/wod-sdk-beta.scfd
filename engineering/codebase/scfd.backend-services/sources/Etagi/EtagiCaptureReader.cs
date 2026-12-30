@@ -128,7 +128,11 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         return Result<CaptureReadResult>.Ok(new() { Discovered = discovered });
     }
 
-    private Result<CaptureReadResult> ReadAd(FetchedDocument document, IDocument html, JsonElement state, AdRef ad)
+    private Result<CaptureReadResult> ReadAd(
+        FetchedDocument document,
+        IDocument html,
+        JsonElement state,
+        AdRef ad)
     {
         JsonElement objects = SourceJson.Property(state, "objects");
         JsonElement flat = SourceJson.Property(objects, "flat");
@@ -382,7 +386,10 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         return text is null ? null : Normalized(text[UpdatedLabel.Length..].TrimStart(':', ' '), EtagiSourceFields.DateTextLimit);
     }
 
-    private static string[] Breadcrumbs(JsonElement afterSsr, EtagiTransactionType transaction, string id)
+    private static string[] Breadcrumbs(
+        JsonElement afterSsr,
+        EtagiTransactionType transaction,
+        string id)
     {
         JsonElement crumbs = SourceJson.Property(afterSsr, "serverBreadCrumbs");
         JsonElement trail = SourceJson.Property(crumbs, CatalogPath(transaction) + id + "/");
@@ -418,7 +425,10 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         return attributes;
     }
 
-    private static void Add(SortedDictionary<string, string> attributes, string name, string? value)
+    private static void Add(
+        SortedDictionary<string, string> attributes,
+        string name,
+        string? value)
     {
         string? key = name.Trim();
         string? text = EtagiSourceFields.ReadText(value, EtagiSourceFields.AttributeValueLimit);
@@ -569,7 +579,10 @@ public sealed partial class EtagiCaptureReader : ICaptureReader, IFetchDestinati
         };
     }
 
-    private static string? Text(JsonElement node, string key, int limit)
+    private static string? Text(
+        JsonElement node,
+        string key,
+        int limit)
     {
         return EtagiSourceFields.ReadText(SourceJson.Scalar(node, key), limit);
     }

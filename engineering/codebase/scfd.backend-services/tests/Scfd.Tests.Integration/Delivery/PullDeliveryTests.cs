@@ -136,7 +136,10 @@ public sealed class PullDeliveryTests
         await using var host = await PostHost.StartAsync();
         var subscription = (await host.Delivery.SubscribeAsync(Declaration(host) with { BackfillModeType = BackfillModeType.None })).ValueOrThrow();
         const string origin = "https://organizer.example/fair/1";
-        async Task SaveAsync(Guid contentSourceId, string domain, string text)
+        async Task SaveAsync(
+            Guid contentSourceId,
+            string domain,
+            string text)
         {
             host.Clock.Advance(TimeSpan.FromHours(1));
             var capture = PostStoreTests.Capture(host, "fair", text, domain) with { OriginKey = origin };
@@ -248,7 +251,12 @@ public sealed class PullDeliveryTests
         media.GetProperty("fileRef").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null, "a copy another source made is not this post's");
     }
 
-    private static async Task InsertAssetAsync(PostHost host, Guid contentSourceId, string kind, string url, Guid? file)
+    private static async Task InsertAssetAsync(
+        PostHost host,
+        Guid contentSourceId,
+        string kind,
+        string url,
+        Guid? file)
     {
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();
@@ -268,7 +276,12 @@ public sealed class PullDeliveryTests
         Context = new Dictionary<string, string> { ["catalog"] = "events" },
     };
 
-    private static async Task InsertEventAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subscriptionId, string item, DateTimeOffset at)
+    private static async Task InsertEventAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid subscriptionId,
+        string item,
+        DateTimeOffset at)
     {
         await using var command = new NpgsqlCommand("""
             INSERT INTO scfd.subscription_event(subscription_id,event_id,item_id,type,occurred_at,payload)

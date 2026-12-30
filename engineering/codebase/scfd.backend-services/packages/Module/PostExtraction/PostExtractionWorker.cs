@@ -51,9 +51,15 @@ internal sealed partial class PostExtractionWorker(
 
     [LoggerMessage(EventId = 1401, Level = LogLevel.Error, Message = "Post extraction tick failed ({ExceptionType}), "
         + "{FailureCount} so far; claimed posts retry after their lease, the next tick in {DelayMs}ms")]
-    private partial void LogTickFailed(string exceptionType, int failureCount, long delayMs);
+    private partial void LogTickFailed(
+        string exceptionType,
+        int failureCount,
+        long delayMs);
 
     [LoggerMessage(EventId = 1402, Level = LogLevel.Information,
         Message = "Post extraction tick recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
-    private partial void LogTickRecovered(int failureCount, int suppressedCount, long elapsedMs);
+    private partial void LogTickRecovered(
+        int failureCount,
+        int suppressedCount,
+        long elapsedMs);
 }

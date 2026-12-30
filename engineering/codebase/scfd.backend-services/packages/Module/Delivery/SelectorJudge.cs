@@ -10,7 +10,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Delivery;
 /// <param name="PostId">The post.</param>
 /// <param name="Type">The event's type.</param>
 /// <param name="Reason">Why it is written: <c>backfill</c> or <c>resync</c>.</param>
-internal readonly record struct SelectorOutcome(Guid PostId, DeliveryEventType Type, string Reason);
+internal readonly record struct SelectorOutcome(
+    Guid PostId,
+    DeliveryEventType Type,
+    string Reason);
 
 /// <summary>Judges stored posts against one selector and writes what the subscription receives, in chunks.</summary>
 /// <param name="connection">The connection the reads and writes run on.</param>
@@ -20,14 +23,22 @@ internal readonly record struct SelectorOutcome(Guid PostId, DeliveryEventType T
 /// <param name="context">The subscription's own context.</param>
 /// <param name="isPreparing">Whether every match is prepared as the backfill of a new subscription.</param>
 /// <remarks>Judge before the posts lock and again under it: only a post that moved meanwhile is judged twice.</remarks>
-internal sealed class SelectorJudge(NpgsqlConnection connection, ListingFieldMaps listingMaps, SubscriptionSelector selector, string? schema,
-    IReadOnlyDictionary<string, string> context, bool isPreparing)
+internal sealed class SelectorJudge(
+    NpgsqlConnection connection,
+    ListingFieldMaps listingMaps,
+    SubscriptionSelector selector,
+    string? schema,
+    IReadOnlyDictionary<string, string> context,
+    bool isPreparing)
 {
     private readonly Dictionary<Guid, (int Revision, int Found, SelectorEvaluation Evaluation)> judged = [];
     private readonly Guid[] pipelines = [.. PostgresSelectorRepository.Pipelines(selector).Distinct()];
 
     /// <summary>Judges every candidate without a verdict on its current revision and finders.</summary>
-    internal async Task JudgeAsync(NpgsqlTransaction? transaction, IReadOnlyList<SelectorCandidate> candidates, CancellationToken ct)
+    internal async Task JudgeAsync(
+        NpgsqlTransaction? transaction,
+        IReadOnlyList<SelectorCandidate> candidates,
+        CancellationToken ct)
     {
         var publishers = await PostgresSelectorRepository.ReadContentPublishersAsync(connection, transaction, ct);
         // A pipeline that finds a stored post raises no revision, so the finders are compared too.
@@ -58,8 +69,13 @@ internal sealed class SelectorJudge(NpgsqlConnection connection, ListingFieldMap
     /// <param name="outcomes">The events to write, in the order they enter the log.</param>
     /// <param name="at">The time the events are stamped with.</param>
     /// <param name="ct">Cancels the write.</param>
-    internal async Task<IReadOnlyDictionary<DeliveryEventType, int>> AppendRangeAsync(NpgsqlTransaction transaction, Guid subscriptionId, int version,
-        IReadOnlyList<SelectorOutcome> outcomes, DateTimeOffset at, CancellationToken ct)
+    internal async Task<IReadOnlyDictionary<DeliveryEventType, int>> AppendRangeAsync(
+        NpgsqlTransaction transaction,
+        Guid subscriptionId,
+        int version,
+        IReadOnlyList<SelectorOutcome> outcomes,
+        DateTimeOffset at,
+        CancellationToken ct)
     {
         var written = new Dictionary<DeliveryEventType, int>();
         foreach (var chunk in outcomes.Chunk(DeliveryEventWriter.BackfillChunkSize))

@@ -5,7 +5,10 @@ namespace WoD.Sdk.Beta.Be.Data.Abstractions;
 /// <summary>Represents a range write failure attributed to one input.</summary>
 public sealed record IndexedRangeWriteFailureModel : RangeWriteFailureModel
 {
-    internal IndexedRangeWriteFailureModel(RangeWriteFailureType type, int inputIndex, AppError error)
+    internal IndexedRangeWriteFailureModel(
+        RangeWriteFailureType type,
+        int inputIndex,
+        AppError error)
         : base(type, error)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(inputIndex);

@@ -14,7 +14,11 @@ internal static class SetupLookup
     /// <param name="contentSourceId">The selection's source.</param>
     /// <param name="targetKey">The key of the plan target the selection names, or none for a source without a plan.</param>
     /// <param name="url">The selection's start URL.</param>
-    internal static PipelineModel? Pipeline(IEnumerable<PipelineModel> pipelines, Guid? contentSourceId, string? targetKey, string url) =>
+    internal static PipelineModel? Pipeline(
+        IEnumerable<PipelineModel> pipelines,
+        Guid? contentSourceId,
+        string? targetKey,
+        string url) =>
         pipelines.FirstOrDefault(item => item.ContentSourceId == contentSourceId
             && (targetKey is null ? item.Scope.Url == url : item.TargetKey == targetKey));
 

@@ -37,7 +37,8 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
 
     /// <inheritdoc />
     public async Task<Result<CaptureReadResult>> ReadAsync(
-        FetchedDocument document, CancellationToken cancellationToken = default)
+        FetchedDocument document,
+        CancellationToken cancellationToken = default)
     {
         if (!CanRead(document) || !IsAllowed(document.RequestUrl))
             return Refused(SalomUyTexts.AddressRequired);
@@ -58,7 +59,11 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
         return Refused(SalomUyTexts.PageOther);
     }
 
-    private static Result<CaptureReadResult> Discover(IDocument html, Uri catalog, int page, IReadOnlyList<JsonElement> structured)
+    private static Result<CaptureReadResult> Discover(
+        IDocument html,
+        Uri catalog,
+        int page,
+        IReadOnlyList<JsonElement> structured)
     {
         var list = structured.FirstOrDefault(node => SourceJson.String(node, "@type") == "ItemList");
         var items = SourceJson.Property(list, "itemListElement");
@@ -92,7 +97,11 @@ public sealed partial class SalomUyCaptureReader : ICaptureReader, IFetchDestina
     }
 
     private Result<CaptureReadResult> ReadListing(
-        FetchedDocument document, IDocument html, Uri canonical, string id, IReadOnlyList<JsonElement> structured)
+        FetchedDocument document,
+        IDocument html,
+        Uri canonical,
+        string id,
+        IReadOnlyList<JsonElement> structured)
     {
         var product = structured.FirstOrDefault(node => SourceJson.String(node, "@type") == "Product"
             && Uri.TryCreate(canonical, SourceJson.String(node, "url"), out var url) && ListingId(url) == id);

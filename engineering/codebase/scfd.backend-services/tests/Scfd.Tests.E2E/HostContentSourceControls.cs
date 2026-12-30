@@ -13,7 +13,10 @@ internal static class HostContentSourceControls
     /// <param name="host">The host's services.</param>
     /// <param name="contentSourceId">The source.</param>
     /// <param name="mode">The mode.</param>
-    public static async Task SetModelProcessingAsync(this IServiceProvider host, Guid contentSourceId, ModelProcessingModeType mode)
+    public static async Task SetModelProcessingAsync(
+        this IServiceProvider host,
+        Guid contentSourceId,
+        ModelProcessingModeType mode)
     {
         await using var scope = host.CreateAsyncScope();
 

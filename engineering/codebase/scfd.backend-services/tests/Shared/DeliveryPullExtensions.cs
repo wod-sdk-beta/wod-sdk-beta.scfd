@@ -15,8 +15,12 @@ public static class DeliveryPullExtensions
     /// <param name="ready">Tells whether the page is the awaited one.</param>
     /// <param name="cursor">Where each pull starts, or null for the start of the log.</param>
     /// <param name="limit">The most events a page holds.</param>
-    public static async Task<CursorPage<DeliveryEvent>> PullUntilAsync(this IDeliveryBroker delivery, Guid subscriptionId,
-        Func<CursorPage<DeliveryEvent>, bool> ready, string? cursor, int limit)
+    public static async Task<CursorPage<DeliveryEvent>> PullUntilAsync(
+        this IDeliveryBroker delivery,
+        Guid subscriptionId,
+        Func<CursorPage<DeliveryEvent>, bool> ready,
+        string? cursor,
+        int limit)
     {
         var elapsed = Stopwatch.StartNew();
         while (true)

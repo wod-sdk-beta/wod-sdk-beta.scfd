@@ -100,14 +100,20 @@ public sealed class ContentSourceSummaryEndpointTests(ScfdApiFixture fixture)
         return new Lane(tenantId, contentSourceId, pipeline.GetProperty("id").GetString()!, host);
     }
 
-    private static async Task<string> KeyAsync(HttpClient client, string tenant, params string[] scopes)
+    private static async Task<string> KeyAsync(
+        HttpClient client,
+        string tenant,
+        params string[] scopes)
     {
         var issued = await DataAsync(await client.PostAsync($"/api/tenants/{tenant}/api-keys", Json(new { name = "summary", scopes })));
 
         return issued.GetProperty("secret").GetString()!;
     }
 
-    private static async Task CaptureAsync(HttpClient client, Lane lane, string title)
+    private static async Task CaptureAsync(
+        HttpClient client,
+        Lane lane,
+        string title)
     {
         var url = $"https://{lane.Host}/{Unique()}";
         await DataAsync(await client.PostAsync("/api/posts/captures", Json(new
@@ -139,5 +145,9 @@ public sealed class ContentSourceSummaryEndpointTests(ScfdApiFixture fixture)
 
     private static string Unique() => Guid.NewGuid().ToString("N")[..12];
 
-    private sealed record Lane(string TenantId, string ContentSourceId, string PipelineId, string Host);
+    private sealed record Lane(
+        string TenantId,
+        string ContentSourceId,
+        string PipelineId,
+        string Host);
 }

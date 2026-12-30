@@ -207,7 +207,10 @@ public sealed class EngineIsolationTests
     private static Task<DateTimeOffset> NextDue(EngineHost host, Guid pipelineId) =>
         host.ScalarAsync<DateTimeOffset>("SELECT next_due_at FROM scfd.schedules WHERE pipeline_id=@pipeline", ("pipeline", pipelineId));
 
-    private static void Fixtures(EngineHost host, string site, int count)
+    private static void Fixtures(
+        EngineHost host,
+        string site,
+        int count)
     {
         host.Fetcher.Set($"https://{site}/sitemap.xml", "<urlset>" + string.Concat(Enumerable.Range(1, count)
             .Select(index => $"<url><loc>https://{site}/events/{index}</loc></url>")) + "</urlset>", "application/xml");
@@ -242,7 +245,10 @@ public sealed class EngineIsolationTests
 
         public bool ShouldResumeAfterRateLimit => true;
 
-        public Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
+        public Task<StepResult> ExecuteAsync(
+            StepItem item,
+            IStepContext context,
+            CancellationToken cancellationToken = default)
         {
             var answer = script[next++];
             if (answer == AnswerType.Requested429)
@@ -265,7 +271,10 @@ public sealed class EngineIsolationTests
 
     private sealed class UnstampedExtractor(IPostExtractor inner) : IPostExtractor
     {
-        public async Task<Result<PostEnvelope>> ExtractAsync(Capture capture, ExtractionRequest request, CancellationToken cancellationToken = default) =>
+        public async Task<Result<PostEnvelope>> ExtractAsync(
+            Capture capture,
+            ExtractionRequest request,
+            CancellationToken cancellationToken = default) =>
             (await inner.ExtractAsync(capture, request, cancellationToken)) is Result<PostEnvelope>.Success success
                 ? Result<PostEnvelope>.Ok(success.Value with { Extraction = null! })
                 : throw new InvalidOperationException("The fixture's page must extract.");

@@ -105,7 +105,11 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             : DiscoverComplexes(state, catalog.Value.Page);
     }
 
-    private Result<CaptureReadResult> ReadApartments(FetchedDocument document, JsonElement state, int page, ImmoLocaleType? locale)
+    private Result<CaptureReadResult> ReadApartments(
+        FetchedDocument document,
+        JsonElement state,
+        int page,
+        ImmoLocaleType? locale)
     {
         JsonElement result = ApiPage(state, ApartmentsApi, page);
         if (result.ValueKind != JsonValueKind.Object)
@@ -165,7 +169,11 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         return Result<CaptureReadResult>.Ok(new() { Discovered = discovered });
     }
 
-    private Capture? Apartment(FetchedDocument document, JsonElement item, string id, ImmoLocaleType? locale)
+    private Capture? Apartment(
+        FetchedDocument document,
+        JsonElement item,
+        string id,
+        ImmoLocaleType? locale)
     {
         string? title = Text(item, "name", ImmoSourceFields.TitleLimit);
         string? slug = SourceJson.Scalar(item, "slug");
@@ -373,7 +381,11 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         return Result<CaptureReadResult>.Ok(new() { Captures = [Build(document, fields, product, warnings)] });
     }
 
-    private Capture Build(FetchedDocument document, ImmoSourceFields fields, JsonElement product, List<string> warnings)
+    private Capture Build(
+        FetchedDocument document,
+        ImmoSourceFields fields,
+        JsonElement product,
+        List<string> warnings)
     {
         JsonElement sourceFields = fields.ToEnvelope(ParserVersion);
         string kind = fields.Type == ImmoType.Apartment ? "apartment" : "complex";
@@ -568,7 +580,10 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         return attributes;
     }
 
-    private static void Add(SortedDictionary<string, string> attributes, string name, string? value)
+    private static void Add(
+        SortedDictionary<string, string> attributes,
+        string name,
+        string? value)
     {
         string key = name.Trim();
         string? text = ImmoSourceFields.ReadText(value, ImmoSourceFields.AttributeValueLimit);
@@ -578,12 +593,19 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
     }
 
     // A published zero is the site's "0 y.e." placeholder rather than a price, so it becomes null with a warning.
-    private static decimal? Price(JsonElement node, string key, string field, List<string> warnings)
+    private static decimal? Price(
+        JsonElement node,
+        string key,
+        string field,
+        List<string> warnings)
     {
         return NonZero(PositiveOrZero(SourceJson.Scalar(node, key)), field, warnings);
     }
 
-    private static decimal? NonZero(decimal? value, string field, List<string> warnings)
+    private static decimal? NonZero(
+        decimal? value,
+        string field,
+        List<string> warnings)
     {
         if (value != 0m)
             return value;
@@ -681,7 +703,10 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
         return data.ValueKind == JsonValueKind.Object ? data.EnumerateObject().Select(property => property.Value) : [];
     }
 
-    private static JsonElement ApiPage(JsonElement state, string apiPath, int page)
+    private static JsonElement ApiPage(
+        JsonElement state,
+        string apiPath,
+        int page)
     {
         return Entries(state).FirstOrDefault(entry => ApiPath(entry) == apiPath
             && SourceJson.Scalar(SourceJson.Property(entry, "meta"), "current_page") == page.ToString(CultureInfo.InvariantCulture)
@@ -781,7 +806,10 @@ public sealed partial class ImmoCaptureReader : ICaptureReader, IFetchDestinatio
             ? number.ToString(CultureInfo.InvariantCulture) : null;
     }
 
-    private static string? Text(JsonElement node, string key, int limit)
+    private static string? Text(
+        JsonElement node,
+        string key,
+        int limit)
     {
         return ImmoSourceFields.ReadText(SourceJson.Scalar(node, key), limit);
     }

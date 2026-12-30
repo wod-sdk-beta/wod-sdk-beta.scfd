@@ -137,7 +137,9 @@ public sealed class PostgresRangeWriter
     }
 
     private static Dictionary<NpgsqlBatchCommand, AppError>? MapFailures(
-        NpgsqlBatch batch, NpgsqlException exception, Func<PostgresException, AppError?> mapFailure)
+        NpgsqlBatch batch,
+        NpgsqlException exception,
+        Func<PostgresException, AppError?> mapFailure)
     {
         IReadOnlyList<Exception> errors = exception.InnerException is AggregateException aggregate
             ? aggregate.Flatten().InnerExceptions

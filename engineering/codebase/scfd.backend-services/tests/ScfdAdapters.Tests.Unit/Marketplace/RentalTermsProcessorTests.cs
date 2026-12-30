@@ -47,7 +47,10 @@ public sealed class RentalTermsProcessorTests
 
     private sealed class DirectTrace : ICaptureProcessTrace
     {
-        public Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null) =>
+        public Task<T> RunOperationAsync<T>(
+            string key,
+            Func<Task<T>> execute,
+            Func<T, StepOperationResult>? describe = null) =>
             execute();
     }
 
@@ -55,7 +58,9 @@ public sealed class RentalTermsProcessorTests
     {
         internal string? Description { get; private set; }
 
-        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
+        public Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
             CancellationToken cancellationToken = default)
         {
             Description = messages.Last().Text;
@@ -63,8 +68,10 @@ public sealed class RentalTermsProcessorTests
             return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, """{"terms":[]}""")));
         }
 
-        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
-            ChatOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
 

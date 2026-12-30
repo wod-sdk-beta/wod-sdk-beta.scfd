@@ -25,7 +25,10 @@ internal static class StoredLinkChecks
     /// <param name="readers">Which reader serves each source.</param>
     /// <param name="source">The source.</param>
     /// <param name="cancellationToken">The token that cancels the write.</param>
-    internal static Task<int> EnableAsync(ScfdDbContext db, SourceReaders readers, ContentSourceModel source,
+    internal static Task<int> EnableAsync(
+        ScfdDbContext db,
+        SourceReaders readers,
+        ContentSourceModel source,
         CancellationToken cancellationToken = default) =>
         CanCheck(readers, source)
             ? PostgresLinkRepository.EnableChecksRangeAsync(db, source.Id, cancellationToken)

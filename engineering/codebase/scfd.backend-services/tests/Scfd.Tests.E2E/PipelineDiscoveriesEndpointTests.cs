@@ -38,7 +38,10 @@ public sealed class PipelineDiscoveriesEndpointTests(ScfdApiFixture fixture)
     }
 
     /// <summary>Follows the cursor from the first page to the last, returning each page's listing numbers.</summary>
-    private static async Task<List<string>> PagesAsync(HttpClient client, string pipeline, string query)
+    private static async Task<List<string>> PagesAsync(
+        HttpClient client,
+        string pipeline,
+        string query)
     {
         var pages = new List<string>();
         for (string cursor = ""; pages.Count < 10;)
@@ -56,7 +59,10 @@ public sealed class PipelineDiscoveriesEndpointTests(ScfdApiFixture fixture)
     }
 
     /// <summary>Writes listings 1 to <paramref name="count"/> into a pipeline, two to a minute, oldest first.</summary>
-    private async Task SeedAsync(string contentSourceId, string pipeline, int count)
+    private async Task SeedAsync(
+        string contentSourceId,
+        string pipeline,
+        int count)
     {
         var database = fixture.Host.Services.GetRequiredService<IConfiguration>()["DatabaseSettings:ConnectionString"];
         await using var connection = new NpgsqlConnection(database);
@@ -78,7 +84,10 @@ public sealed class PipelineDiscoveriesEndpointTests(ScfdApiFixture fixture)
         await command.ExecuteNonQueryAsync();
     }
 
-    private static async Task<string> PipelineAsync(HttpClient client, string contentSourceId, string url)
+    private static async Task<string> PipelineAsync(
+        HttpClient client,
+        string contentSourceId,
+        string url)
     {
         string body = JsonSerializer.Serialize(new { contentSourceId, scope = new { url } });
         var pipeline = await DataAsync(await client.PostAsync("/api/pipelines", new StringContent(body, Encoding.UTF8, "application/json")));
@@ -86,6 +95,9 @@ public sealed class PipelineDiscoveriesEndpointTests(ScfdApiFixture fixture)
         return pipeline.GetProperty("id").GetString()!;
     }
 
-    private static async Task<JsonElement> PageAsync(HttpClient client, string pipeline, string query) =>
+    private static async Task<JsonElement> PageAsync(
+        HttpClient client,
+        string pipeline,
+        string query) =>
         await DataAsync(await client.GetAsync($"/api/pipelines/{pipeline}/discoveries?{query}"));
 }

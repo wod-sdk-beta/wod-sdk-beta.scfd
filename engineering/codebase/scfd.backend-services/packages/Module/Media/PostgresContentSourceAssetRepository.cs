@@ -74,8 +74,10 @@ internal sealed class PostgresContentSourceAssetRepository(
         """;
 
     /// <inheritdoc />
-    public async Task QueueMissingAsync(IReadOnlyCollection<ContentSourceMediaRule> rules,
-        IReadOnlyCollection<Guid> eligibleContentSourceIds, CancellationToken ct)
+    public async Task QueueMissingAsync(
+        IReadOnlyCollection<ContentSourceMediaRule> rules,
+        IReadOnlyCollection<Guid> eligibleContentSourceIds,
+        CancellationToken ct)
     {
         if (eligibleContentSourceIds.Count == 0)
             return;
@@ -92,8 +94,11 @@ internal sealed class PostgresContentSourceAssetRepository(
     }
 
     /// <summary>Queues the missing favicons and reads what the sources' images are judged by.</summary>
-    private async Task<QueuePass> StartPassAsync(NpgsqlConnection connection, IReadOnlyCollection<ContentSourceMediaRule> rules,
-        IReadOnlyCollection<Guid> sources, CancellationToken ct)
+    private async Task<QueuePass> StartPassAsync(
+        NpgsqlConnection connection,
+        IReadOnlyCollection<ContentSourceMediaRule> rules,
+        IReadOnlyCollection<Guid> sources,
+        CancellationToken ct)
     {
         // A declared domain matches only a plain https authority; userinfo or a port never reads as a host.
         await using var command = new NpgsqlCommand($"""
@@ -130,8 +135,12 @@ internal sealed class PostgresContentSourceAssetRepository(
     /// <param name="readFrom">The first transaction whose changes are read, or <see langword="null"/> for every post.</param>
     /// <param name="ct">Cancels the write.</param>
     /// <returns>How many images were found, <see cref="QueuedPerPass"/> at most.</returns>
-    private async Task<int> QueueImagesAsync(NpgsqlConnection connection, IReadOnlyCollection<ContentSourceMediaRule> rules,
-        IReadOnlyCollection<Guid> sources, ulong? readFrom, CancellationToken ct)
+    private async Task<int> QueueImagesAsync(
+        NpgsqlConnection connection,
+        IReadOnlyCollection<ContentSourceMediaRule> rules,
+        IReadOnlyCollection<Guid> sources,
+        ulong? readFrom,
+        CancellationToken ct)
     {
         if (sources.Count == 0)
             return 0;
@@ -180,7 +189,10 @@ internal sealed class PostgresContentSourceAssetRepository(
         return (int)(await command.ExecuteScalarAsync(ct))!;
     }
 
-    private void AddSources(NpgsqlCommand command, IReadOnlyCollection<ContentSourceMediaRule> rules, IReadOnlyCollection<Guid> sources)
+    private void AddSources(
+        NpgsqlCommand command,
+        IReadOnlyCollection<ContentSourceMediaRule> rules,
+        IReadOnlyCollection<Guid> sources)
     {
         command.Parameters.AddWithValue("images", PostMediaCopyConstants.MaxImagesPerPost);
         command.Parameters.AddWithValue("sources", sources.ToArray());
@@ -189,8 +201,10 @@ internal sealed class PostgresContentSourceAssetRepository(
     }
 
     /// <inheritdoc />
-    public async Task<ContentSourceAsset?> ClaimAsync(IReadOnlyCollection<ContentSourceMediaRule> rules,
-        IReadOnlyCollection<Guid> eligibleContentSourceIds, CancellationToken ct)
+    public async Task<ContentSourceAsset?> ClaimAsync(
+        IReadOnlyCollection<ContentSourceMediaRule> rules,
+        IReadOnlyCollection<Guid> eligibleContentSourceIds,
+        CancellationToken ct)
     {
         if (eligibleContentSourceIds.Count == 0)
             return null;
@@ -290,7 +304,13 @@ internal sealed class PostgresContentSourceAssetRepository(
     }
 
     /// <inheritdoc />
-    public async Task FinishAsync(Guid id, Guid? fileId, TimeSpan retry, string outcome, long? bytes, CancellationToken ct)
+    public async Task FinishAsync(
+        Guid id,
+        Guid? fileId,
+        TimeSpan retry,
+        string outcome,
+        long? bytes,
+        CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand("""
@@ -307,7 +327,10 @@ internal sealed class PostgresContentSourceAssetRepository(
     }
 
     /// <inheritdoc />
-    public async Task<(Guid FileId, bool IsFavicon)?> FindAsync(Guid contentSourceId, Guid assetId, CancellationToken ct)
+    public async Task<(Guid FileId, bool IsFavicon)?> FindAsync(
+        Guid contentSourceId,
+        Guid assetId,
+        CancellationToken ct)
     {
         await using var connection = await database.OpenConnectionAsync(ct);
         await using var command = new NpgsqlCommand("""
@@ -322,8 +345,12 @@ internal sealed class PostgresContentSourceAssetRepository(
 
     /// <summary>Reads the copied file of each post and image URL, for one subscription's events.</summary>
     /// <remarks>Only a copy made by a source the post is linked to counts.</remarks>
-    internal static async Task<Dictionary<(Guid PostId, string Url), Guid>> ReadCopiedFilesAsync(NpgsqlConnection connection, Guid subscriptionId,
-        Guid[] postIds, string[] urls, CancellationToken ct)
+    internal static async Task<Dictionary<(Guid PostId, string Url), Guid>> ReadCopiedFilesAsync(
+        NpgsqlConnection connection,
+        Guid subscriptionId,
+        Guid[] postIds,
+        string[] urls,
+        CancellationToken ct)
     {
         var files = new Dictionary<(Guid, string), Guid>();
         await using var command = connection.Command(null, """

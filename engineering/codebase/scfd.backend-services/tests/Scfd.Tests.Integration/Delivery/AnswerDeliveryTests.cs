@@ -153,7 +153,10 @@ public sealed class AnswerDeliveryTests
     }
 
     /// <summary>Saves the next text of the one post while the subscription is suspended, so its log misses it.</summary>
-    private static async Task<PostModel> SaveWhileSuspendedAsync(PostHost host, Guid subscription, string type)
+    private static async Task<PostModel> SaveWhileSuspendedAsync(
+        PostHost host,
+        Guid subscription,
+        string type)
     {
         (await host.Delivery.SetStateAsync(subscription, SubscriptionStatus.Suspended)).ValueOrThrow();
         var post = await SaveAsync(host, type);

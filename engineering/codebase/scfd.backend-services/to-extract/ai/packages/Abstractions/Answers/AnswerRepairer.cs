@@ -53,7 +53,11 @@ public sealed class AnswerRepairer
         return new AnswerRepairResult(status, pass.Repairs);
     }
 
-    private void VisitObject(JsonObject node, JsonTypeInfo info, string path, Pass pass)
+    private void VisitObject(
+        JsonObject node,
+        JsonTypeInfo info,
+        string path,
+        Pass pass)
     {
         KeyValuePair<string, JsonNode?>[] members;
 
@@ -99,7 +103,13 @@ public sealed class AnswerRepairer
             }
     }
 
-    private void VisitProperty(JsonObject owner, string name, JsonNode value, JsonPropertyInfo property, string field, Pass pass)
+    private void VisitProperty(
+        JsonObject owner,
+        string name,
+        JsonNode value,
+        JsonPropertyInfo property,
+        string field,
+        Pass pass)
     {
         var declared = property.PropertyType;
         var type = Nullable.GetUnderlyingType(declared) ?? declared;
@@ -122,7 +132,14 @@ public sealed class AnswerRepairer
             VisitList(list, element, field, pass);
     }
 
-    private void VisitChoice(JsonObject owner, string name, string text, AnswerChoices choices, bool isNullable, string field, Pass pass)
+    private void VisitChoice(
+        JsonObject owner,
+        string name,
+        string text,
+        AnswerChoices choices,
+        bool isNullable,
+        string field,
+        Pass pass)
     {
         if (choices.Match(text) is { } match)
         {
@@ -141,7 +158,11 @@ public sealed class AnswerRepairer
             pass.IsRejected = true;
     }
 
-    private void VisitList(JsonArray list, Type declared, string path, Pass pass)
+    private void VisitList(
+        JsonArray list,
+        Type declared,
+        string path,
+        Pass pass)
     {
         var type = Nullable.GetUnderlyingType(declared) ?? declared;
 
@@ -161,7 +182,11 @@ public sealed class AnswerRepairer
                 VisitObject(item, info, $"{path}[{index}]", pass);
     }
 
-    private void VisitChoiceList(JsonArray list, Type type, string path, Pass pass)
+    private void VisitChoiceList(
+        JsonArray list,
+        Type type,
+        string path,
+        Pass pass)
     {
         var texts = list.Select(TextOf).ToArray();
 

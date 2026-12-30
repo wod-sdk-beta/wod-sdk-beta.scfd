@@ -49,7 +49,10 @@ public sealed class PostExtractionDemandTests
     [InlineData("listing", "style-fashion", null)]
     [InlineData("none", "style-fashion", null)]
     [InlineData("unsure", "style-fashion", null)]
-    public void Match_ShouldWantTheTypeWithANodeAtOrUnderTheKey(string subjectType, string node, string? expected)
+    public void Match_ShouldWantTheTypeWithANodeAtOrUnderTheKey(
+        string subjectType,
+        string node,
+        string? expected)
     {
         PostExtractionDemand.Match(Wanted, subjectType, [new PostTagsDomain(node, true)]).Should().Be(expected);
     }

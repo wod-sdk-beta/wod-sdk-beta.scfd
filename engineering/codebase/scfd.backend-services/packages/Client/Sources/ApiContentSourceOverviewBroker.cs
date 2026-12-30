@@ -21,17 +21,26 @@ internal sealed class ApiContentSourceOverviewBroker(HttpClient http) : IContent
             $"{RegistrationRouteConstants.ContentSources}/{contentSourceId}/{ContentSourceRouteConstants.Summary}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<IReadOnlyList<ContentSourcePostModel>>> ListContentSourcePostsAsync(Guid contentSourceId, int limit = PostQueryConstants.DefaultPostsLimit, CancellationToken cancellationToken = default) =>
+    public Task<Result<IReadOnlyList<ContentSourcePostModel>>> ListContentSourcePostsAsync(
+        Guid contentSourceId,
+        int limit = PostQueryConstants.DefaultPostsLimit,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<ContentSourcePostModel>>(http, HttpMethod.Get,
             $"{RegistrationRouteConstants.ContentSources}/{contentSourceId}/{ContentSourceRouteConstants.Posts}?{ContentSourceRouteConstants.LimitParameter}={limit}", null, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<ContentSourcePostPage>> QueryContentSourcePostsAsync(Guid contentSourceId, ContentSourcePostQuery query, CancellationToken cancellationToken = default) =>
+    public Task<Result<ContentSourcePostPage>> QueryContentSourcePostsAsync(
+        Guid contentSourceId,
+        ContentSourcePostQuery query,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<ContentSourcePostPage>(http, HttpMethod.Post,
             $"{RegistrationRouteConstants.ContentSources}/{contentSourceId}/{ContentSourceRouteConstants.PostQuery}", query, cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<ContentSourceProcessedPage>> QueryContentSourceProcessedAsync(Guid contentSourceId, ContentSourceProcessedQuery query, CancellationToken cancellationToken = default)
+    public Task<Result<ContentSourceProcessedPage>> QueryContentSourceProcessedAsync(
+        Guid contentSourceId,
+        ContentSourceProcessedQuery query,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
@@ -40,7 +49,10 @@ internal sealed class ApiContentSourceOverviewBroker(HttpClient http) : IContent
     }
 
     /// <inheritdoc />
-    public Task<Result<ContentSourceProcessedPostDetailsModel>> GetContentSourceProcessedPostAsync(Guid contentSourceId, Guid postId, CancellationToken cancellationToken = default) =>
+    public Task<Result<ContentSourceProcessedPostDetailsModel>> GetContentSourceProcessedPostAsync(
+        Guid contentSourceId,
+        Guid postId,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<ContentSourceProcessedPostDetailsModel>(http, HttpMethod.Get,
             $"{RegistrationRouteConstants.ContentSources}/{contentSourceId}/{ContentSourceRouteConstants.Processed}/{postId}", null, cancellationToken);
 

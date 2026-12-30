@@ -8,7 +8,11 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Registration;
 /// <param name="Code">The stable code of the broken rule.</param>
 /// <param name="Message">The rule's sentence.</param>
 /// <param name="Params">The rule's operands.</param>
-internal sealed record ProblemFieldBody(string? Property, string? Code, string? Message, JsonElement? Params)
+internal sealed record ProblemFieldBody(
+    string? Property,
+    string? Code,
+    string? Message,
+    JsonElement? Params)
 {
     /// <summary>Returns the field error the service refused the request with.</summary>
     internal FieldError ToFieldError() => new()

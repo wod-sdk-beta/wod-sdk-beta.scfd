@@ -57,8 +57,16 @@ internal static class PostgresDiscoveryRepository
     }
 
     // Seeds a Post Preview Capture run's catalog pages; restart clears the pipeline's cursor first.
-    internal static async Task SeedCatalogAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        FrozenRun frozen, Guid run, string step, string entry, bool restart, DateTimeOffset now, CancellationToken ct)
+    internal static async Task SeedCatalogAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        FrozenRun frozen,
+        Guid run,
+        string step,
+        string entry,
+        bool restart,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await connection.ExecuteAsync(transaction, """
             DELETE FROM scfd.catalog_pages
@@ -91,8 +99,14 @@ internal static class PostgresDiscoveryRepository
 
     /// <summary>Stores the listings a catalog page names, before any row that names the pipeline.</summary>
     /// <remarks>Goes by their keys, so two pages that name the same listings never wait for each other.</remarks>
-    internal static async Task<StoredListings> StoreListingsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
-        StepItem item, IReadOnlyList<StepTarget> next, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<StoredListings> StoreListingsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        FrozenRun frozen,
+        StepItem item,
+        IReadOnlyList<StepTarget> next,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var ids = new List<Guid>();
         bool hasNew = false;
@@ -111,8 +125,15 @@ internal static class PostgresDiscoveryRepository
 
     /// <summary>Finishes a catalog page: its listings join the pipeline and its further pages are queued.</summary>
     /// <returns>Whether the run's page limit left a page out.</returns>
-    internal static async Task<bool> CompleteCatalogAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
-        StepItem item, IReadOnlyList<StepTarget> next, StoredListings listings, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<bool> CompleteCatalogAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        FrozenRun frozen,
+        StepItem item,
+        IReadOnlyList<StepTarget> next,
+        StoredListings listings,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await CompletePageAsync(connection, transaction, item, now, ct);
         await connection.ExecuteAsync(transaction, """
@@ -145,7 +166,10 @@ internal static class PostgresDiscoveryRepository
     }
 
     /// <summary>Lists a page's targets of one role that a run could queue; any other would stay due for ever.</summary>
-    private static IEnumerable<StepTarget> Admitted(FrozenRun frozen, IReadOnlyList<StepTarget> next, StepRoleType role) =>
+    private static IEnumerable<StepTarget> Admitted(
+        FrozenRun frozen,
+        IReadOnlyList<StepTarget> next,
+        StepRoleType role) =>
         next.Where(target => frozen.Adapter.Steps.FirstOrDefault(step => step.Key == target.StepKey)?.RoleType == role
             && RunPlanner.IsInScope(target.Target, frozen.ContentSource, frozen.Pipeline.Scope, frozen.Adapter)
             && Address(target.Target).Length <= RunPlanner.MaxAddressLength);
@@ -154,15 +178,24 @@ internal static class PostgresDiscoveryRepository
         StoredText.Clean(target.Discovery?.ExternalKey) is { Length: > 0 and <= 500 } id ? id : "url:" + Key(Address(target.Target));
 
     /// <summary>Marks a catalog page as read; the next run starts at the entry page when none is left.</summary>
-    internal static Task<int> CompletePageAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, DateTimeOffset now,
+    internal static Task<int> CompletePageAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
+        DateTimeOffset now,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             UPDATE scfd.catalog_pages SET completed_at=@now WHERE pipeline_id=@pipeline AND target_key=@key
             """, ct, ("pipeline", item.PipelineId), ("key", Key(item.Target)), ("now", now));
 
     /// <summary>Saves listings of different keys; tells each one's id and whether it is new or pending again.</summary>
-    private static Task<List<(Guid Id, bool IsNew)>> UpsertRangeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
-        (StepTarget Target, string Key)[] listings, DateTimeOffset now, CancellationToken ct) =>
+    private static Task<List<(Guid Id, bool IsNew)>> UpsertRangeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
+        (StepTarget Target, string Key)[] listings,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ListAsync(transaction, $$"""
             WITH pending AS (
                 SELECT external_key FROM scfd.discoveries
@@ -201,8 +234,14 @@ internal static class PostgresDiscoveryRepository
             ("natives", listings.Select(listing => StoredText.CleanJson(listing.Target.Discovery?.NativeFields)).ToArray()));
 
     // Queues a Post FollowUp Capture run's details: the pending and failed discoveries whose next detail time has come.
-    internal static async Task SeedDetailsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen,
-        Guid run, string step, DateTimeOffset now, CancellationToken ct)
+    internal static async Task SeedDetailsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        FrozenRun frozen,
+        Guid run,
+        string step,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var candidates = new List<(Guid Id, string Url, string ExternalKey, long Revision)>();
         await using (var command = connection.Command(transaction, $"""
@@ -234,8 +273,13 @@ internal static class PostgresDiscoveryRepository
     }
 
     /// <summary>Reads whether <see cref="SeedDetailsAsync"/> would queue at least one detail now.</summary>
-    internal static async Task<bool> HasAnyDueAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PipelineModel pipeline,
-        ContentSourceModel source, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<bool> HasAnyDueAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, $"""
             SELECT EXISTS (
@@ -250,8 +294,15 @@ internal static class PostgresDiscoveryRepository
 
     /// <summary>Records a detail fetch: a failure counts an attempt, a capture or a gone finding resets.</summary>
     /// <remarks>Of a host's refusals only the listing's own count, so a refusing host parks nothing.</remarks>
-    internal static async Task CompleteDetailAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item,
-        FetchOutcomeType outcome, Guid? link, DateTimeOffset now, DateTimeOffset? retry, CancellationToken ct)
+    internal static async Task CompleteDetailAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
+        FetchOutcomeType outcome,
+        Guid? link,
+        DateTimeOffset now,
+        DateTimeOffset? retry,
+        CancellationToken ct)
     {
         if (PayloadId(item, "discoveryId") is not { } id)
             return;
@@ -286,7 +337,11 @@ internal static class PostgresDiscoveryRepository
     }
 
     /// <summary>Tells whether the lane read another listing's own page since it last refused this one.</summary>
-    private static async Task<bool> IsOwnRefusalAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, Guid id,
+    private static async Task<bool> IsOwnRefusalAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
+        Guid id,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.discoveries d JOIN scfd.host_lane l ON l.recovered_at>d.refused_at
@@ -308,8 +363,10 @@ internal static class PostgresDiscoveryRepository
         """;
 
     /// <summary>Counts a section's unread catalog pages and its items pending and failed for a details capture.</summary>
-    internal static async Task<(long CatalogPages, long Pending, long Failed)> ReadStageBacklogAsync(NpgsqlConnection connection,
-        Guid pipelineId, CancellationToken ct)
+    internal static async Task<(long CatalogPages, long Pending, long Failed)> ReadStageBacklogAsync(
+        NpgsqlConnection connection,
+        Guid pipelineId,
+        CancellationToken ct)
     {
         await using var command = connection.Command(null, $"""
             SELECT (SELECT count(*) FROM scfd.catalog_pages WHERE pipeline_id=@pipeline AND completed_at IS NULL),
@@ -325,7 +382,12 @@ internal static class PostgresDiscoveryRepository
     /// <summary>Reads one keyset page of a section's discoveries, the newest found first.</summary>
     /// <returns>The rows, when the last of them was first seen in the section, and whether another page waits.</returns>
     internal static async Task<(List<PipelineDiscoveryModel> Rows, DateTimeOffset? LastFirstSeenAt, bool HasMore)> ReadPageAsync(
-        NpgsqlConnection connection, Guid pipelineId, string? state, DateTimeOffset? seenBefore, Guid? afterId, int limit,
+        NpgsqlConnection connection,
+        Guid pipelineId,
+        string? state,
+        DateTimeOffset? seenBefore,
+        Guid? afterId,
+        int limit,
         CancellationToken ct)
     {
         await using var command = connection.Command(null, """
@@ -363,7 +425,11 @@ internal static class PostgresDiscoveryRepository
     }
 
     /// <summary>Reads whether the listing is no longer reserved by the run: released, or another run's.</summary>
-    internal static async Task<bool> HasLostReservationAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid id, Guid runId,
+    internal static async Task<bool> HasLostReservationAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid id,
+        Guid runId,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             "SELECT 1 FROM scfd.discoveries WHERE id=@listing AND reserved_run_id IS DISTINCT FROM @run",

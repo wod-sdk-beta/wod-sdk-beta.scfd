@@ -72,7 +72,11 @@ public sealed class PostSearchSnapshotTests
         }, tenantId: null, CancellationToken.None));
 
     /// <summary>Writes the numbered posts of a source, each matching the search, with its one link.</summary>
-    private static Task SeedAsync(EngineHost host, Guid source, int first, int last) => host.ExecuteAsync("""
+    private static Task SeedAsync(
+        EngineHost host,
+        Guid source,
+        int first,
+        int last) => host.ExecuteAsync("""
         WITH sample AS MATERIALIZED (
             SELECT n, gen_random_uuid() AS post_id, gen_random_uuid() AS link_id FROM generate_series(@first, @last) n
         ), posts AS (

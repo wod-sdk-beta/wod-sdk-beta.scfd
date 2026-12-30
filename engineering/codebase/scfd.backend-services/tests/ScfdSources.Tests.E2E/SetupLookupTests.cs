@@ -177,7 +177,10 @@ public sealed class SetupLookupTests
     }
 
     /// <summary>Checks that one source's settings row changed its mode and time, and nothing else in the store did.</summary>
-    private static void AssertOnlyTheModeChanged(StoreSnapshot before, StoreSnapshot after, string sourceKey)
+    private static void AssertOnlyTheModeChanged(
+        StoreSnapshot before,
+        StoreSnapshot after,
+        string sourceKey)
     {
         after.ChangedSince(before).Should().Equal(["content_source_settings"], "the source and its publisher keep their rows");
         string id = after.Rows("content_sources").Single(row => row.Text("key") == sourceKey).Text("id");

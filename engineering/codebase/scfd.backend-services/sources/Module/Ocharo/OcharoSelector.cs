@@ -81,7 +81,10 @@ public sealed record OcharoSelector
             : Result<SubscriptionSelector>.Ok(Selector with { ContentSources = new SelectorContentSources { Include = include } });
     }
 
-    private static SelectorContentSourceRef Bind(ContentPublisherDto stored, OcharoContentPublisher publisher, IReadOnlyDictionary<string, string>? context) =>
+    private static SelectorContentSourceRef Bind(
+        ContentPublisherDto stored,
+        OcharoContentPublisher publisher,
+        IReadOnlyDictionary<string, string>? context) =>
         new()
         {
             ContentPublisherId = stored.Id,

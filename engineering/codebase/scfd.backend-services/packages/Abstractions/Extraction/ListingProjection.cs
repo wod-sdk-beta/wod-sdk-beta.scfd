@@ -120,9 +120,13 @@ public sealed record ListingProjection
 /// <param name="BuildYear">A year or year range with its source role.</param>
 /// <param name="FinishingType">The finish stage.</param>
 /// <param name="RenovationType">The stated renovation descriptor.</param>
-public sealed record ListingProperty(ListingPropertyType? Type = null, ListingMarketSegmentType? MarketSegmentType = null,
-    ListingConstructionType? ConstructionType = null, ListingBuildYear? BuildYear = null,
-    ListingFinishingType? FinishingType = null, ListingRenovationType? RenovationType = null);
+public sealed record ListingProperty(
+    ListingPropertyType? Type = null,
+    ListingMarketSegmentType? MarketSegmentType = null,
+    ListingConstructionType? ConstructionType = null,
+    ListingBuildYear? BuildYear = null,
+    ListingFinishingType? FinishingType = null,
+    ListingRenovationType? RenovationType = null);
 
 /// <summary>Represents the unit counts and measurements supplied by the source.</summary>
 /// <param name="Rooms">The source's room count.</param>
@@ -138,10 +142,20 @@ public sealed record ListingProperty(ListingPropertyType? Type = null, ListingMa
 /// <param name="FurnishingType">Whether the unit is furnished.</param>
 /// <param name="LayoutType">The unit style.</param>
 /// <param name="RoomConnectivityType">Whether rooms are separate or adjacent.</param>
-public sealed record ListingUnit(short? Rooms = null, short? Floor = null, short? BuildingFloors = null,
-    decimal? TotalAreaM2 = null, decimal? LivingAreaM2 = null, decimal? KitchenAreaM2 = null, decimal? LotAreaM2 = null,
-    decimal? CeilingHeightM = null, ListingBathroomArrangementType? BathroomArrangementType = null, short? BathroomsMin = null,
-    ListingFurnishingType? FurnishingType = null, ListingLayoutType? LayoutType = null, ListingRoomConnectivityType? RoomConnectivityType = null);
+public sealed record ListingUnit(
+    short? Rooms = null,
+    short? Floor = null,
+    short? BuildingFloors = null,
+    decimal? TotalAreaM2 = null,
+    decimal? LivingAreaM2 = null,
+    decimal? KitchenAreaM2 = null,
+    decimal? LotAreaM2 = null,
+    decimal? CeilingHeightM = null,
+    ListingBathroomArrangementType? BathroomArrangementType = null,
+    short? BathroomsMin = null,
+    ListingFurnishingType? FurnishingType = null,
+    ListingLayoutType? LayoutType = null,
+    ListingRoomConnectivityType? RoomConnectivityType = null);
 
 /// <summary>Represents the terms published with a listing offer.</summary>
 /// <param name="TransactionType">The transaction kind.</param>
@@ -150,8 +164,13 @@ public sealed record ListingUnit(short? Rooms = null, short? Floor = null, short
 /// <param name="PreviousPrice">An earlier asking price explicitly provided by the source.</param>
 /// <param name="IsNegotiable">The published negotiability flag.</param>
 /// <param name="HasCommission">The commission applicability flag.</param>
-public sealed record ListingOffer(ListingTransactionType? TransactionType = null, ListingPeriodType? PeriodType = null,
-    ListingMoney? Price = null, ListingMoney? PreviousPrice = null, bool? IsNegotiable = null, bool? HasCommission = null);
+public sealed record ListingOffer(
+    ListingTransactionType? TransactionType = null,
+    ListingPeriodType? PeriodType = null,
+    ListingMoney? Price = null,
+    ListingMoney? PreviousPrice = null,
+    bool? IsNegotiable = null,
+    bool? HasCommission = null);
 
 /// <summary>Represents an exact monetary amount or range with an optional currency.</summary>
 /// <param name="Amount">The single amount, when stated.</param>
@@ -159,13 +178,21 @@ public sealed record ListingOffer(ListingTransactionType? TransactionType = null
 /// <param name="Raw">Original price display text when supplied.</param>
 /// <param name="Min">A lower amount bound.</param>
 /// <param name="Max">An upper amount bound.</param>
-public sealed record ListingMoney(decimal? Amount, string? Currency, string? Raw = null, decimal? Min = null, decimal? Max = null);
+public sealed record ListingMoney(
+    decimal? Amount,
+    string? Currency,
+    string? Raw = null,
+    decimal? Min = null,
+    decimal? Max = null);
 
 /// <summary>Represents a source's stated construction period.</summary>
 /// <param name="From">The inclusive first year.</param>
 /// <param name="To">The inclusive last year.</param>
 /// <param name="RoleType">The kind of date represented.</param>
-public sealed record ListingBuildYear(short? From, short? To, ListingBuildYearRoleType RoleType);
+public sealed record ListingBuildYear(
+    short? From,
+    short? To,
+    ListingBuildYearRoleType RoleType);
 
 /// <summary>Represents the source's location labels and map point.</summary>
 /// <param name="City">The published city.</param>
@@ -173,13 +200,21 @@ public sealed record ListingBuildYear(short? From, short? To, ListingBuildYearRo
 /// <param name="Address">The published address label.</param>
 /// <param name="Latitude">The WGS 84 latitude.</param>
 /// <param name="Longitude">The WGS 84 longitude.</param>
-public sealed record ListingPlace(string? City, string? District, string? Address, decimal? Latitude, decimal? Longitude);
+public sealed record ListingPlace(
+    string? City,
+    string? District,
+    string? Address,
+    decimal? Latitude,
+    decimal? Longitude);
 
 /// <summary>Represents a feature observed at a particular scope.</summary>
 /// <param name="Code">The shared feature code.</param>
 /// <param name="ScopeType">The part of the property or its surroundings the feature describes.</param>
 /// <param name="IsPresent">Whether the feature is explicitly reported present.</param>
-public sealed record ListingFeature(string Code, ListingFeatureScopeType ScopeType, bool IsPresent);
+public sealed record ListingFeature(
+    string Code,
+    ListingFeatureScopeType ScopeType,
+    bool IsPresent);
 
 /// <summary>Represents publisher details supplied by the marketplace.</summary>
 /// <param name="AccountClassType">The marketplace account class when understood.</param>
@@ -190,18 +225,29 @@ public sealed record ListingPublisher(ListingAccountClassType? AccountClassType,
 /// <param name="SourceSchema">The producer's native schema identifier.</param>
 /// <param name="Parser">The source parser version.</param>
 /// <param name="Version">The deterministic mapping rule version.</param>
-public sealed record ListingMapping(string SourceSchema, string? Parser, string Version);
+public sealed record ListingMapping(
+    string SourceSchema,
+    string? Parser,
+    string Version);
 
 /// <summary>Represents evidence for a normalized listing value.</summary>
 /// <param name="Path">The listing's JSON pointer for the fact.</param>
 /// <param name="SourcePath">The JSON pointer in the source field envelope or the corresponding post input.</param>
 /// <param name="Raw">The original value.</param>
 /// <param name="Method">How the value was selected or converted.</param>
-public sealed record ListingEvidence(string Path, string SourcePath, string Raw, string Method);
+public sealed record ListingEvidence(
+    string Path,
+    string SourcePath,
+    string Raw,
+    string Method);
 
 /// <summary>Represents a native listing value with no supported normalization.</summary>
 /// <param name="Path">The target fact's JSON pointer.</param>
 /// <param name="SourcePath">The pointer to the input field.</param>
 /// <param name="Raw">The native value.</param>
 /// <param name="Reason">The reason the mapping could not be made.</param>
-public sealed record ListingUnknownValue(string Path, string SourcePath, string Raw, string Reason);
+public sealed record ListingUnknownValue(
+    string Path,
+    string SourcePath,
+    string Raw,
+    string Reason);

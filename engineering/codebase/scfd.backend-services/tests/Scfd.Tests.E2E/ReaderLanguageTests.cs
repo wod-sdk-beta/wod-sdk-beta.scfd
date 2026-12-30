@@ -205,7 +205,11 @@ public sealed class ReaderLanguageTests(ScfdApiFixture fixture)
     }
 
     /// <summary>Reads an answer's data after checking that it names its language and varies by the reader's.</summary>
-    private static async Task<JsonElement> ReadAsync(HttpClient client, string path, string language, string? body = null)
+    private static async Task<JsonElement> ReadAsync(
+        HttpClient client,
+        string path,
+        string language,
+        string? body = null)
     {
         using var response = body is null
             ? await client.GetAsync(path)
@@ -219,7 +223,10 @@ public sealed class ReaderLanguageTests(ScfdApiFixture fixture)
     private async Task<string> SourceIdAsync(string key) =>
         await StoredAsync($"SELECT id::text FROM scfd.content_sources WHERE key = '{key}'");
 
-    private static async Task<string> CaptureAsync(HttpClient client, string sourceId, string url)
+    private static async Task<string> CaptureAsync(
+        HttpClient client,
+        string sourceId,
+        string url)
     {
         var captured = await DataAsync(await client.PostAsync("/api/posts/captures", new StringContent(JsonSerializer.Serialize(new
         {

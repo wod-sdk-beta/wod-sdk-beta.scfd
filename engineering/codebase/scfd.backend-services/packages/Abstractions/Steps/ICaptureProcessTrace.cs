@@ -4,5 +4,8 @@ namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 public interface ICaptureProcessTrace
 {
     /// <summary>Runs and records one operation. The description must exclude reading or model content.</summary>
-    Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null);
+    Task<T> RunOperationAsync<T>(
+        string key,
+        Func<Task<T>> execute,
+        Func<T, StepOperationResult>? describe = null);
 }

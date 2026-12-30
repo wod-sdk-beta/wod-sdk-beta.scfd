@@ -38,9 +38,15 @@ public sealed class MarketplaceProvisioner
     /// <param name="plans">The host's pipeline plans, which say what a planned pipeline still collects.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sites to provision, or none for the instance's set.</param>
-    internal MarketplaceProvisioner(IRegistrationBroker registry, EligibleContentSources eligible, IContentSourceModeService modes,
-        IPipelineScheduleService schedules, IDeliveryBroker delivery, IEnumerable<PipelinePlanDeclaration> plans,
-        IContentSourceCatalogRecords? records = null, MarketplaceRegisteredSites? registered = null)
+    internal MarketplaceProvisioner(
+        IRegistrationBroker registry,
+        EligibleContentSources eligible,
+        IContentSourceModeService modes,
+        IPipelineScheduleService schedules,
+        IDeliveryBroker delivery,
+        IEnumerable<PipelinePlanDeclaration> plans,
+        IContentSourceCatalogRecords? records = null,
+        MarketplaceRegisteredSites? registered = null)
     {
         this.registry = registry;
         this.eligible = eligible;
@@ -63,9 +69,15 @@ public sealed class MarketplaceProvisioner
     /// <param name="siteKey">The one site to set up, as the catalog names an entry, or none for the profile.</param>
     /// <param name="recordCatalog">Whether setup stamps the catalog key and turns the entries on.</param>
     /// <returns>The IDs, the skipped entries and a key secret only when this call issued one.</returns>
-    public async Task<Result<MarketplaceSetup>> EnsureAsync(MarketplaceProfile profile, bool enableSchedules = false,
-        MarketplaceKeyActionType keys = MarketplaceKeyActionType.None, bool allowAi = false, ModelProcessingModeType? modelProcessing = null,
-        CancellationToken cancellationToken = default, string? siteKey = null, bool recordCatalog = true)
+    public async Task<Result<MarketplaceSetup>> EnsureAsync(
+        MarketplaceProfile profile,
+        bool enableSchedules = false,
+        MarketplaceKeyActionType keys = MarketplaceKeyActionType.None,
+        bool allowAi = false,
+        ModelProcessingModeType? modelProcessing = null,
+        CancellationToken cancellationToken = default,
+        string? siteKey = null,
+        bool recordCatalog = true)
     {
         ArgumentNullException.ThrowIfNull(profile);
         if (allowAi && modelProcessing is { } other && other != ModelProcessingModeType.Auto)
@@ -223,14 +235,20 @@ public sealed class MarketplaceProvisioner
     }
 
     /// <summary>Checks whether setup made a subscription for a pipeline of the profile, whatever its status is now.</summary>
-    private static bool IsOwn(SubscriptionModel subscription, Guid pipelineId, MarketplaceProfile profile) =>
+    private static bool IsOwn(
+        SubscriptionModel subscription,
+        Guid pipelineId,
+        MarketplaceProfile profile) =>
         subscription.PipelineId == pipelineId && subscription.FilterKey == MarketplaceListingFilter.FilterKey
         && subscription.Schema == PostEnvelopeConstants.Schema
         && subscription.Context.TryGetValue("catalog", out string? catalog) && catalog == profile.Catalog;
 
     /// <summary>Finds the accepted source of a marketplace site and applies the requested model processing mode.</summary>
-    private async Task<ContentSourceModel> EnsureContentSourceAsync(MarketplaceSite site, ModelProcessingModeType? modelProcessing,
-        bool opensOnly, CancellationToken cancellationToken)
+    private async Task<ContentSourceModel> EnsureContentSourceAsync(
+        MarketplaceSite site,
+        ModelProcessingModeType? modelProcessing,
+        bool opensOnly,
+        CancellationToken cancellationToken)
     {
         var source = Value(AcceptedContentSources.Find(Value(await registry.ListContentSourcesAsync(cancellationToken)), SpecOf(site).Key, eligible));
 
@@ -285,7 +303,10 @@ public sealed class MarketplaceProvisioner
     };
 
     /// <summary>Issues or rotates the consumer's <c>events:read</c> key as asked; reports the newest active.</summary>
-    private async Task<MarketplaceConsumerKey?> EnsureKeyAsync(Guid tenantId, string consumer, MarketplaceKeyActionType action,
+    private async Task<MarketplaceConsumerKey?> EnsureKeyAsync(
+        Guid tenantId,
+        string consumer,
+        MarketplaceKeyActionType action,
         CancellationToken cancellationToken)
     {
         var active = Value(await registry.ListApiKeysAsync(tenantId, cancellationToken))
@@ -310,7 +331,10 @@ public sealed class MarketplaceProvisioner
     }
 
     /// <summary>Builds the capture and check cadence of a site without a plan, switched on only when asked.</summary>
-    private static List<ScheduleDeclaration> Cadence(MarketplaceProfile profile, MarketplaceSite site, bool isEnabled)
+    private static List<ScheduleDeclaration> Cadence(
+        MarketplaceProfile profile,
+        MarketplaceSite site,
+        bool isEnabled)
     {
         if (site.IsImportOnly)
             return [];

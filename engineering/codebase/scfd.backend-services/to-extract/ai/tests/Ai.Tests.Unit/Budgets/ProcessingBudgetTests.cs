@@ -584,7 +584,12 @@ public sealed class ProcessingBudgetTests
         }
     }
 
-    private static InferenceTotals Totals(string useCase, string provider, string model, long attempts, long cost) => new()
+    private static InferenceTotals Totals(
+        string useCase,
+        string provider,
+        string model,
+        long attempts,
+        long cost) => new()
     {
         UseCase = useCase, Provider = provider, Model = model, Attempts = attempts, CostMicroUsd = cost,
     };
@@ -595,13 +600,22 @@ public sealed class ProcessingBudgetTests
     };
 
     /// <summary>Builds the guard; a log gets a runner (AI on) unless <paramref name="runner"/> is false.</summary>
-    private static Host Build(FakeLog? log = null, Action<ProcessingBudgetOptions>? configure = null, bool runner = true,
-        IModelPricesBroker? prices = null, Warnings? warnings = null) =>
+    private static Host Build(
+        FakeLog? log = null,
+        Action<ProcessingBudgetOptions>? configure = null,
+        bool runner = true,
+        IModelPricesBroker? prices = null,
+        Warnings? warnings = null) =>
         BuildLogging(log, configure, runner, prices, warnings, logger: null);
 
     /// <summary>Builds the guard as <c>Build</c> does, writing to the given logger.</summary>
-    private static Host BuildLogging(FakeLog? log, Action<ProcessingBudgetOptions>? configure, bool runner, IModelPricesBroker? prices,
-        Warnings? warnings, ILogger<ProcessingBudget>? logger)
+    private static Host BuildLogging(
+        FakeLog? log,
+        Action<ProcessingBudgetOptions>? configure,
+        bool runner,
+        IModelPricesBroker? prices,
+        Warnings? warnings,
+        ILogger<ProcessingBudget>? logger)
     {
         var clock = new TestClock(Start);
         var services = new ServiceCollection().AddLogging().AddSingleton<TimeProvider>(clock);
@@ -677,7 +691,11 @@ public sealed class ProcessingBudgetTests
 
         public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
             if (logLevel == LogLevel.Warning)
@@ -737,7 +755,10 @@ public sealed class ProcessingBudgetTests
         public Task<Result<IReadOnlyList<InferenceModel>>> ListAsync(InferenceQuery query, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public Task<Result<int>> ForgetSubjectAsync(string subject, IReadOnlyList<string>? scopes, CancellationToken cancellationToken = default) =>
+        public Task<Result<int>> ForgetSubjectAsync(
+            string subject,
+            IReadOnlyList<string>? scopes,
+            CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }
 }

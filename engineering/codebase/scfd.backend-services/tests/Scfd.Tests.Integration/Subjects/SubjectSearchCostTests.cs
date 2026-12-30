@@ -90,6 +90,10 @@ public sealed class SubjectSearchCostTests
         return (long)(await connection.ScalarAsync(null, "SELECT calls FROM pg_stat_user_functions WHERE funcname='word_similarity'", CancellationToken.None))!;
     }
 
-    private static Task<List<SubjectHit>> SearchAsync(NpgsqlConnection connection, string? text, int? year, int limit = 100) =>
+    private static Task<List<SubjectHit>> SearchAsync(
+        NpgsqlConnection connection,
+        string? text,
+        int? year,
+        int limit = 100) =>
         PostgresSubjectRepository.SearchAsync(connection, text is null ? [] : [SubjectNames.Key(text)], text, year, null, null, limit, null, default, CancellationToken.None);
 }

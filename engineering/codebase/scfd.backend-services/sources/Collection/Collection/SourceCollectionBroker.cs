@@ -194,7 +194,11 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
 
     private static string Cursor(int route, Uri page) => string.Create(CultureInfo.InvariantCulture, $"{route}{CursorSeparator}{page.AbsoluteUri}");
 
-    private bool TryReadCursor(string cursor, int routes, out int route, out Uri page)
+    private bool TryReadCursor(
+        string cursor,
+        int routes,
+        out int route,
+        out Uri page)
     {
         page = null!;
         route = -1;
@@ -206,7 +210,10 @@ public abstract class SourceCollectionBroker : ISourceCollectionBroker
 
     private static Result<T> Invalid<T>(string message) where T : notnull => Result<T>.Fail(SourceCollectionErrors.InvalidRequest(message));
 
-    private static AppError ReadError(CollectedPage collected, FetchOutcomeType outcome, string? message) =>
+    private static AppError ReadError(
+        CollectedPage collected,
+        FetchOutcomeType outcome,
+        string? message) =>
         SourceCollectionErrors.FromFailure(new SourceFailure
         {
             OutcomeType = outcome, ChallengeType = collected.ChallengeType, RetryAfter = collected.RetryAfter, IsDeferred = collected.IsDeferred,

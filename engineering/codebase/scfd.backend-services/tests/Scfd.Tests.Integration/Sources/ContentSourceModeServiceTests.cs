@@ -149,7 +149,10 @@ public sealed class ContentSourceModeServiceTests
         internal List<string> Statements { get; } = [];
 
         public override async ValueTask<DbDataReader> ReaderExecutedAsync(
-            DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            DbDataReader result,
+            CancellationToken cancellationToken = default)
         {
             await RunAsync(command);
 
@@ -157,7 +160,10 @@ public sealed class ContentSourceModeServiceTests
         }
 
         public override async ValueTask<int> NonQueryExecutedAsync(
-            DbCommand command, CommandExecutedEventData eventData, int result, CancellationToken cancellationToken = default)
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            int result,
+            CancellationToken cancellationToken = default)
         {
             await RunAsync(command);
 

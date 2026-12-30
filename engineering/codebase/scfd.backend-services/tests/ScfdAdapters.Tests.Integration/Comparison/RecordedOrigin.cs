@@ -33,7 +33,10 @@ internal sealed class RecordedOrigin : HttpMessageHandler, IFetchTransportFactor
     /// <param name="url">The page's absolute URL.</param>
     /// <param name="status">The status.</param>
     /// <param name="retryAfter">The wait the answer names, or null for none.</param>
-    internal RecordedOrigin Fail(string url, HttpStatusCode status, TimeSpan? retryAfter) =>
+    internal RecordedOrigin Fail(
+        string url,
+        HttpStatusCode status,
+        TimeSpan? retryAfter) =>
         Answer(url, status, "<h1>" + (int)status + "</h1>", response => response.Headers.RetryAfter = retryAfter is { } wait ? new(wait) : null);
 
     /// <summary>Leaves the next requests of a URL without an answer until their caller gives up.</summary>
@@ -49,7 +52,10 @@ internal sealed class RecordedOrigin : HttpMessageHandler, IFetchTransportFactor
     internal void Release(string url) => held.Remove(url);
 
     /// <inheritdoc />
-    public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default) =>
+    public ValueTask<IFetchTransportLease> AcquireAsync(
+        Uri destination,
+        CookieContainer? runCookies = null,
+        CancellationToken cancellationToken = default) =>
         ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(this, disposeHandler: false), destination.IdnHost));
 
     /// <inheritdoc />
@@ -69,7 +75,11 @@ internal sealed class RecordedOrigin : HttpMessageHandler, IFetchTransportFactor
         return response;
     }
 
-    private RecordedOrigin Answer(string url, HttpStatusCode status, string body, Action<HttpResponseMessage> describe)
+    private RecordedOrigin Answer(
+        string url,
+        HttpStatusCode status,
+        string body,
+        Action<HttpResponseMessage> describe)
     {
         answers[url] = () =>
         {

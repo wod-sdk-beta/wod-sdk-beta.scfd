@@ -106,7 +106,11 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
 
     private static string Pipeline(string contentSourceId, string ai) => $$"""{"contentSourceId":"{{contentSourceId}}","aiModeType":{{ai}}}""";
 
-    private static string Capture(string contentSourceId, string url, string path, string value)
+    private static string Capture(
+        string contentSourceId,
+        string url,
+        string path,
+        string value)
     {
         var request = JsonNode.Parse($$"""
             {
@@ -146,7 +150,10 @@ public sealed class StrictEnumInputEndpointTests(ScfdApiFixture fixture)
         return source.Id.ToString();
     }
 
-    private static Task<HttpResponseMessage> PostRawAsync(HttpClient client, string path, string json) =>
+    private static Task<HttpResponseMessage> PostRawAsync(
+        HttpClient client,
+        string path,
+        string json) =>
         client.PostAsync(path, new StringContent(json, Encoding.UTF8, "application/json"));
 
     private static async Task ExpectAsync(Task<HttpResponseMessage> request, HttpStatusCode status)

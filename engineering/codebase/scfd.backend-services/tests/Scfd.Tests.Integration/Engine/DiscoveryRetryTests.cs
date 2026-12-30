@@ -313,7 +313,11 @@ public sealed class DiscoveryRetryTests
     }
 
     /// <summary>Refuses the first listing in each cycle, after the run read a new one beside it.</summary>
-    private static async Task RefuseBesideReadListingsAsync(EngineHost host, Guid pipeline, FetchOutcomeType refusal, int cycles)
+    private static async Task RefuseBesideReadListingsAsync(
+        EngineHost host,
+        Guid pipeline,
+        FetchOutcomeType refusal,
+        int cycles)
     {
         Answer(host, First, refusal);
         List<string> listed = [First];
@@ -336,7 +340,11 @@ public sealed class DiscoveryRetryTests
     }
 
     /// <summary>Finds the listing gone, publishes its page two days later and expects a saved post.</summary>
-    private static async Task AssertReadAgainAsync(EngineHost host, Guid pipeline, string detail, string page)
+    private static async Task AssertReadAgainAsync(
+        EngineHost host,
+        Guid pipeline,
+        string detail,
+        string page)
     {
         await RunAsync(host, pipeline, WorkType.PostPreviewCapture);
         await RunAsync(host, pipeline, WorkType.PostFollowUpCapture);
@@ -353,7 +361,10 @@ public sealed class DiscoveryRetryTests
     private static Task<EngineHost> StartOlxAsync() =>
         EngineHost.StartAsync(services => services.AddScfdWebBroker<OlxSourceAdapter, OlxCaptureReader>(ContentSourceKeys.SourceKey("www.olx.uz")));
 
-    private static void Answer(EngineHost host, string url, FetchOutcomeType outcome) =>
+    private static void Answer(
+        EngineHost host,
+        string url,
+        FetchOutcomeType outcome) =>
         host.Fetcher.Set(url, (_, _) => Task.FromResult(new FetchResponse { OutcomeType = outcome, ResourceUsage = new() { Requests = 1 } }));
 
     private static string Listing(params string[] urls) => "<urlset>" + string.Concat(urls.Select(url => $"<url><loc>{url}</loc></url>")) + "</urlset>";
@@ -371,7 +382,10 @@ public sealed class DiscoveryRetryTests
     private static string OlxPage(string title) =>
         $"<html lang='ru'><div data-testid='offer_title'><h4>{title}</h4></div><div data-testid='ad_description'><div>Две комнаты в центре города</div></div></html>";
 
-    private static async Task<RunModel> RunAsync(EngineHost host, Guid pipeline, WorkType kind)
+    private static async Task<RunModel> RunAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType kind)
     {
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();

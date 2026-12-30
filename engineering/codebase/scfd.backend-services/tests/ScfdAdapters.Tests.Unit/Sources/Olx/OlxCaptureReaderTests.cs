@@ -318,7 +318,10 @@ public sealed class OlxCaptureReaderTests
     [InlineData("/nedvizhimost/kvartiry/prodazha/tashkent/", false, false, "")]
     [InlineData("/nedvizhimost/doma/arenda-dolgosrochnaya/tashkent/", false, false, "")]
     public async Task MissingFields_ShouldNameImagesAndPrice_OnlyInACategoryThatAlwaysCarriesThem(
-        string path, bool photo, bool price, string expected)
+        string path,
+        bool photo,
+        bool price,
+        string expected)
     {
         var reader = new OlxCaptureReader();
         string markup = "<div data-testid='offer_title'><h4>Flat</h4></div><div data-testid='ad_description'><div>Two rooms</div></div>"
@@ -411,7 +414,10 @@ public sealed class OlxCaptureReaderTests
         result.HttpStatus.Should().Be(status);
     }
 
-    private static ChallengeProbe Probe(string html, string url = Ad, string contentType = "text/html") => new()
+    private static ChallengeProbe Probe(
+        string html,
+        string url = Ad,
+        string contentType = "text/html") => new()
     {
         RequestUri = new Uri(url), FinalUri = new Uri(url), StatusCode = 200, ContentType = contentType, Body = html,
     };
@@ -506,7 +512,10 @@ public sealed class OlxCaptureReaderTests
     [InlineData("500 000 сум.", "500000", "UZS")]
     [InlineData("350 сум/мес", "350", "UZS")]
     [InlineData("700", "700", null)]
-    public async Task Read_ShouldReadAShownPrice_OnlyUpToAKnownUnitOrItsEnd(string shown, string? price, string? currency)
+    public async Task Read_ShouldReadAShownPrice_OnlyUpToAKnownUnitOrItsEnd(
+        string shown,
+        string? price,
+        string? currency)
     {
         string html = Visible().Replace("700 USD", shown, StringComparison.Ordinal);
 
@@ -545,7 +554,10 @@ public sealed class OlxCaptureReaderTests
         }).Replace("\"type\"", "\"@type\"", StringComparison.Ordinal) + "</script>";
     }
 
-    private static string Native(string createdTime, string lastRefreshTime, bool isActive = true)
+    private static string Native(
+        string createdTime,
+        string lastRefreshTime,
+        bool isActive = true)
     {
         string state = JsonSerializer.Serialize(new { ad = new { ad = new { id = 1234, url = Ad, createdTime, lastRefreshTime, validToTime = lastRefreshTime, isActive, status = isActive ? "active" : "inactive" } } });
         return "<script>window.__PRERENDERED_STATE__= " + JsonSerializer.Serialize(state) + ";</script>";

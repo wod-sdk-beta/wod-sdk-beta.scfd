@@ -25,13 +25,27 @@ namespace Scfd.Tests.E2E.Contract;
 
 /// <summary>Holds the ids the console's reads name.</summary>
 internal sealed record ConsoleSeeded(
-    Guid Events, Guid Listings, Guid FollowUp, Guid Preview, Guid FailedRun, Guid Post, Guid MergedPost, Guid ListingPost,
-    Guid FailedPost, Guid Channel, Guid Subject, Guid MergedSubject, Guid GoneSubject);
+    Guid Events,
+    Guid Listings,
+    Guid FollowUp,
+    Guid Preview,
+    Guid FailedRun,
+    Guid Post,
+    Guid MergedPost,
+    Guid ListingPost,
+    Guid FailedPost,
+    Guid Channel,
+    Guid Subject,
+    Guid MergedSubject,
+    Guid GoneSubject);
 
 /// <summary>Fills a host with made-up data in which the console's optional fields hold a value.</summary>
 /// <remarks>What only a running worker writes, such as run outcomes and host health, goes into the store.</remarks>
 internal sealed class ConsoleContractSeed(
-    WebApiTestHost<Program> host, HttpClient client, NpgsqlDataSource database, ScriptedAiModelCaller caller)
+    WebApiTestHost<Program> host,
+    HttpClient client,
+    NpgsqlDataSource database,
+    ScriptedAiModelCaller caller)
 {
     private const string EventsHost = "events.example.test";
     private const string ContentHash = "sha256(convert_to(COALESCE(p.base->>'title','') || chr(31) || COALESCE(p.base->>'text',''),'UTF8'))";
@@ -129,14 +143,27 @@ internal sealed class ConsoleContractSeed(
             channel, subject, merged, closed);
     }
 
-    private sealed record Posts(Guid Post, Guid Listing, Guid Failed, Guid Merged, Guid Duplicate, Guid Gone);
+    private sealed record Posts(
+        Guid Post,
+        Guid Listing,
+        Guid Failed,
+        Guid Merged,
+        Guid Duplicate,
+        Guid Gone);
 
-    private async Task<Posts> PostsAsync(Guid events, Guid listings, Guid run)
+    private async Task<Posts> PostsAsync(
+        Guid events,
+        Guid listings,
+        Guid run)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var broker = scope.ServiceProvider.GetRequiredService<IPostBroker>();
 
-        async Task<Guid> SaveAsync(Guid source, Guid? runId, string url, PostEnvelope envelope)
+        async Task<Guid> SaveAsync(
+            Guid source,
+            Guid? runId,
+            string url,
+            PostEnvelope envelope)
         {
             host.Clock.Advance(TimeSpan.FromMinutes(1));
             var capture = new Capture
@@ -168,7 +195,10 @@ internal sealed class ConsoleContractSeed(
 
     private static PostMedia Image(string host, string name) => new() { Type = MediaType.Image, Url = $"https://{host}/media/{name}.jpg", Role = "poster", Width = 800, Height = 600 };
 
-    private static PostEnvelope Plain(PostType type, string title, string text) => new()
+    private static PostEnvelope Plain(
+        PostType type,
+        string title,
+        string text) => new()
     {
         Type = type, Title = title, Text = text, Extraction = new() { NormVersion = "norm@1", RulesVersion = "rules@1" },
     };
@@ -286,7 +316,14 @@ internal sealed class ConsoleContractSeed(
     }
 
     /// <summary>Writes what a worker would: links checked, work claimed, a refused host, discoveries, processing.</summary>
-    private async Task OutcomesAsync(Guid events, Guid listings, Guid followUp, Guid preview, Guid failed, Guid processing, Posts posts)
+    private async Task OutcomesAsync(
+        Guid events,
+        Guid listings,
+        Guid followUp,
+        Guid preview,
+        Guid failed,
+        Guid processing,
+        Posts posts)
     {
         var now = host.Clock.GetUtcNow();
         await SqlAsync("""
@@ -408,15 +445,26 @@ internal sealed class ConsoleContractSeed(
         return subject;
     }
 
-    private async Task<Guid> PipelineAsync(Guid source, string name, string? url, params object[] schedules) =>
+    private async Task<Guid> PipelineAsync(
+        Guid source,
+        string name,
+        string? url,
+        params object[] schedules) =>
         await PostAsync("/api/pipelines", new
         {
             contentSourceId = source, name, schedules, scope = url is null ? null : new { url, isRestrictedToPath = true },
             limits = new { maxPages = 3, pageSize = 20, maxItems = 100 },
         });
 
-    private async Task<Guid> RunRowAsync(Guid pipeline, string type, string trigger, string status, string? reason,
-        string? outcome = null, string? message = null, int captured = 2)
+    private async Task<Guid> RunRowAsync(
+        Guid pipeline,
+        string type,
+        string trigger,
+        string status,
+        string? reason,
+        string? outcome = null,
+        string? message = null,
+        int captured = 2)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         var id = Guid.NewGuid();

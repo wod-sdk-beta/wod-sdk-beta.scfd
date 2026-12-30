@@ -27,7 +27,10 @@ public sealed class EarlierStoreTests
 
     [Theory]
     [MemberData(nameof(Stores))]
-    public async Task Migrate_ShouldRefuseOnOneLineAndWriteNothing_WhenAnEarlierReleaseFilledTheDatabase(string set, int level, string schema)
+    public async Task Migrate_ShouldRefuseOnOneLineAndWriteNothing_WhenAnEarlierReleaseFilledTheDatabase(
+        string set,
+        int level,
+        string schema)
     {
         await using var database = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("earlier", "UTF8");
         await FillAsync(database, set, level, schema);
@@ -52,7 +55,10 @@ public sealed class EarlierStoreTests
 
     [Theory]
     [MemberData(nameof(Stores))]
-    public async Task Start_ShouldRefuseOnOneLineAndWriteNothing_WhenAnEarlierReleaseFilledTheDatabase(string set, int level, string schema)
+    public async Task Start_ShouldRefuseOnOneLineAndWriteNothing_WhenAnEarlierReleaseFilledTheDatabase(
+        string set,
+        int level,
+        string schema)
     {
         await using var database = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("earlier", "UTF8");
         await FillAsync(database, set, level, schema);
@@ -77,7 +83,10 @@ public sealed class EarlierStoreTests
 
     [Theory]
     [MemberData(nameof(Stores))]
-    public async Task HostVerb_ShouldRefuseOnOneLineAndWriteNothing_WhenAnEarlierReleaseFilledTheDatabase(string set, int level, string schema)
+    public async Task HostVerb_ShouldRefuseOnOneLineAndWriteNothing_WhenAnEarlierReleaseFilledTheDatabase(
+        string set,
+        int level,
+        string schema)
     {
         await using var database = await (await PostgresServer.SharedAsync()).CreateDatabaseAsync("earlier", "UTF8");
         await FillAsync(database, set, level, schema);
@@ -112,7 +121,11 @@ public sealed class EarlierStoreTests
     };
 
     /// <summary>Writes the journal rows and one table of an earlier store; the labels but the first do not matter.</summary>
-    private static async Task FillAsync(string database, string set, int level, string schema)
+    private static async Task FillAsync(
+        string database,
+        string set,
+        int level,
+        string schema)
     {
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();

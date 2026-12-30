@@ -269,7 +269,10 @@ public sealed class PostFollowUpQueueTests
         return saved.Post.Id;
     }
 
-    private static Task<CaptureSaveResult> RewriteAsync(TagsHost host, string title, string text)
+    private static Task<CaptureSaveResult> RewriteAsync(
+        TagsHost host,
+        string title,
+        string text)
     {
         host.Clock.Advance(TimeSpan.FromHours(1));
 
@@ -283,7 +286,10 @@ public sealed class PostFollowUpQueueTests
         """, ("post", postId));
 
     /// <summary>Saves, extracts and resolves a flat at 500 USD under one text, then at 450 USD under another.</summary>
-    private static async Task<Guid> ResolvedTwiceAsync(TagsHost host, string first, string second)
+    private static async Task<Guid> ResolvedTwiceAsync(
+        TagsHost host,
+        string first,
+        string second)
     {
         var post = Guid.Empty;
         foreach (var (text, price) in new[] { (first, 500m), (second, 450m) })
@@ -392,7 +398,10 @@ public sealed class PostFollowUpQueueTests
     }
 
     /// <summary>Reads the price each answer in the log states, once it holds that many answers.</summary>
-    private static async Task<IEnumerable<decimal>> AnsweredPricesAsync(TagsHost host, Guid subscription, int atLeast) =>
+    private static async Task<IEnumerable<decimal>> AnsweredPricesAsync(
+        TagsHost host,
+        Guid subscription,
+        int atLeast) =>
         (await host.Delivery.PullUntilAsync(subscription, page => page.Data.Count(item => item.Type == DeliveryEventType.PostExtracted) >= atLeast, null, 100))
             .Data.Where(item => item.Type == DeliveryEventType.PostExtracted)
             .Select(item => item.Data!.Value.GetProperty("base").GetProperty("extras").GetProperty(ListingAiExtras.Key)
@@ -401,7 +410,10 @@ public sealed class PostFollowUpQueueTests
     private static Task<TagsHost> StartAsync() => PostExtractionTests.StartAsync(true,
         services => services.AddScfdSubjects().Configure(options => options.Enabled = true), PostExtractionTests.Want("listing", "real-estate"));
 
-    private static Task<Guid> SaveAsync(TagsHost host, string text, decimal price)
+    private static Task<Guid> SaveAsync(
+        TagsHost host,
+        string text,
+        decimal price)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
 
@@ -409,7 +421,12 @@ public sealed class PostFollowUpQueueTests
     }
 
     /// <summary>Saves the ad through a broker, now; <paramref name="page"/> is the page around its fields.</summary>
-    private static async Task<Guid> SaveAsync(TagsHost host, IPostBroker posts, string text, decimal price, string page)
+    private static async Task<Guid> SaveAsync(
+        TagsHost host,
+        IPostBroker posts,
+        string text,
+        decimal price,
+        string page)
     {
         var capture = new Capture
         {

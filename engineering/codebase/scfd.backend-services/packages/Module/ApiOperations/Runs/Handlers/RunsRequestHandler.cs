@@ -15,7 +15,10 @@ using WoD.Sdk.Beta.Be.Mediator.Result;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiOperations.Runs.Handlers;
 
-internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker registry, PipelineStages stages)
+internal sealed class RunsRequestHandler(
+    IRunBroker runs,
+    IRegistrationBroker registry,
+    PipelineStages stages)
     : IQueryHandler<ListRunsQuery, AppResult<IReadOnlyList<RunModel>>>,
         IQueryHandler<GetRunQuery, AppResult<RunModel>>,
         IQueryHandler<ListRunAttemptsQuery, AppResult<IReadOnlyList<RunAttemptModel>>>,
@@ -133,7 +136,10 @@ internal sealed class RunsRequestHandler(IRunBroker runs, IRegistrationBroker re
     }
 
     // Route policies are the only limit; a pipeline the registry does not hold answers as missing.
-    private async Task<bool> IsAllowedAsync(Guid pipelineId, CancellationToken ct, Caller? resolvedCaller) =>
+    private async Task<bool> IsAllowedAsync(
+        Guid pipelineId,
+        CancellationToken ct,
+        Caller? resolvedCaller) =>
         resolvedCaller is not null && await registry.GetPipelineAsync(pipelineId, ct) is Result<PipelineModel>.Success;
 
     /// <inheritdoc />

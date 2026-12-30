@@ -47,7 +47,10 @@ public abstract class SubscriptionPreviewConformance
     /// <param name="contentSourceId">The pipeline's source.</param>
     /// <param name="pipelineId">The pipeline.</param>
     /// <param name="type">What the run did.</param>
-    protected abstract Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type);
+    protected abstract Task<Guid> AddRunAsync(
+        Guid contentSourceId,
+        Guid pipelineId,
+        WorkType type);
 
     /// <summary>A preview counts posts by verdict, source and clause, and names matches and near misses.</summary>
     [Fact]
@@ -212,7 +215,14 @@ public abstract class SubscriptionPreviewConformance
         })).ValueOrThrow().Id;
 
     /// <summary>Saves a capture whose envelope carries the Layer 1 tags, as a resolved answer would.</summary>
-    private async Task<Guid> SaveAsync(Context context, Guid source, string key, string title, string[] tags, string? titleEn = null, Guid? runId = null)
+    private async Task<Guid> SaveAsync(
+        Context context,
+        Guid source,
+        string key,
+        string title,
+        string[] tags,
+        string? titleEn = null,
+        Guid? runId = null)
     {
         var capture = new Capture
         {
@@ -243,5 +253,8 @@ public abstract class SubscriptionPreviewConformance
     }
 
     private static AppError Error<T>(Result<T> result) where T : notnull => result is Result<T>.Failure failure ? failure.Error : throw new Xunit.Sdk.XunitException("Expected failure.");
-    private sealed record Context(string Unique, Guid Tenant, Guid ContentSource);
+    private sealed record Context(
+        string Unique,
+        Guid Tenant,
+        Guid ContentSource);
 }

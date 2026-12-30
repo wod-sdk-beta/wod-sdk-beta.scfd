@@ -39,7 +39,11 @@ public static class SubjectsVerb
     /// <param name="error">Standard error for usage or a sanitized diagnostic.</param>
     /// <param name="ct">The token that cancels the verb.</param>
     /// <returns>Zero on success, one for a refusal, and two for invalid arguments.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output, TextWriter error,
+    public static async Task<int> RunAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        TextWriter output,
+        TextWriter error,
         CancellationToken ct)
     {
         if (arguments.Count == 0 || !VerbArguments.TryOptions(arguments.Skip(1).ToArray(), out var options))
@@ -70,8 +74,13 @@ public static class SubjectsVerb
         };
     }
 
-    private static async Task<int> ResolveAsync(IServiceProvider services, ISubjectBroker subjects,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> ResolveAsync(
+        IServiceProvider services,
+        ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "post", "dry-run") || !TryId(options, "post", out var postId))
             return await UsageAsync(error);
@@ -82,8 +91,13 @@ public static class SubjectsVerb
         return await WriteAsync(await subjects.ResolveAsync(postId, options.ContainsKey("dry-run"), ct), output, error);
     }
 
-    private static async Task<int> BackfillAsync(IServiceProvider services, ISubjectBroker subjects,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> BackfillAsync(
+        IServiceProvider services,
+        ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "since", "limit") || !VerbArguments.TrySince(options, out var since)
             || !VerbArguments.TryInt(options, "limit", 1000, out var limit))
@@ -102,8 +116,13 @@ public static class SubjectsVerb
         return 0;
     }
 
-    private static async Task<int> ShowAsync(IServiceProvider services, ISubjectBroker subjects,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> ShowAsync(
+        IServiceProvider services,
+        ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "id") || !TryId(options, "id", out var id))
             return await UsageAsync(error);
@@ -114,8 +133,13 @@ public static class SubjectsVerb
         return await WriteAsync(await subjects.GetAsync(id, ct), output, error, Document);
     }
 
-    private static async Task<int> SearchAsync(IServiceProvider services, ISubjectBroker subjects,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> SearchAsync(
+        IServiceProvider services,
+        ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "q", "type", "domain", "limit") || options.GetValueOrDefault("q") is not { } query
             || !VerbArguments.TryInt(options, "limit", 20, out var limit))
@@ -130,8 +154,13 @@ public static class SubjectsVerb
         }, ct), output, error, Document);
     }
 
-    private static async Task<int> MergeAsync(IServiceProvider services, ISubjectBroker subjects,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> MergeAsync(
+        IServiceProvider services,
+        ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "from", "into") || !TryId(options, "from", out var from) || !TryId(options, "into", out var into))
             return await UsageAsync(error);
@@ -142,8 +171,13 @@ public static class SubjectsVerb
         return await WriteAsync(await subjects.MergeAsync(from, into, ct), output, error);
     }
 
-    private static async Task<int> SplitAsync(IServiceProvider services, ISubjectBroker subjects,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> SplitAsync(
+        IServiceProvider services,
+        ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "a", "b") || !TryId(options, "a", out var left) || !TryId(options, "b", out var right))
             return await UsageAsync(error);
@@ -154,8 +188,13 @@ public static class SubjectsVerb
         return await WriteAsync(await subjects.SplitAsync(left, right, ct), output, error);
     }
 
-    private static async Task<int> PostsAsync(ISubjectBroker subjects, IServiceProvider services, IReadOnlyDictionary<string, string?> options,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> PostsAsync(
+        ISubjectBroker subjects,
+        IServiceProvider services,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "id", "year", "role", "limit", "cursor") || !TryId(options, "id", out var id)
             || !VerbArguments.TryInt(options, "limit", SubjectRouteConstants.DefaultPostsLimit, out var limit) || !TryYear(options, out var year))
@@ -178,8 +217,12 @@ public static class SubjectsVerb
             options.GetValueOrDefault("cursor"), ct), output, error, Document);
     }
 
-    private static async Task<int> CalendarAsync(IServiceProvider services,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> CalendarAsync(
+        IServiceProvider services,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!VerbArguments.HasOnly(options, "from", "to", "domain", "type") || !TryDay(options, "from", out var from)
             || !TryDay(options, "to", out var to))
@@ -195,8 +238,13 @@ public static class SubjectsVerb
             options.GetValueOrDefault("domain"), subjectType, ct), output, error, Document);
     }
 
-    private static async Task<int> ReportAsync(IServiceProvider services, ISubjectBroker subjects,
-        IReadOnlyDictionary<string, string?> options, TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> ReportAsync(
+        IServiceProvider services,
+        ISubjectBroker subjects,
+        IReadOnlyDictionary<string, string?> options,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (options.Count > 0)
             return await UsageAsync(error);
@@ -207,7 +255,11 @@ public static class SubjectsVerb
         return await WriteAsync(await subjects.ReportAsync(ct), output, error);
     }
 
-    private static async Task<int> WriteAsync<T>(Result<T> result, TextWriter output, TextWriter error, JsonSerializerOptions? json = null)
+    private static async Task<int> WriteAsync<T>(
+        Result<T> result,
+        TextWriter output,
+        TextWriter error,
+        JsonSerializerOptions? json = null)
         where T : notnull
     {
         if (result is not Result<T>.Success { Value: var value })
@@ -218,10 +270,16 @@ public static class SubjectsVerb
         return 0;
     }
 
-    private static bool TryId(IReadOnlyDictionary<string, string?> options, string name, out Guid id) =>
+    private static bool TryId(
+        IReadOnlyDictionary<string, string?> options,
+        string name,
+        out Guid id) =>
         Guid.TryParseExact(options.GetValueOrDefault(name), "D", out id);
 
-    private static bool TryDay(IReadOnlyDictionary<string, string?> options, string name, out DateOnly day) =>
+    private static bool TryDay(
+        IReadOnlyDictionary<string, string?> options,
+        string name,
+        out DateOnly day) =>
         DateOnly.TryParseExact(options.GetValueOrDefault(name), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
 
     private static bool TryYear(IReadOnlyDictionary<string, string?> options, out int? year)

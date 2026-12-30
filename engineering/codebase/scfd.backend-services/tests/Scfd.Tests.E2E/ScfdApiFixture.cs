@@ -55,8 +55,11 @@ public sealed class ScfdApiFixture : IAsyncLifetime
     /// <param name="settings">Further settings over the test target's, such as the shared AI switch.</param>
     /// <param name="services">Further registrations after the host's, such as a scripted model caller.</param>
     /// <param name="startAt">The fake clock's first reading, set before the host starts.</param>
-    public static WebApiTestHost<Program> CreateHost(string connectionString, IReadOnlyDictionary<string, string?>? settings = null,
-        Action<IServiceCollection>? services = null, DateTimeOffset? startAt = null)
+    public static WebApiTestHost<Program> CreateHost(
+        string connectionString,
+        IReadOnlyDictionary<string, string?>? settings = null,
+        Action<IServiceCollection>? services = null,
+        DateTimeOffset? startAt = null)
     {
         var host = new WebApiTestHost<Program>
         {

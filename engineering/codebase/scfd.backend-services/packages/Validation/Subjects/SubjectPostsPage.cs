@@ -4,4 +4,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Subjects;
 /// <param name="Year">The year the posts are about, or null.</param>
 /// <param name="Role">The relation role by name, or blank.</param>
 /// <param name="Limit">The page size.</param>
-internal sealed record SubjectPostsPage(int? Year, string? Role, int Limit);
+internal sealed record SubjectPostsPage(
+    int? Year,
+    string? Role,
+    int Limit);

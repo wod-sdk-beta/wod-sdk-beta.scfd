@@ -52,8 +52,15 @@ internal sealed partial class ModulePostBroker
 
     /// <summary>Queues extraction for a tagged post when the demand gate wants it and no done answer exists.</summary>
     /// <remarks>Operator-asked tags queue it under a <c>manual</c> source; a repriced listing queues over its answer.</remarks>
-    private async Task QueueExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        byte[] contentHash, DateTimeOffset now, bool explicitRow, bool isRepriced, CancellationToken ct)
+    private async Task QueueExtractionAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
+        DateTimeOffset now,
+        bool explicitRow,
+        bool isRepriced,
+        CancellationToken ct)
     {
         if (!extraction.IsEnabled && !extraction.IsResolvingSubjects
             || await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, postId, contentHash, ct) is not { } tags
@@ -68,8 +75,13 @@ internal sealed partial class ModulePostBroker
 
     /// <summary>Queues the extraction of a resolved post or, for a restored text, its subject resolution.</summary>
     /// <remarks>A restored text keeps its answer, so only the subject follows, unless the price moved after it.</remarks>
-    private async Task QueueFollowUpAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
-        DateTimeOffset now, CancellationToken ct)
+    private async Task QueueFollowUpAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         if (!extraction.IsEnabled && !extraction.IsResolvingSubjects)
             return;
@@ -82,8 +94,15 @@ internal sealed partial class ModulePostBroker
 
     /// <summary>Queues a post out of the subjects and flags that its tags rule out, if an answer may have made any.</summary>
     /// <returns>Whether the tags name neither, so no extraction follows.</returns>
-    private async Task<bool> QueueLeaveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, byte[] contentHash,
-        ExtractionTags tags, Guid? runId, DateTimeOffset now, CancellationToken ct)
+    private async Task<bool> QueueLeaveAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        byte[] contentHash,
+        ExtractionTags tags,
+        Guid? runId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var ruledOut = PostExtractionConstants.RuledOutBy(tags.SubjectType);
         if (extraction.IsResolvingSubjects && ruledOut.Length > 0
@@ -95,8 +114,13 @@ internal sealed partial class ModulePostBroker
 
     /// <summary>Queues a post back into the subjects that its former tags ruled out and its new ones do not.</summary>
     /// <remarks>Its answer stands, so nothing extracts it again and no other write queues it.</remarks>
-    private async Task QueueReturnAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, ExtractionTags former,
-        DateTimeOffset now, CancellationToken ct)
+    private async Task QueueReturnAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        PostTagsRecord record,
+        ExtractionTags former,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         string[] returned = [.. PostExtractionConstants.RuledOutBy(former.SubjectType).Except(PostExtractionConstants.RuledOutBy(record.Tags!.SubjectType))];
         if (extraction.IsResolvingSubjects && returned.Length > 0
@@ -105,8 +129,14 @@ internal sealed partial class ModulePostBroker
     }
 
     /// <summary>Queues the extraction a re-run's done tags lead to, carrying the run.</summary>
-    private async Task QueueRerunExtractionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, PostTagsRecord record, Guid runId,
-        bool changed, DateTimeOffset now, CancellationToken ct)
+    private async Task QueueRerunExtractionAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        PostTagsRecord record,
+        Guid runId,
+        bool changed,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         if (!extraction.IsEnabled && !extraction.IsResolvingSubjects
             || await PostgresPostExtractionRepository.ReadTagsAsync(connection, transaction, record.PostId, record.ContentHash, ct) is not { } tags

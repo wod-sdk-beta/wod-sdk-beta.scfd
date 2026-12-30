@@ -11,11 +11,20 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Posts;
 internal sealed class ApiPostBroker(HttpClient http) : IPostBroker
 {
     /// <inheritdoc />
-    public Task<Result<CaptureSaveResult>> SaveCaptureAsync(Guid contentSourceId, Guid? runId, Capture capture, PostEnvelope envelope, CancellationToken cancellationToken = default) =>
+    public Task<Result<CaptureSaveResult>> SaveCaptureAsync(
+        Guid contentSourceId,
+        Guid? runId,
+        Capture capture,
+        PostEnvelope envelope,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<CaptureSaveResult>(http, HttpMethod.Post, $"{PostRouteConstants.Posts}/{PostRouteConstants.Captures}",
             new SaveCaptureRequest { ContentSourceId = contentSourceId, RunId = runId, Capture = capture, Envelope = envelope }, cancellationToken);
     /// <inheritdoc />
-    public Task<Result<PostModel>> ObserveLinkAsync(Guid contentSourceId, LinkObservation observation, Guid? runId = null, CancellationToken cancellationToken = default) =>
+    public Task<Result<PostModel>> ObserveLinkAsync(
+        Guid contentSourceId,
+        LinkObservation observation,
+        Guid? runId = null,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<PostModel>(http, HttpMethod.Post, $"{PostRouteConstants.Posts}/{PostRouteConstants.Observations}",
             new LinkObservationRequest { ContentSourceId = contentSourceId, RunId = runId, Observation = observation }, cancellationToken);
     /// <inheritdoc />
@@ -25,7 +34,10 @@ internal sealed class ApiPostBroker(HttpClient http) : IPostBroker
     public Task<Result<IReadOnlyList<PostModel>>> ListPostsAsync(int limit = 100, CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<IReadOnlyList<PostModel>>(http, HttpMethod.Get, $"{PostRouteConstants.Posts}?{PostRouteConstants.LimitParameter}={limit}", null, cancellationToken);
     /// <inheritdoc />
-    public Task<Result<PostMergeModel>> MergeAsync(Guid survivorId, Guid loserId, CancellationToken cancellationToken = default) =>
+    public Task<Result<PostMergeModel>> MergeAsync(
+        Guid survivorId,
+        Guid loserId,
+        CancellationToken cancellationToken = default) =>
         ScfdDataHttp.SendAsync<PostMergeModel>(http, HttpMethod.Post, PostRouteConstants.Merges,
             new MergePostsRequest { SurvivorId = survivorId, LoserId = loserId }, cancellationToken);
     /// <inheritdoc />

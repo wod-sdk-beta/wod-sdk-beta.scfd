@@ -41,7 +41,10 @@ internal sealed partial class PostExtractionBroker(
     private const int LatencySample = 1000;
 
     /// <inheritdoc />
-    public async Task<Result<PostExtractionRunModel>> RunAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default)
+    public async Task<Result<PostExtractionRunModel>> RunAsync(
+        Guid postId,
+        bool dryRun = false,
+        CancellationToken cancellationToken = default)
     {
         if (services.GetService<IAiRunner>() is null)
             return Result<PostExtractionRunModel>.Fail(PostPassErrors.AiRunnerMissing());
@@ -193,7 +196,10 @@ internal sealed partial class PostExtractionBroker(
     }
 
     /// <summary>Removes a claimed row no pair wants now; false when one wants it again since the claim.</summary>
-    private async Task<bool> RemoveUnwantedAsync(PostWorkClaim claim, ExtractionTags tags, CancellationToken ct)
+    private async Task<bool> RemoveUnwantedAsync(
+        PostWorkClaim claim,
+        ExtractionTags tags,
+        CancellationToken ct)
     {
         async Task<bool> IsWantedAsync() =>
             PostExtractionDemand.Match(await gate.WantedAsync(ct), tags.SubjectType, tags.Domains) == claim.Kind;
@@ -216,7 +222,10 @@ internal sealed partial class PostExtractionBroker(
     }
 
     /// <summary>Lists the routes the row's text may still ask with this prompt and these models; null once given up.</summary>
-    private Task<IReadOnlyList<string>?> OpenRoutesAsync(PostTagsSubject subject, PostWorkClaim claim, CancellationToken ct) =>
+    private Task<IReadOnlyList<string>?> OpenRoutesAsync(
+        PostTagsSubject subject,
+        PostWorkClaim claim,
+        CancellationToken ct) =>
         InvalidAnswerLimit.ListOpenRoutesAsync(dataSource, services, claim, subject.Post.Revision, options.Value.Models,
             options.Value.PromptVersions.TryGetValue(claim.Kind, out var pinned) ? pinned : null, options.Value.MaxInvalidAnswers,
             output => IsReadable(claim.Kind, output), ct);
@@ -230,8 +239,16 @@ internal sealed partial class PostExtractionBroker(
         : PostExtractionDefinitions.Parse<ExtractListingAnswer>(output) is not null;
 
     /// <summary>Asks the routes and stores the checked answer; an operator's call has no claim and asks them all.</summary>
-    private async Task<PostExtractionRunModel> ExtractAsync(PostTagsSubject subject, ExtractionTags tags, string useCase, byte[] hash,
-        PostWorkClaim? claim, DateTimeOffset? readAt, IReadOnlyList<string> routes, bool dryRun, CancellationToken ct)
+    private async Task<PostExtractionRunModel> ExtractAsync(
+        PostTagsSubject subject,
+        ExtractionTags tags,
+        string useCase,
+        byte[] hash,
+        PostWorkClaim? claim,
+        DateTimeOffset? readAt,
+        IReadOnlyList<string> routes,
+        bool dryRun,
+        CancellationToken ct)
     {
         var post = subject.Post;
         var call = await CallAsync(subject, tags, useCase, claim, routes, ct);
@@ -260,8 +277,13 @@ internal sealed partial class PostExtractionBroker(
         return model with { IsStored = isStored, NewRevision = revised };
     }
 
-    private async Task<CallResult> CallAsync(PostTagsSubject subject, ExtractionTags tags, string useCase, PostWorkClaim? claim,
-        IReadOnlyList<string> routes, CancellationToken ct)
+    private async Task<CallResult> CallAsync(
+        PostTagsSubject subject,
+        ExtractionTags tags,
+        string useCase,
+        PostWorkClaim? claim,
+        IReadOnlyList<string> routes,
+        CancellationToken ct)
     {
         if (services.GetService<IAiRunner>() is not { } runner || services.GetService<IPromptsBroker>() is not { } prompts)
             return CallResult.Unavailable(AiFailureReasonType.AiUnavailable);
@@ -309,7 +331,11 @@ internal sealed partial class PostExtractionBroker(
         return Read(asked, useCase, corpus, tags);
     }
 
-    private static CallResult Read(ModelRoutesResult asked, string useCase, ExtractionCorpus corpus, ExtractionTags tags)
+    private static CallResult Read(
+        ModelRoutesResult asked,
+        string useCase,
+        ExtractionCorpus corpus,
+        ExtractionTags tags)
     {
         if (asked.Run is not { } run)
             return CallResult.Unavailable(AiFailureReasonType.PromptUnavailable);
@@ -382,7 +408,12 @@ internal sealed partial class PostExtractionBroker(
     private static string? SourceCategory(PostTagsSubject subject) =>
         subject.Post.Base.SourceTags.Count > 0 ? string.Join(" › ", subject.Post.Base.SourceTags.Take(5)) : subject.Section;
 
-    private sealed record CallResult(ExtractionStatus Status, string? Reason, AiRunModel? Run, ValidatedExtraction? Answer, long CostMicroUsd)
+    private sealed record CallResult(
+        ExtractionStatus Status,
+        string? Reason,
+        AiRunModel? Run,
+        ValidatedExtraction? Answer,
+        long CostMicroUsd)
     {
         /// <summary>Gets whether another worker took the row before the call, so nothing is asked or stored.</summary>
         internal bool IsRowLost { get; init; }
@@ -392,5 +423,8 @@ internal sealed partial class PostExtractionBroker(
 
     [LoggerMessage(EventId = 1405, Level = LogLevel.Error,
         Message = "Post extraction {UseCaseKey} failed for post {PostId} ({ExceptionType}); it retries later")]
-    private partial void LogExtractionFailed(string useCaseKey, Guid postId, string exceptionType);
+    private partial void LogExtractionFailed(
+        string useCaseKey,
+        Guid postId,
+        string exceptionType);
 }

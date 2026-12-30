@@ -12,7 +12,10 @@ public interface ISubjectBroker
     /// <param name="dryRun">Whether to roll every write back.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The outcome per use case; a failure when the post is missing, merged, purged or unanswered.</returns>
-    Task<Result<SubjectResolveModel>> ResolveAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default);
+    Task<Result<SubjectResolveModel>> ResolveAsync(
+        Guid postId,
+        bool dryRun = false,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Queues posts with a done answer and no relation or flag yet, for answers stored earlier.</summary>
     /// <remarks>Request 1–100,000 resolutions. The newest answers are queued first.</remarks>
@@ -37,13 +40,19 @@ public interface ISubjectBroker
     /// <param name="intoId">The subject that stays.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The merge; a conflict when either is merged already or the pair is kept apart.</returns>
-    Task<Result<SubjectMergeModel>> MergeAsync(Guid fromId, Guid intoId, CancellationToken cancellationToken = default);
+    Task<Result<SubjectMergeModel>> MergeAsync(
+        Guid fromId,
+        Guid intoId,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Records that two subjects differ: no post binds across the pair and a merge is refused.</summary>
     /// <param name="leftId">One subject.</param>
     /// <param name="rightId">The other.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
-    Task<Result<SubjectKeepApartModel>> SplitAsync(Guid leftId, Guid rightId, CancellationToken cancellationToken = default);
+    Task<Result<SubjectKeepApartModel>> SplitAsync(
+        Guid leftId,
+        Guid rightId,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Counts subjects, occurrences, relations, open unsure flags and the queue; never post text.</summary>
     /// <param name="cancellationToken">The token that cancels the call.</param>

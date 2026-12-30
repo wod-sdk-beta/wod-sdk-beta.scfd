@@ -205,7 +205,10 @@ public sealed class PostExtractionContentTests
         PostExtractionContent.Section(" daily-rent ").Should().Be("daily-rent");
     }
 
-    private static PostEnvelope Joymee(object? advertiserType, Dictionary<string, string> attributes, bool includeType = true) => new()
+    private static PostEnvelope Joymee(
+        object? advertiserType,
+        Dictionary<string, string> attributes,
+        bool includeType = true) => new()
     {
         Title = "Сдается квартира", Text = "Цена 500 USD в месяц.", Extraction = Stamp,
         Extras = new Dictionary<string, JsonElement>

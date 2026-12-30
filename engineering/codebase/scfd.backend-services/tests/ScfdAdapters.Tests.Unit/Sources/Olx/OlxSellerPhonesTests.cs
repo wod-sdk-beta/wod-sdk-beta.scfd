@@ -86,7 +86,11 @@ public sealed class OlxSellerPhonesTests
         updated.ContentProjection.Should().NotBe(original.ContentProjection);
     }
 
-    private static string Page(string seller, string parameters, string description, string sellerPanel = "") =>
+    private static string Page(
+        string seller,
+        string parameters,
+        string description,
+        string sellerPanel = "") =>
         "<html lang='ru'><div data-testid='offer_title'><h4>Oak desk</h4></div>"
         + "<div data-testid='ad_description'><h3>Description</h3><div>" + description + "</div></div>"
         + "<div data-testid='ad-price-container'><h3>700 USD</h3></div><h4 data-testid='user-profile-user-name'>" + seller + "</h4>"

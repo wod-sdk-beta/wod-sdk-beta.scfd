@@ -621,7 +621,15 @@ public sealed class SubscriptionsVerbTests
     }
 
     /// <summary>The posts every case shares: Ocharo's selector in miniature, against the rules filter.</summary>
-    private sealed record Seeded(Guid Week, Guid Build, Guid Beauty, Guid Show, Guid Texworld, Guid Marathon, Guid Waiting, Guid Outside);
+    private sealed record Seeded(
+        Guid Week,
+        Guid Build,
+        Guid Beauty,
+        Guid Show,
+        Guid Texworld,
+        Guid Marathon,
+        Guid Waiting,
+        Guid Outside);
 
     private sealed class World : IAsyncDisposable
     {
@@ -630,7 +638,14 @@ public sealed class SubscriptionsVerbTests
         private readonly Guid pipelineId;
         private Guid? channelId;
 
-        private World(WebApplication host, string connectionString, TenantModel tenant, Guid contentPublisherId, Guid contentSourceId, Guid secondContentSourceId, Guid pipelineId)
+        private World(
+            WebApplication host,
+            string connectionString,
+            TenantModel tenant,
+            Guid contentPublisherId,
+            Guid contentSourceId,
+            Guid secondContentSourceId,
+            Guid pipelineId)
         {
             Host = host;
             ConnectionString = connectionString;
@@ -735,7 +750,12 @@ public sealed class SubscriptionsVerbTests
             Waiting: await SaveAsync("waiting", "Fashion news", "A fashion show next week.", null),
             Outside: await SaveAsync("outside", "Fashion fair elsewhere", "A fashion fair.", WeekTags, secondContentSourceId));
 
-        internal async Task<Guid> SaveAsync(string key, string title, string text, string[]? tags, Guid? from = null)
+        internal async Task<Guid> SaveAsync(
+            string key,
+            string title,
+            string text,
+            string[]? tags,
+            Guid? from = null)
         {
             await using var scope = Host.Services.CreateAsyncScope();
             var capture = new Capture

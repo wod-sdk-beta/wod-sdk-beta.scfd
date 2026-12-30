@@ -95,7 +95,10 @@ public sealed class ScfdDataHttpTests
     }
 
     /// <summary>Returns the sentence a host that registers the texts answers its caller with.</summary>
-    private static string Say(ErrorText text, string language, AppError error)
+    private static string Say(
+        ErrorText text,
+        string language,
+        AppError error)
     {
         using var services = new ServiceCollection().AddErrorTexts(typeof(ScfdErrorText).Assembly)
             .AddErrorTexts("ru", new Dictionary<string, string> { [text.Key] = text.Translations["ru"] })
@@ -107,7 +110,10 @@ public sealed class ScfdDataHttpTests
     }
 
     /// <summary>Returns the error a run read gets from one canned answer.</summary>
-    private static async Task<AppError> ErrorAsync(HttpStatusCode status, string contentType, string body)
+    private static async Task<AppError> ErrorAsync(
+        HttpStatusCode status,
+        string contentType,
+        string body)
     {
         var services = new ServiceCollection().AddLogging();
         services.AddScfdClient(options => options.BaseAddress = new Uri("https://scfd.test"));
@@ -121,7 +127,10 @@ public sealed class ScfdDataHttpTests
         return result.Should().BeOfType<Result<RunModel>.Failure>().Which.Error;
     }
 
-    private sealed class CannedHandler(HttpStatusCode status, string contentType, string body) : HttpMessageHandler
+    private sealed class CannedHandler(
+        HttpStatusCode status,
+        string contentType,
+        string body) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

@@ -79,7 +79,10 @@ public sealed class RunSentenceStoreTests
 
         public string StepKey => "enumerate";
 
-        public async Task<StepResult> ExecuteAsync(StepItem item, IStepContext context, CancellationToken cancellationToken = default)
+        public async Task<StepResult> ExecuteAsync(
+            StepItem item,
+            IStepContext context,
+            CancellationToken cancellationToken = default)
         {
             int page = item.Payload is { } payload ? payload.GetProperty("page").GetInt32() : 0;
             await context.RunOperationAsync("ask", () => Task.FromResult(page), _ => new(StepOperationStatus.Failed, Message: sentences[page]));

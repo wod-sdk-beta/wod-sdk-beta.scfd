@@ -22,7 +22,10 @@ public sealed class GuardedProxyClientFactory(IOutboundAddressResolver resolver)
     public HttpClient CreateClient(Uri sourceOrigin, ProxyConnectionOptions proxy) => CreateClient(sourceOrigin, proxy, allowPrefix: false);
 
     /// <inheritdoc />
-    public HttpClient CreateClient(Uri sourceOrigin, ProxyConnectionOptions proxy, bool allowPrefix)
+    public HttpClient CreateClient(
+        Uri sourceOrigin,
+        ProxyConnectionOptions proxy,
+        bool allowPrefix)
     {
         if (!IntegrationValidation.IsWeb(sourceOrigin) || !SafeOutboundProxy.TryParseEndpoint(proxy.Server, out Uri? endpoint))
             throw new FetchTransportUnavailableException("The configured proxy endpoint is invalid.");

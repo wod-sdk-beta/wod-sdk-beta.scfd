@@ -4,4 +4,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Models;
 /// <param name="ContentPublisherId">The publisher's id.</param>
 /// <param name="Language">The language tag, such as <c>ru</c> or <c>uz-Cyrl</c>.</param>
 /// <param name="Description">The description in that language.</param>
-internal sealed record ContentPublisherTextModel(Guid ContentPublisherId, string Language, string Description);
+internal sealed record ContentPublisherTextModel(
+    Guid ContentPublisherId,
+    string Language,
+    string Description);

@@ -49,7 +49,10 @@ public sealed class RandomWriteDeliveryTests
     [InlineData(107, 90, 1)]
     [InlineData(115, 90, 1)]
     [InlineData(211, 160, 4)]
-    public async Task RandomWrites_ShouldLeaveEveryLogSayingHowThePostStands(int seed, int writes, int writers)
+    public async Task RandomWrites_ShouldLeaveEveryLogSayingHowThePostStands(
+        int seed,
+        int writes,
+        int writers)
     {
         await using var host = await PostHost.StartAsync();
         host.Clock.AutoAdvanceAmount = TimeSpan.FromSeconds(1);
@@ -98,7 +101,13 @@ public sealed class RandomWriteDeliveryTests
     }
 
     /// <summary>Makes one random write over six links of two advertisements and returns what it was.</summary>
-    private static async Task<string> WriteOnceAsync(PostHost host, IPostBroker posts, Random random, int number, Guid[] pipelines, Func<Task> subscribeAsync)
+    private static async Task<string> WriteOnceAsync(
+        PostHost host,
+        IPostBroker posts,
+        Random random,
+        int number,
+        Guid[] pipelines,
+        Func<Task> subscribeAsync)
     {
         int roll = random.Next(100);
         string key = $"k{random.Next(6)}";
@@ -152,7 +161,10 @@ public sealed class RandomWriteDeliveryTests
         return "an answer";
     }
 
-    private static async Task<List<T>> ListAsync<T>(PostHost host, string sql, Func<NpgsqlDataReader, T> map)
+    private static async Task<List<T>> ListAsync<T>(
+        PostHost host,
+        string sql,
+        Func<NpgsqlDataReader, T> map)
     {
         await using var connection = new NpgsqlConnection(host.ConnectionString);
         await connection.OpenAsync();

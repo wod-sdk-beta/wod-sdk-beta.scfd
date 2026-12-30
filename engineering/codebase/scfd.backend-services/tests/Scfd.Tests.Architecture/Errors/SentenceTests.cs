@@ -73,7 +73,10 @@ public sealed partial class SentenceTests
     [InlineData("INSERT INTO scfd.step_attempts(run_id,message,message_key,message_args) VALUES (@run,@message,@key,@args)", 1, true)]
     [InlineData("UPDATE scfd.runs SET status='paused' WHERE id=@id; UPDATE scfd.work_item SET last_error=@message", 0, true)]
     [InlineData("SELECT message FROM scfd.runs", 0, true)]
-    public void MessageWrites_ShouldFindTheStatementsThatWriteAMessage(string sql, int found, bool whole)
+    public void MessageWrites_ShouldFindTheStatementsThatWriteAMessage(
+        string sql,
+        int found,
+        bool whole)
     {
         var writes = MessageWrites().Matches(sql);
 

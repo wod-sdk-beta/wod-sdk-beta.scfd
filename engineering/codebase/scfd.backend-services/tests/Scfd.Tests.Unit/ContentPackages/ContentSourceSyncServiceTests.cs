@@ -256,7 +256,10 @@ public sealed class ContentSourceSyncServiceTests
 
     private Dictionary<OrganizationKey, Guid> Publishers() => new() { [Market] = acceptedPublisherId };
 
-    private ContentSourceEntity Stored(string key, string url = "https://market.example/", Guid? publisherId = null)
+    private ContentSourceEntity Stored(
+        string key,
+        string url = "https://market.example/",
+        Guid? publisherId = null)
     {
         var row = new ContentSourceEntity
         {
@@ -269,7 +272,12 @@ public sealed class ContentSourceSyncServiceTests
     }
 
     /// <summary>Builds the row the sync proposes for a sample source; its id is a fresh proposal, so none is set.</summary>
-    private static ContentSourceEntity Expected(string key, OrganizationKey publisherKey, Guid publisherId, string url, string name) => new()
+    private static ContentSourceEntity Expected(
+        string key,
+        OrganizationKey publisherKey,
+        Guid publisherId,
+        string url,
+        string name) => new()
     {
         Id = Guid.Empty, Key = new ContentSourceKey(key), ContentPublisherId = publisherId, ContentPublisherKey = publisherKey,
         Name = name, PlatformInstanceType = PlatformInstanceType.Other, Url = new Uri(url),

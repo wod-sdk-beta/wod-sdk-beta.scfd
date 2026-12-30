@@ -1,7 +1,10 @@
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 
 /// <summary>Represents a price an offer asks: its amount, currency and, for a rent, its period.</summary>
-internal sealed record ListingPrice(decimal Amount, string? Currency, string? Period);
+internal sealed record ListingPrice(
+    decimal Amount,
+    string? Currency,
+    string? Period);
 
 /// <summary>Represents what identifies an offered thing across ads: offer, path, place, item facts, prices.</summary>
 internal sealed record ListingFacts
@@ -35,7 +38,11 @@ internal static class ListingIdentity
     /// <param name="listing">The listing's merged facts and its offers' prices.</param>
     /// <param name="sameAuthor">Whether an offer of the listing has the ad's author on the ad's source.</param>
     /// <param name="options">The area tolerance and price band.</param>
-    internal static double Score(ListingFacts ad, ListingFacts listing, bool sameAuthor, SubjectOptions options)
+    internal static double Score(
+        ListingFacts ad,
+        ListingFacts listing,
+        bool sameAuthor,
+        SubjectOptions options)
     {
         if (!IsAgreeing(ad.OfferType, listing.OfferType) || !IsPathAgreeing(ad.CategoryPath, listing.CategoryPath))
             return 0;
@@ -101,7 +108,10 @@ internal static class ListingIdentity
         $"(CAST(@{fact} AS int) IS NULL OR COALESCE(e.facts->'item'->'{fact}','null') IN ('null',to_jsonb(CAST(@{fact} AS int))))";
 
     /// <summary>Scores the price against the listing's offers: +0.15 inside the band, -0.2 outside.</summary>
-    private static double Band(IReadOnlyList<ListingPrice> ad, IReadOnlyList<ListingPrice> listing, double band)
+    private static double Band(
+        IReadOnlyList<ListingPrice> ad,
+        IReadOnlyList<ListingPrice> listing,
+        double band)
     {
         foreach (var price in ad)
         {

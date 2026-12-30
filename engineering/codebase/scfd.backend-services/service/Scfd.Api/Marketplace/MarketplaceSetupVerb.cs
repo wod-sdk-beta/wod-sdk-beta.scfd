@@ -35,8 +35,12 @@ public static class MarketplaceSetupVerb
     /// <param name="error">Standard error: the report.</param>
     /// <param name="ct">The token that cancels the verb.</param>
     /// <returns>The exit code.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    public static async Task<int> RunAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (!TryParse(arguments, out var command, out var profile, out var schedules, out var run, out var keys))
         {
@@ -109,8 +113,12 @@ public static class MarketplaceSetupVerb
     }
 
     /// <summary>Prints what setup made and queued; the only place an issued key's secret is shown.</summary>
-    private static async Task ReportAsync(IServiceProvider services, MarketplaceSetup value, IReadOnlyList<object> runs,
-        TextWriter output, TextWriter error)
+    private static async Task ReportAsync(
+        IServiceProvider services,
+        MarketplaceSetup value,
+        IReadOnlyList<object> runs,
+        TextWriter output,
+        TextWriter error)
     {
         foreach (var search in value.Searches)
             await error.WriteLineAsync($"{value.Profile}/{search.Key}: pipeline {search.PipelineId}, subscription {search.SubscriptionId}"
@@ -148,8 +156,13 @@ public static class MarketplaceSetupVerb
         }));
     }
 
-    private static async Task<int> StatusAsync(IServiceProvider services, MarketplaceProvisioner provisioner, MarketplaceProfile profile,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    private static async Task<int> StatusAsync(
+        IServiceProvider services,
+        MarketplaceProvisioner provisioner,
+        MarketplaceProfile profile,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         var read = await provisioner.ReadAsync(profile, ct);
 
@@ -226,8 +239,13 @@ public static class MarketplaceSetupVerb
 
     private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => CaseMapper.ToSnakeCase(value.ToString());
 
-    private static bool TryParse(IReadOnlyList<string> arguments, out string command, out MarketplaceProfile profile, out bool schedules,
-        out bool run, out MarketplaceKeyActionType keys)
+    private static bool TryParse(
+        IReadOnlyList<string> arguments,
+        out string command,
+        out MarketplaceProfile profile,
+        out bool schedules,
+        out bool run,
+        out MarketplaceKeyActionType keys)
     {
         command = arguments.Count > 0 ? arguments[0] : "";
         profile = null!;

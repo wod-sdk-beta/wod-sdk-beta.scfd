@@ -28,7 +28,10 @@ internal static partial class RentalTermEvidence
         + @"|elektr\w*|svet\w*|tok(?:ni|ga)?|chiroq\w*|gaz(?:ni|ga)?|suv(?:ni|ga)?|isitish\w*|issiqlik\w*|telefon\w*|lift\w*|chiqindi\w*|musor\w*"
         + @"|ток(?:ни|га)?|чироқ\w*|сув(?:ни|га)?|иситиш\w*|иссиқлик\w*|чиқинди\w*)";
 
-    internal static (RentalTermsAnswer? Answer, LocalizableText? Reason) Parse(string? output, string description, int visibleLength)
+    internal static (RentalTermsAnswer? Answer, LocalizableText? Reason) Parse(
+        string? output,
+        string description,
+        int visibleLength)
     {
         if (string.IsNullOrWhiteSpace(output))
             return (null, RentalTermEvidenceTexts.AnswerEmpty.ToText());
@@ -62,7 +65,10 @@ internal static partial class RentalTermEvidence
     /// <param name="answer">The model's terms.</param>
     /// <param name="description">The text the quotes must come from.</param>
     /// <param name="visibleLength">How much of <paramref name="description"/> the model read.</param>
-    internal static (RentalTermsAnswer Answer, IReadOnlyList<string> Rejected) CheckTerms(RentalTermsAnswer answer, string description, int visibleLength)
+    internal static (RentalTermsAnswer Answer, IReadOnlyList<string> Rejected) CheckTerms(
+        RentalTermsAnswer answer,
+        string description,
+        int visibleLength)
     {
         var rejected = new List<string>();
         var deposit = Keep(answer.Deposit, VerifyDeposit(answer.Deposit, description, visibleLength, conventionalUnits: true), "deposit", rejected);
@@ -73,7 +79,10 @@ internal static partial class RentalTermEvidence
     }
 
     /// <summary>Whether <paramref name="evidence"/> is a verbatim, whole-token quote of the visible text.</summary>
-    internal static bool IsQuoted(string? evidence, string text, int visibleLength)
+    internal static bool IsQuoted(
+        string? evidence,
+        string text,
+        int visibleLength)
     {
         if (string.IsNullOrWhiteSpace(evidence) || evidence.Length > text.Length)
             return false;
@@ -86,7 +95,11 @@ internal static partial class RentalTermEvidence
     internal static bool HasStatedAmount(string quote, decimal amount) =>
         TextAmountReader.Read(quote).Any(stated => stated.Value == amount || stated.Max == amount);
 
-    private static RentalTerm<T> Keep<T>(RentalTerm<T>? term, bool verified, string field, List<string> rejected) where T : class
+    private static RentalTerm<T> Keep<T>(
+        RentalTerm<T>? term,
+        bool verified,
+        string field,
+        List<string> rejected) where T : class
     {
         if (verified && term is not null)
             return term;
@@ -95,19 +108,38 @@ internal static partial class RentalTermEvidence
         return RentalTerm<T>.Unknown;
     }
 
-    private static bool VerifyDeposit(RentalTerm<RentalDeposit>? term, string description, int visibleLength, bool conventionalUnits) =>
+    private static bool VerifyDeposit(
+        RentalTerm<RentalDeposit>? term,
+        string description,
+        int visibleLength,
+        bool conventionalUnits) =>
         Verify(term, description, visibleLength, DepositCue(), (value, quote, cue) => IsDeposit(value, quote, cue, conventionalUnits));
 
-    private static bool VerifyMinimumStay(RentalTerm<RentalDuration>? term, string description, int visibleLength) =>
+    private static bool VerifyMinimumStay(
+        RentalTerm<RentalDuration>? term,
+        string description,
+        int visibleLength) =>
         Verify(term, description, visibleLength, MinimumCue(), IsDuration);
 
-    private static bool VerifyAdvanceRent(RentalTerm<RentalAdvance>? term, string description, int visibleLength, bool conventionalUnits) =>
+    private static bool VerifyAdvanceRent(
+        RentalTerm<RentalAdvance>? term,
+        string description,
+        int visibleLength,
+        bool conventionalUnits) =>
         Verify(term, description, visibleLength, AdvanceCue(), (value, quote, cue) => IsAdvance(value, quote, cue, conventionalUnits));
 
-    private static bool VerifyUtilities(RentalTerm<RentalUtilities>? term, string description, int visibleLength) =>
+    private static bool VerifyUtilities(
+        RentalTerm<RentalUtilities>? term,
+        string description,
+        int visibleLength) =>
         Verify(term, description, visibleLength, UtilitiesCue(), IsUtilities, ambiguousExclusion: true);
 
-    private static bool Verify<T>(RentalTerm<T>? term, string description, int visibleLength, Regex cue, Func<T, string, Regex, bool> agrees,
+    private static bool Verify<T>(
+        RentalTerm<T>? term,
+        string description,
+        int visibleLength,
+        Regex cue,
+        Func<T, string, Regex, bool> agrees,
         bool ambiguousExclusion = false)
         where T : class
     {
@@ -151,14 +183,28 @@ internal static partial class RentalTermEvidence
         };
     }
 
-    private static bool IsDeposit(RentalDeposit value, string quote, Regex cue, bool conventionalUnits) =>
+    private static bool IsDeposit(
+        RentalDeposit value,
+        string quote,
+        Regex cue,
+        bool conventionalUnits) =>
         IsPayment(value.Amount, value.Currency, value.RentMultiple, quote, cue, conventionalUnits);
 
-    private static bool IsAdvance(RentalAdvance value, string quote, Regex cue, bool conventionalUnits) => value.Duration is { } duration
+    private static bool IsAdvance(
+        RentalAdvance value,
+        string quote,
+        Regex cue,
+        bool conventionalUnits) => value.Duration is { } duration
         ? value.Amount is null && value.Currency is null && value.RentMultiple is null && IsDuration(duration, quote, cue)
         : IsPayment(value.Amount, value.Currency, value.RentMultiple, quote, cue, conventionalUnits);
 
-    private static bool IsPayment(decimal? amount, string? currency, decimal? rentMultiple, string quote, Regex cue, bool conventionalUnits)
+    private static bool IsPayment(
+        decimal? amount,
+        string? currency,
+        decimal? rentMultiple,
+        string quote,
+        Regex cue,
+        bool conventionalUnits)
     {
         var currencyName = conventionalUnits ? CurrencyOrUnitName() : CurrencyName();
         var labels = cue.Matches(quote);
@@ -185,7 +231,13 @@ internal static partial class RentalTermEvidence
         return numbers.Count == 1 && IsMoneyMatch(quote, labels, numbers[0], currencyName.Matches(quote), amount.Value, currency);
     }
 
-    private static bool IsMoneyMatch(string quote, MatchCollection labels, Match number, MatchCollection currencies, decimal expected, string? currency)
+    private static bool IsMoneyMatch(
+        string quote,
+        MatchCollection labels,
+        Match number,
+        MatchCollection currencies,
+        decimal expected,
+        string? currency)
     {
         int end = number.Index + number.Length;
         var scale = MoneyScale().Match(quote[end..]);
@@ -206,7 +258,10 @@ internal static partial class RentalTermEvidence
         return string.IsNullOrWhiteSpace(Between(quote, number.Index, scaledEnd, stated.Index, stated.Index + stated.Length));
     }
 
-    private static bool IsDuration(RentalDuration duration, string quote, Regex cue)
+    private static bool IsDuration(
+        RentalDuration duration,
+        string quote,
+        Regex cue)
     {
         var terms = DurationNumber().Matches(quote);
         return duration.Count > 0 && terms.Count == 1 && Quantity().Matches(quote).Count <= 1
@@ -214,7 +269,10 @@ internal static partial class RentalTermEvidence
             && UnitOf(terms[0].Groups["unit"].Value) == duration.UnitType && IsConnected(quote, cue.Matches(quote), terms[0]);
     }
 
-    private static bool IsUtilities(RentalUtilities utilities, string quote, Regex cue)
+    private static bool IsUtilities(
+        RentalUtilities utilities,
+        string quote,
+        Regex cue)
     {
         if (InclusionOutsideRent().IsMatch(quote))
             return false;
@@ -234,11 +292,18 @@ internal static partial class RentalTermEvidence
         };
     }
 
-    private static bool IsConnected(string quote, MatchCollection labels, Match value) =>
+    private static bool IsConnected(
+        string quote,
+        MatchCollection labels,
+        Match value) =>
         IsConnected(quote, labels, value.Index, value.Index + value.Length);
 
     /// <summary>Whether only connecting words stand between a value and a label of its term.</summary>
-    private static bool IsConnected(string quote, MatchCollection labels, int start, int end)
+    private static bool IsConnected(
+        string quote,
+        MatchCollection labels,
+        int start,
+        int end)
     {
         // No label is a connecting word, so only the nearest one on each side can name the value.
         int before = -1;
@@ -255,17 +320,28 @@ internal static partial class RentalTermEvidence
         return before >= 0 && IsConnector(quote, before, start);
     }
 
-    private static bool IsConnector(string quote, int start, int end) =>
+    private static bool IsConnector(
+        string quote,
+        int start,
+        int end) =>
         end - start <= MaxConnection && Connector().IsMatch(CurrencyName().Replace(quote[start..end], string.Empty));
 
-    private static string Between(string text, int firstStart, int firstEnd, int secondStart, int secondEnd)
+    private static string Between(
+        string text,
+        int firstStart,
+        int firstEnd,
+        int secondStart,
+        int secondEnd)
     {
         int start = Math.Min(firstEnd, secondEnd);
         int end = Math.Max(firstStart, secondStart);
         return start < end ? text[start..end] : string.Empty;
     }
 
-    private static bool HasWholeTokens(string text, int start, int length)
+    private static bool HasWholeTokens(
+        string text,
+        int start,
+        int length)
     {
         int end = start + length;
         return (start == 0 || !IsSplittingToken(text, start))
@@ -280,7 +356,11 @@ internal static partial class RentalTermEvidence
     private static bool IsTokenCharacter(char character) => char.IsLetterOrDigit(character)
         || char.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
 
-    private static string Clause(string text, int start, int length, bool stopAtComma = true)
+    private static string Clause(
+        string text,
+        int start,
+        int length,
+        bool stopAtComma = true)
     {
         int left = start;
         int right = start + length;
@@ -292,7 +372,10 @@ internal static partial class RentalTermEvidence
         return text[left..right];
     }
 
-    private static bool IsClauseBreak(string text, int index, bool stopAtComma) => text[index] switch
+    private static bool IsClauseBreak(
+        string text,
+        int index,
+        bool stopAtComma) => text[index] switch
     {
         '.' => !IsNumericPunctuation(text, index),
         ',' => stopAtComma && !IsNumericPunctuation(text, index),
@@ -303,7 +386,10 @@ internal static partial class RentalTermEvidence
     private static bool IsNumericPunctuation(string text, int index) =>
         index > 0 && index + 1 < text.Length && char.IsAsciiDigit(text[index - 1]) && char.IsAsciiDigit(text[index + 1]);
 
-    private static bool IsNegated(Regex cue, string text, bool ambiguousExclusion)
+    private static bool IsNegated(
+        Regex cue,
+        string text,
+        bool ambiguousExclusion)
     {
         foreach (Match occurrence in cue.Matches(text))
         {

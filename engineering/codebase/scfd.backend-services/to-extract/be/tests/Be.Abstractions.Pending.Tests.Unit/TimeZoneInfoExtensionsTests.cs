@@ -16,7 +16,10 @@ public sealed class TimeZoneInfoExtensionsTests
     [InlineData("America/New_York", "2026-11-01T02:00:00", "2026-11-01T07:00:00Z")]
     [InlineData("Europe/Dublin", "2026-10-25T01:30:00", "2026-10-25T00:30:00Z")]
     [InlineData("America/Santiago", "2026-09-06T00:00:00", "2026-09-06T04:00:00Z")]
-    public void FirstInstantAt_ShouldTakeTheFirstOfTwo_AndTheEndOfAGap(string zone, string local, string expected)
+    public void FirstInstantAt_ShouldTakeTheFirstOfTwo_AndTheEndOfAGap(
+        string zone,
+        string local,
+        string expected)
     {
         DateTime time = DateTime.Parse(local, CultureInfo.InvariantCulture);
 

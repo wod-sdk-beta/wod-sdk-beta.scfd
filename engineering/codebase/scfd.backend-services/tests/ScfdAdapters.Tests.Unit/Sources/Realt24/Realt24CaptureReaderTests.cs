@@ -45,7 +45,10 @@ public sealed class Realt24CaptureReaderTests
     [Theory]
     [InlineData("https://realt24.uz/toshkent/ijaraga-olmoq/kvartiralar/?page=3", "rent", 2)]
     [InlineData("https://realt24.uz/toshkent/ijaraga-olmoq/kvartiralar/", "sale", 1)]
-    public async Task ReadAsync_ShouldFail_WhenCatalogIsNotTheRequestedPageOrSection(string url, string transaction, int page)
+    public async Task ReadAsync_ShouldFail_WhenCatalogIsNotTheRequestedPageOrSection(
+        string url,
+        string transaction,
+        int page)
     {
         var result = await reader.ReadAsync(Page(url,
             Catalog(transaction, page, hasNext: true, """{"id":"201","categoryType":{"key":"rent"}}""")));
@@ -204,7 +207,11 @@ public sealed class Realt24CaptureReaderTests
         };
     }
 
-    private static string Catalog(string transaction, int page, bool hasNext, string items)
+    private static string Catalog(
+        string transaction,
+        int page,
+        bool hasNext,
+        string items)
     {
         return CatalogPage
             .Replace("@PATH@", transaction == "rent" ? "ijaraga-olmoq" : "sotib-olmoq", StringComparison.Ordinal)

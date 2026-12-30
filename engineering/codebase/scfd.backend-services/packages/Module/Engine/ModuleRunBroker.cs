@@ -29,10 +29,14 @@ internal sealed class ModuleRunBroker(
     EligibleContentSources eligible,
     IValidator<StartRunRequest> startValidator,
     IValidator<SetReadingPaceRequest> paceValidator,
-    IUtcClock clock, IServiceProvider services) : IRunBroker
+    IUtcClock clock,
+    IServiceProvider services) : IRunBroker
 {
     /// <inheritdoc />
-    public async Task<Result<RunModel>> StartAsync(Guid pipelineId, WorkType kind = WorkType.Capture, CancellationToken cancellationToken = default)
+    public async Task<Result<RunModel>> StartAsync(
+        Guid pipelineId,
+        WorkType kind = WorkType.Capture,
+        CancellationToken cancellationToken = default)
     {
         if (startValidator.Check(new StartRunRequest { PipelineId = pipelineId, Type = kind }) is { } invalid)
             return Result<RunModel>.Fail(invalid);
@@ -71,7 +75,9 @@ internal sealed class ModuleRunBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(IReadOnlyCollection<Guid> pipelineIds, int limit,
+    public async Task<Result<IReadOnlyList<RunModel>>> ListAsync(
+        IReadOnlyCollection<Guid> pipelineIds,
+        int limit,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pipelineIds);
@@ -93,7 +99,10 @@ internal sealed class ModuleRunBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(Guid contentSourceId, ContentSourceRunQuery query, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceRunPage>> ListByContentSourceAsync(
+        Guid contentSourceId,
+        ContentSourceRunQuery query,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
@@ -166,7 +175,10 @@ internal sealed class ModuleRunBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<PipelineModel>> SetPausedAsync(Guid pipelineId, bool isPaused, CancellationToken cancellationToken = default)
+    public async Task<Result<PipelineModel>> SetPausedAsync(
+        Guid pipelineId,
+        bool isPaused,
+        CancellationToken cancellationToken = default)
     {
         if (await registry.GetPipelineAsync(pipelineId, cancellationToken) is not Result<PipelineModel>.Success { Value: var pipeline })
             return Result<PipelineModel>.Fail(RegistrationErrors.PipelineNotFound(pipelineId));
@@ -194,7 +206,10 @@ internal sealed class ModuleRunBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourceHealthModel>> SetReadingPaceAsync(Guid contentSourceId, int minDelayMs, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourceHealthModel>> SetReadingPaceAsync(
+        Guid contentSourceId,
+        int minDelayMs,
+        CancellationToken cancellationToken = default)
     {
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
             return Result<ContentSourceHealthModel>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));

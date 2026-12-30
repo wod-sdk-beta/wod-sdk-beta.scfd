@@ -12,7 +12,10 @@ internal interface IPipelineScheduleService
     /// <param name="schedules">The capture and check rows to turn on; one the pipeline lacks is added as declared.</param>
     /// <param name="cancellationToken">The token that cancels the write.</param>
     /// <returns>Success, also when nothing was left to turn on; <c>NotFound</c> for an unknown pipeline.</returns>
-    Task<Result> TurnOnAsync(Guid pipelineId, IReadOnlyList<ScheduleDeclaration> schedules, CancellationToken cancellationToken = default);
+    Task<Result> TurnOnAsync(
+        Guid pipelineId,
+        IReadOnlyList<ScheduleDeclaration> schedules,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Changes one schedule as an operator does, over the row as it is stored now.</summary>
     /// <remarks>A row left off is marked as turned off by the operator, whether it was on, off or missing before.</remarks>
@@ -21,5 +24,9 @@ internal interface IPipelineScheduleService
     /// <param name="change">Sets the switch and the cadence; for a missing row it gets an interval without a length.</param>
     /// <param name="cancellationToken">The token that cancels the write.</param>
     /// <returns><c>NotFound</c> for an unknown pipeline, <c>Validation</c> for a row it cannot hold.</returns>
-    Task<Result> ChangeAsync(Guid pipelineId, WorkType type, Func<ScheduleDeclaration, ScheduleDeclaration> change, CancellationToken cancellationToken = default);
+    Task<Result> ChangeAsync(
+        Guid pipelineId,
+        WorkType type,
+        Func<ScheduleDeclaration, ScheduleDeclaration> change,
+        CancellationToken cancellationToken = default);
 }

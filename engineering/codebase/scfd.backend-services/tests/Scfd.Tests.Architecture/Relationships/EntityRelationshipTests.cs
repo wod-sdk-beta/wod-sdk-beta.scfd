@@ -58,7 +58,10 @@ public sealed class EntityRelationshipTests
 
     [Theory]
     [MemberData(nameof(Members))]
-    public void Entity_ShouldDeclareTheRelationshipMember_WhenItLinksAnotherEntity(Type entity, string member, Type type)
+    public void Entity_ShouldDeclareTheRelationshipMember_WhenItLinksAnotherEntity(
+        Type entity,
+        string member,
+        Type type)
     {
         var property = entity.GetProperty(member, BindingFlags.Public | BindingFlags.Instance);
 

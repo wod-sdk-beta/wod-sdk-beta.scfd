@@ -343,7 +343,10 @@ public sealed class LinkCheckQueueTests
     [InlineData("https://ads.example/", ContentSourceReadMethod.Page, "none")] // its adapter plans no checks
     [InlineData("https://www.olx.uz/import", ContentSourceReadMethod.Page, "none")] // an adapter serves the host, no run reads an import
     [InlineData("https://mstar.uz/", ContentSourceReadMethod.Api, "full")] // this host lacks the adapter: a worker that has it runs the schedule
-    public async Task Links_ShouldGetOneCapability_WhetherSavedBeforeOrUnderACheckSchedule(string address, ContentSourceReadMethod readMethod, string expected)
+    public async Task Links_ShouldGetOneCapability_WhetherSavedBeforeOrUnderACheckSchedule(
+        string address,
+        ContentSourceReadMethod readMethod,
+        string expected)
     {
         await using var host = await EngineHost.StartAsync(services =>
         {
@@ -420,7 +423,10 @@ public sealed class LinkCheckQueueTests
         await command.ExecuteNonQueryAsync();
     }
 
-    private static async Task SetSchedulesAsync(EngineHost host, Guid pipelineId, params ScheduleDeclaration[] schedules)
+    private static async Task SetSchedulesAsync(
+        EngineHost host,
+        Guid pipelineId,
+        params ScheduleDeclaration[] schedules)
     {
         using var scope = host.Services.CreateScope();
         var registry = scope.ServiceProvider.GetRequiredService<IRegistrationBroker>();
@@ -429,7 +435,10 @@ public sealed class LinkCheckQueueTests
     }
 
     /// <summary>Registers a pipeline with a check row and captures two events, both due a check in six hours.</summary>
-    private static async Task<Guid> StartWithTwoLinksAsync(EngineHost host, PipelineLimits limits, ScheduleDeclaration check)
+    private static async Task<Guid> StartWithTwoLinksAsync(
+        EngineHost host,
+        PipelineLimits limits,
+        ScheduleDeclaration check)
     {
         var registration = await host.RegisterAsync(schedules: [check], limits: limits);
         PublishTwoEvents(host);
@@ -451,7 +460,10 @@ public sealed class LinkCheckQueueTests
     }
 
     /// <summary>Makes a page answer with something no check can read as evidence.</summary>
-    private static void Fail(EngineHost host, string url, string answer) => host.Fetcher.Set(url, (_, _) =>
+    private static void Fail(
+        EngineHost host,
+        string url,
+        string answer) => host.Fetcher.Set(url, (_, _) =>
     {
         var elsewhere = host.Fetcher.Response(url, "<html></html>");
 
@@ -477,7 +489,10 @@ public sealed class LinkCheckQueueTests
         (await engine.ClaimAsync(ScfdEngine.ClaimPoolType.Shared, CancellationToken.None)).Should().BeNull("the item is failed instead of claimed again");
     }
 
-    private static async Task<RunModel> RunAsync(EngineHost host, Guid pipeline, WorkType kind)
+    private static async Task<RunModel> RunAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType kind)
     {
         using var scope = host.Services.CreateScope();
         var runs = scope.ServiceProvider.GetRequiredService<IRunBroker>();

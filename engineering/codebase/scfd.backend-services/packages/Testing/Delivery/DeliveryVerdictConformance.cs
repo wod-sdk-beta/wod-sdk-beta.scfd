@@ -40,7 +40,10 @@ public abstract class DeliveryVerdictConformance
     /// <param name="contentSourceId">The pipeline's source.</param>
     /// <param name="pipelineId">The pipeline.</param>
     /// <param name="type">What the run did.</param>
-    protected abstract Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type);
+    protected abstract Task<Guid> AddRunAsync(
+        Guid contentSourceId,
+        Guid pipelineId,
+        WorkType type);
     /// <summary>Gets delivery as the tenant itself calls it; a form without callers answers its one broker.</summary>
     /// <param name="tenantId">The tenant that reads its subscriptions.</param>
     protected virtual Task<IDeliveryBroker> SubscriberAsync(Guid tenantId) => Task.FromResult(Delivery);
@@ -376,12 +379,18 @@ public abstract class DeliveryVerdictConformance
         })).ValueOrThrow().Id;
     }
 
-    private async Task<Guid> FollowAsync(Context context, Guid pipeline, string? filter = null) => (await Delivery.SubscribeAsync(new SubscriptionDeclaration
+    private async Task<Guid> FollowAsync(
+        Context context,
+        Guid pipeline,
+        string? filter = null) => (await Delivery.SubscribeAsync(new SubscriptionDeclaration
     {
         TenantId = context.Tenant, PipelineId = pipeline, FilterKey = filter,
     })).ValueOrThrow().Id;
 
-    private async Task<Guid> SelectAsync(Context context, SubscriptionSelector selector, string name = "selected") => (await Delivery.SubscribeAsync(new SubscriptionDeclaration
+    private async Task<Guid> SelectAsync(
+        Context context,
+        SubscriptionSelector selector,
+        string name = "selected") => (await Delivery.SubscribeAsync(new SubscriptionDeclaration
     {
         TenantId = context.Tenant, Name = name, Selector = selector.ContentSources.Include.Count > 0 ? selector
             : selector with { ContentSources = new SelectorContentSources { Include = [new SelectorContentSourceRef { ContentSourceId = context.ContentSource }] } },
@@ -393,14 +402,23 @@ public abstract class DeliveryVerdictConformance
     private static SubscriptionSelector Tagged(string domain) => new() { Domains = [new SelectorDomain { Key = domain }] };
 
     /// <summary>Saves a capture as a capture run of the pipeline does.</summary>
-    private async Task<CaptureSaveResult> FindAsync(Context context, Guid pipeline, Capture capture) => (await Posts.SaveCaptureAsync(context.ContentSource,
+    private async Task<CaptureSaveResult> FindAsync(
+        Context context,
+        Guid pipeline,
+        Capture capture) => (await Posts.SaveCaptureAsync(context.ContentSource,
         await AddRunAsync(context.ContentSource, pipeline, WorkType.Capture), capture, Envelope(capture.ContentProjection, Fashion))).ValueOrThrow();
 
     /// <summary>Saves a capture as an import does: without a run.</summary>
-    private async Task<CaptureSaveResult> ImportAsync(Context context, Capture capture, params string[] tags) =>
+    private async Task<CaptureSaveResult> ImportAsync(
+        Context context,
+        Capture capture,
+        params string[] tags) =>
         (await Posts.SaveCaptureAsync(context.ContentSource, null, capture, Envelope(capture.ContentProjection, tags))).ValueOrThrow();
 
-    private async Task RemoveAsync(Context context, string key, PostStatus expected) => (await Posts.ObserveLinkAsync(context.ContentSource,
+    private async Task RemoveAsync(
+        Context context,
+        string key,
+        PostStatus expected) => (await Posts.ObserveLinkAsync(context.ContentSource,
         new LinkObservation { ExternalKey = key, SignalType = LinkSignalType.StrongNegative, Reason = "direct_410", HttpStatus = 410 })).ValueOrThrow().Status.Should().Be(expected);
 
     // A long transaction anywhere on the server holds new events back, so a busy machine needs longer than the events do.
@@ -419,7 +437,11 @@ public abstract class DeliveryVerdictConformance
     }
 
     /// <summary>Reads the subscription, by its id and in its tenant's list, until the count waits.</summary>
-    private static async Task<SubscriptionModel> WaitingAsync(IDeliveryBroker delivery, Guid tenantId, Guid id, int pending)
+    private static async Task<SubscriptionModel> WaitingAsync(
+        IDeliveryBroker delivery,
+        Guid tenantId,
+        Guid id,
+        int pending)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         while (true)
@@ -459,8 +481,15 @@ public abstract class DeliveryVerdictConformance
     };
 
     /// <summary>Returns the item id of an event, given its type and suffix as one text.</summary>
-    private static string Item(Guid postId, int revision, string typeAndSuffix) =>
+    private static string Item(
+        Guid postId,
+        int revision,
+        string typeAndSuffix) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{postId:N}:{revision}:{typeAndSuffix}"))).ToLowerInvariant();
 
-    private sealed record Context(Guid Tenant, Guid ContentSource, Guid First, Guid Second);
+    private sealed record Context(
+        Guid Tenant,
+        Guid ContentSource,
+        Guid First,
+        Guid Second);
 }

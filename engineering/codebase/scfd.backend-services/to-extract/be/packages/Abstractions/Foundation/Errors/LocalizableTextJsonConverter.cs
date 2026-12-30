@@ -14,10 +14,16 @@ public sealed class LocalizableTextJsonConverter(Func<LocalizableText, string> s
     }
 
     /// <inheritdoc />
-    public override LocalizableText? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.GetString();
+    public override LocalizableText? Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options) => reader.GetString();
 
     /// <inheritdoc />
-    public override void Write(Utf8JsonWriter writer, LocalizableText value, JsonSerializerOptions options)
+    public override void Write(
+        Utf8JsonWriter writer,
+        LocalizableText value,
+        JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);

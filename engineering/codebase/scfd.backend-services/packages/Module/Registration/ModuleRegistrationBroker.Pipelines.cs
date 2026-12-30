@@ -16,7 +16,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Registration;
 /// <summary>Holds the pipelines and their schedules: declared, updated and read.</summary>
 internal sealed partial class ModuleRegistrationBroker
 {
-    private Result ValidateContentSourcePipeline(ContentSourceSettingsEntity source, PipelineScope scope, PipelineLimits limits)
+    private Result ValidateContentSourcePipeline(
+        ContentSourceSettingsEntity source,
+        PipelineScope scope,
+        PipelineLimits limits)
     {
         ContentSourceModel model = source.ToModel();
         return readers.Of(model) is IContentSourcePipelineValidator validator
@@ -29,8 +32,11 @@ internal sealed partial class ModuleRegistrationBroker
         return readers.Of(model) is IContentSourceSectionCatalog catalog ? PipelineNames.OfSection(model, catalog.Sections(model), scope) : null;
     }
 
-    private async Task<AppError?> ValidateProcessSchedulesAsync(ContentSourceSettingsEntity source,
-        IReadOnlyList<ScheduleDeclaration> schedules, IReadOnlyList<ScheduleModel> previous, CancellationToken ct)
+    private async Task<AppError?> ValidateProcessSchedulesAsync(
+        ContentSourceSettingsEntity source,
+        IReadOnlyList<ScheduleDeclaration> schedules,
+        IReadOnlyList<ScheduleModel> previous,
+        CancellationToken ct)
     {
         foreach (var schedule in schedules.Where(item => item.Type == WorkType.PostContentProcessing && item.IsEnabled && item.ModeType != ScheduleModeType.Manual))
         {
@@ -121,7 +127,10 @@ internal sealed partial class ModuleRegistrationBroker
     }
 
     /// <inheritdoc />
-    public async Task<Result<PipelineModel>> UpdatePipelineAsync(Guid pipelineId, PipelineUpdate update, CancellationToken cancellationToken = default)
+    public async Task<Result<PipelineModel>> UpdatePipelineAsync(
+        Guid pipelineId,
+        PipelineUpdate update,
+        CancellationToken cancellationToken = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // Use the scheduler's gate before the pipeline lock, so an edited cadence cannot race a frozen run.
@@ -270,7 +279,10 @@ internal sealed partial class ModuleRegistrationBroker
 
     /// <summary>Returns the part of an update its rules judge: what differs from the stored pipeline, as it will run.</summary>
     /// <remarks>A scope stated again as stored passes, so a row the rules now refuse can still be edited.</remarks>
-    private static PipelineUpdate NewInput(PipelineUpdate update, bool isSameScope, IReadOnlyList<ScheduleEntity> stored) => update with
+    private static PipelineUpdate NewInput(
+        PipelineUpdate update,
+        bool isSameScope,
+        IReadOnlyList<ScheduleEntity> stored) => update with
     {
         Scope = isSameScope ? new PipelineScope() : update.Scope,
         Schedules = update.Schedules is not { } rows ? null! : [.. rows.Select(row => row is null ? null! : PipelineScheduleRules.AsItRuns(

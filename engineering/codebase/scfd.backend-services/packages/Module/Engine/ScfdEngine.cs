@@ -14,7 +14,11 @@ public sealed class ScfdEngine
     private readonly WorkExecutor executor;
     private readonly HostUnpauser unpauser;
 
-    internal ScfdEngine(RunScheduler scheduler, WorkClaimer claimer, WorkExecutor executor, HostUnpauser unpauser)
+    internal ScfdEngine(
+        RunScheduler scheduler,
+        WorkClaimer claimer,
+        WorkExecutor executor,
+        HostUnpauser unpauser)
     {
         this.scheduler = scheduler;
         this.claimer = claimer;
@@ -51,7 +55,10 @@ public sealed class ScfdEngine
     /// <param name="lane">The one lane to clear, or null for every lane of the host.</param>
     /// <param name="ct">The token that cancels the call.</param>
     /// <returns>The values before the write, or NotFound for a host with no planned work or a lane it lacks.</returns>
-    public Task<Result<HostUnpause>> UnpauseHostAsync(string hostKey, string? lane = null, CancellationToken ct = default)
+    public Task<Result<HostUnpause>> UnpauseHostAsync(
+        string hostKey,
+        string? lane = null,
+        CancellationToken ct = default)
         => unpauser.UnpauseHostAsync(hostKey, lane, ct);
 
     /// <summary>Names the pool a claim draws from.</summary>
@@ -64,7 +71,11 @@ public sealed class ScfdEngine
         Parallel,
     }
 
-    internal sealed record WorkClaim(StepItem Item, FrozenRun Frozen, ResolvedPlan Plan, string Owner)
+    internal sealed record WorkClaim(
+        StepItem Item,
+        FrozenRun Frozen,
+        ResolvedPlan Plan,
+        string Owner)
     {
         /// <summary>Gets how many requests the run's budget had left when the item was claimed.</summary>
         internal int RequestsLeft { get; init; }

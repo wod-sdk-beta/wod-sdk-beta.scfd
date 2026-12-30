@@ -119,7 +119,8 @@ public sealed class ContentPublisherUpsertRangeTests
     [InlineData("Афиша", "АФИША")]
     [InlineData("АФИША", "Афиша")]
     public async Task UpsertRangeAsync_ShouldRejectEveryOccurrence_WhenTheRangeRepeatsANameInAnotherCase(
-        string first, string second)
+        string first,
+        string second)
     {
         await using var host = await RepositoryHost.StartAsync();
         ContentPublisherEntity[] range =

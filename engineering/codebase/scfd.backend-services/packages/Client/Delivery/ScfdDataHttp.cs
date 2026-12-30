@@ -12,7 +12,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Client.Delivery;
 /// <summary>Sends every SCFD client call and maps the answer onto the contract's result.</summary>
 internal static class ScfdDataHttp
 {
-    internal static async Task<Result<T>> SendAsync<T>(HttpClient http, HttpMethod method, string path, object? body, CancellationToken ct) where T : notnull
+    internal static async Task<Result<T>> SendAsync<T>(
+        HttpClient http,
+        HttpMethod method,
+        string path,
+        object? body,
+        CancellationToken ct) where T : notnull
     {
         try
         {

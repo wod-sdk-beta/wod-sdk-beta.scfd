@@ -176,7 +176,10 @@ public sealed class FakeContentSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ContentSourcePostModel>>> ListContentSourcePostsAsync(Guid contentSourceId, int limit = PostQueryConstants.DefaultPostsLimit, CancellationToken cancellationToken = default)
+    public async Task<Result<IReadOnlyList<ContentSourcePostModel>>> ListContentSourcePostsAsync(
+        Guid contentSourceId,
+        int limit = PostQueryConstants.DefaultPostsLimit,
+        CancellationToken cancellationToken = default)
     {
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
             return Result<IReadOnlyList<ContentSourcePostModel>>.Fail(RegistrationErrors.ContentSourceNotFound(contentSourceId));
@@ -187,7 +190,10 @@ public sealed class FakeContentSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourcePostPage>> QueryContentSourcePostsAsync(Guid contentSourceId, ContentSourcePostQuery query, CancellationToken cancellationToken = default)
+    public async Task<Result<ContentSourcePostPage>> QueryContentSourcePostsAsync(
+        Guid contentSourceId,
+        ContentSourcePostQuery query,
+        CancellationToken cancellationToken = default)
     {
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source }
             || await registry.ListPipelinesAsync(cancellationToken) is not Result<IReadOnlyList<PipelineModel>>.Success { Value: var pipelines })
@@ -211,7 +217,9 @@ public sealed class FakeContentSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourceProcessedPage>> QueryContentSourceProcessedAsync(Guid contentSourceId, ContentSourceProcessedQuery query,
+    public async Task<Result<ContentSourceProcessedPage>> QueryContentSourceProcessedAsync(
+        Guid contentSourceId,
+        ContentSourceProcessedQuery query,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -245,7 +253,9 @@ public sealed class FakeContentSourceOverviewBroker(
     }
 
     /// <inheritdoc />
-    public async Task<Result<ContentSourceProcessedPostDetailsModel>> GetContentSourceProcessedPostAsync(Guid contentSourceId, Guid postId,
+    public async Task<Result<ContentSourceProcessedPostDetailsModel>> GetContentSourceProcessedPostAsync(
+        Guid contentSourceId,
+        Guid postId,
         CancellationToken cancellationToken = default)
     {
         if (await registry.GetContentSourceAsync(contentSourceId, cancellationToken) is not Result<ContentSourceModel>.Success { Value: var source })
@@ -301,7 +311,10 @@ public sealed class FakeContentSourceOverviewBroker(
     /// <param name="pipelineId">The section's pipeline.</param>
     /// <param name="pending">The items queued for a details capture.</param>
     /// <param name="failed">The items whose details capture failed, the parked ones included.</param>
-    public void SeedPending(Guid pipelineId, long pending, long failed = 0)
+    public void SeedPending(
+        Guid pipelineId,
+        long pending,
+        long failed = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(pending);
         ArgumentOutOfRangeException.ThrowIfNegative(failed);
@@ -316,7 +329,10 @@ public sealed class FakeContentSourceOverviewBroker(
     public void SeedAvailability(Guid contentSourceId, bool isAvailable) => registry.SetLoaded(contentSourceId, isAvailable);
 
     /// <summary>Builds a source's host health from the run fake, with the seeded failures.</summary>
-    private async Task<ContentSourceHealthModel> HealthAsync(ContentSourceModel source, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<ContentSourceHealthModel> HealthAsync(
+        ContentSourceModel source,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         var health = await runs.HealthAsync(source, now, cancellationToken);
         int failed;
@@ -328,8 +344,12 @@ public sealed class FakeContentSourceOverviewBroker(
     }
 
     /// <summary>Builds a section's available stages from the source's runs, newest queued first.</summary>
-    private static List<ContentSourceStageSummaryModel> Stages(PipelineModel pipeline, ContentSourceModel source, IReadOnlyList<RunModel> contentSourceRuns,
-        (long Pending, long Failed)? waiting, DateTimeOffset now)
+    private static List<ContentSourceStageSummaryModel> Stages(
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        IReadOnlyList<RunModel> contentSourceRuns,
+        (long Pending, long Failed)? waiting,
+        DateTimeOffset now)
     {
         RunModel? Newest(WorkType stage, IReadOnlySet<RunStatus> statuses) => contentSourceRuns.FirstOrDefault(run => run.PipelineId == pipeline.Id
             && PipelineStageKinds.StageOf(run.Type) == stage && statuses.Contains(run.Status));
@@ -341,7 +361,10 @@ public sealed class FakeContentSourceOverviewBroker(
     }
 
     /// <summary>Tells whether a section can run a stage as the module's generic adapters would plan it.</summary>
-    private static bool IsStageAvailable(PipelineModel pipeline, ContentSourceModel source, WorkType stage)
+    private static bool IsStageAvailable(
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        WorkType stage)
     {
         if (pipeline.Status != PipelineStatus.Active || !ContentSourceCollectionSelection.CanRead(source))
             return false;
@@ -359,7 +382,10 @@ public sealed class FakeContentSourceOverviewBroker(
     }
 
     /// <summary>Counts a source's stage runs by UTC finish day and its links by first-seen day.</summary>
-    private IReadOnlyList<ContentSourceDayActivityModel> SummaryDays(ContentSourceModel source, IEnumerable<RunModel> contentSourceRuns, DateTimeOffset now)
+    private IReadOnlyList<ContentSourceDayActivityModel> SummaryDays(
+        ContentSourceModel source,
+        IEnumerable<RunModel> contentSourceRuns,
+        DateTimeOffset now)
     {
         var first = ContentSourceSummaryRules.FirstDay(now);
         var last = DateOnly.FromDateTime(now.UtcDateTime);
@@ -433,7 +459,10 @@ public sealed class FakeContentSourceOverviewBroker(
     };
 
     /// <summary>The fake keeps no inference log, so an answer has no cost, latency or token counts.</summary>
-    private static ProcessedAnswerModel Answer(string? route, int? promptVersion, DateTimeOffset at)
+    private static ProcessedAnswerModel Answer(
+        string? route,
+        int? promptVersion,
+        DateTimeOffset at)
     {
         var slash = route?.IndexOf('/', StringComparison.Ordinal) ?? -1;
         return new ProcessedAnswerModel
@@ -498,8 +527,12 @@ public sealed class FakeContentSourceOverviewBroker(
 
     private static IValidator<T> Adapt<T>(FluentValidation.IValidator<T> validator) => new FluentValidationAdapter<T>([validator]);
 
-    private static ContentSourceSectionModel Section(PipelineModel pipeline, ContentSourceModel source, IReadOnlyList<ContentSourceSectionDefinition> declared,
-        IReadOnlyList<RunModel> contentSourceRuns, IReadOnlyDictionary<(Guid Post, Guid ContentSource), Guid?> firstPipelines,
+    private static ContentSourceSectionModel Section(
+        PipelineModel pipeline,
+        ContentSourceModel source,
+        IReadOnlyList<ContentSourceSectionDefinition> declared,
+        IReadOnlyList<RunModel> contentSourceRuns,
+        IReadOnlyDictionary<(Guid Post, Guid ContentSource), Guid?> firstPipelines,
         IReadOnlyList<SubscriptionModel> subscriptions)
     {
         var section = declared.FirstOrDefault(item => ContentSourceQuerySections.IsSameSection(item.Url, pipeline.Scope.Url));

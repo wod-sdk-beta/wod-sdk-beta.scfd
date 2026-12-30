@@ -62,7 +62,10 @@ public sealed class FreshDatabaseRestartTests
         Assert.Equal(logos, uploads.Count);
     }
 
-    private static async Task<WebApplication> StartAsync(string database, InMemoryFiles files, IFileUploadsBroker uploads)
+    private static async Task<WebApplication> StartAsync(
+        string database,
+        InMemoryFiles files,
+        IFileUploadsBroker uploads)
     {
         var builder = TestHostBuilder.Compose(new()
         {
@@ -77,7 +80,10 @@ public sealed class FreshDatabaseRestartTests
         return host;
     }
 
-    private static async Task ExecuteAsync(string database, string sql, Guid id)
+    private static async Task ExecuteAsync(
+        string database,
+        string sql,
+        Guid id)
     {
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
@@ -94,7 +100,10 @@ public sealed class FreshDatabaseRestartTests
         internal int Count => Volatile.Read(ref count);
 
         /// <inheritdoc />
-        public Task<Result<FileModel>> UploadAsync(Stream content, UploadSpec spec, CancellationToken cancellationToken = default)
+        public Task<Result<FileModel>> UploadAsync(
+            Stream content,
+            UploadSpec spec,
+            CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref count);
 

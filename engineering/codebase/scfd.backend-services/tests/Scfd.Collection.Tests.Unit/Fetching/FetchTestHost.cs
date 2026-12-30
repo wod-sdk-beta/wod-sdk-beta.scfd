@@ -24,7 +24,10 @@ internal sealed class FetchTestHost
         TransportFactory ?? new TestTransportFactory(Transport, CanStopBodyEarly), Hosts, Microsoft.Extensions.Options.Options.Create(Options),
         Challenges ?? new GenericChallengeDetector(new UtcClock(Clock)), new UtcClock(Clock), Clock, RouteRobots), new UtcClock(Clock));
 
-    internal static HttpResponseMessage Response(HttpStatusCode status = HttpStatusCode.OK, string body = "content", string type = "text/html") =>
+    internal static HttpResponseMessage Response(
+        HttpStatusCode status = HttpStatusCode.OK,
+        string body = "content",
+        string type = "text/html") =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, type) };
 
     /// <summary>Builds a reply whose wire body is encoded, with its <c>Content-Encoding</c> header.</summary>
@@ -40,12 +43,19 @@ internal sealed class FetchTestHost
 
     private sealed class TestTransportFactory(HttpMessageHandler handler, bool canStopBodyEarly) : IFetchTransportFactory
     {
-        public ValueTask<IFetchTransportLease> AcquireAsync(Uri destination, CookieContainer? runCookies = null, CancellationToken cancellationToken = default)
+        public ValueTask<IFetchTransportLease> AcquireAsync(
+            Uri destination,
+            CookieContainer? runCookies = null,
+            CancellationToken cancellationToken = default)
         {
             return ValueTask.FromResult<IFetchTransportLease>(new Lease(new HttpClient(handler, disposeHandler: false), destination, runCookies, canStopBodyEarly));
         }
 
-        private sealed class Lease(HttpClient client, Uri origin, CookieContainer? cookies, bool canStopBodyEarly) : IFetchTransportLease
+        private sealed class Lease(
+            HttpClient client,
+            Uri origin,
+            CookieContainer? cookies,
+            bool canStopBodyEarly) : IFetchTransportLease
         {
             public HttpClient Client => client;
             public CookieContainer? Cookies => cookies;
@@ -73,7 +83,11 @@ internal sealed class FetchTestHost
 
         public override DateTimeOffset GetUtcNow() => Now;
 
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period)
         {
             // Task.Delay hands its own task as the state; a deadline's timer is no wait and keeps real time.
             if (!IsSkippingWaits || dueTime <= TimeSpan.Zero || state is not Task)
@@ -135,7 +149,10 @@ internal sealed class FetchTestHost
             }
             public Task<ResponseValidators?> GetValidatorsAsync(string url, CancellationToken cancellationToken) =>
                 Task.FromResult(host._validators.GetValueOrDefault(url));
-            public Task SaveValidatorsAsync(string url, ResponseValidators validators, CancellationToken cancellationToken)
+            public Task SaveValidatorsAsync(
+                string url,
+                ResponseValidators validators,
+                CancellationToken cancellationToken)
             {
                 host._validators[url] = validators;
                 return Task.CompletedTask;

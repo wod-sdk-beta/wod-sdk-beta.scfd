@@ -135,7 +135,10 @@ public sealed class CaptureReaderTests
     [Theory]
     [InlineData("application/json", """{"items":[{"id":"1","content_text":"Other API"}]}""", false)]
     [InlineData("application/feed+json", """{"version":"https://jsonfeed.org/version/1.1","items":{}}""", true)]
-    public async Task JsonFeed_ShouldRejectAnUnexpectedPayload(string contentType, string body, bool recognized)
+    public async Task JsonFeed_ShouldRejectAnUnexpectedPayload(
+        string contentType,
+        string body,
+        bool recognized)
     {
         var document = Document(body, contentType: contentType);
         var reader = new FeedCaptureReader();
@@ -235,7 +238,10 @@ public sealed class CaptureReaderTests
         readers.First(reader => reader.CanRead(document)).Key.Should().Be("jsonld-event");
     }
 
-    internal static FetchedDocument Document(string body, string url = "https://example.com/page", string contentType = "text/html") => new()
+    internal static FetchedDocument Document(
+        string body,
+        string url = "https://example.com/page",
+        string contentType = "text/html") => new()
     {
         RequestUrl = new(url), FinalUrl = new(url), StatusCode = 200, ContentType = contentType,
         Body = Encoding.UTF8.GetBytes(body), FetchedAtUtc = new(2026, 10, 27, 10, 0, 0, TimeSpan.Zero),

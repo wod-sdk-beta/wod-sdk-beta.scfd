@@ -68,7 +68,10 @@ public static class PostSearchPrompt
         """;
 
     /// <summary>Installs missing search use cases and initial prompts. Keeps saved prompts in place.</summary>
-    public static async Task EnsureAsync(IPromptsBroker prompts, string model, CancellationToken cancellationToken)
+    public static async Task EnsureAsync(
+        IPromptsBroker prompts,
+        string model,
+        CancellationToken cancellationToken)
     {
         await EnsureUseCaseAsync(prompts, new()
         {
@@ -108,7 +111,11 @@ public static class PostSearchPrompt
         }, cancellationToken);
     }
 
-    private static async Task EnsureUseCaseAsync(IPromptsBroker prompts, UseCaseModel model, PromptDraft draft, CancellationToken ct)
+    private static async Task EnsureUseCaseAsync(
+        IPromptsBroker prompts,
+        UseCaseModel model,
+        PromptDraft draft,
+        CancellationToken ct)
     {
         var existing = await prompts.GetUseCaseAsync(model.Key, ct);
         if (existing is Result<UseCaseModel>.Failure { Error.Type: AppErrorType.NotFound })

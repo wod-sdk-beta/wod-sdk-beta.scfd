@@ -17,7 +17,10 @@ public sealed class RetryAfterTests
     [InlineData(HttpStatusCode.Forbidden, FetchOutcomeType.RobotsDisallowed, false)]
     [InlineData(HttpStatusCode.InternalServerError, FetchOutcomeType.HttpError, false)]
     [InlineData(HttpStatusCode.TooManyRequests, FetchOutcomeType.RateLimited, false)]
-    public async Task Robots_ShouldHoldTheHostBack_ForTheWaitTheirAnswerNames(HttpStatusCode status, FetchOutcomeType expected, bool isDeferred)
+    public async Task Robots_ShouldHoldTheHostBack_ForTheWaitTheirAnswerNames(
+        HttpStatusCode status,
+        FetchOutcomeType expected,
+        bool isDeferred)
     {
         var host = new FetchTestHost();
         Answer(host, "/robots.txt", status, Long);
@@ -75,7 +78,10 @@ public sealed class RetryAfterTests
     [InlineData(true, HttpStatusCode.TooManyRequests, true, FetchOutcomeType.RateLimited)]
     [InlineData(false, HttpStatusCode.InternalServerError, false, FetchOutcomeType.HttpError)]
     [InlineData(true, HttpStatusCode.BadGateway, false, FetchOutcomeType.HttpError)]
-    public async Task Refusal_ShouldKeepItsWait_WhenItsBodyIsTooLargeOrCutOff(bool robots, HttpStatusCode status, bool isReset,
+    public async Task Refusal_ShouldKeepItsWait_WhenItsBodyIsTooLargeOrCutOff(
+        bool robots,
+        HttpStatusCode status,
+        bool isReset,
         FetchOutcomeType expected)
     {
         var host = new FetchTestHost { Options = { MaximumResponseBytes = 64 } };
@@ -136,7 +142,11 @@ public sealed class RetryAfterTests
     }
 
     /// <summary>Answers one path with the status and the wait, and every other path as allowed.</summary>
-    private static void Answer(FetchTestHost host, string path, HttpStatusCode status, TimeSpan wait) => host.Transport.SendOverride = (request, _) =>
+    private static void Answer(
+        FetchTestHost host,
+        string path,
+        HttpStatusCode status,
+        TimeSpan wait) => host.Transport.SendOverride = (request, _) =>
     {
         bool isNamed = request.RequestUri!.AbsolutePath == path;
         var reply = FetchTestHost.Response(isNamed ? status : HttpStatusCode.OK, "User-agent: *\nAllow: /", "text/plain");

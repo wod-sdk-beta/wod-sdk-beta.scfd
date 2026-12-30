@@ -6,4 +6,7 @@ namespace WoD.Sdk.Beta.Be.Scfd.Steps;
 /// <param name="StepResult">The outcome of the processing claim.</param>
 /// <param name="Output">The processor's data, if it completed with a result.</param>
 /// <param name="CanRetry">Whether a later run may retry a failed result for this exact processor configuration.</param>
-public sealed record CaptureProcessResult(StepResult StepResult, JsonElement? Output = null, bool CanRetry = true);
+public sealed record CaptureProcessResult(
+    StepResult StepResult,
+    JsonElement? Output = null,
+    bool CanRetry = true);

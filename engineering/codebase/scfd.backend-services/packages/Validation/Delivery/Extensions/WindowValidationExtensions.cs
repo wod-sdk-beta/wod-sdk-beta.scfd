@@ -15,7 +15,10 @@ internal static class WindowValidationExtensions
     /// <param name="inFuture">The text for a start that has not come.</param>
     /// <param name="tooOld">The text for a start too far back; it takes <c>{MaxDays}</c>.</param>
     internal static IRuleBuilderOptions<T, DateTimeOffset?> MustStartTheWindow<T>(
-        this IRuleBuilder<T, DateTimeOffset?> rule, IUtcClock clock, ErrorText inFuture, ErrorText tooOld) => rule
+        this IRuleBuilder<T, DateTimeOffset?> rule,
+        IUtcClock clock,
+        ErrorText inFuture,
+        ErrorText tooOld) => rule
         .Must(since => since is null || since <= clock.UtcNow)
         .WithText(inFuture)
         .Must((_, since, context) =>

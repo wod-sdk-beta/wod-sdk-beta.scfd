@@ -30,8 +30,13 @@ public static partial class RentalTermsPromptVerb
     /// <param name="error">Standard error for usage or a sanitized diagnostic.</param>
     /// <param name="ct">The token that cancels the verb.</param>
     /// <returns>Zero for a saved prompt, one for a refusal, and two for invalid arguments.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, Stream input,
-        TextWriter output, TextWriter error, CancellationToken ct)
+    public static async Task<int> RunAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        Stream input,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         (string? file, string? actor) = arguments switch
         {
@@ -118,7 +123,10 @@ public static partial class RentalTermsPromptVerb
         return 0;
     }
 
-    private static async Task<PromptDraft?> ReadDraftAsync(string file, Stream input, CancellationToken ct)
+    private static async Task<PromptDraft?> ReadDraftAsync(
+        string file,
+        Stream input,
+        CancellationToken ct)
     {
         if (file == "-")
             return await JsonSerializer.DeserializeAsync<PromptDraft>(input, Wire, ct);

@@ -13,7 +13,10 @@ internal sealed class EnumNameListConverter<TEnum> : JsonConverter<IReadOnlyList
     private static readonly string[] Names = [.. Values.Select(Name)];
 
     /// <inheritdoc />
-    public override IReadOnlyList<TEnum> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override IReadOnlyList<TEnum> Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options)
     {
         if (reader.TokenType != JsonTokenType.StartArray)
             throw new JsonException($"A list of {string.Join(", ", Names)} is required.");
@@ -35,7 +38,10 @@ internal sealed class EnumNameListConverter<TEnum> : JsonConverter<IReadOnlyList
     }
 
     /// <inheritdoc />
-    public override void Write(Utf8JsonWriter writer, IReadOnlyList<TEnum> value, JsonSerializerOptions options)
+    public override void Write(
+        Utf8JsonWriter writer,
+        IReadOnlyList<TEnum> value,
+        JsonSerializerOptions options)
     {
         writer.WriteStartArray();
 

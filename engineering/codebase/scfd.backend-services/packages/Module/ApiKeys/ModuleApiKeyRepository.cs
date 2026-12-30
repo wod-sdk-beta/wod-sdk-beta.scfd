@@ -10,7 +10,10 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.ApiKeys;
 
 /// <summary>Answers core's API key scheme from the module's key table and the configured operator key.</summary>
 /// <remarks>A tenant key is live while unrevoked, unexpired and active; the operator key holds every scope.</remarks>
-internal sealed class ModuleApiKeyRepository(IServiceProvider services, IOptions<ScfdModuleOptions> options, IUtcClock clock) : IApiKeyRepository
+internal sealed class ModuleApiKeyRepository(
+    IServiceProvider services,
+    IOptions<ScfdModuleOptions> options,
+    IUtcClock clock) : IApiKeyRepository
 {
     // Built only for a tenant's key: the operator key is answered from the options.
     private ScfdDbContext Db => services.GetRequiredService<ScfdDbContext>();
@@ -46,7 +49,10 @@ internal sealed class ModuleApiKeyRepository(IServiceProvider services, IOptions
     }
 
     /// <inheritdoc />
-    public async Task TouchAsync(string id, DateTimeOffset usedAt, CancellationToken cancellationToken)
+    public async Task TouchAsync(
+        string id,
+        DateTimeOffset usedAt,
+        CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(id, out var keyId))
             return;

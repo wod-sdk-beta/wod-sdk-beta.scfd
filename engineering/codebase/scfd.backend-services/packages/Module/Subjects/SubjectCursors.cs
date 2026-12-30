@@ -9,7 +9,10 @@ internal static class SubjectCursors
     internal static string Feed(ulong transactionId, long rowId) => PageTokenMapper.Encode([transactionId, rowId]);
 
     /// <summary>Decodes a change feed position; an empty cursor is the start. False when malformed.</summary>
-    internal static bool TryFeed(string? cursor, out ulong transactionId, out long rowId)
+    internal static bool TryFeed(
+        string? cursor,
+        out ulong transactionId,
+        out long rowId)
     {
         transactionId = 0;
         rowId = 0;
@@ -25,10 +28,17 @@ internal static class SubjectCursors
     }
 
     /// <summary>Encodes the position after a post of a subject's newest-first list.</summary>
-    internal static string Posts(Guid subjectId, Guid postId, string sortKey) => PageTokenMapper.Encode([subjectId, postId, sortKey]);
+    internal static string Posts(
+        Guid subjectId,
+        Guid postId,
+        string sortKey) => PageTokenMapper.Encode([subjectId, postId, sortKey]);
 
     /// <summary>Decodes a subject's posts position (empty is the start); false if malformed or foreign.</summary>
-    internal static bool TryPosts(Guid subjectId, string? cursor, out string? sortKey, out Guid postId)
+    internal static bool TryPosts(
+        Guid subjectId,
+        string? cursor,
+        out string? sortKey,
+        out Guid postId)
     {
         sortKey = null;
         postId = Guid.Empty;

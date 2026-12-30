@@ -84,7 +84,10 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return Result<CaptureReadResult>.Ok(new() { Discovered = discovered });
     }
 
-    private Result<CaptureReadResult> ReadListing(FetchedDocument document, IDocument html, ListingRef listing)
+    private Result<CaptureReadResult> ReadListing(
+        FetchedDocument document,
+        IDocument html,
+        ListingRef listing)
     {
         JsonElement[] nodes = html.QuerySelectorAll("script[type='application/ld+json']")
             .Select(script => SourceJson.Parse(script.TextContent)).SelectMany(Flatten).ToArray();
@@ -294,7 +297,10 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return default;
     }
 
-    private static bool IsDealMatch(RealtingDealType deal, string? category, IReadOnlyList<string> crumbs)
+    private static bool IsDealMatch(
+        RealtingDealType deal,
+        string? category,
+        IReadOnlyList<string> crumbs)
     {
         bool rental = deal == RealtingDealType.LongTermRent;
         bool? byCategory = category is null ? null
@@ -306,7 +312,10 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
 
     private static bool IsRentalPath(string path) => path.StartsWith("/property-to-rent", StringComparison.Ordinal);
 
-    private static List<string> Breadcrumbs(Uri page, IDocument html, IEnumerable<JsonElement> nodes) =>
+    private static List<string> Breadcrumbs(
+        Uri page,
+        IDocument html,
+        IEnumerable<JsonElement> nodes) =>
         nodes.Where(node => IsType(node, "BreadcrumbList"))
             .SelectMany(node => SourceJson.Items(SourceJson.Property(node, "itemListElement")))
             .Select(entry => SourceJson.Property(entry, "item") is { ValueKind: JsonValueKind.Object } target ? SourceJson.TextOrNumber(target, "@id") : SourceJson.TextOrNumber(entry, "item"))
@@ -477,7 +486,10 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
         return Paragraphs(text.ToString());
     }
 
-    private static void AppendText(INode node, StringBuilder text, ref bool pendingBreak)
+    private static void AppendText(
+        INode node,
+        StringBuilder text,
+        ref bool pendingBreak)
     {
         foreach (INode child in node.ChildNodes)
         {
@@ -647,7 +659,13 @@ public sealed partial class RealtingCaptureReader : ICaptureReader, IFetchDestin
 
     private sealed record ListingRef(string Id, RealtingDealType DealType);
 
-    private sealed record Spec(string Section, string Label, string? Value);
+    private sealed record Spec(
+        string Section,
+        string Label,
+        string? Value);
 
-    private readonly record struct Graph(JsonElement Property, JsonElement Offer, JsonElement Agent);
+    private readonly record struct Graph(
+        JsonElement Property,
+        JsonElement Offer,
+        JsonElement Agent);
 }

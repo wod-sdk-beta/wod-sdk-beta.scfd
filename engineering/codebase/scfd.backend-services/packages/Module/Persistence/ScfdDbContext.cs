@@ -18,7 +18,9 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
 /// <param name="options">The context options, configured by <c>AddScfd</c>.</param>
 /// <param name="contributions">The entity types hosts compose in; none when the host composes none.</param>
 /// <param name="declarations">The registered content packages, whose category bindings add contributions.</param>
-internal sealed class ScfdDbContext(DbContextOptions<ScfdDbContext> options, IEnumerable<IScfdModelContribution> contributions,
+internal sealed class ScfdDbContext(
+    DbContextOptions<ScfdDbContext> options,
+    IEnumerable<IScfdModelContribution> contributions,
     IEnumerable<ContentPackageDeclaration>? declarations = null) : DbContext(options)
 {
     /// <summary>Holds the Postgres schema every SCFD table lives in.</summary>

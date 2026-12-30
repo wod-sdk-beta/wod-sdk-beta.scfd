@@ -20,7 +20,11 @@ internal sealed class SharedProxyClients : IAsyncDisposable
     /// <param name="settings">The route's effective proxy settings, from <see cref="Settings"/>.</param>
     /// <param name="create">Builds the client; a failure caches nothing.</param>
     /// <param name="cancellationToken">Cancels the wait for another build.</param>
-    internal async ValueTask<HttpClient> GetAsync(Uri destination, string routeKey, string settings, Func<ValueTask<Entry>> create,
+    internal async ValueTask<HttpClient> GetAsync(
+        Uri destination,
+        string routeKey,
+        string settings,
+        Func<ValueTask<Entry>> create,
         CancellationToken cancellationToken = default)
     {
         var slot = (destination.GetLeftPart(UriPartial.Authority), routeKey);
@@ -67,7 +71,11 @@ internal sealed class SharedProxyClients : IAsyncDisposable
     }
 
     /// <summary>Gets what identifies a route's effective proxy settings; a hash stands for the password.</summary>
-    internal static string Settings(string kind, string? server, string? username, string? password) => string.Join('\n', kind,
+    internal static string Settings(
+        string kind,
+        string? server,
+        string? username,
+        string? password) => string.Join('\n', kind,
         server, username, password is null ? string.Empty : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password))));
 
     /// <inheritdoc />
@@ -104,7 +112,10 @@ internal sealed class SharedProxyClients : IAsyncDisposable
     }
 
     /// <summary>A shared client with its settings and the proxy lease its handler is bound to, if any.</summary>
-    internal sealed class Entry(string settings, HttpClient client, OutboundProxyLease? owner) : IAsyncDisposable
+    internal sealed class Entry(
+        string settings,
+        HttpClient client,
+        OutboundProxyLease? owner) : IAsyncDisposable
     {
         internal string Settings { get; } = settings;
         internal HttpClient Client { get; } = client;

@@ -35,7 +35,10 @@ internal static class ImmoNuxtState
         }
     }
 
-    private static void Write(Utf8JsonWriter writer, object? value, HashSet<object> path)
+    private static void Write(
+        Utf8JsonWriter writer,
+        object? value,
+        HashSet<object> path)
     {
         switch (value)
         {

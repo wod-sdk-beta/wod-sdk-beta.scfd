@@ -209,8 +209,12 @@ internal static class RunPlanner
 
     /// <summary>Reads the known links a check or refresh run takes, the longest due first.</summary>
     /// <remarks>Reads on past the links no run of the pipeline can queue, so they never use up its limit.</remarks>
-    private static async Task<List<(Guid Id, string Url, string ExternalKey)>> ReadDueLinksAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, FrozenRun frozen, DateTimeOffset now, CancellationToken ct)
+    private static async Task<List<(Guid Id, string Url, string ExternalKey)>> ReadDueLinksAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        FrozenRun frozen,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         int limit = frozen.Pipeline.Limits.MaxProbes ?? frozen.Pipeline.Limits.MaxItems ?? 2000;
         var links = new List<(Guid Id, string Url, string ExternalKey)>();
@@ -248,7 +252,10 @@ internal static class RunPlanner
         _ => descriptor.Plans.GetValueOrDefault(kind) ?? [],
     };
 
-    internal static ContentSourceSectionDefinition? DiscoverySection(ISourceAdapter? adapter, ContentSourceModel source, PipelineScope scope)
+    internal static ContentSourceSectionDefinition? DiscoverySection(
+        ISourceAdapter? adapter,
+        ContentSourceModel source,
+        PipelineScope scope)
     {
         if (adapter is not IContentSourceSectionCatalog registry || scope.Parameters.Count != 0)
             return null;
@@ -268,7 +275,11 @@ internal static class RunPlanner
     private static string DefaultTarget(ContentSourceModel source, bool isSitemap) =>
         source.Url is not { } url ? string.Empty : isSitemap ? new Uri(url, "/sitemap.xml").AbsoluteUri : url.AbsoluteUri;
 
-    internal static bool IsInScope(string target, ContentSourceModel source, PipelineScope scope, AdapterDescriptor? descriptor = null)
+    internal static bool IsInScope(
+        string target,
+        ContentSourceModel source,
+        PipelineScope scope,
+        AdapterDescriptor? descriptor = null)
     {
         if (ContentSourceAddress.Resolve(source, descriptor) is not { } address
             || !Uri.TryCreate(target, UriKind.Absolute, out Uri? uri) || !address.HasOrigin(uri))
@@ -343,7 +354,10 @@ internal static class RunPlanner
     }
 
     /// <summary>Builds the work item a target becomes, or null when the run cannot queue it.</summary>
-    private static WorkRow? ToWorkRow(FrozenRun frozen, StepTarget target, DateTimeOffset now)
+    private static WorkRow? ToWorkRow(
+        FrozenRun frozen,
+        StepTarget target,
+        DateTimeOffset now)
     {
         StepDescriptor? step = frozen.Adapter.Steps.SingleOrDefault(candidate => candidate.Key == target.StepKey);
         var contentSourceAddress = ContentSourceAddress.Resolve(frozen.ContentSource, frozen.Adapter);

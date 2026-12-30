@@ -32,7 +32,11 @@ public static class AssetsVerb
     /// <param name="error">Standard error for usage or a sanitized diagnostic.</param>
     /// <param name="ct">The token that cancels the verb.</param>
     /// <returns>Zero on success, one for a store this image may not read, and two for invalid arguments.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output, TextWriter error,
+    public static async Task<int> RunAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        TextWriter output,
+        TextWriter error,
         CancellationToken ct)
     {
         if (arguments is not ["report", ..] || !VerbArguments.TryOptions(arguments.Skip(1).ToArray(), out var options))
@@ -56,7 +60,10 @@ public static class AssetsVerb
         return 0;
     }
 
-    private static async Task<Report> ReadAsync(NpgsqlDataSource dataSource, IUtcClock clock, IReadOnlyList<Guid> only,
+    private static async Task<Report> ReadAsync(
+        NpgsqlDataSource dataSource,
+        IUtcClock clock,
+        IReadOnlyList<Guid> only,
         CancellationToken ct)
     {
         var read = await PostgresAssetsReportRepository.ReadAsync(dataSource, clock, only, ct);
@@ -87,17 +94,46 @@ public static class AssetsVerb
 
     private static Posts Counts(AssetsModel assets) => new(assets.Posts, assets.PostsWithContact, assets.PostsWithPhone, assets.PostsWithEmail);
 
-    private sealed record Report(string GeneratedAt, IReadOnlyList<ContentSourceReport> ContentSources, Totals Totals);
+    private sealed record Report(
+        string GeneratedAt,
+        IReadOnlyList<ContentSourceReport> ContentSources,
+        Totals Totals);
 
-    private sealed record ContentSourceReport(Guid ContentSourceId, string Key, string Type, Images Images, Bytes Bytes, Favicon Favicon, Posts Posts);
+    private sealed record ContentSourceReport(
+        Guid ContentSourceId,
+        string Key,
+        string Type,
+        Images Images,
+        Bytes Bytes,
+        Favicon Favicon,
+        Posts Posts);
 
-    private sealed record Totals(int ContentSources, Images Images, Bytes Bytes, Posts Posts);
+    private sealed record Totals(
+        int ContentSources,
+        Images Images,
+        Bytes Bytes,
+        Posts Posts);
 
-    private sealed record Images(long Jobs, long Copied, long Due, long Deferred, SortedDictionary<string, long> ByOutcome);
+    private sealed record Images(
+        long Jobs,
+        long Copied,
+        long Due,
+        long Deferred,
+        SortedDictionary<string, long> ByOutcome);
 
-    private sealed record Bytes(long Sized, long Unsized, long? Total, long? Min, long? Median, long? Max);
+    private sealed record Bytes(
+        long Sized,
+        long Unsized,
+        long? Total,
+        long? Min,
+        long? Median,
+        long? Max);
 
     private sealed record Favicon(bool? IsCopied);
 
-    private sealed record Posts(long Total, long WithContact, long WithPhone, long WithEmail);
+    private sealed record Posts(
+        long Total,
+        long WithContact,
+        long WithPhone,
+        long WithEmail);
 }

@@ -39,7 +39,10 @@ public sealed class SectionDeliveryTests
         (await host.ScalarAsync<long>("SELECT count(*) FROM scfd.subscription_event")).Should().Be(5, "a second read adds no event");
     }
 
-    private static void Catalog(EngineHost host, string catalog, params string[] events)
+    private static void Catalog(
+        EngineHost host,
+        string catalog,
+        params string[] events)
     {
         host.Fetcher.Set(catalog, "<urlset>" + string.Concat(events.Select(url => $"<url><loc>{url}</loc></url>")) + "</urlset>", "application/xml");
         foreach (string url in events)
@@ -49,7 +52,10 @@ public sealed class SectionDeliveryTests
                 """);
     }
 
-    private static async Task<string[]> TitlesAsync(IDeliveryBroker delivery, Guid subscriptionId, int count)
+    private static async Task<string[]> TitlesAsync(
+        IDeliveryBroker delivery,
+        Guid subscriptionId,
+        int count)
     {
         var page = await delivery.PullUntilAsync(subscriptionId, ready => ready.Data.Count >= count, cursor: null, limit: 10);
 

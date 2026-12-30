@@ -40,7 +40,10 @@ public sealed class ImmoCaptureReaderTests
     [Theory]
     [InlineData("https://immo.uz/tashkent/kupit-kvartiru?page=3", 2, "\\u002Ftashkent\\u002Fkupit-kvartiru?page=3")]
     [InlineData("https://immo.uz/tashkent/kupit-kvartiru?page=2", 2, "\\u002Ftashkent\\u002Fkupit-kvartiru")]
-    public async Task ReadAsync_ShouldFail_WhenCatalogIsNotTheRequestedPage(string url, int page, string renderedPath)
+    public async Task ReadAsync_ShouldFail_WhenCatalogIsNotTheRequestedPage(
+        string url,
+        int page,
+        string renderedPath)
     {
         string html = Apartments(page, next: true, MinimalItem("201", "tashkent"))
             .Replace("path:\"" + Escaped(PathOf(page)) + "\"", "path:\"" + renderedPath + "\"", StringComparison.Ordinal);
@@ -374,7 +377,10 @@ public sealed class ImmoCaptureReaderTests
         return path.Replace("/", "\\u002F", StringComparison.Ordinal);
     }
 
-    private static string Apartments(int page, bool next, params string[] items)
+    private static string Apartments(
+        int page,
+        bool next,
+        params string[] items)
     {
         string number = page.ToString(CultureInfo.InvariantCulture);
         return ApartmentCatalogPage

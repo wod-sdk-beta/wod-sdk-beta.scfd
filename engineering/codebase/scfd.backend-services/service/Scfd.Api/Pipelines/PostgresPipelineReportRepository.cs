@@ -59,7 +59,10 @@ internal static class PostgresPipelineReportRepository
     /// <returns>Each host's pause and, per lane, its own pause and whether the host's pause reaches its work.</returns>
     internal static async Task<(Dictionary<string, HostStateModel> States, Dictionary<(string Host, string Lane), DateTimeOffset> LanePauses,
         Dictionary<(string Host, string Lane), bool> HeldByLane)> ReadHostsAsync(
-        NpgsqlDataSource dataSource, string[] hostKeys, DateTimeOffset now, CancellationToken ct)
+            NpgsqlDataSource dataSource,
+            string[] hostKeys,
+            DateTimeOffset now,
+            CancellationToken ct)
     {
         var states = new Dictionary<string, HostStateModel>(StringComparer.Ordinal);
         var lanePauses = new Dictionary<(string Host, string Lane), DateTimeOffset>();
@@ -97,7 +100,10 @@ internal static class PostgresPipelineReportRepository
     /// <param name="since">The start of the window.</param>
     /// <param name="ct">The token that cancels the read.</param>
     /// <returns>The totals per work kind, by kind name.</returns>
-    internal static async Task<IReadOnlyList<RunKindTotalsModel>> ReadLast24hAsync(NpgsqlDataSource dataSource, Guid pipelineId, DateTime since,
+    internal static async Task<IReadOnlyList<RunKindTotalsModel>> ReadLast24hAsync(
+        NpgsqlDataSource dataSource,
+        Guid pipelineId,
+        DateTime since,
         CancellationToken ct)
     {
         var kinds = new List<RunKindTotalsModel>();

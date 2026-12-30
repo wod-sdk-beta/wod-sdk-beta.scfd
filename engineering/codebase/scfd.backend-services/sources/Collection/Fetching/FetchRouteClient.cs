@@ -5,7 +5,10 @@ using WoD.Sdk.Beta.Be.Foundation.Time;
 namespace WoD.Sdk.Beta.Be.Scfd.Collection.Fetching;
 
 /// <summary>Sends one request through a route and reads its reply whole, decoded and within the size limit.</summary>
-internal sealed class FetchRouteClient(SourceFetchOptions options, IChallengeDetector challenges, IUtcClock clock)
+internal sealed class FetchRouteClient(
+    SourceFetchOptions options,
+    IChallengeDetector challenges,
+    IUtcClock clock)
 {
     /// <summary>Builds the request a route sends, as the fetch identifies itself, with the caller's own headers.</summary>
     /// <param name="uri">The URL to ask for.</param>
@@ -13,7 +16,11 @@ internal sealed class FetchRouteClient(SourceFetchOptions options, IChallengeDet
     /// <param name="method">The method.</param>
     /// <param name="original">The caller's request, whose headers are kept; null for <c>robots.txt</c>.</param>
     /// <param name="validators">The validators that make the request conditional, when any are kept.</param>
-    internal HttpRequestMessage CreateMessage(Uri uri, IFetchTransportLease route, HttpMethod method, HttpRequestMessage? original,
+    internal HttpRequestMessage CreateMessage(
+        Uri uri,
+        IFetchTransportLease route,
+        HttpMethod method,
+        HttpRequestMessage? original,
         ResponseValidators? validators)
     {
         var message = new HttpRequestMessage(method, uri) { Version = HttpVersion.Version11, VersionPolicy = HttpVersionPolicy.RequestVersionOrLower };
@@ -46,8 +53,14 @@ internal sealed class FetchRouteClient(SourceFetchOptions options, IChallengeDet
 
     /// <summary>Sends a request and reads its reply; the counters show it unanswered until the reply is read.</summary>
     /// <returns>The reply with its decoded body in memory, or without one when only its status could be read.</returns>
-    internal async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, Uri uri, IFetchTransportLease route, HttpMethod method,
-        IFetchHtmlPrefixPolicy? prefixPolicy, FetchResourceUsageCounters counters, CancellationToken cancellationToken)
+    internal async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage message,
+        Uri uri,
+        IFetchTransportLease route,
+        HttpMethod method,
+        IFetchHtmlPrefixPolicy? prefixPolicy,
+        FetchResourceUsageCounters counters,
+        CancellationToken cancellationToken)
     {
         counters.Requests++;
         counters.SentAt = clock.GetTimestamp();
@@ -92,7 +105,10 @@ internal sealed class FetchRouteClient(SourceFetchOptions options, IChallengeDet
     }
 
     /// <summary>Gets the page a reply stands for: its own body, or for a 304 the kept one, within the size limit.</summary>
-    internal async Task<byte[]> ReadPageAsync(HttpResponseMessage response, ResponseValidators? validators, CancellationToken cancellationToken)
+    internal async Task<byte[]> ReadPageAsync(
+        HttpResponseMessage response,
+        ResponseValidators? validators,
+        CancellationToken cancellationToken)
     {
         byte[] body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
 
@@ -114,7 +130,11 @@ internal sealed class FetchRouteClient(SourceFetchOptions options, IChallengeDet
     }
 
     /// <summary>Gives the reply its read body and marks its request as answered.</summary>
-    private static void Answer(HttpResponseMessage response, HttpContent content, HttpRequestMessage message, FetchResourceUsageCounters counters)
+    private static void Answer(
+        HttpResponseMessage response,
+        HttpContent content,
+        HttpRequestMessage message,
+        FetchResourceUsageCounters counters)
     {
         response.Content.Dispose();
         response.Content = content;
@@ -122,7 +142,10 @@ internal sealed class FetchRouteClient(SourceFetchOptions options, IChallengeDet
         counters.SentAt = null;
     }
 
-    private static void KeepCookies(IFetchTransportLease route, Uri uri, HttpResponseMessage response)
+    private static void KeepCookies(
+        IFetchTransportLease route,
+        Uri uri,
+        HttpResponseMessage response)
     {
         if (route.Cookies is not { } sessionCookies || !response.Headers.TryGetValues("Set-Cookie", out var setCookies))
             return;
@@ -146,7 +169,10 @@ internal sealed class FetchRouteClient(SourceFetchOptions options, IChallengeDet
     }
 
     /// <summary>Opens the decoder the body needs; null when it is sent as it is.</summary>
-    private static ContentDecoder? OpenDecoder(HttpResponseMessage response, HttpMethod method, MeteredStream wire)
+    private static ContentDecoder? OpenDecoder(
+        HttpResponseMessage response,
+        HttpMethod method,
+        MeteredStream wire)
     {
         // A reply without a body (HEAD, 204, 205, 304) can name an encoding it does not use.
         bool hasBody = method != HttpMethod.Head
@@ -161,8 +187,14 @@ internal sealed class FetchRouteClient(SourceFetchOptions options, IChallengeDet
 
     /// <summary>Reads the body into the buffer until its end, its limit or where the prefix policy has enough.</summary>
     /// <returns>Whether the prefix policy stopped the read before the body's end.</returns>
-    private async Task<bool> ReadBodyAsync(HttpResponseMessage response, Uri uri, MeteredStream wire, ContentDecoder? decoder,
-        IFetchHtmlPrefixPolicy? htmlPrefix, MemoryStream buffer, CancellationToken cancellationToken)
+    private async Task<bool> ReadBodyAsync(
+        HttpResponseMessage response,
+        Uri uri,
+        MeteredStream wire,
+        ContentDecoder? decoder,
+        IFetchHtmlPrefixPolicy? htmlPrefix,
+        MemoryStream buffer,
+        CancellationToken cancellationToken)
     {
         Stream source = decoder?.Stream ?? wire;
         byte[] chunk = new byte[8192];
@@ -217,7 +249,10 @@ internal sealed class FetchRouteClient(SourceFetchOptions options, IChallengeDet
     }
 
     /// <summary>Reads what a decoder left on the wire, so every wire byte is metered.</summary>
-    private async Task DrainAsync(MeteredStream wire, byte[] sink, CancellationToken cancellationToken)
+    private async Task DrainAsync(
+        MeteredStream wire,
+        byte[] sink,
+        CancellationToken cancellationToken)
     {
         long drained = 0;
         while (drained <= options.MaximumResponseBytes)

@@ -417,7 +417,11 @@ public sealed class StageTuningTests
         Type = WorkType.PostPreviewCapture, ModeType = ScheduleModeType.Manual, Stage = new() { BatchSize = 10, WalkType = walk, GapMs = gapMs },
     };
 
-    private static ScheduleDeclaration PostFollowUpCapture(int batch, TimeSpan? every = null, int? parallel = null, int? gapMs = null) => new()
+    private static ScheduleDeclaration PostFollowUpCapture(
+        int batch,
+        TimeSpan? every = null,
+        int? parallel = null,
+        int? gapMs = null) => new()
     {
         Type = WorkType.PostFollowUpCapture, ModeType = every is null ? ScheduleModeType.Manual : ScheduleModeType.Interval, Every = every,
         Stage = new() { BatchSize = batch, Parallel = parallel, GapMs = gapMs },
@@ -431,7 +435,10 @@ public sealed class StageTuningTests
         host.Fetcher.Calls.Where(call => !call.Contains("/events/", StringComparison.Ordinal));
 
     /// <summary>Publishes a one-page catalog of <paramref name="ads"/> ads; returns the entry page.</summary>
-    private static string PublishAds(EngineHost host, string site, int ads)
+    private static string PublishAds(
+        EngineHost host,
+        string site,
+        int ads)
     {
         string entry = $"https://{site}/sitemap.xml";
         host.Fetcher.Set(entry, string.Join('\n', Enumerable.Range(1, ads).Select(index => $"listing https://{site}/events/{index}")), CatalogType);
@@ -451,7 +458,12 @@ public sealed class StageTuningTests
     }
 
     /// <summary>Builds one catalog page: one line per ad, and the next page's address unless it is the last.</summary>
-    private static string CatalogBody(string page, int pages, int perPage, string[]? extra = null, Dictionary<int, string>? modified = null)
+    private static string CatalogBody(
+        string page,
+        int pages,
+        int perPage,
+        string[]? extra = null,
+        Dictionary<int, string>? modified = null)
     {
         int number = Array.IndexOf(Pages(pages), page) + 1;
         var lines = new List<string>();
@@ -473,7 +485,11 @@ public sealed class StageTuningTests
         "name":"The fixture {{index}}","description":"An event with music.","startDate":"2026-11-01T19:00:00+05:00"}</script></html>
         """;
 
-    private static async Task<RunModel> RunAsync(EngineHost host, Guid pipelineId, WorkType kind, bool drain = true)
+    private static async Task<RunModel> RunAsync(
+        EngineHost host,
+        Guid pipelineId,
+        WorkType kind,
+        bool drain = true)
     {
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         using var scope = host.Services.CreateScope();

@@ -28,7 +28,11 @@ internal sealed class ImpliedTagResolver(IServiceProvider services)
     /// <param name="transaction">The write's transaction, or none.</param>
     /// <param name="linkIds">The links supplying the post's title and text.</param>
     /// <param name="ct">The token that cancels the read.</param>
-    internal async Task<ImpliedTags?> ResolveAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, IReadOnlyList<Guid> linkIds, CancellationToken ct)
+    internal async Task<ImpliedTags?> ResolveAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        IReadOnlyList<Guid> linkIds,
+        CancellationToken ct)
     {
         if (linkIds.Count == 0 || services.GetService<DbContextOptions<ScfdDbContext>>() is null)
             return null;

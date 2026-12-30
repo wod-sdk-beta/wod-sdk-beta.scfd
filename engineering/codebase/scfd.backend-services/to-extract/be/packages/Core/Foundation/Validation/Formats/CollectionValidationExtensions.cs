@@ -14,7 +14,8 @@ public static class CollectionValidationExtensions
     /// <param name="rule">The rule over the list.</param>
     /// <param name="maxCount">The most items.</param>
     public static IRuleBuilderOptions<T, IEnumerable<TItem>?> MustHaveAtMost<T, TItem>(
-        this IRuleBuilder<T, IEnumerable<TItem>?> rule, int maxCount) => rule
+        this IRuleBuilder<T, IEnumerable<TItem>?> rule,
+        int maxCount) => rule
         .Must((_, items, context) =>
         {
             context.MessageFormatter.AppendArgument("MaxCount", maxCount);

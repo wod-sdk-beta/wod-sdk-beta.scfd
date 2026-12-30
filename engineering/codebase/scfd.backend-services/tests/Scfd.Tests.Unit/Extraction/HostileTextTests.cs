@@ -113,7 +113,10 @@ public sealed class HostileTextTests
 
     private static RentalTerm<T> Term<T>(string quote, T value) where T : class => new(RentalTermStatus.Present, [new(quote, value)]);
 
-    private static void Check(string text, string cue, Func<string, RentalTermsAnswer> answer) =>
+    private static void Check(
+        string text,
+        string cue,
+        Func<string, RentalTermsAnswer> answer) =>
         RentalTermEvidence.CheckTerms(answer(cue + text), cue + text, cue.Length + text.Length);
 
     private static void CheckCommission(string text)

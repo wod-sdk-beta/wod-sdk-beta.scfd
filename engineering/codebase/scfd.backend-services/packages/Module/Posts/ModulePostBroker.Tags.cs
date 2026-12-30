@@ -81,8 +81,16 @@ internal sealed partial class ModulePostBroker
 
     /// <summary>Writes the tags a post's source sections imply, in code, when its text has no done answer.</summary>
     /// <remarks>Applies only when every link supplying its title and text sits in a tag-declaring section.</remarks>
-    private async Task<StoredPostTags?> WriteImpliedTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, WoD.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, IReadOnlyDictionary<string, Guid> provenance, byte[] contentHash,
-        int bump, DateTimeOffset now, CancellationToken ct)
+    private async Task<StoredPostTags?> WriteImpliedTagsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        WoD.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved,
+        IReadOnlyDictionary<string, Guid> provenance,
+        byte[] contentHash,
+        int bump,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         if (!tagging.IsEnabled || !PostTagsContent.HasContent(resolved)
             || await PostgresPostTagsRepository.HasDoneAnswerAsync(connection, transaction, postId, contentHash, ct))
@@ -132,8 +140,14 @@ internal sealed partial class ModulePostBroker
     }
 
     /// <summary>Queues post-tags for a post whose title and text have no done answer, when tagging is on.</summary>
-    private async Task QueueTagsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        WoD.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved, byte[] contentHash, DateTimeOffset now, CancellationToken ct)
+    private async Task QueueTagsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        WoD.Sdk.Beta.Be.Scfd.Extraction.PostEnvelope resolved,
+        byte[] contentHash,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         if (!tagging.IsEnabled || !PostTagsContent.HasContent(resolved))
             return;

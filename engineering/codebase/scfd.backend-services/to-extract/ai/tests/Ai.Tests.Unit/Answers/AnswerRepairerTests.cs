@@ -252,7 +252,10 @@ public sealed class AnswerRepairerTests
         choices.Match("A-B").Should().Be("a_b", "the alias settles it");
     }
 
-    private static AnswerRepairResult Repair(JsonObject answer, AnswerRepairOptions options, Type? type = null) =>
+    private static AnswerRepairResult Repair(
+        JsonObject answer,
+        AnswerRepairOptions options,
+        Type? type = null) =>
         new AnswerRepairer(Wire, options).Repair(answer, type ?? typeof(PaintOrder));
 
     private static JsonObject Order(Action<JsonObject>? change = null)
@@ -316,5 +319,10 @@ public sealed class AnswerRepairerTests
         public Dictionary<string, JsonElement>? More { get; init; }
     }
 
-    private sealed record PaintOrder(Color Color, Size Size, Finish? Finish, IReadOnlyList<Color> Extras, IReadOnlyList<Room> Rooms);
+    private sealed record PaintOrder(
+        Color Color,
+        Size Size,
+        Finish? Finish,
+        IReadOnlyList<Color> Extras,
+        IReadOnlyList<Room> Rooms);
 }

@@ -18,7 +18,9 @@ public static class ServiceVerbGuard
     /// <param name="name">The first argument that selects the verb, such as <c>reindex</c>.</param>
     /// <param name="run">Runs the verb over the host's root provider, its arguments and the streams.</param>
     /// <returns>The verbs, for chaining.</returns>
-    public static ServiceVerbs AddGuardedHostVerb(this ServiceVerbs verbs, string name,
+    public static ServiceVerbs AddGuardedHostVerb(
+        this ServiceVerbs verbs,
+        string name,
         Func<IServiceProvider, ServiceVerbInvocation, CancellationToken, Task<int>> run)
     {
         ArgumentNullException.ThrowIfNull(verbs);
@@ -34,7 +36,11 @@ public static class ServiceVerbGuard
     /// <param name="error">Standard error.</param>
     /// <param name="ct">The token that cancels the verb; <see cref="CancellationToken.None"/> when deployed.</param>
     /// <returns>The verb's exit code: 1 after a store error or a timeout, 130 after a cancellation.</returns>
-    public static async Task<int> GuardAsync(string name, Func<CancellationToken, Task<int>> run, TextWriter error, CancellationToken ct)
+    public static async Task<int> GuardAsync(
+        string name,
+        Func<CancellationToken, Task<int>> run,
+        TextWriter error,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(run);
         ArgumentNullException.ThrowIfNull(error);

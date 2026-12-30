@@ -476,7 +476,10 @@ public sealed class PipelinePlanSyncTests
     [InlineData("stalls", "fruit", null)]
     [InlineData("nuts", "stalls", "bread")]
     [InlineData("nuts", "stalls", "zoo")]
-    public async Task Sync_ShouldMoveAUrlBetweenTargets_WhateverTheirKeyOrder(string fruitUrl, string stallsUrl, string? taker)
+    public async Task Sync_ShouldMoveAUrlBetweenTargets_WhateverTheirKeyOrder(
+        string fruitUrl,
+        string stallsUrl,
+        string? taker)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
@@ -633,8 +636,10 @@ public sealed class PipelinePlanSyncTests
     [Theory]
     [InlineData("0 3 * * *", ScheduleModeType.Manual, "capture")]
     [InlineData("0 5 * * *", ScheduleModeType.Cron, "capture check")]
-    public async Task Sync_ShouldStopSchedulingADroppedOperation_UnlessItsRowHasAnOperatorsCadence(string storedCron,
-        ScheduleModeType expected, string queued)
+    public async Task Sync_ShouldStopSchedulingADroppedOperation_UnlessItsRowHasAnOperatorsCadence(
+        string storedCron,
+        ScheduleModeType expected,
+        string queued)
     {
         await using var connectionString = await SyncHost.CreateDatabaseAsync();
         var files = new InMemoryFiles(new FakeFilesOptions(), clock);
@@ -788,7 +793,11 @@ public sealed class PipelinePlanSyncTests
     }
 
     /// <summary>Saves a new page of the source and returns its post; without a run it is an import.</summary>
-    private async Task<Guid> SaveAsync(SyncHost host, Guid sourceId, string path, Guid? runId)
+    private async Task<Guid> SaveAsync(
+        SyncHost host,
+        Guid sourceId,
+        string path,
+        Guid? runId)
     {
         var url = PlanSamples.Origin + path;
         var saved = await host.RunAsync<IPostBroker, Result<CaptureSaveResult>>(posts => posts.SaveCaptureAsync(sourceId, runId, new Capture
@@ -836,15 +845,24 @@ public sealed class PipelinePlanSyncTests
 
     private Task<SyncHost> StartAsync(string connectionString, params PipelinePlanDeclaration[] plans) => StartAsync(connectionString, null, plans);
 
-    private Task<SyncHost> StartAsync(string connectionString, InMemoryFiles? files, params PipelinePlanDeclaration[] plans) =>
+    private Task<SyncHost> StartAsync(
+        string connectionString,
+        InMemoryFiles? files,
+        params PipelinePlanDeclaration[] plans) =>
         StartAsync(connectionString, files, services => PlanSamples.Load(services, plans));
 
-    private Task<SyncHost> StartAsync(string connectionString, InMemoryFiles? files, Action<IServiceCollection> configure) =>
+    private Task<SyncHost> StartAsync(
+        string connectionString,
+        InMemoryFiles? files,
+        Action<IServiceCollection> configure) =>
         SyncHost.StartAsync(connectionString, olx: false, afisha: false, clock, files, configure);
 
     private static Task<IReadOnlyList<PipelineModel>> PipelinesAsync(SyncHost host) => ValueAsync(host, registry => registry.ListPipelinesAsync());
 
-    private static Task UpdateAsync(SyncHost host, PipelineModel pipeline, PipelineUpdate update) =>
+    private static Task UpdateAsync(
+        SyncHost host,
+        PipelineModel pipeline,
+        PipelineUpdate update) =>
         ValueAsync(host, registry => registry.UpdatePipelineAsync(pipeline.Id, update));
 
     private static async Task<T> ValueAsync<T>(SyncHost host, Func<IRegistrationBroker, Task<Result<T>>> call) where T : notnull =>

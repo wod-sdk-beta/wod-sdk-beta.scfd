@@ -135,7 +135,11 @@ public sealed class SlowHostTests
     [InlineData(false, true, 40, FetchOutcomeType.Ok, 2)]
     [InlineData(true, true, 60, FetchOutcomeType.FetchTimeout, 1)]
     public async Task FetchAsync_ShouldUseItsWholeDeadlineAndNameNoWait_WhenAnotherFetchWouldRepeatItsRequest(
-        bool paced, bool ownRobots, int gapSeconds, FetchOutcomeType expected, int requests)
+        bool paced,
+        bool ownRobots,
+        int gapSeconds,
+        FetchOutcomeType expected,
+        int requests)
     {
         var host = new FetchTestHost { Clock = { IsSkippingWaits = true } };
         host.Hosts.State.MinimumDelayMilliseconds = gapSeconds * 1000;
@@ -272,7 +276,10 @@ public sealed class SlowHostTests
     }
 
     /// <summary>Asks for a page until it is read, moving the clock on by each wait a refusal names.</summary>
-    private static async Task<FetchResponse> ReadAsync(FetchTestHost host, FetchRequest request, int asks)
+    private static async Task<FetchResponse> ReadAsync(
+        FetchTestHost host,
+        FetchRequest request,
+        int asks)
     {
         var result = await host.Fetcher.FetchAsync(request).WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -286,7 +293,10 @@ public sealed class SlowHostTests
     }
 
     /// <summary>Answers robots with the given body, one path with a redirect, the rest with a page.</summary>
-    private static List<(string Path, DateTimeOffset At)> Serve(FetchTestHost host, string robots, string? redirected)
+    private static List<(string Path, DateTimeOffset At)> Serve(
+        FetchTestHost host,
+        string robots,
+        string? redirected)
     {
         var starts = new List<(string Path, DateTimeOffset At)>();
         host.Transport.SendOverride = (request, _) =>

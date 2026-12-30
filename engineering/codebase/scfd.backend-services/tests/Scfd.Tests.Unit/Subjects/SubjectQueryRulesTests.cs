@@ -21,6 +21,9 @@ public sealed class SubjectQueryRulesTests
     [InlineData("style-fashion-x", "style-fashion", false)]
     [InlineData(null, "style-fashion", false)]
     [InlineData(null, null, true)]
-    public void AtOrUnder_ShouldKeepTheNodeAndItsChildren(string? node, string? key, bool expected) =>
+    public void AtOrUnder_ShouldKeepTheNodeAndItsChildren(
+        string? node,
+        string? key,
+        bool expected) =>
         SubjectQueryRules.IsAtOrUnder(node, key).Should().Be(expected);
 }

@@ -96,7 +96,10 @@ public sealed class SubjectReadTests
         var checks = new ScheduleDeclaration { Type = WorkType.Check, ModeType = ScheduleModeType.Interval, Every = TimeSpan.FromHours(6) };
         (await host.Registry.DeclarePipelineAsync(new PipelineDeclaration { ContentSourceId = olx, Schedules = [checks] })).ValueOrThrow();
         const string owner = "https://www.olx.uz/list/user/one/", other = "https://www.olx.uz/list/user/two/";
-        async Task<Guid> AdAsync(string key, decimal price, string author)
+        async Task<Guid> AdAsync(
+            string key,
+            decimal price,
+            string author)
         {
             var post = await host.PostAsync(key, $"Ijaraga 2 xonali kvartira {price}", olx, "www.olx.uz", author);
             await host.ExtractAsync(post, "extract-listing", Listing(price), "real-estate/apartments");
@@ -294,7 +297,10 @@ public sealed class SubjectReadTests
         delivered.Data.Should().ContainSingle().Which.PrimaryDomain.Should().Be("real-estate/apartments");
     }
 
-    private static async Task<CursorPage<SubjectEvent>> PollAsync(TagsHost host, Func<CursorPage<SubjectEvent>, bool> ready, SubjectType? subjectType = null)
+    private static async Task<CursorPage<SubjectEvent>> PollAsync(
+        TagsHost host,
+        Func<CursorPage<SubjectEvent>, bool> ready,
+        SubjectType? subjectType = null)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         while (true)

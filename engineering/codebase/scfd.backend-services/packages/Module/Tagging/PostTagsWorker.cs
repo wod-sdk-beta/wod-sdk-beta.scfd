@@ -60,9 +60,15 @@ internal sealed partial class PostTagsWorker(
 
     [LoggerMessage(EventId = 1403, Level = LogLevel.Error, Message = "Post tagging tick failed ({ExceptionType}), "
         + "{FailureCount} so far; claimed posts retry after their lease, the next tick in {DelayMs}ms")]
-    private partial void LogTickFailed(string exceptionType, int failureCount, long delayMs);
+    private partial void LogTickFailed(
+        string exceptionType,
+        int failureCount,
+        long delayMs);
 
     [LoggerMessage(EventId = 1404, Level = LogLevel.Information,
         Message = "Post tagging tick recovered after {FailureCount} failures, {SuppressedCount} not logged, in {ElapsedMs}ms")]
-    private partial void LogTickRecovered(int failureCount, int suppressedCount, long elapsedMs);
+    private partial void LogTickRecovered(
+        int failureCount,
+        int suppressedCount,
+        long elapsedMs);
 }

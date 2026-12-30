@@ -135,10 +135,18 @@ public sealed class EndpointAuthorizationTests(ScfdApiFixture fixture)
     }
 
     /// <summary>One route and method a host maps: its allowlist name, filled path and metadata.</summary>
-    private sealed record MappedEndpoint(string Name, string Method, string Path, bool IsAuthorized, bool IsAnonymousAllowed);
+    private sealed record MappedEndpoint(
+        string Name,
+        string Method,
+        string Path,
+        bool IsAuthorized,
+        bool IsAnonymousAllowed);
 
     /// <summary>A booted host under test; it disposes the host and its database only when the test booted it.</summary>
-    private sealed record BootedHost(Func<HttpClient> CreateClient, IServiceProvider Services, IAsyncDisposable? Owned,
+    private sealed record BootedHost(
+        Func<HttpClient> CreateClient,
+        IServiceProvider Services,
+        IAsyncDisposable? Owned,
         TestDatabase? Database) : IAsyncDisposable
     {
         public async ValueTask DisposeAsync()

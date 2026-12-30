@@ -12,7 +12,10 @@ public static class HostPauseRules
     /// <param name="httpStatus">The status of the answer; null when none arrived.</param>
     /// <param name="retryAfter">The wait the failure names; null when it names none.</param>
     /// <returns>Whether no other page of the host may be asked for until the pause ends.</returns>
-    public static bool ShouldPauseHost(FetchOutcomeType outcome, int? httpStatus, TimeSpan? retryAfter) => outcome switch
+    public static bool ShouldPauseHost(
+        FetchOutcomeType outcome,
+        int? httpStatus,
+        TimeSpan? retryAfter) => outcome switch
     {
         FetchOutcomeType.Challenge or FetchOutcomeType.WaitingRoom or FetchOutcomeType.Blocked or FetchOutcomeType.RateLimited
             or FetchOutcomeType.LoginRequired or FetchOutcomeType.Restricted or FetchOutcomeType.NetworkError
@@ -30,7 +33,11 @@ public static class HostPauseRules
     /// <param name="maximum">The longest pause, unless the answer names a longer wait.</param>
     /// <param name="retryAfter">The wait the answer names; null when it names none.</param>
     /// <returns>The pause, never shorter than the wait the answer names.</returns>
-    public static TimeSpan PauseFor(int failuresBefore, TimeSpan first, TimeSpan maximum, TimeSpan? retryAfter)
+    public static TimeSpan PauseFor(
+        int failuresBefore,
+        TimeSpan first,
+        TimeSpan maximum,
+        TimeSpan? retryAfter)
     {
         TimeSpan pause = first * Math.Pow(2, Math.Min(failuresBefore, 10));
 

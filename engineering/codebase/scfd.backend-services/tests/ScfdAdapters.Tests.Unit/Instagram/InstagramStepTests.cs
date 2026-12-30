@@ -278,7 +278,11 @@ public sealed class InstagramStepTests
         internal bool HasNoCursor { get; init; }
         internal int? RecordCount { get; init; }
         internal List<(string, int, string?)> Calls { get; } = [];
-        public Task<InstagramMediaPage> ReadAsync(string username, int pageSize = 25, string? after = null, CancellationToken cancellationToken = default)
+        public Task<InstagramMediaPage> ReadAsync(
+            string username,
+            int pageSize = 25,
+            string? after = null,
+            CancellationToken cancellationToken = default)
         {
             Calls.Add((username, pageSize, after));
             return Task.FromResult(new InstagramMediaPage
@@ -324,7 +328,10 @@ public sealed class InstagramStepTests
         public Task<IContentSourceRequestLease> AcquireRequestAsync(TimeSpan minimumDelay, CancellationToken cancellationToken) =>
             AcquireRequestAsync(cancellationToken);
         public bool IsDestinationAllowed(Uri destination) => true;
-        public Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null) => execute();
+        public Task<T> RunOperationAsync<T>(
+            string key,
+            Func<Task<T>> execute,
+            Func<T, StepOperationResult>? describe = null) => execute();
         public void Observe(StepSignal signal) => Signals.Add(signal);
     }
 
@@ -342,7 +349,10 @@ public sealed class InstagramStepTests
             Completed.Add(outcome);
             return Task.CompletedTask;
         }
-        public Task CompleteAsync(FetchOutcomeType outcome, TimeSpan? cooldown, CancellationToken cancellationToken) =>
+        public Task CompleteAsync(
+            FetchOutcomeType outcome,
+            TimeSpan? cooldown,
+            CancellationToken cancellationToken) =>
             CompleteAsync(outcome, cancellationToken);
         public ValueTask DisposeAsync()
         {

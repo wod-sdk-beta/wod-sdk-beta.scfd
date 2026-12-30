@@ -181,7 +181,10 @@ public sealed class UyborCaptureReaderTests
     [InlineData(14, 7, "rent")]
     [InlineData(13, 8, "rent")]
     [InlineData(13, 7, "sale")]
-    public async Task Read_ShouldSkipItem_WhenItIsNotATashkentApartmentOfTheCatalogOperation(int region, int category, string operation)
+    public async Task Read_ShouldSkipItem_WhenItIsNotATashkentApartmentOfTheCatalogOperation(
+        int region,
+        int category,
+        string operation)
     {
         var read = await Read(UyborSourceAdapter.RentCatalog,
             Page(45, Item(301), Item(302, region, category, operation)));
@@ -268,7 +271,11 @@ public sealed class UyborCaptureReaderTests
         return $$"""{"total":{{total.ToString(CultureInfo.InvariantCulture)}},"results":[{{string.Join(",", items)}}]}""";
     }
 
-    private static string Item(int id, int region = 13, int category = 7, string operation = "rent")
+    private static string Item(
+        int id,
+        int region = 13,
+        int category = 7,
+        string operation = "rent")
     {
         return Full
             .Replace("\"id\":1001", $"\"id\":{id.ToString(CultureInfo.InvariantCulture)}", StringComparison.Ordinal)

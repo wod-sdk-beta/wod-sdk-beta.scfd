@@ -134,7 +134,10 @@ public sealed record UyborSourceFields
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
-    private sealed record NativeEnvelope(string Schema, string ParserVersion, UyborSourceFields Fields);
+    private sealed record NativeEnvelope(
+        string Schema,
+        string ParserVersion,
+        UyborSourceFields Fields);
 
     /// <summary>Gets the envelope's JSON Schema, built from the same contract that serializes captures.</summary>
     public static JsonElement JsonSchema { get; } = BuildSchema();

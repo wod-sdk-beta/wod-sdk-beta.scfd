@@ -46,9 +46,16 @@ public sealed class OcharoContentSourceProvisioner
     /// <param name="setupValidator">The rules of what setup is asked for.</param>
     /// <param name="records">The instance's catalog records, or none.</param>
     /// <param name="registered">The sources to provision, or none for the instance's set.</param>
-    internal OcharoContentSourceProvisioner(IRegistrationBroker registry, EligibleContentSources eligible, IContentSourceModeService modes,
-        IPipelineScheduleService schedules, IDeliveryBroker delivery, IEnumerable<PipelinePlanDeclaration> plans,
-        IValidator<OcharoSetupRequest> setupValidator, IContentSourceCatalogRecords? records = null, OcharoRegisteredSources? registered = null)
+    internal OcharoContentSourceProvisioner(
+        IRegistrationBroker registry,
+        EligibleContentSources eligible,
+        IContentSourceModeService modes,
+        IPipelineScheduleService schedules,
+        IDeliveryBroker delivery,
+        IEnumerable<PipelinePlanDeclaration> plans,
+        IValidator<OcharoSetupRequest> setupValidator,
+        IContentSourceCatalogRecords? records = null,
+        OcharoRegisteredSources? registered = null)
     {
         this.registry = registry;
         this.eligible = eligible;
@@ -66,9 +73,16 @@ public sealed class OcharoContentSourceProvisioner
 
     /// <summary>Creates missing subscriptions, and missing pipelines of unplanned sources, with cadences off.</summary>
     /// <remarks>Finds each channel's source by key among the accepted ones; run it from one operator host.</remarks>
-    public async Task<Result<OcharoSetup>> EnsureAsync(bool enableSchedules = false, CancellationToken cancellationToken = default,
-        bool includeInstagram = false, IReadOnlyList<string>? contentPublisherIds = null, string tenantSlug = DefaultTenantSlug,
-        ModelProcessingModeType? modelProcessing = null, bool selector = false, bool selectorReset = false, bool recordCatalog = true,
+    public async Task<Result<OcharoSetup>> EnsureAsync(
+        bool enableSchedules = false,
+        CancellationToken cancellationToken = default,
+        bool includeInstagram = false,
+        IReadOnlyList<string>? contentPublisherIds = null,
+        string tenantSlug = DefaultTenantSlug,
+        ModelProcessingModeType? modelProcessing = null,
+        bool selector = false,
+        bool selectorReset = false,
+        bool recordCatalog = true,
         bool? instagramHourly = null)
     {
         var asked = new OcharoSetupRequest
@@ -242,7 +256,10 @@ public sealed class OcharoContentSourceProvisioner
         finally { SetupGate.Release(); }
     }
 
-    private static ScheduleDeclaration InstagramCapture(OcharoContentPublisher publisher, OcharoContentSourceChannel channel, bool isEnabled)
+    private static ScheduleDeclaration InstagramCapture(
+        OcharoContentPublisher publisher,
+        OcharoContentSourceChannel channel,
+        bool isEnabled)
     {
         int index = publisher.Channels.TakeWhile(row => row.Id != channel.Id).Count();
         int minute = (publisher.Rank * 7 + index) % 60;
@@ -268,8 +285,12 @@ public sealed class OcharoContentSourceProvisioner
     }
 
     /// <summary>Binds the shipped selector to the instance's publishers and subscribes the tenant to it.</summary>
-    private async Task<SubscriptionModel> EnsureSelectorAsync(TenantModel tenant,
-        IReadOnlyList<SubscriptionModel> subscriptions, bool reset, IReadOnlySet<string>? extendPublishers, CancellationToken cancellationToken)
+    private async Task<SubscriptionModel> EnsureSelectorAsync(
+        TenantModel tenant,
+        IReadOnlyList<SubscriptionModel> subscriptions,
+        bool reset,
+        IReadOnlySet<string>? extendPublishers,
+        CancellationToken cancellationToken)
     {
         OcharoSelector file = OcharoSelector.Current;
         var publishers = Value(await registry.ListContentPublishersAsync(cancellationToken));
@@ -306,7 +327,9 @@ public sealed class OcharoContentSourceProvisioner
 
     /// <summary>Reads what setup owns on this target, writing nothing.</summary>
     /// <remarks>Answers <c>NotFound</c> for a tenant setup has not created.</remarks>
-    public async Task<Result<OcharoStatus>> ReadAsync(IReadOnlyList<string>? contentPublisherIds = null, string tenantSlug = DefaultTenantSlug,
+    public async Task<Result<OcharoStatus>> ReadAsync(
+        IReadOnlyList<string>? contentPublisherIds = null,
+        string tenantSlug = DefaultTenantSlug,
         CancellationToken cancellationToken = default)
     {
         if (setupValidator.Check(new OcharoSetupRequest { ContentPublisherIds = contentPublisherIds }) is { } invalid)
@@ -363,8 +386,11 @@ public sealed class OcharoContentSourceProvisioner
     /// <param name="channel">The channel.</param>
     /// <param name="profile">The channel's collection profile.</param>
     /// <param name="address">The source's address.</param>
-    internal static ContentSourceSpec SpecOf(OcharoContentPublisher publisher, OcharoContentSourceChannel channel,
-        OcharoContentSourceRegistry.CollectionProfile profile, Uri address) => new()
+    internal static ContentSourceSpec SpecOf(
+        OcharoContentPublisher publisher,
+        OcharoContentSourceChannel channel,
+        OcharoContentSourceRegistry.CollectionProfile profile,
+        Uri address) => new()
     {
         Key = new ContentSourceKey(profile.PlatformInstanceType == PlatformInstanceType.Other && publisher.Id == AfishaContentPackage.OrganizationKey
             ? AfishaContentPackage.SourceKey

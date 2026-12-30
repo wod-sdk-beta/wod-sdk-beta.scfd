@@ -50,8 +50,14 @@ public static class ContentSourceSummaryRules
     /// <param name="pending">The section's discovered items queued for a details capture.</param>
     /// <param name="failed">The section's discovered items whose details capture failed, parked ones included.</param>
     /// <param name="now">The clock's time.</param>
-    public static ContentSourceStageSummaryModel Stage(PipelineModel pipeline, WorkType stage, ContentSourcePostFollowUpCaptureModel? lastRun,
-        ContentSourcePostFollowUpCaptureModel? activeRun, long? pending, long? failed, DateTimeOffset now)
+    public static ContentSourceStageSummaryModel Stage(
+        PipelineModel pipeline,
+        WorkType stage,
+        ContentSourcePostFollowUpCaptureModel? lastRun,
+        ContentSourcePostFollowUpCaptureModel? activeRun,
+        long? pending,
+        long? failed,
+        DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(pipeline);
 
@@ -102,8 +108,13 @@ public static class ContentSourceSummaryRules
     /// <param name="lastNeedingAttentionAt">When the newest of those runs finished.</param>
     /// <param name="now">The clock's time.</param>
     /// <returns>The items, one per problem found.</returns>
-    public static IReadOnlyList<ContentSourceAttentionModel> Attention(IEnumerable<ContentSourceSummarySectionModel> sections, ContentSourceHealthModel health,
-        ContentSourcePostFollowUpCaptureModel? lastSuccessfulPostFollowUpCapture, int runsNeedingAttention, DateTimeOffset? lastNeedingAttentionAt, DateTimeOffset now)
+    public static IReadOnlyList<ContentSourceAttentionModel> Attention(
+        IEnumerable<ContentSourceSummarySectionModel> sections,
+        ContentSourceHealthModel health,
+        ContentSourcePostFollowUpCaptureModel? lastSuccessfulPostFollowUpCapture,
+        int runsNeedingAttention,
+        DateTimeOffset? lastNeedingAttentionAt,
+        DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(sections);
         ArgumentNullException.ThrowIfNull(health);

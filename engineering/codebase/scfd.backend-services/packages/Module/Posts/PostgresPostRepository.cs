@@ -22,8 +22,12 @@ internal static class PostgresPostRepository
     /// <param name="ids">The distinct post ids, in the order the posts come back.</param>
     /// <param name="ct">Cancels the reads.</param>
     /// <returns>The posts in the order of <paramref name="ids"/>; a post gone between the reads is left out.</returns>
-    internal static async Task<IReadOnlyList<PostModel>> ReadPostsAsync(ListingFieldMaps maps, NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        IReadOnlyList<Guid> ids, CancellationToken ct)
+    internal static async Task<IReadOnlyList<PostModel>> ReadPostsAsync(
+        ListingFieldMaps maps,
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        IReadOnlyList<Guid> ids,
+        CancellationToken ct)
     {
         var rows = new Dictionary<Guid, PostModel>(ids.Count);
         await using (var command = connection.Command(transaction, $"{PostColumns} WHERE id=ANY(@posts)",
@@ -46,7 +50,12 @@ internal static class PostgresPostRepository
     }
 
     /// <summary>Reads a post and its links in two reads, or null when the post does not exist.</summary>
-    internal static async Task<PostModel?> ReadPostAsync(ListingFieldMaps maps, NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid postId, CancellationToken ct)
+    internal static async Task<PostModel?> ReadPostAsync(
+        ListingFieldMaps maps,
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid postId,
+        CancellationToken ct)
     {
         PostModel post;
         await using (var command = connection.Command(transaction, $"{PostColumns} WHERE id=@post",
@@ -119,7 +128,10 @@ internal static class PostgresPostRepository
     };
 
     /// <summary>Attaches a post's links and projects its base from the link its extras came from.</summary>
-    private static PostModel WithLinks(ListingFieldMaps maps, PostModel post, IReadOnlyList<PostLinkModel> links)
+    private static PostModel WithLinks(
+        ListingFieldMaps maps,
+        PostModel post,
+        IReadOnlyList<PostLinkModel> links)
     {
         var sourceUrl = post.FieldSources.TryGetValue("extras", out var extraLink)
             ? links.FirstOrDefault(link => link.Id == extraLink)?.Url : links.FirstOrDefault()?.Url;
@@ -135,27 +147,44 @@ internal static class PostgresPostRepository
     /// <param name="limit">The most ids to return.</param>
     /// <param name="ct">Cancels the read.</param>
     /// <returns>The post ids, newest update first.</returns>
-    internal static async Task<IReadOnlyList<Guid>> ReadRecentIdsAsync(NpgsqlConnection connection, int limit, CancellationToken ct)
+    internal static async Task<IReadOnlyList<Guid>> ReadRecentIdsAsync(
+        NpgsqlConnection connection,
+        int limit,
+        CancellationToken ct)
     {
         return await connection.ListAsync(null, RecentIdsSql, reader => reader.GetGuid(0), ct, ("limit", limit));
     }
 
     /// <summary>Reads whether a source takes captures: null when absent, false when turned off.</summary>
-    internal static async Task<bool?> ReadSourceAvailabilityAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid contentSourceId, CancellationToken ct) =>
+    internal static async Task<bool?> ReadSourceAvailabilityAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid contentSourceId,
+        CancellationToken ct) =>
         (bool?)await connection.ScalarAsync(transaction,
             $"SELECT NOT {CatalogGate.ContentSourceOff} FROM scfd.content_source_settings s WHERE s.content_source_id=@source", ct,
             ("source", contentSourceId));
 
     /// <summary>Inserts a settled post of a kind, its base empty until its first capture resolves it.</summary>
-    internal static Task<int> InsertAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string kind, DateTimeOffset now,
-        DateTimeOffset? publishedAtUtc, CancellationToken ct) =>
+    internal static Task<int> InsertAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        string kind,
+        DateTimeOffset now,
+        DateTimeOffset? publishedAtUtc,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.posts(id,kind,state_since,first_seen_at,last_updated_at,dedup_state,published_at)
             VALUES(@id,@kind,@now,@now,@now,'settled',@published)
             """, ct, ("id", postId), ("kind", kind), ("now", now), ("published", publishedAtUtc?.ToUniversalTime()));
 
     /// <summary>Sets the post's publication time when it has none.</summary>
-    internal static Task<int> SetPublishedAtAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, DateTimeOffset publishedAtUtc,
+    internal static Task<int> SetPublishedAtAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        DateTimeOffset publishedAtUtc,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction,
             "UPDATE scfd.posts SET published_at=@published WHERE id=@id AND published_at IS NULL",
@@ -190,8 +219,19 @@ internal static class PostgresPostRepository
         """;
 
     /// <summary>Reads up to two posts a capture may be a copy of, unless the posts were kept apart.</summary>
-    internal static async Task<IReadOnlyList<Guid>> ReadDuplicateCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, byte[] urlKey,
-        string? originKey, string kind, bool isRich, byte[] contentHash, bool isTextRich, byte[] textHash, byte[] signature, string contactsJson, CancellationToken ct)
+    internal static async Task<IReadOnlyList<Guid>> ReadDuplicateCandidatesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        byte[] urlKey,
+        string? originKey,
+        string kind,
+        bool isRich,
+        byte[] contentHash,
+        bool isTextRich,
+        byte[] textHash,
+        byte[] signature,
+        string contactsJson,
+        CancellationToken ct)
     {
         return await connection.ListAsync(transaction, DuplicateCandidatesSql, reader => reader.GetGuid(0), ct,
             ("url", urlKey), ("origin", originKey), ("kind", kind),
@@ -200,8 +240,11 @@ internal static class PostgresPostRepository
     }
 
     /// <summary>Reads the readings of the post's live links, best source first: the link and its envelope.</summary>
-    internal static async Task<IReadOnlyList<(Guid LinkId, PostEnvelope Envelope)>> ReadReadingsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid postId, CancellationToken ct)
+    internal static async Task<IReadOnlyList<(Guid LinkId, PostEnvelope Envelope)>> ReadReadingsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        CancellationToken ct)
     {
         return await connection.ListAsync(transaction, """
             SELECT l.id,r.fields::text FROM scfd.post_links l JOIN scfd.content_source_settings s ON s.content_source_id=l.content_source_id
@@ -212,7 +255,11 @@ internal static class PostgresPostRepository
     }
 
     /// <summary>Reads whether the post's stored base equals the envelope.</summary>
-    internal static async Task<bool> IsBaseUnchangedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, PostEnvelope resolved,
+    internal static async Task<bool> IsBaseUnchangedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        PostEnvelope resolved,
         CancellationToken ct) =>
         await connection.ScalarAsync(transaction,
             "SELECT base=CAST(@base AS jsonb) FROM scfd.posts WHERE id=@post", ct,
@@ -220,7 +267,11 @@ internal static class PostgresPostRepository
 
     /// <summary>Rolls the post's state up from its checkable links; the state time moves with the state.</summary>
     /// <returns>The state the post had before.</returns>
-    internal static async Task<PostStatus> RollUpStateAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, DateTimeOffset now,
+    internal static async Task<PostStatus> RollUpStateAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        DateTimeOffset now,
         CancellationToken ct) =>
         Enum.Parse<PostStatus>((string)(await connection.ScalarAsync(transaction, """
             WITH rollup AS (SELECT CASE
@@ -233,9 +284,20 @@ internal static class PostgresPostRepository
             """, ct, ("post", postId), ("now", now)))!, true);
 
     /// <summary>Writes a resolved post and its text, and drops texts in a language their link has left.</summary>
-    internal static Task<int> WriteResolvedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, PostEnvelope resolved,
-        IReadOnlyDictionary<string, Guid> provenance, string kind, int bump, DateTimeOffset now, string matchText, byte[] textHash, byte[] signature,
-        Guid linkId, CancellationToken ct) =>
+    internal static Task<int> WriteResolvedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        PostEnvelope resolved,
+        IReadOnlyDictionary<string, Guid> provenance,
+        string kind,
+        int bump,
+        DateTimeOffset now,
+        string matchText,
+        byte[] textHash,
+        byte[] signature,
+        Guid linkId,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             UPDATE scfd.posts SET base=CAST(@base AS jsonb),field_prov=CAST(@prov AS jsonb),kind=@kind,
                 revision=revision+@bump,last_updated_at=@now,dedup_state='settled'
@@ -255,8 +317,11 @@ internal static class PostgresPostRepository
             ("hash", textHash), ("signature", signature), ("link", linkId));
 
     /// <summary>Reads a post's stored base and revision before a write changes them.</summary>
-    internal static async Task<(string Base, int Revision)?> ReadBaseAndRevisionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid postId, CancellationToken ct)
+    internal static async Task<(string Base, int Revision)?> ReadBaseAndRevisionAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction,
             "SELECT base::text,revision FROM scfd.posts WHERE id=@post",
@@ -274,8 +339,13 @@ internal static class PostgresPostRepository
     /// <param name="previous">The base and revision before the write; null for a post the write created.</param>
     /// <param name="now">The write's time.</param>
     /// <param name="ct">The token that cancels the call.</param>
-    internal static Task<int> RecordRevisionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        (string Base, int Revision)? previous, DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> RecordRevisionAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        (string Base, int Revision)? previous,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         // The updated field names come from PostgreSQL's jsonb comparison of the old and new base.
         connection.ExecuteAsync(transaction, $"""
             INSERT INTO scfd.post_revisions(post_id,revision,at,updated_fields,content_hash,prices_hash)

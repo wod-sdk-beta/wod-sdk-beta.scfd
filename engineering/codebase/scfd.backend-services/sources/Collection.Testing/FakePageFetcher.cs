@@ -32,7 +32,11 @@ public sealed class FakePageFetcher(IUtcClock clock) : IPageFetcher
     /// <param name="contentType">The page's media type.</param>
     /// <param name="statusCode">The HTTP status; 404 and 410 answer <see cref="FetchOutcomeType.Gone"/>.</param>
     /// <returns>The same fake.</returns>
-    public FakePageFetcher Page(Uri url, string body, string contentType = "text/html", int statusCode = 200)
+    public FakePageFetcher Page(
+        Uri url,
+        string body,
+        string contentType = "text/html",
+        int statusCode = 200)
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(body);
@@ -50,7 +54,10 @@ public sealed class FakePageFetcher(IUtcClock clock) : IPageFetcher
     /// <param name="outcome">The outcome the page answers.</param>
     /// <param name="retryAfter">The host's wait.</param>
     /// <returns>The same fake.</returns>
-    public FakePageFetcher Refuse(Uri url, FetchOutcomeType outcome, TimeSpan? retryAfter = null)
+    public FakePageFetcher Refuse(
+        Uri url,
+        FetchOutcomeType outcome,
+        TimeSpan? retryAfter = null)
     {
         ArgumentNullException.ThrowIfNull(url);
         lock (gate)
@@ -99,14 +106,21 @@ public sealed class FakePageFetcher(IUtcClock clock) : IPageFetcher
         }
     }
 
-    private FetchResponse Refusal(Uri url, FetchOutcomeType outcome, TimeSpan? retryAfter) => new()
+    private FetchResponse Refusal(
+        Uri url,
+        FetchOutcomeType outcome,
+        TimeSpan? retryAfter) => new()
     {
         OutcomeType = outcome, RetryAfter = retryAfter, Message = $"The fake answered {outcome}.",
         Document = outcome == FetchOutcomeType.Gone ? Document(url, 404, string.Empty, "text/html") : null,
         ResourceUsage = new FetchResourceUsage { Requests = 1 },
     };
 
-    private FetchedDocument Document(Uri url, int status, string body, string contentType) => new()
+    private FetchedDocument Document(
+        Uri url,
+        int status,
+        string body,
+        string contentType) => new()
     {
         RequestUrl = url, FinalUrl = url, StatusCode = status, ContentType = contentType, Charset = "utf-8",
         Body = Encoding.UTF8.GetBytes(body), FetchedAtUtc = clock.UtcNow,

@@ -15,7 +15,9 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Media;
 namespace Scfd.Infrastructure.Media.Handlers;
 
 internal sealed class ReadContentSourceAssetQueryHandler(
-    IRegistrationBroker registry, IValidator<ContentSourceAssetVariant> variants, IContentSourceAssetRepository? assets = null,
+    IRegistrationBroker registry,
+    IValidator<ContentSourceAssetVariant> variants,
+    IContentSourceAssetRepository? assets = null,
     IFileStoreBroker? files = null)
     : IQueryHandler<ReadContentSourceAssetQuery, AppResult<ContentSourceAssetDownload>>
 {

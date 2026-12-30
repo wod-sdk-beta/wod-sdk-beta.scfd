@@ -8,8 +8,12 @@ namespace WoD.Sdk.Beta.Be.Scfd.Module.Subjects;
 internal static partial class PostgresSubjectRepository
 {
     /// <summary>Reads open event subjects similar to a key by <paramref name="floor"/> or more, best first.</summary>
-    internal static async Task<List<(SubjectEntity Subject, double Score)>> ReadEventCandidatesAsync(NpgsqlConnection connection,
-        NpgsqlTransaction transaction, IReadOnlyList<string> keys, double floor, CancellationToken ct)
+    internal static async Task<List<(SubjectEntity Subject, double Score)>> ReadEventCandidatesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IReadOnlyList<string> keys,
+        double floor,
+        CancellationToken ct)
     {
         var candidates = new List<(SubjectEntity, double)>();
         float least = (float)Math.Max(0, floor - 0.2);
@@ -33,16 +37,24 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Whether an event is still open and as it was when a match was advised.</summary>
-    internal static async Task<bool> IsEventUnchangedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid subjectId,
-        DateTimeOffset version, CancellationToken ct) =>
+    internal static async Task<bool> IsEventUnchangedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid subjectId,
+        DateTimeOffset version,
+        CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.subjects WHERE id=@id AND subject_type='event'
                 AND merged_into IS NULL AND updated_at=@version
             """, ct, ("id", subjectId), ("version", version)) is not null;
 
     /// <summary>Reads open listings an ad's offer type, city and item numbers do not rule out, latest seen first.</summary>
-    internal static async Task<List<SubjectEntity>> ReadListingCandidatesAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        ListingFacts ad, SubjectOptions options, CancellationToken ct)
+    internal static async Task<List<SubjectEntity>> ReadListingCandidatesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ListingFacts ad,
+        SubjectOptions options,
+        CancellationToken ct)
     {
         var candidates = new List<SubjectEntity>();
         await using var command = connection.Command(transaction, $"""
@@ -62,7 +74,13 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads the open listing an ad's source and external key already offer on, or null.</summary>
-    internal static async Task<Guid?> ReadListingByLinkAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid? contentSourceId, string? externalKey, Guid postId, CancellationToken ct)
+    internal static async Task<Guid?> ReadListingByLinkAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid? contentSourceId,
+        string? externalKey,
+        Guid postId,
+        CancellationToken ct)
     {
         if (contentSourceId is null || externalKey is null)
             return null;
@@ -76,8 +94,12 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads which of <paramref name="subjectIds"/> hold an offer from <paramref name="authorKey"/>.</summary>
-    internal static async Task<HashSet<Guid>> ReadAuthoredAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        IReadOnlyCollection<Guid> subjectIds, string? authorKey, CancellationToken ct)
+    internal static async Task<HashSet<Guid>> ReadAuthoredAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IReadOnlyCollection<Guid> subjectIds,
+        string? authorKey,
+        CancellationToken ct)
     {
         var authored = new HashSet<Guid>();
 

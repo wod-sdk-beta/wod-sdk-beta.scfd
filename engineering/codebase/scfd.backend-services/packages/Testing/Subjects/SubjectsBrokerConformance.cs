@@ -150,7 +150,11 @@ public abstract class SubjectsBrokerConformance
     {
         const int year = 1952;
         var seen = DaysAgo(39);
-        SubjectSeed Of(int minute, SubjectType type, string domain, int held) => new()
+        SubjectSeed Of(
+            int minute,
+            SubjectType type,
+            string domain,
+            int held) => new()
         {
             Name = $"Filtered Fair {Guid.NewGuid():N}", SubjectType = type, PrimaryDomain = domain, SeenAtUtc = seen.AddMinutes(-minute),
             Occurrences = [Occurrence(Guid.NewGuid(), new DateOnly(held, 5, 1), OccurrenceStatus.Held, null)],
@@ -508,7 +512,12 @@ public abstract class SubjectsBrokerConformance
         return read.GoneAtUtc;
     }
 
-    private async Task ObserveAsync(ContentSourceModel source, string key, LinkSignalType signal, string reason, PostStatus expected) =>
+    private async Task ObserveAsync(
+        ContentSourceModel source,
+        string key,
+        LinkSignalType signal,
+        string reason,
+        PostStatus expected) =>
         (await Posts.ObserveLinkAsync(source.Id, new LinkObservation { ExternalKey = key, SignalType = signal, Reason = reason }))
             .ValueOrThrow().Status.Should().Be(expected);
 
@@ -527,7 +536,11 @@ public abstract class SubjectsBrokerConformance
             Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap) with { ContentPublisherKey = await Declarer.PublisherKeyAsync(handle) },
         })).ValueOrThrow();
 
-    private async Task<Guid> PostAsync(ContentSourceModel source, string key, string title, string? postedAt)
+    private async Task<Guid> PostAsync(
+        ContentSourceModel source,
+        string key,
+        string title,
+        string? postedAt)
     {
         title = $"{title} {run}";
         string url = $"https://{source.Url.IdnHost}/{key}";
@@ -591,13 +604,21 @@ public abstract class SubjectsBrokerConformance
     // On a whole second, which every store keeps as given.
     private DateTimeOffset DaysAgo(int days) => new(Clock.UtcNow.UtcDateTime.Date.AddDays(-days), TimeSpan.Zero);
 
-    private static OccurrenceModel Occurrence(Guid id, DateOnly starts, OccurrenceStatus status, OccurrencePlaceModel? place) => new()
+    private static OccurrenceModel Occurrence(
+        Guid id,
+        DateOnly starts,
+        OccurrenceStatus status,
+        OccurrencePlaceModel? place) => new()
     {
         Id = id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts, Ends = starts.AddDays(5), PrecisionLevel = DatePrecisionLevel.Day,
         CertaintyType = DateCertaintyType.Stated, Status = status, Place = place,
     };
 
-    private static SubjectRelationSeed Relation(Guid postId, Guid occurrenceId, SubjectRoleType role, DateTimeOffset at) =>
+    private static SubjectRelationSeed Relation(
+        Guid postId,
+        Guid occurrenceId,
+        SubjectRoleType role,
+        DateTimeOffset at) =>
         new() { PostId = postId, OccurrenceId = occurrenceId, RoleType = role, BoundAtUtc = at };
 
     private static AppError Error<T>(Result<T> result) where T : notnull =>
@@ -608,6 +629,15 @@ public abstract class SubjectsBrokerConformance
         Error(result).Should().BeOfType<ValidationError>().Which.Failures.Select(failure => $"{failure.Property} {failure.Code}").Should()
             .ContainSingle().Which.Should().BeEquivalentTo(field);
 
-    private sealed record Context(ContentSourceModel ContentSourceA, ContentSourceModel ContentSourceB, Guid Visa, Guid Fair, Dictionary<int, Guid> Occurrences,
-        Guid AnnounceA, Guid ReportB, Guid ReturnA, Guid HistoryB, Guid TeaserA);
+    private sealed record Context(
+        ContentSourceModel ContentSourceA,
+        ContentSourceModel ContentSourceB,
+        Guid Visa,
+        Guid Fair,
+        Dictionary<int, Guid> Occurrences,
+        Guid AnnounceA,
+        Guid ReportB,
+        Guid ReturnA,
+        Guid HistoryB,
+        Guid TeaserA);
 }

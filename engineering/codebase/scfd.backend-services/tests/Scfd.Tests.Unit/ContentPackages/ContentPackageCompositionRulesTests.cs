@@ -205,7 +205,10 @@ public sealed class ContentPackageCompositionRulesTests
     [Theory]
     [InlineData(false, "MultipleSourceEnums", "ForeignSource")]
     [InlineData(true, "ForeignSource", "MultipleSourceEnums")]
-    public void Validate_ShouldRejectASourceThatTwoPackagesBindToDifferentEnums_InDeclarationOrder(bool reversed, string first, string second)
+    public void Validate_ShouldRejectASourceThatTwoPackagesBindToDifferentEnums_InDeclarationOrder(
+        bool reversed,
+        string first,
+        string second)
     {
         var other = Package(["afisha"], [("afisha_website", "afisha")], Binding<AfishaLikeCategoryType>("olx_uz_website"));
 
@@ -305,7 +308,9 @@ public sealed class ContentPackageCompositionRulesTests
 
     private static ContentPackageDeclaration AfishaLike() => Package(["afisha"], [("afisha_website", "afisha")]);
 
-    private static ContentPackageDeclaration Package(string[] publishers, (string Key, string Publisher)[] sources,
+    private static ContentPackageDeclaration Package(
+        string[] publishers,
+        (string Key, string Publisher)[] sources,
         params ContentSourceCategoryBinding[] bindings) =>
         SyncSamples.Package([.. publishers.Select(key => SyncSamples.Publisher(key))],
             [.. sources.Select(source => SyncSamples.Source(source.Key, source.Publisher))], bindings);

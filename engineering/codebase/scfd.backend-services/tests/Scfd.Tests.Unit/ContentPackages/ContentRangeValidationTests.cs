@@ -233,7 +233,8 @@ public sealed class ContentRangeValidationTests
     [InlineData((RangeProcessingMethod)42, RangeProcessingMethod.Atomic)]
     [InlineData(RangeProcessingMethod.Atomic, (RangeProcessingMethod)42)]
     public async Task UpsertRangeAsync_ShouldRejectAnUnknownMethod_BeforeInspectingTheInput(
-        RangeProcessingMethod validation, RangeProcessingMethod write)
+        RangeProcessingMethod validation,
+        RangeProcessingMethod write)
     {
         var options = new UpsertRangeOptions { ValidationProcessingMethod = validation, WriteProcessingMethod = write };
 
@@ -408,21 +409,26 @@ public sealed class ContentRangeValidationTests
         new(null!, Publishers, new UtcClock(TimeProvider.System), NullLogger<PostgresContentPublisherRepository>.Instance);
 
     private static RangeValidation Validate(
-        IReadOnlyList<ContentPublisherEntity> rows, IValidator<ContentPublisherEntity> validator,
-        UpsertRangeOptions options = default, CancellationToken cancellationToken = default) =>
+        IReadOnlyList<ContentPublisherEntity> rows,
+        IValidator<ContentPublisherEntity> validator,
+        UpsertRangeOptions options = default,
+        CancellationToken cancellationToken = default) =>
         UpsertRangeValidator.Validate<ContentPublisherEntity, Guid, OrganizationKey>(
             rows, validator, static row => row.Key, nameof(ContentPublisherEntity.Key), static _ => null, options,
             cancellationToken);
 
     private static RangeValidation Validate(
-        IReadOnlyList<ContentSourceEntity> rows, IValidator<ContentSourceEntity> validator,
+        IReadOnlyList<ContentSourceEntity> rows,
+        IValidator<ContentSourceEntity> validator,
         UpsertRangeOptions options = default) =>
         UpsertRangeValidator.Validate<ContentSourceEntity, Guid, ContentSourceKey>(
             rows, validator, static row => row.Key, nameof(ContentSourceEntity.Key), static _ => null, options);
 
     private static RangeValidation Validate(
-        IReadOnlyList<ContentSourceCategoryEntity> rows, IValidator<ContentSourceCategoryEntity> validator,
-        Func<ContentSourceCategoryEntity, FieldError?> rowErrorOf, UpsertRangeOptions options = default) =>
+        IReadOnlyList<ContentSourceCategoryEntity> rows,
+        IValidator<ContentSourceCategoryEntity> validator,
+        Func<ContentSourceCategoryEntity, FieldError?> rowErrorOf,
+        UpsertRangeOptions options = default) =>
         UpsertRangeValidator.Validate<ContentSourceCategoryEntity, Guid, (ContentSourceKey, string)>(
             rows, validator, static row => (row.ContentSourceKey, row.ExternalKey),
             nameof(ContentSourceCategoryEntity.ExternalKey), rowErrorOf, options);

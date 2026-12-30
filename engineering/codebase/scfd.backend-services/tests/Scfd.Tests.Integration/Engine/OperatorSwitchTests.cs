@@ -75,7 +75,10 @@ public sealed class OperatorSwitchTests
 
         (await PipelinePlanSnapshot.RowsAsync(host.ConnectionString)).Should().Be(rows);
 
-        async Task<AppError> RefusedAsync(Guid pipelineId, WorkType type, Func<ScheduleDeclaration, ScheduleDeclaration> change)
+        async Task<AppError> RefusedAsync(
+            Guid pipelineId,
+            WorkType type,
+            Func<ScheduleDeclaration, ScheduleDeclaration> change)
         {
             using var scope = host.Services.CreateScope();
 
@@ -127,7 +130,10 @@ public sealed class OperatorSwitchTests
     };
 
     /// <summary>Saves one row as its operator does: a stage through the stage save, any other kind as the verb.</summary>
-    private static async Task SaveAsync(EngineHost host, Guid pipelineId, ScheduleDeclaration row)
+    private static async Task SaveAsync(
+        EngineHost host,
+        Guid pipelineId,
+        ScheduleDeclaration row)
     {
         if (row.Stage is null)
         {
@@ -142,19 +148,29 @@ public sealed class OperatorSwitchTests
         (await scope.ServiceProvider.GetRequiredService<PipelineStages>().SaveAsync(pipeline, source, row, seedOnly: false, CancellationToken.None)).ValueOrThrow();
     }
 
-    private static async Task ChangeAsync(EngineHost host, Guid pipelineId, WorkType type, Func<ScheduleDeclaration, ScheduleDeclaration> change)
+    private static async Task ChangeAsync(
+        EngineHost host,
+        Guid pipelineId,
+        WorkType type,
+        Func<ScheduleDeclaration, ScheduleDeclaration> change)
     {
         using var scope = host.Services.CreateScope();
         (await scope.ServiceProvider.GetRequiredService<IPipelineScheduleService>().ChangeAsync(pipelineId, type, change)).Should().BeOfType<Result.Success>();
     }
 
-    private static async Task TurnOnAsync(EngineHost host, Guid pipelineId, ScheduleDeclaration row)
+    private static async Task TurnOnAsync(
+        EngineHost host,
+        Guid pipelineId,
+        ScheduleDeclaration row)
     {
         using var scope = host.Services.CreateScope();
         (await scope.ServiceProvider.GetRequiredService<IPipelineScheduleService>().TurnOnAsync(pipelineId, [row])).Should().BeOfType<Result.Success>();
     }
 
-    private static async Task<ScheduleModel?> RowAsync(EngineHost host, Guid pipelineId, WorkType type)
+    private static async Task<ScheduleModel?> RowAsync(
+        EngineHost host,
+        Guid pipelineId,
+        WorkType type)
     {
         using var scope = host.Services.CreateScope();
 

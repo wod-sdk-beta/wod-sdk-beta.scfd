@@ -44,7 +44,10 @@ public abstract class PostDeliveryBrokerConformance
     /// <param name="contentSourceId">The pipeline's source.</param>
     /// <param name="pipelineId">The pipeline.</param>
     /// <param name="type">What the run did.</param>
-    protected abstract Task<Guid> AddRunAsync(Guid contentSourceId, Guid pipelineId, WorkType type);
+    protected abstract Task<Guid> AddRunAsync(
+        Guid contentSourceId,
+        Guid pipelineId,
+        WorkType type);
     /// <summary>Stores a tag answer for a post, as the tag pass does.</summary>
     /// <param name="postId">The post.</param>
     protected abstract Task AnswerTagsAsync(Guid postId);
@@ -167,7 +170,11 @@ public abstract class PostDeliveryBrokerConformance
     {
         var context = await ContextAsync();
         string text = $"The community choir rehearses in the old library hall and welcomes new voices of any age. {run}";
-        async Task<Guid> SaveAsync(string key, string day = "2026-11-05", decimal price = 500, string phone = "+998901112233") =>
+        async Task<Guid> SaveAsync(
+            string key,
+            string day = "2026-11-05",
+            decimal price = 500,
+            string phone = "+998901112233") =>
             (await Posts.SaveCaptureAsync(context.ContentSource, null, Capture(key) with { ContentProjection = text }, Envelope(text) with
             {
                 Dates = [new() { RoleType = DateRoleType.Start, Value = day, PrecisionLevel = DatePrecisionLevel.Day }],
@@ -1173,7 +1180,10 @@ public abstract class PostDeliveryBrokerConformance
         };
     }
 
-    private async Task<Guid> SubscribeAsync(Siblings siblings, Guid pipeline, BackfillModeType backfill) =>
+    private async Task<Guid> SubscribeAsync(
+        Siblings siblings,
+        Guid pipeline,
+        BackfillModeType backfill) =>
         (await Delivery.SubscribeAsync(new SubscriptionDeclaration
         {
             TenantId = siblings.Tenant, PipelineId = pipeline, BackfillModeType = backfill,
@@ -1181,7 +1191,11 @@ public abstract class PostDeliveryBrokerConformance
         })).ValueOrThrow().Id;
 
     /// <summary>Saves a capture as a capture run of the pipeline does.</summary>
-    private async Task<CaptureSaveResult> FindAsync(Siblings siblings, Guid pipeline, Capture capture, string title) =>
+    private async Task<CaptureSaveResult> FindAsync(
+        Siblings siblings,
+        Guid pipeline,
+        Capture capture,
+        string title) =>
         (await Posts.SaveCaptureAsync(siblings.ContentSource, await AddRunAsync(siblings.ContentSource, pipeline, WorkType.Capture), capture, Envelope(title))).ValueOrThrow();
 
     private async Task<Context> ContextAsync()
@@ -1202,7 +1216,11 @@ public abstract class PostDeliveryBrokerConformance
     }
 
     // A long transaction anywhere on the server holds new events back, so a busy machine needs longer than the events do.
-    private async Task<CursorPage<DeliveryEvent>> PollAsync(Guid subscriptionId, Func<CursorPage<DeliveryEvent>, bool> ready, string? cursor = null, int limit = 100)
+    private async Task<CursorPage<DeliveryEvent>> PollAsync(
+        Guid subscriptionId,
+        Func<CursorPage<DeliveryEvent>, bool> ready,
+        string? cursor = null,
+        int limit = 100)
     {
         var elapsed = System.Diagnostics.Stopwatch.StartNew();
         while (true)
@@ -1255,6 +1273,16 @@ public abstract class PostDeliveryBrokerConformance
         public bool ShouldIgnoreTagOnlyUpdate => true;
     }
 
-    private sealed record Context(Guid Tenant, Guid ContentSource, Guid Pipeline);
-    private sealed record Siblings(Guid Tenant, Guid ContentSource, string Host, Guid First, Guid Second, Guid FirstSubscription, Guid SecondSubscription);
+    private sealed record Context(
+        Guid Tenant,
+        Guid ContentSource,
+        Guid Pipeline);
+    private sealed record Siblings(
+        Guid Tenant,
+        Guid ContentSource,
+        string Host,
+        Guid First,
+        Guid Second,
+        Guid FirstSubscription,
+        Guid SecondSubscription);
 }

@@ -66,7 +66,10 @@ internal enum ListingType
 }
 
 /// <summary>Represents the advertised use and physical level of the space.</summary>
-internal sealed record ListingSpace(ListingSpaceUseType? UseType, ListingSpaceLevel? Level, ListingCommercialType? CommercialType,
+internal sealed record ListingSpace(
+    ListingSpaceUseType? UseType,
+    ListingSpaceLevel? Level,
+    ListingCommercialType? CommercialType,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LevelEvidence = null);
 
 /// <summary>Refers to the use of the offered space as the ad describes it.</summary>
@@ -108,7 +111,12 @@ internal enum ListingOfferType
 }
 
 /// <summary>Represents the asking price as written: its period, negotiability and quote.</summary>
-internal sealed record ListingAsk(decimal Amount, ListingCurrencyType CurrencyType, ListingAskPeriodType? PeriodType, bool Negotiable, string Evidence)
+internal sealed record ListingAsk(
+    decimal Amount,
+    ListingCurrencyType CurrencyType,
+    ListingAskPeriodType? PeriodType,
+    bool Negotiable,
+    string Evidence)
 {
     /// <summary>Gets the area basis of an explicitly quoted rate per square metre.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -143,7 +151,10 @@ internal sealed record ListingItem(
     string? Building);
 
 /// <summary>Represents the unit's areas in square metres.</summary>
-internal sealed record ListingAreas(decimal? Total, decimal? Living, decimal? Kitchen);
+internal sealed record ListingAreas(
+    decimal? Total,
+    decimal? Living,
+    decimal? Kitchen);
 
 /// <summary>Represents the unit's bathrooms: how many and how they are arranged.</summary>
 internal sealed record ListingBathrooms(int? Count, ListingBathroomType? Type);
@@ -241,10 +252,16 @@ internal enum ListingNearbyAmenityType
 }
 
 /// <summary>Represents where the offer is.</summary>
-internal sealed record ListingLocation(string? District, string? City, string? Address);
+internal sealed record ListingLocation(
+    string? District,
+    string? City,
+    string? Address);
 
 /// <summary>Represents one named place the post points to: its type, name as written and quote.</summary>
-internal sealed record ListingLandmark(ListingLandmarkType Type, string Name, string Evidence);
+internal sealed record ListingLandmark(
+    ListingLandmarkType Type,
+    string Name,
+    string Evidence);
 
 /// <summary>Refers to a kind of place, a subset of the usual housing landmark types plus <c>street</c>.</summary>
 internal enum ListingLandmarkType
@@ -313,16 +330,27 @@ internal enum ListingUtilitiesBillingType { Included, Separate, Partial, Unsure 
 internal sealed record ListingDuration(decimal Count, ListingDurationUnitType UnitType);
 
 /// <summary>Represents a deposit: an amount in a currency, or a multiple of the rent.</summary>
-internal sealed record ListingDeposit(decimal? Amount, ListingCurrencyType? CurrencyType, decimal? RentMultiple);
+internal sealed record ListingDeposit(
+    decimal? Amount,
+    ListingCurrencyType? CurrencyType,
+    decimal? RentMultiple);
 
 /// <summary>Represents advance rent: an amount, a multiple of the rent, or a duration.</summary>
-internal sealed record ListingAdvance(decimal? Amount, ListingCurrencyType? CurrencyType, decimal? RentMultiple, ListingDuration? Duration);
+internal sealed record ListingAdvance(
+    decimal? Amount,
+    ListingCurrencyType? CurrencyType,
+    decimal? RentMultiple,
+    ListingDuration? Duration);
 
 /// <summary>Represents how utilities are billed.</summary>
 internal sealed record ListingUtilities(ListingUtilitiesBillingType BillingType);
 
 /// <summary>Represents a commission: an amount, a percent or a multiple of the rent; none for an unsized one.</summary>
-internal sealed record ListingCommission(decimal? Amount, ListingCurrencyType? CurrencyType, decimal? Percent, decimal? RentMultiple);
+internal sealed record ListingCommission(
+    decimal? Amount,
+    ListingCurrencyType? CurrencyType,
+    decimal? Percent,
+    decimal? RentMultiple);
 
 /// <summary>Represents a listing's rental terms and their evidence.</summary>
 internal sealed record ListingRentalTerms(

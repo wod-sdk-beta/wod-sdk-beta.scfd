@@ -366,7 +366,10 @@ public sealed class PipelineLockOrderTests
         return await scope.ServiceProvider.GetRequiredService<ScfdEngine>().ClaimAsync(pool, CancellationToken.None);
     }
 
-    private static async Task StartAsync(EngineHost host, Guid pipeline, WorkType type)
+    private static async Task StartAsync(
+        EngineHost host,
+        Guid pipeline,
+        WorkType type)
     {
         using var scope = host.Services.CreateScope();
         EngineHost.Data(await scope.ServiceProvider.GetRequiredService<IRunBroker>().StartAsync(pipeline, type));

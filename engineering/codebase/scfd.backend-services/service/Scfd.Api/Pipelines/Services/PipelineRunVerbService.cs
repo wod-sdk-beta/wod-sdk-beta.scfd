@@ -14,7 +14,11 @@ internal static class PipelineRunVerbService
 {
     private const int ActiveRunScan = 200;
 
-    internal static async Task<object> QueueAsync(IRunBroker runs, PipelinesRequest request, bool isWorkerEnabled, TextWriter error,
+    internal static async Task<object> QueueAsync(
+        IRunBroker runs,
+        PipelinesRequest request,
+        bool isWorkerEnabled,
+        TextWriter error,
         CancellationToken ct)
     {
         var pipelineId = request.Pipeline!.Value;
@@ -44,7 +48,11 @@ internal static class PipelineRunVerbService
     }
 
     /// <summary>Cancels a queued, running or paused run; a finished one is refused.</summary>
-    internal static async Task<object> CancelAsync(IRunBroker runs, PipelinesRequest request, TextWriter error, CancellationToken ct)
+    internal static async Task<object> CancelAsync(
+        IRunBroker runs,
+        PipelinesRequest request,
+        TextWriter error,
+        CancellationToken ct)
     {
         var runId = request.RunId!.Value;
         var before = (await runs.GetAsync(runId, ct)).ValueOrRefuse();
@@ -69,7 +77,11 @@ internal static class PipelineRunVerbService
     }
 
     /// <summary>Pauses a pipeline as the operator, or resumes one the operator paused.</summary>
-    internal static async Task<object> PauseAsync(IRunBroker runs, PipelinesRequest request, TextWriter error, CancellationToken ct)
+    internal static async Task<object> PauseAsync(
+        IRunBroker runs,
+        PipelinesRequest request,
+        TextWriter error,
+        CancellationToken ct)
     {
         var pipelineId = request.Pipeline!.Value;
         var pipeline = (await runs.SetPausedAsync(pipelineId, request.Command == "pause", ct)).ValueOrRefuse();
@@ -81,7 +93,10 @@ internal static class PipelineRunVerbService
     }
 
     /// <summary>Lists every queued, running and paused run, oldest first, in one read-only query.</summary>
-    internal static async Task<object> ActiveAsync(IServiceProvider services, TextWriter error, CancellationToken ct)
+    internal static async Task<object> ActiveAsync(
+        IServiceProvider services,
+        TextWriter error,
+        CancellationToken ct)
     {
         var now = services.GetRequiredService<IUtcClock>().UtcNow;
         var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);

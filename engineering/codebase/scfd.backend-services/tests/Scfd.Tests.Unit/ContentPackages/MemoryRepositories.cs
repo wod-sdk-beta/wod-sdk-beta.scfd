@@ -138,7 +138,9 @@ internal abstract class MemoryRepository<T> : IReadRepository<T, Guid>, ICreateR
 
     /// <summary>Validates the range with the rules the store applies.</summary>
     protected abstract RangeValidation Validate(
-        IReadOnlyList<T> entities, UpsertRangeOptions options, CancellationToken cancellationToken);
+        IReadOnlyList<T> entities,
+        UpsertRangeOptions options,
+        CancellationToken cancellationToken);
 
     /// <summary>Checks whether a proposed row targets a stored one.</summary>
     protected abstract bool HasSameKey(T stored, T proposed);
@@ -159,7 +161,9 @@ internal sealed class MemoryContentPublisherRepository : MemoryRepository<Conten
         Task.FromResult(Detached(Rows.SingleOrDefault(row => row.Key == key)));
 
     protected override RangeValidation Validate(
-        IReadOnlyList<ContentPublisherEntity> entities, UpsertRangeOptions options, CancellationToken cancellationToken) =>
+        IReadOnlyList<ContentPublisherEntity> entities,
+        UpsertRangeOptions options,
+        CancellationToken cancellationToken) =>
         UpsertRangeValidator.Validate<ContentPublisherEntity, Guid, OrganizationKey>(
             entities, new FluentValidationAdapter<ContentPublisherEntity>([new ContentPublisherValidator()]), static row => row.Key,
             nameof(ContentPublisherEntity.Key), static _ => null, options, cancellationToken);
@@ -181,7 +185,9 @@ internal sealed class MemoryContentPublisherRepository : MemoryRepository<Conten
 internal sealed class MemoryContentSourceRepository : MemoryRepository<ContentSourceEntity>, IContentSourceRepository
 {
     protected override RangeValidation Validate(
-        IReadOnlyList<ContentSourceEntity> entities, UpsertRangeOptions options, CancellationToken cancellationToken) =>
+        IReadOnlyList<ContentSourceEntity> entities,
+        UpsertRangeOptions options,
+        CancellationToken cancellationToken) =>
         UpsertRangeValidator.Validate<ContentSourceEntity, Guid, ContentSourceKey>(
             entities, new FluentValidationAdapter<ContentSourceEntity>([new ContentSourceValidator()]), static row => row.Key,
             nameof(ContentSourceEntity.Key), static _ => null, options, cancellationToken);
@@ -222,7 +228,9 @@ internal sealed class MemoryContentSourceCategoryRepository : MemoryRepository<C
 
     // The fake holds no model, so it accepts every closed category type.
     protected override RangeValidation Validate(
-        IReadOnlyList<ContentSourceCategoryEntity> entities, UpsertRangeOptions options, CancellationToken cancellationToken) =>
+        IReadOnlyList<ContentSourceCategoryEntity> entities,
+        UpsertRangeOptions options,
+        CancellationToken cancellationToken) =>
         UpsertRangeValidator.Validate<ContentSourceCategoryEntity, Guid, (ContentSourceKey, string)>(
             entities, new FluentValidationAdapter<ContentSourceCategoryEntity>([new ContentSourceCategoryValidator()]),
             static row => (row.ContentSourceKey, row.ExternalKey), nameof(ContentSourceCategoryEntity.ExternalKey),
@@ -253,7 +261,9 @@ internal sealed class MemoryContentPublisherTextRepository : IContentPublisherTe
         Task.FromResult<IReadOnlyList<ContentPublisherTextModel>>([.. Rows]);
 
     /// <inheritdoc />
-    public Task ReplaceAsync(IReadOnlyCollection<Guid> contentPublisherIds, IReadOnlyCollection<ContentPublisherTextModel> texts,
+    public Task ReplaceAsync(
+        IReadOnlyCollection<Guid> contentPublisherIds,
+        IReadOnlyCollection<ContentPublisherTextModel> texts,
         CancellationToken cancellationToken = default)
     {
         Rows.RemoveAll(row => contentPublisherIds.Contains(row.ContentPublisherId));

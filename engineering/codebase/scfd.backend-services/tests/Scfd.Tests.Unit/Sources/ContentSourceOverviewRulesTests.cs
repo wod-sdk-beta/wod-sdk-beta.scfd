@@ -39,7 +39,10 @@ public sealed class ContentSourceOverviewRulesTests
     [InlineData(true, 0, RunStatus.Completed)]
     [InlineData(false, 3, RunStatus.Completed)]
     [InlineData(false, 0, RunStatus.Failed)]
-    public void State_ShouldNeedAttention_WhenTheHostIsPausedFailingOrTheLastPostFollowUpCaptureFailed(bool paused, int failures, RunStatus last)
+    public void State_ShouldNeedAttention_WhenTheHostIsPausedFailingOrTheLastPostFollowUpCaptureFailed(
+        bool paused,
+        int failures,
+        RunStatus last)
     {
         var health = Calm with { PausedUntil = paused ? Now.AddMinutes(5) : null, ConsecutiveFailures = failures };
 

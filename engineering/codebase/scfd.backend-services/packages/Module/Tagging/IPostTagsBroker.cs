@@ -12,7 +12,10 @@ public interface IPostTagsBroker
     /// <param name="dryRun">Whether to skip storing the answer and the write-back.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The run; a failure for a missing post, a source that refuses AI, or no AI runner.</returns>
-    Task<Result<PostTagsRunModel>> RunAsync(Guid postId, bool dryRun = false, CancellationToken cancellationToken = default);
+    Task<Result<PostTagsRunModel>> RunAsync(
+        Guid postId,
+        bool dryRun = false,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Queues stored posts whose current title and text have no done answer.</summary>
     /// <remarks>Request 1–100,000 posts. The most recently changed posts are queued first.</remarks>

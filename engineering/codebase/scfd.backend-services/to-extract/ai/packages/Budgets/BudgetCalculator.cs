@@ -26,7 +26,10 @@ internal static class BudgetCalculator
     /// <param name="spentMicroUsd">The spend in the window.</param>
     /// <param name="limitMicroUsd">The hard cap, or none.</param>
     /// <param name="softMicroUsd">The soft threshold, or none.</param>
-    internal static BudgetStatus Classify(long spentMicroUsd, long? limitMicroUsd, long? softMicroUsd)
+    internal static BudgetStatus Classify(
+        long spentMicroUsd,
+        long? limitMicroUsd,
+        long? softMicroUsd)
     {
         if (limitMicroUsd is not { } limit)
             return BudgetStatus.Off;
@@ -41,7 +44,10 @@ internal static class BudgetCalculator
     /// <param name="window">The window.</param>
     /// <param name="now">The time of the reading.</param>
     /// <returns>The projected spend; none for a window with no end, or before any time has passed in it.</returns>
-    internal static long? Projection(long spentMicroUsd, BudgetWindow window, DateTimeOffset now)
+    internal static long? Projection(
+        long spentMicroUsd,
+        BudgetWindow window,
+        DateTimeOffset now)
     {
         if (window.End is not { } end || now <= window.Start)
             return null;
@@ -76,8 +82,10 @@ internal static class BudgetCalculator
     /// <param name="rows">The window's attempts and cost per use case and model.</param>
     /// <param name="firstPrices">When each model's first price takes effect.</param>
     /// <param name="now">The time of the reading.</param>
-    internal static IReadOnlyList<(string Model, long Calls)> Unpriced(IEnumerable<BudgetUsageModel> rows,
-        IReadOnlyDictionary<string, DateTimeOffset> firstPrices, DateTimeOffset now) =>
+    internal static IReadOnlyList<(string Model, long Calls)> Unpriced(
+        IEnumerable<BudgetUsageModel> rows,
+        IReadOnlyDictionary<string, DateTimeOffset> firstPrices,
+        DateTimeOffset now) =>
         [.. rows.Where(row => !firstPrices.TryGetValue(row.Model, out var from) || from > now).GroupBy(row => row.Model)
             .Select(model => (model.Key, model.Sum(row => row.Attempts)))];
 
@@ -111,7 +119,10 @@ internal static class BudgetCalculator
     /// <param name="options">The guard's settings.</param>
     /// <param name="now">The time of the reading.</param>
     /// <param name="rows">The window's attempts and cost per use case and model.</param>
-    internal static BudgetReading Compose(ProcessingBudgetOptions options, DateTimeOffset now, IReadOnlyList<BudgetUsageModel> rows)
+    internal static BudgetReading Compose(
+        ProcessingBudgetOptions options,
+        DateTimeOffset now,
+        IReadOnlyList<BudgetUsageModel> rows)
     {
         var window = Window(options, now);
         long spent = rows.Sum(row => row.CostMicroUsd);

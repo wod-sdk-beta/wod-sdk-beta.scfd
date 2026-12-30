@@ -12,5 +12,15 @@ namespace WoD.Sdk.Beta.Be.Scfd.Runs;
 /// <param name="Elapsed">The durations of the ended operations, added up.</param>
 /// <param name="StartedAtUtc">When the first operation began.</param>
 /// <param name="FinishedAtUtc">When the last operation ended; null while one runs.</param>
-public sealed record RunStepModel(string Key, int Completed, int Failed, int Skipped, int Running, int Interrupted,
-    long? Input, long? Output, TimeSpan Elapsed, DateTimeOffset StartedAtUtc, DateTimeOffset? FinishedAtUtc);
+public sealed record RunStepModel(
+    string Key,
+    int Completed,
+    int Failed,
+    int Skipped,
+    int Running,
+    int Interrupted,
+    long? Input,
+    long? Output,
+    TimeSpan Elapsed,
+    DateTimeOffset StartedAtUtc,
+    DateTimeOffset? FinishedAtUtc);

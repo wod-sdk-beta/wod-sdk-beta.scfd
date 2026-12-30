@@ -16,8 +16,13 @@ internal static class PipelineReportVerbService
 {
     private const int DefaultRuns = 5;
 
-    internal static async Task<object> ShowAsync(IRegistrationBroker registry, IRunBroker runs, PipelineAutoOff autoOff,
-        IServiceProvider services, PipelinesRequest request, CancellationToken ct)
+    internal static async Task<object> ShowAsync(
+        IRegistrationBroker registry,
+        IRunBroker runs,
+        PipelineAutoOff autoOff,
+        IServiceProvider services,
+        PipelinesRequest request,
+        CancellationToken ct)
     {
         var pipelineId = request.Pipeline!.Value;
         var pipeline = (await registry.GetPipelineAsync(pipelineId, ct)).ValueOrRefuse();
@@ -61,7 +66,10 @@ internal static class PipelineReportVerbService
     }
 
     /// <summary>Reads the pipeline's runs of the last 24 hours in one read-only query.</summary>
-    private static async Task<object> ReadLast24hAsync(IServiceProvider services, Guid pipelineId, CancellationToken ct)
+    private static async Task<object> ReadLast24hAsync(
+        IServiceProvider services,
+        Guid pipelineId,
+        CancellationToken ct)
     {
         var since = services.GetRequiredService<IUtcClock>().UtcNow.UtcDateTime.AddHours(-24);
         var dataSource = services.GetRequiredKeyedService<NpgsqlDataSource>(ScfdModuleConstants.ServiceKey);

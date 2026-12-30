@@ -90,7 +90,10 @@ public sealed class ContentPackageSyncHostsTests
     }
 
     /// <summary>Reads every column of a source's pipeline, schedules, runs, work items and settings as one text.</summary>
-    private static async Task<string> RowsOfAsync(string connectionString, Guid pipelineId, Guid contentSourceId)
+    private static async Task<string> RowsOfAsync(
+        string connectionString,
+        Guid pipelineId,
+        Guid contentSourceId)
     {
         List<string> tables = [];
         foreach (var (table, column, id) in new[]

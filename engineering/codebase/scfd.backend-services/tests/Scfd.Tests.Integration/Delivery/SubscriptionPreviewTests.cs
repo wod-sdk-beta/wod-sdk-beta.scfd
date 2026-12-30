@@ -283,7 +283,12 @@ public sealed class SubscriptionPreviewTests
         await using var host = await PostExtractionTests.StartAsync(true, services => services.AddScfdSubscriptionPreview().AddScfdSubscriptionOperations(),
             PostExtractionTests.Want("event", "style-fashion"));
         var manual = await host.ContentSourceAsync("manual.uz");
-        async Task<Guid> TaggedAsync(string key, string type, string node, Guid source, string domain)
+        async Task<Guid> TaggedAsync(
+            string key,
+            string type,
+            string node,
+            Guid source,
+            string domain)
         {
             var post = (await host.SaveAsync(key, $"Title {key}", $"Text {key}.", source, domain)).Post.Id;
             host.Caller.Enqueue(ScriptedAiModelCaller.Answer(TagsHost.Answer(type, [new { node, primary = true }])));
@@ -338,7 +343,10 @@ public sealed class SubscriptionPreviewTests
     };
 
     /// <summary>Lists the Layer 1 tags an answer writes: type, domain nodes with ancestors, topics.</summary>
-    private static IReadOnlyList<string> TagsFor(string? type, string domain, params string[] topics) =>
+    private static IReadOnlyList<string> TagsFor(
+        string? type,
+        string domain,
+        params string[] topics) =>
     [
         .. type is null ? [] : new[] { "type:" + type },
         .. PostTagsOverlay.Lineage(domain).Select(node => "domain:" + node),
@@ -349,7 +357,11 @@ public sealed class SubscriptionPreviewTests
         result.Should().BeOfType<Result<SubscriptionPreviewModel>.Failure>().Which.Error.Type.Should().Be(type);
 
     /// <summary>The module wired as a Form 1 consumer wires it, with the preview, over a fresh database.</summary>
-    private sealed class PreviewHost(ServiceProvider services, AsyncServiceScope scope, TestDatabase database, FakeTimeProvider clock) : IAsyncDisposable
+    private sealed class PreviewHost(
+        ServiceProvider services,
+        AsyncServiceScope scope,
+        TestDatabase database,
+        FakeTimeProvider clock) : IAsyncDisposable
     {
         internal FakeTimeProvider Clock { get; } = clock;
         internal IPostBroker Posts => scope.ServiceProvider.GetRequiredService<IPostBroker>();
@@ -384,14 +396,23 @@ public sealed class SubscriptionPreviewTests
         internal SubscriptionPreviewRequest Request(SubscriptionSelector selector) =>
             new() { TenantId = TenantId, Selector = selector };
 
-        internal async Task<Guid> ContentSourceAsync(string handle, string? name = null, string? publisher = null) =>
+        internal async Task<Guid> ContentSourceAsync(
+            string handle,
+            string? name = null,
+            string? publisher = null) =>
             (await Registry.Declarer().DeclareContentSourceAsync(new ContentSourceRegistration
             {
                 Spec = ContentSourceSpecs.Web(handle, ContentSourceReadMethod.Sitemap, name) with { ContentPublisherKey = await Registry.Declarer().PublisherKeyAsync(publisher ?? handle) },
             })).ValueOrThrow().Id;
 
         /// <summary>Saves a capture with Layer 1 tags; one <paramref name="origin"/> is one post.</summary>
-        internal async Task<Guid> SeedAsync(Guid contentSourceId, string key, string title, PostType kind, IReadOnlyList<string>? tags = null, string? titleEn = null,
+        internal async Task<Guid> SeedAsync(
+            Guid contentSourceId,
+            string key,
+            string title,
+            PostType kind,
+            IReadOnlyList<string>? tags = null,
+            string? titleEn = null,
             string? origin = null)
         {
             var capture = new Capture
@@ -406,7 +427,12 @@ public sealed class SubscriptionPreviewTests
             return saved.Post.Id;
         }
 
-        internal static PostEnvelope Envelope(string title, string text, PostType kind, IReadOnlyList<string> tags, string? titleEn) => new()
+        internal static PostEnvelope Envelope(
+            string title,
+            string text,
+            PostType kind,
+            IReadOnlyList<string> tags,
+            string? titleEn) => new()
         {
             Type = kind, Title = title, Text = text, Language = new PostLanguage { Code = "en" },
             Tags = [.. tags.Select(tag => new PostTag { Tag = tag, Score = 0.9, TierLevel = ExtractionTierLevel.SmallModel })],

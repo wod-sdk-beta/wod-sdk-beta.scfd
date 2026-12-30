@@ -79,7 +79,9 @@ public sealed class AiApiAccessTests
         await ExpectAsync(api, "/api/ai/usecases", HttpStatusCode.Unauthorized, "no token");
     }
 
-    private static async Task<WebApplication> StartAsync(string database, Dictionary<string, string?> settings,
+    private static async Task<WebApplication> StartAsync(
+        string database,
+        Dictionary<string, string?> settings,
         Action<IServiceCollection>? services = null)
     {
         var builder = TestHostBuilder.Compose(new()
@@ -97,7 +99,11 @@ public sealed class AiApiAccessTests
         return host;
     }
 
-    private static void Authorize(HttpClient client, SecurityKey key, string clientId, string scope)
+    private static void Authorize(
+        HttpClient client,
+        SecurityKey key,
+        string clientId,
+        string scope)
     {
         var now = DateTime.UtcNow;
         string token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
@@ -113,7 +119,11 @@ public sealed class AiApiAccessTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
-    private static async Task ExpectAsync(HttpClient client, string path, HttpStatusCode status, string because)
+    private static async Task ExpectAsync(
+        HttpClient client,
+        string path,
+        HttpStatusCode status,
+        string because)
     {
         using var response = await client.GetAsync(path);
 

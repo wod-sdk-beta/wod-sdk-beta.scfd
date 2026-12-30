@@ -57,7 +57,10 @@ internal sealed class EngineStepContext(
         AcquireAsync(Plan.Requirements.MinDelay > minimumDelay ? Plan.Requirements.MinDelay : minimumDelay, queueAtHostPace: true,
             cancellationToken);
 
-    private async Task<IContentSourceRequestLease> AcquireAsync(TimeSpan? minimumDelay, bool queueAtHostPace, CancellationToken ct)
+    private async Task<IContentSourceRequestLease> AcquireAsync(
+        TimeSpan? minimumDelay,
+        bool queueAtHostPace,
+        CancellationToken ct)
     {
         // The host's turn may be minutes away.
         await trace.PublishEndAsync();
@@ -70,7 +73,10 @@ internal sealed class EngineStepContext(
     }
 
     /// <inheritdoc />
-    public Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null)
+    public Task<T> RunOperationAsync<T>(
+        string key,
+        Func<Task<T>> execute,
+        Func<T, StepOperationResult>? describe = null)
         => trace.RunAsync(key, execute, describe);
 
     /// <inheritdoc />

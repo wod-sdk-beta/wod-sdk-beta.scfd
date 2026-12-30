@@ -155,7 +155,11 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         return new(tenantId, source.Id, pipeline.Id, host);
     }
 
-    private static async Task<CaptureSaveResult> CaptureAsync(IServiceProvider services, Lane lane, DateTimeOffset at, string text,
+    private static async Task<CaptureSaveResult> CaptureAsync(
+        IServiceProvider services,
+        Lane lane,
+        DateTimeOffset at,
+        string text,
         string? originKey = null)
     {
         var url = $"https://{lane.Host}/listing";
@@ -173,8 +177,13 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         return (await posts.SaveCaptureAsync(lane.ContentSourceId, null, capture, envelope)).ValueOrThrow();
     }
 
-    private async Task<Guid> SeedResultAsync(Lane lane, CaptureSaveResult capture, DateTimeOffset queuedAt,
-        DateTimeOffset? processedAt, string? evidence, string processor = "rental-terms@fixture")
+    private async Task<Guid> SeedResultAsync(
+        Lane lane,
+        CaptureSaveResult capture,
+        DateTimeOffset queuedAt,
+        DateTimeOffset? processedAt,
+        string? evidence,
+        string processor = "rental-terms@fixture")
     {
         await using var connection = await OpenDatabaseAsync();
         await using var seed = new NpgsqlCommand("""
@@ -213,7 +222,10 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
 
     private static string Path(Guid postId) => $"/api/posts/{postId}/processing?";
 
-    private static async Task<string> KeyAsync(HttpClient admin, Guid tenantId, string scope)
+    private static async Task<string> KeyAsync(
+        HttpClient admin,
+        Guid tenantId,
+        string scope)
     {
         using var response = await admin.PostAsJsonAsync($"/api/tenants/{tenantId}/api-keys",
             new { name = "processing-fixture", scopes = new[] { scope } });
@@ -237,12 +249,19 @@ public sealed class PostProcessingEndpointTests(ScfdApiFixture fixture)
         return document.RootElement.GetProperty("data").Clone();
     }
 
-    private static async Task ExpectAsync(HttpClient client, string path, HttpStatusCode status)
+    private static async Task ExpectAsync(
+        HttpClient client,
+        string path,
+        HttpStatusCode status)
     {
         using var response = await client.GetAsync(path);
 
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
     }
 
-    private sealed record Lane(Guid TenantId, Guid ContentSourceId, Guid PipelineId, string Host);
+    private sealed record Lane(
+        Guid TenantId,
+        Guid ContentSourceId,
+        Guid PipelineId,
+        string Host);
 }

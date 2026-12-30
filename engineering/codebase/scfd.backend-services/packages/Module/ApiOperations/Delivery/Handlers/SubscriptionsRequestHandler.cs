@@ -87,10 +87,17 @@ internal sealed class SubscriptionsRequestHandler(IDeliveryBroker delivery, Modu
         return (await delivery.SetStateAsync(subscriptionId, change.Status, ct)).ToAppResult();
     }
 
-    private async Task<SubscriptionModel?> OwnedAsync(Guid id, CancellationToken ct, Caller? resolvedCaller) =>
+    private async Task<SubscriptionModel?> OwnedAsync(
+        Guid id,
+        CancellationToken ct,
+        Caller? resolvedCaller) =>
         resolvedCaller is { } caller ? await OwnedAsync(caller, id, ct, resolvedCaller) : null;
 
-    private async Task<SubscriptionModel?> OwnedAsync(Caller caller, Guid id, CancellationToken ct, Caller? resolvedCaller)
+    private async Task<SubscriptionModel?> OwnedAsync(
+        Caller caller,
+        Guid id,
+        CancellationToken ct,
+        Caller? resolvedCaller)
     {
         if (await delivery.GetSubscriptionAsync(id, ct) is not Result<SubscriptionModel>.Success { Value: var subscription })
             return null;

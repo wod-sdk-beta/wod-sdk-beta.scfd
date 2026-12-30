@@ -32,8 +32,12 @@ public static class OcharoSetupVerb
     /// <param name="error">Standard error: the report.</param>
     /// <param name="ct">The token that cancels the verb.</param>
     /// <returns>The exit code.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    public static async Task<int> RunAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         if (arguments is ["status", ..])
             return await StatusAsync(services, arguments, output, error, ct);
@@ -114,8 +118,12 @@ public static class OcharoSetupVerb
     }
 
     /// <summary>Prints what setup made and queued.</summary>
-    private static async Task ReportAsync(IServiceProvider services, OcharoSetup value, IReadOnlyList<object> runs,
-        TextWriter output, TextWriter error)
+    private static async Task ReportAsync(
+        IServiceProvider services,
+        OcharoSetup value,
+        IReadOnlyList<object> runs,
+        TextWriter output,
+        TextWriter error)
     {
         foreach (var source in value.ContentSources)
             await error.WriteLineAsync($"{source.ContentPublisherId}/{source.ChannelId}: pipeline {source.PipelineId}, subscription {source.SubscriptionId}"
@@ -154,8 +162,12 @@ public static class OcharoSetupVerb
         await output.WriteLineAsync(JsonSerializer.Serialize(result));
     }
 
-    private static async Task<int> StatusAsync(IServiceProvider services, IReadOnlyList<string> arguments, TextWriter output,
-        TextWriter error, CancellationToken ct)
+    private static async Task<int> StatusAsync(
+        IServiceProvider services,
+        IReadOnlyList<string> arguments,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken ct)
     {
         var publishers = new List<string>();
         string tenant = OcharoContentSourceProvisioner.DefaultTenantSlug;
@@ -250,8 +262,15 @@ public static class OcharoSetupVerb
 
     private static string Snake<TEnum>(TEnum value) where TEnum : struct, Enum => CaseMapper.ToSnakeCase(value.ToString());
 
-    private static bool TryParse(IReadOnlyList<string> arguments, out List<string> publishers, out string tenant, out bool schedules,
-        out bool includeInstagram, out List<WorkType> kinds, out bool selector, out bool selectorReset,
+    private static bool TryParse(
+        IReadOnlyList<string> arguments,
+        out List<string> publishers,
+        out string tenant,
+        out bool schedules,
+        out bool includeInstagram,
+        out List<WorkType> kinds,
+        out bool selector,
+        out bool selectorReset,
         out bool? instagramHourly)
     {
         publishers = [];

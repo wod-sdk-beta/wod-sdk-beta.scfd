@@ -23,7 +23,10 @@ internal sealed record ContentSourceCategoryEntity<TExternal> : ContentSourceCat
     /// <param name="external">The source's external member.</param>
     /// <exception cref="ArgumentException">The member declares no route.</exception>
     [SetsRequiredMembers]
-    public ContentSourceCategoryEntity(Guid id, ContentSourceEntity source, TExternal external)
+    public ContentSourceCategoryEntity(
+        Guid id,
+        ContentSourceEntity source,
+        TExternal external)
     {
         Id = id;
         ContentSourceId = source.Id;
@@ -38,7 +41,10 @@ internal sealed record ContentSourceCategoryEntity<TExternal> : ContentSourceCat
     /// <param name="source">The member's source; the row takes its identifier and key, and leaves the navigation unset.</param>
     /// <param name="external">The source's external member.</param>
     /// <returns>The row; one without a route clears the stored one when it is written.</returns>
-    public static ContentSourceCategoryEntity<TExternal> AsDeclared(Guid id, ContentSourceEntity source, TExternal external) => new()
+    public static ContentSourceCategoryEntity<TExternal> AsDeclared(
+        Guid id,
+        ContentSourceEntity source,
+        TExternal external) => new()
     {
         Id = id,
         ContentSourceId = source.Id,

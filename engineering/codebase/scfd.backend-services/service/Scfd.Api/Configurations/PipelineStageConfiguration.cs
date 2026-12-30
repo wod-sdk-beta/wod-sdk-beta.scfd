@@ -42,7 +42,9 @@ internal static class PipelineStageConfiguration
     /// <param name="app">The application.</param>
     /// <param name="acceptedContentSourceIds">The ids of the sources the sync accepted.</param>
     /// <param name="ct">The token that cancels the seed.</param>
-    internal static async Task SeedPipelineStagesAsync(this WebApplication app, IReadOnlyList<Guid> acceptedContentSourceIds,
+    internal static async Task SeedPipelineStagesAsync(
+        this WebApplication app,
+        IReadOnlyList<Guid> acceptedContentSourceIds,
         CancellationToken ct)
     {
         var entries = app.Configuration.GetSection("Scfd:PipelineStages").Get<StageSeed[]>() ?? [];

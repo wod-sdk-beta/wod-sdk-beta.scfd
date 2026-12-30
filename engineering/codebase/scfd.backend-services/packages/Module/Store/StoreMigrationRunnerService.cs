@@ -54,7 +54,10 @@ internal sealed class StoreMigrationRunnerService(IMigrationRunnerService inner,
         GuardAsync(() => inner.RollbackToAsync(targetOrdinal, ct), ct);
 
     /// <inheritdoc />
-    public Task<Result<MigrationOperationReport>> ForgetAboveAsync(int aboveOrdinal, bool force = false, CancellationToken ct = default) =>
+    public Task<Result<MigrationOperationReport>> ForgetAboveAsync(
+        int aboveOrdinal,
+        bool force = false,
+        CancellationToken ct = default) =>
         GuardAsync(() => inner.ForgetAboveAsync(aboveOrdinal, force, ct), ct);
 
     /// <inheritdoc />
@@ -66,7 +69,10 @@ internal sealed class StoreMigrationRunnerService(IMigrationRunnerService inner,
         GuardAsync(() => inner.BaselineToAsync(throughOrdinal, ct), ct);
 
     /// <inheritdoc />
-    public Task<Result<MigrationOperationReport>> ClaimSchemaAsync(string owner, string instance, CancellationToken ct = default) =>
+    public Task<Result<MigrationOperationReport>> ClaimSchemaAsync(
+        string owner,
+        string instance,
+        CancellationToken ct = default) =>
         GuardAsync(() => inner.ClaimSchemaAsync(owner, instance, ct), ct);
 
     /// <inheritdoc />

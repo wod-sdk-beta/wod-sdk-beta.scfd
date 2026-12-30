@@ -15,7 +15,10 @@ public static class SourceReaderBindings
     /// <param name="services">The host's services.</param>
     /// <param name="adapter">The adapter.</param>
     /// <param name="contentSourceKey">The source's key.</param>
-    public static IServiceCollection UseReader(this IServiceCollection services, ISourceAdapter adapter, string contentSourceKey)
+    public static IServiceCollection UseReader(
+        this IServiceCollection services,
+        ISourceAdapter adapter,
+        string contentSourceKey)
     {
         ArgumentNullException.ThrowIfNull(services);
 

@@ -71,7 +71,9 @@ public sealed partial record OcharoContentSourceRegistry
     /// <param name="includeInstagram">Whether Instagram channels are listed before filtering.</param>
     /// <param name="contentPublisherIds">The publishers to select, or none for every publisher's default channels.</param>
     /// <param name="registered">The registered set, or none for the instance's.</param>
-    internal IEnumerable<CollectionRoute> RegisteredRoutes(bool includeInstagram, IReadOnlySet<string>? contentPublisherIds = null,
+    internal IEnumerable<CollectionRoute> RegisteredRoutes(
+        bool includeInstagram,
+        IReadOnlySet<string>? contentPublisherIds = null,
         OcharoRegisteredSources? registered = null)
     {
         registered ??= OcharoRegisteredSources.Current;
@@ -144,7 +146,10 @@ public sealed partial record OcharoContentSourceRegistry
     /// <param name="profile">The channel's collection profile.</param>
     /// <param name="seed">The channel's pipeline URL.</param>
     /// <param name="url">The source's address when the seed is a valid address for the profile's type.</param>
-    internal static bool TryReadUrl(CollectionProfile profile, string seed, out Uri url)
+    internal static bool TryReadUrl(
+        CollectionProfile profile,
+        string seed,
+        out Uri url)
     {
         url = null!;
         string username;
@@ -186,7 +191,12 @@ public sealed partial record OcharoContentSourceRegistry
 
     /// <summary>Represents a publisher's collection settings.</summary>
     /// <remarks>The page budget covers listing and detail pages together.</remarks>
-    internal sealed record CollectionProfile(string Key, string Name, PlatformInstanceType PlatformInstanceType, ContentSourceReadMethod ReadMethod, string CheckPolicy,
+    internal sealed record CollectionProfile(
+        string Key,
+        string Name,
+        PlatformInstanceType PlatformInstanceType,
+        ContentSourceReadMethod ReadMethod,
+        string CheckPolicy,
         int MaxPages = 5)
     {
         /// <summary>Gets the profile's capture cadence.</summary>
@@ -198,7 +208,11 @@ public sealed partial record OcharoContentSourceRegistry
     /// <param name="Cron">The cron expression for <see cref="ScheduleModeType.Cron"/>.</param>
     /// <param name="Every">The interval for <see cref="ScheduleModeType.Interval"/>.</param>
     /// <param name="TimeZone">The IANA time zone the cron expression reads in.</param>
-    internal sealed record CaptureCadence(ScheduleModeType ModeType, string? Cron = null, TimeSpan? Every = null, string TimeZone = "Asia/Tashkent")
+    internal sealed record CaptureCadence(
+        ScheduleModeType ModeType,
+        string? Cron = null,
+        TimeSpan? Every = null,
+        string TimeZone = "Asia/Tashkent")
     {
         /// <summary>Gets the default capture cadence at 01:00, 07:00, 13:00 and 19:00 Tashkent time.</summary>
         internal static CaptureCadence Default { get; } = new(ScheduleModeType.Cron, "0 1,7,13,19 * * *");
@@ -210,5 +224,8 @@ public sealed partial record OcharoContentSourceRegistry
         };
     }
 
-    internal sealed record CollectionRoute(OcharoContentPublisher ContentPublisher, OcharoContentSourceChannel Channel, CollectionProfile Profile);
+    internal sealed record CollectionRoute(
+        OcharoContentPublisher ContentPublisher,
+        OcharoContentSourceChannel Channel,
+        CollectionProfile Profile);
 }

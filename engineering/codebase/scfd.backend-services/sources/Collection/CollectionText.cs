@@ -10,6 +10,10 @@ public static class CollectionText
     /// <param name="en">The English text, which logs and stores keep.</param>
     /// <param name="ru">The Russian text.</param>
     /// <param name="uz">The Uzbek text, in Latin script.</param>
-    public static ErrorText Of(string key, string en, string ru, string uz) =>
+    public static ErrorText Of(
+        string key,
+        string en,
+        string ru,
+        string uz) =>
         new(key, en, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["ru"] = ru, ["uz"] = uz });
 }

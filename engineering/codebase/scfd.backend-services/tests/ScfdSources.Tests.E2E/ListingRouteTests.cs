@@ -296,7 +296,11 @@ public sealed class ListingRouteTests
     }
 
     /// <summary>Saves an ad through one of Haven's OLX searches, as a capture of that search's queued run.</summary>
-    private static async Task<CaptureSaveResult> SaveAdAsync(Stack stack, Haven haven, string search, string key)
+    private static async Task<CaptureSaveResult> SaveAdAsync(
+        Stack stack,
+        Haven haven,
+        string search,
+        string key)
     {
         var row = haven.Searches[search];
         await using var scope = stack.Host.Services.CreateAsyncScope();
@@ -306,8 +310,15 @@ public sealed class ListingRouteTests
             PostType.Listing);
     }
 
-    private static async Task<CaptureSaveResult> SaveAsync(IServiceProvider services, Guid contentSourceId, Guid runId, string url, string key,
-        string title, string text, PostType kind)
+    private static async Task<CaptureSaveResult> SaveAsync(
+        IServiceProvider services,
+        Guid contentSourceId,
+        Guid runId,
+        string url,
+        string key,
+        string title,
+        string text,
+        PostType kind)
     {
         var capture = new Capture
         {
@@ -324,7 +335,10 @@ public sealed class ListingRouteTests
     }
 
     /// <summary>Pulls a subscription's page once it holds <paramref name="expected"/> events.</summary>
-    private static async Task<IReadOnlyList<DeliveryEvent>> EventsAsync(Stack stack, Guid subscription, int expected = 0)
+    private static async Task<IReadOnlyList<DeliveryEvent>> EventsAsync(
+        Stack stack,
+        Guid subscription,
+        int expected = 0)
     {
         await using var scope = stack.Host.Services.CreateAsyncScope();
 
@@ -332,7 +346,10 @@ public sealed class ListingRouteTests
             .PullUntilAsync(subscription, page => page.Data.Count >= expected, cursor: null, limit: 100)).Data;
     }
 
-    private static Task<T> ScalarAsync<T>(Stack stack, string sql, params (string Name, object Value)[] parameters) =>
+    private static Task<T> ScalarAsync<T>(
+        Stack stack,
+        string sql,
+        params (string Name, object Value)[] parameters) =>
         SyncGateHost.ScalarAsync<T>(stack.Database, sql, parameters);
 
     private sealed record Haven(Dictionary<string, JsonElement> Searches, Dictionary<Guid, Guid> Runs)
@@ -340,7 +357,10 @@ public sealed class ListingRouteTests
         internal Guid SubscriptionId(string search) => Searches[search].GetProperty("subscriptionId").GetGuid();
     }
 
-    private sealed class Stack(WebApplication host, ScriptedAiModelCaller caller, string database) : IAsyncDisposable
+    private sealed class Stack(
+        WebApplication host,
+        ScriptedAiModelCaller caller,
+        string database) : IAsyncDisposable
     {
         internal WebApplication Host { get; } = host;
         internal ScriptedAiModelCaller Caller { get; } = caller;

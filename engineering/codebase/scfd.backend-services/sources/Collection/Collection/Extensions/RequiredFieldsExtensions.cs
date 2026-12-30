@@ -11,8 +11,10 @@ public static class RequiredFieldsExtensions
     /// <param name="document">The fetched or rendered page.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The reader's result; a validation failure naming the fields when a capture misses one.</returns>
-    public static async Task<Result<CaptureReadResult>> ReadWithRequiredFieldsAsync(this ICaptureReader reader,
-        FetchedDocument document, CancellationToken cancellationToken = default)
+    public static async Task<Result<CaptureReadResult>> ReadWithRequiredFieldsAsync(
+        this ICaptureReader reader,
+        FetchedDocument document,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(reader);
 

@@ -145,7 +145,10 @@ public static class EnumRouteMap<TSource, TTarget>
     }
 
     // Depth first along the successor chains: each successor's own target, retired or live, before its successors'.
-    private static TTarget? SuccessorOwnerOf(TSource source, Dictionary<TSource, TTarget> resolved, HashSet<TSource> visited)
+    private static TTarget? SuccessorOwnerOf(
+        TSource source,
+        Dictionary<TSource, TTarget> resolved,
+        HashSet<TSource> visited)
     {
         if (!visited.Add(source))
             return null;

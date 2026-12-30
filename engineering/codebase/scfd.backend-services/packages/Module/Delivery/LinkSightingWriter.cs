@@ -21,8 +21,14 @@ internal sealed class LinkSightingWriter(
     private readonly DeliveryPostFilters postFilters = new(filters, logger, clock);
 
     /// <summary>Records the known links among the details a results page lists for the run's pipeline.</summary>
-    internal async Task RecordListedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, FrozenRun frozen, StepItem item,
-        IReadOnlyList<StepTarget> targets, DateTimeOffset now, CancellationToken ct)
+    internal async Task RecordListedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        FrozenRun frozen,
+        StepItem item,
+        IReadOnlyList<StepTarget> targets,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         if (!PostgresLinkPipelineRepository.IsFinding(frozen.Type)) return;
 
@@ -40,7 +46,12 @@ internal sealed class LinkSightingWriter(
     }
 
     /// <summary>Records a captured detail for every pipeline whose results page had listed it.</summary>
-    internal async Task RecordDetailAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, StepItem item, DateTimeOffset now, CancellationToken ct)
+    internal async Task RecordDetailAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        StepItem item,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         if (PostgresDiscoveryRepository.PayloadId(item, "discoveryId") is not { } id) return;
 
@@ -48,8 +59,13 @@ internal sealed class LinkSightingWriter(
             item.RunId, now, ct);
     }
 
-    private async Task RecordAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyList<LinkPipeline> found, Guid runId,
-        DateTimeOffset now, CancellationToken ct)
+    private async Task RecordAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IReadOnlyList<LinkPipeline> found,
+        Guid runId,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         if (found.Count == 0) return;
 

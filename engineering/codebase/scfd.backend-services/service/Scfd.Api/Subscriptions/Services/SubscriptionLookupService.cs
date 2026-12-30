@@ -7,7 +7,10 @@ using WoD.Sdk.Beta.Be.Scfd.Tenants;
 namespace Scfd.Api.Subscriptions.Services;
 
 /// <summary>Finds the tenant and the subscription a <c>subscriptions</c> command names, or refuses it.</summary>
-internal sealed class SubscriptionLookupService(IDeliveryBroker delivery, IRegistrationBroker registry, CancellationToken ct)
+internal sealed class SubscriptionLookupService(
+    IDeliveryBroker delivery,
+    IRegistrationBroker registry,
+    CancellationToken ct)
 {
     private IReadOnlyList<TenantModel>? _tenants;
 

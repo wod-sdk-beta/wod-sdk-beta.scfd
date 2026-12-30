@@ -32,7 +32,10 @@ using RangeResult = Result<
 /// <summary>One boot of the module over a test database with chosen packages, as a host restart sees it.</summary>
 internal sealed class SyncHost : IAsyncDisposable
 {
-    private SyncHost(ServiceProvider services, string connectionString, SyncHostParts parts)
+    private SyncHost(
+        ServiceProvider services,
+        string connectionString,
+        SyncHostParts parts)
     {
         Services = services;
         ConnectionString = connectionString;

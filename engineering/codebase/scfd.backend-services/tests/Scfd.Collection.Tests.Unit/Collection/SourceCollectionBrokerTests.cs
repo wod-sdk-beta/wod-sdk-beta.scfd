@@ -116,7 +116,9 @@ public sealed class SourceCollectionBrokerTests
     [InlineData(null, (TestInternalCategoryType)99, "test_registry has no internal category 99.")]
     [InlineData(TestExternalCategoryType.Flats, TestInternalCategoryType.Housing, "A catalog read takes one category: ExternalCategory or InternalCategory, not both.")]
     public async Task GetAll_ShouldFailValidation_WhenTheMembersNameNoSingleCategory(
-        TestExternalCategoryType? external, TestInternalCategoryType? inner, string message)
+        TestExternalCategoryType? external,
+        TestInternalCategoryType? inner,
+        string message)
     {
         var error = Error(await Broker.GetAllAsync(new TestCategoryRequest { ExternalCategory = external, InternalCategory = inner }));
 

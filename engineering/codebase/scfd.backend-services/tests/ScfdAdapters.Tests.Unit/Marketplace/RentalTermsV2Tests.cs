@@ -91,7 +91,10 @@ public sealed class RentalTermsV2Tests
     [InlineData("Deposit 1500 USD", "Deposit 1500", 1500, null)]
     [InlineData("Deposit USD 1,500", "Deposit USD 1", 1, "USD")]
     public async Task Process_ShouldRejectInconsistentOrInventedMonetaryClaims(
-        string description, string evidence, int amount, string? currency)
+        string description,
+        string evidence,
+        int amount,
+        string? currency)
     {
         var model = new ScriptedRunner(Answer(deposit: Term("present", Claim(evidence, Money(amount, currency)))));
         var result = await Process(model, Input(description));
@@ -177,7 +180,9 @@ public sealed class RentalTermsV2Tests
     [InlineData("Залог обязателен только при посуточной аренде", "Залог обязателен", false)]
     [InlineData("Залог обязателен 1500 USD", "Залог обязателен", false)]
     public async Task Process_ShouldDistinguishAnUnspecifiedDepositAmountFromAnAmbiguousMention(
-        string description, string evidence, bool valid)
+        string description,
+        string evidence,
+        bool valid)
     {
         var model = new ScriptedRunner(Answer(deposit: Term("present",
             Claim(evidence, new { amount = (decimal?)null, currency = (string?)null, rentMultiple = (decimal?)null }))));
@@ -209,7 +214,11 @@ public sealed class RentalTermsV2Tests
     [InlineData("От 2 ночей", 2, "night", null)]
     [InlineData("kamida 3 oyga", 3, "month", null)]
     [InlineData("депозит 1 500 000 сўм, камида 6 ойга", 6, "month", "камида 6 ойга")]
-    public async Task Process_ShouldRecognizeExplicitMinimumForms(string description, int count, string unit, string? evidence)
+    public async Task Process_ShouldRecognizeExplicitMinimumForms(
+        string description,
+        int count,
+        string unit,
+        string? evidence)
     {
         var model = new ScriptedRunner(Answer(minimumStay: Term("present",
             Claim(evidence ?? description, new { count, unitType = unit }))));
@@ -249,7 +258,10 @@ public sealed class RentalTermsV2Tests
     [InlineData("Utilities included in the monthly rent", "Utilities included", true)]
     [InlineData("Kommunal narx ichida lekin elektr", "Kommunal narx ichida", false)]
     [InlineData("Kommunal to'lovlar narxga kiradi", "Kommunal to'lovlar narxga kiradi", true)]
-    public async Task Process_ShouldCheckWhereUtilitiesAreIncludedEvenWhenTheQuoteIsClipped(string description, string evidence, bool valid)
+    public async Task Process_ShouldCheckWhereUtilitiesAreIncludedEvenWhenTheQuoteIsClipped(
+        string description,
+        string evidence,
+        bool valid)
     {
         var model = new ScriptedRunner(Answer(utilities: Term("present", Claim(evidence, new { billingType = "included" }))));
         var result = await Process(model, Input(description));
@@ -473,7 +485,10 @@ public sealed class RentalTermsV2Tests
 
     private static JsonElement Value(JsonElement output, string key) => Field(output, key).GetProperty("claims")[0].GetProperty("value");
 
-    private static async Task<CaptureProcessResult> Process(ScriptedRunner model, CaptureProcessInput input, ScriptedPrompts? prompts = null,
+    private static async Task<CaptureProcessResult> Process(
+        ScriptedRunner model,
+        CaptureProcessInput input,
+        ScriptedPrompts? prompts = null,
         IProcessingBudget? budget = null)
     {
         await using var host = BuildHost(model, prompts ?? new ScriptedPrompts(), budget);
@@ -482,7 +497,10 @@ public sealed class RentalTermsV2Tests
         return await scope.ServiceProvider.GetRequiredKeyedService<ICaptureProcessor>(RentalTermsDefinition.ProcessorKey).ProcessAsync(input);
     }
 
-    private static ServiceProvider BuildHost(ScriptedRunner model, ScriptedPrompts prompts, IProcessingBudget? budget = null,
+    private static ServiceProvider BuildHost(
+        ScriptedRunner model,
+        ScriptedPrompts prompts,
+        IProcessingBudget? budget = null,
         TimeProvider? clock = null)
     {
         var services = new ServiceCollection();
@@ -510,7 +528,11 @@ public sealed class RentalTermsV2Tests
             new Dictionary<string, JsonElement>(), Route, trace ?? new DirectTrace(), PromptVersion);
     }
 
-    private static string Answer(object? deposit = null, object? minimumStay = null, object? advanceRent = null, object? utilities = null) =>
+    private static string Answer(
+        object? deposit = null,
+        object? minimumStay = null,
+        object? advanceRent = null,
+        object? utilities = null) =>
         JsonSerializer.Serialize(new
         {
             deposit = deposit ?? Term("unknown"),
@@ -525,7 +547,10 @@ public sealed class RentalTermsV2Tests
 
     private sealed class DirectTrace : ICaptureProcessTrace
     {
-        public Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null) =>
+        public Task<T> RunOperationAsync<T>(
+            string key,
+            Func<Task<T>> execute,
+            Func<T, StepOperationResult>? describe = null) =>
             execute();
     }
 
@@ -533,7 +558,10 @@ public sealed class RentalTermsV2Tests
     {
         internal List<string> Operations { get; } = [];
 
-        public Task<T> RunOperationAsync<T>(string key, Func<Task<T>> execute, Func<T, StepOperationResult>? describe = null)
+        public Task<T> RunOperationAsync<T>(
+            string key,
+            Func<Task<T>> execute,
+            Func<T, StepOperationResult>? describe = null)
         {
             Operations.Add(key);
             return execute();
@@ -605,7 +633,11 @@ public sealed class RentalTermsV2Tests
                 Key = key, PromptMode = PromptMode.Versioned, OutputSchema = RentalTermsDefinition.OutputSchema, KeepOutputs = keepOutputs,
             }));
 
-        public Task<Result<PromptModel>> ResolveAsync(string useCase, string model, int? version = null, string? label = null,
+        public Task<Result<PromptModel>> ResolveAsync(
+            string useCase,
+            string model,
+            int? version = null,
+            string? label = null,
             CancellationToken cancellationToken = default)
         {
             Resolutions.Add((model, version ?? 0));
@@ -624,7 +656,11 @@ public sealed class RentalTermsV2Tests
             throw new NotSupportedException();
         public Task<Result<IReadOnlyList<PromptModel>>> ListPromptsAsync(string useCase, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
-        public Task<Result<PromptLabelModel>> MoveLabelAsync(string useCase, string label, int version, string? by = null,
+        public Task<Result<PromptLabelModel>> MoveLabelAsync(
+            string useCase,
+            string label,
+            int version,
+            string? by = null,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<Result<IReadOnlyList<PromptLabelModel>>> ListLabelsAsync(string useCase, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();

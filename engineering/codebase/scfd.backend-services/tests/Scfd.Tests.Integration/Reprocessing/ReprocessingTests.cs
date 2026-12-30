@@ -502,7 +502,10 @@ public sealed class ReprocessingTests
     private static async Task<TagsHost> StartAsync(bool subjects = false, params PostExtractionWant[] wanted) =>
         await StartAsync(enabled: true, subjects, wanted);
 
-    private static async Task<TagsHost> StartAsync(bool enabled, bool subjects = false, params PostExtractionWant[] wanted) =>
+    private static async Task<TagsHost> StartAsync(
+        bool enabled,
+        bool subjects = false,
+        params PostExtractionWant[] wanted) =>
         await RegisterExtractionAsync(await TagsHost.StartAsync(enabled, configure: services =>
         {
             services.AddScfdPostExtraction().Configure(options => options.Wanted = [.. wanted]);
@@ -533,13 +536,20 @@ public sealed class ReprocessingTests
         return host;
     }
 
-    private static async Task SavePromptAsync(TagsHost host, string useCase, string system, string user) =>
+    private static async Task SavePromptAsync(
+        TagsHost host,
+        string useCase,
+        string system,
+        string user) =>
         (await host.Scoped.GetRequiredService<IPromptsBroker>().SavePromptAsync(new PromptDraft
         {
             UseCase = useCase, SystemTemplate = system, UserTemplate = user, By = "test",
         })).ValueOrThrow();
 
-    private static async Task ModeAsync(TagsHost host, Guid contentSourceId, ModelProcessingModeType mode) =>
+    private static async Task ModeAsync(
+        TagsHost host,
+        Guid contentSourceId,
+        ModelProcessingModeType mode) =>
         (await ContentSourceRunControls.SetAsync(host.Scoped, contentSourceId, mode: mode)).ValueOrThrow().ModelProcessingModeType.Should().Be(mode);
 
     private static IPostReprocessingBroker Reruns(TagsHost host) => host.Scoped.GetRequiredService<IPostReprocessingBroker>();
@@ -548,9 +558,15 @@ public sealed class ReprocessingTests
 
     private static ISubjectBroker Subjects(TagsHost host) => host.Scoped.GetRequiredService<ISubjectBroker>();
 
-    private static Task<long> WorkAsync(TagsHost host, Guid postId, string kind) => host.ScalarAsync<long>(WorkCount, ("post", postId), ("kind", kind));
+    private static Task<long> WorkAsync(
+        TagsHost host,
+        Guid postId,
+        string kind) => host.ScalarAsync<long>(WorkCount, ("post", postId), ("kind", kind));
 
-    private static Task<long> RunRowsAsync(TagsHost host, Guid runId, Guid postId) =>
+    private static Task<long> RunRowsAsync(
+        TagsHost host,
+        Guid runId,
+        Guid postId) =>
         host.ScalarAsync<long>("SELECT count(*) FROM scfd.post_work WHERE run_id=@run AND post_id=@post AND kind='extract-event'",
             ("run", runId), ("post", postId));
 

@@ -346,7 +346,8 @@ public sealed class ContentPackageSyncVerbTests
 
     private static async Task<(int? Exit, string Output, Exception? Thrown)> TryRunAsync(
         Func<IServiceProvider, IReadOnlyList<string>, TextWriter, TextWriter, CancellationToken, Task<int>> verb,
-        WebApplication host, string commandLine)
+        WebApplication host,
+        string commandLine)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
@@ -370,7 +371,8 @@ public sealed class ContentPackageSyncVerbTests
 
     private static Task<(int Exit, string Output, string Error)> RunAsync(
         Func<IServiceProvider, IReadOnlyList<string>, TextWriter, TextWriter, CancellationToken, Task<int>> verb,
-        WebApplication host, string commandLine)
+        WebApplication host,
+        string commandLine)
     {
         string[] arguments = commandLine.Split(' ');
         // A command line that names the verb first stands for the process arguments; the verb receives what follows.

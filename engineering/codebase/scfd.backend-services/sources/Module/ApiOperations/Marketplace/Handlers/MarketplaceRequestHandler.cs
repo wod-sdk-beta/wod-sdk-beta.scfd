@@ -13,7 +13,9 @@ using WoD.Sdk.Beta.Be.ScfdAdapters.Module.Marketplace;
 namespace WoD.Sdk.Beta.Be.ScfdAdapters.Module.ApiOperations.Marketplace.Handlers;
 
 internal sealed class MarketplaceRequestHandler(
-    MarketplaceProvisioner provisioner, MarketplaceListingImporter importer, IValidator<MarketplaceSetupRequest> setupValidator)
+    MarketplaceProvisioner provisioner,
+    MarketplaceListingImporter importer,
+    IValidator<MarketplaceSetupRequest> setupValidator)
     : IQueryHandler<ListMarketplaceProfilesQuery, AppResult<IReadOnlyList<MarketplaceProfile>>>,
         ICommandHandler<SetUpMarketplaceCommand, AppResult<MarketplaceSetup>>,
         IQueryHandler<ReadMarketplaceStatusQuery, AppResult<MarketplaceStatus>>,

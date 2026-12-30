@@ -298,7 +298,10 @@ public sealed class HostVerbGuardTests
 
         public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-        private string Write(string useCase, string system, string user)
+        private string Write(
+            string useCase,
+            string system,
+            string user)
         {
             string path = Path.Combine(_folder, useCase + ".json");
             File.WriteAllText(path, $$"""{"useCase":"{{useCase}}","systemTemplate":"{{system}}","userTemplate":"{{user}}"}""");

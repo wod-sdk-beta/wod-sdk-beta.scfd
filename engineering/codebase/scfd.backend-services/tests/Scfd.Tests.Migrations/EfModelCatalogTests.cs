@@ -178,7 +178,11 @@ public sealed class EfModelCatalogTests
         """,
         row => new StoredIndex(row.GetString(0), row.GetString(1), row.GetString(2), row.GetBoolean(3)));
 
-    private static async Task<List<T>> ReadAsync<T>(string database, string[] tables, string sql, Func<NpgsqlDataReader, T> read)
+    private static async Task<List<T>> ReadAsync<T>(
+        string database,
+        string[] tables,
+        string sql,
+        Func<NpgsqlDataReader, T> read)
     {
         await using var connection = new NpgsqlConnection(database);
         await connection.OpenAsync();
@@ -193,11 +197,26 @@ public sealed class EfModelCatalogTests
         return rows;
     }
 
-    private sealed record StoredColumn(string Table, string Name, string Type, bool IsRequired, bool HasDefault);
+    private sealed record StoredColumn(
+        string Table,
+        string Name,
+        string Type,
+        bool IsRequired,
+        bool HasDefault);
 
-    private sealed record StoredKey(string Table, string Name, char Type, string Columns, string Target, char DeleteRule);
+    private sealed record StoredKey(
+        string Table,
+        string Name,
+        char Type,
+        string Columns,
+        string Target,
+        char DeleteRule);
 
-    private sealed record StoredIndex(string Table, string Name, string Columns, bool IsUnique);
+    private sealed record StoredIndex(
+        string Table,
+        string Name,
+        string Columns,
+        bool IsUnique);
 
     /// <summary>Provides an external category, so the model maps the category hierarchy.</summary>
     private enum SampleExternalType

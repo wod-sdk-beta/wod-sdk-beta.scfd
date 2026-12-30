@@ -150,8 +150,13 @@ public sealed class StartupSyncTests
     }
 
     /// <summary>The stored data of a host that ran before: two Instagram sources, one of them stamped and absent.</summary>
-    private sealed class World(TestDatabase database, ContentSourceModel live, ContentSourceModel absent, Guid livePipeline,
-        Guid absentPipeline, ProfileAdapter adapter) : IAsyncDisposable
+    private sealed class World(
+        TestDatabase database,
+        ContentSourceModel live,
+        ContentSourceModel absent,
+        Guid livePipeline,
+        Guid absentPipeline,
+        ProfileAdapter adapter) : IAsyncDisposable
     {
         internal string Database => database.ConnectionString;
         internal ContentSourceModel Live { get; } = live;

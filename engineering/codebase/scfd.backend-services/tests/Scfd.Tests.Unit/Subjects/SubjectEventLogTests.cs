@@ -148,7 +148,10 @@ public sealed class SubjectEventLogTests
         PrimaryDomain = "style-fashion", FirstSeenAt = At, LastSeenAt = At,
     };
 
-    private static OccurrenceEntity Row(SubjectEntity subject, DateOnly starts, bool predicted = false) => new()
+    private static OccurrenceEntity Row(
+        SubjectEntity subject,
+        DateOnly starts,
+        bool predicted = false) => new()
     {
         Id = Guid.NewGuid(), SubjectId = subject.Id, Label = starts.Year.ToString(System.Globalization.CultureInfo.InvariantCulture), Starts = starts,
         Ends = starts.AddDays(5), Precision = "day", Certainty = predicted ? "estimated" : "stated", IsPredicted = predicted, Status = OccurrenceStatus.Scheduled,

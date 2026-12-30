@@ -125,7 +125,10 @@ public sealed class OcharoRegistryHostTests
         fetcher.Calls.Should().Be(2);
     }
 
-    private static async Task RunAsync(HttpClient client, IServiceProvider services, string pipelineId)
+    private static async Task RunAsync(
+        HttpClient client,
+        IServiceProvider services,
+        string pipelineId)
     {
         var run = await DataAsync(await client.PostAsJsonAsync("/api/runs", new { pipelineId }));
         await using var scope = services.CreateAsyncScope();

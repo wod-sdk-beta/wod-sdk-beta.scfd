@@ -53,7 +53,10 @@ public static class EnumRouteChecks
     /// <param name="expectedName">The constant that holds it, for the message.</param>
     /// <param name="enumLabel">What the enum is, for the message, such as <c>external category</c>.</param>
     /// <returns>One failure when the enum declares no pattern or another one.</returns>
-    public static IReadOnlyList<string> PatternIs<TEnum>(string expected, string expectedName, string enumLabel)
+    public static IReadOnlyList<string> PatternIs<TEnum>(
+        string expected,
+        string expectedName,
+        string enumLabel)
         where TEnum : struct, Enum
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(expected);
@@ -63,7 +66,10 @@ public static class EnumRouteChecks
         return EnumCheck.Collect(() => ExpectedPatternFailures<TEnum>(expected, expectedName, enumLabel));
     }
 
-    private static IEnumerable<string> ExpectedPatternFailures<TEnum>(string expected, string expectedName, string enumLabel)
+    private static IEnumerable<string> ExpectedPatternFailures<TEnum>(
+        string expected,
+        string expectedName,
+        string enumLabel)
         where TEnum : struct, Enum
     {
         var name = typeof(TEnum).Name;

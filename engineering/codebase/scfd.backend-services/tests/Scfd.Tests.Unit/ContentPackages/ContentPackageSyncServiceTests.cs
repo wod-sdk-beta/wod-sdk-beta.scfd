@@ -74,7 +74,8 @@ public sealed class ContentPackageSyncServiceTests
         public int Uploads { get; private set; }
 
         public Task<Result<IReadOnlyDictionary<OrganizationKey, Guid>>> UploadLogosAsync(
-            IReadOnlyList<ContentPublisherSpec> specs, CancellationToken cancellationToken = default)
+            IReadOnlyList<ContentPublisherSpec> specs,
+            CancellationToken cancellationToken = default)
         {
             Uploads++;
 
@@ -82,12 +83,16 @@ public sealed class ContentPackageSyncServiceTests
                 AppErrorFactory.Conflict("The upload was reached.")));
         }
 
-        public Task<Result<ContentPublisherSyncOutcome>> SyncAsync(IReadOnlyList<ContentPublisherSpec> specs,
-            IReadOnlyDictionary<OrganizationKey, Guid> logoFileIds, CancellationToken cancellationToken = default) =>
+        public Task<Result<ContentPublisherSyncOutcome>> SyncAsync(
+            IReadOnlyList<ContentPublisherSpec> specs,
+            IReadOnlyDictionary<OrganizationKey, Guid> logoFileIds,
+            CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public Task<Result> SyncTextsAsync(IReadOnlyList<ContentPackageDeclaration> packages,
-            IReadOnlyDictionary<OrganizationKey, Guid> storedIds, CancellationToken cancellationToken = default) =>
+        public Task<Result> SyncTextsAsync(
+            IReadOnlyList<ContentPackageDeclaration> packages,
+            IReadOnlyDictionary<OrganizationKey, Guid> storedIds,
+            CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }
 }

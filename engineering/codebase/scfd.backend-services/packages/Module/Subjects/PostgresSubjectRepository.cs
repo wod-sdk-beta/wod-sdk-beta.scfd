@@ -19,13 +19,20 @@ internal static partial class PostgresSubjectRepository
         + "o.created_at,o.updated_at";
 
     /// <summary>Serializes resolution and operator changes.</summary>
-    internal static Task LockAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct) =>
+    internal static Task LockAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        CancellationToken ct) =>
         connection.ScalarAsync(transaction, AdvisoryLocks.LockSubjects,
             ct);
 
     /// <summary>Reads a post's existing bindings for one use case.</summary>
-    internal static async Task<List<SubjectBinding>> ReadBindingsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId,
-        string useCase, CancellationToken ct)
+    internal static async Task<List<SubjectBinding>> ReadBindingsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        string useCase,
+        CancellationToken ct)
     {
         var bindings = new List<SubjectBinding>();
         await using var command = connection.Command(transaction, $"""
@@ -41,7 +48,11 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads the subjects kept apart from any of <paramref name="subjectIds"/>.</summary>
-    internal static async Task<HashSet<Guid>> ReadKeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, IReadOnlyCollection<Guid> subjectIds, CancellationToken ct)
+    internal static async Task<HashSet<Guid>> ReadKeptApartAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IReadOnlyCollection<Guid> subjectIds,
+        CancellationToken ct)
     {
         var apart = new HashSet<Guid>();
 
@@ -60,8 +71,12 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Whether two subjects are kept apart.</summary>
-    internal static async Task<bool> WasKeptApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid left,
-        Guid right, CancellationToken ct) =>
+    internal static async Task<bool> WasKeptApartAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid left,
+        Guid right,
+        CancellationToken ct) =>
         await connection.ScalarAsync(transaction, """
             SELECT 1 FROM scfd.subject_keep_apart WHERE left_subject_id=LEAST(@left,@right)
               AND right_subject_id=GREATEST(@left,@right)
@@ -69,28 +84,45 @@ internal static partial class PostgresSubjectRepository
 
     /// <summary>Keeps two subjects apart; a pair already kept apart is left as it is.</summary>
     /// <returns>The number of pairs written: one for a new pair, zero for an existing one.</returns>
-    internal static Task<int> KeepApartAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid left, Guid right,
-        DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> KeepApartAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid left,
+        Guid right,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
             VALUES(LEAST(@left,@right),GREATEST(@left,@right),@now) ON CONFLICT DO NOTHING
             """, ct, ("left", left), ("right", right), ("now", now));
 
     /// <summary>Reads the lower of two subject ids, the one a kept-apart pair stores first.</summary>
-    internal static async Task<Guid> LowerOfAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid left, Guid right,
+    internal static async Task<Guid> LowerOfAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid left,
+        Guid right,
         CancellationToken ct) =>
         (Guid)(await connection.ScalarAsync(transaction, "SELECT LEAST(CAST(@left AS uuid),CAST(@right AS uuid))",
             ct, ("left", left), ("right", right)))!;
 
     /// <summary>Points the relations of a folded occurrence at the occurrence that replaces it.</summary>
-    internal static Task<int> RepointRelationsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid fromOccurrence,
-        Guid toOccurrence, CancellationToken ct) =>
+    internal static Task<int> RepointRelationsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid fromOccurrence,
+        Guid toOccurrence,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, "UPDATE scfd.subject_relations SET occurrence_id=@to WHERE occurrence_id=@from",
             ct, ("from", fromOccurrence), ("to", toOccurrence));
 
     /// <summary>Moves a merged subject's relations to its target, dropping posts the target already has.</summary>
     /// <returns>The number of relation rows the move deleted and updated.</returns>
-    internal static Task<int> MoveRelationsAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid fromId, Guid intoId,
+    internal static Task<int> MoveRelationsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid fromId,
+        Guid intoId,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             DELETE FROM scfd.subject_relations WHERE subject_id=@from AND post_id IN (SELECT post_id FROM scfd.subject_relations WHERE subject_id=@into);
@@ -98,8 +130,13 @@ internal static partial class PostgresSubjectRepository
             """, ct, ("from", fromId), ("into", intoId));
 
     /// <summary>Repoints open flags, kept-apart pairs and earlier merges from a merged subject to its target.</summary>
-    internal static Task<int> RedirectMergedAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid fromId, Guid intoId,
-        DateTimeOffset now, CancellationToken ct) =>
+    internal static Task<int> RedirectMergedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid fromId,
+        Guid intoId,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             UPDATE scfd.subject_flags SET candidate_id=@into WHERE candidate_id=@from;
             INSERT INTO scfd.subject_keep_apart(left_subject_id,right_subject_id,created_at)
@@ -113,7 +150,10 @@ internal static partial class PostgresSubjectRepository
 
     /// <summary>Reads open events with a passed prediction, or not settled since a post of theirs went.</summary>
     /// <remarks>Every settlement saves the event; the five minutes cover one that ran while the post went.</remarks>
-    internal static async Task<List<Guid>> ReadStaleEventsAsync(NpgsqlDataSource dataSource, DateOnly today, CancellationToken ct)
+    internal static async Task<List<Guid>> ReadStaleEventsAsync(
+        NpgsqlDataSource dataSource,
+        DateOnly today,
+        CancellationToken ct)
     {
         var stale = new List<Guid>();
         await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -133,8 +173,11 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads every offer of a listing with its post, least recently updated first.</summary>
-    internal static async Task<List<(Guid PostId, JsonObject Offer)>> ReadOffersAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        Guid subjectId, CancellationToken ct)
+    internal static async Task<List<(Guid PostId, JsonObject Offer)>> ReadOffersAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid subjectId,
+        CancellationToken ct)
     {
         var offers = new List<(Guid, JsonObject)>();
         await using var command = connection.Command(transaction, """
@@ -148,7 +191,11 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads a subject, or null.</summary>
-    internal static async Task<SubjectEntity?> ReadSubjectAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid subjectId, CancellationToken ct)
+    internal static async Task<SubjectEntity?> ReadSubjectAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid subjectId,
+        CancellationToken ct)
     {
         await using var command = connection.Command(transaction, $"SELECT {SubjectColumns} FROM scfd.subjects e WHERE e.id=@id",
             ("id", subjectId));
@@ -158,7 +205,10 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Reads a subject's occurrences, earliest first.</summary>
-    internal static async Task<List<OccurrenceEntity>> ReadOccurrencesAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid subjectId,
+    internal static async Task<List<OccurrenceEntity>> ReadOccurrencesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction? transaction,
+        Guid subjectId,
         CancellationToken ct)
     {
         var occurrences = new List<OccurrenceEntity>();
@@ -179,7 +229,11 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Inserts or updates a subject row.</summary>
-    internal static Task SaveSubjectAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectEntity subject, DateTimeOffset now,
+    internal static Task SaveSubjectAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        SubjectEntity subject,
+        DateTimeOffset now,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subjects(id,subject_type,name,name_key,aliases,alias_keys,primary_domain,facts,status,cadence_type,
@@ -197,8 +251,13 @@ internal static partial class PostgresSubjectRepository
             ("now", now));
 
     /// <summary>Writes the occurrence changes: inserts the added, updates the changed, deletes the removed.</summary>
-    internal static async Task SaveOccurrenceRangeAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
-        IEnumerable<OccurrenceEntity> occurrences, OccurrenceChanges changes, DateTimeOffset now, CancellationToken ct)
+    internal static async Task SaveOccurrenceRangeAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        IEnumerable<OccurrenceEntity> occurrences,
+        OccurrenceChanges changes,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         foreach (var occurrence in occurrences.Where(changes.IsDeleted))
             await connection.ExecuteAsync(transaction, "DELETE FROM scfd.subject_occurrences WHERE id=@id", ct, ("id", occurrence.Id));
@@ -219,8 +278,19 @@ internal static partial class PostgresSubjectRepository
 
     /// <summary>Binds or rebinds a post to a subject, dropping its other bindings its current answers replace.</summary>
     /// <returns>The subjects whose binding was dropped.</returns>
-    internal static async Task<List<Guid>> BindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectPost post, string useCase, Guid subjectId,
-        Guid? occurrenceId, string role, IReadOnlyList<string> updates, JsonObject? offer, decimal confidence, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<List<Guid>> BindAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        SubjectPost post,
+        string useCase,
+        Guid subjectId,
+        Guid? occurrenceId,
+        string role,
+        IReadOnlyList<string> updates,
+        JsonObject? offer,
+        decimal confidence,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var left = new List<Guid>();
         await using var command = connection.Command(transaction, """
@@ -246,7 +316,12 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Points a bound post at the run it is about now; its binding is as old as before.</summary>
-    internal static Task<int> RebindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, Guid subjectId, Guid? occurrenceId,
+    internal static Task<int> RebindAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        Guid subjectId,
+        Guid? occurrenceId,
         CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             UPDATE scfd.subject_relations SET occurrence_id=CAST(@occurrence AS uuid)
@@ -255,8 +330,13 @@ internal static partial class PostgresSubjectRepository
 
     /// <summary>Drops a post's bindings of one use case and closes its open flags.</summary>
     /// <returns>The subjects whose binding was dropped.</returns>
-    internal static async Task<List<Guid>> UnbindAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid postId, string useCase,
-        DateTimeOffset now, CancellationToken ct)
+    internal static async Task<List<Guid>> UnbindAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        Guid postId,
+        string useCase,
+        DateTimeOffset now,
+        CancellationToken ct)
     {
         var left = new List<Guid>();
         await using var command = connection.Command(transaction, """
@@ -271,8 +351,17 @@ internal static partial class PostgresSubjectRepository
     }
 
     /// <summary>Records an unsure resolution for review; the post's existing bindings stay.</summary>
-    internal static Task FlagAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, SubjectPost post, string useCase, string field,
-        string reason, Guid? candidateId, decimal? confidence, DateTimeOffset now, CancellationToken ct) =>
+    internal static Task FlagAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        SubjectPost post,
+        string useCase,
+        string field,
+        string reason,
+        Guid? candidateId,
+        decimal? confidence,
+        DateTimeOffset now,
+        CancellationToken ct) =>
         connection.ExecuteAsync(transaction, """
             INSERT INTO scfd.subject_flags(post_id,content_hash,use_case,field,reason,candidate_id,confidence,created_at)
             VALUES(@post,@hash,@useCase,@field,@reason,@candidate,@confidence,@now)

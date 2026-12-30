@@ -11,5 +11,8 @@ public interface IPostExtractor
     /// <param name="request">The source family and the AI gates.</param>
     /// <param name="cancellationToken">The token that cancels the call.</param>
     /// <returns>The envelope; a failure only when the deterministic tier cannot read the capture at all.</returns>
-    Task<Result<PostEnvelope>> ExtractAsync(Capture capture, ExtractionRequest request, CancellationToken cancellationToken = default);
+    Task<Result<PostEnvelope>> ExtractAsync(
+        Capture capture,
+        ExtractionRequest request,
+        CancellationToken cancellationToken = default);
 }
