@@ -6,6 +6,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using WoD.Sdk.Beta.Be.Foundation.Time;
 using static Scfd.Tests.Shared.ApiResponses;
 
 namespace Scfd.Tests.E2E;
@@ -354,7 +355,7 @@ public sealed class EngineAccessTests(ScfdApiFixture fixture)
         await ExpectAsync(client.GetAsync($"{path}/events"), HttpStatusCode.OK);
         var read = await DataAsync(await operatorClient.GetAsync(path));
 
-        read.GetProperty("lastReadAtUtc").GetDateTimeOffset().Should().BeOnOrAfter(ScfdApiFixture.StartsAt);
+        read.GetProperty("lastReadAtUtc").GetDateTimeOffset().Should().BeOnOrAfter(ScfdApiFixture.StartsAt.ToMicroseconds());
         read.GetProperty("pending").GetInt32().Should().Be(0);
         read.GetProperty("hasMorePending").GetBoolean().Should().BeFalse();
     }
