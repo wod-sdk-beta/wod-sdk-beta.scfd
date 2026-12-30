@@ -15,7 +15,7 @@ The source and settings entities expose both ends of their relationship. Each ca
 external enum and retains its identity when its route changes.
 
 The row validators share the [SDK key rule](../../to-extract/be/packages/Core/Foundation/Validation/Formats/KeyValidationExtensions.cs).
-The Module owns the draft [range validator](../Module/Validators/ContentUpsertRangeValidator.cs).
+Staged Core supplies the [range validator](../../to-extract/be/packages/Core/Data/Ranges/UpsertRangeValidator.cs).
 
 The publisher, source and category repositories extend the staged
 [range upsert contract](../../to-extract/be/packages/Data.Abstractions/Repositories/IUpsertRangeRepository.cs) and return stored IDs.

@@ -8,6 +8,14 @@
 `Foundation/Validation/` holds the rules a request or an entity needs beside the library's own: storable text, trimmed length,
 names, keys and list bounds, with the helpers that report and read field errors: [validation rules](Foundation/Validation/validation.md).
 
+## Range validation
+
+`UpsertRangeValidator` and `RepeatedIndices()` belong in Core's `src/Data/Ranges/`, beside `UpsertRangeResultFactory`.
+
+- `Validate` runs the row validator over a whole range and adds the error only the caller knows about a row. It reports
+  a repeated ID or key at every occurrence, and returns the valid positions and the failures in input order.
+- `RepeatedIndices()` alone serves any range that takes an ID or a key once.
+
 ## Error texts and field errors
 
 `AddErrorTexts(assemblies)`, `AddValidatorTexts()` and `AddLocalizableTexts()` belong in Core's `src/Web/ErrorTranslation/`, `WithText` in

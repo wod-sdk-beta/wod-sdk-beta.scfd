@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WoD.Sdk.Beta.Be.Data.EntityFrameworkCore.Repositories;
+using WoD.Sdk.Beta.Be.Data.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
 using WoD.Sdk.Beta.Be.Scfd.Module.Persistence;
@@ -76,11 +77,13 @@ internal sealed class PostgresContentSourceSettingsRepository(ScfdDbContext cont
 
     private ValidationError? BatchError(IReadOnlyList<ContentSourceSettingsEntity> batch)
     {
-        HashSet<Guid> ids = [];
-        foreach (var row in batch)
+        var repeated = batch.Index().Where(static item => item.Item is not null)
+            .Select(static item => (item.Index, item.Item.Id)).RepeatedIndices();
+        for (var index = 0; index < batch.Count; index++)
         {
+            var row = batch[index];
             ArgumentNullException.ThrowIfNull(row);
-            if (!ids.Add(row.Id))
+            if (repeated.Contains(index))
                 return Invalid(nameof(row.Id), "Supply each content row once.");
             if (DetachedError(row) is { } error)
                 return error;

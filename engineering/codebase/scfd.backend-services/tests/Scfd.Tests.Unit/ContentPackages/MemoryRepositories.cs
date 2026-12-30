@@ -1,5 +1,6 @@
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Ranges;
+using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Results;
@@ -17,7 +18,6 @@ using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Validators;
-using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
 namespace Scfd.Tests.Unit.ContentPackages;
 
@@ -160,9 +160,9 @@ internal sealed class MemoryContentPublisherRepository : MemoryRepository<Conten
 
     protected override RangeValidation Validate(
         IReadOnlyList<ContentPublisherEntity> entities, UpsertRangeOptions options, CancellationToken cancellationToken) =>
-        ContentUpsertRangeValidator.Validate(
+        UpsertRangeValidator.Validate<ContentPublisherEntity, Guid, OrganizationKey>(
             entities, new FluentValidationAdapter<ContentPublisherEntity>([new ContentPublisherValidator()]), static row => row.Key,
-            nameof(ContentPublisherEntity.Key), static _ => true, options, cancellationToken);
+            nameof(ContentPublisherEntity.Key), static _ => null, options, cancellationToken);
 
     protected override bool HasSameKey(ContentPublisherEntity stored, ContentPublisherEntity proposed) => stored.Key == proposed.Key;
 
@@ -182,9 +182,9 @@ internal sealed class MemoryContentSourceRepository : MemoryRepository<ContentSo
 {
     protected override RangeValidation Validate(
         IReadOnlyList<ContentSourceEntity> entities, UpsertRangeOptions options, CancellationToken cancellationToken) =>
-        ContentUpsertRangeValidator.Validate(
+        UpsertRangeValidator.Validate<ContentSourceEntity, Guid, ContentSourceKey>(
             entities, new FluentValidationAdapter<ContentSourceEntity>([new ContentSourceValidator()]), static row => row.Key,
-            nameof(ContentSourceEntity.Key), static _ => true, options, cancellationToken);
+            nameof(ContentSourceEntity.Key), static _ => null, options, cancellationToken);
 
     protected override bool HasSameKey(ContentSourceEntity stored, ContentSourceEntity proposed) => stored.Key == proposed.Key;
 
@@ -223,10 +223,10 @@ internal sealed class MemoryContentSourceCategoryRepository : MemoryRepository<C
     // The fake holds no model, so it accepts every closed category type.
     protected override RangeValidation Validate(
         IReadOnlyList<ContentSourceCategoryEntity> entities, UpsertRangeOptions options, CancellationToken cancellationToken) =>
-        ContentUpsertRangeValidator.Validate(
+        UpsertRangeValidator.Validate<ContentSourceCategoryEntity, Guid, (ContentSourceKey, string)>(
             entities, new FluentValidationAdapter<ContentSourceCategoryEntity>([new ContentSourceCategoryValidator()]),
-            static row => (row.ContentSourceKey, row.ExternalKey), nameof(ContentSourceCategoryEntity.ExternalKey), static _ => true,
-            options, cancellationToken);
+            static row => (row.ContentSourceKey, row.ExternalKey), nameof(ContentSourceCategoryEntity.ExternalKey),
+            static _ => null, options, cancellationToken);
 
     protected override bool HasSameKey(ContentSourceCategoryEntity stored, ContentSourceCategoryEntity proposed) =>
         stored.ContentSourceKey == proposed.ContentSourceKey && stored.ExternalKey == proposed.ExternalKey;

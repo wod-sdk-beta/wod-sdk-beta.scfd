@@ -10,7 +10,6 @@ using WoD.Sdk.Beta.Be.Foundation.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Results;
 using WoD.Sdk.Beta.Be.Foundation.Time;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
-using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.Persistence.Repositories;
 
@@ -57,8 +56,8 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
         RequireNoPendingChanges();
 
         var started = clock.GetTimestamp();
-        var (validIndices, rejections) = ContentUpsertRangeValidator.Validate(
-            entities, rowValidator, KeyOf, KeyPropertyName, Maps, options, cancellationToken);
+        var (validIndices, rejections) = UpsertRangeValidator.Validate<TEntity, Guid, TKey>(
+            entities, rowValidator, KeyOf, KeyPropertyName, RowError, options, cancellationToken);
         if (rejections.Count > 0 && options.ValidationProcessingMethod == RangeProcessingMethod.Atomic)
             return UpsertRangeResultFactory.Fail<Guid>(entities.Count, rejections);
 
@@ -91,10 +90,10 @@ internal abstract class PostgresContentUpsertRepository<TEntity, TKey>(
         return UpsertRangeResultFactory.Complete(entities.Count, outcomes, rejections, options);
     }
 
-    /// <summary>Tells whether the host maps a proposed row's type.</summary>
+    /// <summary>Gets the error only this repository knows about a proposed row.</summary>
     /// <param name="row">The proposed row.</param>
-    /// <returns>Whether the row can be written.</returns>
-    protected virtual bool Maps(TEntity row) => true;
+    /// <returns>The error, or null when the row has none.</returns>
+    protected virtual FieldError? RowError(TEntity row) => null;
 
     /// <summary>Gets the unique key of a proposed row.</summary>
     /// <param name="row">The proposed row.</param>

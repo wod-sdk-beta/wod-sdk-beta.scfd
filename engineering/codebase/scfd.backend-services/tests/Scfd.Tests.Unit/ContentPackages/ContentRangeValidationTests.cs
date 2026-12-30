@@ -2,6 +2,7 @@ using System.Collections;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
+using WoD.Sdk.Beta.Be.Data.Ranges;
 using WoD.Sdk.Beta.Be.Eca.ContentSourceCategories.Constants;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Enums;
 using WoD.Sdk.Beta.Be.Eca.ContentSources.Models;
@@ -15,8 +16,8 @@ using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Repositories;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentPublishers.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
 using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Validators;
-using WoD.Sdk.Beta.Be.Scfd.Module.Validators;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Entities;
 using WoD.Sdk.Beta.Be.Scfd.Module.Sources.Validators;
 
@@ -25,7 +26,7 @@ namespace Scfd.Tests.Unit.ContentPackages;
 using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<IndexedRangeWriteFailureModel> Failures);
 
 /// <summary>Checks the input positions and field errors retained by content range validation.</summary>
-public sealed class ContentUpsertRangeValidatorTests
+public sealed class ContentRangeValidationTests
 {
     private static readonly UpsertRangeOptions PerItem =
         new() { ValidationProcessingMethod = RangeProcessingMethod.PerItem };
@@ -34,7 +35,7 @@ public sealed class ContentUpsertRangeValidatorTests
     private static readonly FluentValidationAdapter<ContentSourceEntity> Sources = new([new ContentSourceValidator()]);
     private static readonly FluentValidationAdapter<ContentSourceCategoryEntity> Categories =
         new([new ContentSourceCategoryValidator()]);
-    private static readonly Func<ContentSourceCategoryEntity, bool> AllMapped = static _ => true;
+    private static readonly Func<ContentSourceCategoryEntity, FieldError?> NoRowError = static _ => null;
 
     [Fact]
     public void Validate_ShouldKeepEveryIndex_WhenTheRangeIsValid()
@@ -84,7 +85,7 @@ public sealed class ContentUpsertRangeValidatorTests
 
         var publisherFailure = Validate([publisher], Publishers).Failures.Single();
         var sourceFailure = Validate([source], Sources).Failures.Single();
-        var categoryFailure = Validate([category], Categories, AllMapped).Failures.Single();
+        var categoryFailure = Validate([category], Categories, NoRowError).Failures.Single();
 
         foreach (var failure in new[] { publisherFailure, sourceFailure, categoryFailure })
             Fields(failure).Should().ContainSingle().Which.Code.Should().Be(code);
@@ -182,7 +183,7 @@ public sealed class ContentUpsertRangeValidatorTests
         };
 
         var result = Validate(
-            [first, otherMember, otherSource, duplicate], Categories, AllMapped, PerItem);
+            [first, otherMember, otherSource, duplicate], Categories, NoRowError, PerItem);
 
         result.ValidIndices.Should().Equal(1, 2);
         result.Failures.Select(failure => failure.InputIndex).Should().Equal(0, 3);
@@ -196,7 +197,7 @@ public sealed class ContentUpsertRangeValidatorTests
         var north = new ContentSourceCategoryEntity<NorthCategoryType>(Guid.CreateVersion7(), Source("north"), NorthCategoryType.FreshFruit);
         var south = new ContentSourceCategoryEntity<SouthCategoryType>(Guid.CreateVersion7(), Source("south"), SouthCategoryType.FreshFruit);
 
-        var result = Validate([north, south], Categories, AllMapped);
+        var result = Validate([north, south], Categories, NoRowError);
 
         north.ExternalKey.Should().Be("fresh_fruit");
         south.ExternalKey.Should().Be("fresh_fruit");
@@ -351,7 +352,7 @@ public sealed class ContentUpsertRangeValidatorTests
     }
 
     [Fact]
-    public void Validate_ShouldAskTheMappingOncePerNonNullRow_AtItsOriginalPosition()
+    public void Validate_ShouldAskForTheRowErrorOncePerNonNullRow_AtItsOriginalPosition()
     {
         var source = Source("north");
         var first = Category(source, SyncCategoryType.Fruit);
@@ -360,7 +361,8 @@ public sealed class ContentUpsertRangeValidatorTests
         List<ContentSourceCategoryEntity> asked = [];
 
         var result = Validate(
-            [null!, first, twin, null!, unmapped], Categories, row => { asked.Add(row); return !ReferenceEquals(row, unmapped); }, PerItem);
+            [null!, first, twin, null!, unmapped], Categories,
+            row => { asked.Add(row); return Except(unmapped)(row); }, PerItem);
 
         asked.Should().HaveCount(3).And.ContainInOrder(first, twin, unmapped);
         result.ValidIndices.Should().BeEmpty();
@@ -374,8 +376,8 @@ public sealed class ContentUpsertRangeValidatorTests
     {
         var row = Category(Source("north"), SyncCategoryType.Fruit);
 
-        var mapped = Validate([row], Categories, AllMapped);
-        var empty = Validate([], Categories, static _ => false);
+        var mapped = Validate([row], Categories, NoRowError);
+        var empty = Validate([], Categories, static _ => ContentSourceCategoryErrors.UnmappedCategory());
 
         mapped.ValidIndices.Should().Equal(0);
         mapped.Failures.Should().BeEmpty();
@@ -384,13 +386,13 @@ public sealed class ContentUpsertRangeValidatorTests
     }
 
     [Fact]
-    public void Validate_ShouldRejectAMissingMapping()
+    public void Validate_ShouldRejectAMissingRowErrorSelector()
     {
         Assert.Throws<ArgumentNullException>(() => Validate([], Categories, null!));
     }
 
-    private static Func<ContentSourceCategoryEntity, bool> Except(ContentSourceCategoryEntity unmapped) =>
-        row => !ReferenceEquals(row, unmapped);
+    private static Func<ContentSourceCategoryEntity, FieldError?> Except(ContentSourceCategoryEntity unmapped) =>
+        row => ReferenceEquals(row, unmapped) ? ContentSourceCategoryErrors.UnmappedCategory() : null;
 
     private static ContentSourceCategoryEntity<SyncCategoryType> Category(ContentSourceEntity source, SyncCategoryType member) =>
         new(Guid.CreateVersion7(), source, member);
@@ -408,19 +410,22 @@ public sealed class ContentUpsertRangeValidatorTests
     private static RangeValidation Validate(
         IReadOnlyList<ContentPublisherEntity> rows, IValidator<ContentPublisherEntity> validator,
         UpsertRangeOptions options = default, CancellationToken cancellationToken = default) =>
-        ContentUpsertRangeValidator.Validate(rows, validator, static row => row.Key,
-            nameof(ContentPublisherEntity.Key), static _ => true, options, cancellationToken);
+        UpsertRangeValidator.Validate<ContentPublisherEntity, Guid, OrganizationKey>(
+            rows, validator, static row => row.Key, nameof(ContentPublisherEntity.Key), static _ => null, options,
+            cancellationToken);
 
     private static RangeValidation Validate(
-        IReadOnlyList<ContentSourceEntity> rows, IValidator<ContentSourceEntity> validator, UpsertRangeOptions options = default) =>
-        ContentUpsertRangeValidator.Validate(rows, validator, static row => row.Key,
-            nameof(ContentSourceEntity.Key), static _ => true, options);
+        IReadOnlyList<ContentSourceEntity> rows, IValidator<ContentSourceEntity> validator,
+        UpsertRangeOptions options = default) =>
+        UpsertRangeValidator.Validate<ContentSourceEntity, Guid, ContentSourceKey>(
+            rows, validator, static row => row.Key, nameof(ContentSourceEntity.Key), static _ => null, options);
 
     private static RangeValidation Validate(
         IReadOnlyList<ContentSourceCategoryEntity> rows, IValidator<ContentSourceCategoryEntity> validator,
-        Func<ContentSourceCategoryEntity, bool> maps, UpsertRangeOptions options = default) =>
-        ContentUpsertRangeValidator.Validate(rows, validator, static row => (row.ContentSourceKey, row.ExternalKey),
-            nameof(ContentSourceCategoryEntity.ExternalKey), maps, options);
+        Func<ContentSourceCategoryEntity, FieldError?> rowErrorOf, UpsertRangeOptions options = default) =>
+        UpsertRangeValidator.Validate<ContentSourceCategoryEntity, Guid, (ContentSourceKey, string)>(
+            rows, validator, static row => (row.ContentSourceKey, row.ExternalKey),
+            nameof(ContentSourceCategoryEntity.ExternalKey), rowErrorOf, options);
 
     private static ContentPublisherEntity Publisher(string key) => new()
     {

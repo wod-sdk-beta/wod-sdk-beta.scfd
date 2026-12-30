@@ -2,25 +2,18 @@ using System.Runtime.CompilerServices;
 using WoD.Sdk.Beta.Be.Data.Abstractions;
 using WoD.Sdk.Beta.Be.Foundation.Ranges;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
-using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 
-namespace WoD.Sdk.Beta.Be.Scfd.Module.Validators;
+namespace WoD.Sdk.Beta.Be.Data.Ranges;
 
 using RangeValidation = (IReadOnlyList<int> ValidIndices, IReadOnlyList<IndexedRangeWriteFailureModel> Failures);
 
-/// <summary>Validates the complete set of proposed content upserts before filtering or grouping.</summary>
+/// <summary>Validates the complete set of proposed upserts before filtering or grouping.</summary>
 /// <remarks>Indices refer to the original input. The store checks persisted identities and constraints.</remarks>
-internal static class ContentUpsertRangeValidator
+public static class UpsertRangeValidator
 {
     private static readonly FieldError MissingItem = new()
     {
-        Property = string.Empty, Code = "MissingItem", Message = "Supply a content row.",
-    };
-
-    private static readonly FieldError UnmappedCategory = new()
-    {
-        Property = nameof(ContentSourceCategoryEntity.ContentSourceKey), Code = "UnmappedCategory",
-        Message = "Supply a category whose type is registered for its source key.",
+        Property = string.Empty, Code = "MissingItem", Message = "Supply a row.",
     };
 
     private static readonly FieldError DuplicateId = new()
@@ -28,66 +21,74 @@ internal static class ContentUpsertRangeValidator
         Property = nameof(IEntityWithId<Guid>.Id), Code = "DuplicateId", Message = "Supply each row ID once.",
     };
 
-    /// <summary>Validates a range's rows, their type mapping and the uniqueness of their IDs and keys.</summary>
+    /// <summary>Validates a range's rows and the uniqueness of their IDs and keys.</summary>
     /// <typeparam name="TEntity">The range's entity.</typeparam>
-    /// <typeparam name="TKey">The key a stored row is matched by; a composite one leads with its owner's key.</typeparam>
+    /// <typeparam name="TId">The entity's identifier.</typeparam>
+    /// <typeparam name="TKey">The key matching a stored row; a composite one leads with its owner's key.</typeparam>
     /// <param name="entities">The proposed rows in input order.</param>
     /// <param name="validator">The row validator.</param>
     /// <param name="keyOf">Selects a row's key.</param>
     /// <param name="keyPropertyName">The property a repeated key is reported under.</param>
-    /// <param name="maps">Tells whether the host maps a row's type.</param>
+    /// <param name="rowErrorOf">Selects the error only the caller knows about a row, or null.</param>
     /// <param name="options">The policies for this range.</param>
     /// <param name="cancellationToken">Cancels validation.</param>
     /// <returns>Eligible indices and validation failures in original input order.</returns>
-    public static RangeValidation Validate<TEntity, TKey>(
-        IReadOnlyList<TEntity> entities, IValidator<TEntity> validator, Func<TEntity, TKey> keyOf, string keyPropertyName,
-        Func<TEntity, bool> maps, UpsertRangeOptions options = default, CancellationToken cancellationToken = default)
-        where TEntity : class, IEntityWithId<Guid>
+    public static RangeValidation Validate<TEntity, TId, TKey>(
+        IReadOnlyList<TEntity> entities,
+        IValidator<TEntity> validator,
+        Func<TEntity, TKey> keyOf,
+        string keyPropertyName,
+        Func<TEntity, FieldError?> rowErrorOf,
+        UpsertRangeOptions options = default,
+        CancellationToken cancellationToken = default)
+        where TEntity : class, IEntityWithId<TId>
+        where TId : notnull, IEquatable<TId>
         where TKey : notnull
     {
         ArgumentNullException.ThrowIfNull(entities);
         ArgumentNullException.ThrowIfNull(validator);
         ArgumentNullException.ThrowIfNull(keyOf);
         ArgumentNullException.ThrowIfNull(keyPropertyName);
-        ArgumentNullException.ThrowIfNull(maps);
+        ArgumentNullException.ThrowIfNull(rowErrorOf);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var checks = new (ValidationError? Error, bool RepeatedId, bool RepeatedKey)[entities.Count];
-        Dictionary<Guid, int> firstById = [];
-        Dictionary<TKey, int> firstByKey = [];
-        for (var index = 0; index < checks.Length; index++)
+        var errors = new ValidationError?[entities.Count];
+        List<(int Index, TId Id)> ids = [];
+        List<(int Index, TKey Key)> keys = [];
+        for (var index = 0; index < errors.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (entities[index] is not { } row)
             {
-                checks[index].Error = ValidationError.From([MissingItem]);
+                errors[index] = ValidationError.From([MissingItem]);
                 continue;
             }
 
-            // An unmapped row still joins the duplicate groups below, so its errors merge into one diagnostic.
+            // A refused row still joins the duplicate groups below, so its errors merge into one diagnostic.
             var error = validator.Validate(row);
-            checks[index].Error = maps(row) ? error : Append(error, UnmappedCategory);
-            // An invalid row still conflicts with every other occurrence of its ID or key.
-            if (row.Id != Guid.Empty && !firstById.TryAdd(row.Id, index))
-                checks[firstById[row.Id]].RepeatedId = checks[index].RepeatedId = true;
+            errors[index] = rowErrorOf(row) is { } rowError ? Append(error, rowError) : error;
+            if (!EqualityComparer<TId>.Default.Equals(row.Id, default))
+                ids.Add((index, row.Id));
             var key = keyOf(row);
-            if (!IsBlank(key) && !firstByKey.TryAdd(key, index))
-                checks[firstByKey[key]].RepeatedKey = checks[index].RepeatedKey = true;
+            if (!IsBlank(key))
+                keys.Add((index, key));
         }
 
+        var repeatedIds = ids.RepeatedIndices();
+        var repeatedKeys = keys.RepeatedIndices();
         var duplicateKey = new FieldError
         {
-            Property = keyPropertyName, Code = "DuplicateKey", Message = "Supply each content upsert key once.",
+            Property = keyPropertyName, Code = "DuplicateKey", Message = "Supply each key once.",
         };
         List<int> validIndices = [];
         List<IndexedRangeWriteFailureModel> failures = [];
-        for (var index = 0; index < checks.Length; index++)
+        for (var index = 0; index < errors.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var (error, repeatedId, repeatedKey) = checks[index];
-            if (repeatedId)
+            var error = errors[index];
+            if (repeatedIds.Contains(index))
                 error = Append(error, DuplicateId);
-            if (repeatedKey)
+            if (repeatedKeys.Contains(index))
                 error = Append(error, duplicateKey);
             if (error is null)
                 validIndices.Add(index);

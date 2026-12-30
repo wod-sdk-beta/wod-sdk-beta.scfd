@@ -100,8 +100,12 @@ internal sealed class PostgresContentSourceCategoryRepository(
     }
 
     /// <inheritdoc />
-    protected override bool Maps(ContentSourceCategoryEntity row) =>
-        sources.TryGetValue(row.GetType(), out var source) && source == row.ContentSourceKey;
+    protected override FieldError? RowError(ContentSourceCategoryEntity row)
+    {
+        return sources.TryGetValue(row.GetType(), out var source) && source == row.ContentSourceKey
+            ? null
+            : ContentSourceCategoryErrors.UnmappedCategory();
+    }
 
     /// <inheritdoc />
     protected override MemberKey KeyOf(ContentSourceCategoryEntity row) => (row.ContentSourceKey, row.ExternalKey);

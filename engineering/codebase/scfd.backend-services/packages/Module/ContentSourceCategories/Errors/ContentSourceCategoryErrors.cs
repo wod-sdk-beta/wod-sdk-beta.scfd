@@ -1,11 +1,23 @@
 using WoD.Sdk.Beta.Be.Foundation.Errors;
 using WoD.Sdk.Beta.Be.Foundation.Validation;
+using WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Entities;
 
 namespace WoD.Sdk.Beta.Be.Scfd.Module.ContentSourceCategories.Errors;
 
 /// <summary>Creates the errors of content source category range writes.</summary>
 internal static class ContentSourceCategoryErrors
 {
+    /// <summary>Creates the field error for a category whose type is not registered for its source key.</summary>
+    /// <returns>The error.</returns>
+    public static FieldError UnmappedCategory()
+    {
+        return new FieldError
+        {
+            Property = nameof(ContentSourceCategoryEntity.ContentSourceKey), Code = "UnmappedCategory",
+            Message = "Supply a category whose type is registered for its source key.",
+        };
+    }
+
     /// <summary>Creates the error for a category whose source id and key name no stored source together.</summary>
     /// <param name="externalKey">The category's external member.</param>
     /// <param name="contentSourceKey">The key of the category's source.</param>

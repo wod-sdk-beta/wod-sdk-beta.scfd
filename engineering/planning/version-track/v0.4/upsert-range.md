@@ -1,6 +1,6 @@
 # `UpsertRangeAsync` — range upsert spec
 
-*Last updated: 2026-12-29*
+*Last updated: 2026-12-31*
 
 Core examples use [`fec927be`](https://github.com/wod-sdk-beta/wod-sdk-beta.be/tree/fec927be1c7863d8e37b8394be532a1f0c12dd07) (`11.0.45-beta`).
 Build against SCFD's [current pin][pin] (`11.0.46-beta` on 2026-12-16).
@@ -11,7 +11,7 @@ declarations and access models. [SourceCollection.Abstractions][models] holds th
 including `ContentPublisherDto`. The DTO belongs to the registration broker and HTTP response. Repositories
 accept stored entities. Neither the DTO nor a package spec is a repository input.
 [SourceCollection.Aggregates][aggregates] holds the stored model, repository interfaces and entity validators.
-`Scfd.Module` supplies the PostgreSQL implementations, EF mappings, transaction, range validation and startup sync.
+`Scfd.Module` supplies the PostgreSQL implementations, EF mappings, transaction and startup sync; staged Core validates ranges.
 
 **Implementation status.** Steps 1 to 7 of the [implementation order](#implementation-order-for-claude) are built and
 committed (`85912d02` to `ad6e9d1d`). The three repositories write only through
@@ -49,7 +49,7 @@ are kept as evidence.
 1. **Shared behavior.** Use the staged [contract](#3-return-shape) and [tests][contracts]. Update WoD's
    repository and validation rules for partial validation, audit and typed failures. Add the
    [result assembler](#result-assembler) to the staged runtime and exercise both output types without a
-   database. Keep the [range validator][validator] in `Scfd.Module` until all three repositories use it.
+   database. The [range validator][validator] moved to the staged runtime once all three repositories used it.
 2. **Ownership.** Apply the [publisher-key rule](#publisher-key-ownership) in package tests and during
    startup composition. Keep the existing transaction lock and immutable relationship checks.
 3. **Publishers.** Add `IUpsertRangeRepository<ContentPublisherEntity, Guid>` to `IContentPublisherRepository`
@@ -84,7 +84,7 @@ are kept as evidence.
   under the lock. SQL enforces the final identities and constraints. These checks depend on database
   state or on the assembled write set and remain necessary after package tests pass.
 - Entity validators live in `Scfd.SourceCollection.Aggregates`. Their [shared key rule][key-rule] comes from
-  the staged backend SDK. Keep the draft [SCFD range validator][validator] in `Scfd.Module` during review.
+  the staged backend SDK, which also holds the [range validator][validator] (developer 2026-12-31).
 - Both projections accept `IReadOnlyList<TEntity>`. Its count and indexer define the original position of each
   failure. An `ICollection<TEntity>` alone supplies no indexer. Keep the inputs stable for the call.
 - Omission leaves stored rows untouched. Only the owning registry can change a record. A host runs pipelines
@@ -484,11 +484,10 @@ outside a transaction. The default batch and the explicit transaction persisted 
 1. Check option support before reading the list. An `IEnumerable<TEntity>` caller can materialize once at the
    boundary. The repository accepts an `IReadOnlyList<TEntity>` so both projections use the same indexed input.
    Callers must keep the list and rows stable until completion. Build SQL arrays from validated values only.
-2. The [SCFD collection validator][validator] runs the row validator for each non-null item and reports
-   missing items at their original indices. For categories, also run the repository's existing
-   [`Maps` check][mapped] in this pass. The registered closed CLR type must match the supplied source key.
-   Pass the predicate into the category overload. Keep the EF mapping and the validator in `Scfd.Module`.
-   A mismatch is `Validation(index, error)`. It needs no database query.
+2. The [range validator][validator] runs the row validator for each non-null item and reports
+   missing items at their original indices. The category repository's [`RowError` override][mapped] joins
+   this pass: the registered closed CLR type must match the supplied source key. Keep the EF mapping in
+   `Scfd.Module`. A mismatch is `Validation(index, error)`. It needs no database query.
 3. Check duplicate IDs and conflict keys across the **original** list, including rows already in error.
    Reject every occurrence of a repeated nonempty candidate ID or key. Publishers and sources use their
    keys. Categories use the source key and persisted snake_case external member. Merge mapping, field
@@ -515,21 +514,19 @@ default to `Atomic`. Reject invalid options and unsupported modes even when the 
 Before implementing, update the WoD repository and validation rules to describe the explicit per-item exception
 to the atomic guard and the typed range result. Keep existing single-item contracts intact.
 
-#### Reusable validation design (proposal)
+#### Reusable validation (built 2026-12-31)
 
-The [draft][validator] has three domain overloads and one shared pass. Extract the reusable work into the
-SDK runtime under `Data/Validation` once all three repositories use it. Keep Data.Abstractions independent
-of concrete validators and provider code.
+The [range validator][validator] is in the staged runtime under `Data/Ranges` and knows no content table. Its
+duplicate grouping is `RepeatedIndices`, which the source settings batch check uses too. Data.Abstractions stays
+independent of concrete validators and provider code.
 
 | SDK runtime | SCFD adapter |
 |---|---|
 | Walk an indexed list, observe cancellation, handle null items and invoke the supplied row validator once. | Supply the publisher, source or category entity validator. Reject unsupported write modes before inspecting the list. |
-| Group repeated values across the entire input using supplied selectors and equality. Mark the first occurrence too. | Choose candidate IDs to check, skip empty IDs already reported by the entity validator and define each conflict key, including composite category keys. |
-| Merge field errors by original index, retain all indexed failures and return eligible indices in order for the validation policy. | Supply field names and domain errors. Keep SQL preflight, parent resolution, database collation and transactions outside this helper. |
+| Group repeated IDs and keys across the entire input, the first occurrence included; a default ID or a blank key never repeats. | Define each conflict key, including composite category keys. |
+| Merge field errors by original index, retain all indexed failures and return eligible indices in order for the validation policy. | Supply the key's property name and the row error only the repository knows. Keep SQL preflight, parent resolution, database collation and transactions outside. |
 
-Use a second, synthetic entity with a non-Guid ID and a composite key to prove the shared logic. Check cancellation,
-interleaved duplicates, multiple errors on the same row and a repeated key whose first item is otherwise invalid.
-Keep the concrete helper local while the API is under review.
+`Be.Data.Tests.Unit` proves it with a synthetic entity with a numeric ID and a composite key.
 
 ### 2. Choosing the stored value
 
@@ -1011,7 +1008,7 @@ included eight upgrade tests. The rehearsal covered neither a full stack start n
 [range]: ../../../codebase/scfd.backend-services/to-extract/be/packages/Data.Abstractions/Repositories/IUpsertRangeRepository.cs
 [failure]: ../../../codebase/scfd.backend-services/to-extract/be/packages/Data.Abstractions/Models/RangeWriteFailureModel.cs
 [options]: ../../../codebase/scfd.backend-services/to-extract/be/packages/Data.Abstractions/Repositories/UpsertRangeOptions.cs
-[validator]: ../../../codebase/scfd.backend-services/packages/Module/Validators/ContentUpsertRangeValidator.cs
+[validator]: ../../../codebase/scfd.backend-services/to-extract/be/packages/Core/Data/Ranges/UpsertRangeValidator.cs
 [checks]: ../../../codebase/scfd.backend-services/to-extract/eca/packages/Testing/ContentPackages/ContentPackageChecks.cs
 [key-rule]: ../../../codebase/scfd.backend-services/to-extract/be/packages/Core/Foundation/Validation/Formats/KeyValidationExtensions.cs
 [startup]: ../../../codebase/scfd.backend-services/packages/Module/Registration/ScfdContentPackageSyncStartupExtensions.cs
@@ -1019,4 +1016,4 @@ included eight upgrade tests. The rehearsal covered neither a full stack start n
 [marketplace]: ../../../codebase/scfd.backend-services/service/Scfd.Api/Marketplace/MarketplaceSetupVerb.cs
 [ocharo]: ../../../codebase/scfd.backend-services/service/Scfd.Api/Ocharo/OcharoSetupVerb.cs
 [contracts]: ../../../codebase/scfd.backend-services/to-extract/be/tests/Be.Data.Abstractions.Tests.Unit
-[policy]: ../../../codebase/scfd.backend-services/tests/Scfd.Tests.Unit/ContentPackages/ContentUpsertRangeValidatorTests.cs
+[policy]: ../../../codebase/scfd.backend-services/tests/Scfd.Tests.Unit/ContentPackages/ContentRangeValidationTests.cs
